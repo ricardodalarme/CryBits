@@ -73,6 +73,46 @@ public sealed class OnlineTwoPlayerTests
     }
 
     [Fact]
+    public async Task Moves_in_flight_across_a_zone_change_are_dropped_without_a_refusal()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using var server = await Server.StartAsync(ct);
+        await using LiveClientSession player = server.Client();
+        await JoinAsync(player, "held_key", "Alice", ct);
+        await WaitUntilAsync(() => !player.LocalPlayer.Key.IsEmpty && Sees(player, player), player.Pump, ct);
+        MapId village = player.Runtime.Synchronizer.World.CurrentMap;
+        ClientEventReader events = player.Runtime.Events.Subscribe();
+
+        // Hold the direction through the door and only read the server now and then, as a slow link does:
+        // several moves that name the village arrive after the character has left it.
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(30));
+        WorldPosition door = new TilePosition(39, 14).ToWorldCenter();
+        for (var step = 1; player.Runtime.Synchronizer.World.CurrentMap == village; step++)
+        {
+            WorldPosition from = Self(player).Position.World;
+            var lined = Math.Abs(from.Y - door.Y) < 200;
+            await StepAsync(player, lined ? door with { X = door.X + 1024 } : door with { X = Math.Min(from.X, 37 * 1024) }, deadline.Token);
+            await Task.Delay(33, deadline.Token);
+            if (!lined || step % 15 == 0)
+            {
+                player.Pump();
+            }
+        }
+
+        for (var frame = 0; frame < 15; frame++)
+        {
+            await Task.Delay(33, deadline.Token);
+            player.Pump();
+        }
+
+        while (events.TryRead(out ClientEvent raised))
+        {
+            Assert.NotEqual(ClientEventKind.CommandRejected, raised.Kind);
+        }
+    }
+
+    [Fact]
     public async Task Two_players_walk_into_the_wilds_kill_a_spider_and_pick_up_its_drop()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
