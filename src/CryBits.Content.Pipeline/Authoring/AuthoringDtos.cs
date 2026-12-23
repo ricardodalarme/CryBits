@@ -506,6 +506,10 @@ internal sealed class QuestDto
     public int? Experience { get; set; }
 
     public List<ItemStackDto>? Rewards { get; set; }
+
+    public List<JsonElement>? StartConditions { get; set; }
+
+    public List<JsonElement>? CompleteConditions { get; set; }
 }
 
 internal sealed class QuestObjectiveDto
@@ -530,6 +534,10 @@ internal sealed class ShopDto
     public int? OpenHour { get; set; }
 
     public int? CloseHour { get; set; }
+
+    public List<JsonElement>? EntryConditions { get; set; }
+
+    public List<JsonElement>? BuyConditions { get; set; }
 }
 
 internal sealed class TilesetDto
@@ -744,6 +752,8 @@ internal sealed class AreaDto
     public string? Trigger { get; set; }
 
     public WarpTargetDto? Warp { get; set; }
+
+    public List<JsonElement>? Conditions { get; set; }
 }
 
 internal sealed class WarpDto
@@ -751,6 +761,8 @@ internal sealed class WarpDto
     public PositionDto? From { get; set; }
 
     public WarpTargetDto? Target { get; set; }
+
+    public List<JsonElement>? Conditions { get; set; }
 }
 
 internal sealed class WarpTargetDto

@@ -12,6 +12,8 @@ public sealed record QuestDefinition : Definition<QuestDefinition>
 
     private readonly ImmutableArray<QuestObjective> _objectives = [];
     private readonly ImmutableArray<ItemStackDefinition> _rewards = [];
+    private readonly ImmutableArray<Condition> _startConditions = [];
+    private readonly ImmutableArray<Condition> _completeConditions = [];
 
     /// <summary>The lowest level that may accept the quest.</summary>
     public int MinLevel { get; init; }
@@ -34,6 +36,20 @@ public sealed record QuestDefinition : Definition<QuestDefinition>
     {
         get => _rewards;
         init => _rewards = ContentArrays.Normalize(value);
+    }
+
+    /// <summary>Shared conditions that must hold for a character to accept this quest.</summary>
+    public ImmutableArray<Condition> StartConditions
+    {
+        get => _startConditions;
+        init => _startConditions = ContentArrays.Normalize(value);
+    }
+
+    /// <summary>Shared conditions that must hold for a character to hand in this quest.</summary>
+    public ImmutableArray<Condition> CompleteConditions
+    {
+        get => _completeConditions;
+        init => _completeConditions = ContentArrays.Normalize(value);
     }
 }
 

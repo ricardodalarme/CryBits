@@ -981,6 +981,8 @@ internal static class DefinitionMapper
             Objectives = [.. objectives],
             Experience = dto.Experience ?? 0,
             Rewards = [.. rewards],
+            StartConditions = MapConditions(diagnostics, dto.StartConditions, source, "startConditions"),
+            CompleteConditions = MapConditions(diagnostics, dto.CompleteConditions, source, "completeConditions"),
         };
     }
 
@@ -1033,6 +1035,8 @@ internal static class DefinitionMapper
             Items = [.. items],
             OpenHour = Math.Clamp(dto.OpenHour ?? 0, 0, 23),
             CloseHour = Math.Clamp(dto.CloseHour ?? 0, 0, 23),
+            EntryConditions = MapConditions(diagnostics, dto.EntryConditions, source, "entryConditions"),
+            BuyConditions = MapConditions(diagnostics, dto.BuyConditions, source, "buyConditions"),
         };
     }
 

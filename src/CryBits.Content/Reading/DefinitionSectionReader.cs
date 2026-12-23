@@ -708,6 +708,11 @@ internal static class DefinitionSectionReader
                         reader.ReadInt32()));
             }
 
+            var openHour = reader.ReadInt32();
+            var closeHour = reader.ReadInt32();
+            var entryConditions = ReadConditionList(ref reader);
+            var buyConditions = ReadConditionList(ref reader);
+
             builder.Add(
                 new ShopDefinition
                 {
@@ -715,8 +720,10 @@ internal static class DefinitionSectionReader
                     Name = name,
                     Description = description,
                     Items = items.MoveToImmutable(),
-                    OpenHour = reader.ReadInt32(),
-                    CloseHour = reader.ReadInt32(),
+                    OpenHour = openHour,
+                    CloseHour = closeHour,
+                    EntryConditions = entryConditions,
+                    BuyConditions = buyConditions,
                 });
         }
 
@@ -1281,6 +1288,9 @@ internal static class DefinitionSectionReader
                     reader.ReadInt32()));
             }
 
+            var startConditions = ReadConditionList(ref reader);
+            var completeConditions = ReadConditionList(ref reader);
+
             builder.Add(new QuestDefinition
             {
                 Id = new ContentId<QuestDefinition>(RequireIdentity(id, "quest")),
@@ -1291,6 +1301,8 @@ internal static class DefinitionSectionReader
                 Objectives = objectives.MoveToImmutable(),
                 Experience = experience,
                 Rewards = rewards.MoveToImmutable(),
+                StartConditions = startConditions,
+                CompleteConditions = completeConditions,
             });
         }
 

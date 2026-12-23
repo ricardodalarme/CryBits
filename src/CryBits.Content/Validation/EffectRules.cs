@@ -40,6 +40,36 @@ internal static class EffectRules
         {
             ValidateDialogue(context, definition);
         }
+
+        foreach (var shop in context.Definitions.Shops.All)
+        {
+            var source = ValidationSources.Definition("shop", shop.Id.Value);
+            ConditionRules.Validate(context, shop.EntryConditions, source, "entryConditions");
+            ConditionRules.Validate(context, shop.BuyConditions, source, "buyConditions");
+        }
+
+        foreach (var quest in context.Definitions.Get<QuestDefinition>().All)
+        {
+            var source = ValidationSources.Definition("quest", quest.Id.Value);
+            ConditionRules.Validate(context, quest.StartConditions, source, "startConditions");
+            ConditionRules.Validate(context, quest.CompleteConditions, source, "completeConditions");
+        }
+
+        foreach (var map in context.Maps.All)
+        {
+            var source = ValidationSources.Map(map.Definition.Id);
+            var warps = map.Definition.Warps;
+            for (var i = 0; i < warps.Length; i++)
+            {
+                ConditionRules.Validate(context, warps[i].Conditions, source, FormattableString.Invariant($"warps[{i}].conditions"));
+            }
+
+            var areas = map.Definition.Areas;
+            for (var i = 0; i < areas.Length; i++)
+            {
+                ConditionRules.Validate(context, areas[i].Conditions, source, FormattableString.Invariant($"areas[{i}].conditions"));
+            }
+        }
     }
 
     private static void ValidateDialogue(ValidationContext context, DialogueDefinition definition)

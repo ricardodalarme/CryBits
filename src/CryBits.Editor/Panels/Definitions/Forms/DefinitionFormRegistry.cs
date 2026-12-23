@@ -678,7 +678,17 @@ internal static class BuiltInSchemas
                     Optional = false,
                     Minimum = 0,
                     DefaultValue = 5,
-                });
+                })
+            .Add(RuleLists.Conditions<ShopDefinition>(
+                "EntryConditions", "Can be opened only when", "Access",
+                "Every condition must hold to open this shop.",
+                static shop => shop.EntryConditions,
+                static (shop, conditions) => shop with { EntryConditions = conditions }))
+            .Add(RuleLists.Conditions<ShopDefinition>(
+                "BuyConditions", "Can buy only when", "Access",
+                "Every condition must hold to buy an item from this shop.",
+                static shop => shop.BuyConditions,
+                static (shop, conditions) => shop with { BuyConditions = conditions }));
         return builder.Build();
     }
 
@@ -709,6 +719,16 @@ internal static class BuiltInSchemas
                 "A quest that must be handed in before this one can be accepted.",
                 static definition => definition.Requires,
                 static (definition, value) => definition with { Requires = value })
+            .Add(RuleLists.Conditions<QuestDefinition>(
+                "StartConditions", "Can be started only when", "Requirements",
+                "Every condition must hold to accept this quest.",
+                static quest => quest.StartConditions,
+                static (quest, conditions) => quest with { StartConditions = conditions }))
+            .Add(RuleLists.Conditions<QuestDefinition>(
+                "CompleteConditions", "Can be handed in only when", "Requirements",
+                "Every condition must hold to finish and hand in this quest.",
+                static quest => quest.CompleteConditions,
+                static (quest, conditions) => quest with { CompleteConditions = conditions }))
             .List(
                 "Objectives", "Objectives", "Objectives",
                 "Everything that must be met before the quest can be handed in.",

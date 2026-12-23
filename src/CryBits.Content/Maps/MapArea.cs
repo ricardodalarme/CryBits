@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using CryBits.Content.Definitions;
 using CryBits.Core.Math;
 
 namespace CryBits.Content.Maps;
@@ -35,13 +37,15 @@ public sealed record MapArea
     /// <param name="name">The optional place name used by event move routes.</param>
     /// <param name="trigger">The event trigger name for an event area.</param>
     /// <param name="warp">The warp destination for a warp area.</param>
+    /// <param name="conditions">Optional shared conditions that must hold to trigger this area.</param>
     public MapArea(
         int id,
         MapAreaKind kind,
         WorldRect rect,
         string? name = null,
         string? trigger = null,
-        WarpTarget? warp = null)
+        WarpTarget? warp = null,
+        ImmutableArray<Condition> conditions = default)
     {
         if (id < 1)
         {
@@ -64,6 +68,7 @@ public sealed record MapArea
         Name = string.IsNullOrWhiteSpace(name) ? null : name.Trim();
         Trigger = string.IsNullOrWhiteSpace(trigger) ? null : trigger.Trim();
         Warp = warp;
+        Conditions = ContentArrays.Normalize(conditions);
     }
 
     /// <summary>The map-local identifier, one or greater.</summary>
@@ -83,4 +88,7 @@ public sealed record MapArea
 
     /// <summary>The warp destination, or <see langword="null"/> for other kinds.</summary>
     public WarpTarget? Warp { get; }
+
+    /// <summary>Shared conditions that must hold for a character to trigger this area.</summary>
+    public ImmutableArray<Condition> Conditions { get; }
 }

@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Math;
 using System.Globalization;
@@ -101,10 +102,19 @@ internal static class MapJson
 
                 return (JsonNode)json;
             })]),
-            ["warps"] = new JsonArray([.. map.Warps.Select(static warp => (JsonNode)new JsonObject
+            ["warps"] = new JsonArray([.. map.Warps.Select(static warp =>
             {
-                ["from"] = Position(warp.From),
-                ["target"] = Target(warp.Target),
+                var json = new JsonObject
+                {
+                    ["from"] = Position(warp.From),
+                    ["target"] = Target(warp.Target),
+                };
+                if (!warp.Conditions.IsDefaultOrEmpty)
+                {
+                    json["conditions"] = ConditionJson.WriteArray(warp.Conditions);
+                }
+
+                return (JsonNode)json;
             })]),
             ["revision"] = map.Revision,
         };
@@ -156,6 +166,11 @@ internal static class MapJson
         if (area.Warp is { } warp)
         {
             json["warp"] = Target(warp);
+        }
+
+        if (!area.Conditions.IsDefaultOrEmpty)
+        {
+            json["conditions"] = ConditionJson.WriteArray(area.Conditions);
         }
 
         return json;
