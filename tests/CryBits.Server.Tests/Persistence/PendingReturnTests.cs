@@ -266,6 +266,59 @@ public sealed class PendingReturnTests
         Assert.Equal(Total(stored), Total(EnterAgain(stored, _key)));
     }
 
+    [Fact]
+    public void Many_drops_of_one_item_keep_one_line_and_each_pickup_or_expiry_takes_its_share()
+    {
+        var item = _owner.State.Inventory[0].Item;
+        var held = _owner.State.Inventory[0].Amount;
+        var grounds = Enumerable.Range(0, 3).Select(_ => new EntityKey(Guid.CreateVersion7())).ToArray();
+        for (var index = 0; index < grounds.Length; index++)
+        {
+            var left = InventoryState.Empty.WithSlot(0, new ItemStack(item, held - index - 1));
+            var drop = new ItemDropCustody(_owner.State.Zone, grounds[index], _key, 0, item, 1, new Tick(_tick), left);
+            Assert.True(_persistence.TryRecordDrop(in drop));
+        }
+
+        var saved = Save(_owner);
+        Assert.Equal(3, Assert.Single(PendingAmounts(saved)));
+
+        _persistence.DiscardGround(_owner.State.Zone, grounds[0]);
+        _ = _persistence.Pump(new Tick(_tick += 600));
+        Assert.Equal(2, Assert.Single(PendingAmounts(_worker.Saved[^1])));
+
+        // Two still lie on the ground: they are not given back while they do.
+        var spawn = CharacterStateMapper.ToSpawn(_worker.Saved[^1], _key, 0).Value;
+        Assert.Equal(Total(_worker.Saved[^1]), Total(_persistence.ReturnPending(spawn).Record));
+
+        // After a restart nothing lies on the ground, so both come back.
+        Assert.Equal(Total(_worker.Saved[^1]) + 2, Total(EnterAgain(_worker.Saved[^1], _key)));
+    }
+
+    [Fact]
+    public void An_expiry_after_the_owner_left_does_not_keep_the_character_in_memory()
+    {
+        Drop();
+        Assert.True(_persistence.UnbindCharacter(_key));
+        var listing = Save(_owner);
+        Assert.Single(PendingAmounts(listing));
+
+        _persistence.DiscardGround(_owner.State.Zone, _ground);
+        _ = _persistence.Pump(new Tick(_tick += 600));
+
+        // A retained entry would still overrule the old record from memory; a pruned one takes it as given.
+        var spawn = CharacterStateMapper.ToSpawn(listing, _key, 0).Value;
+        Assert.Equal(Total(listing) + 1, Total(_persistence.ReturnPending(spawn).Record));
+    }
+
+    /// <summary>The amount on each line of the list of dropped stacks in a record.</summary>
+    private static int[] PendingAmounts(CharacterRecord record) =>
+    [
+        .. record.State.Sections
+            .Where(section => section.Name == ModuleSaveSection.PendingReturnsName)
+            .SelectMany(section => section.Data.Split('\n'))
+            .Select(line => int.Parse(line.Split('|')[^2], System.Globalization.CultureInfo.InvariantCulture)),
+    ];
+
     private InventoryState Drop()
     {
         var item = _owner.State.Inventory[0].Item;

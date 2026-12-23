@@ -39,7 +39,7 @@ internal static class PendingReturnKit
             string changeType,
             string changeJson,
             Guid changeId,
-        System.Collections.Immutable.ImmutableArray<CryBits.Persistence.Models.ItemHistoryRecord> history = default) => true;
+            System.Collections.Immutable.ImmutableArray<ItemHistoryRecord> history = default) => true;
 
         public bool IsJointSavePending(Guid changeId) => false;
 

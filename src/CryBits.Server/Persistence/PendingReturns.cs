@@ -15,7 +15,7 @@ namespace CryBits.Server.Persistence;
 internal static class PendingReturns
 {
     /// <summary>The reserved section name.</summary>
-    public const string SectionName = "crybits.pending-returns";
+    public const string SectionName = ModuleSaveSection.PendingReturnsName;
 
     /// <summary>Lists the entries of a record.</summary>
     public static List<PendingReturn> Read(CharacterRecord record)
@@ -32,10 +32,9 @@ internal static class PendingReturns
             {
                 var parts = line.Split('|');
                 list.Add(new PendingReturn(
-                    parts[0],
-                    Guid.Parse(parts[1]),
-                    int.Parse(parts[2], CultureInfo.InvariantCulture),
-                    int.Parse(parts[3], CultureInfo.InvariantCulture)));
+                    Guid.Parse(parts[^3]),
+                    int.Parse(parts[^2], CultureInfo.InvariantCulture),
+                    int.Parse(parts[^1], CultureInfo.InvariantCulture)));
             }
         }
 
@@ -55,7 +54,7 @@ internal static class PendingReturns
         {
             var data = string.Join('\n', list.Select(entry => string.Create(
                 CultureInfo.InvariantCulture,
-                $"{entry.Id}|{entry.Item:D}|{entry.Amount}|{entry.MaxStack}")));
+                $"{entry.Item:D}|{entry.Amount}|{entry.MaxStack}")));
             sections = sections.Add(new ModuleSaveSection(SectionName, ModuleSaveSection.FirstVersion, data));
         }
 
@@ -63,18 +62,49 @@ internal static class PendingReturns
         return record with { State = record.State with { Sections = sections } };
     }
 
-    /// <summary>Adds one entry.</summary>
-    public static CharacterRecord Add(CharacterRecord record, PendingReturn entry) =>
-        With(record, [.. Read(record), entry]);
+    /// <summary>Adds a dropped stack. Stacks of one item share a line, so the list stays as short as the bag.</summary>
+    public static CharacterRecord Add(CharacterRecord record, PendingReturn entry)
+    {
+        var list = Read(record);
+        var index = list.FindIndex(other => other.Item == entry.Item);
+        if (index < 0)
+        {
+            list.Add(entry);
+        }
+        else
+        {
+            var amount = (int)Math.Min(int.MaxValue, (long)list[index].Amount + entry.Amount);
+            list[index] = entry with { Amount = amount };
+        }
 
-    /// <summary>Removes one entry.</summary>
-    public static CharacterRecord Remove(CharacterRecord record, string id) =>
-        With(record, [.. Read(record).Where(entry => entry.Id != id)]);
+        return With(record, list);
+    }
+
+    /// <summary>Removes an amount of an item, once its ground stack was picked up or expired.</summary>
+    public static CharacterRecord Remove(CharacterRecord record, Guid item, int amount)
+    {
+        var list = Read(record);
+        var index = list.FindIndex(entry => entry.Item == item);
+        if (index < 0)
+        {
+            return record;
+        }
+
+        if (list[index].Amount > amount)
+        {
+            list[index] = list[index] with { Amount = list[index].Amount - amount };
+        }
+        else
+        {
+            list.RemoveAt(index);
+        }
+
+        return With(record, list);
+    }
 }
 
-/// <summary>One dropped stack that may have to be returned.</summary>
-/// <param name="Id">Unique across server runs, unlike ground keys and ticks.</param>
+/// <summary>The dropped stacks of one item that may have to be returned.</summary>
 /// <param name="Item">The item definition.</param>
-/// <param name="Amount">The stack amount.</param>
-/// <param name="MaxStack">The stacking limit when it was dropped.</param>
-internal readonly record struct PendingReturn(string Id, Guid Item, int Amount, int MaxStack);
+/// <param name="Amount">The total amount.</param>
+/// <param name="MaxStack">The stacking limit when the latest of them was dropped.</param>
+internal readonly record struct PendingReturn(Guid Item, int Amount, int MaxStack);
