@@ -75,8 +75,30 @@ public sealed class SnapshotSender
             delivery,
             cancellationToken);
 
-        return CompleteAsync(send);
+        return delivery == DeliveryMode.UnreliableSequenced
+            ? SendReliablyIfTooBigAsync(send, result, cancellationToken)
+            : CompleteAsync(send);
     }
+
+    // A player's own private state is never deferred, so one delta can outgrow a packet. Dropping it would
+    // freeze that client: every later delta repeats it until it is acknowledged.
+    private async ValueTask<bool> SendReliablyIfTooBigAsync(
+        ValueTask send,
+        SnapshotBuildResult result,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await CompleteAsync(send).ConfigureAwait(false);
+        }
+        catch (TransportException exception) when (exception.TransportErrorValue.Code == TransportErrorCode.Unsupported)
+        {
+            return await SendOnBulkAsync(result, cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Whether keyframes go to this observer on a reliable lane apart from the lossy snapshots.</summary>
+    public bool KeyframesAreReliable => _snapshots.SupportsUnreliableSnapshots;
 
     /// <summary>Sends a keyframe over the reliable bulk channel when the snapshot lane can lose payloads.</summary>
     /// <param name="result">The keyframe the builder produced.</param>
@@ -97,6 +119,12 @@ public sealed class SnapshotSender
             return SendAsync(result, cancellationToken);
         }
 
+        return SendOnBulkAsync(result, cancellationToken);
+    }
+
+    // The keyframe response message carries any snapshot payload reliably.
+    private ValueTask<bool> SendOnBulkAsync(in SnapshotBuildResult result, CancellationToken cancellationToken)
+    {
         if (result.Zone.IsEmpty)
         {
             return ValueTask.FromResult(false);

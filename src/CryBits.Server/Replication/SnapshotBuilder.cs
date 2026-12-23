@@ -151,11 +151,16 @@ public sealed class SnapshotBuilder
     /// Builds the next snapshot for one observer.
     /// </summary>
     /// <param name="observer">The observer to build for; it must be registered in this builder's zone.</param>
+    /// <param name="reliableKeyframe">
+    /// Whether a keyframe travels reliably to this observer. It then holds the whole view, and nothing more is
+    /// built while it is on its way.
+    /// </param>
     /// <returns>The encoded snapshot, a skip decision, or a structured invariant failure.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="observer"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The observer does not observe this builder's zone.</exception>
     /// <exception cref="InvalidOperationException">The zone has an open tick; call after the tick's frame is committed.</exception>
-    public SnapshotBuildResult Build(ObserverInterest observer) => BuildCore(observer, forceKeyframe: false);
+    public SnapshotBuildResult Build(ObserverInterest observer, bool reliableKeyframe = false) =>
+        BuildCore(observer, forceKeyframe: false, reliableKeyframe);
 
     /// <summary>
     /// Answers one keyframe request with a full keyframe response, or a structured error.
@@ -248,7 +253,8 @@ public sealed class SnapshotBuilder
             ledger,
             [],
             keyframe: true,
-            slow: _hint.SuggestedSlowClient);
+            slow: _hint.SuggestedSlowClient,
+            reliableKeyframe: true);
 
         if (draft.Status == SnapshotBuildStatus.Invariant)
         {
@@ -330,7 +336,7 @@ public sealed class SnapshotBuilder
     /// <summary>The flow hint of the build in progress; scratch state of the tick thread.</summary>
     private SnapshotFlowHint _hint;
 
-    private SnapshotBuildResult BuildCore(ObserverInterest observer, bool forceKeyframe)
+    private SnapshotBuildResult BuildCore(ObserverInterest observer, bool forceKeyframe, bool reliableKeyframe = false)
     {
         ArgumentNullException.ThrowIfNull(observer);
         ThrowIfForeignObserver(observer);
@@ -338,6 +344,12 @@ public sealed class SnapshotBuilder
 
         ObserverReplicationLedger ledger = GetLedger(observer.Session);
         bool keyframe = ledger.Reconcile(observer) || forceKeyframe;
+
+        if (keyframe && reliableKeyframe && !forceKeyframe && ledger.AwaitsKeyframe(observer, _zone.Tick.Value, _flowPolicy.KeyframeResendTicks))
+        {
+            _hint = ComputeHint(observer);
+            return Skipped(observer);
+        }
 
         ImmutableArray<ReplicationFrame> frames = [];
         if (!keyframe)
@@ -357,25 +369,10 @@ public sealed class SnapshotBuilder
 
         if (!keyframe && slow && _zone.Tick.Value % _flowPolicy.SlowClientIntervalTicks != 0)
         {
-            return new SnapshotBuildResult(
-                SnapshotBuildStatus.Skipped,
-                0,
-                observer.LastAckedSnapshot,
-                (ulong)_zone.Tick.Value,
-                0,
-                0,
-                0,
-                0,
-                0,
-                ReadOnlyMemory<byte>.Empty,
-                default,
-                _hint)
-            {
-                Zone = _zone.Id,
-            };
+            return Skipped(observer);
         }
 
-        SnapshotDraft draft = Compose(observer, ledger, frames, keyframe, slow);
+        SnapshotDraft draft = Compose(observer, ledger, frames, keyframe, slow, reliableKeyframe);
         if (draft.Status == SnapshotBuildStatus.Invariant)
         {
             return draft.Result;
@@ -385,6 +382,24 @@ public sealed class SnapshotBuilder
         return draft.Result;
     }
 
+    private SnapshotBuildResult Skipped(ObserverInterest observer) =>
+        new(
+            SnapshotBuildStatus.Skipped,
+            0,
+            observer.LastAckedSnapshot,
+            (ulong)_zone.Tick.Value,
+            0,
+            0,
+            0,
+            0,
+            0,
+            ReadOnlyMemory<byte>.Empty,
+            default,
+            _hint)
+        {
+            Zone = _zone.Id,
+        };
+
     /// <summary>
     /// Collects and encodes one snapshot without advancing the ledger.
     /// </summary>
@@ -393,13 +408,15 @@ public sealed class SnapshotBuilder
     /// <param name="frames">The journal frames to replay for a delta; ignored for a keyframe.</param>
     /// <param name="keyframe">Whether to encode a full keyframe.</param>
     /// <param name="slow">Whether the reduced slow-client budget applies.</param>
+    /// <param name="reliableKeyframe">Whether a keyframe has its own reliable lane and is not cut.</param>
     /// <returns>The encoded draft, or an invariant failure that must not be committed.</returns>
     private SnapshotDraft Compose(
         ObserverInterest observer,
         ObserverReplicationLedger ledger,
         ImmutableArray<ReplicationFrame> frames,
         bool keyframe,
-        bool slow)
+        bool slow,
+        bool reliableKeyframe)
     {
         if (!keyframe)
         {
@@ -472,7 +489,7 @@ public sealed class SnapshotBuilder
         // The quarantine count is a post-build fact: a failure in this very build may have quarantined an
         // alias, and the caller must see the state it will act on next.
         _hint = _hint with { QuarantinedEntities = ledger.QuarantinedCount };
-        return Encode(observer, ledger, keyframe, slow);
+        return Encode(observer, ledger, keyframe, slow, reliableKeyframe);
     }
 
     /// <summary>Registers one invariant failure and reports whether the alias is now quarantined.</summary>
@@ -494,13 +511,15 @@ public sealed class SnapshotBuilder
         ObserverInterest observer,
         ObserverReplicationLedger ledger,
         bool keyframe,
-        bool slow)
+        bool slow,
+        bool reliableKeyframe)
     {
         int requestedBudget = slow ? observer.Budget.SlowClientBytes : observer.Budget.MaxSnapshotBytes;
         int fixedBytes = SnapshotPrefixBytes + (_despawnPairs.Count * DespawnRecordBytes);
+        // A keyframe replaces the client's whole view, so one with a reliable lane of its own is never cut to a packet.
         int budgetBytes = Math.Max(
             0,
-            Math.Min(requestedBudget, _options.MaxSnapshotBytes) - fixedBytes);
+            (keyframe && reliableKeyframe ? _options.MaxSnapshotBytes : Math.Min(requestedBudget, _options.MaxSnapshotBytes)) - fixedBytes);
 
         SelectByBudget(observer, ledger, budgetBytes, out int deferred, out int bytesUsed);
 

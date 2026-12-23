@@ -1964,7 +1964,7 @@ public sealed class ServerTickHost :
             return;
         }
 
-        var result = builder.Build(observer);
+        var result = builder.Build(observer, reliableKeyframe: entry.Sender.KeyframesAreReliable);
         ApplyFlowHint(entry, observer, result.Flow);
 
         switch (result.Status)
@@ -2681,6 +2681,13 @@ public sealed class ServerTickHost :
         catch (OperationCanceledException)
         {
             // A cancelled send belongs to a closing session.
+        }
+        catch (TransportException exception) when (exception.TransportErrorValue.Code == TransportErrorCode.Unsupported)
+        {
+            _logger.LogWarning(
+                exception,
+                "A message for session {SessionId} cannot be sent on its connection; the client may be missing state.",
+                session);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {

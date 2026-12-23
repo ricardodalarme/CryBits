@@ -70,6 +70,13 @@ public sealed record SnapshotClientFlowPolicy
     /// </remarks>
     public int KeyframeMinIntervalTicks { get; init; } = 2;
 
+    /// <summary>How many ticks the server waits for a keyframe to be acknowledged before it builds another.</summary>
+    /// <remarks>
+    /// A keyframe travels reliably, so a second one only queues the same view behind the first. It is rebuilt
+    /// after this wait for a client that was not ready to apply the first.
+    /// </remarks>
+    public int KeyframeResendTicks { get; init; } = 60;
+
     /// <summary>
     /// The number of consecutive encode failures after which one entity alias is quarantined.
     /// </summary>
@@ -95,6 +102,7 @@ public sealed record SnapshotClientFlowPolicy
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(SlowClientIntervalTicks);
         ArgumentOutOfRangeException.ThrowIfNegative(MinimumRadiusChunks);
         ArgumentOutOfRangeException.ThrowIfNegative(KeyframeMinIntervalTicks);
+        ArgumentOutOfRangeException.ThrowIfNegative(KeyframeResendTicks);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(QuarantineAfterFailures);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(SlowClientRecoveryBuilds);
     }

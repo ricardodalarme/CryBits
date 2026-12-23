@@ -54,6 +54,57 @@ public sealed class SnapshotTransportAndRateTests
         Assert.True(delta.Header.Flags == SnapshotFlags.None);
     }
 
+    [Fact]
+    public async Task An_unacknowledged_keyframe_carries_the_whole_view_and_is_not_repeated_every_tick()
+    {
+        using var harness = new RuntimeHarness(systems: []);
+        for (var index = 0; index < 200; index++)
+        {
+            ReplicationTestKit.NewNpc(harness.Zone, 2 + (index % 20), 2 + (index / 20));
+        }
+
+        _ = harness.SpawnPlayer();
+        JoinedSession session = await harness.JoinAsync(supportsUnreliableSnapshots: true);
+
+        for (var tick = 0; tick < 10; tick++)
+        {
+            harness.Tick();
+        }
+
+        var only = Assert.Single(session.Transport.Sent);
+        Assert.True(TryDecodeSnapshot(only.Channel, only.Payload, out SnapshotReadResult keyframe));
+        Assert.Equal(201, keyframe.Spawns.Count);
+
+        // A client that was not ready for it gets another after the wait.
+        for (var tick = 0; tick < 60; tick++)
+        {
+            harness.Tick();
+        }
+
+        Assert.Equal(2, session.Transport.Sent.Count);
+    }
+
+    [Fact]
+    public async Task A_delta_too_big_for_one_packet_goes_reliably_instead_of_being_lost()
+    {
+        using var harness = new RuntimeHarness(systems: []);
+        _ = harness.SpawnPlayer();
+        JoinedSession session = await harness.JoinAsync(supportsUnreliableSnapshots: true);
+        harness.Tick();
+        Assert.True(TryDecodeSnapshot(ChannelKind.Bulk, session.Transport.Sent[0].Payload, out SnapshotReadResult keyframe));
+        Assert.True(session.Actor.Observer.AcknowledgeSnapshot(keyframe.Header.SnapshotSequence));
+        session.Transport.SendBehavior = channel => channel == ChannelKind.Snapshots
+            ? ValueTask.FromException(new TransportException(new TransportError(TransportErrorCode.Unsupported, "too big")))
+            : ValueTask.CompletedTask;
+
+        harness.Tick();
+
+        var reliable = session.Transport.Sent[^1];
+        Assert.Equal((ChannelKind.Bulk, DeliveryMode.ReliableOrdered), (reliable.Channel, reliable.Delivery));
+        Assert.True(TryDecodeSnapshot(reliable.Channel, reliable.Payload, out SnapshotReadResult delta));
+        Assert.Equal(keyframe.Header.SnapshotSequence, delta.Header.BaselineSequence);
+    }
+
     [Theory]
     [InlineData(10)]
     [InlineData(15)]
