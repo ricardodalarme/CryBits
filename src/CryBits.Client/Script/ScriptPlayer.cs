@@ -37,16 +37,21 @@ public interface IScriptTarget
 /// One command per line, <c>#</c> starts a comment and <c>{id}</c> becomes a number unique to this run:
 /// <c>screen Name</c>, <c>expect Widget text</c>, <c>click Widget [index]</c>, <c>hover Widget [index]</c>,
 /// <c>type text</c>, <c>key Name</c>, <c>hold Name seconds</c>, <c>wait seconds</c>, <c>size WxH</c>,
-/// <c>screenshot file.png</c>, <c>quit</c>.
+/// <c>screenshot file.png</c>, <c>drag from to</c>, <c>quit</c>. A target is a widget name, <c>name:index</c>
+/// for a row or cell, or <c>x,y</c> in window pixels. An agent feeds the same commands one at a time to an
+/// <see cref="Interactive"/> player, which stays open after its last command and after a failure.
 /// </remarks>
 public sealed class ScriptPlayer
 {
     private const double PatienceSeconds = 40;
+    private const double PointerPatienceSeconds = 5;
 
     private static readonly HashSet<string> Commands =
-        ["screen", "expect", "click", "hover", "type", "key", "hold", "wait", "size", "screenshot", "quit"];
+        ["screen", "expect", "click", "hover", "type", "key", "hold", "wait", "size", "screenshot", "drag", "quit"];
 
-    private readonly (int Line, string Command, string Argument)[] _lines;
+    private readonly List<(int Line, string Command, string Argument)> _lines;
+    private bool _interactive;
+    private Point _dragTo;
     private int _next;
     private double _spent;
     private int _phase;
@@ -54,7 +59,23 @@ public sealed class ScriptPlayer
     private bool _pressed;
     private Keys[] _keys = [];
 
-    private ScriptPlayer((int, string, string)[] lines) => _lines = lines;
+    private ScriptPlayer(List<(int, string, string)> lines) => _lines = lines;
+
+    /// <summary>Whether every command given so far has ended.</summary>
+    public bool Idle => _next >= _lines.Count;
+
+    /// <summary>A player that waits for commands from <see cref="Add"/>.</summary>
+    public static ScriptPlayer Interactive() => new([]) { _interactive = true };
+
+    /// <summary>Queues one more command.</summary>
+    /// <param name="line">The command line.</param>
+    /// <exception cref="FormatException">The line names no command.</exception>
+    public void Add(string line)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        Failure = null;
+        _lines.Add(Read(line.Trim(), _lines.Count + 1));
+    }
 
     /// <summary>Text typed in this frame.</summary>
     public string Typed { get; private set; } = string.Empty;
@@ -99,14 +120,19 @@ public sealed class ScriptPlayer
                 continue;
             }
 
-            var space = line.IndexOf(' ', StringComparison.Ordinal);
-            var command = space < 0 ? line : line[..space];
-            lines.Add(Commands.Contains(command)
-                ? (number, command, space < 0 ? string.Empty : line[(space + 1)..].Trim())
-                : throw new FormatException($"Script line {number}: unknown command '{command}'."));
+            lines.Add(Read(line, number));
         }
 
-        return new ScriptPlayer([.. lines]);
+        return new ScriptPlayer(lines);
+    }
+
+    private static (int, string, string) Read(string line, int number)
+    {
+        var space = line.IndexOf(' ', StringComparison.Ordinal);
+        var command = space < 0 ? line : line[..space];
+        return Commands.Contains(command)
+            ? (number, command, space < 0 ? string.Empty : line[(space + 1)..].Trim())
+            : throw new FormatException($"Script line {number}: unknown command '{command}'.");
     }
 
     /// <summary>Advances one frame.</summary>
@@ -122,9 +148,9 @@ public sealed class ScriptPlayer
             return;
         }
 
-        if (_next >= _lines.Length)
+        if (_next >= _lines.Count)
         {
-            Finished = true;
+            Finished = !_interactive;
             return;
         }
 
@@ -138,21 +164,35 @@ public sealed class ScriptPlayer
                 _spent = 0;
                 _phase = 0;
             }
-            else if (_spent > PatienceSeconds && command is not ("wait" or "hold"))
+            else if (command is not ("wait" or "hold") && _spent > Patience(command))
             {
-                Fail(line, $"'{command} {argument}' did not happen within {PatienceSeconds} seconds.");
+                Fail(line, $"'{command} {argument}' did not happen within {Patience(command)} seconds.");
             }
         }
-        catch (Exception exception) when (exception is FormatException or ArgumentException or IndexOutOfRangeException)
+        catch (Exception exception) when (exception is FormatException or ArgumentException or IndexOutOfRangeException or OverflowException)
         {
             Fail(line, exception.Message);
         }
     }
 
+    private double Patience(string command) =>
+        _interactive && command is "click" or "hover" or "drag" ? PointerPatienceSeconds : PatienceSeconds;
+
     private void Fail(int line, string reason)
     {
         Failure = $"Script line {line}: {reason}";
-        Finished = true;
+        if (!_interactive)
+        {
+            Finished = true;
+            return;
+        }
+
+        // The agent looks again and decides; the rest of its steps no longer make sense.
+        _next = _lines.Count;
+        _spent = 0;
+        _phase = 0;
+        _pressed = false;
+        _keys = [];
     }
 
     private bool Run(string command, string argument, IScriptTarget target)
@@ -168,6 +208,8 @@ public sealed class ScriptPlayer
             case "click":
             case "hover":
                 return Point(command == "click", words, target);
+            case "drag":
+                return Drag(words, target);
             case "type":
                 Typed = argument;
                 return true;
@@ -201,8 +243,8 @@ public sealed class ScriptPlayer
     {
         if (_phase == 0)
         {
-            int? index = words.Length > 1 ? int.Parse(words[1], CultureInfo.InvariantCulture) : null;
-            if (target.Locate(words[0], index) is not { } at)
+            var name = words.Length > 1 ? $"{words[0]}:{words[1]}" : words[0];
+            if (Resolve(name, target) is not { } at)
             {
                 return false;
             }
@@ -213,6 +255,55 @@ public sealed class ScriptPlayer
         _phase++;
         _pressed = click && _phase == 2;
         return _phase == (click ? 3 : 2);
+    }
+
+    // Move, press, two held moves so the drag starts, then release.
+    private bool Drag(string[] words, IScriptTarget target)
+    {
+        if (_phase == 0)
+        {
+            if (words.Length != 2)
+            {
+                throw new FormatException("'drag' needs two targets.");
+            }
+
+            if (Resolve(words[0], target) is not { } from || Resolve(words[1], target) is not { } to)
+            {
+                return false;
+            }
+
+            _pointer = from;
+            _dragTo = to;
+        }
+
+        _phase++;
+        _pressed = _phase is >= 2 and <= 4;
+        if (_phase == 3)
+        {
+            _pointer = new Point((_pointer.X + _dragTo.X) / 2, (_pointer.Y + _dragTo.Y) / 2);
+        }
+        else if (_phase == 4)
+        {
+            _pointer = _dragTo;
+        }
+
+        return _phase == 6;
+    }
+
+    private static Point? Resolve(string name, IScriptTarget target)
+    {
+        var comma = name.IndexOf(',', StringComparison.Ordinal);
+        if (comma >= 0)
+        {
+            return new Point(
+                int.Parse(name[..comma], CultureInfo.InvariantCulture),
+                int.Parse(name[(comma + 1)..], CultureInfo.InvariantCulture));
+        }
+
+        var colon = name.IndexOf(':', StringComparison.Ordinal);
+        return colon < 0
+            ? target.Locate(name, null)
+            : target.Locate(name[..colon], int.Parse(name[(colon + 1)..], CultureInfo.InvariantCulture));
     }
 
     private static double Number(string text) => double.Parse(text, CultureInfo.InvariantCulture);

@@ -120,6 +120,21 @@ internal sealed class ItemGrid
         }
     }
 
+    /// <summary>What the square drawn by an element holds, or <see langword="null"/> when it is no square.</summary>
+    /// <param name="visual">The element.</param>
+    public string? Describe(GraphicalUiElement visual)
+    {
+        Square? square = _squares.Find(s => ReferenceEquals(s.Button.Visual, visual));
+        if (square is null)
+        {
+            return null;
+        }
+
+        return square.Entry?.Slot is { IsEmpty: false } slot
+            ? $"{slot.Tooltip.Split('\n')[0]} {slot.Badge}".Trim()
+            : square.Entry?.Slot is null ? square.Entry?.Text ?? string.Empty : "(empty)";
+    }
+
     /// <summary>The tooltip of the square under an element, or <see langword="null"/>.</summary>
     /// <param name="over">The element under the pointer.</param>
     public ItemGridTooltip? TooltipAt(GraphicalUiElement? over)
