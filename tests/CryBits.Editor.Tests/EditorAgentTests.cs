@@ -230,7 +230,7 @@ public sealed class EditorAgentTests
 
             ChangePrice(15, 99);
             await shell.ReloadIfChangedOutsideAsync(ct);
-            EditorSnapshot reloaded = await agent.ClickAsync("Health potion", ct);
+            EditorSnapshot reloaded = await agent.SnapshotAsync(ct);
             Assert.Equal("99", reloaded.Controls.Single(static c => c.Name == "Price").Value);
 
             await agent.TypeAsync("42", "Price", commit: true, ct);
