@@ -11,7 +11,9 @@
   "fightRule": "safe",
   "environment": {
     "darkness": 0,
-    "indoors": true
+    "indoors": true,
+    "stepSound": "a7a50000-0000-4000-8000-000000000109",
+    "music": "a7a50000-0000-4000-8000-000000000101"
   },
   "assetPalette": [
     "00000000-0000-0000-0000-000000000000",

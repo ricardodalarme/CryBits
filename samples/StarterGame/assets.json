@@ -6,6 +6,51 @@
       "path": "textures/fog.png"
     },
     {
+      "id": "a7a50000-0000-4000-8000-000000000101",
+      "kind": "music",
+      "path": "audio/music-village.wav"
+    },
+    {
+      "id": "a7a50000-0000-4000-8000-000000000102",
+      "kind": "music",
+      "path": "audio/music-cave.wav"
+    },
+    {
+      "id": "a7a50000-0000-4000-8000-000000000103",
+      "kind": "sound",
+      "path": "audio/ambient-wind.wav"
+    },
+    {
+      "id": "a7a50000-0000-4000-8000-000000000104",
+      "kind": "sound",
+      "path": "audio/ambient-cave.wav"
+    },
+    {
+      "id": "a7a50000-0000-4000-8000-000000000105",
+      "kind": "sound",
+      "path": "audio/weather-rain.wav"
+    },
+    {
+      "id": "a7a50000-0000-4000-8000-000000000106",
+      "kind": "sound",
+      "path": "audio/weather-thunder.wav"
+    },
+    {
+      "id": "a7a50000-0000-4000-8000-000000000107",
+      "kind": "sound",
+      "path": "audio/step-grass.wav"
+    },
+    {
+      "id": "a7a50000-0000-4000-8000-000000000108",
+      "kind": "sound",
+      "path": "audio/step-stone.wav"
+    },
+    {
+      "id": "a7a50000-0000-4000-8000-000000000109",
+      "kind": "sound",
+      "path": "audio/step-wood.wav"
+    },
+    {
       "id": "7793b033-4cbd-5755-b7fd-b58e81dc6184",
       "kind": "texture",
       "path": "textures/tiles-nature.png"

@@ -32,6 +32,21 @@ public sealed class StarterGameTests
 
             Assert.Equal(4, game.Maps.Count);
             Assert.All(game.Maps.Items, map => Assert.NotEmpty(map.Definition.Warps));
+            var village = game.Maps.Get(new MapId(Guid.Parse("db9435c7-ef10-5a47-90c7-5de774dbf274")));
+            var cave = game.Maps.Get(new MapId(Guid.Parse("ec8d132b-6338-5312-8430-17c415502d7f")));
+            Assert.NotNull(village.Definition.Environment.Music);
+            Assert.NotNull(cave.Definition.Environment.Music);
+            Assert.NotEqual(village.Definition.Environment.Music, cave.Definition.Environment.Music);
+            Assert.NotNull(village.Definition.Environment.AmbientSound);
+            Assert.NotNull(cave.Definition.Environment.AmbientSound);
+            Assert.NotEqual(village.Definition.Environment.AmbientSound, cave.Definition.Environment.AmbientSound);
+            Assert.NotNull(village.Definition.Environment.StepSound);
+            Assert.NotNull(cave.Definition.Environment.StepSound);
+            Assert.NotEqual(village.Definition.Environment.StepSound, cave.Definition.Environment.StepSound);
+            var storm = game.Definitions.Weathers.Get(
+                new ContentId<WeatherDefinition>(Guid.Parse("5eaa0000-0000-4000-8000-000000000003")));
+            Assert.NotNull(storm.Sound);
+            Assert.NotNull(storm.Thunder);
             Assert.Equal(3, game.Definitions.Classes.Items.Count);
             Assert.Equal(22, game.Definitions.Items.Items.Count);
             Assert.Single(game.Definitions.Shops.Items);
