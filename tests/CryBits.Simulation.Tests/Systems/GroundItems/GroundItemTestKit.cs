@@ -10,6 +10,7 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
 using CryBits.Contracts.Components;
+using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
@@ -59,13 +60,15 @@ internal static class GroundItemTestKit
     /// <param name="behavior">The behaviour of the fixture NPC.</param>
     /// <param name="movementSpeed">The movement speed of the fixture NPC.</param>
     /// <param name="aggroRangeTiles">The aggro range of the fixture NPC.</param>
+    /// <param name="fairPlay">Optional fair-play rules override.</param>
     /// <returns>The pinned content snapshot.</returns>
     internal static ContentSnapshot NewContent(
         ImmutableArray<LootEntry>? drops = null,
         int lootMultiplierPerMille = 1000,
         NpcBehavior behavior = NpcBehavior.Idle,
         int movementSpeed = 0,
-        int aggroRangeTiles = 0)
+        int aggroRangeTiles = 0,
+        FairPlayRules? fairPlay = null)
     {
         var classes = new DefinitionCatalog<ClassDefinition>(
         [
@@ -141,7 +144,10 @@ internal static class GroundItemTestKit
             new VitalsRules(0, 0, 0),
             GameRules.Default.Progression,
             new LootRules(lootMultiplierPerMille),
-            GameRules.Default.Shops);
+            GameRules.Default.Shops)
+        {
+            FairPlay = fairPlay ?? FairPlayRules.Default,
+        };
 
         return new ContentSnapshot(
             CoreSystemTestKit.Revision,
@@ -199,11 +205,13 @@ internal sealed class GroundZone
     /// <param name="reservations">The reservation stub, or <see langword="null"/>.</param>
     /// <param name="despawnTicks">The lifetime of a new stack, or a negative value for never.</param>
     /// <param name="custody">The durable item-custody seam, or <see langword="null"/>.</param>
+    /// <param name="parties">Optional party registry for shared loot ownership.</param>
     internal GroundZone(
         ContentSnapshot content,
         IInventoryReservationQuery? reservations = null,
         int despawnTicks = GroundItemSystem.DefaultDespawnTicks,
-        IItemCustodyJournal? custody = null)
+        IItemCustodyJournal? custody = null,
+        IPartyQuery? parties = null)
     {
         Content = content;
         World = GroundItemTestKit.NewWorld();
@@ -212,7 +220,8 @@ internal sealed class GroundZone
         Boundary = new BuffersPhaseBoundary(World);
         Random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
 
-        var descriptor = SystemDescriptor.FromInstance(new GroundItemSystem(reservations, despawnTicks, custody));
+        var descriptor = SystemDescriptor.FromInstance(
+            new GroundItemSystem(reservations, despawnTicks, custody, parties: parties));
         Graph = SystemGraph.Build(World.Components, [descriptor], Boundary);
     }
 

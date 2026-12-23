@@ -438,6 +438,8 @@ public static class CanonicalStateHasher
         AppendGuid(ref hasher, value.Item.Value);
         hasher.Append(value.Amount);
         hasher.Append(value.DespawnTick);
+        AppendGuid(ref hasher, value.Owner.Value);
+        hasher.Append(value.OwnedUntilTick);
     }
 
     /// <summary>Appends the conversation fields.</summary>

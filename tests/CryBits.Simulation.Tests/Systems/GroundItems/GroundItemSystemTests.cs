@@ -1,10 +1,12 @@
 using CryBits.Content.Definitions;
+using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
+using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Simulation.Tests.Systems.Inventory;
@@ -620,6 +622,139 @@ public sealed class GroundItemSystemTests
     {
         using var write = zone.World.Write<VitalsComponent>(npc);
         write.Value = zone.World.Read<VitalsComponent>(npc) with { Hp = 0 };
+    }
+
+    /// <summary>Monster loot belongs to its killer for the configured time, then anyone may take it.</summary>
+    [Fact]
+    public void Monster_loot_belongs_to_the_killer_until_the_owner_timer_expires()
+    {
+        var drops = ImmutableArray.Create(new LootEntry(GroundItemTestKit.Rock, 1000, 2, 2));
+        var content = GroundItemTestKit.NewContent(
+            drops: drops,
+            fairPlay: FairPlayRules.Default with { LootOwnerSeconds = 30 });
+        var zone = new GroundZone(content);
+        var alice = zone.AddPlayer(1, Tile);
+        var bruna = zone.AddPlayer(2, Tile);
+        var npc = zone.AddNpc(3, Tile, GroundItemTestKit.Looter);
+
+        Kill(zone, npc);
+        zone.StageEvent(new EntityDiedEvent(npc, alice, new Tick(1)));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        var loot = SingleGround(zone);
+        var stack = zone.World.Read<GroundItem>(loot);
+        Assert.Equal(zone.World.Entities.Key(alice), stack.Owner);
+        Assert.Equal(1 + (30 * 30), stack.OwnedUntilTick);
+
+        // Bruna cannot take Alice's loot before the 30-second protection ends.
+        zone.AddCommand(new PickupItemCommand(bruna, 1, loot));
+        zone.RunPhase(SystemPhase.GlobalDomain, 900);
+        AssertRejected(zone, CommandRejectionReason.NotYourLoot);
+        Assert.True(zone.World.Entities.IsAlive(loot));
+
+        // Once 30 seconds have passed, Bruna can pick it up.
+        zone.AddCommand(new PickupItemCommand(bruna, 2, loot));
+        zone.RunPhase(SystemPhase.GlobalDomain, 901);
+        Assert.False(zone.World.Entities.IsAlive(loot));
+        Assert.Equal(2, Held(zone, bruna, GroundItemTestKit.Rock));
+        zone.Spatial.Validate(zone.World);
+    }
+
+    /// <summary>Party members share loot ownership while in the same party.</summary>
+    [Fact]
+    public void Party_member_can_take_party_loot_before_expiry()
+    {
+        var drops = ImmutableArray.Create(new LootEntry(GroundItemTestKit.Rock, 1000, 1, 1));
+        var content = GroundItemTestKit.NewContent(
+            drops: drops,
+            fairPlay: FairPlayRules.Default with { LootOwnerSeconds = 30 });
+        var parties = new PartyRegistry(PartyRules.Default);
+        var zone = new GroundZone(content, parties: parties);
+        var alice = zone.AddPlayer(1, Tile);
+        var bruna = zone.AddPlayer(2, Tile);
+        var npc = zone.AddNpc(3, Tile, GroundItemTestKit.Looter);
+
+        var aliceKey = zone.World.Entities.Key(alice);
+        var brunaKey = zone.World.Entities.Key(bruna);
+        Assert.True(parties.TryInvite(new Tick(1), aliceKey, brunaKey, out _));
+        Assert.True(parties.TryAccept(new Tick(1), aliceKey, brunaKey, out _));
+
+        Kill(zone, npc);
+        zone.StageEvent(new EntityDiedEvent(npc, alice, new Tick(2)));
+        zone.RunPhase(SystemPhase.GlobalDomain, 2);
+
+        var loot = SingleGround(zone);
+        zone.AddCommand(new PickupItemCommand(bruna, 1, loot));
+        zone.RunPhase(SystemPhase.GlobalDomain, 10);
+
+        Assert.False(zone.World.Entities.IsAlive(loot));
+        Assert.Equal(1, Held(zone, bruna, GroundItemTestKit.Rock));
+    }
+
+    /// <summary>Player drops are free for all by default, and owned for DropOwnerSeconds when configured.</summary>
+    [Fact]
+    public void Player_drop_ownership_follows_fair_play_rules()
+    {
+        var ownedContent = GroundItemTestKit.NewContent(
+            fairPlay: FairPlayRules.Default with { DropOwnerSeconds = 10 });
+        var zone = new GroundZone(ownedContent);
+        var alice = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 2)));
+        var bruna = zone.AddPlayer(2, Tile);
+
+        zone.AddCommand(new DropItemCommand(alice, 1, 0, 1));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        var drop = SingleGround(zone);
+        zone.AddCommand(new PickupItemCommand(bruna, 1, drop));
+        zone.RunPhase(SystemPhase.GlobalDomain, 100);
+        AssertRejected(zone, CommandRejectionReason.NotYourLoot);
+
+        // Alice can take her own drop immediately.
+        zone.AddCommand(new PickupItemCommand(alice, 2, drop));
+        zone.RunPhase(SystemPhase.GlobalDomain, 101);
+        Assert.False(zone.World.Entities.IsAlive(drop));
+        Assert.Equal(2, Held(zone, alice, GroundItemTestKit.Rock));
+    }
+
+    /// <summary>A crowded zone stays inside MaxGroundItems, evicting the oldest cheap stacks first.</summary>
+    [Fact]
+    public void Crowded_zone_evicts_oldest_cheap_stacks_to_stay_within_limit()
+    {
+        var content = GroundItemTestKit.NewContent(
+            fairPlay: FairPlayRules.Default with { MaxGroundItems = 3 });
+        var zone = new GroundZone(content);
+        var player = zone.AddPlayer(
+            1,
+            Tile,
+            GroundItemTestKit.Inventory(
+                (GroundItemTestKit.Gold, 10),
+                (GroundItemTestKit.Elixir, 5),
+                (GroundItemTestKit.Rock, 5)));
+
+        // Drop cheap gold (price 1), expensive elixir (price 10), medium rock (price 5).
+        zone.AddCommand(new DropItemCommand(player, 1, 0, 1));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        zone.AddCommand(new DropItemCommand(player, 2, 1, 1));
+        zone.RunPhase(SystemPhase.GlobalDomain, 2);
+
+        zone.AddCommand(new DropItemCommand(player, 3, 2, 1));
+        zone.RunPhase(SystemPhase.GlobalDomain, 3);
+
+        Assert.Equal(3, Grounds(zone).Length);
+
+        // Dropping a fourth stack must evict the cheapest stack (Gold, price 1) and keep Elixir and Rock.
+        zone.AddCommand(new DropItemCommand(player, 4, 0, 2));
+        zone.RunPhase(SystemPhase.GlobalDomain, 4);
+
+        var remaining = Grounds(zone);
+        Assert.Equal(3, remaining.Length);
+        Assert.Contains(remaining, handle => zone.World.Read<GroundItem>(handle).Item == GroundItemTestKit.Elixir);
+        Assert.Contains(remaining, handle => zone.World.Read<GroundItem>(handle).Item == GroundItemTestKit.Rock);
+        Assert.Contains(remaining, handle =>
+            zone.World.Read<GroundItem>(handle).Item == GroundItemTestKit.Gold
+            && zone.World.Read<GroundItem>(handle).Amount == 2);
+        zone.Spatial.Validate(zone.World);
     }
 
     /// <summary>Asserts the single rejection reason of the phase.</summary>

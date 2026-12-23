@@ -8,6 +8,7 @@ using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Domain.History;
+using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
@@ -82,6 +83,7 @@ public sealed class GroundItemSystem : ISystem
     private readonly IInventoryReservationQuery? _reservations;
     private readonly IItemCustodyJournal? _custody;
     private readonly IItemHistoryJournal? _history;
+    private readonly IPartyQuery? _parties;
     private readonly int _despawnTicks;
     private readonly List<EntityHandle> _removing = [];
     private readonly Dictionary<EntityKey, OwnedDrop> _owners = [];
@@ -101,16 +103,19 @@ public sealed class GroundItemSystem : ISystem
     /// two characters, or <see langword="null"/> for an ephemeral host with no durable item custody.
     /// </param>
     /// <param name="history">The item history port, or <see langword="null"/> when history is off.</param>
+    /// <param name="parties">The party query that lets party members share loot ownership, or <see langword="null"/>.</param>
     public GroundItemSystem(
         IInventoryReservationQuery? reservations = null,
         int despawnTicks = DefaultDespawnTicks,
         IItemCustodyJournal? custody = null,
-        IItemHistoryJournal? history = null)
+        IItemHistoryJournal? history = null,
+        IPartyQuery? parties = null)
     {
         _reservations = reservations;
         _despawnTicks = despawnTicks;
         _custody = custody;
         _history = history;
+        _parties = parties;
     }
 
     /// <inheritdoc />
@@ -228,7 +233,23 @@ public sealed class GroundItemSystem : ISystem
             write.Value = updated;
         }
 
-        var ground = Spawn(context, world, groundKey, stack.Item, command.Amount, position.Map, position.Tile, tick, ref spawnIndex);
+        var dropOwnerSeconds = context.Content.Rules.FairPlay.DropOwnerSeconds;
+        var dropOwner = dropOwnerSeconds > 0 ? owner : default;
+        var dropOwnedUntil = dropOwnerSeconds > 0
+            ? DelayTicks(tick, (long)dropOwnerSeconds * context.Tick.Rate.Hertz)
+            : 0;
+        var ground = Spawn(
+            context,
+            world,
+            groundKey,
+            stack.Item,
+            command.Amount,
+            position.Map,
+            position.Tile,
+            tick,
+            dropOwner,
+            dropOwnedUntil,
+            ref spawnIndex);
         _owners[groundKey] = new OwnedDrop(owner, command.Actor);
         ItemHistoryFacts.Record(
             in context,
@@ -296,6 +317,12 @@ public sealed class GroundItemSystem : ISystem
         }
 
         var owner = world.Entities.Key(command.Actor);
+        if (!MayTake(ground, owner, tick))
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.NotYourLoot);
+            return;
+        }
+
         var groundKey = world.Entities.Key(command.GroundItem);
         var beforeInventory = world.Read<InventoryState>(command.Actor);
         var hadOwner = _owners.TryGetValue(groundKey, out var dropOwner);
@@ -432,6 +459,17 @@ public sealed class GroundItemSystem : ISystem
 
             var position = world.Read<Position>(death.Entity);
             var drops = definition.Drops;
+            var lootOwner = default(EntityKey);
+            var lootOwnedUntil = 0L;
+            var lootOwnerSeconds = context.Content.Rules.FairPlay.LootOwnerSeconds;
+            if (lootOwnerSeconds > 0
+                && death.Killer is { } killer
+                && world.Entities.IsAlive(killer)
+                && world.Has<PlayerProfile>(killer))
+            {
+                lootOwner = world.Entities.Key(killer);
+                lootOwnedUntil = DelayTicks(tick, (long)lootOwnerSeconds * context.Tick.Rate.Hertz);
+            }
 
             for (var entryIndex = 0; entryIndex < drops.Length; entryIndex++)
             {
@@ -454,7 +492,18 @@ public sealed class GroundItemSystem : ISystem
                     : minimum + (int)random.NextInt64(0, (long)maximum - minimum + 1);
 
                 var lootKey = GroundKey(context, spawnIndex);
-                Spawn(context, world, lootKey, entry.Item, amount, position.Map, position.Tile, tick, ref spawnIndex);
+                Spawn(
+                    context,
+                    world,
+                    lootKey,
+                    entry.Item,
+                    amount,
+                    position.Map,
+                    position.Tile,
+                    tick,
+                    lootOwner,
+                    lootOwnedUntil,
+                    ref spawnIndex);
                 _loot.Add(lootKey);
             }
         }
@@ -500,7 +549,7 @@ public sealed class GroundItemSystem : ISystem
         }
     }
 
-    /// <summary>Creates one ground stack and indexes it as non-collidable.</summary>
+    /// <summary>Creates one ground stack and indexes it as non-collidable, enforcing the zone cap first.</summary>
     private EntityHandle Spawn(
         in SystemContext context,
         World world,
@@ -510,17 +559,103 @@ public sealed class GroundItemSystem : ISystem
         MapId map,
         TilePosition tile,
         long tick,
+        EntityKey owner,
+        long ownedUntilTick,
         ref int spawnIndex)
     {
+        EnforceCap(context, world);
         spawnIndex++;
 
         var handle = world.Create(key);
         var position = new Position(map, tile.ToWorldCenter(), Direction.Down);
 
         world.Add(handle, position);
-        world.Add(handle, new GroundItem(item, amount, DespawnTick(tick)));
+        world.Add(handle, new GroundItem(item, amount, DespawnTick(context, tick), owner, ownedUntilTick));
         context.Spatial.Add(handle, position, collidable: false);
         return handle;
+    }
+
+    /// <summary>Whether an actor is allowed to pick up a ground stack at the running tick.</summary>
+    private bool MayTake(in GroundItem ground, EntityKey actor, long tick)
+    {
+        if (!ground.HasOwnerAt(tick) || ground.Owner.Equals(actor))
+        {
+            return true;
+        }
+
+        if (_parties is null || !_parties.TryGetParty(ground.Owner, out var party))
+        {
+            return false;
+        }
+
+        for (var index = 0; index < party.MemberCount; index++)
+        {
+            if (party.MemberAt(index).Equals(actor))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Evicts the cheapest oldest stacks when a zone reaches its ground-item limit.</summary>
+    private void EnforceCap(in SystemContext context, World world)
+    {
+        var limit = context.Content.Rules.FairPlay.MaxGroundItems;
+        if (limit <= 0)
+        {
+            return;
+        }
+
+        var active = 0;
+        foreach (var handle in world.Query<GroundItem>())
+        {
+            if (!IsStaged(handle))
+            {
+                active++;
+            }
+        }
+
+        while (active >= limit)
+        {
+            var victim = EntityHandle.None;
+            var victimValue = long.MaxValue;
+            var victimDespawn = long.MaxValue;
+
+            foreach (var handle in world.Query<GroundItem>())
+            {
+                if (IsStaged(handle))
+                {
+                    continue;
+                }
+
+                var item = world.Read<GroundItem>(handle);
+                var price = context.Content.Definitions.Items.TryGet(item.Item, out var definition)
+                    ? Math.Max(definition.Price, 0)
+                    : 0;
+                var value = (long)price * Math.Max(item.Amount, 0);
+                var despawn = item.DespawnTick > 0 ? item.DespawnTick : long.MaxValue;
+
+                if (victim.IsNone
+                    || value < victimValue
+                    || (value == victimValue && despawn < victimDespawn)
+                    || (value == victimValue && despawn == victimDespawn && handle.Index < victim.Index))
+                {
+                    victim = handle;
+                    victimValue = value;
+                    victimDespawn = despawn;
+                }
+            }
+
+            if (victim.IsNone)
+            {
+                break;
+            }
+
+            DestroyStage(context, world, victim);
+            active--;
+        }
     }
 
     /// <summary>Computes the deterministic durable key of the next ground stack.</summary>
@@ -532,15 +667,22 @@ public sealed class GroundItemSystem : ISystem
             spawnIndex);
 
     /// <summary>Computes the inclusive despawn tick, or zero for a stack that never expires.</summary>
-    private long DespawnTick(long tick)
+    private long DespawnTick(in SystemContext context, long tick)
     {
-        if (_despawnTicks <= 0)
+        long lifetime = _despawnTicks == DefaultDespawnTicks
+            ? (long)context.Content.Rules.FairPlay.GroundSeconds * context.Tick.Rate.Hertz
+            : _despawnTicks;
+        if (lifetime <= 0)
         {
             return 0;
         }
 
-        return tick > long.MaxValue - _despawnTicks ? long.MaxValue : tick + _despawnTicks;
+        return DelayTicks(tick, lifetime);
     }
+
+    /// <summary>Adds a tick delay without overflowing.</summary>
+    private static long DelayTicks(long tick, long delay) =>
+        tick > long.MaxValue - delay ? long.MaxValue : tick + delay;
 
     /// <summary>Stages one destruction once per tick and unindexes the entity immediately.</summary>
     private void DestroyStage(in SystemContext context, World world, EntityHandle handle)

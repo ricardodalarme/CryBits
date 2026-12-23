@@ -43,7 +43,7 @@ public sealed class RpgShared : IGameModule
         visitor.Component<EquipmentState>("rpg.equipment", ComponentId.Equipment, 320, ComponentFlags.Replicated | ComponentFlags.Persistent);
         visitor.Component<HotbarState>("rpg.hotbar", ComponentId.Hotbar, 200, ComponentFlags.Replicated | ComponentFlags.Persistent);
         visitor.Component<ShopSession>("rpg.shop_session", ComponentId.ShopSession, 20, ComponentFlags.Replicated);
-        visitor.Component<GroundItem>("rpg.ground_item", ComponentId.GroundItem, 32, ComponentFlags.Replicated);
+        visitor.Component<GroundItem>("rpg.ground_item", ComponentId.GroundItem, 56, ComponentFlags.Replicated);
         visitor.Component<DialogueSession>("rpg.dialogue_session", ComponentId.DialogueSession, 28, ComponentFlags.ServerOnly);
         visitor.Component<QuestLog>("rpg.quest_log", ComponentId.QuestLog, 4608, ComponentFlags.Replicated | ComponentFlags.Persistent);
         visitor.Component<CustomVitals>("rpg.custom_vitals", ComponentId.CustomVitals, 112, ComponentFlags.Replicated | ComponentFlags.Persistent);
