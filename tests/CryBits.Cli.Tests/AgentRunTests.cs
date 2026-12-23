@@ -8,6 +8,10 @@ namespace CryBits.Cli.Tests;
 /// <summary>Scheduled exploratory agent test runs, budgets, deduplication and replayable reports (E17-08).</summary>
 public sealed class AgentRunTests
 {
+    // These tests run a real game, so a wall-clock budget would make their result depend on how busy the
+    // machine is. Only the limit under test may stop a mission.
+    private static readonly TimeSpan NoTimeLimit = TimeSpan.FromHours(1);
+
     [Fact]
     public void Catalog_defines_all_five_missions_with_valid_time_and_cost_limits()
     {
@@ -71,6 +75,7 @@ public sealed class AgentRunTests
                     Game = Path.Combine("samples", "StarterGame"),
                     Seed = 7,
                     OutputDirectory = output,
+                    TimeLimitOverride = NoTimeLimit,
                     Missions =
                     [
                         AgentMissionCatalog.Find("new-game-maker")!,
@@ -126,7 +131,7 @@ public sealed class AgentRunTests
             var runner = new AgentMissionRunner(repository);
             AgentMission tiny = AgentMissionCatalog.Find("new-player")! with
             {
-                Budget = new AgentMissionBudget(TimeSpan.FromMinutes(1), 0.10m, MaxSteps: 1),
+                Budget = new AgentMissionBudget(NoTimeLimit, 0.10m, MaxSteps: 1),
             };
 
             AgentRunReport report = await runner.RunAsync(
