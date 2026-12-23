@@ -279,9 +279,10 @@ module can bring items, text and definitions of its own. Without `--modules`, th
 
 ## Still open
 
-- **Built-in features.** `RpgShared` registers the engine's components only. No built-in system,
-  command or event is a module yet, so there are no `rpg.` names to order against; the server still
-  schedules its built-in systems by hand alongside the module descriptors.
+- **Built-in features.** `RpgShared` registers the engine's components and `RpgServer` registers the
+  engine's built-in systems with `rpg.*` names, so the server and the simulation harness share one
+  system list and modules can order against built-in systems. Built-in commands and events are not
+  modules yet.
 - **Commands and events over the network** (E03-04). A module command or event crosses the wire
   and the sample round-trips, but per-command rate limits and a declared works-while-dead flag are
   not part of the API yet. The handshake now compares the game's module contract; module event
