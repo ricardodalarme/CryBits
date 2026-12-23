@@ -427,24 +427,42 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             }
 
             entry.Lingering = false;
-            entry.ReturnAskedAtTick = 0;
             entry.ProjectionConsumed = false;
             return true;
         }
     }
 
-    /// <summary>Whether a session asked to load a lingering character a short while ago.</summary>
-    /// <param name="key">The entity key of the lingering character.</param>
-    /// <param name="now">The running tick.</param>
-    /// <param name="window">How long a request keeps the character in the world, in ticks.</param>
-    public bool IsReturnExpected(EntityKey key, Tick now, long window)
+    /// <summary>Whether a character is in the world without a session.</summary>
+    /// <param name="characterId">The durable character identity.</param>
+    public bool IsLingering(Guid characterId)
     {
         lock (_stateGate)
         {
-            return _entriesByKey.TryGetValue(key, out var entry)
-                && entry.Lingering
-                && entry.ReturnAskedAtTick > 0
-                && now.Value - entry.ReturnAskedAtTick < window;
+            return _entriesByCharacter.TryGetValue(characterId, out var entry) && entry.Bound && entry.Lingering;
+        }
+    }
+
+    /// <summary>
+    /// Releases a lingering character whose time in the world is over, unless a session or an operation holds
+    /// it. A login that loaded it must return to the live character, never to the copy it loaded.
+    /// </summary>
+    /// <param name="key">The entity key of the lingering character.</param>
+    /// <param name="isClaimed">Whether a character is held; a claim is taken before the character is loaded.</param>
+    /// <returns><see langword="true"/> when the character was released and may leave the world.</returns>
+    public bool TryReleaseLingering(EntityKey key, Func<Guid, bool> isClaimed)
+    {
+        ArgumentNullException.ThrowIfNull(isClaimed);
+
+        // Decided under the gate a claim reads through, so a claim sees either the character or its last save.
+        lock (_stateGate)
+        {
+            if (_entriesByKey.TryGetValue(key, out var entry) && isClaimed(entry.CharacterId))
+            {
+                return false;
+            }
+
+            Release(key);
+            return true;
         }
     }
 
@@ -486,7 +504,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
                     // A lingering character is loaded to return to it, never to spawn from the stored copy,
                     // and its fight keeps queueing saves; only a half-written change holds the claim back.
-                    entry.ReturnAskedAtTick = _tick.Value;
                     return HasPendingPairLocked(characterId);
                 }
 
@@ -2435,9 +2452,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
         /// <summary>Whether the character is in the world without a session.</summary>
         internal bool Lingering { get; set; }
-
-        /// <summary>The tick a session last asked to load the lingering character, or zero.</summary>
-        internal long ReturnAskedAtTick { get; set; }
     }
 
     /// <summary>Where a player-dropped stack lies and who dropped it.</summary>

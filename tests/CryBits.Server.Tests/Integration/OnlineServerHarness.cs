@@ -277,7 +277,10 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         RemoteAddress = remoteAddress;
         PartyService = new PartyService(StoreFactory);
         Authentication = authentication ?? new AuthenticationService(StoreFactory, hasher, bans: Bans);
-        Claims = new CharacterClaims(id => Persistence!.HasPendingSave(id), TimeSpan.FromSeconds(1));
+        Claims = new CharacterClaims(
+            id => Persistence!.HasPendingSave(id),
+            TimeSpan.FromSeconds(1),
+            id => Persistence!.IsLingering(id));
         Characters = characters ?? new CharacterService(StoreFactory, PartyService, claims: Claims, moderation: Moderation);
         Spawner = spawnerFactory?.Invoke(Parties) ?? new CharacterSpawner(Parties);
         Worker = new RepositoryWriteWorker(CharactersRepository);
@@ -385,7 +388,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             presence: new PartySessionPresence(Parties),
             spawnRequests: SpawnRequests,
             spawner: Spawner,
-            adminTeleports: AdminTeleports);
+            adminTeleports: AdminTeleports,
+            claims: Claims);
 
         if (publishContent)
         {
@@ -645,7 +649,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         ProtocolVersion? version = null,
         ContentHash? schemaHash = null,
         bool tickAfterReady = true,
-        bool waitForSpawnTicket = true)
+        bool waitForSpawnTicket = true,
+        Action? whileLoading = null)
     {
         OnlineClient client = await ConnectClientAsync(cancellationToken);
         Actor = client.Actor;
@@ -657,7 +662,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             version,
             schemaHash,
             tickAfterReady,
-            waitForSpawnTicket);
+            waitForSpawnTicket,
+            whileLoading);
     }
 
     public async Task<SessionActor> CompleteHandshakeOnAsync(
@@ -667,7 +673,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         ProtocolVersion? version = null,
         ContentHash? schemaHash = null,
         bool tickAfterReady = true,
-        bool waitForSpawnTicket = true)
+        bool waitForSpawnTicket = true,
+        Action? whileLoading = null)
     {
         SessionActor actor = client.Actor;
         Channel = client.Channel;
@@ -716,6 +723,9 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         var contentManifest = Assert.IsType<ContentManifest>(manifest.Payload);
         Assert.Equal(Content.Revision, new ContentRevision(contentManifest.ContentRevision));
         Assert.Equal((uint)Content.Assets.Count, contentManifest.AssetCount);
+
+        // The server holds the loaded character; the client is still loading content.
+        whileLoading?.Invoke();
 
         await SendHandshakeAsync(
             client.Channel,

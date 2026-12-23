@@ -151,8 +151,7 @@ public sealed class ServerTickHost :
     private readonly List<SessionId> _spawnScratch = [];
     private readonly List<EntityKey> _lingeringScratch = [];
 
-    // A login that loaded a lingering character has this long to reach the world.
-    private const int ReturnWindowSeconds = 10;
+    private readonly Func<Guid, bool> _isClaimed;
     private SessionActor[] _tickSessions = [];
     private int _tickSessionCount;
 
@@ -223,6 +222,10 @@ public sealed class ServerTickHost :
     /// <param name="recorder">
     /// Records the simulation's inputs on a development server, or <see langword="null"/> to record nothing.
     /// </param>
+    /// <param name="claims">
+    /// The characters held by sessions, so a lingering one stays while a login loads it, or
+    /// <see langword="null"/> when no session claims characters.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
     /// <exception cref="ArgumentException">The declared zone layout is not usable.</exception>
@@ -252,8 +255,10 @@ public sealed class ServerTickHost :
         ModuleEventDispatcher? moduleEvents = null,
         PartyRegistry? parties = null,
         AdminTeleportQueue? adminTeleports = null,
-        TickRecorder? recorder = null)
+        TickRecorder? recorder = null,
+        CharacterClaims? claims = null)
     {
+        _isClaimed = claims is null ? static _ => false : claims.IsClaimed;
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
         _world = world ?? throw new ArgumentNullException(nameof(world));
         _content = content ?? throw new ArgumentNullException(nameof(content));
@@ -2482,8 +2487,7 @@ public sealed class ServerTickHost :
         _lingeringScratch.Clear();
         foreach (var pair in _lingering)
         {
-            if (!ShouldLinger(pair.Value.Zone, pair.Value.Handle, tick)
-                && !_persistence.IsReturnExpected(pair.Key, tick, ReturnWindowSeconds * _options.TickRate))
+            if (!ShouldLinger(pair.Value.Zone, pair.Value.Handle, tick))
             {
                 _lingeringScratch.Add(pair.Key);
             }
@@ -2492,7 +2496,7 @@ public sealed class ServerTickHost :
         for (var index = 0; index < _lingeringScratch.Count; index++)
         {
             var key = _lingeringScratch[index];
-            if (_lingering.Remove(key, out var entry))
+            if (_persistence.TryReleaseLingering(key, _isClaimed) && _lingering.Remove(key, out var entry))
             {
                 DespawnEntity(entry.Zone, entry.Key, entry.Handle, tick);
             }

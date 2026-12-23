@@ -202,7 +202,7 @@ public sealed class CharacterService : ICharacterService
         }
 
         using var claim = await _claims.TryClaimAsync(characterId, cancellationToken).ConfigureAwait(false);
-        if (claim is null)
+        if (claim is null || _claims.IsLingering(characterId))
         {
             return Result.Fail(CharacterErrors.InUseError());
         }

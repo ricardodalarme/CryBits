@@ -171,7 +171,10 @@ public static class ServerCompositionExtensions
             provider.GetRequiredService<TimeProvider>()));
         services.TryAddSingleton<IPartyService, PartyService>();
         services.TryAddSingleton(provider =>
-            new CharacterClaims(provider.GetRequiredService<TickCharacterPersistence>().HasPendingSave));
+        {
+            var persistence = provider.GetRequiredService<TickCharacterPersistence>();
+            return new CharacterClaims(persistence.HasPendingSave, isLingering: persistence.IsLingering);
+        });
         services.TryAddSingleton<ICharacterService, CharacterService>();
         services.TryAddSingleton<ITradeSessionRegistry, TradeSessionRegistry>();
         services.TryAddSingleton<ISessionDrainSteps, SessionDrainer>();
@@ -409,7 +412,8 @@ public static class ServerCompositionExtensions
                 recorder: server.Development && server.Record.Length > 0 ? new TickRecorder(server.Record) : null,
                 moduleEvents: provider.GetRequiredService<ModuleEventDispatcher>(),
                 parties: provider.GetRequiredService<PartyRegistry>(),
-                adminTeleports: provider.GetRequiredService<AdminTeleportQueue>());
+                adminTeleports: provider.GetRequiredService<AdminTeleportQueue>(),
+                claims: provider.GetRequiredService<CharacterClaims>());
         });
         services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<ServerTickHost>());
         services.TryAddSingleton<ITickControl>(provider => provider.GetRequiredService<ServerTickHost>());

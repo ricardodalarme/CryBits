@@ -149,6 +149,72 @@ public sealed class CombatLingerTests
         Assert.True(harness.Parties.TryGetParty(key, out _));
     }
 
+    [Fact]
+    public async Task A_slow_login_returns_to_the_live_character_and_not_the_stored_copy()
+    {
+        await using var harness = new OnlineServerHarness();
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        var (handle, _) = await DisconnectInCombatAsync(harness, ct);
+        using (var write = harness.Zone.World.Write<Vitals>(handle))
+        {
+            write.Value = write.Value with { Hp = 7 };
+        }
+
+        harness.Tick();
+
+        // Loading outlasts the fight, as a client may take up to 45 seconds to enter.
+        SessionActor second = await harness.CompleteHandshakeAsync(ct, whileLoading: () =>
+        {
+            for (var step = 0; step < 420; step++)
+            {
+                harness.Tick();
+            }
+        });
+
+        Assert.Equal(SessionState.Active, second.State);
+        Assert.Equal(handle, second.SpawnHandle);
+        Assert.Equal(7, harness.Zone.World.Read<Vitals>(second.SpawnHandle).Hp);
+    }
+
+    [Fact]
+    public async Task A_login_that_is_given_up_lets_the_lingering_character_leave()
+    {
+        await using var harness = new OnlineServerHarness();
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        var (handle, _) = await DisconnectInCombatAsync(harness, ct);
+
+        SessionActor second = await harness.CompleteHandshakeAsync(
+            ct,
+            tickAfterReady: false,
+            waitForSpawnTicket: false);
+        second.RequestAbort(SessionCloseReason.ClientRequest);
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (harness.Claims.IsClaimed(harness.Character.Id) && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(5, ct);
+        }
+
+        for (var step = 0; step < 305; step++)
+        {
+            harness.Tick();
+        }
+
+        Assert.False(harness.Zone.World.Entities.IsAlive(handle));
+    }
+
+    [Fact]
+    public async Task A_lingering_character_cannot_be_deleted()
+    {
+        await using var harness = new OnlineServerHarness();
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        _ = await DisconnectInCombatAsync(harness, ct);
+
+        var deleted = await harness.Characters.DeleteAsync(harness.Account.Id, harness.Character.Id, ct);
+
+        Assert.True(deleted.IsFailure);
+        Assert.True(harness.CharactersRepository.Characters.ContainsKey(harness.Character.Id));
+    }
+
     private static async Task<(EntityHandle Handle, SessionActor Actor)> DisconnectInCombatAsync(
         OnlineServerHarness harness,
         CancellationToken ct)
