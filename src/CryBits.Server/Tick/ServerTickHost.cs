@@ -11,6 +11,7 @@ using CryBits.Networking.Abstractions;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
+using CryBits.Server.Admin;
 using CryBits.Server.Characters;
 using CryBits.Server.Ingress;
 using CryBits.Server.Interest;
@@ -127,6 +128,7 @@ public sealed class ServerTickHost :
     private readonly Dictionary<SessionId, ulong> _partyRosters = [];
     private readonly Dictionary<EntityKey, ServerObserverReplication> _observersByKey = [];
     private readonly Dictionary<ulong, PartyRosterSnapshot> _partyRosterCache = [];
+    private readonly AdminTeleportQueue _adminTeleports;
     private readonly ServerIngress _ingress;
     private readonly ServerTickPipeline _pipeline;
     private readonly ServerTickDriver _driver;
@@ -205,6 +207,9 @@ public sealed class ServerTickHost :
     /// The world-scoped party registry the host drains for social events and party interest, or
     /// <see langword="null"/> when the host runs no parties.
     /// </param>
+    /// <param name="adminTeleports">
+    /// The tick-boundary administrative teleport queue, or <see langword="null"/> for an unshared queue.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
     /// <exception cref="ArgumentException">The declared zone layout is not usable.</exception>
@@ -232,7 +237,8 @@ public sealed class ServerTickHost :
         CharacterSpawnQueue? spawnRequests = null,
         ICharacterSpawner? spawner = null,
         ModuleEventDispatcher? moduleEvents = null,
-        PartyRegistry? parties = null)
+        PartyRegistry? parties = null,
+        AdminTeleportQueue? adminTeleports = null)
     {
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
         _world = world ?? throw new ArgumentNullException(nameof(world));
@@ -254,6 +260,7 @@ public sealed class ServerTickHost :
         _spawner = spawner ?? new CharacterSpawner();
         _moduleEvents = moduleEvents;
         _parties = parties;
+        _adminTeleports = adminTeleports ?? new AdminTeleportQueue();
         _flowPolicy = flowPolicy ?? SnapshotClientFlowPolicy.Default;
 
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(_aliasCapacity, nameof(aliasCapacity));
@@ -470,6 +477,7 @@ public sealed class ServerTickHost :
     public void ExecuteSpawnRequests(Tick tick)
     {
         PruneReleasedSpawns(tick);
+        ApplyAdminTeleports(tick);
         TransferWarped(tick);
 
         _spawnTickets.Clear();
@@ -481,6 +489,156 @@ public sealed class ServerTickHost :
         }
 
         _spawnTickets.Clear();
+    }
+
+    /// <summary>
+    /// Applies queued administrative teleports at the tick boundary.
+    /// </summary>
+    /// <remarks>
+    /// A same-zone teleport validates collision and rewrites the authoritative position and spatial index
+    /// immediately. A cross-zone teleport writes a committed <see cref="ZoneTransfer"/> so the ordinary
+    /// transfer path copies the character between zones and keeps the observer, persistence binding and
+    /// spatial index consistent. An invalid destination leaves the character where it is and is logged.
+    /// </remarks>
+    private void ApplyAdminTeleports(Tick tick)
+    {
+        var pending = _adminTeleports.Drain();
+        if (pending.Length == 0)
+        {
+            return;
+        }
+
+        var content = _content.Snapshot;
+        if (content is null)
+        {
+            _logger.LogWarning(
+                "Dropped {Count} admin teleport request(s) at tick {Tick} because no live content is published.",
+                pending.Length,
+                tick.Value);
+            return;
+        }
+
+        foreach (var request in pending)
+        {
+            SessionId? foundSession = null;
+            var spawned = default(SpawnedCharacter);
+            foreach (var pair in _spawned)
+            {
+                if (!_sessions.TryGet(pair.Key, out var actor)
+                    || actor.HasDisconnected
+                    || actor.State != SessionState.Active
+                    || actor.CharacterId != request.CharacterId
+                    || actor.AccountId != request.AccountId)
+                {
+                    continue;
+                }
+
+                foundSession = pair.Key;
+                spawned = pair.Value;
+                break;
+            }
+
+            if (foundSession is not { } session
+                || _world.FindZone(spawned.Zone) is not { } source
+                || !source.World.Entities.IsAlive(spawned.Handle))
+            {
+                _logger.LogDebug(
+                    "Admin teleport of character {CharacterId} skipped at tick {Tick}: the character is not active in a simulated zone.",
+                    request.CharacterId,
+                    tick.Value);
+                continue;
+            }
+
+            if (!content.Maps.TryGet(request.Map, out var targetMap))
+            {
+                _logger.LogWarning(
+                    "Admin teleport of character {CharacterId} skipped at tick {Tick}: map {MapId} is not part of the live content.",
+                    request.CharacterId,
+                    tick.Value,
+                    request.Map.Value);
+                continue;
+            }
+
+            var targetZone = targetMap.Definition.Zone;
+            if (_world.FindZone(targetZone) is null)
+            {
+                _logger.LogWarning(
+                    "Admin teleport of character {CharacterId} skipped at tick {Tick}: zone {ZoneId} is not simulated.",
+                    request.CharacterId,
+                    tick.Value,
+                    targetZone);
+                continue;
+            }
+
+            if (targetZone == source.Id)
+            {
+                var current = source.World.Read<Position>(spawned.Handle);
+                var destination = new Position(
+                    request.Map,
+                    request.Tile.ToWorldCenter(),
+                    current.Facing);
+                if (!FreeMovementKernel.Fits(
+                        new MapWalls(new MapCatalogCollision(content.Maps), request.Map),
+                        destination.World,
+                        CharacterBody.Box))
+                {
+                    _logger.LogWarning(
+                        "Admin teleport of character {CharacterId} skipped at tick {Tick}: destination tile {Tile} on map {MapId} is blocked.",
+                        request.CharacterId,
+                        tick.Value,
+                        request.Tile,
+                        request.Map.Value);
+                    continue;
+                }
+
+                try
+                {
+                    source.Spatial.Remove(spawned.Handle);
+                    using (var position = source.World.Write<Position>(spawned.Handle))
+                    {
+                        position.Value = destination;
+                    }
+
+                    using (var movement = source.World.Write<Movement>(spawned.Handle))
+                    {
+                        movement.Value = new Movement(0, movement.Value.Mode, 0, Moving: false);
+                    }
+
+                    using (var combat = source.World.Write<Combat>(spawned.Handle))
+                    {
+                        combat.Value = new Combat(
+                            EntityHandle.None,
+                            0,
+                            content.Rules.Combat.AttackCooldownTicks);
+                    }
+
+                    source.Spatial.Add(spawned.Handle, destination, collidable: false);
+                }
+                catch (Exception exception) when (exception is not OutOfMemoryException)
+                {
+                    _logger.LogWarning(
+                        exception,
+                        "Admin teleport of character {CharacterId} at tick {Tick} failed; the character stays in its source position.",
+                        request.CharacterId,
+                        tick.Value);
+                }
+
+                continue;
+            }
+
+            // Cross-zone: reuse the transfer path with a committed state, which skips the authored-warp
+            // requirement and moves the entity when TransferWarped runs later in this same tick.
+            using (var transfer = source.World.Write<ZoneTransfer>(spawned.Handle))
+            {
+                transfer.Value = new ZoneTransfer(
+                    targetZone,
+                    request.Map,
+                    request.Tile,
+                    TransferState.Committed);
+            }
+
+            _ = session;
+        }
     }
 
     /// <summary>
@@ -666,7 +824,13 @@ public sealed class ServerTickHost :
 
         var from = source.World.Read<Position>(spawned.Handle);
         Position destination;
-        if (IsPlayerRespawnPending(source.World, spawned.Handle, tick))
+        if (transfer.State == TransferState.Committed)
+        {
+            // A committed transfer is an explicit administrative teleport: it names its destination
+            // directly instead of requiring an authored warp edge at the source tile.
+            destination = new Position(transfer.TargetMap, transfer.TargetPosition.ToWorldCenter(), from.Facing);
+        }
+        else if (IsPlayerRespawnPending(source.World, spawned.Handle, tick))
         {
             if (!TryResolveRespawnDestination(
                     content,

@@ -116,6 +116,9 @@ public sealed record ServerOptions
     /// <summary>The password-hashing cost and concurrency settings.</summary>
     public PasswordHashingOptions PasswordHashing { get; init; } = new();
 
+    /// <summary>Optional OpenTelemetry metrics and traces, switched off by default.</summary>
+    public ServerTelemetryOptions Telemetry { get; init; } = new();
+
     /// <summary>Builds a validated tick rate from <see cref="TickRate"/>.</summary>
     /// <returns>The tick rate.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>

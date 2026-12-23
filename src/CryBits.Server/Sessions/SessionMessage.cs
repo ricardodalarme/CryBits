@@ -34,7 +34,11 @@ public abstract record SessionMessage
     /// The account version the credentials were checked against. A credential change at a newer version
     /// supersedes the login.
     /// </param>
-    public sealed record AuthenticationSucceeded(Guid AccountId, long CredentialVersion = 0) : SessionMessage;
+    /// <param name="AccessLevel">The account access level copied for administrative authorization.</param>
+    public sealed record AuthenticationSucceeded(
+        Guid AccountId,
+        long CredentialVersion = 0,
+        byte AccessLevel = 0) : SessionMessage;
 
     /// <summary>The credentials were refused.</summary>
     /// <param name="ReasonCode">A stable local reason code, never a password or token.</param>

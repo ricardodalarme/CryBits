@@ -18,6 +18,7 @@ using CryBits.Networking.Errors;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Handshake;
 using CryBits.Networking.Messages;
+using CryBits.Server.Admin;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
 using CryBits.Server.Interest;
@@ -233,7 +234,9 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         ContentSnapshot? contentSnapshot = null,
         bool withSecondZone = false,
         IReadOnlyList<ISystem>? systems = null,
-        ILoggerFactory? loggerFactory = null)
+        ILoggerFactory? loggerFactory = null,
+        bool withBans = false,
+        string? remoteAddress = null)
     {
         Clock = new FakeServerClock();
         Content = contentSnapshot ?? BuildContent();
@@ -269,8 +272,10 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         Character = TestData.Character("Alice", accountId: account.Id) with { Version = 0 };
         CharactersRepository.Characters[Character.Id] = Character;
 
+        Bans = withBans ? new BanService(StoreFactory) : null;
+        RemoteAddress = remoteAddress;
         PartyService = new PartyService(StoreFactory);
-        Authentication = authentication ?? new AuthenticationService(StoreFactory, hasher);
+        Authentication = authentication ?? new AuthenticationService(StoreFactory, hasher, bans: Bans);
         Claims = new CharacterClaims(id => Persistence!.HasPendingSave(id), TimeSpan.FromSeconds(1));
         Characters = characters ?? new CharacterService(StoreFactory, PartyService, claims: Claims);
         Spawner = spawnerFactory?.Invoke(Parties) ?? new CharacterSpawner(Parties);
@@ -374,7 +379,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             _loggerFactory,
             presence: new PartySessionPresence(Parties),
             spawnRequests: SpawnRequests,
-            spawner: Spawner);
+            spawner: Spawner,
+            adminTeleports: AdminTeleports);
 
         if (publishContent)
         {
@@ -434,6 +440,18 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
     }
 
     public IAccountRecoveryService? Recovery { get; set; }
+
+    /// <summary>The persistent ban service when the harness enforces bans.</summary>
+    public IBanService? Bans { get; }
+
+    /// <summary>The tick-boundary administrative teleport queue the mounted host consumes.</summary>
+    public AdminTeleportQueue AdminTeleports { get; } = new();
+
+    /// <summary>The administrative service wired into created actors when set before connecting.</summary>
+    public IAdminService? Admin { get; set; }
+
+    /// <summary>The normalized peer address the handshake and sessions carry.</summary>
+    public string? RemoteAddress { get; }
 
     public CharacterRecord Character { get; }
 
@@ -876,7 +894,9 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             transport,
             pipeline,
             SpawnRequests,
-            AccountGate);
+            AccountGate,
+            RemoteAddress,
+            Admin);
         _created.Add(actor);
         return actor;
     }
@@ -917,7 +937,9 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             transport,
             pipeline,
             SpawnRequests,
-            AccountGate);
+            AccountGate,
+            RemoteAddress,
+            Admin);
         _created.Add(actor);
         Actor = actor;
         return actor;
@@ -937,8 +959,9 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             NullLogger<SessionHandshakePipeline>.Instance,
             _registration,
             Claims,
-            remoteAddress: null,
-            recovery: Recovery);
+            remoteAddress: RemoteAddress,
+            recovery: Recovery,
+            bans: Bans);
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()

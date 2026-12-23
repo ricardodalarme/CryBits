@@ -145,6 +145,132 @@ public sealed class HostEndpointTests
         }
     }
 
+
+    [Fact]
+    public async Task Live_ready_and_degraded_endpoints_report_clear_states()
+    {
+        var runtime = await BuildStartedRuntimeAsync();
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddRouting();
+        builder.Services.AddHealthChecks().AddCheck<ServerHealthCheck>("server");
+        builder.Services.AddSingleton(runtime);
+
+        await using var app = builder.Build();
+        ServerEndpoints.Map(app);
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        try
+        {
+            var address = app.Services
+                .GetRequiredService<IServer>()
+                .Features
+                .Get<IServerAddressesFeature>()!
+                .Addresses
+                .Single();
+            using var client = new HttpClient { BaseAddress = new Uri(address) };
+
+            using var live = await client.GetAsync(new Uri("/health/live", UriKind.Relative), TestContext.Current.CancellationToken);
+            var liveBody = await live.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(System.Net.HttpStatusCode.OK, live.StatusCode);
+            Assert.Contains("\"running\":true", liveBody, StringComparison.Ordinal);
+
+            using var ready = await client.GetAsync(new Uri("/health/ready", UriKind.Relative), TestContext.Current.CancellationToken);
+            var readyBody = await ready.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(System.Net.HttpStatusCode.OK, ready.StatusCode);
+            Assert.Contains("\"ready\":true", readyBody, StringComparison.Ordinal);
+
+            using var degraded = await client.GetAsync(new Uri("/health/degraded", UriKind.Relative), TestContext.Current.CancellationToken);
+            var degradedBody = await degraded.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(System.Net.HttpStatusCode.OK, degraded.StatusCode);
+            Assert.Contains("\"degraded\":false", degradedBody, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await app.StopAsync(TestContext.Current.CancellationToken);
+            await runtime.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Degraded_endpoint_reports_degraded_without_failing_liveness()
+    {
+        var runtime = await BuildStartedRuntimeAsync(faultedSessions: 1);
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddRouting();
+        builder.Services.AddHealthChecks().AddCheck<ServerHealthCheck>("server");
+        builder.Services.AddSingleton(runtime);
+
+        await using var app = builder.Build();
+        ServerEndpoints.Map(app);
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        try
+        {
+            var address = app.Services
+                .GetRequiredService<IServer>()
+                .Features
+                .Get<IServerAddressesFeature>()!
+                .Addresses
+                .Single();
+            using var client = new HttpClient { BaseAddress = new Uri(address) };
+
+            using var live = await client.GetAsync(new Uri("/health/live", UriKind.Relative), TestContext.Current.CancellationToken);
+            Assert.Equal(System.Net.HttpStatusCode.OK, live.StatusCode);
+
+            using var degraded = await client.GetAsync(new Uri("/health/degraded", UriKind.Relative), TestContext.Current.CancellationToken);
+            var body = await degraded.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(System.Net.HttpStatusCode.OK, degraded.StatusCode);
+            Assert.Contains("\"degraded\":true", body, StringComparison.Ordinal);
+            Assert.Contains("Degraded", body, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await app.StopAsync(TestContext.Current.CancellationToken);
+            await runtime.DisposeAsync();
+        }
+    }
+
+    [Fact]
+    public async Task Stopped_runtime_reports_not_live_and_not_ready()
+    {
+        var runtime = BuildStoppedRuntime();
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseUrls("http://127.0.0.1:0");
+        builder.Services.AddRouting();
+        builder.Services.AddHealthChecks().AddCheck<ServerHealthCheck>("server");
+        builder.Services.AddSingleton(runtime);
+
+        await using var app = builder.Build();
+        ServerEndpoints.Map(app);
+        await app.StartAsync(TestContext.Current.CancellationToken);
+
+        try
+        {
+            var address = app.Services
+                .GetRequiredService<IServer>()
+                .Features
+                .Get<IServerAddressesFeature>()!
+                .Addresses
+                .Single();
+            using var client = new HttpClient { BaseAddress = new Uri(address) };
+
+            using var live = await client.GetAsync(new Uri("/health/live", UriKind.Relative), TestContext.Current.CancellationToken);
+            Assert.Equal(System.Net.HttpStatusCode.ServiceUnavailable, live.StatusCode);
+
+            using var ready = await client.GetAsync(new Uri("/health/ready", UriKind.Relative), TestContext.Current.CancellationToken);
+            Assert.Equal(System.Net.HttpStatusCode.ServiceUnavailable, ready.StatusCode);
+            var body = await ready.Content.ReadAsStringAsync(TestContext.Current.CancellationToken);
+            Assert.Contains("\"ready\":false", body, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await app.StopAsync(TestContext.Current.CancellationToken);
+            await runtime.DisposeAsync();
+        }
+    }
+
     private static async Task<ServerRuntime> BuildStartedRuntimeAsync(int faultedSessions = 0)
     {
         var runtime = BuildStoppedRuntime(faultedSessions);

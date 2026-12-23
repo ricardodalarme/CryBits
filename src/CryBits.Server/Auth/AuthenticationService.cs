@@ -1,6 +1,7 @@
 using CryBits.Core.Results;
 using CryBits.Persistence;
 using CryBits.Persistence.Models;
+using CryBits.Server.Admin;
 using CryBits.Server.Persistence;
 
 namespace CryBits.Server.Auth;
@@ -20,6 +21,9 @@ public static class AuthenticationErrors
     /// <summary>The account exists but is not active.</summary>
     public const string AccountDisabled = "auth.account_disabled";
 
+    /// <summary>The account or its address is banned.</summary>
+    public const string AccountBanned = "auth.account_banned";
+
     /// <summary>The request is malformed.</summary>
     public const string InvalidRequest = "auth.invalid_request";
 
@@ -33,6 +37,10 @@ public static class AuthenticationErrors
     /// <summary>Creates a disabled-account failure.</summary>
     public static Error AccountDisabledError() =>
         new(AccountDisabled, "The account is disabled.");
+
+    /// <summary>Creates a banned-account failure.</summary>
+    public static Error AccountBannedError() =>
+        new(AccountBanned, "This account or address is banned.");
 
     /// <summary>Creates an invalid-request failure.</summary>
     /// <param name="message">The human-readable detail.</param>
@@ -94,20 +102,24 @@ public sealed class AuthenticationService : IAuthenticationService
     private readonly TimeProvider _timeProvider;
     private readonly AttemptLimiter _failures;
     private readonly AttemptLimiter _addressFailures;
+    private readonly IBanService? _bans;
 
     /// <summary>Creates the service.</summary>
     /// <param name="storeFactory">The persistence scope factory.</param>
     /// <param name="passwordHasher">The password hasher implementation.</param>
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
+    /// <param name="bans">The persistent ban checker, or <see langword="null"/> when bans are not enforced.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public AuthenticationService(
         IPersistenceStoreFactory storeFactory,
         IPasswordHasher passwordHasher,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        IBanService? bans = null)
     {
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
         _passwordHasher = passwordHasher ?? throw new ArgumentNullException(nameof(passwordHasher));
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _bans = bans;
         _failures = new AttemptLimiter(MaxFailuresPerMinute, TimeSpan.FromMinutes(1), _timeProvider);
         _addressFailures = new AttemptLimiter(
             MaxFailuresPerAddressPerMinute, TimeSpan.FromMinutes(1), _timeProvider);
@@ -136,6 +148,12 @@ public sealed class AuthenticationService : IAuthenticationService
             || !_failures.TryTake(normalized))
         {
             return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.InvalidCredentialsError());
+        }
+
+        if (_bans is not null && await _bans.IsAddressBannedAsync(address, cancellationToken).ConfigureAwait(false))
+        {
+            Refund(normalized, address);
+            return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.AccountBannedError());
         }
 
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
@@ -170,6 +188,12 @@ public sealed class AuthenticationService : IAuthenticationService
 
         // Status is only surfaced after the password is proven. A disabled account therefore cannot be
         // distinguished from a wrong password by a caller that does not know the credentials.
+        if (_bans is not null
+            && await _bans.IsAccountBannedAsync(account.Id, cancellationToken).ConfigureAwait(false))
+        {
+            return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.AccountBannedError());
+        }
+
         if (!AccountStatusPolicy.IsActive(account.Status))
         {
             return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.AccountDisabledError());

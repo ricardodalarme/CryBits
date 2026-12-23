@@ -154,6 +154,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     private readonly IServerTickHost? _tick;
     private readonly ISessionCommandIngress? _commandIngress;
     private readonly TickMetrics? _tickMetrics;
+    private readonly ServerTelemetry? _telemetry;
     private bool _commandDecoderBound;
 
     private ITransportListener? _listener;
@@ -199,6 +200,9 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     /// The tick recorder the runtime disposes with the graph, or <see langword="null"/> when no tick meter is
     /// composed. Lag, catch-up, and faulted-tick instruments live on it.
     /// </param>
+    /// <param name="telemetry">
+    /// The optional OpenTelemetry-compatible telemetry, or <see langword="null"/> when export is off.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public ServerRuntime(
         IServerTransportFactory transportFactory,
@@ -215,7 +219,8 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         IEnumerable<ICommandMessageDecoder>? commandDecoders = null,
         IServerTickHost? tick = null,
         ISessionCommandIngress? commandIngress = null,
-        TickMetrics? tickMetrics = null)
+        TickMetrics? tickMetrics = null,
+        ServerTelemetry? telemetry = null)
     {
         _transportFactory = transportFactory ?? throw new ArgumentNullException(nameof(transportFactory));
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
@@ -232,6 +237,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _tick = tick;
         _commandIngress = commandIngress;
         _tickMetrics = tickMetrics;
+        _telemetry = telemetry;
 
         // The unbound decoder is a placeholder, not a decoder: every command frame it sees is rejected.
         _commandDecoderBound = _commandDecoders.Any(static decoder => decoder is not UnboundCommandMessageDecoder);
@@ -328,6 +334,8 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
                 "The server runtime is single-use: it was stopped, and its persistence boundary, tick host, and zones were released. Compose a fresh runtime to start the server again.");
         }
 
+        using var startActivity = _telemetry?.StartRuntimeActivity("start");
+
         // A host must not discover at the first client command that the command channel was never bound.
         _commandDecoderBound = _commandDecoders.Any(static decoder => decoder is not UnboundCommandMessageDecoder);
 
@@ -361,6 +369,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _lifetime = new CancellationTokenSource();
         _acceptLoop = _sessions.RunAsync(_listener, _lifetime.Token);
         _started = true;
+        _telemetry?.RecordRuntimeStarted();
     }
 
     /// <summary>Runs the ordered graceful shutdown.</summary>
@@ -393,6 +402,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _started = false;
         _stopped = true;
         _stopping = true;
+        using var stopActivity = _telemetry?.StartRuntimeActivity("stop");
         var timeout = TimeSpan.FromSeconds(_options.ShutdownTimeoutSeconds);
 
         await RunStepAsync("stop accepting", () => _sessions.StopAcceptingAsync().AsTask(), cancellationToken)

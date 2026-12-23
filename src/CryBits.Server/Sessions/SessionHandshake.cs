@@ -10,6 +10,7 @@ using CryBits.Networking.Errors;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Handshake;
 using CryBits.Networking.Messages;
+using CryBits.Server.Admin;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
 using CryBits.Server.Options;
@@ -95,10 +96,12 @@ public abstract record SessionHandshakeOutcome
     /// <param name="AccountId">The authenticated account.</param>
     /// <param name="CredentialVersion">The account version the credentials were checked against.</param>
     /// <param name="Result">The successful <c>AuthResult</c> to send.</param>
+    /// <param name="AccessLevel">The account access level copied for administrative authorization.</param>
     public sealed record Authenticated(
         Guid AccountId,
         long CredentialVersion,
-        WireAuthResult Result) : SessionHandshakeOutcome;
+        WireAuthResult Result,
+        byte AccessLevel = 0) : SessionHandshakeOutcome;
 
     /// <summary>A character was loaded and validated; the manifest is ready to send.</summary>
     /// <param name="Spawn">The validated spawn request.</param>
@@ -158,6 +161,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     private readonly IAuthenticationService _authentication;
     private readonly IRegistrationService? _registration;
     private readonly IAccountRecoveryService? _recovery;
+    private readonly IBanService? _bans;
     private readonly CharacterClaims? _claims;
     private readonly string? _remoteAddress;
     private IDisposable? _claim;
@@ -197,6 +201,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     /// for the engine contract alone.
     /// </param>
     /// <param name="recovery">The account recovery service, or <see langword="null"/> to refuse recovery.</param>
+    /// <param name="bans">The persistent ban checker, or <see langword="null"/> when bans are not enforced.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public SessionHandshakePipeline(
         SessionId sessionId,
@@ -213,7 +218,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         CharacterClaims? claims = null,
         string? remoteAddress = null,
         GameModel? game = null,
-        IAccountRecoveryService? recovery = null)
+        IAccountRecoveryService? recovery = null,
+        IBanService? bans = null)
     {
         if (sessionId.IsEmpty)
         {
@@ -232,6 +238,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         _logger = logger ?? NullLogger<SessionHandshakePipeline>.Instance;
         _registration = registration;
         _recovery = recovery;
+        _bans = bans;
         _claims = claims;
         _remoteAddress = remoteAddress;
         _contractHash = game is null ? NetworkContract.Hash : NetworkContract.HashFor(game);
@@ -422,6 +429,13 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         }
 
         var account = authenticated.Value.Account;
+        if (_bans is not null
+            && (await _bans.IsAddressBannedAsync(_remoteAddress, cancellationToken).ConfigureAwait(false)
+                || await _bans.IsAccountBannedAsync(account.Id, cancellationToken).ConfigureAwait(false)))
+        {
+            return RefuseAuthentication((ushort)ProtocolErrorCode.AuthFailed);
+        }
+
         var listed = await _characters.ListAsync(account.Id, cancellationToken).ConfigureAwait(false);
         if (listed.IsFailure)
         {
@@ -495,6 +509,15 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             ReleaseClaim();
             _handshake.Close();
             return new SessionHandshakeOutcome.Reject(MapCharacterError(loaded.Error));
+        }
+
+        if (_bans is not null
+            && await _bans.IsCharacterBannedAsync(selection.CharacterId, cancellationToken).ConfigureAwait(false))
+        {
+            ReleaseClaim();
+            _handshake.Close();
+            return new SessionHandshakeOutcome.Reject(
+                new ProtocolRejection(ProtocolErrorCode.AuthFailed, "The character is banned."));
         }
 
         _selected = loaded.Value;
@@ -936,7 +959,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         _accessLevel = account.Access <= 0
             ? (byte)0
             : (byte)Math.Min(account.Access, byte.MaxValue);
-        return new SessionHandshakeOutcome.Authenticated(account.Id, account.Version, result);
+        return new SessionHandshakeOutcome.Authenticated(account.Id, account.Version, result, _accessLevel);
     }
 
     private SessionHandshakeOutcome ToRejectionOrTermination(in HandshakeStep step) =>

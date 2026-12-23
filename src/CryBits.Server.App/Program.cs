@@ -22,6 +22,7 @@ if (string.IsNullOrEmpty(builder.Configuration["urls"]))
 }
 
 builder.Services.AddCryBitsServer(builder.Configuration);
+builder.Services.AddHostedService<ServerConsole>();
 builder.Services.AddHealthChecks().AddCheck<ServerHealthCheck>("server");
 
 // The host owns the graceful-shutdown budget; the server options feed it so one value governs both.

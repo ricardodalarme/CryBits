@@ -65,7 +65,15 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton<IServerClock, MonotonicServerClock>();
         services.TryAddSingleton<IMonotonicClock, StopwatchMonotonicClock>();
         services.TryAddSingleton<ServerMetrics>();
+        services.TryAddSingleton(provider =>
+            new ServerTelemetry(provider.GetRequiredService<IOptions<ServerOptions>>().Value.Telemetry));
         services.TryAddSingleton<AccountSessionGate>();
+        services.TryAddSingleton<ModerationCache>();
+        services.TryAddSingleton<AdminTeleportQueue>();
+        services.TryAddSingleton<IBanService>(provider =>
+            new BanService(
+                provider.GetRequiredService<IPersistenceStoreFactory>(),
+                provider.GetRequiredService<TimeProvider>()));
 
         // The tick recorder joins the server meter. It is a singleton because the host records lag,
         // catch-up, and faulted ticks on the same instruments the runtime disposes with the graph.
@@ -115,7 +123,12 @@ public static class ServerCompositionExtensions
                     hashing.HashLength,
                     hashing.MaxConcurrentHashes));
         });
-        services.TryAddSingleton<IAuthenticationService, AuthenticationService>();
+        services.TryAddSingleton<IAuthenticationService>(provider =>
+            new AuthenticationService(
+                provider.GetRequiredService<IPersistenceStoreFactory>(),
+                provider.GetRequiredService<IPasswordHasher>(),
+                provider.GetRequiredService<TimeProvider>(),
+                provider.GetRequiredService<IBanService>()));
         services.TryAddSingleton<IRecoveryMailer, NoopRecoveryMailer>();
         services.TryAddSingleton<IAccountRecoveryService>(provider =>
             new AccountRecoveryService(
@@ -134,7 +147,8 @@ public static class ServerCompositionExtensions
                 options.ResolveRegistrationMode(),
                 options.ResolveInviteCodes(),
                 provider.GetRequiredService<TimeProvider>(),
-                provider.GetService<Microsoft.Extensions.Logging.ILogger<RegistrationService>>());
+                provider.GetService<Microsoft.Extensions.Logging.ILogger<RegistrationService>>(),
+                provider.GetRequiredService<IBanService>());
         });
         services.TryAddSingleton<IPartyService, PartyService>();
         services.TryAddSingleton(provider =>
@@ -181,7 +195,9 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<CharacterClaims>(),
                 provider.GetRequiredService<GameModel>(),
                 () => provider.GetRequiredService<IAccountRecoveryService>(),
-                provider.GetRequiredService<AccountSessionGate>()));
+                provider.GetRequiredService<AccountSessionGate>(),
+                () => provider.GetRequiredService<IAdminService>(),
+                provider.GetRequiredService<IBanService>()));
         services.TryAddSingleton(provider =>
         {
             var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
@@ -204,14 +220,36 @@ public static class ServerCompositionExtensions
                 accountGate: provider.GetRequiredService<AccountSessionGate>()));
         services.TryAddSingleton<ISessionManager>(provider => provider.GetRequiredService<SessionManager>());
         services.TryAddSingleton<IAccountSessionTerminator>(provider => provider.GetRequiredService<SessionManager>());
-        services.TryAddSingleton<IAdminAuthorization, HostAdminAuthorization>();
+        services.TryAddSingleton<IAdminAuthorization, RoleAdminAuthorization>();
+        services.TryAddSingleton<IContentReloadSource>(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
+            return new GameContentReloadSource(
+                options.Game,
+                provider.GetRequiredService<GameModel>(),
+                provider.GetService<EffectRegistry>(),
+                provider.GetService<Microsoft.Extensions.Logging.ILogger<GameContentReloadSource>>());
+        });
         services.TryAddSingleton<IAdminService>(provider =>
-            new AdminService(
+        {
+            var content = provider.GetRequiredService<ContentReadinessState>();
+            return new AdminService(
                 provider.GetRequiredService<ISessionManager>(),
                 provider.GetRequiredService<IWorldRuntime>(),
                 provider.GetRequiredService<IAccountRecoveryService>(),
                 provider.GetRequiredService<IAdminAuthorization>(),
-                provider.GetService<Microsoft.Extensions.Logging.ILogger<AdminService>>()));
+                provider.GetService<Microsoft.Extensions.Logging.ILogger<AdminService>>(),
+                provider.GetRequiredService<IPersistenceStoreFactory>(),
+                provider.GetRequiredService<IBanService>(),
+                provider.GetRequiredService<ModerationCache>(),
+                provider.GetRequiredService<AdminTeleportQueue>(),
+                provider.GetRequiredService<TickCharacterPersistence>(),
+                content,
+                content,
+                provider.GetRequiredService<IContentReloadSource>(),
+                provider.GetRequiredService<ServerTelemetry>(),
+                provider.GetRequiredService<TimeProvider>());
+        });
 
         // The tick graph. The gameplay decoder is the real generated adapter (ADR-056): it resolves the
         // actor from the observer's reverse alias map and enforces the sequenced decode overload. The
@@ -308,7 +346,8 @@ public static class ServerCompositionExtensions
                 spawnRequests: provider.GetRequiredService<CharacterSpawnQueue>(),
                 spawner: provider.GetRequiredService<ICharacterSpawner>(),
                 moduleEvents: provider.GetRequiredService<ModuleEventDispatcher>(),
-                parties: provider.GetRequiredService<PartyRegistry>());
+                parties: provider.GetRequiredService<PartyRegistry>(),
+                adminTeleports: provider.GetRequiredService<AdminTeleportQueue>());
         });
         services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<ServerTickHost>());
 
