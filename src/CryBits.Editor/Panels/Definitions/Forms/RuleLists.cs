@@ -102,10 +102,13 @@ internal static class RuleLists
             Enum<VariableScope>("Scope", "Belongs to", When(ConditionKind.Variable)),
             Enum<ComparisonOperator>("Compare", "Compare", When(
                 ConditionKind.Level, ConditionKind.Stat, ConditionKind.HealthOrMana,
-                ConditionKind.Variable, ConditionKind.PartySize)),
+                ConditionKind.Variable, ConditionKind.PartySize)) with
+            {
+                DefaultValue = ComparisonOperator.GreaterOrEqual,
+            },
             Number("Value", "Value", typeof(long), When(
                 ConditionKind.Level, ConditionKind.Stat, ConditionKind.HealthOrMana, ConditionKind.HasItem,
-                ConditionKind.FreeBagSlots, ConditionKind.Variable, ConditionKind.PartySize, ConditionKind.Chance)),
+                ConditionKind.FreeBagSlots, ConditionKind.Variable, ConditionKind.PartySize, ConditionKind.Chance)) with { DefaultValue = 1L },
             Flag("Not", "Reverse (not)", kind => kind is not ConditionKind.Other),
             Text("Message", "Refusal text", kind => kind is not ConditionKind.Other),
             Flag("Hidden", "Hide the requirement", kind => kind is not ConditionKind.Other),
@@ -138,7 +141,7 @@ internal static class RuleLists
             Text("Formula", "Amount formula", When(
                 EffectKind.ChangeVital, EffectKind.Heal, EffectKind.Damage, EffectKind.Drain, EffectKind.GiveItem,
                 EffectKind.TakeItem, EffectKind.GiveExperience, EffectKind.GiveStatPoints, EffectKind.SetVariable)),
-            Number("Percent", "Percent", typeof(int), When(EffectKind.Drain, EffectKind.Revive)),
+            Number("Percent", "Percent", typeof(int), When(EffectKind.Drain, EffectKind.Revive)) with { DefaultValue = 100 },
             Enum<EffectTarget>("Target", "Applies to", authored),
             Number("Radius", "Area radius (tiles)", typeof(int), authored) with { Minimum = 0 },
             Number("Chance", "Chance %", typeof(int), authored) with { Minimum = 0, Maximum = 100, DefaultValue = 100 },
