@@ -360,6 +360,34 @@
                                     </StackPanel>
 
                                     <StackPanel Spacing="4">
+                                        <TextBlock Text="Rectangular areas" FontWeight="SemiBold" FontSize="12" />
+                                        <ListBox
+                                            MaxHeight="80"
+                                            AutomationProperties.Name="Map areas"
+                                            ItemsSource="{Binding Areas}"
+                                            SelectedItem="{Binding SelectedArea, Mode=TwoWay}" />
+                                        <ComboBox
+                                            HorizontalAlignment="Stretch"
+                                            AutomationProperties.Name="Area kind"
+                                            ItemsSource="{Binding AreaKindOptions}"
+                                            SelectedIndex="{Binding AreaKindIndex, Mode=TwoWay}" />
+                                        <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="4">
+                                            <TextBox AutomationProperties.Name="Area X" PlaceholderText="X" Text="{Binding AreaX, Mode=TwoWay}" />
+                                            <TextBox Grid.Column="1" AutomationProperties.Name="Area Y" PlaceholderText="Y" Text="{Binding AreaY, Mode=TwoWay}" />
+                                            <TextBox Grid.Column="2" AutomationProperties.Name="Area width" PlaceholderText="W" Text="{Binding AreaWidth, Mode=TwoWay}" />
+                                            <TextBox Grid.Column="3" AutomationProperties.Name="Area height" PlaceholderText="H" Text="{Binding AreaHeight, Mode=TwoWay}" />
+                                        </Grid>
+                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+                                            <TextBox AutomationProperties.Name="Area name" PlaceholderText="Place name" Text="{Binding AreaName, Mode=TwoWay}" />
+                                            <TextBox Grid.Column="1" AutomationProperties.Name="Area trigger" PlaceholderText="Trigger" Text="{Binding AreaTrigger, Mode=TwoWay}" />
+                                        </Grid>
+                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+                                            <Button Content="Add area" AutomationProperties.Name="Add area" Command="{Binding AddAreaCommand}" />
+                                            <Button Grid.Column="1" Content="Remove area" AutomationProperties.Name="Remove area" Command="{Binding RemoveAreaCommand}" />
+                                        </Grid>
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="4">
                                         <TextBlock Text="Selected tile" FontWeight="SemiBold" FontSize="12" />
                                         <ItemsControl AutomationProperties.Name="Tile inspector" ItemsSource="{Binding InspectorLines}">
                                             <ItemsControl.ItemTemplate>

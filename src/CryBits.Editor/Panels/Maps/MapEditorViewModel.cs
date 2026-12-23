@@ -81,6 +81,14 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
     private MapId _selectedMapId = MapId.Empty;
     private TilePosition _selectedTile;
     private bool _snapToGrid = true;
+    private int _areaKindIndex;
+    private int _areaX;
+    private int _areaY = 64;
+    private int _areaWidth = 128;
+    private int _areaHeight = 128;
+    private string _areaName = string.Empty;
+    private string _areaTrigger = string.Empty;
+    private MapArea? _selectedArea;
     private MapToolKind _activeTool = MapToolKind.Paint;
     private MapTileLayer _activeLayer = MapTileLayer.Ground;
     private int _selectedPaletteIndex;
@@ -126,6 +134,10 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         ApplyAttributeCommand = new RelayCommand(() => ApplyAttribute(), () => _map is not null);
         InitializeSelectionCommands();
         InitializeMapCommands();
+        AddAreaCommand = new RelayCommand(() => AddAreaFromFields(), () => _map is not null);
+        RemoveAreaCommand = new RelayCommand(
+            () => { if (_selectedArea is { } area) { RemoveArea(area.Id); } },
+            () => _map is not null && _selectedArea is not null);
     }
 
     /// <summary>Raised when the editor-only map diagnostics changed.</summary>
@@ -742,6 +754,53 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
     /// <summary>The rectangular warp, event and safe areas of the open map.</summary>
     public IReadOnlyList<MapArea> Areas => _map?.Definition.Areas ?? [];
 
+    /// <summary>The area choices the editor offers.</summary>
+    public static IReadOnlyList<string> AreaKindOptions { get; } = ["Warp", "Event", "Safe"];
+
+    /// <summary>The selected area kind index.</summary>
+    public int AreaKindIndex
+    {
+        get => _areaKindIndex;
+        set => SetProperty(ref _areaKindIndex, Math.Clamp(value, 0, AreaKindOptions.Count - 1));
+    }
+
+    /// <summary>The left edge of the new area in world units.</summary>
+    public int AreaX { get => _areaX; set => SetProperty(ref _areaX, value); }
+
+    /// <summary>The top edge of the new area in world units.</summary>
+    public int AreaY { get => _areaY; set => SetProperty(ref _areaY, value); }
+
+    /// <summary>The width of the new area in world units.</summary>
+    public int AreaWidth { get => _areaWidth; set => SetProperty(ref _areaWidth, value); }
+
+    /// <summary>The height of the new area in world units.</summary>
+    public int AreaHeight { get => _areaHeight; set => SetProperty(ref _areaHeight, value); }
+
+    /// <summary>The optional place name of the new area.</summary>
+    public string AreaName { get => _areaName; set => SetProperty(ref _areaName, value ?? string.Empty); }
+
+    /// <summary>The optional event trigger name of the new area.</summary>
+    public string AreaTrigger { get => _areaTrigger; set => SetProperty(ref _areaTrigger, value ?? string.Empty); }
+
+    /// <summary>The selected area in the inspector list.</summary>
+    public MapArea? SelectedArea
+    {
+        get => _selectedArea;
+        set
+        {
+            if (SetProperty(ref _selectedArea, value))
+            {
+                RemoveAreaCommand.RaiseCanExecuteChanged();
+            }
+        }
+    }
+
+    /// <summary>The command that adds an area from the inspector fields.</summary>
+    public RelayCommand AddAreaCommand { get; }
+
+    /// <summary>The command that removes the selected area.</summary>
+    public RelayCommand RemoveAreaCommand { get; }
+
     /// <summary>Whether a placed object snaps to the tile grid; on by default.</summary>
     public bool SnapToGrid
     {
@@ -871,6 +930,44 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         }
 
         return Apply(MapEditFactory.SetAttribute(_map.Definition.Id, tile, attribute), coalesce: false);
+    }
+
+    private void AddAreaFromFields()
+    {
+        if (_map is null)
+        {
+            return;
+        }
+
+        var kind = (MapAreaKind)Math.Clamp(_areaKindIndex, 0, 2);
+        var nextId = 1;
+        foreach (var existing in _map.Definition.Areas)
+        {
+            nextId = Math.Max(nextId, existing.Id + 1);
+        }
+
+        WarpTarget? warp = null;
+        if (kind == MapAreaKind.Warp)
+        {
+            var targetMap = _warpTargetMapId.IsEmpty ? _map.Definition.Id : _warpTargetMapId;
+            var targetPosition = WarpTargetPosition
+                ?? (_maps.FirstOrDefault(candidate => candidate.Definition.Id == targetMap) is { } targetContent
+                    ? OriginOf(targetContent.Definition)
+                    : OriginOf(_map.Definition));
+            warp = new WarpTarget(targetMap, targetPosition, WarpTargetFacing);
+        }
+
+        var area = new MapArea(
+            nextId,
+            kind,
+            new WorldRect(_areaX, _areaY, _areaWidth, _areaHeight),
+            _areaName,
+            _areaTrigger,
+            warp);
+        if (AddArea(area))
+        {
+            Status = FormattableString.Invariant($"Staged {kind} area {nextId}.");
+        }
     }
 
     /// <summary>Adds a rectangular warp, event or safe area.</summary>
@@ -1776,6 +1873,9 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         ScanDiagnostics();
         OnPropertyChanged(nameof(Map));
         OnPropertyChanged(nameof(Areas));
+        SelectedArea = null;
+        AddAreaCommand?.RaiseCanExecuteChanged();
+        RemoveAreaCommand?.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(MapSummary));
         OnPropertyChanged(nameof(EnvironmentSummary));
         LoadMapChoices(snapshot.Assets);
