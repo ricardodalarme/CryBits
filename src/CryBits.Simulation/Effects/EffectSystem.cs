@@ -1,15 +1,20 @@
 using System.Text;
 using CryBits.Content.Definitions;
+using CryBits.Content.Formulas;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Core.Collections;
+using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
+using CryBits.Simulation.Conditions;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Formulas;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Equipment;
 using CryBits.Simulation.Systems.Inventory;
+using CryBits.Simulation.Variables;
 using InventoryState = CryBits.Contracts.Components.InventoryState;
 using Position = CryBits.Contracts.Components.Position;
 using Progression = CryBits.Contracts.Components.Progression;
@@ -53,7 +58,12 @@ namespace CryBits.Simulation.Effects;
 /// validates.
 /// </para>
 /// <para>
+/// Every effect may name its recipients (<see cref="Effect.Target"/>), a percentage chance, conditions and
+/// an amount formula; the system resolves them before the handler runs, so module effects get them too.
+/// </para>
+/// <para>
 /// Built-in handlers only write <see cref="CryBits.Contracts.Components.Position"/>,
+/// <see cref="CryBits.Contracts.Components.Progression"/>,
 /// <see cref="CryBits.Contracts.Components.Vitals"/>, <see cref="CryBits.Contracts.Components.Combat"/>, and
 /// <see cref="CryBits.Contracts.Components.InventoryState"/>;
 /// module components come from the handler registry declarations.
@@ -76,6 +86,7 @@ namespace CryBits.Simulation.Effects;
         typeof(Vitals),
         typeof(InventoryState),
         typeof(Combat),
+        typeof(Progression),
     ],
     After = [typeof(DialogueSystemType)],
     Before = [typeof(ChatSystemType)],
@@ -92,6 +103,11 @@ public sealed class EffectSystem : ISystem
     private readonly IPartyQuery? _parties;
     private readonly EffectHandlerRegistry _handlers;
     private readonly EffectDispatch _dispatch;
+    private readonly VariableStore? _variables;
+    private readonly List<EntityHandle> _recipients = [];
+    private readonly Dictionary<string, Formula?> _formulas = new(StringComparer.Ordinal);
+    private DeterministicRandom _random;
+    private int _applications;
     private readonly List<(EntityHandle Actor, ConsumedItem Consumed)> _spent = [];
     private readonly HashSet<(EntityHandle Actor, ConsumedItem Consumed)> _applied = [];
 
@@ -108,9 +124,11 @@ public sealed class EffectSystem : ISystem
     /// The maximum zero-based depth a follow-up chain may reach; must not be negative.
     /// </param>
     /// <param name="maxApplicationsPerTick">
-    /// The maximum requests applied in one tick, including roots and follow-ups; must be positive.
+    /// The maximum requests, and the maximum recipients, applied in one tick; must be positive.
     /// </param>
     /// <param name="parties">The parties, so effects between members follow the same rule as swords.</param>
+    /// <param name="variables">The store variable effects write, or <see langword="null"/> to refuse them.</param>
+    /// <param name="parties">The party query for party-wide effects, or <see langword="null"/>.</param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="maxChainDepth"/> is negative or <paramref name="maxApplicationsPerTick"/> is not positive.
     /// </exception>
@@ -119,13 +137,15 @@ public sealed class EffectSystem : ISystem
         EffectHandlerRegistry? handlers = null,
         int maxChainDepth = DefaultMaxChainDepth,
         int maxApplicationsPerTick = DefaultMaxApplicationsPerTick,
+        VariableStore? variables = null,
         IPartyQuery? parties = null)
     {
-        _parties = parties;
         ArgumentOutOfRangeException.ThrowIfNegative(maxChainDepth);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxApplicationsPerTick);
 
         _reservations = reservations;
+        _variables = variables;
+        _parties = parties;
         _handlers = handlers ?? EffectHandlerRegistry.BuiltIn;
         _dispatch = new EffectDispatch(maxChainDepth, maxApplicationsPerTick);
     }
@@ -162,6 +182,8 @@ public sealed class EffectSystem : ISystem
     public void Execute(in SystemContext context)
     {
         _dispatch.Reset();
+        _applications = 0;
+        _random = context.Random.For(context.Tick.Tick, RandomStream.Effects);
 
         if (context.Commands is { } commands)
         {
@@ -239,65 +261,131 @@ public sealed class EffectSystem : ISystem
             actor, consumed.Sequence, CommandRejectionReason.InvalidState, context.Tick.Tick));
     }
 
+    // True when the request did something, or rolled its chance, so a consumed item stays spent.
     private bool ApplyRequest(in SystemContext context, in EffectRequest request)
     {
         var world = context.World;
 
         if (request.Effect is null
-            || request.Target.IsNone
-            || !world.Entities.IsAlive(request.Target)
-            || (world.Has<Vitals>(request.Target) && world.Read<Vitals>(request.Target).IsDead))
+            || (!request.Source.IsNone
+                && (!world.Entities.IsAlive(request.Source)
+                    || (request.Effect is not ReviveEffect && IsDead(world, request.Source))))
+            || !_handlers.TryGet(request.Effect.GetType(), out var handler)
+            // EffectAppliedEvent stores the discriminator inline in FixedString64. The registry refuses a
+            // longer registered name; an oversized custom discriminator is rejected, not truncated.
+            || Encoding.UTF8.GetByteCount(request.Effect.Type) > FixedString64.Capacity)
         {
             return false;
         }
 
-        if (!request.Source.IsNone
-            && (!world.Entities.IsAlive(request.Source)
-                || (world.Has<Vitals>(request.Source) && world.Read<Vitals>(request.Source).IsDead)))
+        EffectResolution.Recipients(world, _parties, request, _recipients);
+        var used = false;
+        foreach (var recipient in _recipients)
         {
-            return false;
-        }
+            if (_applications >= _dispatch.MaxApplications)
+            {
+                break;
+            }
 
-        if (!_handlers.TryGet(request.Effect.GetType(), out var handler))
-        {
-            return false;
-        }
+            // Only a revive reaches the dead.
+            if (IsDead(world, recipient) != request.Effect is ReviveEffect)
+            {
+                continue;
+            }
 
-        // EffectAppliedEvent stores the discriminator inline in FixedString64. The registry refuses a
-        // longer registered name; an unregistered handler with an oversized custom discriminator is
-        // rejected instead of being silently truncated.
-        if (Encoding.UTF8.GetByteCount(request.Effect.Type) > FixedString64.Capacity)
-        {
-            return false;
-        }
+            if (!ConditionsHold(context, request, recipient))
+            {
+                continue;
+            }
 
-        var effectContext = new EffectContext(
-            world,
-            context.Content,
-            context.Tick,
-            context.Spatial,
-            context.Events,
-            _reservations,
-            _dispatch,
-            request.Source,
-            request.Target,
-            request.Depth,
-            _parties);
+            if (request.Effect.ChancePercent < 100 && _random.NextInt32(100) >= request.Effect.ChancePercent)
+            {
+                used = true;
+                continue;
+            }
 
-        if (!handler.Apply(effectContext, request.Effect))
-        {
-            return false;
-        }
-
-        context.Events?.Emit(
-            new EffectAppliedEvent(
+            var effect = Resolve(context, request, recipient);
+            var effectContext = new EffectContext(
+                world,
+                context.Content,
+                context.Tick,
+                context.Spatial,
+                context.Events,
+                _reservations,
+                _dispatch,
                 request.Source,
-                request.Target,
-                FixedString64.From(request.Effect.Type),
-                AmountOf(request.Effect),
+                recipient,
                 request.Depth,
-                context.Tick.Tick));
-        return true;
+                _parties,
+                _variables,
+                _random.NextUInt64());
+
+            if (!handler.Apply(effectContext, effect))
+            {
+                continue;
+            }
+
+            _applications++;
+            used = true;
+            context.Events?.Emit(
+                new EffectAppliedEvent(
+                    request.Source,
+                    recipient,
+                    FixedString64.From(effect.Type),
+                    AmountOf(effect),
+                    request.Depth,
+                    context.Tick.Tick));
+        }
+
+        return used;
+    }
+
+    private static bool IsDead(World world, EntityHandle entity) =>
+        world.Has<Vitals>(entity) && world.Read<Vitals>(entity).IsDead;
+
+    // Conditions describe who receives the effect; the user is the condition's target.
+    private bool ConditionsHold(in SystemContext context, in EffectRequest request, EntityHandle recipient)
+    {
+        if (request.Effect.Conditions.IsDefaultOrEmpty)
+        {
+            return true;
+        }
+
+        var conditions = new ConditionContext(
+            context.World,
+            context.Content,
+            recipient,
+            request.Source,
+            _variables,
+            _parties,
+            DeterministicRandom.Create(_random.NextUInt64()));
+        return ConditionEvaluator.EvaluateAll(in conditions, request.Effect.Conditions).Passed;
+    }
+
+    private Effect Resolve(in SystemContext context, in EffectRequest request, EntityHandle recipient)
+    {
+        var text = request.Effect.AmountFormula;
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return request.Effect;
+        }
+
+        if (!_formulas.TryGetValue(text, out var formula))
+        {
+            _ = Formula.TryParse(text, out formula, out _);
+            _formulas[text] = formula;
+        }
+
+        if (formula is null)
+        {
+            return request.Effect;
+        }
+
+        var user = request.Source.IsNone ? recipient : request.Source;
+        var variables = _variables is null ? null : _variables.CreateFormulaResolver(context.World.Entities.Key(user));
+        var value = SimulationFormulaContext.Evaluate(
+            formula, context.World, context.Content, user, recipient, ref _random, _parties, variables).Value;
+        return EffectResolution.WithAmount(request.Effect, value);
     }
 
     private static long AmountOf(Effect effect) => effect switch
@@ -308,6 +396,8 @@ public sealed class EffectSystem : ISystem
         GiveItemEffect give => give.Amount,
         TakeItemEffect take => take.Amount,
         GiveExperienceEffect experience => experience.Amount,
+        DrainEffect drain => drain.Amount,
+        GiveStatPointsEffect points => points.Amount,
         ApplyStatusEffect apply => apply.DurationTicks,
         _ => 0,
     };

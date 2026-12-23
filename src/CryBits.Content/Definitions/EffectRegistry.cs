@@ -225,7 +225,12 @@ public sealed partial class EffectRegistry
             .Register<GiveExperienceEffect>(EffectTypes.GiveExperience)
             .Register<WarpEffect>(EffectTypes.Warp)
             .Register<ApplyStatusEffect>(EffectTypes.ApplyStatus)
-            .Register<RemoveStatusEffect>(EffectTypes.RemoveStatus);
+            .Register<RemoveStatusEffect>(EffectTypes.RemoveStatus)
+            .Register<SetVariableEffect>(EffectTypes.SetVariable)
+            .Register<FullRestoreEffect>(EffectTypes.FullRestore)
+            .Register<DrainEffect>(EffectTypes.Drain)
+            .Register<ReviveEffect>(EffectTypes.Revive)
+            .Register<GiveStatPointsEffect>(EffectTypes.GiveStatPoints);
 
     [GeneratedRegex(@"^[a-z0-9_]+(\.[a-z0-9_]+)*$")]
     private static partial Regex NamePattern();

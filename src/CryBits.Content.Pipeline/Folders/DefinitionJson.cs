@@ -254,52 +254,108 @@ internal static class DefinitionJson
         return json;
     }
 
-    private static JsonObject WriteEffect(Effect effect, EffectRegistry registry) => effect switch
+    private static JsonObject WriteEffect(Effect effect, EffectRegistry registry)
     {
-        DamageEffect damage => new JsonObject { ["type"] = EffectTypes.Damage, ["amount"] = damage.Amount },
-        HealEffect heal => new JsonObject { ["type"] = EffectTypes.Heal, ["amount"] = heal.Amount },
-        ChangeVitalEffect change => new JsonObject
+        var json = effect switch
         {
-            ["type"] = EffectTypes.ChangeVital,
-            ["vital"] = Name(change.Vital),
-            ["amount"] = change.Amount,
-        },
-        GiveItemEffect give => new JsonObject
+            DamageEffect damage => new JsonObject { ["type"] = EffectTypes.Damage, ["amount"] = damage.Amount },
+            HealEffect heal => new JsonObject { ["type"] = EffectTypes.Heal, ["amount"] = heal.Amount },
+            ChangeVitalEffect change => new JsonObject
+            {
+                ["type"] = EffectTypes.ChangeVital,
+                ["vital"] = Name(change.Vital),
+                ["amount"] = change.Amount,
+            },
+            GiveItemEffect give => new JsonObject
+            {
+                ["type"] = EffectTypes.GiveItem,
+                ["item"] = give.Item.Value.ToString("D"),
+                ["amount"] = give.Amount,
+            },
+            TakeItemEffect take => new JsonObject
+            {
+                ["type"] = EffectTypes.TakeItem,
+                ["item"] = take.Item.Value.ToString("D"),
+                ["amount"] = take.Amount,
+            },
+            GiveExperienceEffect experience => new JsonObject
+            {
+                ["type"] = EffectTypes.GiveExperience,
+                ["amount"] = experience.Amount,
+            },
+            WarpEffect warp => new JsonObject
+            {
+                ["type"] = EffectTypes.Warp,
+                ["map"] = warp.Map.Value.ToString("D"),
+                ["position"] = new JsonObject { ["x"] = warp.Position.X, ["y"] = warp.Position.Y },
+            },
+            ApplyStatusEffect apply => new JsonObject
+            {
+                ["type"] = EffectTypes.ApplyStatus,
+                ["status"] = apply.Status,
+                ["durationTicks"] = apply.DurationTicks,
+            },
+            RemoveStatusEffect remove => new JsonObject
+            {
+                ["type"] = EffectTypes.RemoveStatus,
+                ["status"] = remove.Status,
+            },
+            SetVariableEffect setVar => new JsonObject
+            {
+                ["type"] = EffectTypes.SetVariable,
+                ["key"] = setVar.Key,
+                ["scope"] = setVar.Scope.ToString(),
+                ["operation"] = setVar.Operation.ToString(),
+                ["value"] = setVar.Value,
+                ["maxValue"] = setVar.MaxValue,
+            },
+            FullRestoreEffect => new JsonObject { ["type"] = EffectTypes.FullRestore },
+            DrainEffect drain => new JsonObject
+            {
+                ["type"] = EffectTypes.Drain,
+                ["amount"] = drain.Amount,
+                ["healPercent"] = drain.HealPercent,
+            },
+            ReviveEffect revive => new JsonObject
+            {
+                ["type"] = EffectTypes.Revive,
+                ["hpPercent"] = revive.HpPercent,
+            },
+            GiveStatPointsEffect statPoints => new JsonObject
+            {
+                ["type"] = EffectTypes.GiveStatPoints,
+                ["amount"] = statPoints.Amount,
+            },
+            _ => WriteCustomEffect(effect, registry),
+        };
+
+        if (effect.Target != EffectTarget.Target)
         {
-            ["type"] = EffectTypes.GiveItem,
-            ["item"] = give.Item.Value.ToString("D"),
-            ["amount"] = give.Amount,
-        },
-        TakeItemEffect take => new JsonObject
+            json["target"] = effect.Target.ToString();
+        }
+
+        if (effect.AreaRadiusTiles > 0)
         {
-            ["type"] = EffectTypes.TakeItem,
-            ["item"] = take.Item.Value.ToString("D"),
-            ["amount"] = take.Amount,
-        },
-        GiveExperienceEffect experience => new JsonObject
+            json["areaRadiusTiles"] = effect.AreaRadiusTiles;
+        }
+
+        if (effect.ChancePercent != 100)
         {
-            ["type"] = EffectTypes.GiveExperience,
-            ["amount"] = experience.Amount,
-        },
-        WarpEffect warp => new JsonObject
+            json["chancePercent"] = effect.ChancePercent;
+        }
+
+        if (!string.IsNullOrWhiteSpace(effect.AmountFormula))
         {
-            ["type"] = EffectTypes.Warp,
-            ["map"] = warp.Map.Value.ToString("D"),
-            ["position"] = new JsonObject { ["x"] = warp.Position.X, ["y"] = warp.Position.Y },
-        },
-        ApplyStatusEffect apply => new JsonObject
+            json["amountFormula"] = effect.AmountFormula;
+        }
+
+        if (!effect.Conditions.IsDefaultOrEmpty)
         {
-            ["type"] = EffectTypes.ApplyStatus,
-            ["status"] = apply.Status,
-            ["durationTicks"] = apply.DurationTicks,
-        },
-        RemoveStatusEffect remove => new JsonObject
-        {
-            ["type"] = EffectTypes.RemoveStatus,
-            ["status"] = remove.Status,
-        },
-        _ => WriteCustomEffect(effect, registry),
-    };
+            json["conditions"] = ConditionJson.WriteArray(effect.Conditions);
+        }
+
+        return json;
+    }
 
     private static JsonObject WriteCustomEffect(Effect effect, EffectRegistry registry)
     {

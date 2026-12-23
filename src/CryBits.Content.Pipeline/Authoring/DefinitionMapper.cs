@@ -1199,21 +1199,93 @@ internal static class DefinitionMapper
             return null;
         }
 
+        Effect? mapped = MapEffectBody(diagnostics, dto, source, registry, effectType, typeName);
+        if (mapped is null)
+        {
+            return null;
+        }
+
+        var target = EffectTarget.Target;
+        if (dto.TryGetProperty("target", out var targetEl) && targetEl.ValueKind == JsonValueKind.String)
+        {
+            if (!Enum.TryParse<EffectTarget>(targetEl.GetString(), ignoreCase: true, out target))
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    $"Unknown effect target '{targetEl.GetString()}'.",
+                    source,
+                    "Use Target, Self, AreaEnemies, AreaAllies, AreaAll, or Party.");
+            }
+        }
+
+        var areaRadiusTiles = dto.TryGetProperty("areaRadiusTiles", out var radiusEl) && radiusEl.TryGetInt32(out var r)
+            ? Math.Max(0, r)
+            : 0;
+        var chancePercent = dto.TryGetProperty("chancePercent", out var chanceEl) && chanceEl.TryGetInt32(out var ch)
+            ? Math.Clamp(ch, 0, 100)
+            : 100;
+
+        string? amountFormula = null;
+        if (dto.TryGetProperty("amountFormula", out var formulaEl) && formulaEl.ValueKind == JsonValueKind.String)
+        {
+            amountFormula = formulaEl.GetString();
+            if (!string.IsNullOrWhiteSpace(amountFormula)
+                && !CryBits.Content.Formulas.Formula.TryParse(amountFormula, out _, out var fErr))
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    $"Invalid effect formula '{amountFormula}': {fErr?.Message}",
+                    source,
+                    "Fix the formula expression syntax.");
+            }
+        }
+
+        var conditions = ImmutableArray<Condition>.Empty;
+        if (dto.TryGetProperty("conditions", out var condEl) && condEl.ValueKind == JsonValueKind.Array)
+        {
+            if (!ConditionJson.TryReadList(condEl, 0, out conditions, out var cErr))
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    cErr ?? "Invalid effect conditions.",
+                    source,
+                    "Fix the condition objects in 'conditions'.");
+            }
+        }
+
+        return mapped with
+        {
+            Target = target,
+            AreaRadiusTiles = areaRadiusTiles,
+            ChancePercent = chancePercent,
+            AmountFormula = string.IsNullOrWhiteSpace(amountFormula) ? null : amountFormula,
+            Conditions = conditions,
+        };
+    }
+
+    private static Effect? MapEffectBody(
+        CompileDiagnosticBag diagnostics,
+        JsonElement dto,
+        string source,
+        EffectRegistry registry,
+        Type effectType,
+        string typeName)
+    {
         if (effectType == typeof(DamageEffect))
         {
-            return new DamageEffect(EffectInt(diagnostics, dto, "amount", source));
+            return new DamageEffect(EffectAmount(diagnostics, dto, source));
         }
 
         if (effectType == typeof(HealEffect))
         {
-            return new HealEffect(EffectInt(diagnostics, dto, "amount", source));
+            return new HealEffect(EffectAmount(diagnostics, dto, source));
         }
 
         if (effectType == typeof(ChangeVitalEffect))
         {
             return new ChangeVitalEffect(
                 EffectEnum<VitalKind>(diagnostics, dto, "vital", source),
-                EffectInt(diagnostics, dto, "amount", source));
+                EffectAmount(diagnostics, dto, source));
         }
 
         if (effectType == typeof(GiveItemEffect))
@@ -1254,6 +1326,44 @@ internal static class DefinitionMapper
         if (effectType == typeof(RemoveStatusEffect))
         {
             return new RemoveStatusEffect(EffectText(diagnostics, dto, "status", source));
+        }
+
+        if (effectType == typeof(SetVariableEffect))
+        {
+            var key = EffectText(diagnostics, dto, "key", source);
+            var scope = dto.TryGetProperty("scope", out var scEl) && scEl.ValueKind == JsonValueKind.String
+                && Enum.TryParse<VariableScope>(scEl.GetString(), ignoreCase: true, out var sc)
+                ? sc
+                : VariableScope.Character;
+            var op = dto.TryGetProperty("operation", out var opEl) && opEl.ValueKind == JsonValueKind.String
+                && Enum.TryParse<VariableOperation>(opEl.GetString(), ignoreCase: true, out var parsedOp)
+                ? parsedOp
+                : VariableOperation.Set;
+            var value = dto.TryGetProperty("value", out var vEl) && vEl.TryGetInt64(out var v) ? v : 1L;
+            var maxValue = dto.TryGetProperty("maxValue", out var mvEl) && mvEl.TryGetInt64(out var mv) ? mv : 0L;
+            return new SetVariableEffect(key, scope, op, value, maxValue);
+        }
+
+        if (effectType == typeof(FullRestoreEffect))
+        {
+            return new FullRestoreEffect();
+        }
+
+        if (effectType == typeof(DrainEffect))
+        {
+            var amount = EffectAmount(diagnostics, dto, source);
+            var healPercent = EffectOptionalInt(dto, "healPercent", 100);
+            return new DrainEffect(amount, Math.Clamp(healPercent, 0, 200));
+        }
+
+        if (effectType == typeof(ReviveEffect))
+        {
+            return new ReviveEffect(Math.Clamp(EffectOptionalInt(dto, "hpPercent", 100), 1, 100));
+        }
+
+        if (effectType == typeof(GiveStatPointsEffect))
+        {
+            return new GiveStatPointsEffect(EffectInt(diagnostics, dto, "amount", source));
         }
 
         if (!registry.TryGetCodec(effectType, out var codec))
@@ -1371,6 +1481,15 @@ internal static class DefinitionMapper
             FormattableString.Invariant($"Set '{name}' to a value."));
         return false;
     }
+
+    // A formula replaces the fixed amount, so the amount is only required without one.
+    private static int EffectAmount(CompileDiagnosticBag diagnostics, JsonElement dto, string source) =>
+        dto.TryGetProperty("amountFormula", out _)
+            ? EffectOptionalInt(dto, "amount", 0)
+            : EffectInt(diagnostics, dto, "amount", source);
+
+    private static int EffectOptionalInt(JsonElement dto, string name, int fallback) =>
+        dto.TryGetProperty(name, out var prop) && prop.TryGetInt32(out var value) ? value : fallback;
 
     private static int EffectInt(
         CompileDiagnosticBag diagnostics,

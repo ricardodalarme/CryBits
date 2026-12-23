@@ -18,7 +18,7 @@ internal abstract class EffectHandler
 /// </summary>
 /// <remarks>
 /// <para>
-/// <see cref="BuiltIn"/> holds handlers for the nine engine effects. A module obtains a registry
+/// <see cref="BuiltIn"/> holds handlers for the engine effects. A module obtains a registry
 /// that also knows its effect by calling its <c>Register</c> method with the handler (and optional
 /// reads and writes); the original instance is unchanged and nothing is stored statically.
 /// </para>
@@ -143,6 +143,11 @@ public sealed class EffectHandlerRegistry
             [typeof(WarpEffect)] = new TypedHandler<WarpEffect>(new WarpEffectHandler()),
             [typeof(ApplyStatusEffect)] = new TypedHandler<ApplyStatusEffect>(new ApplyStatusEffectHandler()),
             [typeof(RemoveStatusEffect)] = new TypedHandler<RemoveStatusEffect>(new RemoveStatusEffectHandler()),
+            [typeof(SetVariableEffect)] = new TypedHandler<SetVariableEffect>(new SetVariableEffectHandler()),
+            [typeof(FullRestoreEffect)] = new TypedHandler<FullRestoreEffect>(new FullRestoreEffectHandler()),
+            [typeof(DrainEffect)] = new TypedHandler<DrainEffect>(new DrainEffectHandler()),
+            [typeof(ReviveEffect)] = new TypedHandler<ReviveEffect>(new ReviveEffectHandler()),
+            [typeof(GiveStatPointsEffect)] = new TypedHandler<GiveStatPointsEffect>(new GiveStatPointsEffectHandler()),
         },
         [],
         []);

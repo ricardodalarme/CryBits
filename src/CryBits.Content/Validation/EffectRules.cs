@@ -52,13 +52,33 @@ internal static class EffectRules
             return;
         }
 
+        if (!string.IsNullOrWhiteSpace(effect.AmountFormula)
+            && !Formulas.Formula.TryParse(effect.AmountFormula, out _, out var formulaError))
+        {
+            context.Error(
+                ValidationCodes.InvalidEffect,
+                FormattableString.Invariant(
+                    $"The field 'effects[{index}].amountFormula' is invalid: {formulaError?.Message}"),
+                source);
+        }
+
+        if (effect.ChancePercent is < 0 or > 100)
+        {
+            context.Error(
+                ValidationCodes.InvalidEffect,
+                FormattableString.Invariant(
+                    $"The field 'effects[{index}].chancePercent' must be between 0 and 100."),
+                source);
+        }
+
+        var hasFormula = !string.IsNullOrWhiteSpace(effect.AmountFormula);
         switch (effect)
         {
-            case DamageEffect damage:
+            case DamageEffect damage when !hasFormula:
                 Positive(context, damage.Amount, source, $"effects[{index}].amount", typeName);
                 break;
 
-            case HealEffect heal:
+            case HealEffect heal when !hasFormula:
                 Positive(context, heal.Amount, source, $"effects[{index}].amount", typeName);
                 break;
 
@@ -72,7 +92,7 @@ internal static class EffectRules
                         source);
                 }
 
-                if (change.Amount == 0)
+                if (!hasFormula && change.Amount == 0)
                 {
                     context.Error(
                         ValidationCodes.InvalidEffect,
@@ -108,6 +128,29 @@ internal static class EffectRules
 
             case RemoveStatusEffect remove:
                 ValidateStatusName(context, remove.Status, source, $"effects[{index}].status");
+                break;
+
+            case SetVariableEffect setVar:
+                if (!VariableDefinition.IsValidKey(setVar.Key))
+                {
+                    context.Error(
+                        ValidationCodes.InvalidEffect,
+                        FormattableString.Invariant($"The field 'effects[{index}].key' is not a valid variable key."),
+                        source);
+                }
+
+                break;
+
+            case DrainEffect drain:
+                if (!hasFormula)
+                {
+                    Positive(context, drain.Amount, source, $"effects[{index}].amount", typeName);
+                }
+
+                break;
+
+            case GiveStatPointsEffect statPoints:
+                Positive(context, statPoints.Amount, source, $"effects[{index}].amount", typeName);
                 break;
         }
     }

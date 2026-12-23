@@ -20,15 +20,20 @@ public sealed class EffectRegistryTests
                 EffectTypes.ApplyStatus,
                 EffectTypes.ChangeVital,
                 EffectTypes.Damage,
+                EffectTypes.Drain,
+                EffectTypes.FullRestore,
                 EffectTypes.GiveExperience,
                 EffectTypes.GiveItem,
+                EffectTypes.GiveStatPoints,
                 EffectTypes.Heal,
                 EffectTypes.RemoveStatus,
+                EffectTypes.Revive,
+                EffectTypes.SetVariable,
                 EffectTypes.TakeItem,
                 EffectTypes.Warp,
             ],
             EffectRegistry.BuiltIn.Names);
-        Assert.Equal(9, EffectRegistry.BuiltIn.Count);
+        Assert.Equal(14, EffectRegistry.BuiltIn.Count);
 
         Assert.True(EffectRegistry.BuiltIn.TryGetType(EffectTypes.Damage, out var damageType));
         Assert.Equal(typeof(DamageEffect), damageType);

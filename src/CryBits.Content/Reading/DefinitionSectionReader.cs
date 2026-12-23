@@ -359,17 +359,56 @@ internal static class DefinitionSectionReader
                 offset);
         }
 
+        var effect = ReadEffectBody(ref reader, registry, effectType, typeName, offset);
+        var target = ReadEnumValue<EffectTarget>(reader.ReadByte(), "effect target", reader.Offset);
+        var areaRadiusTiles = reader.ReadInt32();
+        var chancePercent = reader.ReadInt32();
+        var hasFormula = reader.ReadBool();
+        var amountFormula = hasFormula ? reader.ReadString() : null;
+        var conditions = ReadConditionList(ref reader);
+
+        if (!hasFormula)
+        {
+            if (effect is DamageEffect dmg)
+            {
+                RequirePositive(dmg.Amount, "damage amount", reader.Offset);
+            }
+            else if (effect is HealEffect heal)
+            {
+                RequirePositive(heal.Amount, "heal amount", reader.Offset);
+            }
+            else if (effect is ChangeVitalEffect cv && cv.Amount == 0)
+            {
+                throw new SectionDecodeException("A change vital effect amount must not be zero.", reader.Offset);
+            }
+        }
+
+        return effect with
+        {
+            Target = target,
+            AreaRadiusTiles = areaRadiusTiles,
+            ChancePercent = chancePercent,
+            AmountFormula = amountFormula,
+            Conditions = conditions,
+        };
+    }
+
+    private static Effect ReadEffectBody(
+        ref SectionPayloadReader reader,
+        EffectRegistry registry,
+        Type effectType,
+        string typeName,
+        int offset)
+    {
         if (effectType == typeof(DamageEffect))
         {
             var amount = reader.ReadInt32();
-            RequirePositive(amount, "damage amount", reader.Offset);
             return new DamageEffect(amount);
         }
 
         if (effectType == typeof(HealEffect))
         {
             var amount = reader.ReadInt32();
-            RequirePositive(amount, "heal amount", reader.Offset);
             return new HealEffect(amount);
         }
 
@@ -385,11 +424,6 @@ internal static class DefinitionSectionReader
             }
 
             var amount = reader.ReadInt32();
-            if (amount == 0)
-            {
-                throw new SectionDecodeException("A change vital effect amount must not be zero.", reader.Offset);
-            }
-
             return new ChangeVitalEffect((VitalKind)vital, amount);
         }
 
@@ -456,6 +490,41 @@ internal static class DefinitionSectionReader
             }
 
             return new RemoveStatusEffect(status);
+        }
+
+        if (effectType == typeof(SetVariableEffect))
+        {
+            var key = reader.ReadString();
+            var scope = ReadEnumValue<VariableScope>(reader.ReadByte(), "variable scope", reader.Offset);
+            var op = ReadEnumValue<VariableOperation>(reader.ReadByte(), "variable operation", reader.Offset);
+            var value = unchecked((long)reader.ReadUInt64());
+            var maxValue = unchecked((long)reader.ReadUInt64());
+            return new SetVariableEffect(key, scope, op, value, maxValue);
+        }
+
+        if (effectType == typeof(FullRestoreEffect))
+        {
+            return new FullRestoreEffect();
+        }
+
+        if (effectType == typeof(DrainEffect))
+        {
+            var amount = reader.ReadInt32();
+            var healPercent = reader.ReadInt32();
+            return new DrainEffect(amount, healPercent);
+        }
+
+        if (effectType == typeof(ReviveEffect))
+        {
+            var hpPercent = reader.ReadInt32();
+            return new ReviveEffect(hpPercent);
+        }
+
+        if (effectType == typeof(GiveStatPointsEffect))
+        {
+            var amount = reader.ReadInt32();
+            RequirePositive(amount, "stat points amount", reader.Offset);
+            return new GiveStatPointsEffect(amount);
         }
 
         if (registry.TryGetCodec(effectType, out var codec))

@@ -79,3 +79,52 @@ public sealed record RemoveStatusEffect(string Status) : Effect
     /// <inheritdoc />
     public override string Type => EffectTypes.RemoveStatus;
 }
+
+/// <summary>Mutates a character or world variable or switch.</summary>
+/// <param name="Key">The variable key to mutate.</param>
+/// <param name="Scope">Whether the variable belongs to the character or the whole world.</param>
+/// <param name="Operation">The operation to apply (set, add, subtract, multiply, toggle, random).</param>
+/// <param name="Value">The operand (or lower bound for <see cref="VariableOperation.Random"/>).</param>
+/// <param name="MaxValue">The upper bound when <paramref name="Operation"/> is <see cref="VariableOperation.Random"/>.</param>
+public sealed record SetVariableEffect(
+    string Key,
+    VariableScope Scope = VariableScope.Character,
+    VariableOperation Operation = VariableOperation.Set,
+    long Value = 1,
+    long MaxValue = 0) : Effect
+{
+    /// <inheritdoc />
+    public override string Type => EffectTypes.SetVariable;
+}
+
+/// <summary>Restores a target's hit points and magic points to their maximums.</summary>
+public sealed record FullRestoreEffect() : Effect
+{
+    /// <inheritdoc />
+    public override string Type => EffectTypes.FullRestore;
+}
+
+/// <summary>Damages a target and heals the applying source for <see cref="HealPercent"/>% of actual damage dealt.</summary>
+/// <param name="Amount">The base hit points to remove (may be overridden by <see cref="Effect.AmountFormula"/>).</param>
+/// <param name="HealPercent">Percentage (0..200) of actual damage dealt returned to the source as healing.</param>
+public sealed record DrainEffect(int Amount, int HealPercent = 100) : Effect
+{
+    /// <inheritdoc />
+    public override string Type => EffectTypes.Drain;
+}
+
+/// <summary>Revives a dead target with <see cref="HpPercent"/>% of its maximum hit points.</summary>
+/// <param name="HpPercent">Percentage (1..100) of maximum HP restored on revival.</param>
+public sealed record ReviveEffect(int HpPercent = 100) : Effect
+{
+    /// <inheritdoc />
+    public override string Type => EffectTypes.Revive;
+}
+
+/// <summary>Grants unspent stat points to the target's progression.</summary>
+/// <param name="Amount">The number of stat points to grant; must be positive.</param>
+public sealed record GiveStatPointsEffect(int Amount) : Effect
+{
+    /// <inheritdoc />
+    public override string Type => EffectTypes.GiveStatPoints;
+}

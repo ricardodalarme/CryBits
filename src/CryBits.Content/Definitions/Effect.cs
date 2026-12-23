@@ -1,4 +1,28 @@
+using System.Collections.Immutable;
+
 namespace CryBits.Content.Definitions;
+
+/// <summary>Who an <see cref="Effect"/> applies to when resolved by the effect system.</summary>
+public enum EffectTarget
+{
+    /// <summary>The request's explicit target entity (default).</summary>
+    Target = 0,
+
+    /// <summary>The entity that triggered or used the effect.</summary>
+    Self = 1,
+
+    /// <summary>Every living enemy within <see cref="Effect.AreaRadiusTiles"/> of the user.</summary>
+    AreaEnemies = 2,
+
+    /// <summary>Every living ally within <see cref="Effect.AreaRadiusTiles"/> of the user.</summary>
+    AreaAllies = 3,
+
+    /// <summary>Every living entity within <see cref="Effect.AreaRadiusTiles"/> of the user.</summary>
+    AreaAll = 4,
+
+    /// <summary>Every living member of the user's party in the same zone.</summary>
+    Party = 5,
+}
 
 /// <summary>
 /// Base type of every content effect: one immutable change applied to a target by the simulation.
@@ -10,14 +34,35 @@ namespace CryBits.Content.Definitions;
 /// the vocabulary (ADR-067). Each concrete record exposes its discriminator through <see cref="Type"/>.
 /// </para>
 /// <para>
-/// The source of an application is runtime state, not authored data: a content effect only describes
-/// what happens to its target. The simulation carries the applying entity on
-/// <c>CryBits.Simulation.Effects.EffectRequest</c> and on the applied fact so kill credit and logs
-/// attribute every outcome to the entity that caused it.
+/// Every effect optionally supports <see cref="Target"/>, <see cref="AreaRadiusTiles"/>,
+/// <see cref="ChancePercent"/>, <see cref="AmountFormula"/>, and <see cref="Conditions"/>.
 /// </para>
 /// </remarks>
 public abstract record Effect
 {
+    private readonly ImmutableArray<Condition> _conditions = [];
+
     /// <summary>The stable JSON discriminator and registry name of the effect kind.</summary>
     public abstract string Type { get; }
+
+    /// <summary>Who receives this effect when applied. Defaults to <see cref="EffectTarget.Target"/>.</summary>
+    public EffectTarget Target { get; init; } = EffectTarget.Target;
+
+    /// <summary>Radius in tiles when <see cref="Target"/> is an area target.</summary>
+    public int AreaRadiusTiles { get; init; }
+
+    /// <summary>Deterministic seeded percentage chance (0..100) that this effect triggers. Defaults to 100.</summary>
+    public int ChancePercent { get; init; } = 100;
+
+    /// <summary>
+    /// Optional integer <see cref="Formulas.Formula"/> text overriding the static amount on numeric effects.
+    /// </summary>
+    public string? AmountFormula { get; init; }
+
+    /// <summary>Optional shared conditions that must hold before this effect applies.</summary>
+    public ImmutableArray<Condition> Conditions
+    {
+        get => _conditions;
+        init => _conditions = ContentArrays.Normalize(value);
+    }
 }
