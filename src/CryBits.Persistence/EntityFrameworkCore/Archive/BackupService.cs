@@ -1571,12 +1571,22 @@ public sealed class BackupService
             : null;
 
     /// <summary>
-    /// Whether a file is a server lock, or the database or one of its companions. The database is saved by its
-    /// own consistent dump, and a lock is held open by the running server.
+    /// Whether a file is left out of the game files: an older backup, a server lock, or a database or one of its
+    /// companions. The database is saved by its own consistent dump, and a lock is held open by the running server.
     /// </summary>
     private static bool IsDatabaseFile(string path, string? database)
     {
-        if (path.EndsWith(ServerDatabaseLock.FileSuffix, StringComparison.OrdinalIgnoreCase))
+        if (path.EndsWith(ServerDatabaseLock.FileSuffix, StringComparison.OrdinalIgnoreCase)
+            || path.EndsWith(BackupFormat.Extension, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        // A server holds a lock beside its database. That finds it even when the connection string names it
+        // through another path; opening it here would drop SQLite's own locks and lose later saves.
+        var companion = new[] { "-wal", "-shm", "-journal" }
+            .FirstOrDefault(suffix => path.EndsWith(suffix, StringComparison.OrdinalIgnoreCase));
+        if (File.Exists((companion is null ? path : path[..^companion.Length]) + ServerDatabaseLock.FileSuffix))
         {
             return true;
         }
