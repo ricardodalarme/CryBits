@@ -590,6 +590,276 @@ public sealed class OnlineTwoPlayerTests
         AssertOk(await second.CreateCharacterAsync("alice", ct));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Two_players_finish_the_slice_from_sign_up_to_return_after_a_server_restart(bool lossy)
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        DirectoryInfo folder = Directory.CreateTempSubdirectory("crybits-slice-");
+        Server? server = null;
+        FaultyUdpProxy? proxy = null;
+        LiveClientSession? alice = null;
+        LiveClientSession? bruno = null;
+        try
+        {
+            server = await Server.StartAsync(folder, ct, deleteFolder: false);
+            if (lossy)
+            {
+                proxy = new FaultyUdpProxy(server.Endpoint, TimeSpan.FromMilliseconds(10), 25, TimeSpan.FromMilliseconds(5));
+            }
+
+            alice = server.Client(proxy?.Address);
+            bruno = server.Client(proxy?.Address);
+            await JoinAsync(alice, "first_player", "Alice", ct);
+            await JoinAsync(bruno, "second_player", "Bruno", ct);
+            await WaitUntilAsync(() => Sees(alice, bruno) && Sees(bruno, alice), () => alice.Pump() + bruno.Pump(), ct);
+            MapId village = alice.Runtime.Synchronizer.World.CurrentMap;
+
+            // Shop in the village after they meet.
+            var keeperId = new ContentId<NpcDefinition>(Guid.Parse("e77052b0-c925-54fd-87be-79aedd54bb49"));
+            var potion = new ContentId<ItemDefinition>(Guid.Parse("3f3fbc82-1cc1-57c1-8981-958a3893510d"));
+            var gold = new ContentId<ItemDefinition>(Guid.Parse("eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3"));
+            ClientEventReader events = alice.Runtime.Events.Subscribe();
+            using (var shopDeadline = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                shopDeadline.CancelAfter(TimeSpan.FromSeconds(60));
+                ReplicaEntity? keeper = null;
+                while (keeper is null)
+                {
+                    shopDeadline.Token.ThrowIfCancellationRequested();
+                    keeper = alice.Runtime.Synchronizer.World.Entities.FirstOrDefault(entity => entity.Npc == keeperId);
+                    if (keeper is null)
+                    {
+                        alice.Pump();
+                        bruno.Pump();
+                        await Task.Delay(25, shopDeadline.Token);
+                    }
+                }
+
+                while (Distance(Self(alice), keeper) > 1500)
+                {
+                    await StepAsync(alice, keeper.Position.World, shopDeadline.Token);
+                    await Task.Delay(33, shopDeadline.Token);
+                    alice.Pump();
+                }
+
+                await alice.InteractAsync(keeper.Key, shopDeadline.Token);
+                ClientEvent dialogue = await NextAsync(alice, events, ClientEventKind.DialogueShown, shopDeadline.Token);
+                await alice.ChooseDialogueAsync(dialogue.Amount, 0, shopDeadline.Token);
+                ContentId<ShopDefinition> shop = (await NextAsync(alice, events, ClientEventKind.ShopOpened, shopDeadline.Token)).ShopId;
+                int potionsBefore = Count(alice, potion);
+                int goldBefore = Count(alice, gold);
+                await alice.BuyAsync(shop, potion, 1, shopDeadline.Token);
+                await WaitUntilAsync(
+                    () => Count(alice, potion) == potionsBefore + 1 && Count(alice, gold) < goldBefore,
+                    alice.Pump,
+                    shopDeadline.Token);
+                Assert.Equal(potionsBefore + 1, Count(alice, potion));
+                Assert.True(Count(alice, gold) < goldBefore);
+            }
+
+            // Warp to the wilds and fight until Alice levels.
+            await WalkThroughDoorAsync(alice, village, new TilePosition(39, 14), 60, ct);
+            await WalkThroughDoorAsync(bruno, village, new TilePosition(39, 14), 60, ct);
+            MapId wilds = alice.Runtime.Synchronizer.World.CurrentMap;
+            Assert.NotEqual(village, wilds);
+            await WaitUntilAsync(() => Sees(alice, bruno) && Sees(bruno, alice), () => alice.Pump() + bruno.Pump(), ct);
+
+            using (var fightDeadline = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                fightDeadline.CancelAfter(TimeSpan.FromSeconds(120));
+                var ticks = 0;
+                while ((Self(alice).Progression?.Level ?? 0) < 2)
+                {
+                    fightDeadline.Token.ThrowIfCancellationRequested();
+                    if (alice.Runtime.Synchronizer.World.CurrentMap != wilds)
+                    {
+                        await WalkThroughDoorAsync(alice, village, new TilePosition(39, 14), 60, fightDeadline.Token);
+                    }
+
+                    foreach (LiveClientSession client in new[] { alice, bruno })
+                    {
+                        if (client.Runtime.Synchronizer.World.CurrentMap != wilds)
+                        {
+                            continue;
+                        }
+
+                        if (Nearest(client, EntityKind.Npc) is not { } enemy)
+                        {
+                            continue;
+                        }
+
+                        if (Distance(Self(client), enemy) > 1200)
+                        {
+                            await StepAsync(client, enemy.Position.World, fightDeadline.Token);
+                        }
+                        else if (ticks % 6 == 0)
+                        {
+                            await client.AttackAsync(enemy.Key, fightDeadline.Token);
+                        }
+                    }
+
+                    await Task.Delay(33, fightDeadline.Token);
+                    alice.Pump();
+                    bruno.Pump();
+                    ticks++;
+                }
+            }
+
+            Assert.True((Self(alice).Progression?.Level ?? 0) >= 2);
+
+            // Pick up the first drop on the ground.
+            using (var lootDeadline = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                lootDeadline.CancelAfter(TimeSpan.FromSeconds(90));
+                ReplicaEntity? drop = null;
+                while (drop is null)
+                {
+                    lootDeadline.Token.ThrowIfCancellationRequested();
+                    drop = Nearest(alice, EntityKind.GroundItem);
+                    if (drop is null)
+                    {
+                        await Task.Delay(33, lootDeadline.Token);
+                        alice.Pump();
+                        bruno.Pump();
+                    }
+                }
+
+                ContentId<ItemDefinition> lootItem = drop.GroundItem!.Value.Item;
+                int lootBefore = Count(alice, lootItem);
+                var ticks = 0;
+                while (alice.Runtime.Synchronizer.World.TryGet(drop.Key, out ReplicaEntity? lying) && lying is not null)
+                {
+                    lootDeadline.Token.ThrowIfCancellationRequested();
+                    if (Distance(Self(alice), lying) > 700)
+                    {
+                        await StepAsync(alice, lying.Position.World, lootDeadline.Token);
+                    }
+                    else if (ticks % 6 == 0)
+                    {
+                        await alice.PickUpAsync(drop.Key, lootDeadline.Token);
+                    }
+
+                    await Task.Delay(33, lootDeadline.Token);
+                    alice.Pump();
+                    bruno.Pump();
+                    ticks++;
+                }
+
+                Assert.True(Count(alice, lootItem) > lootBefore);
+            }
+
+            // Log out, stop the server and restart it on the same game folder and database.
+            AssertOk(await alice.DisconnectAsync(ct));
+            await alice.DisposeAsync();
+            alice = null;
+            AssertOk(await bruno.DisconnectAsync(ct));
+            await bruno.DisposeAsync();
+            bruno = null;
+            await server.DisposeAsync();
+            server = null;
+            if (proxy is not null)
+            {
+                await proxy.DisposeAsync();
+                proxy = null;
+            }
+
+            server = await Server.StartAsync(folder, ct, deleteFolder: false);
+            if (lossy)
+            {
+                proxy = new FaultyUdpProxy(server.Endpoint, TimeSpan.FromMilliseconds(10), 25, TimeSpan.FromMilliseconds(5));
+            }
+
+            alice = server.Client(proxy?.Address);
+            bruno = server.Client(proxy?.Address);
+            await ReturnAsync(alice, "first_player", "Alice", ct);
+            await ReturnAsync(bruno, "second_player", "Bruno", ct);
+            await WaitUntilAsync(() => Sees(alice, bruno) && Sees(bruno, alice), () => alice.Pump() + bruno.Pump(), ct);
+
+            Assert.Equal(wilds, alice.Runtime.Synchronizer.World.CurrentMap);
+            Assert.True((Self(alice).Progression?.Level ?? 0) >= 2);
+            Assert.True(Count(alice, potion) >= 2, "the potion bought before the restart is still in the bag");
+            if (proxy is not null)
+            {
+                Assert.True(proxy.Forwarded > 0, "the proxy forwarded traffic");
+                Assert.True(proxy.Dropped > 0, "the proxy dropped packets under loss");
+            }
+        }
+        finally
+        {
+            if (alice is not null)
+            {
+                await alice.DisposeAsync();
+            }
+
+            if (bruno is not null)
+            {
+                await bruno.DisposeAsync();
+            }
+
+            if (server is not null)
+            {
+                await server.DisposeAsync();
+            }
+
+            if (proxy is not null)
+            {
+                await proxy.DisposeAsync();
+            }
+
+            try
+            {
+                folder.Delete(recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+        }
+    }
+
+    private static async Task ReturnAsync(LiveClientSession client, string account, string character, CancellationToken ct)
+    {
+        AssertOk(await client.LoginAsync(account, "password-1", ct));
+        var characters = (await client.ListCharactersAsync(ct)).Characters;
+        var chosen = Assert.Single(characters, candidate => string.Equals(candidate.Name, character, StringComparison.OrdinalIgnoreCase));
+        AssertOk(await client.SelectCharacterAsync(chosen.Id, ct));
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(30));
+        while (!client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out _))
+        {
+            client.Pump();
+            await Task.Delay(25, deadline.Token);
+        }
+    }
+
+    private static async Task WalkThroughDoorAsync(
+        LiveClientSession client,
+        MapId fromMap,
+        TilePosition door,
+        double seconds,
+        CancellationToken ct)
+    {
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(seconds));
+        WorldPosition doorCenter = door.ToWorldCenter();
+        bool east = door.X > 20;
+        WorldPosition approach = new TilePosition(door.X + (east ? -2 : 2), door.Y).ToWorldCenter();
+        WorldPosition beyond = doorCenter with { X = doorCenter.X + (east ? 1024 : -1024) };
+        while (client.Runtime.Synchronizer.World.CurrentMap == fromMap)
+        {
+            deadline.Token.ThrowIfCancellationRequested();
+            WorldPosition from = Self(client).Position.World;
+            var lined = Math.Abs(from.Y - doorCenter.Y) < 200;
+            WorldPosition target = lined
+                ? beyond
+                : approach with { X = east ? Math.Min(from.X, approach.X) : Math.Max(from.X, approach.X) };
+            await StepAsync(client, target, deadline.Token);
+            await Task.Delay(33, deadline.Token);
+            client.Pump();
+        }
+    }
+
     private static bool Sees(LiveClientSession viewer, LiveClientSession other) =>
         !other.LocalPlayer.Key.IsEmpty
         && viewer.Runtime.Synchronizer.World.TryGet(other.LocalPlayer.Key, out _);
@@ -661,12 +931,14 @@ public sealed class OnlineTwoPlayerTests
         private readonly ServiceProvider _services;
         private readonly DirectoryInfo _folder;
         private readonly TransportAddress _address;
+        private readonly bool _deleteFolder;
 
-        private Server(ServiceProvider services, DirectoryInfo folder, TransportAddress address)
+        private Server(ServiceProvider services, DirectoryInfo folder, TransportAddress address, bool deleteFolder)
         {
             _services = services;
             _folder = folder;
             _address = address;
+            _deleteFolder = deleteFolder;
         }
 
         public static async Task<Server> StartAsync(
@@ -674,6 +946,16 @@ public sealed class OnlineTwoPlayerTests
             bool openRegistration = true)
         {
             DirectoryInfo folder = Directory.CreateTempSubdirectory("crybits-online-");
+            return await StartAsync(folder, ct, openRegistration, deleteFolder: true);
+        }
+
+        /// <summary>Starts a server over an existing game folder and database, as a restart does.</summary>
+        public static async Task<Server> StartAsync(
+            DirectoryInfo folder,
+            CancellationToken ct,
+            bool openRegistration = true,
+            bool deleteFolder = false)
+        {
             var settings = new Dictionary<string, string?>
             {
                 ["Server:ConnectionString"] = "Data Source=" + Path.Combine(folder.FullName, "server.db") + ";Pooling=False",
@@ -688,7 +970,11 @@ public sealed class OnlineTwoPlayerTests
                 .AddInMemoryCollection(settings)
                 .Build();
 
-            BuildStarterGame(folder.FullName);
+            if (!File.Exists(Path.Combine(folder.FullName, GameContent.BundleName)))
+            {
+                BuildStarterGame(folder.FullName);
+            }
+
             var transport = new RecordingTransportFactory();
             var services = new ServiceCollection();
             services.AddLogging();
@@ -700,7 +986,7 @@ public sealed class OnlineTwoPlayerTests
                 provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<ServerOptions>>().Value,
                 ct);
             await provider.GetRequiredService<ServerRuntime>().StartAsync(ct);
-            return new Server(provider, folder, transport.Address);
+            return new Server(provider, folder, transport.Address, deleteFolder);
         }
 
         /// <summary>The game folder the server runs.</summary>
@@ -709,12 +995,24 @@ public sealed class OnlineTwoPlayerTests
         /// <summary>Where the server listens, as <c>--server</c> takes it.</summary>
         public string Address => _address.Host + ":" + _address.Port;
 
-        public LiveClientSession Client()
+        /// <summary>The endpoint the server listens on.</summary>
+        public TransportAddress Endpoint => _address;
+
+        public LiveClientSession Client(string? through = null)
         {
+            var endpoint = _address;
+            if (!string.IsNullOrWhiteSpace(through))
+            {
+                int colon = through.LastIndexOf(':');
+                endpoint = new TransportAddress(
+                    through[..colon],
+                    int.Parse(through[(colon + 1)..], System.Globalization.CultureInfo.InvariantCulture));
+            }
+
             ClientCompositionOptions defaults = HostTestKit.OnlineOptions();
             ClientCompositionOptions options = defaults with
             {
-                Connection = new ClientConnectionOptions { Host = _address.Host, Port = _address.Port },
+                Connection = new ClientConnectionOptions { Host = endpoint.Host, Port = endpoint.Port },
             };
             var cache = new ContentCache();
             return HostTestKit.Session(
@@ -728,7 +1026,10 @@ public sealed class OnlineTwoPlayerTests
         {
             await _services.GetRequiredService<ServerRuntime>().StopAsync(CancellationToken.None);
             await _services.DisposeAsync();
-            _folder.Delete(recursive: true);
+            if (_deleteFolder)
+            {
+                _folder.Delete(recursive: true);
+            }
         }
     }
 
