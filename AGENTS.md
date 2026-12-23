@@ -18,8 +18,8 @@ When two designs are possible, prefer the one that is simpler for a game maker.
 4. Your ticket
 5. The matching skills
 
-If a ticket conflicts with this file, stop and ask. Do not invent APIs, projects,
-packages or architectural decisions.
+If a ticket conflicts with this file, this file wins; note it in the ticket. Search before you
+add an API, project or package: most basics exist.
 
 ### Skills
 
@@ -59,7 +59,8 @@ cat "$work/README.md"
 types in `CryBits.Networking/Messages`; there is no schema language. The old engine is
 deleted; the `legacy-final` tag is only history, not something to copy from.
 
-An ADR marked **proposed** is not permission to build it.
+An ADR marked **proposed** needs the orchestrator to accept it before anyone builds it. The owner
+delegated that on 2026-12-23.
 
 ## Hard boundaries
 
@@ -110,15 +111,16 @@ and `CryBits.Architecture.Tests`. A new folder is preferred over a new project (
 
 ### Process
 
-- Ship whole features. The integration branch may be red for a short time: landing runs the
-  fast gate (`eng/gates-fast.sh`: build, and the tests the change can affect), the full gate
-  runs behind it, and a red full gate is fixed before anything else.
+- Ship whole features, in packs (`.work/PLAN.md`). One builder takes a pack from content to
+  screen and lands each working part.
+- The integration branch is always green: `eng/lane-finish.sh` runs every test before it moves.
 - A flaky test is fixed by the lane that owns it. It does not hold unrelated work.
-- Do not push or open pull requests until the owner says so.
+- Do not push, publish or open pull requests until the owner says so.
 - Integrate by rebase and `git merge --ff-only`. No merge commits.
-- One area per lane and worktree; a lane may carry several tickets of that area.
+- One pack per lane and worktree. Say which files you own; tell others before touching theirs.
 - Do not edit shared files (`CryBits.slnx`, `Directory.*.props`, `global.json`,
-  `.github/**`, `eng/**`, `docs/**`, `.agents/**`, `AGENTS.md`) unless your ticket lists them.
+  `.github/**`, `eng/**`, `docs/**`, `.agents/**`, `AGENTS.md`) beyond the few lines your feature
+  needs. Put such a change in its own small commit.
 - The integration branch is read from `eng/integration-branch` (currently
   `new-architecture`). `eng/lane-new.sh` defaults to it, `eng/lane-finish.sh` refuses a
   lane that was not based on it and fast-forwards it after gates, and
@@ -127,20 +129,19 @@ and `CryBits.Architecture.Tests`. A new folder is preferred over a new project (
 
 ## Workflow
 
-1. Take a `ready` ticket whose dependencies are `done`. Claim it.
+1. Take the pack or ticket you were given, or one from `work.py next`.
 2. Work only in your worktree under `.slim/worktrees/<slug>`.
 3. Read the ticket, the architecture page and the skill before editing.
-4. Implement only the declared scope.
-5. Build and test what you changed. Landing (`./eng/lane-finish.sh`) runs the fast gate and
-   the orchestrator runs `./eng/gates-full.sh` behind it; without an orchestrator, run
-   `./eng/gates.sh` yourself.
+4. Make the smallest version that can be played through all layers, then widen it.
+5. Build and test what you changed, and play it with `./eng/play.py`. Landing
+   (`./eng/lane-finish.sh`) runs everything.
 6. Commit with Angular conventional commits, one logical change per commit.
 7. Report: commit SHAs, files, tests, commands and deviations. Update the ticket.
 
 ## Definition of done
 
 - Acceptance criteria met, including the one describing what a user can now do.
-- The fast gate passes, and the next full gate (`eng/gates-full.sh`) is not broken by it.
+- It landed through the full gate, and another agent played it.
 - New public APIs are XML-documented.
 - Behaviour has tests; deterministic behaviour has a fixed-seed test.
 - No forbidden dependency.
@@ -151,8 +152,9 @@ A feature nobody can reach from a running game is not done. Say so in the report
 
 ## When blocked
 
-Stop. Report the exact blocker, the files involved and the options. Do not guess an
-API, widen scope silently or edit a shared file to make the build pass.
+Decide, write down why, and go on; the skill `orchestrating-engine` says how under "Deciding
+alone" and what is never allowed. After two failed approaches, leave that part out, report the
+exact blocker and finish the rest. Never hide it, guess an API or weaken a check to pass.
 
 ## Review
 

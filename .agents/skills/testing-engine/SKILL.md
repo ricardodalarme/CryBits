@@ -10,7 +10,8 @@ description: Chooses and runs CryBits tests, covering unit, determinism, network
 ```bash
 dotnet build CryBits.slnx -c Debug --nologo
 dotnet test tests/CryBits.Simulation.Tests/CryBits.Simulation.Tests.csproj -c Debug --no-build --filter "FullyQualifiedName~Movement"
-./eng/gates.sh                       # everything, before review
+./eng/gates-fast.sh new-architecture # what your lane can affect
+./eng/gates.sh                       # everything; landing runs it
 ENGINE_FORMAT=1 ./eng/gates.sh       # also formatting
 ```
 
@@ -29,7 +30,7 @@ Microsoft.Testing.Platform. `dotnet test --help` starts a build here and can han
 | Boundary | `tests/CryBits.Architecture.Tests` |
 | Editor or game screen | Headless test of the flow, plus a picture that you look at |
 | Speed | Benchmark before and after, same computer, in Release |
-| Whole feature | Played through the MCP Play tools (E17) once they exist |
+| Whole feature | Played with `./eng/play.py`, in any worktree, with its own code |
 
 ## Good tests here
 

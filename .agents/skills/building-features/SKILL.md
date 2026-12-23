@@ -19,6 +19,8 @@ target: check what E03 has built before using them.
 
 ## A complete feature has
 
+The full standard is `.work/feature-standard.md`. In code that means:
+
 - [ ] A definition, with validation that names the file and how to fix it
 - [ ] Components, commands and events registered by the module
 - [ ] A system in the server part, and nothing from it in the client part
@@ -28,6 +30,7 @@ target: check what E03 has built before using them.
 - [ ] Text in English and Portuguese
 - [ ] An example in `samples/StarterGame`
 - [ ] Tests for the rule, for cheating, and for disconnecting halfway
+- [ ] Tools in `crybits mcp`, so agents can make and play it
 
 Skip a line only when it does not apply, and say so in the report.
 
