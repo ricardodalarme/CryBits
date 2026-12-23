@@ -24,11 +24,11 @@ dotnet build samples/StarterGame/modules/MiningModule/Mining.Server/Mining.Serve
 dotnet build samples/StarterGame/modules/MiningModule/Mining.Client/Mining.Client.csproj
 
 rm -rf artifacts/modules
-mkdir -p artifacts/modules/definitions
+mkdir -p artifacts/modules
 cp artifacts/bin/Mining.Shared/debug/Mining.Shared.dll artifacts/modules/
 cp artifacts/bin/Mining.Server/debug/Mining.Server.dll artifacts/modules/
 cp artifacts/bin/Mining.Client/debug/Mining.Client.dll artifacts/modules/
-cp -R samples/StarterGame/modules/MiningModule/content/definitions/mygame.ore artifacts/modules/definitions/
+cp -R samples/StarterGame/modules/MiningModule/content/. artifacts/modules/
 
 dotnet run --project src/CryBits.Cli -- build samples/StarterGame \
   --output artifacts/game --modules artifacts/modules
@@ -48,6 +48,11 @@ skips assemblies that reference the client and the client skips assemblies that 
 simulation, so each side only loads its own part.
 
 ## Try it
+
+A character starts with a **Knockback Hammer** in the inventory: use it to be thrown two tiles the way you
+face. It is a module effect (`mygame.knockback`): `Mining.Shared` registers the kind, `Mining.Server` the
+handler.
+
 
 Enter the world with any character. Two ore nodes sit one and two tiles east of the village
 starting spot. Stand next to one and press **E**. The chat log shows

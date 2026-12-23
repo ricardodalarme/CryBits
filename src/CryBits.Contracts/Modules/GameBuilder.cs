@@ -21,6 +21,7 @@ public sealed class GameBuilder
     private readonly Dictionary<Type, GamePartBuilder> _parts = [];
     private readonly Dictionary<Type, Action<DefinitionLoad, string>> _loaders = [];
     private readonly Dictionary<Type, Action<IContractVisitor, string, ushort>> _contracts = [];
+    private EffectRegistry _effects = EffectRegistry.BuiltIn;
     private bool _built;
 
     /// <summary>The module being configured, or <see langword="null"/> when the program registers directly.</summary>
@@ -100,6 +101,31 @@ public sealed class GameBuilder
         return this;
     }
 
+    /// <summary>
+    /// Adds an effect kind that content files can name. Register it in the shared part: the content build,
+    /// the editor, the server and the client all read it. The server part adds the handler with
+    /// <c>AddEffectHandler</c>.
+    /// </summary>
+    /// <typeparam name="TEffect">The effect record type.</typeparam>
+    /// <param name="name">The <c>type</c> content files write, such as <c>mygame.knockback</c>.</param>
+    /// <param name="codec">Converts the effect to and from its fields.</param>
+    public GameBuilder AddEffect<TEffect>(string name, IEffectCodec<TEffect> codec)
+        where TEffect : Effect
+    {
+        ThrowIfBuilt();
+        ModuleNames.Check("effect", name, CurrentModule);
+        try
+        {
+            _effects = _effects.Register(name, codec);
+        }
+        catch (ArgumentException exception)
+        {
+            throw new ModuleException($"{CurrentModule?.Name ?? "(program)"}: {exception.Message}", exception);
+        }
+
+        return this;
+    }
+
     /// <summary>The server or client share of this builder, created on first use.</summary>
     public TPart Part<TPart>()
         where TPart : GamePartBuilder, new()
@@ -136,6 +162,7 @@ public sealed class GameBuilder
             [.. components.Select(c => (c.Name, c.Number, _visitors[c.Type]))],
             _loaders,
             _contracts,
+            _effects,
             [.. components.Where(c => c.Type.GetCustomAttribute<ComponentAttribute>() is { Saved: true }).Select(c => c.Number)],
             [.. components.Where(c => c.Type.GetCustomAttribute<ComponentAttribute>() is { Owner: true }).Select(c => c.Number)]);
 

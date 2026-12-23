@@ -147,6 +147,14 @@ public sealed class ServerBuilder : GamePartBuilder
             effectHandlers = registration.Register(effectHandlers);
         }
 
+        foreach (var name in model.Effects.Names)
+        {
+            if (model.Effects.TryGetType(name, out var type) && !effectHandlers.Contains(type))
+            {
+                model.Warn($"No server module adds a handler for the effect '{name}', so using it does nothing.");
+            }
+        }
+
         var server = new ServerModel(
             model,
             [

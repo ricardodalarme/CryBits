@@ -1,5 +1,6 @@
 using CryBits.Content;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Diagnostics;
@@ -40,7 +41,7 @@ public sealed class ContentBuildService
     /// <summary>The bundle file inside a built game folder.</summary>
     public const string GameBundleFileName = "content.cbz";
 
-    /// <summary>Validates an authoring root.</summary>
+    /// <summary>Validates an authoring root, including the effects of its <c>modules/*.dll</c>.</summary>
     /// <param name="authoringRoot">The directory holding <c>rules.json</c> and the authoring folders.</param>
     /// <param name="assetRoot">The directory source asset paths resolve against.</param>
     /// <param name="revision">The revision to validate under, or empty to allocate a temporary one.</param>
@@ -48,13 +49,19 @@ public sealed class ContentBuildService
     public ContentBuildOutcome Validate(string authoringRoot, string assetRoot, ContentRevision revision)
     {
         var effective = revision.IsEmpty ? ContentRevision.New() : revision;
+        if (!TryLoadEffects(Path.Combine(authoringRoot, ModuleFolder.Name), out var effects, out var broken))
+        {
+            return Failed(effective, broken);
+        }
+
         var result = ContentCompiler.Compile(
             new ContentCompileRequest(
                 authoringRoot,
                 assetRoot,
                 effective,
                 ContentSchemaVersion.Current,
-                Strict: false));
+                Strict: false,
+                Effects: effects));
 
         var success = result.Success;
         return new ContentBuildOutcome(
@@ -73,8 +80,10 @@ public sealed class ContentBuildService
     /// <param name="revision">The revision the bundle declares, or empty to allocate one.</param>
     /// <param name="modulesDirectory">
     /// A folder of module assemblies to copy into the game folder's <c>modules</c> folder, or
-    /// <see langword="null"/> to copy none. A <c>definitions</c> folder inside it is copied into the game
-    /// folder's <c>definitions</c> folder.
+    /// <see langword="null"/> for the authoring root's own <c>modules/*.dll</c>. In a folder given here,
+    /// <c>definitions/*.json</c> and <c>localization/*.json</c> are compiled with the game's content, and each
+    /// folder under <c>definitions</c> is copied into the game folder. The module assemblies run with full
+    /// trust while the game is built.
     /// </param>
     /// <returns>The outcome.</returns>
     public ContentBuildOutcome Build(
@@ -95,34 +104,32 @@ public sealed class ContentBuildService
         var effective = revision.IsEmpty ? ContentRevision.New() : revision;
         if (modulesDirectory is not null && !Directory.Exists(modulesDirectory))
         {
-            return new ContentBuildOutcome(
-                false,
-                1,
-                effective,
-                ContentHash.Empty,
-                null,
-                [new Diagnostic(
-                    "cli.modules.missing",
-                    DiagnosticSeverity.Error,
-                    $"The modules folder '{modulesDirectory}' does not exist.",
-                    "modules")]);
+            return Failed(effective, new Diagnostic(
+                "cli.modules.missing",
+                DiagnosticSeverity.Error,
+                $"The modules folder '{modulesDirectory}' does not exist.",
+                "modules"));
         }
 
         var outputDirectory = Path.GetDirectoryName(Path.GetFullPath(outputPath))!;
         if (Overlapped(outputDirectory, authoringRoot, modulesDirectory) is { } source)
         {
-            return new ContentBuildOutcome(
-                false,
-                1,
-                effective,
-                ContentHash.Empty,
-                null,
-                [new Diagnostic(
-                    "cli.output.overlaps",
-                    DiagnosticSeverity.Error,
-                    $"The output folder '{outputDirectory}' overlaps the source folder '{source}'. "
-                    + "Build into a folder of its own.",
-                    "output")]);
+            return Failed(effective, new Diagnostic(
+                "cli.output.overlaps",
+                DiagnosticSeverity.Error,
+                $"The output folder '{outputDirectory}' overlaps the source folder '{source}'. "
+                + "Build into a folder of its own.",
+                "output"));
+        }
+
+        // A project may keep its built modules inside itself; its module definitions then sit in definitions/.
+        var ownModules = Path.Combine(authoringRoot, ModuleFolder.Name);
+        var assemblies = modulesDirectory
+            ?? (Directory.Exists(ownModules) && Directory.GetFiles(ownModules, "*.dll").Length > 0 ? ownModules : null);
+        var definitions = modulesDirectory is null ? authoringRoot : modulesDirectory;
+        if (!TryLoadEffects(assemblies, out var effects, out var broken))
+        {
+            return Failed(effective, broken);
         }
 
         var result = ContentCompiler.Compile(
@@ -132,10 +139,12 @@ public sealed class ContentBuildService
                 effective,
                 ContentSchemaVersion.Current,
                 Strict: true,
-                OutputPath: outputPath));
+                OutputPath: outputPath,
+                Effects: effects,
+                Overlays: modulesDirectory is null ? null : [modulesDirectory]));
 
-        if (result.Success && modulesDirectory is not null
-            && CopyModules(modulesDirectory, outputDirectory) is { } copied)
+        if (result.Success && assemblies is not null
+            && CopyModules(assemblies, Path.Combine(definitions, "definitions"), outputDirectory) is { } copied)
         {
             return new ContentBuildOutcome(
                 copied.Severity != DiagnosticSeverity.Error,
@@ -153,6 +162,31 @@ public sealed class ContentBuildService
             result.BundleHash,
             result.BundlePath,
             result.Diagnostics);
+    }
+
+    private static ContentBuildOutcome Failed(ContentRevision revision, Diagnostic diagnostic) =>
+        new(false, 1, revision, ContentHash.Empty, null, [diagnostic]);
+
+    /// <summary>Loads the effect kinds the modules in a folder register; the engine's when there is none.</summary>
+    private static bool TryLoadEffects(string? modulesDirectory, out EffectRegistry effects, out Diagnostic failure)
+    {
+        effects = EffectRegistry.BuiltIn;
+        failure = default;
+        if (modulesDirectory is null)
+        {
+            return true;
+        }
+
+        try
+        {
+            effects = ModuleFolder.LoadEffectsFrom(modulesDirectory);
+            return true;
+        }
+        catch (ModuleException exception)
+        {
+            failure = new Diagnostic("cli.modules.invalid", DiagnosticSeverity.Error, exception.Message, "modules");
+            return false;
+        }
     }
 
     /// <summary>The file in a game folder that lists what <c>build</c> copied into it.</summary>
@@ -198,10 +232,14 @@ public sealed class ContentBuildService
     /// Copies module DLLs and definitions into a game folder. Only files an earlier build copied are replaced
     /// or removed; anything else in the game folder stays.
     /// </summary>
-    /// <param name="modulesDirectory">The folder holding the module DLLs and optional <c>definitions</c>.</param>
+    /// <param name="modulesDirectory">The folder holding the module DLLs.</param>
+    /// <param name="sourceDefinitions">The folder whose subfolders hold module definitions.</param>
     /// <param name="outputDirectory">The game folder that receives <c>modules</c> and <c>definitions</c>.</param>
     /// <returns>An error when the copy failed, a warning about module files kept, or <see langword="null"/>.</returns>
-    private static Diagnostic? CopyModules(string modulesDirectory, string outputDirectory)
+    private static Diagnostic? CopyModules(
+        string modulesDirectory,
+        string sourceDefinitions,
+        string outputDirectory)
     {
         try
         {
@@ -212,10 +250,10 @@ public sealed class ContentBuildService
                 files.Add($"{ModuleFolder.Name}/{Path.GetFileName(file)}", file);
             }
 
-            var sourceDefinitions = Path.Combine(modulesDirectory, "definitions");
-            if (Directory.Exists(sourceDefinitions))
+            // Files directly in definitions/ are engine content and are already in the bundle.
+            foreach (var folder in Directory.Exists(sourceDefinitions) ? Directory.GetDirectories(sourceDefinitions) : [])
             {
-                foreach (var file in Directory.GetFiles(sourceDefinitions, "*.json", SearchOption.AllDirectories))
+                foreach (var file in Directory.GetFiles(folder, "*.json", SearchOption.AllDirectories))
                 {
                     var relative = Path.GetRelativePath(sourceDefinitions, file).Replace('\\', '/');
                     files.Add($"definitions/{relative}", file);

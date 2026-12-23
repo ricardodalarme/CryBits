@@ -1,4 +1,5 @@
 using CryBits.Content;
+using CryBits.Contracts.Modules;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -37,13 +38,27 @@ public sealed class ProjectFolder
 
     /// <summary>Opens a project folder with an effect registry.</summary>
     /// <param name="path">The project folder path.</param>
-    /// <param name="effects">The effect registry that recognizes custom effects, or <see langword="null"/> for built-ins.</param>
+    /// <param name="effects">
+    /// The effect registry that recognizes custom effects, or <see langword="null"/> for the built-ins plus
+    /// those of the project's <c>modules/*.dll</c>. Those assemblies run with full trust.
+    /// </param>
     /// <exception cref="ProjectFolderException">The folder has problems that stop it from loading.</exception>
     public static ProjectFolder Open(string path, EffectRegistry? effects)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        EffectRegistry registry;
         try
         {
-            return new ProjectFolder(CryBits.Content.Pipeline.Folders.ProjectFolder.Open(path, effects));
+            registry = effects ?? ModuleFolder.LoadEffects(System.IO.Path.GetFullPath(path));
+        }
+        catch (ModuleException exception)
+        {
+            throw new ProjectFolderException(exception.Message, exception);
+        }
+
+        try
+        {
+            return new ProjectFolder(CryBits.Content.Pipeline.Folders.ProjectFolder.Open(path, registry));
         }
         catch (CryBits.Content.Pipeline.Folders.ProjectFolderException exception)
         {

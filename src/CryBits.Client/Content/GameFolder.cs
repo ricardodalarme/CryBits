@@ -1,4 +1,5 @@
 using CryBits.Client.Content;
+using CryBits.Contracts.Modules;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Assets;
 using CryBits.Content.Bundles;
@@ -52,7 +53,10 @@ public sealed class GameFolder : IContentSnapshotLoader, IAssetImageSource
         byte[] bundle = File.ReadAllBytes(file);
         ContentHash schema = ContentSchemaIdentity.Compute(ContentSchemaVersion.Current);
 
-        ContentSnapshotReadResult decoded = ContentBundleSnapshotReader.Read(bundle, schema);
+        ContentSnapshotReadResult decoded = ContentBundleSnapshotReader.Read(
+            bundle,
+            schema,
+            effects: ModuleFolder.LoadEffects(Path.GetDirectoryName(file)!));
         if (decoded.Snapshot is null)
         {
             throw new InvalidDataException($"{file}: {decoded.Error?.Message}");

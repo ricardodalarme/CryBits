@@ -332,6 +332,13 @@
           "SkiaSharp": "[3.119.4, )"
         }
       },
+      "crybits.contracts": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )"
+        }
+      },
       "crybits.core": {
         "type": "Project"
       },
@@ -344,6 +351,7 @@
           "Avalonia.Skia": "[12.2.2, )",
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Content.Pipeline": "[1.0.0, )",
+          "CryBits.Contracts": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
           "CryBits.Rendering": "[1.0.0, )",
           "Microsoft.Extensions.DependencyInjection": "[11.0.1, )",

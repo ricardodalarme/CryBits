@@ -2,12 +2,15 @@ using System.Reflection;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
 using System.Runtime.Loader;
+using CryBits.Content.Definitions;
 
 namespace CryBits.Contracts.Modules;
 
 /// <summary>
 /// The modules a game brings as assemblies in its <c>modules</c> folder. A program loads them at startup, so
-/// a game adds features without building the server or the client itself.
+/// a game adds features without building the server or the client itself. Module code runs with full trust,
+/// as the program that loads it: only use modules whose source you trust (ADR-074). This includes the editor
+/// and <c>crybits build</c> when they open a project that has modules.
 /// </summary>
 public static class ModuleFolder
 {
@@ -47,7 +50,11 @@ public static class ModuleFolder
     {
         ArgumentException.ThrowIfNullOrEmpty(gameFolder);
         ArgumentNullException.ThrowIfNull(skipReferences);
-        var folder = Path.GetFullPath(Path.Combine(gameFolder, Name));
+        return LoadFolder(Path.GetFullPath(Path.Combine(gameFolder, Name)), skipped, skipReferences);
+    }
+
+    private static List<Assembly> LoadFolder(string folder, Action<string>? skipped, params string[] skipReferences)
+    {
         if (File.Exists(folder))
         {
             throw new ModuleException($"The modules path '{folder}' is a file, not a folder.");
@@ -108,6 +115,48 @@ public static class ModuleFolder
         }
 
         return loaded;
+    }
+
+    /// <summary>
+    /// The effect kinds of a game folder: the engine's plus those its shared module parts register. Server
+    /// and client parts are left alone, so tools that run neither can read the game's content.
+    /// </summary>
+    /// <param name="gameFolder">The folder that holds <c>modules</c>.</param>
+    /// <exception cref="ModuleException">A module file or registration is wrong.</exception>
+    public static EffectRegistry LoadEffects(string gameFolder)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(gameFolder);
+        return LoadEffectsFrom(Path.Combine(gameFolder, Name));
+    }
+
+    /// <summary>
+    /// <see cref="LoadEffects"/> for a folder that holds the module assemblies itself, under any name.
+    /// </summary>
+    /// <param name="modulesFolder">The folder of module DLLs.</param>
+    /// <exception cref="ModuleException">A module file or registration is wrong.</exception>
+    public static EffectRegistry LoadEffectsFrom(string modulesFolder)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(modulesFolder);
+        var assemblies = LoadFolder(
+            Path.GetFullPath(modulesFolder),
+            null,
+            "CryBits.Client",
+            "CryBits.Rendering",
+            "CryBits.Simulation",
+            "CryBits.Server",
+            "CryBits.Persistence");
+        if (assemblies.Count == 0)
+        {
+            return EffectRegistry.BuiltIn;
+        }
+
+        var builder = new GameBuilder().Add<RpgShared>();
+        foreach (var module in Create<IGameModule>(assemblies))
+        {
+            builder.Add(module);
+        }
+
+        return builder.Build().Effects;
     }
 
     /// <summary>One of each public class that implements <typeparamref name="T"/> and needs no settings.</summary>

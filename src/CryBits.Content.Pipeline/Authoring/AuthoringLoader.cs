@@ -78,12 +78,14 @@ internal static class AuthoringLoader
     /// <param name="assetRoot">The asset root directory.</param>
     /// <param name="diagnostics">The compile diagnostic bag.</param>
     /// <param name="effects">The effect registry that recognizes custom effects, or <see langword="null"/> for built-ins.</param>
+    /// <param name="overlays">Folders whose definition and localization documents are loaded too.</param>
     /// <returns>The loaded workspace, or <see langword="null"/> when the root is unusable.</returns>
     internal static LoadedAuthoring? Load(
         string authoringRoot,
         string assetRoot,
         CompileDiagnosticBag diagnostics,
-        EffectRegistry? effects = null)
+        EffectRegistry? effects = null,
+        IReadOnlyList<string>? overlays = null)
     {
         ArgumentNullException.ThrowIfNull(authoringRoot);
         ArgumentNullException.ThrowIfNull(assetRoot);
@@ -109,23 +111,27 @@ internal static class AuthoringLoader
         var dialogues = new List<DialogueDefinition>();
         var quests = new List<QuestDefinition>();
 
-        foreach (var file in AuthoringPaths.JsonFiles(authoringRoot, DefinitionsDirectory, diagnostics))
+        string[] contentRoots = [authoringRoot, .. overlays ?? []];
+        foreach (var root in contentRoots)
         {
-            var relative = AuthoringPaths.Relative(authoringRoot, file);
-            var document = AuthoringJson.Read(file, relative, AuthoringJsonContext.Default.DefinitionDocumentDto, diagnostics);
-            if (document is null)
+            foreach (var file in AuthoringPaths.JsonFiles(root, DefinitionsDirectory, diagnostics))
             {
-                continue;
-            }
+                var relative = AuthoringPaths.Relative(root, file);
+                var document = AuthoringJson.Read(file, relative, AuthoringJsonContext.Default.DefinitionDocumentDto, diagnostics);
+                if (document is null)
+                {
+                    continue;
+                }
 
-            var mapped = DefinitionMapper.Map(relative, document, diagnostics, registry);
-            classes.AddRange(mapped.Classes);
-            items.AddRange(mapped.Items);
-            npcs.AddRange(mapped.Npcs);
-            shops.AddRange(mapped.Shops);
-            tilesets.AddRange(mapped.Tilesets);
-            dialogues.AddRange(mapped.Dialogues);
-            quests.AddRange(mapped.Quests);
+                var mapped = DefinitionMapper.Map(relative, document, diagnostics, registry);
+                classes.AddRange(mapped.Classes);
+                items.AddRange(mapped.Items);
+                npcs.AddRange(mapped.Npcs);
+                shops.AddRange(mapped.Shops);
+                tilesets.AddRange(mapped.Tilesets);
+                dialogues.AddRange(mapped.Dialogues);
+                quests.AddRange(mapped.Quests);
+            }
         }
 
         var maps = new List<MapMapper.MapDraft>();
@@ -146,7 +152,7 @@ internal static class AuthoringLoader
         }
 
         var localization = LoadLocalization(
-            authoringRoot,
+            contentRoots,
             rules.FallbackLocale,
             diagnostics,
             out var textCodepoints);
@@ -231,23 +237,26 @@ internal static class AuthoringLoader
 
     /// <summary>Reads every localization document and maps the set.</summary>
     private static LocalizationSet LoadLocalization(
-        string authoringRoot,
+        string[] roots,
         string fallbackLocale,
         CompileDiagnosticBag diagnostics,
         out HashSet<int> textCodepoints)
     {
         var documents = new List<(string Path, LocalizationDocumentDto Document)>();
-        foreach (var file in AuthoringPaths.JsonFiles(authoringRoot, LocalizationDirectory, diagnostics))
+        foreach (var root in roots)
         {
-            var relative = AuthoringPaths.Relative(authoringRoot, file);
-            var document = AuthoringJson.Read(
-                file,
-                relative,
-                AuthoringJsonContext.Default.LocalizationDocumentDto,
-                diagnostics);
-            if (document is not null)
+            foreach (var file in AuthoringPaths.JsonFiles(root, LocalizationDirectory, diagnostics))
             {
-                documents.Add((relative, document));
+                var relative = AuthoringPaths.Relative(root, file);
+                var document = AuthoringJson.Read(
+                    file,
+                    relative,
+                    AuthoringJsonContext.Default.LocalizationDocumentDto,
+                    diagnostics);
+                if (document is not null)
+                {
+                    documents.Add((relative, document));
+                }
             }
         }
 

@@ -1,5 +1,4 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Server.World;
 using CryBits.Simulation.Modules;
@@ -30,14 +29,10 @@ public sealed class ServerGameState
 
     /// <summary>Loads the game folder's content and modules, or the engine alone when no game is configured.</summary>
     /// <param name="gameFolder">The compiled game folder, or empty to run no game.</param>
-    /// <param name="effects">
-    /// The effect registry that recognizes custom effects, or <see langword="null"/> for
-    /// <see cref="EffectRegistry.BuiltIn"/>.
-    /// </param>
     /// <returns>The loaded game state.</returns>
     /// <exception cref="ModuleException">A module or module definition is wrong.</exception>
     /// <exception cref="InvalidOperationException">The game bundle is missing or broken.</exception>
-    public static ServerGameState Load(string? gameFolder, EffectRegistry? effects = null)
+    public static ServerGameState Load(string? gameFolder)
     {
         var readiness = new ContentReadinessState();
         if (string.IsNullOrWhiteSpace(gameFolder))
@@ -45,9 +40,10 @@ public sealed class ServerGameState
             return new ServerGameState(readiness, BuildModel([], []));
         }
 
-        ContentSnapshot content = GameContent.Load(gameFolder, effects);
-        GameModel model = LoadModules(gameFolder, content, out DefinitionSet definitions);
-        readiness.Publish(content.WithDefinitions(definitions));
+        // Modules first: the content may use effect kinds they register.
+        GameModel model = LoadModel(gameFolder);
+        ContentSnapshot content = GameContent.Load(gameFolder, model.Effects);
+        readiness.Publish(content.WithDefinitions(model.LoadDefinitions(gameFolder, content.Definitions)));
         return new ServerGameState(readiness, model);
     }
 
@@ -62,12 +58,17 @@ public sealed class ServerGameState
         ArgumentException.ThrowIfNullOrEmpty(gameFolder);
         ArgumentNullException.ThrowIfNull(content);
 
+        GameModel model = LoadModel(gameFolder);
+        definitions = model.LoadDefinitions(gameFolder, content.Definitions);
+        return model;
+    }
+
+    private static GameModel LoadModel(string gameFolder)
+    {
         var skipped = new List<string>();
         IReadOnlyList<System.Reflection.Assembly> assemblies =
             ModuleFolder.Load(gameFolder, skipped.Add, "CryBits.Client", "CryBits.Rendering");
-        GameModel model = BuildModel(assemblies, skipped);
-        definitions = model.LoadDefinitions(gameFolder, content.Definitions);
-        return model;
+        return BuildModel(assemblies, skipped);
     }
 
     private static GameModel BuildModel(

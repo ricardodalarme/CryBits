@@ -197,7 +197,7 @@ public sealed class ServerModuleTests
 
         var systems = model.Server().CreateSystems(model.Server().CreateWorld());
 
-        Assert.Equal([typeof(OreNodeSpawnSystem), typeof(SecondWriter), typeof(MiningSystem)], systems.Systems.Select(s => s.SystemType));
+        Assert.Equal([typeof(OreNodeSpawnSystem), typeof(StarterHammerSystem), typeof(SecondWriter), typeof(MiningSystem)], systems.Systems.Select(s => s.SystemType));
         var error = Assert.Throws<ModuleException>(
             () => Game().OrderSystems("mygame.mining", "mygame.nothing").Build());
         Assert.Contains("mygame.nothing", error.Message, StringComparison.Ordinal);

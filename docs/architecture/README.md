@@ -95,6 +95,7 @@ flowchart BT
     pipeline --> content
     editor --> pipeline
     editor --> render
+    editor --> contracts
     serverapp --> server
     clientapp --> client
     cli --> pipeline

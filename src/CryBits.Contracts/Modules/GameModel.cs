@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Security.Cryptography;
 using System.Text;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 
 namespace CryBits.Contracts.Modules;
 
@@ -21,6 +22,7 @@ public sealed class GameModel
         ImmutableArray<(string, ushort, Action<IComponentVisitor, string, ushort>)> visitors,
         Dictionary<Type, Action<DefinitionLoad, string>> loaders,
         Dictionary<Type, Action<IContractVisitor, string, ushort>> contracts,
+        EffectRegistry effects,
         ImmutableArray<ushort> saved,
         ImmutableArray<ushort> owned)
     {
@@ -35,9 +37,14 @@ public sealed class GameModel
         Events = new NameTable("event", events);
         Definitions = new NameTable("definition", definitions);
         _visitors = visitors;
-        Contract = Describe(
-            SavedComponents, OwnerComponents,
-            ("component", components), ("command", commands), ("event", events), ("definition", definitions));
+        Effects = effects;
+        Contract =
+        [
+            .. Describe(
+                SavedComponents, OwnerComponents,
+                ("component", components), ("command", commands), ("event", events), ("definition", definitions)),
+            .. effects.Names.Where(name => !EffectRegistry.BuiltIn.Contains(name)).Select((name, number) => $"effect {number} {name}"),
+        ];
         ContractHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', Contract))));
     }
 
@@ -84,6 +91,9 @@ public sealed class GameModel
 
     /// <summary>The content definitions.</summary>
     public NameTable Definitions { get; }
+
+    /// <summary>Every effect kind of the game: the engine's and the modules'.</summary>
+    public EffectRegistry Effects { get; }
 
     /// <summary>One line for each registration: kind, number, name, flags and every field. Same in equal builds.</summary>
     public ImmutableArray<string> Contract { get; }

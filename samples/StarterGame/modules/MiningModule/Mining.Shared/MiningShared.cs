@@ -10,6 +10,10 @@ public static class MiningContent
     /// <summary>The starter game's NPC definition used for the visible ore node.</summary>
     public static readonly ContentId<NpcDefinition> NodeDefinition =
         new(new Guid("0198f2d4-6c1a-7b3e-9d20-0000000000a1"));
+
+    /// <summary>The hammer this module's content adds, when the game was built with it.</summary>
+    public static readonly ContentId<ItemDefinition> KnockbackHammer =
+        new(new Guid("b1f3a2c4-5d6e-4f70-8a91-0b2c3d4e5f60"));
 }
 
 /// <summary>A character's mining skill, and the tick from which they may mine again.</summary>
@@ -58,5 +62,6 @@ public sealed class MiningShared : IGameModule
         .AddComponent<MiningSkill>()
         .AddComponent<OreNode>()
         .AddCommand<Mine>()
-        .AddEvent<Mined>();
+        .AddEvent<Mined>()
+        .AddEffect(MiningEffects.KnockbackType, new KnockbackCodec());
 }
