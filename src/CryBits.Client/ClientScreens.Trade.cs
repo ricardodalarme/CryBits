@@ -596,11 +596,13 @@ public sealed partial class ClientScreens
             var at = index;
             bool offered = _tradeOffers.Exists(offer => offer.InventorySlot == at);
             string marker = offered ? Local("ui.trade.offered_mark", "[offered] ") : string.Empty;
+            var text = string.Create(
+                CultureInfo.InvariantCulture,
+                $"{marker}{at + 1}. {ItemName(stack.Item)} x{stack.Amount}");
             rows.Add(new ListEntry(
-                string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"{marker}{at + 1}. {ItemName(stack.Item)} x{stack.Amount}"),
-                () => OfferItem(at)));
+                text,
+                () => OfferItem(at),
+                TradeSlot(stack.Item, offered ? $"*{stack.Amount}" : stack.Amount > 1 ? $"{stack.Amount}" : string.Empty, text)));
         }
 
         if (rows.Count == 0)
@@ -616,11 +618,13 @@ public sealed partial class ClientScreens
         var rows = new List<ListEntry>(_tradeOffers.Count);
         foreach (TradeOfferLine offer in _tradeOffers)
         {
+            var text = string.Create(
+                CultureInfo.InvariantCulture,
+                $"Slot {offer.InventorySlot + 1}: {ItemName(offer.Item)} x{offer.Amount}");
             rows.Add(new ListEntry(
-                string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"Slot {offer.InventorySlot + 1}: {ItemName(offer.Item)} x{offer.Amount}"),
-                () => { }));
+                text,
+                () => { },
+                TradeSlot(offer.Item, offer.Amount > 1 ? $"{offer.Amount}" : string.Empty, text)));
         }
 
         if (rows.Count == 0)
@@ -636,11 +640,13 @@ public sealed partial class ClientScreens
         var rows = new List<ListEntry>(_tradePartnerOffers.Count);
         foreach (TradeOfferLine offer in _tradePartnerOffers)
         {
+            var text = string.Create(
+                CultureInfo.InvariantCulture,
+                $"Slot {offer.InventorySlot + 1}: {ItemName(offer.Item)} x{offer.Amount}");
             rows.Add(new ListEntry(
-                string.Create(
-                    CultureInfo.InvariantCulture,
-                    $"Slot {offer.InventorySlot + 1}: {ItemName(offer.Item)} x{offer.Amount}"),
-                () => { }));
+                text,
+                () => { },
+                TradeSlot(offer.Item, offer.Amount > 1 ? $"{offer.Amount}" : string.Empty, text)));
         }
 
         if (rows.Count == 0)
@@ -652,6 +658,12 @@ public sealed partial class ClientScreens
 
         return rows;
     }
+
+    // A square for one traded stack; an item the client does not know stays a text row.
+    private ItemSlot? TradeSlot(ContentId<ItemDefinition> item, string badge, string tooltip) =>
+        Content.Definitions.Items.TryGet(item, out var definition)
+            ? new ItemSlot(definition.Icon, badge, tooltip)
+            : null;
 
     private void BindTrade(InterfaceBindings b)
     {

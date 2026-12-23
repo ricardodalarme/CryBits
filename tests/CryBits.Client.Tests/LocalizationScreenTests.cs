@@ -124,7 +124,7 @@ public sealed class LocalizationScreenTests
         Assert.Equal("Mochila", screens.Bindings.Values["hud.inventory_title"]());
         Assert.Equal("Entrar", screens.Bindings.Values["screen.login.login"]());
         Assert.Equal("Classe", screens.Bindings.Values["screen.characters.class"]());
-        Assert.Contains("P grupo", screens.Bindings.Values["hud.help"](), StringComparison.Ordinal);
+        Assert.Contains("E falar", screens.Bindings.Values["hud.help"](), StringComparison.Ordinal);
         Assert.Equal("Nenhuma missão ainda.", screens.QuestLogText());
     }
 

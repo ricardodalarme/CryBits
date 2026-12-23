@@ -457,8 +457,7 @@ public sealed partial class ClientScreens
         b.Values["hud.shop_title"] = () => Local("ui.hud.shop_title", "Shop");
         b.Values["hud.help"] = () => Local(
             "ui.hud.help",
-            "WASD move · Shift run · Space attack · F take · E talk · M mute\n"
-                + "I bag · G gear · C stats · J quests · P party · T trade · O options · K keys");
+            "WASD move · Shift run · Space attack · F take · E talk");
         b.Values["hud.hotbar_title"] = () => Local("ui.hud.hotbar_title", "Hotbar");
         b.Values["hud.dialogue_leave"] = () => Local("ui.hud.dialogue_leave", "Close");
         b.Values["hud.quest_log_title"] = () => Local("ui.hud.quest_log_title", "Quest log");

@@ -681,7 +681,7 @@ public sealed partial class ClientScreens
             "Click to buy. Drop bag items here to sell."),
         ItemGridKind.Hotbar => Local(
             "ui.hotbar.hint",
-            "Drag bag items here to bind. Press 1-0 to use, click to clear."),
+            "Drag items here. 1-0 use, click clears."),
         _ => string.Empty,
     };
 

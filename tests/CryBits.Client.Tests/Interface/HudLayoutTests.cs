@@ -1,0 +1,169 @@
+using System.Text.Json;
+using CryBits.Client.Interface;
+using CryBits.Contracts.Components;
+using Gum.Managers;
+using Gum.Wireframe;
+using RenderingLibrary.Graphics;
+
+namespace CryBits.Client.Tests.Interface;
+
+/// <summary>Checks the starter game's HUD geometry without opening a window.</summary>
+public sealed class HudLayoutTests
+{
+    private static readonly string[] FixedHud =
+    [
+        "Vitals", "Chat", "HotbarWindow", "CharacterButton", "EquipmentButton", "InventoryButton",
+        "PartyButton", "TradeButton", "SettingsButton", "KeyBindingsButton",
+    ];
+
+    [Fact]
+    public void Grid_cells_stay_in_rows_after_the_list_was_stacked()
+    {
+        // An item list with no rows yet is a stacked button list; the grid must undo that.
+        var container = new GraphicalUiElement(new InvisibleRenderable()) { Width = 276, Height = 230 };
+        container.ChildrenLayout = ChildrenLayout.TopToBottomStack;
+        var layout = new ItemGridLayout(276, 42, 42, 4);
+        var cells = new List<GraphicalUiElement>();
+        ItemGridPlacement.PrepareContainer(container);
+        for (var index = 0; index < 30; index++)
+        {
+            var cell = new GraphicalUiElement(new InvisibleRenderable());
+            container.Children.Add(cell);
+            ItemGridPlacement.Place(cell, layout.Cell(index));
+            cells.Add(cell);
+        }
+
+        container.UpdateLayout();
+
+        for (var index = 0; index < cells.Count; index++)
+        {
+            Assert.Equal(index % 6 * 46, cells[index].AbsoluteLeft);
+            Assert.Equal(index / 6 * 46, cells[index].AbsoluteTop);
+        }
+    }
+
+    [Theory]
+    [InlineData(1280, 720)]
+    [InlineData(1920, 1080)]
+    public void Item_grids_fit_their_windows(int width, int height)
+    {
+        var hud = Hud.Load(width, height);
+        foreach (var (grid, window, count) in new[]
+        {
+            ("InventorySlots", "InventoryWindow", 30),
+            ("EquipmentSlots", "EquipmentWindow", 6),
+            ("ShopStock", "ShopWindow", 18),
+            ("HotbarSlots", "HotbarWindow", HotbarState.Capacity),
+            ("TradeInventory", "TradeWindow", 30),
+            ("TradeYourOffers", "TradeWindow", 11),
+            ("TradeTheirOffers", "TradeWindow", 11),
+        })
+        {
+            Rect area = hud.Rect(grid);
+            var layout = new ItemGridLayout(
+                (int)area.Width, hud.Int(grid, "CellWidth"), hud.Int(grid, "CellHeight"), hud.Int(grid, "CellGap"));
+            var cells = Enumerable.Range(0, count)
+                .Select(layout.Cell)
+                .Select(cell => new Rect(area.X + cell.X, area.Y + cell.Y, cell.Width, cell.Height))
+                .ToList();
+
+            Assert.All(cells, cell => Assert.True(hud.Rect(window).Contains(cell), $"{grid} {cell} leaves {window}"));
+            Assert.All(cells, cell => Assert.Single(cells, cell.Overlaps));
+        }
+    }
+
+    [Theory]
+    [InlineData(1280, 720)]
+    [InlineData(1920, 1080)]
+    public void The_fixed_hud_and_the_item_windows_do_not_cover_each_other(int width, int height)
+    {
+        var hud = Hud.Load(width, height);
+        string[] names = [.. FixedHud, "InventoryWindow", "EquipmentWindow", "ShopWindow"];
+        var overlaps =
+            from first in Enumerable.Range(0, names.Length)
+            from second in Enumerable.Range(first + 1, names.Length - first - 1)
+            where hud.Rect(names[first]).Overlaps(hud.Rect(names[second]))
+            select names[first] + " / " + names[second];
+
+        Assert.Empty(overlaps);
+        Assert.All(names, name => Assert.True(new Rect(0, 0, width, height).Contains(hud.Rect(name)), name));
+    }
+
+    [Fact]
+    public void Every_list_is_a_grid_or_stacks_its_rows()
+    {
+        var hud = Hud.Load(1280, 720);
+
+        Assert.All(
+            hud.Names.Where(name => hud.Has(name, "ListName")),
+            name => Assert.True(
+                hud.Has(name, "CellComponent") || (hud.Has(name, "ChildrenLayout") && hud.Int(name, "ChildrenLayout") != 0),
+                name));
+    }
+
+    private readonly record struct Rect(float X, float Y, float Width, float Height)
+    {
+        public bool Overlaps(Rect other) =>
+            X < other.X + other.Width && other.X < X + Width && Y < other.Y + other.Height && other.Y < Y + Height;
+
+        public bool Contains(Rect other) =>
+            other.X >= X && other.Y >= Y && other.X + other.Width <= X + Width && other.Y + other.Height <= Y + Height;
+    }
+
+    private sealed class Hud(Dictionary<string, JsonElement> values, int width, int height)
+    {
+        public IEnumerable<string> Names => values.Keys.Select(key => key[..key.IndexOf('.', StringComparison.Ordinal)]).Distinct();
+
+        public static Hud Load(int width, int height)
+        {
+            using var file = JsonDocument.Parse(File.ReadAllText(
+                Path.Combine(AppContext.BaseDirectory, "ui", "Screens", "Hud.gusj")));
+            var values = new Dictionary<string, JsonElement>(StringComparer.Ordinal);
+            foreach (var variable in file.RootElement.GetProperty("States")[0].GetProperty("Variables").EnumerateArray())
+            {
+                foreach (var property in variable.EnumerateObject().Where(p => p.Name.StartsWith("ValueAs", StringComparison.Ordinal)))
+                {
+                    values[variable.GetProperty("Name").GetString()!] = property.Value.Clone();
+                }
+            }
+
+            return new Hud(values, width, height);
+        }
+
+        public bool Has(string name, string property) => values.ContainsKey(name + "." + property);
+
+        public int Int(string name, string property)
+        {
+            var value = values[name + "." + property];
+            return value.ValueKind == JsonValueKind.String
+                ? int.Parse(value.GetString()!, System.Globalization.CultureInfo.InvariantCulture)
+                : (int)value.GetDouble();
+        }
+
+        // The anchors the default screens use: 0/1 from the left/top, 4/5 from the right/bottom, 6/7 centred.
+        public Rect Rect(string name)
+        {
+            var parent = values.TryGetValue(name + ".Parent", out var parentName)
+                ? Rect(parentName.GetString()!)
+                : new Rect(0, 0, width, height);
+            float ownWidth = Size(name, "Width");
+            float ownHeight = Size(name, "Height");
+            return new Rect(
+                Position(name, "X", parent.X, parent.Width, ownWidth),
+                Position(name, "Y", parent.Y, parent.Height, ownHeight),
+                ownWidth,
+                ownHeight);
+        }
+
+        private float Size(string name, string property) =>
+            values.TryGetValue(name + "." + property, out var value) ? (float)value.GetDouble() : 0;
+
+        private float Position(string name, string axis, float start, float length, float size)
+        {
+            int units = Has(name, axis + "Units") ? Int(name, axis + "Units") : 0;
+            int origin = Has(name, axis + "Origin") ? Int(name, axis + "Origin") : 0;
+            float anchor = units is 4 or 5 ? length : units is 6 or 7 ? length / 2 : 0;
+            return start + anchor + Size(name, axis) - (size * origin / 2);
+        }
+    }
+}

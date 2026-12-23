@@ -1934,7 +1934,7 @@
           "Name": "Hint.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -64.0
+          "ValueAsFloat": -116.0
         },
         {
           "Name": "Hint.XUnits",
@@ -1976,25 +1976,25 @@
           "Name": "Help.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -10.0
+          "ValueAsFloat": 0.0
         },
         {
           "Name": "Help.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -10.0
+          "ValueAsFloat": -6.0
         },
         {
           "Name": "Help.XUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 4
+          "ValueAsInt": 6
         },
         {
           "Name": "Help.XOrigin",
           "Type": "HorizontalAlignment",
           "SetsValue": true,
-          "ValueAsInt": 2
+          "ValueAsInt": 1
         },
         {
           "Name": "Help.YUnits",
@@ -2018,7 +2018,7 @@
           "Name": "InventoryButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -36.0
+          "ValueAsFloat": -10.0
         },
         {
           "Name": "InventoryButton.XUnits",
@@ -2048,7 +2048,7 @@
           "Name": "InventoryButton.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 140.0
+          "ValueAsFloat": 128.0
         },
         {
           "Name": "InventoryButton.WidthUnits",
@@ -2060,7 +2060,7 @@
           "Name": "InventoryButton.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 30.0
+          "ValueAsFloat": 28.0
         },
         {
           "Name": "InventoryButton.HeightUnits",
@@ -2084,13 +2084,13 @@
           "Name": "EquipmentButton.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -160.0
+          "ValueAsFloat": -144.0
         },
         {
           "Name": "EquipmentButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -36.0
+          "ValueAsFloat": -10.0
         },
         {
           "Name": "EquipmentButton.XUnits",
@@ -2120,7 +2120,7 @@
           "Name": "EquipmentButton.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 140.0
+          "ValueAsFloat": 128.0
         },
         {
           "Name": "EquipmentButton.WidthUnits",
@@ -2132,7 +2132,7 @@
           "Name": "EquipmentButton.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 30.0
+          "ValueAsFloat": 28.0
         },
         {
           "Name": "EquipmentButton.HeightUnits",
@@ -2156,13 +2156,13 @@
           "Name": "CharacterButton.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -310.0
+          "ValueAsFloat": -278.0
         },
         {
           "Name": "CharacterButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -36.0
+          "ValueAsFloat": -10.0
         },
         {
           "Name": "CharacterButton.XUnits",
@@ -2192,7 +2192,7 @@
           "Name": "CharacterButton.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 140.0
+          "ValueAsFloat": 128.0
         },
         {
           "Name": "CharacterButton.WidthUnits",
@@ -2204,7 +2204,7 @@
           "Name": "CharacterButton.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 30.0
+          "ValueAsFloat": 28.0
         },
         {
           "Name": "CharacterButton.HeightUnits",
@@ -2234,7 +2234,7 @@
           "Name": "InventoryWindow.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 10.0
+          "ValueAsFloat": 40.0
         },
         {
           "Name": "InventoryWindow.XUnits",
@@ -2600,7 +2600,7 @@
           "Name": "InventorySlots.ChildrenLayout",
           "Type": "ChildrenLayout",
           "SetsValue": true,
-          "ValueAsInt": 1
+          "ValueAsInt": 0
         },
         {
           "Name": "InventorySlots.ListName",
@@ -2660,7 +2660,7 @@
           "Name": "EquipmentWindow.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 10.0
+          "ValueAsFloat": 40.0
         },
         {
           "Name": "EquipmentWindow.XUnits",
@@ -3026,7 +3026,7 @@
           "Name": "EquipmentSlots.ChildrenLayout",
           "Type": "ChildrenLayout",
           "SetsValue": true,
-          "ValueAsInt": 1
+          "ValueAsInt": 0
         },
         {
           "Name": "EquipmentSlots.StackSpacing",
@@ -3458,7 +3458,7 @@
           "Name": "ShopStock.ChildrenLayout",
           "Type": "ChildrenLayout",
           "SetsValue": true,
-          "ValueAsInt": 1
+          "ValueAsInt": 0
         },
         {
           "Name": "ShopStock.StackSpacing",
@@ -3623,54 +3623,6 @@
           "ValueAsString": "map.name"
         },
         {
-          "Name": "GoldHud.X",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": -10.0
-        },
-        {
-          "Name": "GoldHud.Y",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 10.0
-        },
-        {
-          "Name": "GoldHud.XUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 4
-        },
-        {
-          "Name": "GoldHud.XOrigin",
-          "Type": "HorizontalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 2
-        },
-        {
-          "Name": "GoldHud.YUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "GoldHud.YOrigin",
-          "Type": "VerticalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "GoldHud.Text",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": ""
-        },
-        {
-          "Name": "GoldHud.ValueName",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "player.gold"
-        },
-        {
           "Name": "Chat.Width",
           "Type": "float",
           "SetsValue": true,
@@ -3812,19 +3764,19 @@
           "Name": "ShopWindow.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 140.0
+          "ValueAsFloat": 180.0
         },
         {
           "Name": "ShopWindow.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 190
+          "ValueAsFloat": 232.0
         },
         {
           "Name": "ShopStock.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 130
+          "ValueAsFloat": 136.0
         },
         {
           "Name": "InventoryWindowHint.Text",
@@ -3899,14 +3851,14 @@
           "Name": "ShopStock.CellWidth",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "40",
+          "ValueAsString": "42",
           "IsCustomVariable": true
         },
         {
           "Name": "ShopStock.CellHeight",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "40",
+          "ValueAsString": "42",
           "IsCustomVariable": true
         },
         {
@@ -3980,7 +3932,7 @@
           "Name": "HotbarWindow.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -84
+          "ValueAsFloat": -28.0
         },
         {
           "Name": "HotbarWindow.XUnits",
@@ -4214,7 +4166,7 @@
           "Name": "HotbarSlots.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 12
+          "ValueAsFloat": 17.0
         },
         {
           "Name": "HotbarSlots.XUnits",
@@ -4250,7 +4202,7 @@
           "Name": "HotbarSlots.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 406
+          "ValueAsFloat": 396.0
         },
         {
           "Name": "HotbarSlots.WidthUnits",
@@ -4380,7 +4332,7 @@
           "Name": "Dialogue.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -170.0
+          "ValueAsFloat": -184.0
         },
         {
           "Name": "Dialogue.XUnits",
@@ -5466,7 +5418,7 @@
           "Name": "PartyWindow.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 0.0
+          "ValueAsFloat": -70.0
         },
         {
           "Name": "PartyWindow.XUnits",
@@ -6366,7 +6318,7 @@
           "Name": "TradeWindow.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 0.0
+          "ValueAsFloat": -60.0
         },
         {
           "Name": "TradeWindow.XUnits",
@@ -7008,7 +6960,7 @@
           "Name": "TradeInventory.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 104.0
+          "ValueAsFloat": 112.0
         },
         {
           "Name": "TradeInventory.HeightUnits",
@@ -7038,7 +6990,7 @@
           "Name": "TradeWindowYourTitle.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 292.0
+          "ValueAsFloat": 300.0
         },
         {
           "Name": "TradeWindowYourTitle.XUnits",
@@ -7104,7 +7056,7 @@
           "Name": "TradeYourOffers.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 312.0
+          "ValueAsFloat": 320.0
         },
         {
           "Name": "TradeYourOffers.XUnits",
@@ -7146,7 +7098,7 @@
           "Name": "TradeYourOffers.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 54.0
+          "ValueAsFloat": 36.0
         },
         {
           "Name": "TradeYourOffers.HeightUnits",
@@ -7176,7 +7128,7 @@
           "Name": "TradeWindowTheirTitle.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 370.0
+          "ValueAsFloat": 364.0
         },
         {
           "Name": "TradeWindowTheirTitle.XUnits",
@@ -7242,7 +7194,7 @@
           "Name": "TradeTheirOffers.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 390.0
+          "ValueAsFloat": 384.0
         },
         {
           "Name": "TradeTheirOffers.XUnits",
@@ -7284,7 +7236,7 @@
           "Name": "TradeTheirOffers.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 54.0
+          "ValueAsFloat": 36.0
         },
         {
           "Name": "TradeTheirOffers.HeightUnits",
@@ -9720,13 +9672,13 @@
           "Name": "PartyButton.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -10.0
+          "ValueAsFloat": -144.0
         },
         {
           "Name": "PartyButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 40.0
+          "ValueAsFloat": -44.0
         },
         {
           "Name": "PartyButton.XUnits",
@@ -9744,19 +9696,19 @@
           "Name": "PartyButton.YUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 0
+          "ValueAsInt": 5
         },
         {
           "Name": "PartyButton.YOrigin",
           "Type": "VerticalAlignment",
           "SetsValue": true,
-          "ValueAsInt": 0
+          "ValueAsInt": 2
         },
         {
           "Name": "PartyButton.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 150.0
+          "ValueAsFloat": 128.0
         },
         {
           "Name": "PartyButton.WidthUnits",
@@ -9798,7 +9750,7 @@
           "Name": "TradeButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 76.0
+          "ValueAsFloat": -44.0
         },
         {
           "Name": "TradeButton.XUnits",
@@ -9816,19 +9768,19 @@
           "Name": "TradeButton.YUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 0
+          "ValueAsInt": 5
         },
         {
           "Name": "TradeButton.YOrigin",
           "Type": "VerticalAlignment",
           "SetsValue": true,
-          "ValueAsInt": 0
+          "ValueAsInt": 2
         },
         {
           "Name": "TradeButton.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 150.0
+          "ValueAsFloat": 128.0
         },
         {
           "Name": "TradeButton.WidthUnits",
@@ -9864,13 +9816,13 @@
           "Name": "SettingsButton.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -10.0
+          "ValueAsFloat": -144.0
         },
         {
           "Name": "SettingsButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 112.0
+          "ValueAsFloat": -78.0
         },
         {
           "Name": "SettingsButton.XUnits",
@@ -9888,19 +9840,19 @@
           "Name": "SettingsButton.YUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 0
+          "ValueAsInt": 5
         },
         {
           "Name": "SettingsButton.YOrigin",
           "Type": "VerticalAlignment",
           "SetsValue": true,
-          "ValueAsInt": 0
+          "ValueAsInt": 2
         },
         {
           "Name": "SettingsButton.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 150.0
+          "ValueAsFloat": 128.0
         },
         {
           "Name": "SettingsButton.WidthUnits",
@@ -9942,7 +9894,7 @@
           "Name": "KeyBindingsButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 148.0
+          "ValueAsFloat": -78.0
         },
         {
           "Name": "KeyBindingsButton.XUnits",
@@ -9960,19 +9912,19 @@
           "Name": "KeyBindingsButton.YUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 0
+          "ValueAsInt": 5
         },
         {
           "Name": "KeyBindingsButton.YOrigin",
           "Type": "VerticalAlignment",
           "SetsValue": true,
-          "ValueAsInt": 0
+          "ValueAsInt": 2
         },
         {
           "Name": "KeyBindingsButton.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 150.0
+          "ValueAsFloat": 128.0
         },
         {
           "Name": "KeyBindingsButton.WidthUnits",
@@ -10129,6 +10081,162 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "hud.keybindings_reset"
+        },
+        {
+          "Name": "PartyMembers.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "PartyMembers.StackSpacing",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 2.0
+        },
+        {
+          "Name": "PartyNearby.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "PartyNearby.StackSpacing",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 2.0
+        },
+        {
+          "Name": "TradeNearby.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TradeNearby.StackSpacing",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 2.0
+        },
+        {
+          "Name": "TradeInventory.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TradeInventory.StackSpacing",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 2.0
+        },
+        {
+          "Name": "TradeYourOffers.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TradeYourOffers.StackSpacing",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 2.0
+        },
+        {
+          "Name": "TradeTheirOffers.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TradeTheirOffers.StackSpacing",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 2.0
+        },
+        {
+          "Name": "KeyBindingsActions.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "KeyBindingsActions.StackSpacing",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 2.0
+        },
+        {
+          "Name": "TradeInventory.CellComponent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Items/ItemCell"
+        },
+        {
+          "Name": "TradeInventory.CellWidth",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "36"
+        },
+        {
+          "Name": "TradeInventory.CellHeight",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "36"
+        },
+        {
+          "Name": "TradeInventory.CellGap",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "2"
+        },
+        {
+          "Name": "TradeYourOffers.CellComponent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Items/ItemCell"
+        },
+        {
+          "Name": "TradeYourOffers.CellWidth",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "36"
+        },
+        {
+          "Name": "TradeYourOffers.CellHeight",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "36"
+        },
+        {
+          "Name": "TradeYourOffers.CellGap",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "2"
+        },
+        {
+          "Name": "TradeTheirOffers.CellComponent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Items/ItemCell"
+        },
+        {
+          "Name": "TradeTheirOffers.CellWidth",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "36"
+        },
+        {
+          "Name": "TradeTheirOffers.CellHeight",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "36"
+        },
+        {
+          "Name": "TradeTheirOffers.CellGap",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "2"
         }
       ]
     }
@@ -10169,6 +10277,90 @@
     {
       "Name": "ExperienceText",
       "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "MapName",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "QuestTracker",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "Notice",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "Hint",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "Help",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "Chat",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "ChatBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "ChatLog",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "ChatBox",
+      "BaseType": "Controls/TextBox"
+    },
+    {
+      "Name": "HotbarWindow",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "HotbarWindowBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "HotbarWindowTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "HotbarSlots",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "HotbarWindowHint",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "CharacterButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "EquipmentButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "InventoryButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "PartyButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "TradeButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "KeyBindingsButton",
+      "BaseType": "Controls/ButtonStandard"
     },
     {
       "Name": "CharacterWindow",
@@ -10220,42 +10412,6 @@
     },
     {
       "Name": "willSpend",
-      "BaseType": "Controls/ButtonStandard"
-    },
-    {
-      "Name": "Chat",
-      "BaseType": "Container"
-    },
-    {
-      "Name": "ChatBack",
-      "BaseType": "Rectangle"
-    },
-    {
-      "Name": "ChatLog",
-      "BaseType": "Controls/Label"
-    },
-    {
-      "Name": "ChatBox",
-      "BaseType": "Controls/TextBox"
-    },
-    {
-      "Name": "Hint",
-      "BaseType": "Controls/Label"
-    },
-    {
-      "Name": "Help",
-      "BaseType": "Controls/Label"
-    },
-    {
-      "Name": "InventoryButton",
-      "BaseType": "Controls/ButtonStandard"
-    },
-    {
-      "Name": "EquipmentButton",
-      "BaseType": "Controls/ButtonStandard"
-    },
-    {
-      "Name": "CharacterButton",
       "BaseType": "Controls/ButtonStandard"
     },
     {
@@ -10335,38 +10491,6 @@
       "BaseType": "Controls/Label"
     },
     {
-      "Name": "Notice",
-      "BaseType": "Controls/Label"
-    },
-    {
-      "Name": "MapName",
-      "BaseType": "Controls/Label"
-    },
-    {
-      "Name": "GoldHud",
-      "BaseType": "Controls/Label"
-    },
-    {
-      "Name": "HotbarWindow",
-      "BaseType": "Container"
-    },
-    {
-      "Name": "HotbarWindowBack",
-      "BaseType": "Rectangle"
-    },
-    {
-      "Name": "HotbarWindowTitle",
-      "BaseType": "Controls/Label"
-    },
-    {
-      "Name": "HotbarSlots",
-      "BaseType": "Container"
-    },
-    {
-      "Name": "HotbarWindowHint",
-      "BaseType": "Controls/Label"
-    },
-    {
       "Name": "Dialogue",
       "BaseType": "Container"
     },
@@ -10393,10 +10517,6 @@
     {
       "Name": "DialogueLeave",
       "BaseType": "Controls/ButtonStandard"
-    },
-    {
-      "Name": "QuestTracker",
-      "BaseType": "Controls/Label"
     },
     {
       "Name": "QuestLogWindow",
@@ -10648,22 +10768,6 @@
     },
     {
       "Name": "KeyBindingsResetButton",
-      "BaseType": "Controls/ButtonStandard"
-    },
-    {
-      "Name": "PartyButton",
-      "BaseType": "Controls/ButtonStandard"
-    },
-    {
-      "Name": "TradeButton",
-      "BaseType": "Controls/ButtonStandard"
-    },
-    {
-      "Name": "SettingsButton",
-      "BaseType": "Controls/ButtonStandard"
-    },
-    {
-      "Name": "KeyBindingsButton",
       "BaseType": "Controls/ButtonStandard"
     }
   ]

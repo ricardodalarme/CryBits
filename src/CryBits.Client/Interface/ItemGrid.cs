@@ -104,11 +104,7 @@ internal sealed class ItemGrid
     public void Show(IReadOnlyList<ListEntry> entries)
     {
         _entries = entries;
-
-        // Cells are placed absolutely. Set on every refresh: before the first rows arrive the same
-        // list counts as a button list, which gets the screen file's stacked layout back.
-        _container.ChildrenLayout = ChildrenLayout.Regular;
-        _container.WrapsChildren = false;
+        ItemGridPlacement.PrepareContainer(_container);
         _model.Layout = CreateLayout();
         _model.Update(entries.Count);
         _model.SetBusy(_waiting?.Invoke() ?? false);
@@ -296,16 +292,9 @@ internal sealed class ItemGrid
         GraphicalUiElement visual = _createCell();
         var button = (Button)((InteractiveGue)visual).FormsControlAsObject!;
         button.Text = string.Empty;
-        visual.Width = _style.CellWidth;
-        visual.WidthUnits = DimensionUnitType.Absolute;
-        visual.Height = _style.CellHeight;
-        visual.HeightUnits = DimensionUnitType.Absolute;
-        visual.XUnits = Gum.Converters.GeneralUnitType.PixelsFromSmall;
-        visual.YUnits = Gum.Converters.GeneralUnitType.PixelsFromSmall;
-        visual.XOrigin = HorizontalAlignment.Left;
-        visual.YOrigin = VerticalAlignment.Top;
+        ItemGridPlacement.Place(visual, new ItemGridCell(0, 0, _style.CellWidth, _style.CellHeight));
 
-        int iconSize = Math.Max(8, Math.Min(_style.CellWidth, _style.CellHeight) - 10);
+        int iconSize = IconSize(_style.CellWidth, _style.CellHeight);
         var icon = new SpriteRuntime
         {
             Width = iconSize,
@@ -318,7 +307,7 @@ internal sealed class ItemGrid
         var badge = new TextRuntime
         {
             Font = Tooltip.Font,
-            FontSize = Math.Min(_style.CellHeight, _style.CellWidth) < 38 ? 9 : 10,
+            FontSize = 10,
             WidthUnits = DimensionUnitType.RelativeToChildren,
             Width = 0,
             HeightUnits = DimensionUnitType.RelativeToChildren,
@@ -357,6 +346,19 @@ internal sealed class ItemGrid
             Visible = false,
         };
 
+        // Every square has an edge, so empty slots read as slots.
+        var frame = new RectangleRuntime
+        {
+            Width = _style.CellWidth,
+            WidthUnits = DimensionUnitType.Absolute,
+            Height = _style.CellHeight,
+            HeightUnits = DimensionUnitType.Absolute,
+            IsFilled = false,
+            StrokeWidth = 1,
+            StrokeColor = new Color(104, 114, 150, 255),
+        };
+
+        visual.Children.Add(frame);
         visual.Children.Add(icon);
         visual.Children.Add(badge);
         visual.Children.Add(rarity);
@@ -377,10 +379,7 @@ internal sealed class ItemGrid
         }
 
         ItemGridCell cell = _model.Layout.Cell(index);
-        square.Button.Visual.X = cell.X;
-        square.Button.Visual.Y = cell.Y;
-        square.Button.Visual.Width = cell.Width;
-        square.Button.Visual.Height = cell.Height;
+        ItemGridPlacement.Place(square.Button.Visual, cell);
 
         ItemSlot slot = entry.Slot ?? new ItemSlot(null, IsEmpty: true);
         Texture2D? icon = slot.Icon is { } id ? _icons(id) : null;
@@ -396,6 +395,12 @@ internal sealed class ItemGrid
 
         square.Selection.Visible = _model.SelectedIndex == index;
     }
+
+    /// <summary>The icon side: a whole multiple of the 16 pixel art, so pictures stay sharp.</summary>
+    /// <param name="cellWidth">The cell width.</param>
+    /// <param name="cellHeight">The cell height.</param>
+    internal static int IconSize(int cellWidth, int cellHeight) =>
+        Math.Max(16, (Math.Min(cellWidth, cellHeight) - 4) / 16 * 16);
 
     private void RefreshSelection()
     {

@@ -494,7 +494,7 @@ public sealed class GumInterface
             IsFilled = true,
             FillColor = new Color(40, 46, 62, 235),
         };
-        int iconSize = Math.Max(8, Math.Min(source.CellWidth, source.CellHeight) - 10);
+        int iconSize = ItemGrid.IconSize(source.CellWidth, source.CellHeight);
         var icon = new SpriteRuntime
         {
             Width = iconSize,
@@ -819,10 +819,16 @@ public sealed class GumInterface
         var buttons = new List<(Button Button, Action[] Click)>();
         _bindings.GridDrops.TryGetValue(list, out Action<ItemGridDrop>? drop);
         _bindings.GridWaiting.TryGetValue(list, out Func<bool>? waiting);
-        // The grid forces Regular layout for its own absolutely positioned cells. A plain button
-        // list keeps the layout the screen file gave it, so rows stack instead of overlapping.
-        ChildrenLayout listLayout = container.ChildrenLayout;
+        // The grid places its cells absolutely. A plain button list stacks its rows, downwards unless
+        // the screen file asked for another stack.
+        ChildrenLayout listLayout = container.ChildrenLayout == ChildrenLayout.Regular
+            ? ChildrenLayout.TopToBottomStack
+            : container.ChildrenLayout;
         bool listWraps = container.WrapsChildren;
+        if (container.StackSpacing == 0)
+        {
+            container.StackSpacing = 2;
+        }
         var grid = new ItemGrid(
             container,
             list,
@@ -839,6 +845,11 @@ public sealed class GumInterface
             IReadOnlyList<ListEntry> entries = _bindings.Lists[list]();
             if (entries.Any(entry => entry.Slot is not null))
             {
+                foreach (var (button, _) in buttons)
+                {
+                    button.IsVisible = false;
+                }
+
                 grid.Show(entries);
                 return;
             }
