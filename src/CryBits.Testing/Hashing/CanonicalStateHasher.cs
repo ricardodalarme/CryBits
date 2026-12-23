@@ -345,6 +345,7 @@ public static class CanonicalStateHasher
         AppendHandle(ref hasher, value.Target);
         hasher.Append(value.LastAttackTick);
         hasher.Append(value.CooldownTicks);
+        hasher.Append(value.LastHitTick);
     }
 
     /// <summary>Appends the progression fields.</summary>

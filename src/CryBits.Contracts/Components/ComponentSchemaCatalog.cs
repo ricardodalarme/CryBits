@@ -56,7 +56,7 @@ public static class ComponentSchemaCatalog
             ComponentFlags.ServerOnly),
         Register<Combat>(
             ComponentId.Combat,
-            24,
+            32,
             ComponentFlags.ServerOnly),
         Register<Progression>(
             ComponentId.Progression,

@@ -202,12 +202,13 @@ public sealed class ComponentBodyCodecTests
             out Progression decodedProgression));
         Assert.Equal(progression, decodedProgression);
 
-        var combat = new Combat(new EntityHandle(7, 1), 400, 12);
+        var combat = new Combat(new EntityHandle(7, 1), 400, 12, 390);
         Assert.True(SnapshotComponentBodyCodec.TryReadCombat(
             Write(w => SnapshotComponentBodyCodec.WriteCombat(w, combat)),
             out Combat decodedCombat));
         Assert.Equal(400, decodedCombat.LastAttackTick);
         Assert.Equal(12, decodedCombat.CooldownTicks);
+        Assert.Equal(390, decodedCombat.LastHitTick);
 
         var aggro = new Aggro(new EntityHandle(7, 1), 25, 500);
         Assert.True(SnapshotComponentBodyCodec.TryReadAggro(

@@ -310,6 +310,12 @@ public sealed class CombatSystem : ISystem
             write.Value = updated;
         }
 
+        if (world.Has<CombatComponent>(target))
+        {
+            using var write = world.Write<CombatComponent>(target);
+            write.Value = write.Value with { LastHitTick = context.Tick.Tick.Value };
+        }
+
         var events = context.Events;
         if (events is not null)
         {

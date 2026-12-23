@@ -37,6 +37,9 @@ namespace CryBits.Simulation.Systems.Vitals;
     Cadence = 1)]
 public sealed class CustomVitalsSystem : ISystem
 {
+    /// <summary>How long after its last swing or hit an entity still counts as in combat.</summary>
+    public const int CombatLingerSeconds = 5;
+
     /// <inheritdoc />
     public void Execute(in SystemContext context)
     {
@@ -67,7 +70,7 @@ public sealed class CustomVitalsSystem : ISystem
 
             var pools = world.Read<CustomVitals>(handle);
             var moving = world.Has<MovementComponent>(handle) && world.Read<MovementComponent>(handle).Moving;
-            var inCombat = world.Has<CombatComponent>(handle) && world.Read<CombatComponent>(handle).HasTarget;
+            var inCombat = world.Has<CombatComponent>(handle) && InCombat(context, world.Read<CombatComponent>(handle));
             var situation = inCombat ? VitalSituation.Combat : moving ? VitalSituation.Moving : VitalSituation.Resting;
 
             var updated = Update(context, definitions, pools, situation, out var died, out var zeroed);
@@ -96,6 +99,12 @@ public sealed class CustomVitalsSystem : ISystem
                     context.Tick.Tick));
             }
         }
+    }
+
+    private static bool InCombat(in SystemContext context, in CombatComponent combat)
+    {
+        var last = Math.Max(combat.LastAttackTick, combat.LastHitTick);
+        return last != 0 && context.Tick.Tick.Value - last < CombatLingerSeconds * (long)context.Tick.Rate.Hertz;
     }
 
     private static CustomVitals Update(

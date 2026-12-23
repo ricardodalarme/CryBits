@@ -52,7 +52,7 @@ public sealed class FixedSeedScenarioTests
     public void Sixty_tick_scenario_hash_is_pinned()
     {
         Assert.Equal(
-            ContentHash.Parse("d9fcab98ba51ac6a502273749c645aab32122aa13d3ad9c85d3f25b6e79c76b9"),
+            ContentHash.Parse("e30196944418eabeb2ad5a93bab5bdb435e9544be047fa46ebab452c4410c101"),
             RunScenario());
     }
 
@@ -93,7 +93,7 @@ public sealed class FixedSeedScenarioTests
     public void Placement_scenario_hash_is_pinned()
     {
         Assert.Equal(
-            ContentHash.Parse("87b283e4b4f89964741da2705bb6223233ce943ed04876dd4988c8f485ff972b"),
+            ContentHash.Parse("7bbfa219b177a9279b4e1e5718dffbfc0229a2404ecc6758bc0902df2917d553"),
             RunPlacementScenario().Hash);
     }
 
@@ -349,6 +349,7 @@ internal static class DomainStateHasher
                 UInt32(bytes, combat.Target.Index);
                 UInt32(bytes, combat.Target.Generation);
                 Int64(bytes, combat.LastAttackTick);
+                Int64(bytes, combat.LastHitTick);
                 Int32(bytes, combat.CooldownTicks);
             }
 

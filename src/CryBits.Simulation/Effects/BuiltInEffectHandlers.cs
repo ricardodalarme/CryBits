@@ -4,6 +4,7 @@ using CryBits.Core.Math;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Inventory;
+using Combat = CryBits.Contracts.Components.Combat;
 using InventoryState = CryBits.Contracts.Components.InventoryState;
 using Position = CryBits.Contracts.Components.Position;
 using Progression = CryBits.Contracts.Components.Progression;
@@ -34,6 +35,12 @@ internal sealed class DamageEffectHandler : IEffectHandler<DamageEffect>
         using (var write = world.Write<Vitals>(context.Target))
         {
             write.Value = vitals with { Hp = (int)remaining };
+        }
+
+        if (world.Has<Combat>(context.Target))
+        {
+            using var write = world.Write<Combat>(context.Target);
+            write.Value = write.Value with { LastHitTick = context.Tick.Tick.Value };
         }
 
         context.Events?.Emit(
