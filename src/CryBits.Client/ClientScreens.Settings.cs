@@ -63,7 +63,19 @@ public sealed partial class ClientScreens
     public void SetSoundVolume(float volume) =>
         ApplyOptions(_options with { SoundVolume = ClientOptions.ClampVolume(volume, _options.SoundVolume) }, messageKey: "ui.settings.saved");
 
-    /// <summary>Toggles sound muting and saves the options.</summary>
+    /// <summary>Sets the volume of the sounds of places and weather.</summary>
+    public void SetAmbientVolume(float volume) =>
+        ApplyOptions(_options with { AmbientVolume = ClientOptions.ClampVolume(volume, _options.AmbientVolume) }, messageKey: "ui.settings.saved");
+
+    /// <summary>Switches lightning between flashes and a soft glow.</summary>
+    public void ToggleReduceFlashing() =>
+        ApplyOptions(_options with { ReduceFlashing = !_options.ReduceFlashing }, messageKey: "ui.settings.saved");
+
+    /// <summary>Switches weather between all of its particles and a third of them.</summary>
+    public void ToggleLessWeather() =>
+        ApplyOptions(_options with { LessWeather = !_options.LessWeather }, messageKey: "ui.settings.saved");
+
+    /// <summary>Switches all sound off or on.</summary>
     public void ToggleMute() =>
         ApplyOptions(_options with { Mute = !_options.Mute }, messageKey: _options.Mute ? "ui.settings.unmuted" : "ui.settings.muted");
 
@@ -206,6 +218,20 @@ public sealed partial class ClientScreens
         b.Actions["rpg.settings_sound_down"] = () => SetSoundVolume(_options.SoundVolume - 0.1f);
         b.Actions["rpg.settings_sound_up"] = () => SetSoundVolume(_options.SoundVolume + 0.1f);
         b.Actions["rpg.settings_mute"] = ToggleMute;
+        b.Values["settings.ambient"] = () => Format(
+            "ui.settings.ambient",
+            "Ambience: {0}%",
+            (int)MathF.Round(_options.AmbientVolume * 100f));
+        b.Values["settings.flashing"] = () => _options.ReduceFlashing
+            ? Local("ui.settings.flashing_reduced", "Lightning: soft glow")
+            : Local("ui.settings.flashing_full", "Lightning: flashes");
+        b.Values["settings.weather"] = () => _options.LessWeather
+            ? Local("ui.settings.weather_less", "Weather: less")
+            : Local("ui.settings.weather_full", "Weather: full");
+        b.Actions["rpg.settings_ambient_down"] = () => SetAmbientVolume(_options.AmbientVolume - 0.1f);
+        b.Actions["rpg.settings_ambient_up"] = () => SetAmbientVolume(_options.AmbientVolume + 0.1f);
+        b.Actions["rpg.settings_flashing"] = ToggleReduceFlashing;
+        b.Actions["rpg.settings_weather"] = ToggleLessWeather;
         b.Actions["rpg.settings_scale"] = CycleInterfaceScale;
         b.Actions["rpg.open_key_bindings"] = () => KeyBindingsOpen = true;
     }
