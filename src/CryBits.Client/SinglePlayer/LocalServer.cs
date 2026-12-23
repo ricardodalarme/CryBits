@@ -15,6 +15,15 @@ namespace CryBits.Client.SinglePlayer;
 /// </remarks>
 public sealed class LocalServer : IAsyncDisposable
 {
+    /// <summary>
+    /// How long <see cref="Dispose"/> waits for the local server to flush saves and exit cleanly before
+    /// terminating it. Exceeds the server's 30-second graceful shutdown budget.
+    /// </summary>
+    public static readonly TimeSpan ShutdownWait = TimeSpan.FromSeconds(35);
+
+    private const string DatabaseLockSuffix = ".server-lock";
+    private const string ServerLockBusyLine = "Another server or a repair is using this database.";
+
     private readonly Process _process;
     private readonly ConcurrentQueue<string> _log = new();
     private bool _disposed;
@@ -73,6 +82,7 @@ public sealed class LocalServer : IAsyncDisposable
         string program = ResolveProgram(options.ServerProgram);
         string database = ResolveDatabase(options.Database, game);
         Directory.CreateDirectory(Path.GetDirectoryName(database)!);
+        EnsureDatabaseUnlocked(database);
         int port = FreeUdpPort();
 
         var start = new ProcessStartInfo("dotnet")
@@ -143,7 +153,7 @@ public sealed class LocalServer : IAsyncDisposable
             if (!_process.HasExited)
             {
                 _process.StandardInput.Close();
-                if (!_process.WaitForExit(15_000))
+                if (!_process.WaitForExit((int)ShutdownWait.TotalMilliseconds))
                 {
                     _process.Kill(entireProcessTree: true);
                     _process.WaitForExit(5000);
@@ -162,7 +172,37 @@ public sealed class LocalServer : IAsyncDisposable
     /// <param name="configured">An explicit program path, or <see langword="null"/>.</param>
     /// <returns>The path of the server program assembly.</returns>
     /// <exception cref="InvalidOperationException">No server program was found.</exception>
-    public static string ResolveProgram(string? configured)
+    public static string ResolveProgram(string? configured) =>
+        ResolveProgram(
+            configured,
+            AppContext.BaseDirectory,
+            Environment.CurrentDirectory,
+            Environment.GetEnvironmentVariable("CRYBITS_SERVER"),
+#if RELEASE
+            preferRelease: true
+#else
+            preferRelease: false
+#endif
+        );
+
+    /// <summary>
+    /// Finds the built server program from an explicit path, <c>CRYBITS_SERVER</c>, beside the client
+    /// executable, or under the repository <c>artifacts/bin/CryBits.Server.App</c> directory when
+    /// <c>CryBits.slnx</c> is present.
+    /// </summary>
+    /// <param name="configured">An explicit program path, or <see langword="null"/>.</param>
+    /// <param name="baseDirectory">The client executable directory.</param>
+    /// <param name="currentDirectory">The working directory used to locate a repository root.</param>
+    /// <param name="environmentProgram">The value of <c>CRYBITS_SERVER</c>, or <see langword="null"/>.</param>
+    /// <param name="preferRelease">Whether to prefer the <c>release</c> artifact over <c>debug</c>.</param>
+    /// <returns>The path of the server program assembly.</returns>
+    /// <exception cref="InvalidOperationException">No server program was found.</exception>
+    public static string ResolveProgram(
+        string? configured,
+        string baseDirectory,
+        string currentDirectory,
+        string? environmentProgram = null,
+        bool preferRelease = false)
     {
         if (!string.IsNullOrWhiteSpace(configured))
         {
@@ -174,42 +214,78 @@ public sealed class LocalServer : IAsyncDisposable
             throw new InvalidOperationException($"The server program '{configured}' does not exist.");
         }
 
-        string? environment = Environment.GetEnvironmentVariable("CRYBITS_SERVER");
-        if (!string.IsNullOrWhiteSpace(environment) && File.Exists(environment))
+        if (!string.IsNullOrWhiteSpace(environmentProgram) && File.Exists(environmentProgram))
         {
-            return Path.GetFullPath(environment);
+            return Path.GetFullPath(environmentProgram);
         }
 
         var searched = new List<string>();
-        var starts = new List<string> { AppContext.BaseDirectory, Environment.CurrentDirectory };
-        foreach (string start in starts)
+        if (!string.IsNullOrWhiteSpace(baseDirectory))
         {
+            string beside = Path.Combine(baseDirectory, "CryBits.Server.App.dll");
+            searched.Add(beside);
+            if (File.Exists(beside))
+            {
+                return Path.GetFullPath(beside);
+            }
+        }
+
+        string[] configurations = preferRelease ? ["release", "debug"] : ["debug", "release"];
+        var seenRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (string start in (string[])[baseDirectory, currentDirectory])
+        {
+            if (string.IsNullOrWhiteSpace(start))
+            {
+                continue;
+            }
+
             for (DirectoryInfo? folder = new(start); folder is not null; folder = folder.Parent)
             {
-                string beside = Path.Combine(folder.FullName, "CryBits.Server.App.dll");
-                searched.Add(beside);
-                if (File.Exists(beside))
+                if (!File.Exists(Path.Combine(folder.FullName, "CryBits.slnx")))
                 {
-                    return beside;
+                    continue;
                 }
 
-                string built = Path.Combine(folder.FullName, "artifacts", "bin", "CryBits.Server.App", "debug", "CryBits.Server.App.dll");
-                searched.Add(built);
-                if (File.Exists(built))
+                if (seenRoots.Add(folder.FullName))
                 {
-                    return built;
+                    foreach (string configuration in configurations)
+                    {
+                        string built = Path.Combine(
+                            folder.FullName,
+                            "artifacts",
+                            "bin",
+                            "CryBits.Server.App",
+                            configuration,
+                            "CryBits.Server.App.dll");
+                        searched.Add(built);
+                        if (File.Exists(built))
+                        {
+                            return Path.GetFullPath(built);
+                        }
+                    }
                 }
 
-                if (File.Exists(Path.Combine(folder.FullName, "CryBits.slnx")))
-                {
-                    break;
-                }
+                break;
             }
         }
 
         throw new InvalidOperationException(
             "The server program (CryBits.Server.App.dll) was not found. Build the solution, pass --server-program <file> or set it in CRYBITS_SERVER."
             + (searched.Count == 0 ? string.Empty : " Looked at: " + string.Join(", ", searched)));
+    }
+
+    private static void EnsureDatabaseUnlocked(string database)
+    {
+        string lockPath = Path.GetFullPath(database) + DatabaseLockSuffix;
+        try
+        {
+            using var probe = new FileStream(lockPath, FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+        }
+        catch (IOException)
+        {
+            throw new InvalidOperationException(
+                $"Another game or server is already using the save file '{database}'. Close it before starting single-player.");
+        }
     }
 
     private static string ResolveDatabase(string? configured, string game)
@@ -236,8 +312,15 @@ public sealed class LocalServer : IAsyncDisposable
             cancellationToken.ThrowIfCancellationRequested();
             if (_process.HasExited)
             {
+                string output = Log(30);
+                if (output.Contains(ServerLockBusyLine, StringComparison.Ordinal))
+                {
+                    throw new InvalidOperationException(
+                        $"Another game or server is already using the save file '{Database}'. Close it before starting single-player.");
+                }
+
                 throw new InvalidOperationException(
-                    $"The server program stopped before it was ready (exit code {_process.ExitCode}):\n{Log(30)}");
+                    $"The server program stopped before it was ready (exit code {_process.ExitCode}):\n{output}");
             }
 
             if (waited.Elapsed > TimeSpan.FromSeconds(60))

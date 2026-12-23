@@ -184,6 +184,97 @@ public sealed class TargetHudTests
         Assert.Equal(string.Empty, screens.Bindings.Values["target.name"]());
     }
 
+    [Fact]
+    public void Attack_prefers_selected_target_when_in_reach_and_falls_back_to_nearest()
+    {
+        ContentSnapshot content = ClientContentFixture.StorySnapshot();
+        var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
+        var player = new ClientUiLocalPlayer { Key = Local, Name = "Hero" };
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
+        var runtime = new ClientRuntime(sync);
+        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var screens = new ClientScreens(session, runtime, world, player, () => content);
+
+        Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
+            1,
+            keyframe: true,
+            spawns:
+            [
+                LocalSpawn(4, 6),
+                NpcSpawn(9, FirstNpc, ClientContentFixture.Spider, 5, 6, 40),
+                NpcSpawn(10, SecondNpc, ClientContentFixture.Spider, 6, 6, 40),
+            ],
+            map: ClientContentFixture.Map))).Applied);
+        screens.Update();
+
+        // Tab-select FirstNpc, then SecondNpc (2 tiles away, still within 2-tile attack reach).
+        Assert.True(screens.CycleTarget());
+        Assert.Equal(FirstNpc, screens.TargetKey);
+        Assert.True(screens.CycleTarget());
+        Assert.Equal(SecondNpc, screens.TargetKey);
+
+        ReplicaEntity? chosen = screens.ResolveAttackTarget(2 * WorldUnits.PerTile);
+        Assert.NotNull(chosen);
+        Assert.Equal(SecondNpc, chosen.Key);
+
+        // Move SecondNpc out of attack reach (still inside HUD target range): attack falls back to nearest.
+        Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
+            2,
+            baselineSequence: 1,
+            updates:
+            [
+                SnapshotFactory.Update(
+                    10,
+                    ReplicaComponentMask.Position(
+                        9,
+                        6,
+                        (9 * WorldUnits.PerTile) + 512,
+                        (6 * WorldUnits.PerTile) + 512,
+                        Direction.Left)),
+            ],
+            map: ClientContentFixture.Map))).Applied);
+        screens.Update();
+
+        Assert.Equal(SecondNpc, screens.TargetKey);
+        ReplicaEntity? fallback = screens.ResolveAttackTarget(2 * WorldUnits.PerTile);
+        Assert.NotNull(fallback);
+        Assert.Equal(FirstNpc, fallback.Key);
+    }
+
+    [Fact]
+    public void Taking_damage_does_not_steal_an_active_target_selection()
+    {
+        ContentSnapshot content = ClientContentFixture.StorySnapshot();
+        var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
+        var player = new ClientUiLocalPlayer { Key = Local, Name = "Hero" };
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
+        var runtime = new ClientRuntime(sync);
+        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var screens = new ClientScreens(session, runtime, world, player, () => content);
+
+        Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
+            1,
+            keyframe: true,
+            spawns:
+            [
+                LocalSpawn(4, 6),
+                NpcSpawn(9, FirstNpc, ClientContentFixture.Spider, 5, 6, 40),
+                NpcSpawn(10, SecondNpc, ClientContentFixture.Spider, 6, 6, 40),
+            ],
+            map: ClientContentFixture.Map))).Applied);
+        screens.Update();
+
+        Assert.True(screens.SelectTarget(SecondNpc));
+        runtime.Publish(ClientEvent.Damage(101, FirstNpc, Local, 5, critical: false));
+        screens.Update();
+        Assert.Equal(SecondNpc, screens.TargetKey);
+
+        screens.ClearTarget();
+        runtime.Publish(ClientEvent.Damage(102, FirstNpc, Local, 5, critical: false));
+        screens.Update();
+        Assert.Equal(FirstNpc, screens.TargetKey);
+    }
+
     private static EntitySpawnSnapshot LocalSpawn(int tileX, int tileY) =>
         SnapshotFactory.Spawn(
             4,

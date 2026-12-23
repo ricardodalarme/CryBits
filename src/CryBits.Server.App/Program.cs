@@ -92,6 +92,16 @@ foreach (var warning in game.Warnings)
     Console.Error.WriteLine("Module warning: " + warning);
 }
 
+// Held while the server runs, before touching the SQLite file, so another server, single-player client,
+// or repair never opens or modifies rows under it.
+using var databaseLock = PersistenceBootstrapper.TryLockDatabase(startupOptions);
+if (databaseLock is null)
+{
+    Console.Error.WriteLine("Another server or a repair is using this database.");
+    Environment.ExitCode = 1;
+    return;
+}
+
 // A new SQLite file gets its schema. An existing database is never migrated by a running server: a stale
 // schema fails fast, and an operator applies migrations with `--migrate`.
 await PersistenceBootstrapper.CreateIfMissingAsync(startupOptions);
@@ -100,15 +110,6 @@ if (schema.IsFailure)
 {
     throw new InvalidOperationException(
         "The database schema is not compatible with this build: " + schema.Error.Code);
-}
-
-// Held while the server runs, so restores and history repairs refuse to change rows under it.
-using var databaseLock = PersistenceBootstrapper.TryLockDatabase(startupOptions);
-if (databaseLock is null)
-{
-    Console.Error.WriteLine("Another server or a repair is using this database.");
-    Environment.ExitCode = 1;
-    return;
 }
 
 ServerEndpoints.Map(app);

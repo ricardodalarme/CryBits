@@ -136,6 +136,44 @@ public sealed class SinglePlayerTests
     }
 
     [Fact]
+    public async Task Starting_a_second_single_player_server_on_the_same_save_is_refused_with_a_clear_message()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string root = Directory.CreateTempSubdirectory("crybits-single-player-lock-").FullName;
+        try
+        {
+            string game = Path.Combine(root, "game");
+            Directory.CreateDirectory(game);
+            BuildStarterGame(game);
+            string database = Path.Combine(root, "save.db");
+            var options = new LaunchOptions
+            {
+                Game = game,
+                SinglePlayer = true,
+                Database = database,
+                ServerProgram = LocalServer.ResolveProgram(null),
+            };
+
+            await using LocalServer first = LocalServer.Start(options, ct);
+            Assert.True(first.IsRunning);
+
+            InvalidOperationException error = Assert.Throws<InvalidOperationException>(() => LocalServer.Start(options, ct));
+            Assert.Contains("already using", error.Message, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains(database, error.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(root, recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+        }
+    }
+
+    [Fact]
     public async Task Closing_the_client_and_local_server_immediately_keeps_the_saved_position()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

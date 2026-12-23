@@ -111,4 +111,48 @@ public sealed class InterfaceRefreshTests
         Assert.Equal(InterfaceBindingNames.Lists, screens.Bindings.Lists.Keys.Order(StringComparer.Ordinal));
         Assert.Contains("player.gold", InterfaceBindingNames.ToJson(), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Unchanged_hud_updates_and_active_notice_allocate_nothing()
+    {
+        var world = new ReplicaWorld();
+        var screens = new ClientScreens(
+            HostTestKit.Session(HostTestKit.OnlineOptions()),
+            new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty)),
+            world,
+            new ClientUiLocalPlayer { Name = "Hero" },
+            () => ContentSnapshot.Empty);
+
+        var refresh = new InterfaceRefresh();
+        foreach (Func<string> reader in screens.Bindings.Values.Values)
+        {
+            refresh.AddText(reader, static _ => { });
+        }
+
+        foreach (Func<double> reader in screens.Bindings.Percents.Values)
+        {
+            refresh.AddPercent(reader, static _ => { });
+        }
+
+        foreach (Func<bool> reader in screens.Bindings.Flags.Values)
+        {
+            refresh.AddVisible(reader, static _ => { });
+        }
+
+        screens.Announce("Level 2!", seconds: 10);
+        screens.Update();
+        refresh.Run(screens.Bindings.Version);
+
+        long versionBefore = screens.Bindings.Version;
+        long before = GC.GetAllocatedBytesForCurrentThread();
+        for (var frame = 0; frame < 100; frame++)
+        {
+            screens.Update();
+            refresh.Run(screens.Bindings.Version);
+        }
+
+        long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        Assert.Equal(versionBefore, screens.Bindings.Version);
+        Assert.Equal(0, allocated);
+    }
 }

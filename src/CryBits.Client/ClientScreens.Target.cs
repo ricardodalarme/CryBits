@@ -94,6 +94,47 @@ public sealed partial class ClientScreens
         return true;
     }
 
+    /// <summary>
+    /// Chooses the entity to attack: the selected target when it is still targetable and within
+    /// <paramref name="reachUnits"/>, otherwise the nearest living NPC or player within reach.
+    /// </summary>
+    /// <param name="reachUnits">The maximum attack reach in world units.</param>
+    /// <returns>The chosen target, or <see langword="null"/> when none is within reach.</returns>
+    public ReplicaEntity? ResolveAttackTarget(int reachUnits)
+    {
+        if (Player is not { } self || reachUnits < 0)
+        {
+            return null;
+        }
+
+        long reachSquared = (long)reachUnits * reachUnits;
+        if (CurrentTarget() is { } selected && InRange(self, selected, reachSquared))
+        {
+            return selected;
+        }
+
+        ReplicaEntity? best = null;
+        long bestDistance = reachSquared;
+        foreach (ReplicaEntity entity in _world.Entities)
+        {
+            if (!IsTargetable(entity.Key, out ReplicaEntity? candidate))
+            {
+                continue;
+            }
+
+            long x = candidate.Position.World.X - self.Position.World.X;
+            long y = candidate.Position.World.Y - self.Position.World.Y;
+            long distance = (x * x) + (y * y);
+            if (distance <= bestDistance)
+            {
+                best = candidate;
+                bestDistance = distance;
+            }
+        }
+
+        return best;
+    }
+
     private void ValidateTarget()
     {
         if (!_targetKey.IsEmpty && CurrentTarget() is null)
