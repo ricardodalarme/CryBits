@@ -20,6 +20,15 @@ public sealed partial class ShellWindow : Window
         // Before the focused control: a text box would otherwise keep Ctrl+Z for its own text and leave
         // the project changed while the field shows the old value.
         AddHandler(KeyDownEvent, OnUndoKeys, RoutingStrategies.Tunnel);
+
+        // Coming back to the editor is when another program's changes matter.
+        Activated += async (_, _) =>
+        {
+            if (DataContext is ShellViewModel shell)
+            {
+                await shell.ReloadIfChangedOutsideAsync();
+            }
+        };
     }
 
     /// <summary>Creates the window for one shell view model.</summary>

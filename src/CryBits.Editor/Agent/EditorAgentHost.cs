@@ -173,6 +173,12 @@ public static class EditorAgentHost
 
         public async Task<JsonNode> ExecuteAsync(string command, JsonElement request)
         {
+            // Nothing activates a headless window, so each command looks for itself.
+            if (command != "open")
+            {
+                await _shell.ReloadIfChangedOutsideAsync().ConfigureAwait(true);
+            }
+
             switch (command)
             {
                 case "open":

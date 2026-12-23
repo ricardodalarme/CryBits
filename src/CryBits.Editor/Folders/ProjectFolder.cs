@@ -92,6 +92,10 @@ public sealed class ProjectFolder
         }
     }
 
+    /// <summary>Whether another program added, changed or removed a file since this folder was read or saved.</summary>
+    /// <exception cref="IOException">A file cannot be read, such as one being written right now.</exception>
+    public bool ChangedOutside() => _inner.ChangedOutside();
+
     /// <summary>Saves a draft of <see cref="Snapshot"/>.</summary>
     /// <param name="draft">The edited content.</param>
     /// <param name="overwriteExternalChanges">

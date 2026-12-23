@@ -204,6 +204,53 @@ public sealed class EditorAgentTests
         });
 
     [Fact]
+    public Task Files_changed_by_another_program_are_read_again_unless_work_is_unsaved() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        string folder = StarterGameCopy.Create();
+        try
+        {
+            var dialogs = new EditorAgentDialogs();
+            using var provider = EditorComposition.Build(
+                new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
+                dialogs);
+            ShellViewModel shell = provider.GetRequiredService<ShellViewModel>();
+            ShellWindow window = provider.GetRequiredService<ShellWindow>();
+            window.Show();
+            AvaloniaTestHost.Pump();
+            var agent = new EditorAgent(window, shell, dialogs);
+            CancellationToken ct = TestContext.Current.CancellationToken;
+            await agent.OpenAsync(folder, ct);
+            await agent.ChooseAsync("Modules", "Definitions", ct);
+            await agent.ClickAsync("Items", ct);
+            await agent.ClickAsync("Health potion", ct);
+            string items = Path.Combine(folder, "definitions", "items-consumables.json");
+            void ChangePrice(int from, int to) => File.WriteAllText(
+                items,
+                File.ReadAllText(items).Replace($"\"price\": {from},", $"\"price\": {to},", StringComparison.Ordinal));
+
+            ChangePrice(15, 99);
+            await shell.ReloadIfChangedOutsideAsync(ct);
+            EditorSnapshot reloaded = await agent.ClickAsync("Health potion", ct);
+            Assert.Equal("99", reloaded.Controls.Single(static c => c.Name == "Price").Value);
+
+            await agent.TypeAsync("42", "Price", commit: true, ct);
+            ChangePrice(99, 7);
+            await shell.ReloadIfChangedOutsideAsync(ct);
+            EditorSnapshot kept = await agent.SnapshotAsync(ct);
+            Assert.Equal("42", kept.Controls.Single(static c => c.Name == "Price").Value);
+            Assert.True(kept.State.Dirty);
+
+            shell.Undo();
+            window.Close();
+            AvaloniaTestHost.Pump();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    });
+
+    [Fact]
     public Task A_reference_is_chosen_with_the_keyboard_alone() => AvaloniaTestHost.RunAsync(async () =>
     {
         string folder = StarterGameCopy.CreateWithMiningModule();

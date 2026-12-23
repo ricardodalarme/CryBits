@@ -904,6 +904,15 @@ public sealed class ProjectFolder
         }
     }
 
+    /// <summary>Whether another program added, changed or removed a file since this folder was read or saved.</summary>
+    /// <exception cref="IOException">A file cannot be read, such as one being written right now.</exception>
+    public bool ChangedOutside()
+    {
+        var now = Fingerprint(Path);
+        return now.Count != _seen.Count
+            || now.Any(file => !_seen.TryGetValue(file.Key, out var hash) || hash != file.Value);
+    }
+
     private bool Matches(string file) =>
         File.Exists(Full(file))
             ? _seen.TryGetValue(file, out var hash) && hash == ContentHash.From(File.ReadAllBytes(Full(file)))
