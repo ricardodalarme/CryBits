@@ -106,6 +106,7 @@ public sealed class ObserverReplicationLedger
     private bool _hasBaseline;
     private bool _resyncRequired;
     private uint _keyframeOutstanding;
+    private long _keyframeOutstandingTick;
     private long _lastKeyframeResponseTick = -1;
     private long _lastKeyframeHandledTick = -1;
     private CachedKeyframe? _keyframeCache;
@@ -326,6 +327,17 @@ public sealed class ObserverReplicationLedger
             || (_keyframeOutstanding != 0 && _ackedSequence < _keyframeOutstanding);
     }
 
+    /// <summary>
+    /// Returns whether the only reason for a keyframe is one that is already on its way and was sent less
+    /// than <paramref name="resendTicks"/> ago.
+    /// </summary>
+    internal bool AwaitsKeyframe(ObserverInterest observer, long tick, int resendTicks) =>
+        !_resyncRequired
+        && !observer.RequiresKeyframe
+        && _keyframeOutstanding != 0
+        && _ackedSequence < _keyframeOutstanding
+        && tick - _keyframeOutstandingTick < resendTicks;
+
     /// <summary>Allocates the sequence of the next snapshot.</summary>
     /// <returns>The sequence the next snapshot carries.</returns>
     internal uint AllocateSequence()
@@ -369,6 +381,11 @@ public sealed class ObserverReplicationLedger
 
         // Deltas wait for the first unconfirmed keyframe, not the newest one: a client a round trip behind
         // would otherwise never catch up with the keyframes built while its acknowledgement travels.
+        if (keyframe)
+        {
+            _keyframeOutstandingTick = tick;
+        }
+
         if (keyframe && _keyframeOutstanding == 0)
         {
             _keyframeOutstanding = sequence;
