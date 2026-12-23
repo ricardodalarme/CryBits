@@ -6342,7 +6342,7 @@
           "Name": "TradeWindow.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 0.0
+          "ValueAsFloat": 82.0
         },
         {
           "Name": "TradeWindow.XUnits",
@@ -6360,19 +6360,19 @@
           "Name": "TradeWindow.YUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 7
+          "ValueAsInt": 1
         },
         {
           "Name": "TradeWindow.YOrigin",
           "Type": "VerticalAlignment",
           "SetsValue": true,
-          "ValueAsInt": 1
+          "ValueAsInt": 0
         },
         {
           "Name": "TradeWindow.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 460.0
+          "ValueAsFloat": 332.0
         },
         {
           "Name": "TradeWindow.WidthUnits",
@@ -6384,7 +6384,7 @@
           "Name": "TradeWindow.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 500.0
+          "ValueAsFloat": 430.0
         },
         {
           "Name": "TradeWindow.HeightUnits",
@@ -6534,13 +6534,13 @@
           "Name": "TradeWindowTitle.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 14.0
+          "ValueAsFloat": 10.0
         },
         {
           "Name": "TradeWindowTitle.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 10.0
+          "ValueAsFloat": 8.0
         },
         {
           "Name": "TradeWindowTitle.XUnits",
@@ -6588,13 +6588,13 @@
           "Name": "TradeWindowClose.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -10.0
+          "ValueAsFloat": -8.0
         },
         {
           "Name": "TradeWindowClose.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 10.0
+          "ValueAsFloat": 8.0
         },
         {
           "Name": "TradeWindowClose.XUnits",
@@ -6624,7 +6624,7 @@
           "Name": "TradeWindowClose.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 30.0
+          "ValueAsFloat": 28.0
         },
         {
           "Name": "TradeWindowClose.WidthUnits",
@@ -6636,7 +6636,7 @@
           "Name": "TradeWindowClose.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 26.0
+          "ValueAsFloat": 24.0
         },
         {
           "Name": "TradeWindowClose.HeightUnits",
@@ -6666,13 +6666,13 @@
           "Name": "TradeWindowStatus.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 14.0
+          "ValueAsFloat": 10.0
         },
         {
           "Name": "TradeWindowStatus.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 38.0
+          "ValueAsFloat": 32.0
         },
         {
           "Name": "TradeWindowStatus.XUnits",
@@ -6702,7 +6702,7 @@
           "Name": "TradeWindowStatus.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 432.0
+          "ValueAsFloat": 312.0
         },
         {
           "Name": "TradeWindowStatus.WidthUnits",
@@ -6732,13 +6732,13 @@
           "Name": "TradeWindowNearbyTitle.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 14.0
+          "ValueAsFloat": 10.0
         },
         {
           "Name": "TradeWindowNearbyTitle.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 78.0
+          "ValueAsFloat": 52.0
         },
         {
           "Name": "TradeWindowNearbyTitle.XUnits",
@@ -6768,7 +6768,7 @@
           "Name": "TradeWindowNearbyTitle.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 432.0
+          "ValueAsFloat": 312.0
         },
         {
           "Name": "TradeWindowNearbyTitle.WidthUnits",
@@ -6798,13 +6798,13 @@
           "Name": "TradeNearby.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 14.0
+          "ValueAsFloat": 10.0
         },
         {
           "Name": "TradeNearby.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 98.0
+          "ValueAsFloat": 70.0
         },
         {
           "Name": "TradeNearby.XUnits",
@@ -6834,7 +6834,7 @@
           "Name": "TradeNearby.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 432.0
+          "ValueAsFloat": 312.0
         },
         {
           "Name": "TradeNearby.WidthUnits",
@@ -6846,7 +6846,7 @@
           "Name": "TradeNearby.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 56.0
+          "ValueAsFloat": 88.0
         },
         {
           "Name": "TradeNearby.HeightUnits",
@@ -6870,13 +6870,13 @@
           "Name": "TradeWindowBagTitle.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 14.0
+          "ValueAsFloat": 10.0
         },
         {
           "Name": "TradeWindowBagTitle.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 160.0
+          "ValueAsFloat": 164.0
         },
         {
           "Name": "TradeWindowBagTitle.XUnits",
@@ -6906,7 +6906,7 @@
           "Name": "TradeWindowBagTitle.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 432.0
+          "ValueAsFloat": 312.0
         },
         {
           "Name": "TradeWindowBagTitle.WidthUnits",
@@ -6936,7 +6936,7 @@
           "Name": "TradeInventory.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 14.0
+          "ValueAsFloat": 10.0
         },
         {
           "Name": "TradeInventory.Y",
@@ -6972,7 +6972,7 @@
           "Name": "TradeInventory.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 432.0
+          "ValueAsFloat": 312.0
         },
         {
           "Name": "TradeInventory.WidthUnits",
@@ -6984,7 +6984,7 @@
           "Name": "TradeInventory.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 112.0
+          "ValueAsFloat": 88.0
         },
         {
           "Name": "TradeInventory.HeightUnits",
@@ -7008,13 +7008,13 @@
           "Name": "TradeWindowYourTitle.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 14.0
+          "ValueAsFloat": 10.0
         },
         {
           "Name": "TradeWindowYourTitle.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 300.0
+          "ValueAsFloat": 276.0
         },
         {
           "Name": "TradeWindowYourTitle.XUnits",
@@ -7044,7 +7044,7 @@
           "Name": "TradeWindowYourTitle.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 432.0
+          "ValueAsFloat": 312.0
         },
         {
           "Name": "TradeWindowYourTitle.WidthUnits",
@@ -7074,13 +7074,13 @@
           "Name": "TradeYourOffers.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 14.0
+          "ValueAsFloat": 10.0
         },
         {
           "Name": "TradeYourOffers.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 320.0
+          "ValueAsFloat": 294.0
         },
         {
           "Name": "TradeYourOffers.XUnits",
@@ -7110,7 +7110,7 @@
           "Name": "TradeYourOffers.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 432.0
+          "ValueAsFloat": 312.0
         },
         {
           "Name": "TradeYourOffers.WidthUnits",
@@ -7122,7 +7122,7 @@
           "Name": "TradeYourOffers.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 36.0
+          "ValueAsFloat": 26.0
         },
         {
           "Name": "TradeYourOffers.HeightUnits",
@@ -7146,13 +7146,13 @@
           "Name": "TradeWindowTheirTitle.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 14.0
+          "ValueAsFloat": 10.0
         },
         {
           "Name": "TradeWindowTheirTitle.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 364.0
+          "ValueAsFloat": 326.0
         },
         {
           "Name": "TradeWindowTheirTitle.XUnits",
@@ -7182,7 +7182,7 @@
           "Name": "TradeWindowTheirTitle.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 432.0
+          "ValueAsFloat": 312.0
         },
         {
           "Name": "TradeWindowTheirTitle.WidthUnits",
@@ -7212,13 +7212,13 @@
           "Name": "TradeTheirOffers.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 14.0
+          "ValueAsFloat": 10.0
         },
         {
           "Name": "TradeTheirOffers.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 384.0
+          "ValueAsFloat": 344.0
         },
         {
           "Name": "TradeTheirOffers.XUnits",
@@ -7248,7 +7248,7 @@
           "Name": "TradeTheirOffers.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 432.0
+          "ValueAsFloat": 312.0
         },
         {
           "Name": "TradeTheirOffers.WidthUnits",
@@ -7260,7 +7260,7 @@
           "Name": "TradeTheirOffers.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 36.0
+          "ValueAsFloat": 26.0
         },
         {
           "Name": "TradeTheirOffers.HeightUnits",
@@ -7284,13 +7284,13 @@
           "Name": "TradeInviteButton.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 14.0
+          "ValueAsFloat": 10.0
         },
         {
           "Name": "TradeInviteButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -44.0
+          "ValueAsFloat": -16.0
         },
         {
           "Name": "TradeInviteButton.XUnits",
@@ -7320,7 +7320,7 @@
           "Name": "TradeInviteButton.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 100.0
+          "ValueAsFloat": 98.0
         },
         {
           "Name": "TradeInviteButton.WidthUnits",
@@ -7362,13 +7362,13 @@
           "Name": "TradeConfirmButton.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 122.0
+          "ValueAsFloat": 117.0
         },
         {
           "Name": "TradeConfirmButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -44.0
+          "ValueAsFloat": -16.0
         },
         {
           "Name": "TradeConfirmButton.XUnits",
@@ -7398,7 +7398,7 @@
           "Name": "TradeConfirmButton.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 100.0
+          "ValueAsFloat": 98.0
         },
         {
           "Name": "TradeConfirmButton.WidthUnits",
@@ -7440,13 +7440,13 @@
           "Name": "TradeCancelButton.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 230.0
+          "ValueAsFloat": 224.0
         },
         {
           "Name": "TradeCancelButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -44.0
+          "ValueAsFloat": -16.0
         },
         {
           "Name": "TradeCancelButton.XUnits",
@@ -7476,7 +7476,7 @@
           "Name": "TradeCancelButton.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 100.0
+          "ValueAsFloat": 98.0
         },
         {
           "Name": "TradeCancelButton.WidthUnits",
@@ -10200,19 +10200,22 @@
           "Name": "TradeInventory.CellWidth",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "36"
+          "ValueAsString": "36",
+          "ValueAsInt": 28
         },
         {
           "Name": "TradeInventory.CellHeight",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "36"
+          "ValueAsString": "36",
+          "ValueAsInt": 28
         },
         {
           "Name": "TradeInventory.CellGap",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "2"
+          "ValueAsString": "2",
+          "ValueAsInt": 2
         },
         {
           "Name": "TradeYourOffers.CellComponent",
@@ -10224,19 +10227,22 @@
           "Name": "TradeYourOffers.CellWidth",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "36"
+          "ValueAsString": "36",
+          "ValueAsInt": 26
         },
         {
           "Name": "TradeYourOffers.CellHeight",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "36"
+          "ValueAsString": "36",
+          "ValueAsInt": 26
         },
         {
           "Name": "TradeYourOffers.CellGap",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "2"
+          "ValueAsString": "2",
+          "ValueAsInt": 2
         },
         {
           "Name": "TradeTheirOffers.CellComponent",
@@ -10248,19 +10254,22 @@
           "Name": "TradeTheirOffers.CellWidth",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "36"
+          "ValueAsString": "36",
+          "ValueAsInt": 26
         },
         {
           "Name": "TradeTheirOffers.CellHeight",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "36"
+          "ValueAsString": "36",
+          "ValueAsInt": 26
         },
         {
           "Name": "TradeTheirOffers.CellGap",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "2"
+          "ValueAsString": "2",
+          "ValueAsInt": 2
         },
         {
           "Name": "ExtraStats.Parent",
