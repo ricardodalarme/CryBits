@@ -3,7 +3,7 @@
 **Status:** accepted · 2026-12-22
 
 - Sign-up, login and recovery use the TLS login endpoint, never the game connection.
-- A server owner chooses open, invite-only or closed sign-up.
+- A server owner chooses open or closed sign-up (`Server:OpenRegistration`).
 - Email is optional. With a mail server, players reset passwords by email. Without one, they
   get recovery codes, and an admin can reset an account.
 - The game decides what a new character may choose: name rules, class and look. The server

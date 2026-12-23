@@ -406,69 +406,10 @@ public sealed class OnlineTwoPlayerTests
     }
 
     [Fact]
-    public async Task Invite_only_server_requires_the_right_invite_code()
-    {
-        CancellationToken ct = TestContext.Current.CancellationToken;
-        await using var server = await Server.StartAsync(ct, RegistrationMode.InviteOnly, "join-us");
-        await using LiveClientSession client = server.Client();
-
-        Assert.Contains("invite", (await client.RegisterAsync("hero", "password-1", ct)).Error, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains(
-            "not valid",
-            (await client.RegisterAsync("hero", "password-1", "wrong", ct)).Error,
-            StringComparison.Ordinal);
-        AssertOk(await client.RegisterAsync("hero", "password-1", "join-us", ct));
-        AssertOk(await client.LoginAsync("hero", "password-1", ct));
-    }
-
-    [Fact]
-    public async Task Invite_only_sign_up_from_the_client_screens_uses_the_typed_code()
-    {
-        CancellationToken ct = TestContext.Current.CancellationToken;
-        await using var server = await Server.StartAsync(ct, RegistrationMode.InviteOnly, "join-us");
-        await using LiveClientSession client = server.Client();
-        var screens = new ClientScreens(
-            client,
-            client.Runtime,
-            client.Runtime.Synchronizer.World,
-            client.LocalPlayer,
-            () => ContentSnapshot.Empty);
-        screens.Credentials = () => ("hero", "password-1");
-        screens.ConfirmPassword = () => "password-1";
-        screens.InviteCode = () => string.Empty;
-
-        screens.Bindings.Actions["client.show_register"]();
-        screens.Bindings.Actions["client.register"]();
-        await PumpUntilAsync(
-            screens,
-            () => screens.Status.Contains("invite-only", StringComparison.OrdinalIgnoreCase),
-            ct);
-        Assert.Equal("Register", screens.Screen);
-
-        screens.InviteCode = () => "wrong";
-        screens.Bindings.Actions["client.register"]();
-        await PumpUntilAsync(
-            screens,
-            () => screens.Status.Contains("not valid", StringComparison.OrdinalIgnoreCase),
-            ct);
-        Assert.Equal("Register", screens.Screen);
-
-        screens.InviteCode = () => "join-us";
-        screens.Bindings.Actions["client.register"]();
-        await PumpUntilAsync(
-            screens,
-            () => screens.Screen == "Login"
-                && screens.Status.Contains("Account created", StringComparison.Ordinal),
-            ct);
-        Assert.Contains("Recovery code", screens.Status, StringComparison.Ordinal);
-        AssertOk(await client.LoginAsync("hero", "password-1", ct));
-    }
-
-    [Fact]
     public async Task Closed_server_refuses_new_accounts()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
-        await using var server = await Server.StartAsync(ct, RegistrationMode.Closed);
+        await using var server = await Server.StartAsync(ct, openRegistration: false);
         await using LiveClientSession client = server.Client();
 
         var result = await client.RegisterAsync("hero", "password-1", ct);
@@ -604,8 +545,7 @@ public sealed class OnlineTwoPlayerTests
 
         public static async Task<Server> StartAsync(
             CancellationToken ct,
-            RegistrationMode registrationMode = RegistrationMode.Open,
-            string? inviteCode = null)
+            bool openRegistration = true)
         {
             DirectoryInfo folder = Directory.CreateTempSubdirectory("crybits-online-");
             var settings = new Dictionary<string, string?>
@@ -616,13 +556,8 @@ public sealed class OnlineTwoPlayerTests
                 ["Server:PasswordHashing:MemorySizeKb"] = "8",
                 ["Server:PasswordHashing:Iterations"] = "1",
                 ["Server:PasswordHashing:Parallelism"] = "1",
-                ["Server:RegistrationMode"] = registrationMode.ToString(),
+                ["Server:OpenRegistration"] = openRegistration.ToString(),
             };
-            if (inviteCode is not null)
-            {
-                settings["Server:InviteCode"] = inviteCode;
-            }
-
             var configuration = new ConfigurationBuilder()
                 .AddInMemoryCollection(settings)
                 .Build();

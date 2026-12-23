@@ -40,8 +40,6 @@ public enum AccountError : byte
     NameHasInvalidCharacters = 13,
     NameReserved = 14,
     NameLooksLikeAnother = 15,
-    InviteCodeRequired = 16,
-    InviteCodeInvalid = 17,
     InvalidRecoveryCode = 18,
     InvalidResetToken = 19,
     ResetTokenExpired = 20,
@@ -98,9 +96,9 @@ public readonly partial record struct KeyframeRequest(Guid ZoneId, uint LastSnap
 [Message("net.keyframe_response")]
 public readonly partial record struct KeyframeResponse(Guid ZoneId, uint SnapshotSequence, ReadOnlyMemory<byte> Payload);
 
-/// <summary>Creates an account. The invite code is only needed on an invite-only server.</summary>
+/// <summary>Creates an account.</summary>
 [Message("net.register")]
-public readonly partial record struct Register(string Username, string Password, string InviteCode = "")
+public readonly partial record struct Register(string Username, string Password)
 {
     /// <summary>Names the type only, so a password never reaches a log.</summary>
     public override string ToString() => nameof(Register);

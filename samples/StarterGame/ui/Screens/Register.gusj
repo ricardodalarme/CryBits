@@ -56,7 +56,7 @@
           "Name": "Box.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 432.0
+          "ValueAsFloat": 370.0
         },
         {
           "Name": "Box.HeightUnits",
@@ -599,126 +599,6 @@
           "ValueAsString": ""
         },
         {
-          "Name": "InviteCaption.Parent",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "Box"
-        },
-        {
-          "Name": "InviteCaption.X",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 30.0
-        },
-        {
-          "Name": "InviteCaption.Y",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 242.0
-        },
-        {
-          "Name": "InviteCaption.XUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "InviteCaption.XOrigin",
-          "Type": "int",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "InviteCaption.YUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 1
-        },
-        {
-          "Name": "InviteCaption.YOrigin",
-          "Type": "int",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "InviteCaption.Text",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": ""
-        },
-        {
-          "Name": "Invite.Parent",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "Box"
-        },
-        {
-          "Name": "Invite.X",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 30.0
-        },
-        {
-          "Name": "Invite.Y",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 264.0
-        },
-        {
-          "Name": "Invite.XUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "Invite.XOrigin",
-          "Type": "int",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "Invite.YUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 1
-        },
-        {
-          "Name": "Invite.YOrigin",
-          "Type": "int",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "Invite.Width",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 300.0
-        },
-        {
-          "Name": "Invite.WidthUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "Invite.Height",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 28.0
-        },
-        {
-          "Name": "Invite.HeightUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "Invite.Placeholder",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": ""
-        },
-        {
           "Name": "CreateAccountButton.Parent",
           "Type": "string",
           "SetsValue": true,
@@ -734,7 +614,7 @@
           "Name": "CreateAccountButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 314.0
+          "ValueAsFloat": 252.0
         },
         {
           "Name": "CreateAccountButton.XUnits",
@@ -812,7 +692,7 @@
           "Name": "BackButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 314.0
+          "ValueAsFloat": 252.0
         },
         {
           "Name": "BackButton.XUnits",
@@ -890,7 +770,7 @@
           "Name": "Status.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 360.0
+          "ValueAsFloat": 298.0
         },
         {
           "Name": "Status.XUnits",
@@ -983,12 +863,6 @@
           "ValueAsString": "screen.register.confirm"
         },
         {
-          "Name": "InviteCaption.ValueName",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "screen.register.invite"
-        },
-        {
           "Name": "CreateAccountButton.ValueName",
           "Type": "string",
           "SetsValue": true,
@@ -1039,14 +913,6 @@
     {
       "Name": "Confirm",
       "BaseType": "Controls/PasswordBox"
-    },
-    {
-      "Name": "InviteCaption",
-      "BaseType": "Controls/Label"
-    },
-    {
-      "Name": "Invite",
-      "BaseType": "Controls/TextBox"
     },
     {
       "Name": "CreateAccountButton",

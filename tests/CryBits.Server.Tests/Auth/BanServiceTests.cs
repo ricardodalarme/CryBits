@@ -6,7 +6,6 @@ using CryBits.Persistence.Models;
 using CryBits.Persistence.Repositories;
 using CryBits.Server.Admin;
 using CryBits.Server.Auth;
-using CryBits.Server.Options;
 using CryBits.Server.Persistence;
 
 namespace CryBits.Server.Tests.Auth;
@@ -58,8 +57,6 @@ public sealed class BanServiceTests
         var service = new RegistrationService(
             store,
             hasher,
-            RegistrationMode.Open,
-            inviteCodes: null,
             timeProvider: null,
             logger: null,
             bans: bans);

@@ -60,16 +60,4 @@ public sealed class ScreenFileTests
             variable => variable.GetProperty("Name").GetString()!.EndsWith("Units", StringComparison.Ordinal)
                 && variable.GetProperty("Type").GetString() == "int");
     }
-
-    [Fact]
-    public void The_register_screen_has_an_invite_code_box()
-    {
-        using var file = JsonDocument.Parse(File.ReadAllText(
-            Path.Combine(AppContext.BaseDirectory, "ui", "Screens", "Register.gusj")));
-        var instances = file.RootElement.GetProperty("Instances").EnumerateArray();
-
-        Assert.Contains(instances, instance =>
-            instance.GetProperty("Name").GetString() == "Invite"
-            && instance.GetProperty("BaseType").GetString() == "Controls/TextBox");
-    }
 }

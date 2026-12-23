@@ -144,8 +144,7 @@ public static class ServerCompositionExtensions
             return new RegistrationService(
                 provider.GetRequiredService<IPersistenceStoreFactory>(),
                 provider.GetRequiredService<IPasswordHasher>(),
-                options.ResolveRegistrationMode(),
-                options.ResolveInviteCodes(),
+                options.OpenRegistration,
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetService<Microsoft.Extensions.Logging.ILogger<RegistrationService>>(),
                 provider.GetRequiredService<IBanService>());

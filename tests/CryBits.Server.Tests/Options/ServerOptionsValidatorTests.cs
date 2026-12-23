@@ -219,68 +219,9 @@ public sealed class ServerOptionsValidatorTests
     }
 
     [Fact]
-    public void Invite_only_requires_a_configured_code()
+    public void A_closed_server_is_accepted()
     {
-        var result = _validator.Validate(
-            null,
-            Valid() with { RegistrationMode = RegistrationMode.InviteOnly });
-
-        Assert.False(result.Succeeded);
-        Assert.Contains("InviteCode", result.FailureMessage, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Invite_only_accepts_a_single_code_or_a_list()
-    {
-        var single = _validator.Validate(
-            null,
-            Valid() with { RegistrationMode = RegistrationMode.InviteOnly, InviteCode = "join-us" });
-        var list = _validator.Validate(
-            null,
-            Valid() with { RegistrationMode = RegistrationMode.InviteOnly, InviteCodes = ["one", "two"] });
-
-        Assert.True(single.Succeeded, single.FailureMessage);
-        Assert.True(list.Succeeded, list.FailureMessage);
-    }
-
-    [Fact]
-    public void Blank_invite_code_entries_are_rejected()
-    {
-        var result = _validator.Validate(
-            null,
-            Valid() with { RegistrationMode = RegistrationMode.InviteOnly, InviteCodes = ["ok", " "] });
-
-        Assert.False(result.Succeeded);
-        Assert.Contains("InviteCodes", result.FailureMessage, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Legacy_closed_flag_and_a_non_open_mode_conflict()
-    {
-        var result = _validator.Validate(
-            null,
-            Valid() with { OpenRegistration = false, RegistrationMode = RegistrationMode.InviteOnly, InviteCode = "x" });
-
-        Assert.False(result.Succeeded);
-        Assert.Contains("OpenRegistration", result.FailureMessage, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Closed_mode_and_legacy_closed_flag_are_accepted()
-    {
-        Assert.True(_validator.Validate(null, Valid() with { RegistrationMode = RegistrationMode.Closed }).Succeeded);
         Assert.True(_validator.Validate(null, Valid() with { OpenRegistration = false }).Succeeded);
-    }
-
-    [Fact]
-    public void Closed_mode_and_legacy_closed_flag_together_agree()
-    {
-        var options = Valid() with { OpenRegistration = false, RegistrationMode = RegistrationMode.Closed };
-
-        var result = _validator.Validate(null, options);
-
-        Assert.True(result.Succeeded, result.FailureMessage);
-        Assert.Equal(RegistrationMode.Closed, options.ResolveRegistrationMode());
     }
 
     private static ServerOptions Valid() => new()

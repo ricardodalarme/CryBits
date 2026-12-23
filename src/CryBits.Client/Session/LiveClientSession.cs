@@ -298,25 +298,9 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
     /// <param name="password">The password, at least eight characters.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>Success, or why the server refused.</returns>
-    public Task<ClientCommandResult> RegisterAsync(
-        string username,
-        string password,
-        CancellationToken cancellationToken = default) =>
-        RegisterAsync(username, password, inviteCode: null, cancellationToken);
-
-    /// <summary>
-    /// Creates an account with an invite code. The session is disconnected afterwards, so the next login
-    /// starts clean.
-    /// </summary>
-    /// <param name="username">The account name: letters, digits and underscores.</param>
-    /// <param name="password">The password, at least eight characters.</param>
-    /// <param name="inviteCode">The invite code on an invite-only server, or <see langword="null"/>.</param>
-    /// <param name="cancellationToken">Cancels the request.</param>
-    /// <returns>Success, or why the server refused.</returns>
     public async Task<ClientCommandResult> RegisterAsync(
         string username,
         string password,
-        string? inviteCode,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
@@ -335,7 +319,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
             using var deadline = CreateDeadline(cancellationToken);
             await SendAsync(
                     MessageIds.Register,
-                    new Register(username, password, inviteCode ?? string.Empty),
+                    new Register(username, password),
                     deadline.Token)
                 .ConfigureAwait(false);
             RegisterResult result = await ReadAsync<RegisterResult>(MessageIds.RegisterResult, deadline.Token)
@@ -657,8 +641,6 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
         AccountError.NameTaken => "That name is already taken.",
         AccountError.InvalidPassword => "The password must have 8 to 128 characters.",
         AccountError.RegistrationClosed => "This server does not accept new accounts.",
-        AccountError.InviteCodeRequired => "This server is invite-only. Type an invite code.",
-        AccountError.InviteCodeInvalid => "That invite code is not valid.",
         AccountError.TooManyAttempts => "Too many attempts. Wait a minute and try again.",
         AccountError.TooManyCharacters => "This account has no free character slot.",
         AccountError.UnknownClass => "The game has no such class.",
