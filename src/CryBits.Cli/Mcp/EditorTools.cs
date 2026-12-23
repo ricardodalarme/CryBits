@@ -196,7 +196,110 @@ public sealed class EditorTools
         ];
     });
 
-    /// <summary>Closes the headless editor.</summary>
+    /// <summary>Connects to the user's already-open desktop editor window after they agree.</summary>
+    /// <param name="path">The project folder, relative to the checkout or absolute.</param>
+    /// <param name="client">The assistant name shown in the confirmation prompt and activity bar.</param>
+    /// <param name="cancellationToken">Cancels connecting.</param>
+    /// <returns>The snapshot after attaching.</returns>
+    [McpServerTool(Name = "editor_attach"), Description("Connect to an open CryBits Editor window for a project after the user agrees. Later editor tools drive that open window live so the game maker can watch changes appear, stop the assistant at any time, or undo all grouped changes in one step.")]
+    public Task<string> Attach(
+        [Description("Project folder path open in the editor")] string path,
+        [Description("Assistant name shown in the editor prompt and status bar")] string client = "AI assistant",
+        CancellationToken cancellationToken = default) => Run(async () =>
+    {
+        JsonNode result = await _sessions.AttachAsync(path, client, cancellationToken).ConfigureAwait(false);
+        return FormatSnapshot(result);
+    });
+
+    /// <summary>Starts a named single-step undo group in the editor.</summary>
+    /// <param name="label">What the assistant is doing, shown in the editor activity bar.</param>
+    /// <param name="project">Optional project folder.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>A short confirmation.</returns>
+    [McpServerTool(Name = "editor_begin_group"), Description("Start a single-step undo group in the editor and show the label in the assistant activity bar. Every edit until editor_end_group (or disconnect) is undone in one Undo.")]
+    public Task<string> BeginGroup(
+        [Description("Short description of the task, shown to the game maker")] string label = "Working",
+        CancellationToken cancellationToken = default,
+        [Description("Optional project folder to target")] string project = "") => Run(async () =>
+    {
+        await _sessions.RequestAsync(
+            project,
+            new JsonObject { ["command"] = "begin_group", ["label"] = label },
+            cancellationToken).ConfigureAwait(false);
+        return $"undo group started: {label}";
+    });
+
+    /// <summary>Ends the current single-step undo group in the editor.</summary>
+    /// <param name="project">Optional project folder.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>A short confirmation.</returns>
+    [McpServerTool(Name = "editor_end_group"), Description("Close the current single-step undo group in the editor.")]
+    public Task<string> EndGroup(
+        CancellationToken cancellationToken = default,
+        [Description("Optional project folder to target")] string project = "") => Run(async () =>
+    {
+        await _sessions.RequestAsync(
+            project,
+            new JsonObject { ["command"] = "end_group" },
+            cancellationToken).ConfigureAwait(false);
+        return "undo group ended";
+    });
+
+    /// <summary>Creates a new map in the open editor and selects it.</summary>
+    /// <param name="name">The map name.</param>
+    /// <param name="width">The map width in tiles.</param>
+    /// <param name="height">The map height in tiles.</param>
+    /// <param name="project">Optional project folder.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>Only what changed.</returns>
+    [McpServerTool(Name = "editor_create_map"), Description("Create a new map in the open editor and open it immediately so the game maker sees it appear. Grouped into the active undo step.")]
+    public Task<string> CreateMap(
+        [Description("Name of the new map, for example Cave")] string name,
+        [Description("Map width in tiles")] int width = 20,
+        [Description("Map height in tiles")] int height = 15,
+        CancellationToken cancellationToken = default,
+        [Description("Optional project folder to target")] string project = "") => ActAsync(
+        new JsonObject { ["command"] = "create_map", ["name"] = name, ["width"] = width, ["height"] = height },
+        project,
+        cancellationToken);
+
+    /// <summary>Paints a rectangle of tiles on the currently open map in the editor.</summary>
+    /// <param name="x">Starting tile X.</param>
+    /// <param name="y">Starting tile Y.</param>
+    /// <param name="width">Width in tiles.</param>
+    /// <param name="height">Height in tiles.</param>
+    /// <param name="sourceX">Tileset source X.</param>
+    /// <param name="sourceY">Tileset source Y.</param>
+    /// <param name="layer">Layer index.</param>
+    /// <param name="project">Optional project folder.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>Only what changed.</returns>
+    [McpServerTool(Name = "editor_paint_tiles"), Description("Paint a rectangle of tiles on the currently open map in the editor so the game maker watches it appear. Grouped into the active undo step.")]
+    public Task<string> PaintTiles(
+        [Description("Starting tile X")] int x,
+        [Description("Starting tile Y")] int y,
+        [Description("Rectangle width in tiles")] int width,
+        [Description("Rectangle height in tiles")] int height,
+        [Description("Tileset source X")] int sourceX = 0,
+        [Description("Tileset source Y")] int sourceY = 0,
+        [Description("Layer index (0 = ground)")] int layer = 0,
+        CancellationToken cancellationToken = default,
+        [Description("Optional project folder to target")] string project = "") => ActAsync(
+        new JsonObject
+        {
+            ["command"] = "paint_tiles",
+            ["x"] = x,
+            ["y"] = y,
+            ["width"] = width,
+            ["height"] = height,
+            ["sourceX"] = sourceX,
+            ["sourceY"] = sourceY,
+            ["layer"] = layer,
+        },
+        project,
+        cancellationToken);
+
+    /// <summary>Closes the headless editor or disconnects from an attached live editor.</summary>
     /// <param name="project">Optional project folder; empty closes every open editor.</param>
     /// <param name="cancellationToken">Cancels closing.</param>
     /// <returns>A short confirmation.</returns>

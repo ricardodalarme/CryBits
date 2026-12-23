@@ -39,6 +39,8 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
     private int _mutationVersion;
     private int _nextGroupId;
     private int _openGroupId;
+    private int _forcedGroupDepth;
+    private int _forcedGroupId;
     private int _saveInFlight;
     private bool _disposed;
 
@@ -98,17 +100,23 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
         _gate.Wait();
         try
         {
-            var continuesGroup = coalesceWithPrevious &&
-                _openGroupId != 0 &&
-                _commands.Count > 0 &&
-                _commands[^1].GroupId == _openGroupId &&
-                CanCoalesce(_commands[^1].Edit, edit);
+            var group = _forcedGroupDepth > 0
+                ? _forcedGroupId
+                : coalesceWithPrevious &&
+                    _openGroupId != 0 &&
+                    _commands.Count > 0 &&
+                    _commands[^1].GroupId == _openGroupId &&
+                    CanCoalesce(_commands[^1].Edit, edit)
+                    ? _openGroupId
+                    : ++_nextGroupId;
 
-            if (Stage(edit, continuesGroup ? _openGroupId : ++_nextGroupId))
+            if (Stage(edit, group))
             {
                 // A tile edit opens a stroke group even when it is the first tile of the stroke, so the
                 // following coalescible tiles join it. Any other edit closes the open group.
-                _openGroupId = edit is SetTileEdit ? _commands[^1].GroupId : 0;
+                _openGroupId = _forcedGroupDepth > 0
+                    ? _forcedGroupId
+                    : edit is SetTileEdit ? _commands[^1].GroupId : 0;
             }
             else if (coalesceWithPrevious)
             {
@@ -135,10 +143,12 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
         _gate.Wait();
         try
         {
-            var group = coalesceWithPrevious &&
-                _openGroupId != 0 &&
-                _commands.Count > 0 &&
-                _commands[^1].GroupId == _openGroupId
+            var group = _forcedGroupDepth > 0
+                ? _forcedGroupId
+                : coalesceWithPrevious &&
+                    _openGroupId != 0 &&
+                    _commands.Count > 0 &&
+                    _commands[^1].GroupId == _openGroupId
                     ? _openGroupId
                     : ++_nextGroupId;
             var count = _commands.Count;
@@ -148,7 +158,9 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
                 {
                     if (Stage(edit, group))
                     {
-                        _openGroupId = edit is SetTileEdit ? group : 0;
+                        _openGroupId = _forcedGroupDepth > 0
+                            ? _forcedGroupId
+                            : edit is SetTileEdit ? group : 0;
                     }
                 }
             }
@@ -206,6 +218,10 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
                 var group = TakeLastGroup(_commands);
                 _undone.AddRange(group);
                 _openGroupId = 0;
+                if (_forcedGroupDepth > 0)
+                {
+                    _forcedGroupId = ++_nextGroupId;
+                }
                 _workspace = Rebuild();
                 _diff = _workspace.Diff();
                 _mutationVersion++;
@@ -243,6 +259,10 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
 
                 _commands.AddRange(group);
                 _openGroupId = 0;
+                if (_forcedGroupDepth > 0)
+                {
+                    _forcedGroupId = ++_nextGroupId;
+                }
                 _diff = _workspace.Diff();
                 _mutationVersion++;
                 UpdateCachedState();
@@ -257,6 +277,54 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
         if (changed)
         {
             StateChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    /// <inheritdoc />
+    public IDisposable BeginUndoGroup()
+    {
+        ThrowIfDisposed();
+        _gate.Wait();
+        try
+        {
+            if (_forcedGroupDepth == 0)
+            {
+                _forcedGroupId = ++_nextGroupId;
+            }
+
+            _forcedGroupDepth++;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+
+        return new UndoGroupScope(this);
+    }
+
+    private void EndUndoGroup()
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        _gate.Wait();
+        try
+        {
+            if (_forcedGroupDepth > 0)
+            {
+                _forcedGroupDepth--;
+                if (_forcedGroupDepth == 0)
+                {
+                    _forcedGroupId = 0;
+                    _openGroupId = 0;
+                }
+            }
+        }
+        finally
+        {
+            _gate.Release();
         }
     }
 
@@ -622,4 +690,17 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
 
     /// <summary>One command in the edit log with the undo/redo group it belongs to.</summary>
     private readonly record struct LogEntry(WorkspaceEdit Edit, int GroupId);
+
+    private sealed class UndoGroupScope(EditorWorkspaceSession session) : IDisposable
+    {
+        private int _closed;
+
+        public void Dispose()
+        {
+            if (Interlocked.Exchange(ref _closed, 1) == 0)
+            {
+                session.EndUndoGroup();
+            }
+        }
+    }
 }
