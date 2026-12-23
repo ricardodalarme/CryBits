@@ -108,6 +108,14 @@ public sealed partial class ClientScreens
             return false;
         }
 
+        // The server refuses a second trade, and treating its refusal as this one failing would close the
+        // open trade on screen.
+        if (!_tradePartner.IsEmpty)
+        {
+            _tradeMessage = Local("ui.trade.busy", "Finish or cancel the current trade first.");
+            return false;
+        }
+
         _tradeSelected = target;
         _tradePartner = target;
         RememberName(target);
@@ -270,7 +278,7 @@ public sealed partial class ClientScreens
         if (!result.Succeeded)
         {
             _tradeWaiting = false;
-                _tradePendingOffer = null;
+            _tradePendingOffer = null;
             if (pending == TradePending.Invite)
             {
                 _tradePartner = EntityKey.Empty;
@@ -479,7 +487,7 @@ public sealed partial class ClientScreens
         if (Environment.TickCount64 - _tradeSince > 5000)
         {
             _tradeWaiting = false;
-                _tradePendingOffer = null;
+            _tradePendingOffer = null;
             _tradeMessage = Local("ui.trade.timeout", "The server did not answer.");
         }
     }

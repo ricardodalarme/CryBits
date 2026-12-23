@@ -342,6 +342,29 @@ public sealed class PartyTradeScreenTests
     }
 
     [Fact]
+    public async Task An_invite_during_an_open_trade_is_refused_and_keeps_the_trade()
+    {
+        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
+        ClientScreens screens = fixture.Screens;
+        fixture.Runtime.Publish(ClientEvent.TradeUpdated(
+            1,
+            SocialScreenFixture.Local,
+            SocialScreenFixture.Other,
+            CryBits.Client.Events.TradeChangeKind.Invited,
+            0,
+            false,
+            false,
+            [],
+            []));
+        screens.Update();
+
+        Assert.False(screens.InviteToTrade(SocialScreenFixture.Other));
+        Assert.Equal(SocialScreenFixture.Other, screens.TradePartner);
+        Assert.False(screens.TradeWaiting);
+        Assert.Contains("current trade first", screens.Bindings.Values["trade.status"](), StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_completed_request_changes_the_screen_only_in_Update()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
