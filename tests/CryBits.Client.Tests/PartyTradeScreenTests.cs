@@ -1,0 +1,273 @@
+using CryBits.Client;
+using CryBits.Client.Events;
+using CryBits.Client.Interface;
+using CryBits.Contracts.Commands;
+using CryBits.Networking.Messages;
+using PartyChange = CryBits.Client.Events.PartyChangeKind;
+
+namespace CryBits.Client.Tests;
+
+/// <summary>The party and trade windows: commands, waiting states, refusals and server events.</summary>
+public sealed class PartyTradeScreenTests
+{
+    [Fact]
+    public async Task Party_invite_sends_the_command_and_lists_live_member_health()
+    {
+        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
+        ClientScreens screens = fixture.Screens;
+
+        Assert.True(screens.SelectPartyPlayer(SocialScreenFixture.Other));
+        Assert.Equal(SocialScreenFixture.Other, screens.SelectedPartyPlayer);
+        Assert.True(screens.InviteToParty(SocialScreenFixture.Other));
+
+        FakeClientConnection.SentFrame frame =
+            await fixture.SingleSentAsync(MessageIds.PartyInvite);
+        Assert.True(MessageRegistry.TryRead(MessageIds.PartyInvite, frame.Payload, out object? decoded));
+        var invite = Assert.IsType<PartyInvite>(decoded);
+        Assert.Equal(SocialScreenFixture.OtherAlias, invite.Target);
+
+        await fixture.PumpUntilAsync(
+            () => !screens.PartyWaiting && screens.Bindings.Values["party.status"]().Contains("Invite sent", StringComparison.Ordinal),
+            "the invite send never completed");
+
+        fixture.Runtime.Publish(ClientEvent.Party(101, SocialScreenFixture.Local, PartyChange.Joined));
+        screens.Update();
+
+        Assert.Equal(2, screens.PartyMembers.Count);
+        Assert.Contains(SocialScreenFixture.Local, screens.PartyMembers);
+        Assert.Contains(SocialScreenFixture.Other, screens.PartyMembers);
+        Assert.Equal(SocialScreenFixture.Local, screens.PartyLeader);
+
+        IReadOnlyList<ListEntry> members = screens.Bindings.Lists[ClientScreens.PartyMembersList]();
+        Assert.Contains(members, row => row.Text.Contains("leader: Hero (you)", StringComparison.Ordinal)
+            && row.Text.Contains("HP 100/100", StringComparison.Ordinal));
+        Assert.Contains(members, row => row.Text.Contains("member: Friend", StringComparison.Ordinal)
+            && row.Text.Contains("HP 80/100", StringComparison.Ordinal));
+
+        IReadOnlyList<ListEntry> nearby = screens.Bindings.Lists[ClientScreens.PartyNearbyList]();
+        ListEntry friend = Assert.Single(nearby);
+        Assert.Contains("Friend", friend.Text, StringComparison.Ordinal);
+        Assert.Contains("HP 80/100", friend.Text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Party_waiting_state_and_refusal_are_visible()
+    {
+        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
+        ClientScreens screens = fixture.Screens;
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Connection.CommandGate = gate;
+
+        Assert.True(screens.InviteToParty(SocialScreenFixture.Other));
+        Assert.True(screens.PartyWaiting);
+        Assert.True(screens.Bindings.Flags["party.waiting"]());
+        Assert.Contains("Waiting", screens.Bindings.Values["party.status"](), StringComparison.OrdinalIgnoreCase);
+        Assert.False(screens.InviteToParty(SocialScreenFixture.Other));
+
+        gate.SetResult();
+        await fixture.PumpUntilAsync(
+            () => !screens.PartyWaiting && screens.Bindings.Values["party.status"]().Contains("Invite sent", StringComparison.Ordinal),
+            "the held invite never completed");
+
+        fixture.EnqueueRejection(CryBits.Contracts.Commands.CommandRejectionReason.InvalidState);
+        await fixture.PumpUntilAsync(
+            () => screens.Bindings.Values["party.status"]().Contains("cannot do that now", StringComparison.Ordinal),
+            "the party refusal never reached the window");
+        Assert.False(screens.Bindings.Flags["party.waiting"]());
+    }
+
+    [Fact]
+    public async Task Party_accept_is_optimistic_and_rolls_back_on_refusal()
+    {
+        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
+        ClientScreens screens = fixture.Screens;
+
+        Assert.True(screens.AcceptPartyInvite(SocialScreenFixture.Other));
+        FakeClientConnection.SentFrame frame =
+            await fixture.SingleSentAsync(MessageIds.PartyAccept);
+        Assert.True(MessageRegistry.TryRead(MessageIds.PartyAccept, frame.Payload, out object? decoded));
+        var accept = Assert.IsType<PartyAccept>(decoded);
+        Assert.Equal(SocialScreenFixture.OtherAlias, accept.Leader);
+
+        await fixture.PumpUntilAsync(
+            () => screens.PartyMembers.Count == 2 && screens.PartyLeader == SocialScreenFixture.Other,
+            "the optimistic join never appeared");
+        Assert.Equal([SocialScreenFixture.Other, SocialScreenFixture.Local], screens.PartyMembers);
+
+        fixture.EnqueueRejection(CryBits.Contracts.Commands.CommandRejectionReason.InvalidState);
+        await fixture.PumpUntilAsync(
+            () => screens.PartyMembers.Count == 0 && screens.PartyLeader.IsEmpty
+                && screens.Bindings.Values["party.status"]().Contains("cannot do that now", StringComparison.Ordinal),
+            "the refused accept never rolled back");
+    }
+
+    [Fact]
+    public async Task Party_leave_sends_the_command_and_clears_the_roster()
+    {
+        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
+        ClientScreens screens = fixture.Screens;
+
+        fixture.Runtime.Publish(ClientEvent.Party(1, SocialScreenFixture.Local, PartyChange.Joined));
+        fixture.Runtime.Publish(ClientEvent.Party(2, SocialScreenFixture.Other, PartyChange.Joined));
+        screens.Update();
+        Assert.True(screens.InParty);
+        Assert.Equal(2, screens.PartyMembers.Count);
+
+        Assert.True(screens.LeaveParty());
+        FakeClientConnection.SentFrame frame =
+            await fixture.SingleSentAsync(MessageIds.PartyLeave);
+        Assert.True(MessageRegistry.TryRead(MessageIds.PartyLeave, frame.Payload, out object? decoded));
+        Assert.IsType<PartyLeave>(decoded);
+
+        await fixture.PumpUntilAsync(
+            () => !screens.InParty && screens.PartyMembers.Count == 0,
+            "the leave never cleared the roster");
+        Assert.Contains("left the party", screens.Bindings.Values["party.status"](), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Party_events_show_invites_and_disband_and_window_actions_toggle()
+    {
+        var world = new CryBits.Rendering.Views.ReplicaWorld();
+        var runtime = new ClientRuntime(new CryBits.Client.Replication.ReplicaSynchronizer(world, CryBits.Core.Ids.ZoneId.Empty));
+        var live = new ClientScreens(
+            HostTestKit.Session(HostTestKit.OnlineOptions()),
+            runtime,
+            world,
+            new CryBits.Client.Session.ClientUiLocalPlayer { Key = SocialScreenFixture.Local, Name = "Hero" },
+            () => ClientContentFixture.ItemSnapshot());
+
+        Assert.False(live.PartyOpen);
+        live.Bindings.Actions["rpg.toggle_party"]();
+        Assert.True(live.PartyOpen);
+        Assert.True(live.Bindings.Flags["window.party"]());
+        live.Bindings.Actions["rpg.close_party"]();
+        Assert.False(live.PartyOpen);
+
+        runtime.Publish(ClientEvent.Party(1, SocialScreenFixture.Local, PartyChange.Invited));
+        live.Update();
+        Assert.Contains("invite", live.Bindings.Values["party.status"](), StringComparison.OrdinalIgnoreCase);
+
+        runtime.Publish(ClientEvent.Party(2, SocialScreenFixture.Local, PartyChange.Joined));
+        live.Update();
+        Assert.Contains(SocialScreenFixture.Local, live.PartyMembers);
+        Assert.Equal(SocialScreenFixture.Local, live.PartyLeader);
+
+        runtime.Publish(ClientEvent.Party(3, SocialScreenFixture.Local, PartyChange.Disbanded));
+        live.Update();
+        Assert.False(live.InParty);
+        Assert.Contains("disbanded", live.Bindings.Values["party.status"](), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Trade_invite_offer_confirm_and_cancel_encode_each_command()
+    {
+        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
+        ClientScreens screens = fixture.Screens;
+
+        Assert.True(screens.SelectTradePlayer(SocialScreenFixture.Other));
+        Assert.True(screens.InviteToTrade(SocialScreenFixture.Other));
+        FakeClientConnection.SentFrame inviteFrame =
+            await fixture.SingleSentAsync(MessageIds.TradeInvite);
+        Assert.True(MessageRegistry.TryRead(MessageIds.TradeInvite, inviteFrame.Payload, out object? decodedInvite));
+        var invite = Assert.IsType<TradeInvite>(decodedInvite);
+        Assert.Equal(SocialScreenFixture.OtherAlias, invite.Target);
+        await fixture.PumpUntilAsync(
+            () => screens.TradePartner == SocialScreenFixture.Other && !screens.TradeWaiting,
+            "the trade invite never completed");
+
+        Assert.True(screens.OfferItem(0));
+        FakeClientConnection.SentFrame offerFrame =
+            await fixture.SingleSentAsync(MessageIds.TradeOffer);
+        Assert.True(MessageRegistry.TryRead(MessageIds.TradeOffer, offerFrame.Payload, out object? decodedOffer));
+        var offer = Assert.IsType<TradeOffer>(decodedOffer);
+        Assert.Equal(SocialScreenFixture.OtherAlias, offer.Target);
+        Assert.Equal(0, offer.InventorySlot);
+        Assert.Equal(5, offer.Amount);
+        Assert.False(screens.OfferItem(0));
+
+        await fixture.PumpUntilAsync(() => screens.TradeOffers.Count == 1, "the offer never appeared");
+        Assert.Contains("Slot 1: Potion x5", screens.Bindings.Lists[ClientScreens.TradeYourOffersList]()[0].Text, StringComparison.Ordinal);
+        Assert.Contains("[offered]", screens.Bindings.Lists[ClientScreens.TradeInventoryList]()[0].Text, StringComparison.Ordinal);
+        Assert.Contains("other player", screens.Bindings.Lists[ClientScreens.TradeTheirOffersList]()[0].Text, StringComparison.OrdinalIgnoreCase);
+
+        Assert.True(screens.ConfirmTrade());
+        FakeClientConnection.SentFrame confirmFrame =
+            await fixture.SingleSentAsync(MessageIds.TradeConfirm);
+        Assert.True(MessageRegistry.TryRead(MessageIds.TradeConfirm, confirmFrame.Payload, out object? decodedConfirm));
+        Assert.Equal(SocialScreenFixture.OtherAlias, Assert.IsType<TradeConfirm>(decodedConfirm).Target);
+        await fixture.PumpUntilAsync(() => screens.TradeWaiting, "the confirmed waiting state never appeared");
+        Assert.True(screens.Bindings.Flags["trade.waiting"]());
+        Assert.Contains("Waiting", screens.Bindings.Values["trade.status"](), StringComparison.OrdinalIgnoreCase);
+
+        Assert.True(screens.CancelTrade());
+        FakeClientConnection.SentFrame cancelFrame =
+            await fixture.SingleSentAsync(MessageIds.TradeCancel);
+        Assert.True(MessageRegistry.TryRead(MessageIds.TradeCancel, cancelFrame.Payload, out object? decodedCancel));
+        Assert.Equal(SocialScreenFixture.OtherAlias, Assert.IsType<TradeCancel>(decodedCancel).Target);
+        await fixture.PumpUntilAsync(
+            () => screens.TradePartner.IsEmpty && !screens.TradeWaiting && screens.TradeOffers.Count == 0,
+            "the cancel never cleared the trade");
+        Assert.Contains("cancelled", screens.Bindings.Values["trade.status"](), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Trade_offer_refusal_rolls_the_unconfirmed_offer_back()
+    {
+        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
+        ClientScreens screens = fixture.Screens;
+
+        Assert.True(screens.InviteToTrade(SocialScreenFixture.Other));
+        await fixture.PumpUntilAsync(() => !screens.TradeWaiting, "the invite never completed");
+        Assert.True(screens.OfferItem(0));
+        await fixture.PumpUntilAsync(() => screens.TradeOffers.Count == 1, "the offer never appeared");
+
+        fixture.EnqueueRejection(CryBits.Contracts.Commands.CommandRejectionReason.InvalidState);
+        await fixture.PumpUntilAsync(
+            () => screens.TradeOffers.Count == 0
+                && screens.Bindings.Values["trade.status"]().Contains("cannot do that now", StringComparison.Ordinal),
+            "the refused offer never rolled back");
+        Assert.False(screens.Bindings.Flags["trade.waiting"]());
+    }
+
+    [Fact]
+    public async Task Trade_commit_closes_the_window_and_clears_offers()
+    {
+        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
+        ClientScreens screens = fixture.Screens;
+
+        screens.Bindings.Actions["rpg.toggle_trade"]();
+        Assert.True(screens.TradeOpen);
+        Assert.True(screens.InviteToTrade(SocialScreenFixture.Other));
+        await fixture.PumpUntilAsync(() => !screens.TradeWaiting, "the invite never completed");
+        Assert.True(screens.OfferItem(0));
+        await fixture.PumpUntilAsync(() => screens.TradeOffers.Count == 1, "the offer never appeared");
+
+        fixture.Runtime.Publish(ClientEvent.Trade(120, SocialScreenFixture.Local, SocialScreenFixture.Other));
+        screens.Update();
+
+        Assert.False(screens.TradeOpen);
+        Assert.True(screens.TradePartner.IsEmpty);
+        Assert.Empty(screens.TradeOffers);
+        Assert.False(screens.Bindings.Flags["trade.waiting"]());
+        Assert.Contains("Trade complete with Friend", screens.Bindings.Values["trade.status"](), StringComparison.Ordinal);
+        Assert.Contains("Trade complete with Friend", screens.Bindings.Values["chat.log"](), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Trade_invite_waits_and_displays_status()
+    {
+        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
+        ClientScreens screens = fixture.Screens;
+        var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        fixture.Connection.CommandGate = gate;
+
+        Assert.True(screens.InviteToTrade(SocialScreenFixture.Other));
+        Assert.True(screens.TradeWaiting);
+        Assert.True(screens.Bindings.Flags["trade.waiting"]());
+        Assert.Contains("Inviting Friend", screens.Bindings.Values["trade.status"](), StringComparison.OrdinalIgnoreCase);
+        gate.SetResult();
+        await fixture.PumpUntilAsync(() => !screens.TradeWaiting, "the held invite never completed");
+        Assert.Contains("Invite sent to Friend", screens.Bindings.Values["trade.status"](), StringComparison.Ordinal);
+    }
+}

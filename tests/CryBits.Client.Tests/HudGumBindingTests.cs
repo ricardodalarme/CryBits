@@ -1,0 +1,169 @@
+using System.Text.Json;
+using CryBits.Client;
+using CryBits.Client.Replication;
+using CryBits.Client.Session;
+using CryBits.Client.Settings;
+using CryBits.Core.Ids;
+using CryBits.Rendering.Views;
+
+namespace CryBits.Client.Tests;
+
+/// <summary>Headless checks that the Gum HUD contains and binds the new windows.</summary>
+public sealed class HudGumBindingTests
+{
+    private static readonly EntityKey Local = new(Guid.Parse("22222222-2222-2222-2222-222222222222"));
+
+    [Fact]
+    public void Hud_contains_party_trade_settings_and_key_binding_windows()
+    {
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "ui", "Screens", "Hud.gusj")));
+        Dictionary<string, JsonElement> instances = document.RootElement
+            .GetProperty("Instances")
+            .EnumerateArray()
+            .ToDictionary(instance => instance.GetProperty("Name").GetString()!, StringComparer.Ordinal);
+        Dictionary<string, string> bound = Variables(document);
+
+        foreach (string window in new[] { "PartyWindow", "TradeWindow", "SettingsWindow", "KeyBindingsWindow" })
+        {
+            Assert.True(instances.ContainsKey(window), window);
+            Assert.Equal("Container", instances[window].GetProperty("BaseType").GetString());
+            Assert.True(instances.ContainsKey(window + "Back"), window + "Back");
+            Assert.True(instances.ContainsKey(window + "Title"), window + "Title");
+            Assert.True(instances.ContainsKey(window + "Close"), window + "Close");
+            Assert.True(bound.TryGetValue(window + ".VisibleName", out string? flag), window + ".VisibleName");
+            Assert.StartsWith("window.", flag, StringComparison.Ordinal);
+            Assert.True(bound.ContainsKey(window + "Close.ActionName"), window + "Close.ActionName");
+        }
+
+        Assert.Equal(ClientScreens.PartyMembersList, bound["PartyMembers.ListName"]);
+        Assert.Equal(ClientScreens.PartyNearbyList, bound["PartyNearby.ListName"]);
+        Assert.Equal(ClientScreens.TradeInventoryList, bound["TradeInventory.ListName"]);
+        Assert.Equal(ClientScreens.TradeYourOffersList, bound["TradeYourOffers.ListName"]);
+        Assert.Equal(ClientScreens.TradeTheirOffersList, bound["TradeTheirOffers.ListName"]);
+        Assert.Equal(ClientScreens.TradeNearbyList, bound["TradeNearby.ListName"]);
+        Assert.Equal(ClientScreens.KeyBindingsList, bound["KeyBindingsActions.ListName"]);
+        Assert.Contains("party", bound["PartyButton.ActionName"], StringComparison.Ordinal);
+        Assert.Contains("trade", bound["TradeButton.ActionName"], StringComparison.Ordinal);
+        Assert.Contains("settings", bound["SettingsButton.ActionName"], StringComparison.Ordinal);
+        Assert.Contains("key_bindings", bound["KeyBindingsButton.ActionName"], StringComparison.Ordinal);
+
+        string help = bound.ContainsKey("Help.Text") ? bound["Help.Text"] : string.Empty;
+        Assert.Contains("P party", help, StringComparison.Ordinal);
+        Assert.Contains("T trade", help, StringComparison.Ordinal);
+        Assert.Contains("O options", help, StringComparison.Ordinal);
+        Assert.Contains("K keys", help, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Every_new_hud_binding_resolves_and_toggles_headlessly()
+    {
+        var world = new ReplicaWorld();
+        var runtime = new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty));
+        string optionsPath = Path.Combine(
+            Directory.CreateTempSubdirectory("crybits-hud-bindings-").FullName,
+            "user-options.txt");
+        var screens = new ClientScreens(
+            HostTestKit.Session(HostTestKit.OnlineOptions()),
+            runtime,
+            world,
+            new ClientUiLocalPlayer { Key = Local, Name = "Hero" },
+            () => ClientContentFixture.ItemSnapshot(),
+            new ClientOptionsStore(optionsPath));
+
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "ui", "Screens", "Hud.gusj")));
+        foreach (var variable in document.RootElement.GetProperty("States")[0].GetProperty("Variables").EnumerateArray())
+        {
+            string name = variable.GetProperty("Name").GetString()!;
+            int dot = name.IndexOf('.', StringComparison.Ordinal);
+            if (dot < 0)
+            {
+                continue;
+            }
+
+            string kind = name[(dot + 1)..];
+            if (kind is not ("ValueName" or "ActionName" or "VisibleName" or "ListName"))
+            {
+                continue;
+            }
+
+            string value = variable.TryGetProperty("ValueAsString", out JsonElement stringValue)
+                ? stringValue.GetString() ?? string.Empty
+                : string.Empty;
+            Assert.True(
+                screens.Bindings.Knows(kind, value),
+                $"{name} = {value} is not a known {kind}");
+        }
+
+        foreach (string prefix in new[] { "party", "trade", "settings", "key_bindings" })
+        {
+            Assert.True(screens.Bindings.Actions.ContainsKey("rpg.toggle_" + prefix), prefix);
+            screens.Bindings.Actions["rpg.toggle_" + prefix]();
+        }
+
+        Assert.True(screens.PartyOpen);
+        Assert.True(screens.TradeOpen);
+        Assert.True(screens.SettingsOpen);
+        Assert.True(screens.KeyBindingsOpen);
+        Assert.True(screens.Bindings.Flags["window.party"]());
+        Assert.True(screens.Bindings.Flags["window.trade"]());
+        Assert.True(screens.Bindings.Flags["window.settings"]());
+        Assert.True(screens.Bindings.Flags["window.key_bindings"]());
+
+        foreach (string key in new[]
+        {
+            "party.title", "party.status", "party.members_title", "party.nearby_title",
+            "trade.title", "trade.status", "trade.nearby_title", "trade.bag_title", "trade.your_title", "trade.their_title",
+            "settings.title", "settings.status", "settings.volume", "settings.music", "settings.sound",
+            "settings.scale", "settings.mute",
+            "keybindings.title", "keybindings.status", "keybindings.page",
+        })
+        {
+            Assert.True(screens.Bindings.Knows("ValueName", key), key);
+            Assert.False(string.IsNullOrWhiteSpace(screens.Bindings.Values[key]()), key);
+        }
+
+        foreach (string list in new[]
+        {
+            ClientScreens.PartyMembersList, ClientScreens.PartyNearbyList,
+            ClientScreens.TradeInventoryList, ClientScreens.TradeYourOffersList,
+            ClientScreens.TradeTheirOffersList, ClientScreens.TradeNearbyList,
+            ClientScreens.KeyBindingsList,
+        })
+        {
+            Assert.True(screens.Bindings.Knows("ListName", list), list);
+            Assert.NotEmpty(screens.Bindings.Lists[list]());
+        }
+
+        screens.Bindings.Actions["rpg.close_party"]();
+        screens.Bindings.Actions["rpg.close_trade"]();
+        screens.Bindings.Actions["rpg.close_settings"]();
+        screens.Bindings.Actions["rpg.close_key_bindings"]();
+        Assert.False(screens.PartyOpen || screens.TradeOpen || screens.SettingsOpen || screens.KeyBindingsOpen);
+    }
+
+    private static Dictionary<string, string> Variables(JsonDocument document)
+    {
+        var values = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (JsonElement variable in document.RootElement.GetProperty("States")[0].GetProperty("Variables").EnumerateArray())
+        {
+            string? name = variable.GetProperty("Name").GetString();
+            if (name is null)
+            {
+                continue;
+            }
+
+            string value = variable.TryGetProperty("ValueAsString", out JsonElement stringValue)
+                ? stringValue.GetString() ?? string.Empty
+                : variable.TryGetProperty("ValueAsFloat", out JsonElement floatValue)
+                    ? floatValue.GetDouble().ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    : variable.TryGetProperty("ValueAsInt", out JsonElement intValue)
+                        ? intValue.GetInt32().ToString(System.Globalization.CultureInfo.InvariantCulture)
+                        : string.Empty;
+            values[name] = value;
+        }
+
+        return values;
+    }
+}

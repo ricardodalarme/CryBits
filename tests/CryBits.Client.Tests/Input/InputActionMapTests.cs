@@ -208,6 +208,24 @@ public sealed class InputActionMapTests
     }
 
     [Fact]
+    public void ReplaceBinding_ReplacesEveryControlOfOneActionOnly()
+    {
+        InputActionMap map = InputActionMap.Default;
+
+        InputActionMap replaced = map.ReplaceBinding(InputAction.Attack, InputControl.Q);
+
+        Assert.NotSame(map, replaced);
+        InputBinding binding = Assert.Single(replaced[InputAction.Attack].ToArray());
+        Assert.Equal(InputControl.Q, binding.Control);
+        Assert.Contains(map[InputAction.Attack].ToArray(), binding => binding.Control == InputControl.MouseLeft);
+        Assert.DoesNotContain(replaced[InputAction.Attack].ToArray(), binding => binding.Control == InputControl.MouseLeft);
+        Assert.True(replaced.IsBound(InputAction.MoveUp));
+        Assert.Equal(map[InputAction.MoveUp].ToArray(), replaced[InputAction.MoveUp].ToArray());
+        Assert.Throws<ArgumentException>(() => map.ReplaceBinding(InputAction.None, InputControl.Q));
+        Assert.Throws<ArgumentException>(() => map.ReplaceBinding(InputAction.Attack, InputControl.None));
+    }
+
+    [Fact]
     public void WithoutBindings_ReturnsANewMap()
     {
         InputActionMap map = InputActionMap.Default;

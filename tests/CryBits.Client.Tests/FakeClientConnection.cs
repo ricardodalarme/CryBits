@@ -15,6 +15,9 @@ internal sealed class FakeClientConnection : IClientConnection
 
     public ConcurrentQueue<SentFrame> Sends { get; } = new();
 
+    /// <summary>When set, command sends wait for this gate before reaching the outbound queue.</summary>
+    public TaskCompletionSource? CommandGate { get; set; }
+
     public bool IsConnected { get; private set; } = true;
 
     public Guid TransportSessionId { get; } = Guid.Parse("99999999-9999-9999-9999-999999999999");
@@ -67,11 +70,16 @@ internal sealed class FakeClientConnection : IClientConnection
         return ValueTask.CompletedTask;
     }
 
-    public ValueTask SendFramedAsync(
+    public async ValueTask SendFramedAsync(
         ChannelKind channel,
         ReadOnlyMemory<byte> framedPayload,
         CancellationToken ct)
     {
+        if (CommandGate is { } gate)
+        {
+            await gate.Task.WaitAsync(ct).ConfigureAwait(false);
+        }
+
         FrameReadResult frame = FrameCodec.Read(
             new System.Buffers.ReadOnlySequence<byte>(framedPayload));
         Assert.True(frame.Success);
@@ -81,7 +89,6 @@ internal sealed class FakeClientConnection : IClientConnection
                 frame.Header.MessageId,
                 frame.Header.Sequence,
                 System.Buffers.BuffersExtensions.ToArray(frame.Payload)));
-        return ValueTask.CompletedTask;
     }
 
     public ValueTask CloseAsync(TransportCloseReason reason)
