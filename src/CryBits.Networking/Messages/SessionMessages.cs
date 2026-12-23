@@ -42,6 +42,12 @@ public enum AccountError : byte
     NameLooksLikeAnother = 15,
     InviteCodeRequired = 16,
     InviteCodeInvalid = 17,
+    InvalidRecoveryCode = 18,
+    InvalidResetToken = 19,
+    ResetTokenExpired = 20,
+    InvalidCurrentPassword = 21,
+    EmailRecoveryUnavailable = 22,
+    AccountNotFound = 23,
 }
 
 /// <summary>First client message. <c>Contract</c> is filled by development builds so a mismatch can be named.</summary>

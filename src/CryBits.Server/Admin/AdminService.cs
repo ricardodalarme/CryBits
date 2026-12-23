@@ -68,15 +68,21 @@ public sealed class AdminService : IAdminService
 {
     private readonly Sessions.ISessionManager _sessions;
     private readonly World.IWorldRuntime _world;
+    private readonly Auth.IAccountRecoveryService? _recovery;
 
     /// <summary>Creates the service.</summary>
     /// <param name="sessions">The session manager.</param>
     /// <param name="world">The world runtime.</param>
+    /// <param name="recovery">The account recovery service, or <see langword="null"/> when admin resets are unavailable.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
-    public AdminService(Sessions.ISessionManager sessions, World.IWorldRuntime world)
+    public AdminService(
+        Sessions.ISessionManager sessions,
+        World.IWorldRuntime world,
+        Auth.IAccountRecoveryService? recovery = null)
     {
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
         _world = world ?? throw new ArgumentNullException(nameof(world));
+        _recovery = recovery;
     }
 
     /// <inheritdoc />
@@ -99,10 +105,47 @@ public sealed class AdminService : IAdminService
                 return Task.FromResult(Result<AdminCommandResult>.Ok(Status()));
             case "sessions":
                 return Task.FromResult(Result<AdminCommandResult>.Ok(Sessions()));
+            case "reset-account":
+                return ResetAccountAsync(command, cancellationToken);
             default:
                 return Task.FromResult(
                     Result<AdminCommandResult>.Fail(AdminErrors.UnknownCommandError(command.Name)));
         }
+    }
+
+    private async Task<Result<AdminCommandResult>> ResetAccountAsync(
+        AdminCommand command,
+        CancellationToken cancellationToken)
+    {
+        if (_recovery is null)
+        {
+            return Result<AdminCommandResult>.Fail(
+                AdminErrors.InvalidArgumentsError("Account recovery is not configured."));
+        }
+
+        if (command.Arguments.Count != 1 || string.IsNullOrWhiteSpace(command.Arguments[0]))
+        {
+            return Result<AdminCommandResult>.Fail(
+                AdminErrors.InvalidArgumentsError("Usage: reset-account <username>."));
+        }
+
+        var issued = await _recovery
+            .IssueAdminResetTokenAsync(command.Arguments[0], cancellationToken)
+            .ConfigureAwait(false);
+        if (issued.IsFailure)
+        {
+            return Result<AdminCommandResult>.Fail(issued.Error);
+        }
+
+        var values = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["resetToken"] = issued.Value.ResetToken,
+            ["expiresAt"] = issued.Value.ExpiresAt.ToString("O", System.Globalization.CultureInfo.InvariantCulture),
+        };
+        return Result<AdminCommandResult>.Ok(
+            new AdminCommandResult(
+                $"Issued a single-use reset token for '{command.Arguments[0].Trim()}'. The player uses it to set a new password.",
+                values));
     }
 
     private AdminCommandResult Status()

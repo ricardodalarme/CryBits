@@ -115,6 +115,15 @@ public static class ServerCompositionExtensions
                     hashing.MaxConcurrentHashes));
         });
         services.TryAddSingleton<IAuthenticationService, AuthenticationService>();
+        services.TryAddSingleton<IRecoveryMailer, NoopRecoveryMailer>();
+        services.TryAddSingleton<IAccountRecoveryService>(provider =>
+            new AccountRecoveryService(
+                provider.GetRequiredService<IPersistenceStoreFactory>(),
+                provider.GetRequiredService<IPasswordHasher>(),
+                provider.GetRequiredService<IAccountSessionTerminator>(),
+                provider.GetRequiredService<IRecoveryMailer>(),
+                provider.GetRequiredService<TimeProvider>(),
+                logger: provider.GetService<Microsoft.Extensions.Logging.ILogger<AccountRecoveryService>>()));
         services.TryAddSingleton<IRegistrationService>(provider =>
         {
             var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
@@ -166,14 +175,20 @@ public static class ServerCompositionExtensions
             provider.GetRequiredService<SessionCommandQueue>());
         services.TryAddSingleton<ISessionCommandIngress>(provider =>
             provider.GetRequiredService<SessionCommandQueue>());
-        services.TryAddSingleton<ISessionManager>(provider =>
+        services.TryAddSingleton(provider =>
             new SessionManager(
                 provider.GetRequiredService<ISessionActorFactory>(),
                 provider.GetRequiredService<IOptions<ServerOptions>>().Value.MaxSessions,
                 provider.GetRequiredService<IServerClock>(),
                 provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SessionManager>>(),
                 metrics: provider.GetRequiredService<ServerMetrics>()));
-        services.TryAddSingleton<IAdminService, AdminService>();
+        services.TryAddSingleton<ISessionManager>(provider => provider.GetRequiredService<SessionManager>());
+        services.TryAddSingleton<IAccountSessionTerminator>(provider => provider.GetRequiredService<SessionManager>());
+        services.TryAddSingleton<IAdminService>(provider =>
+            new AdminService(
+                provider.GetRequiredService<ISessionManager>(),
+                provider.GetRequiredService<IWorldRuntime>(),
+                provider.GetRequiredService<IAccountRecoveryService>()));
 
         // The tick graph. The gameplay decoder is the real generated adapter (ADR-056): it resolves the
         // actor from the observer's reverse alias map and enforces the sequenced decode overload. The

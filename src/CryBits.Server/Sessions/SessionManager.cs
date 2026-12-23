@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using CryBits.Networking.Abstractions;
+using CryBits.Server.Auth;
 using CryBits.Server.Observability;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -21,7 +22,7 @@ namespace CryBits.Server.Sessions;
 /// aborts and drains the session and removes it from the registry instead of leaking an entry.
 /// </para>
 /// </remarks>
-public sealed class SessionManager : ISessionManager
+public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
 {
     private static readonly TimeSpan DefaultPollInterval = TimeSpan.FromMilliseconds(250);
     private static readonly TimeSpan SupervisorShutdownGrace = TimeSpan.FromSeconds(5);
@@ -81,6 +82,31 @@ public sealed class SessionManager : ISessionManager
 
     /// <inheritdoc />
     public int FaultedSessions => Volatile.Read(ref _faultedSessions);
+
+    /// <inheritdoc />
+    public int EndSessions(Guid accountId)
+    {
+        if (accountId == Guid.Empty)
+        {
+            return 0;
+        }
+
+        var ended = 0;
+        foreach (var actor in _sessions.Values)
+        {
+            if (actor.AccountId != accountId)
+            {
+                continue;
+            }
+
+            // RequestAbort is non-blocking and completes the inbox; the actor owner loop drains, so a
+            // caller inside one session's processing path never waits on its own process gate.
+            actor.RequestAbort(SessionCloseReason.AccountSecurityChanged);
+            ended++;
+        }
+
+        return ended;
+    }
 
     /// <inheritdoc />
     public bool TryGet(SessionId id, out SessionActor actor) => _sessions.TryGetValue(id, out actor!);

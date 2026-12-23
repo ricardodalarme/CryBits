@@ -328,11 +328,18 @@ internal static class TestData
         string username = "alice",
         string passwordHash = "hash",
         string scheme = "argon2id",
-        short status = 0)
+        short status = 0,
+        Guid? id = null,
+        string? recoveryCodeHash = null,
+        string? recoveryCodeScheme = null,
+        string? email = null,
+        string? passwordResetTokenHash = null,
+        string? passwordResetTokenScheme = null,
+        DateTimeOffset? passwordResetTokenExpiresAt = null)
     {
         var now = DateTimeOffset.UnixEpoch.AddDays(1);
         return new AccountRecord(
-            Guid.CreateVersion7(),
+            id ?? Guid.CreateVersion7(),
             username.ToUpperInvariant(),
             username,
             passwordHash,
@@ -341,7 +348,13 @@ internal static class TestData
             status,
             1,
             now,
-            now);
+            now,
+            recoveryCodeHash,
+            recoveryCodeScheme,
+            email,
+            passwordResetTokenHash,
+            passwordResetTokenScheme,
+            passwordResetTokenExpiresAt);
     }
 
     public static PartyRecord Party(Guid leader, params Guid[] members)

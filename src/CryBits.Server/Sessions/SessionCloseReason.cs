@@ -41,4 +41,7 @@ public enum SessionCloseReason
 
     /// <summary>The session is not ready for the requested operation.</summary>
     NotReady = 10,
+
+    /// <summary>The account's credentials or existence changed; every session of the account ends.</summary>
+    AccountSecurityChanged = 11,
 }
