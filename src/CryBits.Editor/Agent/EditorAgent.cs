@@ -163,13 +163,22 @@ public sealed class EditorAgent
         {
             if (control is NumericUpDown number)
             {
-                if (decimal.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out decimal parsed)
-                    && number.Value != parsed)
+                if (number is WholeNumberField { IsRejected: true })
                 {
-                    number.Value = parsed;
+                    // A person presses Enter and reads why it was refused. Leaving the field would
+                    // put the old number back.
+                    editable.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
                 }
+                else
+                {
+                    if (decimal.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out decimal parsed)
+                        && number.Value != parsed)
+                    {
+                        number.Value = parsed;
+                    }
 
-                number.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent) { OldFocusedElement = editable });
+                    number.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent) { OldFocusedElement = editable });
+                }
             }
             else if (control is TextBox box)
             {

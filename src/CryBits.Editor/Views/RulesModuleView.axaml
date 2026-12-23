@@ -2,6 +2,7 @@
     x:Class="CryBits.Editor.Views.RulesModuleView"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:properties="using:CryBits.Editor.Panels.Properties"
     xmlns:rules="using:CryBits.Editor.Panels.Rules"
     x:DataType="rules:RulesEditorViewModel">
     <Grid Margin="16" RowDefinitions="Auto,*" RowSpacing="10">
@@ -17,12 +18,9 @@
                         <Grid ColumnDefinitions="140,260,160" Margin="0,3">
                             <TextBlock Text="{Binding Group}" Opacity="0.6" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center" />
-                            <NumericUpDown
+                            <properties:WholeNumberField
                                 Grid.Column="2"
                                 AutomationProperties.Name="{Binding Label}"
-                                FormatString="0"
-                                ParsingNumberStyle="Integer"
-                                Increment="1"
                                 Value="{Binding Value, Mode=TwoWay}" />
                         </Grid>
                     </DataTemplate>
