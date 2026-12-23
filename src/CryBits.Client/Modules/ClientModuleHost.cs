@@ -13,6 +13,7 @@ public sealed class ClientModuleHost
         ArgumentNullException.ThrowIfNull(model);
         Model = model;
         Client = model.Client();
+        Bridge = new ClientModuleBridge(Client);
         Commands = new ModuleCommandEncoder(model);
         Events = new ModuleEventDecoder(model);
     }
@@ -22,6 +23,9 @@ public sealed class ClientModuleHost
 
     /// <summary>The client values and key bindings of the game's modules.</summary>
     public ClientModel Client { get; }
+
+    /// <summary>Bridges registered module values, actions, widgets, visuals, sounds, and default screens.</summary>
+    public ClientModuleBridge Bridge { get; }
 
     /// <summary>The encoder for module commands.</summary>
     public ModuleCommandEncoder Commands { get; }
