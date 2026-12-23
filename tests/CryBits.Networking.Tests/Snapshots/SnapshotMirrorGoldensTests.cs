@@ -6,23 +6,12 @@ using static CryBits.Networking.Tests.Snapshots.SnapshotTestData;
 namespace CryBits.Networking.Tests.Snapshots;
 
 /// <summary>
-/// Goldens that pin the protocol-local mirror of simulation wire identities.
+/// Goldens that pin the snapshot wire identities.
 /// </summary>
 /// <remarks>
-/// <para>
-/// <see cref="EntityKind"/>, <see cref="SnapshotComponentId"/>, and
-/// <see cref="SnapshotFlags"/> duplicate numeric values owned by
-/// <c>CryBits.Contracts</c> because the protocol layer must not
-/// reference the simulation (layer inversion). The architectural guard project
-/// has no project references either, so a cross-assembly comparison is not
-/// possible without adding a reference that is out of scope for W5-D.
-/// </para>
-/// <para>
-/// These goldens pin the wire numbers on the protocol side. They cannot detect a
-/// simulation renumbering: a drift there would still pass here. The residual risk
-/// is recorded for the composition-root owner who maps simulation kinds and
-/// component ids onto these values.
-/// </para>
+/// <see cref="EntityKind"/> is the shared contract enum; <see cref="SnapshotComponentId"/> and
+/// <see cref="SnapshotFlags"/> are protocol-local wire values. These goldens pin the wire numbers, so a
+/// renumbering is a deliberate protocol revision rather than a silent drift.
 /// </remarks>
 public sealed class SnapshotMirrorGoldensTests
 {

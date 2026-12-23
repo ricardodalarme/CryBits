@@ -66,8 +66,8 @@ public readonly record struct CommandEncodeError(
 /// </summary>
 /// <remarks>
 /// <para>
-/// There is no hand-written wire layout: every command becomes the generated
-/// payload type from <c>commands.cbs</c> and is framed by
+/// There is no hand-written wire layout: every command becomes its typed
+/// generated message in <c>CryBits.Networking.Messages</c> and is framed by
 /// <see cref="FrameCodec"/>. The frame sequence is the command's own monotonic
 /// sequence, which is the sequence <see cref="CommandGenerator"/> allocated and
 /// the sequence the server echoes in a rejection.

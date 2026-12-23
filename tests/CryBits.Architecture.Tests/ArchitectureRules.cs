@@ -228,6 +228,65 @@ public sealed class ArchitectureRules
     }
 
     [Fact]
+    public void ArchitectureReadme_ProjectGraph_MatchesProjectReferences()
+    {
+        var root = FindRepositoryRoot();
+        string readme = File.ReadAllText(Path.Combine(root, "docs", "architecture", "README.md"));
+        int heading = readme.IndexOf("## Projects", StringComparison.Ordinal);
+        Assert.True(heading >= 0, "docs/architecture/README.md has no Projects section.");
+        int fence = readme.IndexOf("```mermaid", heading, StringComparison.Ordinal);
+        Assert.True(fence >= 0, "The Projects section has no mermaid graph.");
+        int bodyStart = readme.IndexOf('\n', fence) + 1;
+        int end = readme.IndexOf("```", bodyStart, StringComparison.Ordinal);
+        string block = readme[bodyStart..end];
+
+        var nodes = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (var match in System.Text.RegularExpressions.Regex.Matches(
+            block,
+            @"^\s*([A-Za-z0-9_]+)\[""([A-Za-z0-9_.]+)",
+            System.Text.RegularExpressions.RegexOptions.Multiline)
+            .Cast<System.Text.RegularExpressions.Match>())
+        {
+            // Graph labels are the short project name; every product project is CryBits.<Label>.
+            nodes[match.Groups[1].Value] = "CryBits." + match.Groups[2].Value;
+        }
+
+        var documented = new HashSet<(string From, string To)>();
+        foreach (var match in System.Text.RegularExpressions.Regex.Matches(
+            block,
+            @"^\s*([A-Za-z0-9_]+)\s*-->\s*([A-Za-z0-9_]+)\s*$",
+            System.Text.RegularExpressions.RegexOptions.Multiline)
+            .Cast<System.Text.RegularExpressions.Match>())
+        {
+            string from = nodes.TryGetValue(match.Groups[1].Value, out var fromName) ? fromName : match.Groups[1].Value;
+            string to = nodes.TryGetValue(match.Groups[2].Value, out var toName) ? toName : match.Groups[2].Value;
+            documented.Add((from, to));
+        }
+
+        string[] projects = TargetProjects(root);
+        var names = projects.Select(Path.GetFileNameWithoutExtension).ToHashSet(StringComparer.Ordinal);
+        var actual = new HashSet<(string From, string To)>();
+        foreach (string project in projects)
+        {
+            string from = Path.GetFileNameWithoutExtension(project);
+            foreach (string reference in ProjectReferences(project))
+            {
+                string to = Path.GetFileNameWithoutExtension(reference);
+                if (names.Contains(to))
+                {
+                    actual.Add((from, to));
+                }
+            }
+        }
+
+        string missing = string.Join(", ", actual.Except(documented).Order().Select(edge => $"{edge.From} -> {edge.To}"));
+        string unexpected = string.Join(", ", documented.Except(actual).Order().Select(edge => $"{edge.From} -> {edge.To}"));
+        Assert.True(
+            actual.SetEquals(documented),
+            $"The architecture graph does not match the csproj references. Missing: [{missing}]. Not referenced: [{unexpected}].");
+    }
+
+    [Fact]
     public void TargetProjects_DoNotUseInternalsVisibleTo()
     {
         var root = FindRepositoryRoot();
