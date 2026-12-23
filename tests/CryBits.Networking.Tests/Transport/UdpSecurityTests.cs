@@ -15,22 +15,31 @@ public sealed class UdpSecurityTests
     {
         private readonly long _nowUtcMs;
 
-        public Rig(int lifetimeMs = 60_000, TimeSpan? handshakeTimeout = null, int maxSessions = 8)
+        public Rig(
+            int lifetimeMs = 60_000,
+            TimeSpan? handshakeTimeout = null,
+            TimeSpan? clientHandshakeTimeout = null,
+            int maxSessions = 8)
         {
             _nowUtcMs = TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds();
             Authority = new ConnectTokenAuthority(
                 serverStartUtcMs: _nowUtcMs - 10_000,
                 lifetimeMilliseconds: lifetimeMs,
                 random: new CountingRandomSource(0x30));
-            var options = new UdpTransportOptions
+            TimeSpan serverTimeout = handshakeTimeout ?? TimeSpan.FromSeconds(2);
+            var serverOptions = new UdpTransportOptions
             {
                 MaxSessions = maxSessions,
-                SecureHandshakeTimeout = handshakeTimeout ?? TimeSpan.FromSeconds(2),
+                SecureHandshakeTimeout = serverTimeout,
                 RandomSource = new CountingRandomSource(0x50),
             };
-            Listener = new UdpTransportListener(new TransportAddress("127.0.0.1", 0), options, Authority);
-            Client = new UdpTransportClient(options);
-            ClientOptions = options;
+            var clientOptions = serverOptions with
+            {
+                SecureHandshakeTimeout = clientHandshakeTimeout ?? serverTimeout,
+            };
+            Listener = new UdpTransportListener(new TransportAddress("127.0.0.1", 0), serverOptions, Authority);
+            Client = new UdpTransportClient(clientOptions);
+            ClientOptions = clientOptions;
         }
 
         public ConnectTokenAuthority Authority { get; }
@@ -160,7 +169,9 @@ public sealed class UdpSecurityTests
     [Fact]
     public async Task A_consumed_token_cannot_open_a_second_session()
     {
-        await using var rig = new Rig(handshakeTimeout: TimeSpan.FromMilliseconds(400));
+        await using var rig = new Rig(
+            handshakeTimeout: TimeSpan.FromSeconds(5),
+            clientHandshakeTimeout: TimeSpan.FromMilliseconds(400));
         using IssuedConnectToken issued = rig.Issue(IPAddress.Loopback);
         ConnectTokenCredential credential = Credential(issued);
 
@@ -179,7 +190,9 @@ public sealed class UdpSecurityTests
     [Fact]
     public async Task A_token_bound_to_another_address_is_ignored()
     {
-        await using var rig = new Rig(handshakeTimeout: TimeSpan.FromMilliseconds(400));
+        await using var rig = new Rig(
+            handshakeTimeout: TimeSpan.FromSeconds(5),
+            clientHandshakeTimeout: TimeSpan.FromMilliseconds(400));
         using IssuedConnectToken issued = rig.Issue(IPAddress.Parse("198.51.100.24"));
 
         var error = await Assert.ThrowsAsync<TransportException>(
@@ -230,7 +243,9 @@ public sealed class UdpSecurityTests
     [Fact]
     public async Task A_tampered_token_is_refused_silently_and_never_creates_a_session()
     {
-        await using var rig = new Rig(handshakeTimeout: TimeSpan.FromMilliseconds(400));
+        await using var rig = new Rig(
+            handshakeTimeout: TimeSpan.FromSeconds(5),
+            clientHandshakeTimeout: TimeSpan.FromMilliseconds(400));
         using IssuedConnectToken issued = rig.Issue(IPAddress.Loopback);
         byte[] token = issued.Token.ToArray();
         token[100] ^= 0x10;
