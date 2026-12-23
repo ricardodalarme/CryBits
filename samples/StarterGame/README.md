@@ -81,4 +81,8 @@ draw.
 Tiles are 16x16 (`tileSize` in `rules.json`). The first cell of the first tileset of a map is its
 empty cell, so keep it transparent. The editor's eraser writes it.
 
+The water tileset is a 16-tile autotile: the editor's palette lists **Water** and paints the matching
+edge or corner variant from the water tiles around the cell. Paint one cell for an isolated pool, or
+drag across cells and the neighbours re-evaluate as the water grows.
+
 Art and sound: see `ASSETS.md`.

@@ -44,7 +44,7 @@ internal static class ContentSectionWriters
 
         var writer = new SectionWriter(4096);
         writer.WriteUInt32(DefinitionsMagic);
-        writer.WriteUInt16(3);
+        writer.WriteUInt16(4);
         writer.WriteUInt16(0);
 
         writer.WriteUInt32(checked((uint)definitions.Classes.Count));
@@ -150,6 +150,18 @@ internal static class ContentSectionWriters
                 writer.WriteInt32(tile.Height);
                 writer.WriteBool(tile.Blocked);
                 writer.WriteByte((byte)tile.Flags);
+            }
+
+            writer.WriteUInt32(checked((uint)definition.Autotiles.Length));
+            foreach (var autotile in definition.Autotiles)
+            {
+                writer.WriteString(autotile.Name);
+                writer.WriteByte((byte)autotile.Layout);
+                writer.WriteUInt32(checked((uint)autotile.Tiles.Length));
+                foreach (var tileIndex in autotile.Tiles)
+                {
+                    writer.WriteInt32(tileIndex);
+                }
             }
         }
 

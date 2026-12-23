@@ -1,0 +1,307 @@
+using CryBits.Content.Assets;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Maps;
+using CryBits.Content.Pipeline.Workspace.Documents;
+using CryBits.Content.Rules;
+using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Editor.Panels.Maps;
+using CryBits.Editor.Services;
+using CryBits.Rendering.DrawLists;
+using CryBits.Rendering.Map;
+using System.Collections.Immutable;
+using Xunit;
+
+namespace CryBits.Editor.Tests;
+
+/// <summary>Painting autotiles resolves neighbour masks and re-evaluates the painted cell's neighbours.</summary>
+public sealed class AutotilePaintingTests
+{
+    private static readonly ContentId<TilesetDefinition> WaterTilesetId =
+        new(Guid.Parse("55555555-0000-0000-0000-0000000000a1"));
+
+    private static readonly LocalizationKey TilesetNameKey = new("tileset.water.name");
+
+    [Fact]
+    public void Painting_an_isolated_cell_uses_the_isolated_variant()
+    {
+        using var session = Session(out _, AutotileLayout.Sixteen, 16);
+        using var module = Module(session);
+
+        Assert.True(module.Paint(new TilePosition(2, 2), continueStroke: false));
+
+        MapTile tile = Ground(session, new TilePosition(2, 2));
+        Assert.Equal(TileFlags.Autotile, tile.Flags);
+        Assert.Equal((0, 0), (tile.SourceX, tile.SourceY));
+    }
+
+    [Fact]
+    public void Painting_a_2x2_block_resolves_all_four_edges_and_corners()
+    {
+        using var session = Session(out _, AutotileLayout.Sixteen, 16);
+        using var module = Module(session);
+
+        Assert.True(module.Paint(new TilePosition(2, 2), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(3, 2), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(2, 3), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(3, 3), continueStroke: false));
+
+        AssertTile(session, 2, 2, 64, 32);   // east + south -> slot 6
+        AssertTile(session, 3, 2, 0, 96);    // west + south -> slot 12
+        AssertTile(session, 2, 3, 96, 0);    // north + east -> slot 3
+        AssertTile(session, 3, 3, 32, 64);   // north + west -> slot 9
+    }
+
+    [Fact]
+    public void Undo_restores_both_the_painted_cell_and_the_neighbours_it_changed()
+    {
+        using var session = Session(out _, AutotileLayout.Sixteen, 16);
+        using var module = Module(session);
+        var corner = new TilePosition(3, 3);
+
+        Assert.True(module.Paint(new TilePosition(2, 2), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(3, 2), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(2, 3), continueStroke: false));
+        AssertTile(session, 2, 3, 32, 0); // north only -> slot 1
+        Assert.True(module.Paint(corner, continueStroke: false));
+        AssertTile(session, 2, 3, 96, 0); // north + east -> slot 3
+
+        session.Undo();
+
+        AssertTile(session, 2, 3, 32, 0);
+        Assert.Equal(default, Ground(session, corner));
+    }
+
+    [Fact]
+    public void Blob47_diagonal_alone_does_not_create_a_corner()
+    {
+        using var session = Session(out _, AutotileLayout.Blob47, 47);
+        using var module = Module(session);
+
+        Assert.True(module.Paint(new TilePosition(2, 2), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(3, 3), continueStroke: false));
+
+        AssertTile(session, 2, 2, 0, 0);
+        AssertTile(session, 3, 3, 0, 0);
+    }
+
+    [Fact]
+    public void Blob47_completing_a_2x2_block_resolves_inner_corners()
+    {
+        using var session = Session(out _, AutotileLayout.Blob47, 47);
+        using var module = Module(session);
+
+        Assert.True(module.Paint(new TilePosition(2, 2), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(3, 3), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(3, 2), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(2, 3), continueStroke: false));
+
+        AssertTile(session, 2, 2, 64, 32);   // slot 10, mask 28
+        AssertTile(session, 3, 2, 64, 96);   // slot 26, mask 112
+        AssertTile(session, 2, 3, 128, 0);   // slot 4, mask 7
+        AssertTile(session, 3, 3, 64, 128);  // slot 34, mask 193
+    }
+
+    [Fact]
+    public void Blob47_fully_surrounded_center_uses_the_fill_variant()
+    {
+        using var session = Session(out _, AutotileLayout.Blob47, 47);
+        using var module = Module(session);
+
+        for (var y = 1; y <= 3; y++)
+        {
+            for (var x = 1; x <= 3; x++)
+            {
+                Assert.True(module.Paint(new TilePosition(x, y), continueStroke: false));
+            }
+        }
+
+        AssertTile(session, 2, 2, 192, 160); // slot 46, mask 255
+    }
+
+    [Fact]
+    public void Editor_canvas_and_game_scene_draw_the_same_resolved_variants()
+    {
+        using var session = Session(out _, AutotileLayout.Sixteen, 16);
+        using var module = Module(session);
+        var tiles = new[]
+        {
+            new TilePosition(2, 2),
+            new TilePosition(3, 2),
+            new TilePosition(2, 3),
+            new TilePosition(3, 3),
+        };
+        foreach (TilePosition tile in tiles)
+        {
+            Assert.True(module.Paint(tile, continueStroke: false));
+        }
+
+        Assert.True(session.TryGetDraftSnapshot(out var snapshot));
+        MapContent map = snapshot.Maps.Get(EditorTestData.MapId);
+        var gameBuilder = new MapSceneBuilder(Assets(), 32);
+        MapChunkDrawList chunk = gameBuilder.GetChunk(map, snapshot.Revision, MapTestData.FirstChunk);
+        var gameSprites = chunk.Ground.Items
+            .OfType<DrawSprite>()
+            .Where(static sprite => sprite.Source is not null)
+            .Select(static sprite => (sprite.Destination, Source: sprite.Source!.Value))
+            .OrderBy(static pair => pair.Destination.Y)
+            .ThenBy(static pair => pair.Destination.X)
+            .ToArray();
+
+        var editorFrame = module.BuildFrame(640, 480);
+        Assert.NotNull(editorFrame);
+        var editorSprites = editorFrame!.DrawList.Items
+            .OfType<DrawSprite>()
+            .Where(static sprite => sprite.Source is not null)
+            .Select(static sprite => (sprite.Destination, Source: sprite.Source!.Value))
+            .OrderBy(static pair => pair.Destination.Y)
+            .ThenBy(static pair => pair.Destination.X)
+            .ToArray();
+
+        Assert.NotEmpty(gameSprites);
+        Assert.Equal(gameSprites, editorSprites);
+        Assert.Contains(
+            gameSprites,
+            pair => pair.Source == new RectF(64, 32, 32, 32));
+        Assert.Contains(
+            gameSprites,
+            pair => pair.Source == new RectF(0, 96, 32, 32));
+    }
+
+    private static void AssertTile(
+        EditorWorkspaceSession session,
+        int x,
+        int y,
+        int sourceX,
+        int sourceY)
+    {
+        MapTile tile = Ground(session, new TilePosition(x, y));
+        Assert.Equal(TileFlags.Autotile, tile.Flags);
+        Assert.Equal((sourceX, sourceY), (tile.SourceX, tile.SourceY));
+    }
+
+    private static MapTile Ground(EditorWorkspaceSession session, TilePosition position)
+    {
+        Assert.True(session.TryGetDraftSnapshot(out var snapshot));
+        MapContent map = snapshot.Maps.Get(EditorTestData.MapId);
+        if (!map.TryGetChunk(TileGeometry.ChunkOf(position), out MapChunk? chunk) || chunk.Ground.IsEmpty)
+        {
+            return default;
+        }
+
+        return chunk.Ground[TileGeometry.LocalIndex(position)];
+    }
+
+    private static MapEditorViewModel Module(EditorWorkspaceSession session)
+    {
+        var module = new MapEditorViewModel();
+        module.AttachSession(session);
+        var index = -1;
+        for (var i = 0; i < module.Palette.Count; i++)
+        {
+            if (module.Palette[i].Autotile is not null)
+            {
+                index = i;
+                break;
+            }
+        }
+
+        Assert.True(index >= 0);
+        module.SelectedPaletteIndex = index;
+        return module;
+    }
+
+    private static EditorWorkspaceSession Session(
+        out FakeContentStore gateway,
+        AutotileLayout layout,
+        int tileCount)
+    {
+        gateway = new FakeContentStore();
+        return new EditorWorkspaceSession(Base(layout, tileCount), gateway);
+    }
+
+    private static ContentSnapshot Base(AutotileLayout layout, int tileCount)
+    {
+        var tiles = ImmutableArray.CreateBuilder<TilesetTile>(tileCount);
+        for (var index = 0; index < tileCount; index++)
+        {
+            var columns = layout == AutotileLayout.Blob47 ? 8 : 4;
+            tiles.Add(new TilesetTile(
+                index,
+                index % columns * 32,
+                index / columns * 32,
+                32,
+                32,
+                false,
+                TileFlags.None));
+        }
+
+        var autotile = new AutotileDefinition
+        {
+            Name = "water",
+            Layout = layout,
+            Tiles = [.. Enumerable.Range(0, tileCount)],
+        };
+        var tileset = new TilesetDefinition
+        {
+            Id = WaterTilesetId,
+            Name = TilesetNameKey,
+            Texture = EditorTestData.TextureId,
+            TileWidth = 32,
+            TileHeight = 32,
+            Tiles = tiles.MoveToImmutable(),
+            Autotiles = [autotile],
+        };
+        var definition = new MapDefinition
+        {
+            Id = EditorTestData.MapId,
+            Zone = EditorTestData.ZoneId,
+            Name = EditorTestData.MapNameKey,
+            Bounds = new TileRect(0, 0, 16, 16),
+            Environment = MapEnvironment.Default,
+            AssetPalette = [EditorTestData.TextureId],
+            Revision = 1,
+        };
+        var definitions = new DefinitionSet(
+            DefinitionCatalog<ClassDefinition>.Empty,
+            DefinitionCatalog<ItemDefinition>.Empty,
+            DefinitionCatalog<NpcDefinition>.Empty,
+            DefinitionCatalog<ShopDefinition>.Empty,
+            new DefinitionCatalog<TilesetDefinition>([tileset]));
+        var localization = new LocalizationSet(
+            ImmutableDictionary<string, LocalizationCatalog>.Empty.Add(
+                "en",
+                new LocalizationCatalog(
+                    "en",
+                    ImmutableDictionary<LocalizationKey, string>.Empty
+                        .Add(EditorTestData.MapNameKey, "Test Map")
+                        .Add(TilesetNameKey, "Water"))),
+            "en");
+
+        return new ContentSnapshot(
+            EditorTestData.BaseRevision,
+            ContentSchemaVersion.Current,
+            definitions,
+            new MapCatalog([new MapContent(definition, ImmutableDictionary<ChunkCoord, MapChunk>.Empty)]),
+            Assets(),
+            GameRules.Default,
+            localization);
+    }
+
+    private static AssetCatalog Assets() =>
+        new(
+        [
+            new AssetDescriptor(
+                EditorTestData.TextureId,
+                AssetKind.Texture,
+                ContentHash.FromUtf8("water-tileset"),
+                256,
+                256,
+                0,
+                0,
+                0),
+        ]);
+}

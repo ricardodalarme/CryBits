@@ -490,6 +490,26 @@ internal static class DefinitionMapper
             }
         }
 
+        var autotiles = new List<AutotileDefinition>(dto.Autotiles?.Count ?? 0);
+        if (dto.Autotiles is { } autotileDtos)
+        {
+            for (var i = 0; i < autotileDtos.Count; i++)
+            {
+                var autotileSource = CompileSources.Entry(source, FormattableString.Invariant($"autotiles[{i}]"));
+                var autotile = autotileDtos[i];
+                autotiles.Add(new AutotileDefinition
+                {
+                    Name = AuthoringValues.Text(diagnostics, autotile?.Name, autotileSource, "name"),
+                    Layout = AuthoringValues.Enum<AutotileLayout>(
+                        diagnostics,
+                        autotile?.Layout,
+                        autotileSource,
+                        "layout"),
+                    Tiles = autotile?.Tiles is { } tileIndices ? [.. tileIndices] : [],
+                });
+            }
+        }
+
         return new TilesetDefinition
         {
             Id = new ContentId<TilesetDefinition>(id),
@@ -499,6 +519,7 @@ internal static class DefinitionMapper
             TileWidth = AuthoringValues.Int(diagnostics, dto.TileWidth, source, "tileWidth"),
             TileHeight = AuthoringValues.Int(diagnostics, dto.TileHeight, source, "tileHeight"),
             Tiles = [.. tiles],
+            Autotiles = [.. autotiles],
         };
     }
 

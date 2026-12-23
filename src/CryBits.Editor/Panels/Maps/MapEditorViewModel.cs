@@ -301,10 +301,21 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
     }
 
     /// <summary>The selected palette entry, or <see langword="null"/> when there is nothing to paint with.</summary>
-    public MapPaletteEntry? SelectedPaletteEntry =>
-        _selectedPaletteIndex >= 0 && _selectedPaletteIndex < _palette.Count
-            ? _palette[_selectedPaletteIndex].WithCell(PaintSourceX, PaintSourceY, PaintFlags)
-            : null;
+    public MapPaletteEntry? SelectedPaletteEntry
+    {
+        get
+        {
+            if (_selectedPaletteIndex < 0 || _selectedPaletteIndex >= _palette.Count)
+            {
+                return null;
+            }
+
+            MapPaletteEntry entry = _palette[_selectedPaletteIndex];
+            return entry.Autotile is not null
+                ? entry.WithCell(PaintSourceX, PaintSourceY, TileFlags.Autotile)
+                : entry.WithCell(PaintSourceX, PaintSourceY, PaintFlags);
+        }
+    }
 
     /// <summary>The selected NPC identity, or <see langword="null"/> when the draft has no NPCs.</summary>
     public ContentId<NpcDefinition>? SelectedNpc =>
@@ -634,8 +645,10 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
 
     /// <summary>A readable active palette summary.</summary>
     public string PaletteSummary => SelectedPaletteEntry is { } entry
-        ? FormattableString.Invariant(
-            $"{entry.DisplayText} · cell {PaintSourceX},{PaintSourceY} · {PaintFlags}")
+        ? entry.Autotile is { } autotile
+            ? FormattableString.Invariant($"{entry.DisplayText} · {autotile.Tiles.Length} tiles")
+            : FormattableString.Invariant(
+                $"{entry.DisplayText} · cell {PaintSourceX},{PaintSourceY} · {PaintFlags}")
         : "No palette entry";
 
     /// <inheritdoc />
@@ -999,6 +1012,11 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
             return false;
         }
 
+        if (ResolveAutotile(entry) is { } autotile)
+        {
+            return PaintAutotile(tile, entry, autotile);
+        }
+
         var definition = _map.Definition;
         var slot = entry.Index >= 0 ? entry.Index : definition.AssetPalette.Length;
         var paint = MapEditFactory.Paint(
@@ -1015,6 +1033,200 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
                 new SetMapEdit(definition.Id, definition with { AssetPalette = definition.AssetPalette.Add(entry.Asset) }),
                 paint,
             ]);
+    }
+
+    /// <summary>Resolves the autotile rule a palette entry paints, or <see langword="null"/> for a plain tile.</summary>
+    private (TilesetDefinition Tileset, AutotileDefinition Autotile)? ResolveAutotile(MapPaletteEntry entry)
+    {
+        if (entry.Autotile is { } explicitRule && entry.Tileset is { } explicitTileset)
+        {
+            return (explicitTileset, explicitRule);
+        }
+
+        if ((PaintFlags & TileFlags.Autotile) == 0)
+        {
+            return null;
+        }
+
+        foreach (TilesetDefinition tileset in _definitions.Tilesets.Items)
+        {
+            if (tileset.Texture != entry.Asset)
+            {
+                continue;
+            }
+
+            foreach (AutotileDefinition autotile in tileset.Autotiles)
+            {
+                if (ContainsSourceCell(tileset, autotile, PaintSourceX, PaintSourceY))
+                {
+                    return (tileset, autotile);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Paints an autotile cell and re-evaluates every adjacent cell of the same autotile so the new
+    /// edges and inner corners match the neighbours.
+    /// </summary>
+    private bool PaintAutotile(
+        TilePosition tile,
+        MapPaletteEntry entry,
+        (TilesetDefinition Tileset, AutotileDefinition Autotile) rule)
+    {
+        if (_map is null)
+        {
+            return false;
+        }
+
+        var definition = _map.Definition;
+        if (!definition.Contains(tile))
+        {
+            return false;
+        }
+
+        var (tileset, autotile) = rule;
+        var patternTiles = new Dictionary<int, TilesetTile>();
+        var patternCells = new HashSet<(int X, int Y)>();
+        foreach (TilesetTile pattern in tileset.Tiles)
+        {
+            patternTiles.TryAdd(pattern.Index, pattern);
+        }
+
+        foreach (var index in autotile.Tiles)
+        {
+            if (patternTiles.TryGetValue(index, out TilesetTile pattern))
+            {
+                patternCells.Add((pattern.SourceX, pattern.SourceY));
+            }
+        }
+
+        if (patternCells.Count == 0)
+        {
+            Status = "The autotile rule has no tiles.";
+            return false;
+        }
+
+        var slot = entry.Index >= 0 ? entry.Index : definition.AssetPalette.Length;
+        var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>();
+        if (entry.Index < 0)
+        {
+            edits.Add(new SetMapEdit(
+                definition.Id,
+                definition with { AssetPalette = definition.AssetPalette.Add(entry.Asset) }));
+        }
+
+        bool IsMember(TilePosition position)
+        {
+            if (position == tile)
+            {
+                return true;
+            }
+
+            if (!definition.Contains(position))
+            {
+                return false;
+            }
+
+            if (ReadTile(_map, position, _activeLayer) is not { } current)
+            {
+                return false;
+            }
+
+            return current.AssetIndex == slot
+                && (current.Flags & TileFlags.Autotile) != 0
+                && patternCells.Contains((current.SourceX, current.SourceY));
+        }
+
+        var affected = new List<TilePosition>(9) { tile };
+        foreach ((int dx, int dy) in NeighborOffsets)
+        {
+            var neighbour = new TilePosition(tile.X + dx, tile.Y + dy);
+            if (neighbour != tile && definition.Contains(neighbour) && IsMember(neighbour))
+            {
+                affected.Add(neighbour);
+            }
+        }
+
+        foreach (TilePosition position in affected)
+        {
+            var mask = AutotileRules.NeighborMask((dx, dy) =>
+            {
+                var neighbour = new TilePosition(position.X + dx, position.Y + dy);
+                return neighbour != position && IsMember(neighbour);
+            });
+            var tileIndex = autotile.ResolveTileIndex(mask);
+            if (!patternTiles.TryGetValue(tileIndex, out TilesetTile resolved))
+            {
+                continue;
+            }
+
+            var value = new MapTile(
+                checked((ushort)slot),
+                checked((ushort)resolved.SourceX),
+                checked((ushort)resolved.SourceY),
+                TileFlags.Autotile);
+            edits.Add(MapEditFactory.Paint(definition.Id, position, _activeLayer, value));
+        }
+
+        return ApplySequence(edits.ToImmutable());
+    }
+
+    /// <summary>The eight neighbour offsets in <see cref="AutotileNeighbors"/> order.</summary>
+    private static readonly (int X, int Y)[] NeighborOffsets =
+    [
+        (0, -1),
+        (1, -1),
+        (1, 0),
+        (1, 1),
+        (0, 1),
+        (-1, 1),
+        (-1, 0),
+        (-1, -1),
+    ];
+
+    private static bool ContainsSourceCell(
+        TilesetDefinition tileset,
+        AutotileDefinition autotile,
+        int sourceX,
+        int sourceY)
+    {
+        foreach (TilesetTile tile in tileset.Tiles)
+        {
+            if (tile.SourceX != sourceX || tile.SourceY != sourceY)
+            {
+                continue;
+            }
+
+            foreach (var index in autotile.Tiles)
+            {
+                if (index == tile.Index)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static MapTile? ReadTile(MapContent map, TilePosition position, MapTileLayer layer)
+    {
+        ChunkCoord coord = TileGeometry.ChunkOf(position);
+        if (!map.TryGetChunk(coord, out MapChunk? chunk))
+        {
+            return null;
+        }
+
+        TileLayer tiles = layer == MapTileLayer.Ground ? chunk.Ground : chunk.Fringe;
+        if (tiles.IsEmpty)
+        {
+            return null;
+        }
+
+        return tiles[TileGeometry.LocalIndex(position)];
     }
 
     private bool EraseInternal(TilePosition tile, bool continueStroke)
@@ -1405,7 +1617,10 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
     /// </summary>
     private void RebuildPalette()
     {
-        var selected = SelectedPaletteEntry?.Asset;
+        MapPaletteEntry? selectedEntry = SelectedPaletteEntry;
+        var selected = selectedEntry?.Asset;
+        var selectedAutotile = selectedEntry?.Autotile;
+        var selectedTileset = selectedEntry?.Tileset;
         _palette.Clear();
         if (_map is { } map)
         {
@@ -1424,10 +1639,57 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
                 {
                     AddEntry(-1, tileset.Texture);
                 }
+
+                foreach (var autotile in tileset.Autotiles)
+                {
+                    var index = -1;
+                    for (var i = 0; i < palette.Length; i++)
+                    {
+                        if (palette[i] == tileset.Texture)
+                        {
+                            index = i;
+                            break;
+                        }
+                    }
+
+                    _assets.TryGet(tileset.Texture, out var descriptor);
+                    _palette.Add(new MapPaletteEntry(index, tileset.Texture, descriptor)
+                    {
+                        Name = GameText.Read(_localization, tileset.Name),
+                        Tileset = tileset,
+                        Autotile = autotile,
+                    });
+                }
             }
         }
 
-        var kept = _palette.FirstOrDefault(entry => entry.Asset == selected) is { } same ? _palette.IndexOf(same) : -1;
+        var kept = -1;
+        if (selectedAutotile is not null)
+        {
+            for (var i = 0; i < _palette.Count; i++)
+            {
+                if (_palette[i].Asset == selected &&
+                    _palette[i].Autotile is { } candidate &&
+                    candidate.Name == selectedAutotile.Name &&
+                    _palette[i].Tileset?.Id == selectedTileset?.Id)
+                {
+                    kept = i;
+                    break;
+                }
+            }
+        }
+        else if (selected is { } asset)
+        {
+            for (var i = 0; i < _palette.Count; i++)
+            {
+                if (_palette[i].Asset == asset && _palette[i].Autotile is null)
+                {
+                    kept = i;
+                    break;
+                }
+            }
+        }
+
         _selectedPaletteIndex = kept >= 0 ? kept : Math.Clamp(_selectedPaletteIndex, 0, Math.Max(0, _palette.Count - 1));
         OnPropertyChanged(nameof(SelectedPaletteIndex));
         OnPropertyChanged(nameof(SelectedPaletteImage));

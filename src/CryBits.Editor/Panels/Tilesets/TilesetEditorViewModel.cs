@@ -59,6 +59,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     private readonly EditorAssetImageSource _images;
     private readonly ObservableCollection<TilesetListEntry> _tilesets = [];
     private readonly ObservableCollection<AtlasTileRow> _atlasTiles = [];
+    private readonly ObservableCollection<string> _autotiles = [];
     private readonly ObservableCollection<AssetUsage> _usages = [];
     private readonly ObservableCollection<AssetUsageKind> _usageKinds = [];
     private readonly ObservableCollection<AssetChoice> _assets = [];
@@ -109,6 +110,9 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
 
     /// <summary>The atlas tile rows of the selected tileset or pending grid.</summary>
     public IReadOnlyList<AtlasTileRow> AtlasTiles => _atlasTiles;
+
+    /// <summary>The autotile rules of the selected tileset, as readable rows.</summary>
+    public IReadOnlyList<string> Autotiles => _autotiles;
 
     /// <summary>The references to the selected asset.</summary>
     public IReadOnlyList<AssetUsage> Usages => _usages;
@@ -302,6 +306,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         _assets.Clear();
         _usages.Clear();
         _atlasTiles.Clear();
+        _autotiles.Clear();
         _pendingTiles = [];
         _selectedTileset = null;
         _selectedAsset = null;
@@ -480,9 +485,11 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     private void ReloadAtlas()
     {
         _pendingTiles = [];
+        _autotiles.Clear();
         if (!TryGetSelectedTileset(out var tileset))
         {
             _atlasTiles.Clear();
+            OnPropertyChanged(nameof(Autotiles));
             RefreshPage();
             RefreshDiagnostics();
             return;
@@ -491,6 +498,13 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
         TileWidth = tileset.TileWidth > 0 ? tileset.TileWidth : TileWidth;
         TileHeight = tileset.TileHeight > 0 ? tileset.TileHeight : TileHeight;
         _pendingTiles = tileset.Tiles;
+        foreach (var autotile in tileset.Autotiles)
+        {
+            _autotiles.Add(FormattableString.Invariant(
+                $"{autotile.Name} · {autotile.Layout} · {autotile.Tiles.Length} tiles"));
+        }
+
+        OnPropertyChanged(nameof(Autotiles));
         ReloadAtlasRows();
         RefreshPage();
         RefreshDiagnostics();

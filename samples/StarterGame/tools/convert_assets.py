@@ -266,6 +266,41 @@ def build_tilesets(pack):
     return layout
 
 
+def build_water_tileset():
+    """Builds the demo's own 4x4 water autotile sheet and its tileset definition.
+
+    The sixteen tiles follow the 16-layout mask order: north 1, east 2, south 4, west 8. Open sides
+    carry a foam edge, so painting water produces the right shore whichever neighbours are water.
+    """
+    path = "textures/tiles-water.png"
+    image = Image(4 * TILE, 4 * TILE)
+    water, wave, foam = (38, 104, 170, 255), (62, 134, 199, 255), (174, 228, 247, 255)
+    for mask in range(16):
+        ox, oy = (mask % 4) * TILE, (mask // 4) * TILE
+        for y in range(TILE):
+            for x in range(TILE):
+                colour = wave if (y in (4, 10) and (x + y) % 6 < 3) else water
+                if (not (mask & 1) and y < 2) or (not (mask & 4) and y >= TILE - 2) or \
+                        (not (mask & 2) and x >= TILE - 2) or (not (mask & 8) and x < 2):
+                    colour = foam
+                o = ((oy + y) * image.width + (ox + x)) * 4
+                image.pixels[o:o + 4] = bytes(colour)
+    image.save(GAME / "assets" / path)
+
+    tiles = [{"index": mask, "sourceX": (mask % 4) * TILE, "sourceY": (mask // 4) * TILE,
+              "width": TILE, "height": TILE, "blocked": False, "flags": []} for mask in range(16)]
+    write_json(GAME / "definitions" / "tilesets-water.json", {"tilesets": [{
+        "id": str(uuid.uuid5(uuid.NAMESPACE_URL, "crybits/starter-game/tilesets/water")),
+        "name": "tileset.water.name",
+        "texture": asset_id(path),
+        "tileWidth": TILE,
+        "tileHeight": TILE,
+        "tiles": tiles,
+        "autotiles": [{"name": "water", "layout": "sixteen", "tiles": list(range(16))}],
+    }]})
+    return {"id": asset_id(path), "kind": "texture", "path": path}
+
+
 # ---- Characters, monsters and icons -----------------------------------------------------------
 
 # Our name: the pack's 4x4 (or 4x7) sheet. Its columns face down, up, left and right.
@@ -406,6 +441,7 @@ def main():
     build_tilesets(pack)
     assets = [{"id": asset_id(f"textures/tiles-{key}.png"), "kind": "texture", "path": f"textures/tiles-{key}.png"}
               for key in TILESETS]
+    assets.append(build_water_tileset())
 
     for name, relative in ICONS.items():
         icon(pack / relative).save(GAME / "assets" / "icons" / f"{name}.png")

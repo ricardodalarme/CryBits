@@ -78,6 +78,7 @@
     "tileset.nature.name": "Nature",
     "tileset.buildings.name": "Buildings",
     "tileset.cave.name": "Cave",
+    "tileset.water.name": "Water",
     "quest.spiders.name": "Spider patrol",
     "quest.spiders.description": "Thin the forest spiders east of the village.",
     "dialogue.shopkeeper.start": "Careful out east. The spiders are hungry.",

@@ -16,6 +16,11 @@
       "path": "textures/tiles-cave.png"
     },
     {
+      "id": "9dcff04b-1409-5a24-8237-c09f378a477e",
+      "kind": "texture",
+      "path": "textures/tiles-water.png"
+    },
+    {
       "id": "5ca70882-9e71-507f-ad0e-798db7a39f7d",
       "kind": "texture",
       "path": "icons/gold.png"
