@@ -243,4 +243,28 @@ public sealed class FightRulesTests
         var refused = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
         Assert.Equal(CommandRejectionReason.InCombat, refused.Reason);
     }
+
+    [Fact]
+    public void Trade_confirm_is_refused_while_the_other_side_is_fighting()
+    {
+        var zone = new DomainZone(InventoryTestKit.NewContent());
+        var alice = zone.AddPlayer(1);
+        var bruna = zone.AddPlayer(2);
+        zone.AddCommand(new TradeInviteCommand(alice, 1, bruna));
+        zone.AddCommand(new TradeConfirmCommand(bruna, 2, alice));
+        zone.RunPhase(SystemPhase.GlobalDomain, 100);
+        Assert.Empty(zone.Events<CommandRejectedEvent>().ToArray());
+
+        using (var write = zone.World.Write<CombatComponent>(bruna))
+        {
+            write.Value = write.Value with { FightUntilTick = 350 };
+        }
+
+        zone.AddCommand(new TradeConfirmCommand(alice, 3, bruna));
+        zone.RunPhase(SystemPhase.GlobalDomain, 101);
+
+        var refused = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
+        Assert.Equal(CommandRejectionReason.InCombat, refused.Reason);
+        Assert.Empty(zone.Events<TradeCommittedEvent>().ToArray());
+    }
 }

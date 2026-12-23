@@ -232,7 +232,8 @@ public sealed class TradeSystem : ISystem
         }
 
         if (!context.Content.Rules.FairPlay.TradeInCombat
-            && FightRules.InCombat(context.World, context.Tick, command.Actor))
+            && (FightRules.InCombat(context.World, context.Tick, command.Actor)
+                || FightRules.InCombat(context.World, context.Tick, command.Target)))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InCombat, tick);
             return;
