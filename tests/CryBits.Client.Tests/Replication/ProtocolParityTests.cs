@@ -11,6 +11,7 @@ using ProtocolKind = CryBits.Contracts.Events.EntityKind;
 using SimChatChannel = CryBits.Contracts.Commands.ChatChannel;
 using SimPartyChange = CryBits.Contracts.Events.PartyChangeKind;
 using SimRejectionReason = CryBits.Contracts.Commands.CommandRejectionReason;
+using SimTradeChange = CryBits.Contracts.Events.TradeChangeKind;
 using SimulationMode = CryBits.Contracts.Components.MovementMode;
 
 namespace CryBits.Client.Tests.Replication;
@@ -82,6 +83,12 @@ public sealed class ProtocolParityTests
     public void EventCommandRejectionReason_MirrorsTheContractEnum()
     {
         AssertNumericParity<SimRejectionReason, ClientRejectionReason>();
+    }
+
+    [Fact]
+    public void EventTradeChangeKind_MirrorsTheContractEnum()
+    {
+        AssertNumericParity<SimTradeChange, CryBits.Client.Events.TradeChangeKind>();
     }
 
     [Fact]

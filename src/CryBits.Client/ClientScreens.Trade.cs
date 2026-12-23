@@ -39,6 +39,7 @@ public sealed partial class ClientScreens
     }
 
     private readonly List<TradeOfferLine> _tradeOffers = [];
+    private readonly List<TradeOfferLine> _tradePartnerOffers = [];
     private EntityKey _tradePartner;
     private EntityKey _tradeSelected;
     private (int Slot, ContentId<ItemDefinition> Item, int Amount)? _tradePendingOffer;
@@ -46,6 +47,8 @@ public sealed partial class ClientScreens
     private bool _tradeWaiting;
     private bool _tradeInviteUnconfirmed;
     private bool _tradeConfirmed;
+    private bool _tradePartnerConfirmed;
+    private int _tradeVersion;
     private long _tradeSince;
     private string _tradeMessage = string.Empty;
 
@@ -63,6 +66,15 @@ public sealed partial class ClientScreens
 
     /// <summary>The local player's offered stacks in offer order.</summary>
     public IReadOnlyList<TradeOfferLine> TradeOffers => [.. _tradeOffers];
+
+    /// <summary>The other participant's offered stacks in offer order.</summary>
+    public IReadOnlyList<TradeOfferLine> TradePartnerOffers => [.. _tradePartnerOffers];
+
+    /// <summary>The offer version the last visible trade update named.</summary>
+    public int TradeVersion => _tradeVersion;
+
+    /// <summary>Whether the other participant confirmed the current offer version.</summary>
+    public bool TradePartnerConfirmed => _tradePartnerConfirmed;
 
     /// <summary>Selects one nearby player as the trade invite target.</summary>
     /// <param name="player">The nearby player's durable identity.</param>
@@ -308,6 +320,92 @@ public sealed partial class ClientScreens
         }
     }
 
+    private void RecordTradeUpdate(in ClientEvent raised)
+    {
+        if (raised.Kind != ClientEventKind.TradeUpdated)
+        {
+            return;
+        }
+
+        var change = (TradeChangeKind)raised.Detail;
+        EntityKey self = _player.Key;
+        if (self.IsEmpty)
+        {
+            return;
+        }
+
+        // An offer or confirmation for a trade the window already closed (for example a late update
+        // racing a commit) must not reopen it, restore stale offers, or leave the waiting flag stuck.
+        if (change is TradeChangeKind.OfferChanged or TradeChangeKind.Confirmed && _tradePartner.IsEmpty)
+        {
+            return;
+        }
+
+        EntityKey partner = raised.Target;
+        if (!partner.IsEmpty)
+        {
+            _tradePartner = partner;
+            RememberName(partner);
+        }
+
+        _tradeVersion = raised.Amount;
+        _tradeConfirmed = raised.OwnConfirmed;
+        _tradePartnerConfirmed = raised.PartnerConfirmed;
+        _tradeOffers.Clear();
+        foreach (ClientTradeOffer offer in raised.OwnOffers)
+        {
+            _tradeOffers.Add(new TradeOfferLine(offer.InventorySlot, offer.Item, offer.Amount));
+        }
+
+        _tradePartnerOffers.Clear();
+        foreach (ClientTradeOffer offer in raised.PartnerOffers)
+        {
+            _tradePartnerOffers.Add(new TradeOfferLine(offer.InventorySlot, offer.Item, offer.Amount));
+        }
+
+        _tradeWaiting = false;
+        _tradeInviteUnconfirmed = false;
+        _tradePendingOffer = null;
+        _tradeUnconfirmedOfferIndex = -1;
+
+        switch (change)
+        {
+            case TradeChangeKind.Invited:
+                TradeOpen = true;
+                _tradeMessage = _tradePartner.IsEmpty
+                    ? Local("ui.trade.invited", "A trade invitation arrived.")
+                    : Format("ui.trade.invited", "{0} wants to trade. Offer items or confirm.", NameOfKey(_tradePartner));
+                break;
+
+            case TradeChangeKind.OfferChanged:
+                _tradeMessage = Local("ui.trade.offer_updated", "Trade offers changed.");
+                break;
+
+            case TradeChangeKind.Confirmed:
+                _tradeMessage = raised.OwnConfirmed
+                    ? (raised.PartnerConfirmed
+                        ? Local("ui.trade.both_confirmed", "Both confirmed. Committing...")
+                        : Local("ui.trade.confirmed_waiting", "Confirmed. Waiting for the other player."))
+                    : Format("ui.trade.partner_confirmed", "{0} confirmed. Confirm to trade.", NameOfKey(_tradePartner));
+                break;
+
+            case TradeChangeKind.Cancelled:
+                ClearTradeState(Local("ui.trade.cancelled", "Trade cancelled."));
+                TradeOpen = false;
+                break;
+
+            case TradeChangeKind.Expired:
+                ClearTradeState(Local("ui.trade.expired", "The trade expired."));
+                TradeOpen = false;
+                break;
+
+            default:
+                ClearTradeState(Local("ui.trade.closed", "The trade closed."));
+                TradeOpen = false;
+                break;
+        }
+    }
+
     private void RecordTrade(in ClientEvent raised)
     {
         if (raised.Kind != ClientEventKind.Trade)
@@ -389,12 +487,15 @@ public sealed partial class ClientScreens
     private void ClearTradeState(string message)
     {
         _tradeOffers.Clear();
+        _tradePartnerOffers.Clear();
         _tradePartner = EntityKey.Empty;
         _tradePendingOffer = null;
         _tradeUnconfirmedOfferIndex = -1;
         _tradeInviteUnconfirmed = false;
         _tradeWaiting = false;
         _tradeConfirmed = false;
+        _tradePartnerConfirmed = false;
+        _tradeVersion = 0;
         _tradeMessage = message;
     }
 
@@ -420,7 +521,14 @@ public sealed partial class ClientScreens
 
         if (_tradeConfirmed)
         {
-            return Local("ui.trade.confirmed_waiting", "Confirmed. Waiting for the other player.");
+            return _tradePartnerConfirmed
+                ? Local("ui.trade.both_confirmed", "Both confirmed. Committing...")
+                : Local("ui.trade.confirmed_waiting", "Confirmed. Waiting for the other player.");
+        }
+
+        if (_tradePartnerConfirmed)
+        {
+            return Format("ui.trade.partner_confirmed", "{0} confirmed. Confirm to trade.", NameOfKey(_tradePartner));
         }
 
         if (_tradePartner.IsEmpty)
@@ -523,12 +631,27 @@ public sealed partial class ClientScreens
         return rows;
     }
 
-    private IReadOnlyList<ListEntry> TradeTheirOfferRows() =>
-    [
-        new ListEntry(
-            Local("ui.trade.waiting_other_offer", "Waiting for the other player's offers..."),
-            () => { }),
-    ];
+    private IReadOnlyList<ListEntry> TradeTheirOfferRows()
+    {
+        var rows = new List<ListEntry>(_tradePartnerOffers.Count);
+        foreach (TradeOfferLine offer in _tradePartnerOffers)
+        {
+            rows.Add(new ListEntry(
+                string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"Slot {offer.InventorySlot + 1}: {ItemName(offer.Item)} x{offer.Amount}"),
+                () => { }));
+        }
+
+        if (rows.Count == 0)
+        {
+            rows.Add(new ListEntry(
+                Local("ui.trade.waiting_other_offer", "Waiting for the other player's offers..."),
+                () => { }));
+        }
+
+        return rows;
+    }
 
     private void BindTrade(InterfaceBindings b)
     {

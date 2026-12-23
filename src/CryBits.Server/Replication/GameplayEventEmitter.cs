@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using CryBits.Contracts;
 using CryBits.Contracts.Commands;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -493,17 +495,123 @@ public sealed class GameplayEventEmitter
     /// <returns><see langword="true"/> when the event was framed.</returns>
     public ValueTask<bool> EmitAsync(in PartyChangedEvent fact, CancellationToken cancellationToken = default)
     {
-        if (!TryResolve(fact.Entity, out WireEntityId entity))
+        // Party membership is world-scoped and keyed by the durable identity, so the fact needs no alias
+        // to resolve and can reach a member outside this observer's area of interest.
+        var payload = new PartyChanged(
+            fact.Entity.Value,
+            (PartyChangeKind)(int)fact.Kind,
+            fact.Leader.Value,
+            (ulong)fact.Tick.Value);
+
+        return EmitAsync(GameplayEventKind.PartyChanged, payload, cancellationToken);
+    }
+
+    /// <summary>Emits one party roster with member names and vitals.</summary>
+    /// <param name="fact">The roster fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in PartyRosterEvent fact, CancellationToken cancellationToken = default)
+    {
+        var count = Math.Clamp(fact.MemberCount, 0, PartyRosterEvent.MaxMembers);
+        var members = fact.Members;
+
+        // A roster is addressed to the players on it. An emitter whose character is not a member must not
+        // encode the roster into another player's stream, even when the fact reaches it by mistake.
+        if (_characterKey.IsEmpty || !RosterContains(members, count, _characterKey))
         {
             return Skipped();
         }
 
-        var payload = new PartyChanged(
-            entity.Value,
-            (PartyChangeKind)(int)fact.Kind,
+        var builder = ImmutableArray.CreateBuilder<PartyMember>(count);
+
+        for (var index = 0; index < count; index++)
+        {
+            var member = members[index];
+            builder.Add(new PartyMember(
+                member.Member.Value,
+                member.Name.ToString(),
+                member.Hp,
+                member.MaxHp));
+        }
+
+        var payload = new PartyRoster(
+            fact.Party,
+            fact.Leader.Value,
+            count == 0 ? [] : builder.MoveToImmutable(),
             (ulong)fact.Tick.Value);
 
-        return EmitAsync(GameplayEventKind.PartyChanged, payload, cancellationToken);
+        return EmitAsync(GameplayEventKind.PartyRoster, payload, cancellationToken);
+    }
+
+    /// <summary>Emits one visible trade state transition for this observer's perspective.</summary>
+    /// <param name="fact">The trade state fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the event was framed.</returns>
+    public ValueTask<bool> EmitAsync(in TradeUpdatedEvent fact, CancellationToken cancellationToken = default)
+    {
+        bool localIsA = !_characterKey.IsEmpty && fact.ParticipantA.Equals(_characterKey);
+
+        if (!localIsA && (_characterKey.IsEmpty || !fact.ParticipantB.Equals(_characterKey)))
+        {
+            // The fact is addressed to the two participants; an observer that is neither must never see it.
+            return Skipped();
+        }
+
+        EntityKey partner = localIsA ? fact.ParticipantB : fact.ParticipantA;
+        var offersA = ToOffers(fact.OffersA, fact.OfferCountA);
+        var offersB = ToOffers(fact.OffersB, fact.OfferCountB);
+        var payload = new TradeUpdated(
+            fact.Trade,
+            partner.Value,
+            fact.Change,
+            fact.Version,
+            localIsA ? fact.ConfirmedA : fact.ConfirmedB,
+            localIsA ? fact.ConfirmedB : fact.ConfirmedA,
+            localIsA ? offersA : offersB,
+            localIsA ? offersB : offersA,
+            (ulong)fact.Tick.Value);
+
+        return EmitAsync(GameplayEventKind.TradeUpdated, payload, cancellationToken);
+    }
+
+    /// <summary>Determines whether one durable identity appears in an inline roster prefix.</summary>
+    /// <param name="members">The inline roster storage.</param>
+    /// <param name="count">The number of valid entries.</param>
+    /// <param name="key">The durable identity to find.</param>
+    /// <returns><see langword="true"/> when the identity is on the roster.</returns>
+    private static bool RosterContains(PartyMemberList members, int count, EntityKey key)
+    {
+        for (var index = 0; index < count; index++)
+        {
+            if (members[index].Member.Equals(key))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Copies one inline offer list into a wire payload list.</summary>
+    /// <param name="offers">The inline offers.</param>
+    /// <param name="count">The number of valid offers.</param>
+    /// <returns>The wire-ready offers.</returns>
+    private static ImmutableArray<CryBits.Contracts.TradeOfferSnapshot> ToOffers(TradeOfferList offers, int count)
+    {
+        var length = Math.Clamp(count, 0, TradeUpdatedEvent.MaxOffersPerSide);
+
+        if (length == 0)
+        {
+            return [];
+        }
+
+        var builder = ImmutableArray.CreateBuilder<CryBits.Contracts.TradeOfferSnapshot>(length);
+        for (var index = 0; index < length; index++)
+        {
+            builder.Add(offers[index]);
+        }
+
+        return builder.MoveToImmutable();
     }
 
     /// <summary>Emits one trade commitment.</summary>

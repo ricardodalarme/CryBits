@@ -22,10 +22,13 @@ public sealed partial class ClientScreens
         Invite,
         Accept,
         Leave,
+        Decline,
     }
 
     private readonly List<EntityKey> _partyMembers = [];
     private readonly Dictionary<EntityKey, string> _knownNames = [];
+    private readonly Dictionary<EntityKey, ClientPartyMember> _partyRoster = [];
+    private EntityKey _partyInviteLeader;
     private EntityKey _partyLeader;
     private EntityKey _partyTarget;
     private EntityKey _partyPendingTarget;
@@ -131,8 +134,8 @@ public sealed partial class ClientScreens
         return true;
     }
 
-    /// <summary>Leaves the local player's party.</summary>
-    /// <returns><see langword="true"/> when the leave request was started.</returns>
+    /// <summary>Leaves the local player's party, or declines an outstanding invitation.</summary>
+    /// <returns><see langword="true"/> when the leave or decline request was started.</returns>
     public bool LeaveParty()
     {
         if (_partyWaiting)
@@ -142,6 +145,11 @@ public sealed partial class ClientScreens
 
         if (!InParty)
         {
+            if (_partyInvited && !_partyInviteLeader.IsEmpty)
+            {
+                return DeclinePartyInvite(_partyInviteLeader);
+            }
+
             SetPartyMessage(Local("ui.party.not_in_party", "You are not in a party."));
             return false;
         }
@@ -152,6 +160,29 @@ public sealed partial class ClientScreens
         _ = CompletePartyCommandAsync(
             PartyPending.Leave,
             EntityKey.Empty,
+            () => _session.PartyLeaveAsync());
+        return true;
+    }
+
+    /// <summary>Declines an invitation from a leader.</summary>
+    /// <param name="leader">The player that invited the local player.</param>
+    /// <returns><see langword="true"/> when the decline request was started.</returns>
+    public bool DeclinePartyInvite(EntityKey leader)
+    {
+        if (_partyWaiting || _partyInviteLeader.IsEmpty || leader.IsEmpty || leader != _partyInviteLeader)
+        {
+            return false;
+        }
+
+        _partyPendingTarget = leader;
+        _partyTarget = leader;
+        RememberName(leader);
+        _partyWaiting = true;
+        _partySince = Environment.TickCount64;
+        _partyMessage = Format("ui.party.declining", "Declining {0}'s invitation...", NameOfKey(leader));
+        _ = CompletePartyCommandAsync(
+            PartyPending.Decline,
+            leader,
             () => _session.PartyLeaveAsync());
         return true;
     }
@@ -206,7 +237,44 @@ public sealed partial class ClientScreens
                 ClearPartyRoster();
                 _partyMessage = Local("ui.party.left", "You left the party.");
                 break;
+
+            case PartyPending.Decline:
+                _partyInvited = false;
+                _partyInviteLeader = EntityKey.Empty;
+                _partyPendingTarget = EntityKey.Empty;
+                _partyMessage = Local("ui.party.declined", "Invitation declined.");
+                break;
         }
+    }
+
+    private void RecordPartyRoster(in ClientEvent raised)
+    {
+        _partyMembers.Clear();
+        _partyRoster.Clear();
+        _partyLeader = raised.Subject;
+
+        foreach (ClientPartyMember member in raised.PartyMembers)
+        {
+            if (member.Key.IsEmpty)
+            {
+                continue;
+            }
+
+            AddPartyMember(member.Key);
+            _partyRoster[member.Key] = member;
+            if (!string.IsNullOrEmpty(member.Name))
+            {
+                _knownNames[member.Key] = member.Name;
+            }
+        }
+
+        _partyOptimisticAccept = false;
+        _partyBeforeOptimistic = null;
+        _partyPendingTarget = EntityKey.Empty;
+        _partyPendingInvite = EntityKey.Empty;
+        _partyInvited = false;
+        _partyInviteLeader = EntityKey.Empty;
+        _partyWaiting = false;
     }
 
     private void RecordParty(in ClientEvent raised)
@@ -230,9 +298,21 @@ public sealed partial class ClientScreens
             case PartyChangeKind.Invited when self:
                 _partyInvited = true;
                 _partyWaiting = false;
-                SetPartyMessage(Local(
-                    "ui.party.invited",
-                    "A party invite arrived. Choose the leader in Nearby and press Accept."));
+                _partyInviteLeader = raised.Target;
+                if (!_partyInviteLeader.IsEmpty)
+                {
+                    _partyTarget = _partyInviteLeader;
+                    RememberName(_partyInviteLeader);
+                }
+
+                SetPartyMessage(_partyInviteLeader.IsEmpty
+                    ? Local(
+                        "ui.party.invited",
+                        "A party invite arrived. Choose the leader in Nearby and press Accept.")
+                    : Format(
+                        "ui.party.invited_by",
+                        "{0} invited you to a party. Press Accept or Leave to decline.",
+                        NameOfKey(_partyInviteLeader)));
                 break;
 
             case PartyChangeKind.Joined when self:
@@ -241,13 +321,23 @@ public sealed partial class ClientScreens
                 _partyInvited = false;
                 bool outgoingInvite = !_partyPendingInvite.IsEmpty;
                 EntityKey partner = _partyPendingTarget;
+                EntityKey leader = !raised.Target.IsEmpty ? raised.Target : _partyInviteLeader;
+                _partyInviteLeader = EntityKey.Empty;
                 AddPartyMember(_player.Key);
-                if (!partner.IsEmpty && partner != _player.Key)
+                if (!leader.IsEmpty && leader != _player.Key)
+                {
+                    AddPartyMember(leader);
+                }
+                else if (!partner.IsEmpty && partner != _player.Key)
                 {
                     AddPartyMember(partner);
                 }
 
-                if (_partyLeader.IsEmpty)
+                if (!leader.IsEmpty)
+                {
+                    _partyLeader = leader;
+                }
+                else if (_partyLeader.IsEmpty)
                 {
                     _partyLeader = outgoingInvite || partner.IsEmpty ? _player.Key : partner;
                 }
@@ -262,6 +352,12 @@ public sealed partial class ClientScreens
                 if (InParty || changed == _partyPendingInvite)
                 {
                     AddPartyMember(changed);
+                    if (!raised.Target.IsEmpty)
+                    {
+                        _partyLeader = raised.Target;
+                        AddPartyMember(raised.Target);
+                    }
+
                     if (_partyLeader.IsEmpty)
                     {
                         _partyLeader = changed;
@@ -295,10 +391,10 @@ public sealed partial class ClientScreens
             case PartyChangeKind.LeaderChanged:
                 if (self || _partyMembers.Contains(changed))
                 {
-                    _partyLeader = changed;
+                    _partyLeader = !raised.Target.IsEmpty ? raised.Target : changed;
                     _partyMessage = self
                         ? Local("ui.party.you_lead", "You are now the party leader.")
-                        : Format("ui.party.leader_changed", "{0} is now the party leader.", NameOfKey(changed));
+                        : Format("ui.party.leader_changed", "{0} is now the party leader.", NameOfKey(_partyLeader));
                 }
 
                 break;
@@ -306,6 +402,20 @@ public sealed partial class ClientScreens
             case PartyChangeKind.Disbanded:
                 ClearPartyRoster();
                 _partyMessage = Local("ui.party.disbanded", "The party disbanded.");
+                break;
+
+            case PartyChangeKind.Declined when self:
+                _partyInvited = false;
+                _partyInviteLeader = EntityKey.Empty;
+                _partyWaiting = false;
+                _partyMessage = Local("ui.party.declined", "Invitation declined.");
+                break;
+
+            case PartyChangeKind.Declined:
+                _partyMessage = Format(
+                    "ui.party.invite_declined_by",
+                    "{0} declined your party invitation.",
+                    NameOfKey(changed));
                 break;
         }
     }
@@ -368,6 +478,12 @@ public sealed partial class ClientScreens
             return _player.Name;
         }
 
+        if (_partyRoster.TryGetValue(key, out ClientPartyMember rosterMember)
+            && !string.IsNullOrEmpty(rosterMember.Name))
+        {
+            return rosterMember.Name;
+        }
+
         if (_knownNames.TryGetValue(key, out string? known))
         {
             return known;
@@ -408,8 +524,11 @@ public sealed partial class ClientScreens
     private void ClearPartyRoster()
     {
         _partyMembers.Clear();
+        _partyRoster.Clear();
         _partyLeader = EntityKey.Empty;
         _partyPendingInvite = EntityKey.Empty;
+        _partyInviteLeader = EntityKey.Empty;
+        _partyInvited = false;
         _partyOptimisticAccept = false;
         _partyBeforeOptimistic = null;
     }
@@ -458,7 +577,14 @@ public sealed partial class ClientScreens
                 ? Local("ui.party.you", " (you)")
                 : string.Empty;
             string health;
-            if (_world.TryGet(member, out ReplicaEntity? entity))
+            if (_partyRoster.TryGetValue(member, out ClientPartyMember rosterMember)
+                && (rosterMember.MaxHp > 0 || rosterMember.Hp > 0))
+            {
+                health = string.Create(
+                    CultureInfo.InvariantCulture,
+                    $"HP {rosterMember.Hp}/{rosterMember.MaxHp}");
+            }
+            else if (_world.TryGet(member, out ReplicaEntity? entity))
             {
                 RememberName(member);
                 health = string.Create(
@@ -566,6 +692,13 @@ public sealed partial class ClientScreens
         b.Actions["rpg.party_leave"] = () =>
         {
             _ = LeaveParty();
+        };
+        b.Actions["rpg.party_decline"] = () =>
+        {
+            if (!_partyInviteLeader.IsEmpty)
+            {
+                _ = DeclinePartyInvite(_partyInviteLeader);
+            }
         };
     }
 }

@@ -1,5 +1,7 @@
 using CryBits.Contracts.Components;
+using CryBits.Contracts;
 using CryBits.Contracts.Commands;
+using CryBits.Contracts.Events;
 using System.Buffers;
 using CryBits.Networking.Commands;
 using CryBits.Networking.Messages;
@@ -41,6 +43,58 @@ public sealed class GeneratedGameplayMessageTests
             Assert.Equal(message.GetType(), decoded.GetType());
             GameplayTestData.AssertPayloadEqual(message, decoded);
         }
+    }
+
+    [Fact]
+    public void Social_events_round_trip_their_payloads_and_reject_over_capacity_lists()
+    {
+        var roster = new PartyRoster(
+            7,
+            Guid.Parse("22222222-2222-4222-8222-222222222222"),
+            [
+                new PartyMember(Guid.Parse("22222222-2222-4222-8222-222222222222"), "Alice", 90, 100),
+                new PartyMember(Guid.Parse("33333333-3333-4333-8333-333333333333"), "Bob", 40, 100),
+            ],
+            123);
+        byte[] rosterBytes = GameplayTestData.Encode(MessageIds.PartyRoster, roster);
+        Assert.True(MessageRegistry.TryRead(MessageIds.PartyRoster, rosterBytes, out object? decodedRoster, out _));
+        var readRoster = Assert.IsType<PartyRoster>(decodedRoster);
+        Assert.Equal(7ul, readRoster.Party);
+        Assert.Equal(2, readRoster.Members.Length);
+        Assert.Equal("Bob", readRoster.Members[1].Name);
+        Assert.Equal(40, readRoster.Members[1].Hp);
+
+        var update = new TradeUpdated(
+            9,
+            Guid.Parse("22222222-2222-4222-8222-222222222222"),
+            TradeChangeKind.OfferChanged,
+            3,
+            true,
+            false,
+            [new TradeOfferSnapshot(0, Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"), 2)],
+            [new TradeOfferSnapshot(4, Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"), 5)],
+            456);
+        byte[] updateBytes = GameplayTestData.Encode(MessageIds.TradeUpdated, update);
+        Assert.True(MessageRegistry.TryRead(MessageIds.TradeUpdated, updateBytes, out object? decodedUpdate, out _));
+        var readUpdate = Assert.IsType<TradeUpdated>(decodedUpdate);
+        Assert.Equal(TradeChangeKind.OfferChanged, readUpdate.Change);
+        Assert.True(readUpdate.OwnConfirmed);
+        Assert.False(readUpdate.PartnerConfirmed);
+        Assert.Equal(2, readUpdate.OwnOffers[0].Amount);
+        Assert.Equal(4, readUpdate.PartnerOffers[0].InventorySlot);
+
+        TradeOfferSnapshot[] tooMany =
+        [
+            .. Enumerable.Range(0, 9).Select(index => new TradeOfferSnapshot(index, Guid.Empty, 1)),
+        ];
+        var writer = new ArrayBufferWriter<byte>();
+        Assert.Throws<CryBits.Networking.Errors.ProtocolEncodeException>(() =>
+        {
+            _ = MessageRegistry.TryWrite(
+                MessageIds.TradeUpdated,
+                update with { OwnOffers = [.. tooMany] },
+                writer);
+        });
     }
 
     [Fact]

@@ -3,6 +3,8 @@ using CryBits.Contracts.Components;
 using CryBits.Contracts.Commands;
 using CryBits.Content.Definitions;
 using System.Buffers;
+using System.Collections.Immutable;
+using CryBits.Contracts;
 using CryBits.Networking.Commands;
 using CryBits.Networking.Messages;
 
@@ -69,12 +71,31 @@ internal static class GameplayTestData
             (GameplayEventKind.ItemPickedUp, MessageIds.ItemPickedUp, new ItemPickedUp(1, 9, 100)),
             (GameplayEventKind.ShopPurchase, MessageIds.ShopPurchase, new ShopPurchase(1, Item, 2, 50, 100)),
             (GameplayEventKind.ShopSale, MessageIds.ShopSale, new ShopSale(1, Item, 3, 40, 100)),
-            (GameplayEventKind.PartyChanged, MessageIds.PartyChanged, new PartyChanged(1, PartyChangeKind.Joined, 100)),
+            (GameplayEventKind.PartyChanged, MessageIds.PartyChanged, new PartyChanged(
+                Guid.Parse("11111111-1111-4111-8111-111111111111"),
+                PartyChangeKind.Joined,
+                Guid.Parse("22222222-2222-4222-8222-222222222222"),
+                100)),
             (GameplayEventKind.TradeCommitted, MessageIds.TradeCommitted, new TradeCommitted(1, 2, 100)),
             (GameplayEventKind.ShopOpened, MessageIds.ShopOpened, new ShopOpened(1, Shop, 100)),
             (GameplayEventKind.ShopClosed, MessageIds.ShopClosed, new ShopClosed(1, 100)),
             (GameplayEventKind.DialogueShown, MessageIds.DialogueShown, new DialogueShown(1, Shop, Item, 2, 5, 100)),
             (GameplayEventKind.DialogueClosed, MessageIds.DialogueClosed, new DialogueClosed(1, 100)),
+            (GameplayEventKind.PartyRoster, MessageIds.PartyRoster, new PartyRoster(
+                7,
+                Guid.Parse("22222222-2222-4222-8222-222222222222"),
+                [new PartyMember(Guid.Parse("22222222-2222-4222-8222-222222222222"), "Alice", 90, 100)],
+                100)),
+            (GameplayEventKind.TradeUpdated, MessageIds.TradeUpdated, new TradeUpdated(
+                9,
+                Guid.Parse("22222222-2222-4222-8222-222222222222"),
+                TradeChangeKind.OfferChanged,
+                3,
+                true,
+                false,
+                [new TradeOfferSnapshot(0, Guid.Parse("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"), 2)],
+                [],
+                100)),
         ];
     }
 

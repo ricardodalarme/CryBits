@@ -1,4 +1,6 @@
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
+using CryBits.Contracts;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Events;
 using CryBits.Contracts.Modules;
@@ -66,7 +68,59 @@ public readonly partial record struct ShopSale(uint Entity, Guid Item, int Amoun
 
 /// <summary>Party membership changed.</summary>
 [Message("rpg.party_changed")]
-public readonly partial record struct PartyChanged(uint Entity, PartyChangeKind Kind, ulong Tick);
+public readonly partial record struct PartyChanged(Guid Entity, PartyChangeKind Kind, Guid Leader, ulong Tick);
+
+/// <summary>One party member with the display state the party window renders.</summary>
+public readonly record struct PartyMember(Guid Character, string Name, int Hp, int MaxHp);
+
+/// <summary>The authoritative roster of one party, with member names and vitals.</summary>
+[Message("rpg.party_roster")]
+public readonly partial record struct PartyRoster(
+    ulong Party,
+    Guid Leader,
+    ImmutableArray<PartyMember> Members,
+    ulong Tick) : IBoundedMessage
+{
+    string? IBoundedMessage.Violation()
+    {
+        if (Members is { IsDefault: false, Length: > 8 })
+        {
+            return "A party roster has more than 8 members.";
+        }
+
+        if (!Members.IsDefault)
+        {
+            for (var index = 0; index < Members.Length; index++)
+            {
+                if (MessageLimits.Text(Members[index].Name, 64) is { } violation)
+                {
+                    return violation;
+                }
+            }
+        }
+
+        return null;
+    }
+}
+
+/// <summary>The visible trade state changed for the receiving participant.</summary>
+[Message("rpg.trade_updated")]
+public readonly partial record struct TradeUpdated(
+    ulong Trade,
+    Guid Partner,
+    TradeChangeKind Change,
+    int Version,
+    bool OwnConfirmed,
+    bool PartnerConfirmed,
+    ImmutableArray<TradeOfferSnapshot> OwnOffers,
+    ImmutableArray<TradeOfferSnapshot> PartnerOffers,
+    ulong Tick) : IBoundedMessage
+{
+    string? IBoundedMessage.Violation() =>
+        OwnOffers is { IsDefault: false, Length: > 8 } || PartnerOffers is { IsDefault: false, Length: > 8 }
+            ? "A trade side has more than 8 offers."
+            : null;
+}
 
 /// <summary>A trade committed.</summary>
 [Message("rpg.trade_committed")]

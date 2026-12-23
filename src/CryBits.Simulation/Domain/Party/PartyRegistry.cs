@@ -60,6 +60,7 @@ public sealed class PartyRegistry : IPartyQuery
     private int _changeCount;
     private int _droppedChangeCount;
     private int _storeRejectedCount;
+    private int _revision;
     private ulong _nextPartyId;
 
     /// <summary>Initializes an empty registry.</summary>
@@ -138,6 +139,13 @@ public sealed class PartyRegistry : IPartyQuery
 
     /// <summary>Gets the number of durable writes the configured store refused to queue.</summary>
     public int StoreRejectedCount => _storeRejectedCount;
+
+    /// <summary>Gets a counter that changes whenever the registry records a membership change.</summary>
+    /// <remarks>
+    /// The host compares this value against the last one it applied to an observer's interest state, so a
+    /// tick whose party membership did not change does not rebuild the observer's party key set.
+    /// </remarks>
+    public int Revision => _revision;
 
     /// <inheritdoc />
     public bool TryGetParty(EntityKey member, out PartyView party)
@@ -278,7 +286,7 @@ public sealed class PartyRegistry : IPartyQuery
             Active = true,
         };
 
-        Record(new PartyChangeFact(target, actorParty, PartyChangeKind.Invited, tick));
+        Record(new PartyChangeFact(target, actorParty, actor, PartyChangeKind.Invited, tick));
         failure = PartyFailure.None;
         return true;
     }
@@ -356,7 +364,7 @@ public sealed class PartyRegistry : IPartyQuery
             _parties[partyIndex].MemberCount = 1;
 
             Write(partyId, leader, leader, isMember: true, tick);
-            Record(new PartyChangeFact(leader, partyId, PartyChangeKind.Joined, tick));
+            Record(new PartyChangeFact(leader, partyId, leader, PartyChangeKind.Joined, tick));
         }
 
         var record = _parties[partyIndex];
@@ -366,7 +374,47 @@ public sealed class PartyRegistry : IPartyQuery
 
         _invites[inviteIndex] = default;
         Write(partyId, record.Leader, member, isMember: true, tick);
-        Record(new PartyChangeFact(member, partyId, PartyChangeKind.Joined, tick));
+        Record(new PartyChangeFact(member, partyId, record.Leader, PartyChangeKind.Joined, tick));
+        failure = PartyFailure.None;
+        return true;
+    }
+
+    /// <summary>Declines an outstanding invitation addressed to a player.</summary>
+    /// <param name="tick">The authoritative tick.</param>
+    /// <param name="target">The durable identity of the invited player.</param>
+    /// <param name="failure"><see cref="PartyFailure.None"/> on success; otherwise the rejection reason.</param>
+    /// <returns><see langword="true"/> when an invitation was removed.</returns>
+    /// <remarks>
+    /// Declining never creates a party and never moves membership. An expired invitation is removed and
+    /// reported as <see cref="PartyFailure.InviteExpired"/> instead of silently accepted as a decline.
+    /// </remarks>
+    public bool TryDecline(Tick tick, EntityKey target, out PartyFailure failure)
+    {
+        failure = PartyFailure.NoInvite;
+
+        if (target.IsEmpty)
+        {
+            failure = PartyFailure.InvalidTarget;
+            return false;
+        }
+
+        if (!TryFindInvite(target, out var index))
+        {
+            return false;
+        }
+
+        var invite = _invites[index];
+
+        if (tick.Value >= invite.ExpiryTick)
+        {
+            _invites[index] = default;
+            failure = PartyFailure.InviteExpired;
+            return false;
+        }
+
+        _invites[index] = default;
+        var party = TryGetPartyId(invite.Actor, out var actorParty) ? actorParty : PartyId.Empty;
+        Record(new PartyChangeFact(target, party, invite.Actor, PartyChangeKind.Declined, tick));
         failure = PartyFailure.None;
         return true;
     }
@@ -490,7 +538,7 @@ public sealed class PartyRegistry : IPartyQuery
 
         _parties[index].Leader = member;
         Write(party.Id, member, member, isMember: true, tick);
-        Record(new PartyChangeFact(member, party.Id, PartyChangeKind.LeaderChanged, tick));
+        Record(new PartyChangeFact(member, party.Id, member, PartyChangeKind.LeaderChanged, tick));
         failure = PartyFailure.None;
         return true;
     }
@@ -552,8 +600,14 @@ public sealed class PartyRegistry : IPartyQuery
 
     /// <summary>Removes every membership, invite, fact, and pending state from the registry.</summary>
     /// <remarks>
+    /// <para>
     /// A server restart rebuilds the registry from the durable roster; the ephemeral state of a previous
     /// process must never leak into a new one.
+    /// </para>
+    /// <para>
+    /// <see cref="Revision"/> is monotonic and never reset: clearing is itself a change, so a host that
+    /// cached the previous revision sees a different value and rebuilds its party key sets.
+    /// </para>
     /// </remarks>
     public void Clear()
     {
@@ -562,6 +616,7 @@ public sealed class PartyRegistry : IPartyQuery
         _changeCount = 0;
         _droppedChangeCount = 0;
         _storeRejectedCount = 0;
+        _revision++;
     }
 
     /// <summary>Rebuilds one party from the durable roster at login.</summary>
@@ -671,6 +726,7 @@ public sealed class PartyRegistry : IPartyQuery
             _nextPartyId = party.Value == ulong.MaxValue ? ulong.MaxValue : party.Value + 1;
         }
 
+        _revision++;
         return true;
     }
 
@@ -867,7 +923,7 @@ public sealed class PartyRegistry : IPartyQuery
         _parties[index] = record;
 
         Write(record.Id, record.Leader, member, isMember: false, tick);
-        Record(new PartyChangeFact(member, record.Id, kind, tick));
+        Record(new PartyChangeFact(member, record.Id, record.Leader, kind, tick));
 
         if (record.MemberCount == 0)
         {
@@ -889,7 +945,7 @@ public sealed class PartyRegistry : IPartyQuery
         var newLeader = record.Members[0].Key;
         _parties[index].Leader = newLeader;
         Write(record.Id, newLeader, newLeader, isMember: true, tick);
-        Record(new PartyChangeFact(newLeader, record.Id, PartyChangeKind.LeaderChanged, tick));
+        Record(new PartyChangeFact(newLeader, record.Id, newLeader, PartyChangeKind.LeaderChanged, tick));
     }
 
     /// <summary>Dissolves a party, recording one disband fact and one removal write per member.</summary>
@@ -901,7 +957,7 @@ public sealed class PartyRegistry : IPartyQuery
         {
             var member = record.Members[slot].Key;
             Write(record.Id, record.Leader, member, isMember: false, tick);
-            Record(new PartyChangeFact(member, record.Id, PartyChangeKind.Disbanded, tick));
+            Record(new PartyChangeFact(member, record.Id, record.Leader, PartyChangeKind.Disbanded, tick));
         }
 
         Deactivate(index);
@@ -975,6 +1031,7 @@ public sealed class PartyRegistry : IPartyQuery
 
         _changes[_changeCount] = change;
         _changeCount++;
+        _revision++;
     }
 
     /// <summary>Queues one durable write when the host configured a store.</summary>

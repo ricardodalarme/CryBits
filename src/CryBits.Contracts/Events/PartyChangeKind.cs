@@ -25,4 +25,7 @@ public enum PartyChangeKind
 
     /// <summary>The party was dissolved.</summary>
     Disbanded = 5,
+
+    /// <summary>The invited player declined the invitation.</summary>
+    Declined = 6,
 }

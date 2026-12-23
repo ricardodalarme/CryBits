@@ -24,6 +24,12 @@ namespace CryBits.Simulation.Domain.Party;
 /// </remarks>
 /// <param name="Member">The durable identity of the member the fact is about.</param>
 /// <param name="Party">The party the change applied to; <see cref="PartyId.Empty"/> for an invite to a party that does not exist yet.</param>
+/// <param name="Leader">The durable identity of the party leader, or the inviter for <see cref="PartyChangeKind.Invited"/>.</param>
 /// <param name="Kind">The kind of membership change.</param>
 /// <param name="Tick">The tick at which the change was applied.</param>
-public readonly record struct PartyChangeFact(EntityKey Member, PartyId Party, PartyChangeKind Kind, Tick Tick);
+public readonly record struct PartyChangeFact(
+    EntityKey Member,
+    PartyId Party,
+    EntityKey Leader,
+    PartyChangeKind Kind,
+    Tick Tick);

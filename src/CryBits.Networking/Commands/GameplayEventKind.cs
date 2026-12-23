@@ -69,4 +69,10 @@ public enum GameplayEventKind : byte
 
     /// <summary>A dialogue closed (<c>DialogueClosedEvent</c>).</summary>
     DialogueClosed = 19,
+
+    /// <summary>A party roster was pushed (<c>PartyRosterEvent</c>).</summary>
+    PartyRoster = 20,
+
+    /// <summary>A trade session state changed (<c>TradeUpdatedEvent</c>).</summary>
+    TradeUpdated = 21,
 }

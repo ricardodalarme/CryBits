@@ -254,8 +254,14 @@ public sealed partial class ClientScreens
             case ClientEventKind.Party:
                 RecordParty(raised);
                 break;
+            case ClientEventKind.PartyRoster:
+                RecordPartyRoster(raised);
+                break;
             case ClientEventKind.Trade:
                 RecordTrade(raised);
+                break;
+            case ClientEventKind.TradeUpdated:
+                RecordTradeUpdate(raised);
                 break;
             case ClientEventKind.CommandRejected:
             {
