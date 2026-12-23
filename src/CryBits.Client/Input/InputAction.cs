@@ -79,6 +79,33 @@ public enum InputAction : byte
 
     /// <summary>Press the tenth hotbar binding, on the zero key.</summary>
     Hotbar0 = 22,
+
+    /// <summary>Press to open or close the party window.</summary>
+    Party = 23,
+
+    /// <summary>Press to open or close the trade window.</summary>
+    Trade = 24,
+
+    /// <summary>Press to open or close the settings window.</summary>
+    Settings = 25,
+
+    /// <summary>Press to open or close the key-binding window.</summary>
+    KeyBindings = 26,
+
+    /// <summary>Press to open or close the equipment window.</summary>
+    Equipment = 27,
+
+    /// <summary>Press to open or close the character window.</summary>
+    Character = 28,
+
+    /// <summary>Press to open or close the quest log.</summary>
+    Quests = 29,
+
+    /// <summary>Press to silence or restore sound.</summary>
+    Mute = 30,
+
+    /// <summary>Press to pick up a ground item.</summary>
+    Pickup = 31,
 }
 
 /// <summary>Stable groupings of <see cref="InputAction"/> values.</summary>
@@ -109,6 +136,15 @@ public static class InputActions
         InputAction.Hotbar8,
         InputAction.Hotbar9,
         InputAction.Hotbar0,
+        InputAction.Party,
+        InputAction.Trade,
+        InputAction.Settings,
+        InputAction.KeyBindings,
+        InputAction.Equipment,
+        InputAction.Character,
+        InputAction.Quests,
+        InputAction.Mute,
+        InputAction.Pickup,
     ];
 
     /// <summary>The hotbar bindings in slot order; index zero is <see cref="InputAction.Hotbar1"/>.</summary>

@@ -86,9 +86,9 @@ public sealed class InputActionMap
         MoveDown = S, Down, GamepadDpadDown, GamepadLeftStickDown
         MoveLeft = A, Left, GamepadDpadLeft, GamepadLeftStickLeft
         MoveRight = D, Right, GamepadDpadRight, GamepadLeftStickRight
-        Run = Shift, GamepadShoulderRight
-        Attack = MouseLeft, GamepadX
-        Interact = Space, GamepadA
+        Run = Shift, GamepadShoulderRight, GamepadTriggerRight
+        Attack = Space, MouseLeft, GamepadX
+        Interact = E, GamepadA
         TargetNext = Tab, GamepadShoulderLeft
         Inventory = I, GamepadY
         Chat = Enter
@@ -104,6 +104,15 @@ public sealed class InputActionMap
         Hotbar8 = Digit8
         Hotbar9 = Digit9
         Hotbar0 = Digit0
+        Party = P
+        Trade = T
+        Settings = O
+        KeyBindings = K
+        Equipment = G
+        Character = C
+        Quests = J
+        Mute = M
+        Pickup = F
         """;
 
     /// <summary>Gets the controls bound to one action.</summary>
@@ -164,6 +173,28 @@ public sealed class InputActionMap
         next[^1] = binding;
         bindings[action] = next;
 
+        return new InputActionMap(bindings, Deadzone);
+    }
+
+    /// <summary>Returns a new map with one action bound to exactly one control.</summary>
+    /// <param name="action">The action to rebind; must not be <see cref="InputAction.None"/>.</param>
+    /// <param name="control">The control that should trigger it; must not be <see cref="InputControl.None"/>.</param>
+    /// <returns>A new map; this instance is unchanged.</returns>
+    /// <exception cref="ArgumentException">The action or control is <c>None</c>.</exception>
+    public InputActionMap ReplaceBinding(InputAction action, InputControl control)
+    {
+        if (action == InputAction.None)
+        {
+            throw new ArgumentException("A binding needs a real action.", nameof(action));
+        }
+
+        if (control == InputControl.None)
+        {
+            throw new ArgumentException("A binding needs a real control.", nameof(control));
+        }
+
+        var bindings = CopyBindings();
+        bindings[action] = [new InputBinding(control)];
         return new InputActionMap(bindings, Deadzone);
     }
 
