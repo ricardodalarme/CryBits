@@ -31,6 +31,8 @@ public sealed class ComponentSchemaTests
         AssertUnmanaged<GroundItem>();
         AssertUnmanaged<DialogueSession>();
         AssertUnmanaged<QuestLog>();
+        AssertUnmanaged<CustomVitals>();
+        AssertUnmanaged<MapAreaContact>();
         AssertUnmanaged<QuestEntry>();
         AssertUnmanaged<ItemStack>();
         AssertUnmanaged<HotbarSlot>();
@@ -80,6 +82,10 @@ public sealed class ComponentSchemaTests
         AssertSchema<QuestLog>(
             ComponentId.QuestLog,
             ComponentFlags.Replicated | ComponentFlags.Persistent);
+        AssertSchema<CustomVitals>(
+            ComponentId.CustomVitals,
+            ComponentFlags.Replicated | ComponentFlags.Persistent);
+        AssertSchema<MapAreaContact>(ComponentId.MapAreaContact, ComponentFlags.ServerOnly);
     }
 
     /// <summary>The catalog registers every component exactly once, in ascending identity order.</summary>
@@ -88,7 +94,7 @@ public sealed class ComponentSchemaTests
     {
         var schemas = ComponentSchemaCatalog.All;
 
-        Assert.Equal(19, schemas.Length);
+        Assert.Equal(21, schemas.Length);
 
         for (var index = 0; index < schemas.Length; index++)
         {
@@ -133,6 +139,8 @@ public sealed class ComponentSchemaTests
             (ComponentId.GroundItem, nameof(GroundItem), 32),
             (ComponentId.DialogueSession, nameof(DialogueSession), 28),
             (ComponentId.QuestLog, nameof(QuestLog), 4608),
+            (ComponentId.CustomVitals, nameof(CustomVitals), 112),
+            (ComponentId.MapAreaContact, nameof(MapAreaContact), 4),
         ];
 
         var schemas = ComponentSchemaCatalog.All;
@@ -170,7 +178,7 @@ public sealed class ComponentSchemaTests
     /// <summary>An unknown identity is rejected by both lookup paths.</summary>
     [Theory]
     [InlineData(0)]
-    [InlineData(20)]
+    [InlineData(22)]
     [InlineData(ushort.MaxValue)]
     public void Unknown_identity_is_rejected(ushort id)
     {
@@ -202,6 +210,7 @@ public sealed class ComponentSchemaTests
             ComponentId.Spawn,
             ComponentId.ZoneTransfer,
             ComponentId.DialogueSession,
+            ComponentId.MapAreaContact,
         ];
 
         foreach (var id in serverOnly)
@@ -228,6 +237,7 @@ public sealed class ComponentSchemaTests
             ComponentId.Equipment,
             ComponentId.Hotbar,
             ComponentId.QuestLog,
+            ComponentId.CustomVitals,
         ];
 
         foreach (var id in durable)

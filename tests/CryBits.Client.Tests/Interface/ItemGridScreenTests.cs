@@ -25,6 +25,43 @@ public sealed class ItemGridScreenTests
     private static readonly EntityKey Local = new(Guid.Parse("22222222-2222-2222-2222-222222222222"));
 
     [Fact]
+    public async Task A_content_defined_vital_bar_binding_reads_the_replicated_pool()
+    {
+        await using ScreenFixture fixture = await ScreenFixture.StartAsync(
+            InventorySlots(),
+            customVitals: CustomVitalsBody(0, 50, 100));
+
+        Assert.True(fixture.Screens.Bindings.TryGetPercent("vital.stamina.percent", out var percent));
+        Assert.Equal(50, percent());
+        Assert.True(fixture.Screens.Bindings.TryGetValue("vital.stamina.value", out var text));
+        Assert.Contains("Stamina 50/100", text(), StringComparison.Ordinal);
+        Assert.True(fixture.Screens.Bindings.TryGetFlag("vital.stamina.visible", out var visible));
+        Assert.True(visible());
+    }
+
+    [Fact]
+    public async Task Category_filter_cycles_and_keeps_only_matching_inventory_items()
+    {
+        await using ScreenFixture fixture = await ScreenFixture.StartAsync(
+            InventorySlots(
+                (0, ClientContentFixture.Sword.Value, 1),
+                (1, ClientContentFixture.Potion.Value, 2)));
+
+        Assert.True(fixture.Screens.Bindings.TryGetAction("rpg.inventory_filter_next", out var next));
+        next();
+
+        var rows = fixture.Screens.Bindings.Lists[ClientScreens.InventoryGrid]();
+        Assert.False(rows[0].Slot!.IsEmpty);
+        Assert.True(rows[1].Slot!.IsEmpty);
+        Assert.Equal("Weapon", fixture.Screens.Bindings.Values["inventory.filter"]());
+
+        next();
+        rows = fixture.Screens.Bindings.Lists[ClientScreens.InventoryGrid]();
+        Assert.False(rows[1].Slot!.IsEmpty);
+        Assert.Equal("All", fixture.Screens.Bindings.Values["inventory.filter"]());
+    }
+
+    [Fact]
     public async Task A_content_rarity_colours_the_item_slot_and_tooltip()
     {
         await using ScreenFixture fixture = await ScreenFixture.StartAsync(
@@ -397,6 +434,16 @@ public sealed class ItemGridScreenTests
         return slots;
     }
 
+    private static byte[] CustomVitalsBody(int index, int current, int maximum)
+    {
+        var body = new byte[14 * 2 * sizeof(int)];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(index * 2 * sizeof(int)), current);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(
+            body.AsSpan((index * 2 * sizeof(int)) + sizeof(int)),
+            maximum);
+        return body;
+    }
+
     private sealed class ScreenFixture : IAsyncDisposable
     {
         private readonly LiveClientSession _session;
@@ -434,7 +481,8 @@ public sealed class ItemGridScreenTests
         public static async Task<ScreenFixture> StartAsync(
             (Guid? Item, int Amount)[] inventory,
             (Guid? Item, int Amount)[]? equipment = null,
-            (int Index, Guid Item, SlotType Type)[]? hotbar = null)
+            (int Index, Guid Item, SlotType Type)[]? hotbar = null,
+            byte[]? customVitals = null)
         {
             equipment ??= Slots(EquipmentState.Capacity, []);
             hotbar ??= [];
@@ -510,7 +558,8 @@ public sealed class ItemGridScreenTests
                 (SnapshotComponentId.PlayerProfile, profile),
                 (SnapshotComponentId.Inventory, SnapshotFactory.Inventory(inventory)),
                 (SnapshotComponentId.Equipment, SnapshotFactory.Inventory(equipment)),
-                (SnapshotComponentId.Hotbar, SnapshotFactory.Hotbar(hotbar)));
+                (SnapshotComponentId.Hotbar, SnapshotFactory.Hotbar(hotbar)),
+                (SnapshotComponentId.CustomVitals, customVitals ?? new byte[14 * 2 * sizeof(int)]));
             fixture.EnqueueSnapshot(SnapshotFactory.Encode(
                 1,
                 keyframe: true,

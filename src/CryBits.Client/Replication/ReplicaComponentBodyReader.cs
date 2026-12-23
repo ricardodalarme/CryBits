@@ -77,6 +77,8 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
     private const int HotbarHeaderSize = sizeof(ushort);
     private const int HotbarSlotSize = 1 + GuidSize + 1;
     private const int HotbarBodySize = HotbarHeaderSize + (HotbarView.Capacity * HotbarSlotSize);
+    private const int CustomVitalsCapacity = 14;
+    private const int CustomVitalsBodySize = CustomVitalsCapacity * 2 * sizeof(int);
 
     /// <summary>The default reader.</summary>
     public static ReplicaComponentBodyReader Default { get; } = new();
@@ -96,6 +98,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
         GroundItemView? groundItem = null;
         QuestLogView? questLog = null;
         HotbarView? hotbar = null;
+        CustomVitalsView? customVitals = null;
 
         var offset = 0;
         while (components.Length - offset >= EntryHeaderSize)
@@ -242,6 +245,23 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 
                     break;
 
+                case SnapshotComponentId.CustomVitals:
+                    if (body.Length == CustomVitalsBodySize)
+                    {
+                        var currents = ImmutableArray.CreateBuilder<int>(CustomVitalsCapacity);
+                        var maximums = ImmutableArray.CreateBuilder<int>(CustomVitalsCapacity);
+                        for (var index = 0; index < CustomVitalsCapacity; index++)
+                        {
+                            currents.Add(BinaryPrimitives.ReadInt32LittleEndian(body[(index * 2 * sizeof(int))..]));
+                            maximums.Add(BinaryPrimitives.ReadInt32LittleEndian(
+                                body[((index * 2 * sizeof(int)) + sizeof(int))..]));
+                        }
+
+                        customVitals = new CustomVitalsView(currents.MoveToImmutable(), maximums.MoveToImmutable());
+                    }
+
+                    break;
+
                 default:
                     // Unknown component: forward compatible by design.
                     break;
@@ -257,6 +277,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
             GroundItem = groundItem,
             QuestLog = questLog,
             Hotbar = hotbar,
+            CustomVitals = customVitals,
         };
     }
 

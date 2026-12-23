@@ -404,7 +404,7 @@
           "Name": "ManaBar.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 66.0
+          "ValueAsFloat": 60.0
         },
         {
           "Name": "ManaBar.XUnits",
@@ -494,7 +494,7 @@
           "Name": "ManaText.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 68.0
+          "ValueAsFloat": 62.0
         },
         {
           "Name": "ManaText.XUnits",
@@ -548,7 +548,7 @@
           "Name": "ExperienceBar.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 96.0
+          "ValueAsFloat": 84.0
         },
         {
           "Name": "ExperienceBar.XUnits",
@@ -638,7 +638,7 @@
           "Name": "ExperienceText.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 98.0
+          "ValueAsFloat": 86.0
         },
         {
           "Name": "ExperienceText.XUnits",
@@ -3746,7 +3746,7 @@
           "Name": "InventoryWindow.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 322.0
+          "ValueAsFloat": 352.0
         },
         {
           "Name": "InventorySlots.Height",
@@ -3782,7 +3782,7 @@
           "Name": "ShopWindow.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 232.0
+          "ValueAsFloat": 274.0
         },
         {
           "Name": "ShopStock.Height",
@@ -10509,6 +10509,354 @@
           "ValueAsString": "rpg.undo_custom_stats"
         },
         {
+          "Name": "StaminaBar.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Vitals"
+        },
+        {
+          "Name": "StaminaBar.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12
+        },
+        {
+          "Name": "StaminaBar.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 108.0
+        },
+        {
+          "Name": "StaminaBar.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "StaminaBar.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "StaminaBar.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "StaminaBar.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "StaminaBar.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 276
+        },
+        {
+          "Name": "StaminaBar.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "StaminaBar.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 22
+        },
+        {
+          "Name": "StaminaBar.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "StaminaBar.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "vital.stamina.percent"
+        },
+        {
+          "Name": "StaminaBar.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "vital.stamina.visible"
+        },
+        {
+          "Name": "StaminaBar.IndicatorInstance.Red",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "StaminaBar.IndicatorInstance.Green",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 200
+        },
+        {
+          "Name": "StaminaBar.IndicatorInstance.Blue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 120
+        },
+        {
+          "Name": "StaminaText.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Vitals"
+        },
+        {
+          "Name": "StaminaText.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 20
+        },
+        {
+          "Name": "StaminaText.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 110.0
+        },
+        {
+          "Name": "StaminaText.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "StaminaText.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "StaminaText.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "StaminaText.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "StaminaText.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 260
+        },
+        {
+          "Name": "StaminaText.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "StaminaText.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 20
+        },
+        {
+          "Name": "StaminaText.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "StaminaText.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "vital.stamina.value"
+        },
+        {
+          "Name": "StaminaText.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "vital.stamina.visible"
+        },
+        {
+          "Name": "StaminaText.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "InventoryFilter.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "InventoryWindow"
+        },
+        {
+          "Name": "InventoryFilter.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12.0
+        },
+        {
+          "Name": "InventoryFilter.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 288.0
+        },
+        {
+          "Name": "InventoryFilter.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "InventoryFilter.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "InventoryFilter.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "InventoryFilter.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "InventoryFilter.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 276.0
+        },
+        {
+          "Name": "InventoryFilter.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "InventoryFilter.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "InventoryFilter.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "InventoryFilter.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "inventory.filter"
+        },
+        {
+          "Name": "InventoryFilter.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "InventoryFilter.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.inventory_filter_next"
+        },
+        {
+          "Name": "ShopFilter.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ShopWindow"
+        },
+        {
+          "Name": "ShopFilter.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12.0
+        },
+        {
+          "Name": "ShopFilter.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 200.0
+        },
+        {
+          "Name": "ShopFilter.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ShopFilter.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ShopFilter.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ShopFilter.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ShopFilter.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 276.0
+        },
+        {
+          "Name": "ShopFilter.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ShopFilter.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "ShopFilter.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ShopFilter.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "shop.filter"
+        },
+        {
+          "Name": "ShopFilter.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "ShopFilter.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.shop_filter_next"
+        },
+        {
           "Name": "TargetFrame.X",
           "Type": "float",
           "SetsValue": true,
@@ -11638,6 +11986,22 @@
     },
     {
       "Name": "StatsUndo",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "StaminaBar",
+      "BaseType": "Controls/ProgressBar"
+    },
+    {
+      "Name": "StaminaText",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "InventoryFilter",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "ShopFilter",
       "BaseType": "Controls/ButtonStandard"
     },
     {

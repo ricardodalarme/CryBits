@@ -422,6 +422,7 @@ internal sealed class InventoryZone
             new MovementSystem(),
             new CombatSystem(),
             new VitalsRegenSystem(),
+            new CustomVitalsSystem(),
             new LevelingSystem(),
             new DeathSystem(),
             new HotbarSystem(),
@@ -642,6 +643,7 @@ internal sealed class InventoryZone
         world.Components.Register<ShopSession>(ComponentId.ShopSession);
         world.Components.Register<DialogueSession>(ComponentId.DialogueSession);
         world.Components.Register<QuestLog>(ComponentId.QuestLog);
+        world.Components.Register<CustomVitals>(ComponentId.CustomVitals);
         return world;
     }
 }

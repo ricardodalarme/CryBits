@@ -142,6 +142,14 @@ public sealed class SnapshotComponentSetWriter
         SnapshotComponentBodyCodec.WriteQuestLog(_buffer, value);
     }
 
+    /// <summary>Writes a <c>CustomVitals</c> entry.</summary>
+    /// <param name="value">Content-defined vital pools to encode.</param>
+    public void WriteCustomVitals(in CustomVitals value)
+    {
+        Begin(SnapshotComponentId.CustomVitals, SnapshotComponentBodyCodec.CustomVitalsBodySize);
+        SnapshotComponentBodyCodec.WriteCustomVitals(_buffer, value);
+    }
+
     /// <summary>Writes a <c>Progression</c> entry.</summary>
     /// <param name="value">Progression to encode.</param>
     public void WriteProgression(in Progression value)

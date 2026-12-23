@@ -36,7 +36,7 @@ internal static class DefinitionSectionReader
     {
         var registry = effects ?? EffectRegistry.BuiltIn;
         var reader = new SectionPayloadReader(payload);
-        reader.ReadHeader(DefinitionsMagic, "definitions", 6);
+        reader.ReadHeader(DefinitionsMagic, "definitions", 7);
 
         var classes = ReadClasses(ref reader);
         var items = ReadItems(ref reader, registry);
@@ -128,6 +128,8 @@ internal static class DefinitionSectionReader
             var startDirection = ReadDirection(ref reader);
             var looks = ReadLooks(ref reader);
             var resistances = ReadResistances(ref reader);
+            var classModifiers = ReadAttributeModifiers(ref reader);
+            var classStatModifiers = ReadStatModifiers(ref reader);
 
             builder.Add(
                 new ClassDefinition
@@ -146,6 +148,8 @@ internal static class DefinitionSectionReader
                     StartDirection = startDirection,
                     Looks = looks,
                     Resistances = resistances,
+                    Modifiers = classModifiers,
+                    StatModifiers = classStatModifiers,
                 });
         }
 
@@ -295,21 +299,7 @@ internal static class DefinitionSectionReader
             var price = reader.ReadInt32();
             var potionExperience = checked((long)reader.ReadUInt64());
 
-            var modifierCount = reader.ReadUInt32();
-            reader.EnsureCount(modifierCount, 5);
-            var modifiers = ImmutableArray.CreateBuilder<AttributeModifier>(checked((int)modifierCount));
-            for (var modifier = 0; modifier < modifierCount; modifier++)
-            {
-                var attribute = reader.ReadByte();
-                if (!Enum.IsDefined(typeof(AttributeKind), (int)attribute))
-                {
-                    throw new SectionDecodeException(
-                        FormattableString.Invariant($"The attribute kind {attribute} is not defined."),
-                        reader.Offset);
-                }
-
-                modifiers.Add(new AttributeModifier((AttributeKind)attribute, reader.ReadInt32()));
-            }
+            var modifiers = ReadAttributeModifiers(ref reader);
 
             var effectCount = reader.ReadUInt32();
             reader.EnsureCount(effectCount, 3);
@@ -341,7 +331,7 @@ internal static class DefinitionSectionReader
                     RequiredClass = requiredClass,
                     Price = price,
                     PotionExperience = potionExperience,
-                    Modifiers = modifiers.MoveToImmutable(),
+                    Modifiers = modifiers,
                     Effects = effects.MoveToImmutable(),
                     Appearance = appearance,
                     EquipSlotId = equipSlotId,
@@ -912,6 +902,8 @@ internal static class DefinitionSectionReader
             var copies = reader.ReadInt32();
             var lookRole = ReadEnumValue<LookLayerRole>(reader.ReadByte(), "look layer role", reader.Offset);
             var requiredLevel = reader.ReadInt32();
+            var requiredStatKey = reader.ReadBool() ? reader.ReadString() : null;
+            var requiredStatValue = reader.ReadInt32();
             var sortOrder = reader.ReadInt32();
             builder.Add(new EquipmentSlotDefinition
             {
@@ -1030,17 +1022,56 @@ internal static class DefinitionSectionReader
         return present ? new AssetId(RequireIdentity(value, "asset")) : null;
     }
 
+    private static ImmutableArray<AttributeModifier> ReadAttributeModifiers(ref SectionPayloadReader reader)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 6);
+        var builder = ImmutableArray.CreateBuilder<AttributeModifier>(checked((int)count));
+        for (var index = 0; index < count; index++)
+        {
+            var attribute = reader.ReadByte();
+            if (!Enum.IsDefined(typeof(AttributeKind), (int)attribute))
+            {
+                throw new SectionDecodeException(
+                    FormattableString.Invariant($"The attribute kind {attribute} is not defined."),
+                    reader.Offset);
+            }
+
+            var amount = reader.ReadInt32();
+            var (percent, perLevel) = ReadModifierFlags(ref reader);
+            builder.Add(new AttributeModifier((AttributeKind)attribute, amount, percent, perLevel));
+        }
+
+        return builder.MoveToImmutable();
+    }
+
     private static ImmutableArray<StatModifier> ReadStatModifiers(ref SectionPayloadReader reader)
     {
         var count = reader.ReadUInt32();
         reader.EnsureCount(count, 6);
         var builder = ImmutableArray.CreateBuilder<StatModifier>(checked((int)count));
-        for (var i = 0; i < count; i++)
+        for (var index = 0; index < count; index++)
         {
-            builder.Add(new StatModifier(reader.ReadString(), reader.ReadInt32()));
+            var key = reader.ReadString();
+            var amount = reader.ReadInt32();
+            var (percent, perLevel) = ReadModifierFlags(ref reader);
+            builder.Add(new StatModifier(key, amount, percent, perLevel));
         }
 
         return builder.MoveToImmutable();
+    }
+
+    private static (bool Percent, bool PerLevel) ReadModifierFlags(ref SectionPayloadReader reader)
+    {
+        var flags = reader.ReadByte();
+        if ((flags & ~3) != 0)
+        {
+            throw new SectionDecodeException(
+                FormattableString.Invariant($"The modifier flags {flags} are not defined."),
+                reader.Offset);
+        }
+
+        return ((flags & 1) != 0, (flags & 2) != 0);
     }
 
     private static ImmutableArray<DamageResistance> ReadResistances(ref SectionPayloadReader reader)

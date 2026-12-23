@@ -28,6 +28,8 @@ public sealed class ComponentIdTests
         Assert.Equal(17, ComponentId.GroundItem);
         Assert.Equal(18, ComponentId.DialogueSession);
         Assert.Equal(19, ComponentId.QuestLog);
+        Assert.Equal(20, ComponentId.CustomVitals);
+        Assert.Equal(21, ComponentId.MapAreaContact);
     }
 
     /// <summary>No two identities share a value and none of them is the reserved zero.</summary>
@@ -55,6 +57,8 @@ public sealed class ComponentIdTests
             ComponentId.GroundItem,
             ComponentId.DialogueSession,
             ComponentId.QuestLog,
+            ComponentId.CustomVitals,
+            ComponentId.MapAreaContact,
         ];
 
         Assert.Equal(identities.Length, identities.Distinct().Count());

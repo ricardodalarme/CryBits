@@ -99,8 +99,14 @@ public static class SnapshotComponentId
     /// <summary>The quests a character accepted and handed in.</summary>
     public const ushort QuestLog = 19;
 
+    /// <summary>The owner's content-defined vital pools.</summary>
+    public const ushort CustomVitals = 20;
+
+    /// <summary>The rectangular map area an entity is inside. Server-only.</summary>
+    public const ushort MapAreaContact = 21;
+
     /// <summary>The highest id this build declares.</summary>
-    public const ushort Highest = QuestLog;
+    public const ushort Highest = MapAreaContact;
 
     /// <summary>Returns whether this build declares <paramref name="id"/>.</summary>
     /// <param name="id">Component id to test.</param>

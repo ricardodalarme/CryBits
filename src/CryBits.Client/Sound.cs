@@ -79,6 +79,31 @@ public sealed class SoundBoard : IDisposable
         sound.Play(_masterVolume * _soundVolume, 0, 0);
     }
 
+    /// <summary>Plays a sound asset once, if the game has it.</summary>
+    /// <param name="id">The sound asset identity.</param>
+    public void PlayAsset(AssetId id)
+    {
+        if (Muted || id.IsEmpty)
+        {
+            return;
+        }
+
+        var key = "asset:" + id.Value.ToString("D");
+        if (_played.TryGetValue(key, out var last) && Environment.TickCount64 - last < RepeatMilliseconds)
+        {
+            return;
+        }
+
+        SoundEffect? sound = Load(id);
+        if (sound is null)
+        {
+            return;
+        }
+
+        _played[key] = Environment.TickCount64;
+        sound.Play(_masterVolume * _soundVolume, 0, 0);
+    }
+
     /// <summary>Fades towards the music of a map.</summary>
     /// <param name="track">The map's music, or <see langword="null"/> for the game's <c>music.wav</c>.</param>
     /// <param name="elapsed">Seconds since the last call.</param>

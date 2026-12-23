@@ -106,14 +106,122 @@ public sealed class InterfaceBindings
     /// <summary>Whether a grid is waiting for the server; keyed by the grid's list name.</summary>
     public Dictionary<string, Func<bool>> GridWaiting { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>
+    /// Resolves a value name that the content defines at runtime, such as a custom vital bar.
+    /// </summary>
+    public Func<string, Func<string>?>? DynamicValues { get; set; }
+
+    /// <summary>
+    /// Resolves a percent name that the content defines at runtime, such as a custom vital bar.
+    /// </summary>
+    public Func<string, Func<double>?>? DynamicPercents { get; set; }
+
+    /// <summary>
+    /// Resolves a visibility name that the content defines at runtime, such as a custom vital bar.
+    /// </summary>
+    public Func<string, Func<bool>?>? DynamicFlags { get; set; }
+
+    /// <summary>
+    /// Resolves an action name that the content defines at runtime, such as a category filter.
+    /// </summary>
+    public Func<string, Action?>? DynamicActions { get; set; }
+
+    /// <summary>Looks up a value name, checking the content-defined names when the fixed table misses.</summary>
+    /// <param name="name">The name the screen uses.</param>
+    /// <param name="value">The bound function when found.</param>
+    /// <returns><see langword="true"/> when the name exists.</returns>
+    public bool TryGetValue(string name, out Func<string> value)
+    {
+        if (Values.TryGetValue(name, out var fixedValue))
+        {
+            value = fixedValue;
+            return true;
+        }
+
+        if (DynamicValues?.Invoke(name) is { } dynamicValue)
+        {
+            value = dynamicValue;
+            return true;
+        }
+
+        value = null!;
+        return false;
+    }
+
+    /// <summary>Looks up a percent name, checking the content-defined names when the fixed table misses.</summary>
+    /// <param name="name">The name the screen uses.</param>
+    /// <param name="value">The bound function when found.</param>
+    /// <returns><see langword="true"/> when the name exists.</returns>
+    public bool TryGetPercent(string name, out Func<double> value)
+    {
+        if (Percents.TryGetValue(name, out var fixedValue))
+        {
+            value = fixedValue;
+            return true;
+        }
+
+        if (DynamicPercents?.Invoke(name) is { } dynamicValue)
+        {
+            value = dynamicValue;
+            return true;
+        }
+
+        value = null!;
+        return false;
+    }
+
+    /// <summary>Looks up a visibility name, checking the content-defined names when the fixed table misses.</summary>
+    /// <param name="name">The name the screen uses.</param>
+    /// <param name="value">The bound function when found.</param>
+    /// <returns><see langword="true"/> when the name exists.</returns>
+    public bool TryGetFlag(string name, out Func<bool> value)
+    {
+        if (Flags.TryGetValue(name, out var fixedValue))
+        {
+            value = fixedValue;
+            return true;
+        }
+
+        if (DynamicFlags?.Invoke(name) is { } dynamicValue)
+        {
+            value = dynamicValue;
+            return true;
+        }
+
+        value = null!;
+        return false;
+    }
+
+    /// <summary>Looks up an action name, checking the content-defined names when the fixed table misses.</summary>
+    /// <param name="name">The name the screen uses.</param>
+    /// <param name="action">The bound action when found.</param>
+    /// <returns><see langword="true"/> when the name exists.</returns>
+    public bool TryGetAction(string name, out Action action)
+    {
+        if (Actions.TryGetValue(name, out var fixedAction))
+        {
+            action = fixedAction;
+            return true;
+        }
+
+        if (DynamicActions?.Invoke(name) is { } dynamicAction)
+        {
+            action = dynamicAction;
+            return true;
+        }
+
+        action = null!;
+        return false;
+    }
+
     /// <summary>Whether a name of one kind of variable exists.</summary>
     /// <param name="variable">The variable, such as <c>ValueName</c>.</param>
     /// <param name="name">The name the screen uses.</param>
     public bool Knows(string variable, string name) => variable switch
     {
-        "ValueName" => Values.ContainsKey(name) || Percents.ContainsKey(name),
-        "ActionName" => Actions.ContainsKey(name),
-        "VisibleName" => Flags.ContainsKey(name),
+        "ValueName" => TryGetPercent(name, out _) || TryGetValue(name, out _),
+        "ActionName" => TryGetAction(name, out _),
+        "VisibleName" => TryGetFlag(name, out _),
         "ListName" => Lists.ContainsKey(name),
         _ => false,
     };

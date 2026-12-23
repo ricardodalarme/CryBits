@@ -334,6 +334,73 @@ public sealed record RemoveWarpEdit(MapId MapId, TilePosition From) : WorkspaceE
 }
 
 /// <summary>
+/// Adds one rectangular area to a map.
+/// </summary>
+/// <param name="MapId">The owning map identity.</param>
+/// <param name="Area">The area to add.</param>
+public sealed record AddMapAreaEdit(MapId MapId, MapArea Area) : WorkspaceEdit
+{
+    /// <inheritdoc />
+    public override DocumentPath Path => DocumentPath.Map(MapId);
+
+    /// <inheritdoc />
+    internal override void Validate() => ArgumentNullException.ThrowIfNull(Area);
+
+    /// <inheritdoc />
+    internal override object? ApplyTo(IWorkspaceEditContext context, object? current)
+    {
+        var definition = EditValidation.RequireMap(context, MapId);
+        foreach (var area in definition.Areas)
+        {
+            if (area.Id == Area.Id)
+            {
+                throw EditValidation.Reject(
+                    FormattableString.Invariant($"A map area with identifier {Area.Id} already exists."));
+            }
+        }
+
+        return definition with { Areas = MapCollections.Sort(definition.Areas.Add(Area)) };
+    }
+}
+
+/// <summary>
+/// Removes one rectangular area from a map.
+/// </summary>
+/// <param name="MapId">The owning map identity.</param>
+/// <param name="AreaId">The map-local area identifier.</param>
+public sealed record RemoveMapAreaEdit(MapId MapId, int AreaId) : WorkspaceEdit
+{
+    /// <inheritdoc />
+    public override DocumentPath Path => DocumentPath.Map(MapId);
+
+    /// <inheritdoc />
+    internal override object? ApplyTo(IWorkspaceEditContext context, object? current)
+    {
+        var definition = EditValidation.RequireMap(context, MapId);
+        var remaining = ImmutableArray.CreateBuilder<MapArea>(definition.Areas.Length);
+        var removed = false;
+        foreach (var area in definition.Areas)
+        {
+            if (area.Id == AreaId)
+            {
+                removed = true;
+                continue;
+            }
+
+            remaining.Add(area);
+        }
+
+        if (!removed)
+        {
+            throw EditValidation.Reject(
+                FormattableString.Invariant($"No map area with identifier {AreaId} exists."));
+        }
+
+        return definition with { Areas = MapCollections.Sort(remaining.ToImmutable()) };
+    }
+}
+
+/// <summary>
 /// Canonical ordering for the authored map collections.
 /// </summary>
 /// <remarks>
@@ -358,6 +425,12 @@ internal static class MapCollections
             result = left.Position.Y.CompareTo(right.Position.Y);
             return result != 0 ? result : left.Npc.Value.CompareTo(right.Npc.Value);
         });
+
+    /// <summary>Sorts map areas by map-local identifier.</summary>
+    /// <param name="areas">The areas to sort.</param>
+    /// <returns>The sorted areas.</returns>
+    internal static ImmutableArray<MapArea> Sort(ImmutableArray<MapArea> areas) =>
+        areas.Sort(static (left, right) => left.Id.CompareTo(right.Id));
 
     /// <summary>Sorts spawn points by map-local identifier.</summary>
     /// <param name="spawns">The spawns to sort.</param>

@@ -164,6 +164,16 @@ internal static class DefinitionJson
             json["resistances"] = WriteResistances(value.Resistances);
         }
 
+        if (!value.Modifiers.IsDefaultOrEmpty)
+        {
+            json["modifiers"] = WriteModifiers(value.Modifiers);
+        }
+
+        if (!value.StatModifiers.IsDefaultOrEmpty)
+        {
+            json["statModifiers"] = WriteStatModifiers(value.StatModifiers);
+        }
+
         return json;
     }
 
@@ -216,11 +226,7 @@ internal static class DefinitionJson
         Optional(json, "requiredClass", value.RequiredClass?.Value.ToString("D"));
         json["price"] = value.Price;
         json["potionExperience"] = value.PotionExperience;
-        json["modifiers"] = Array(value.Modifiers, static modifier => new JsonObject
-        {
-            ["kind"] = Name(modifier.Kind),
-            ["amount"] = modifier.Amount,
-        });
+        json["modifiers"] = WriteModifiers(value.Modifiers);
         if (!value.StatModifiers.IsDefaultOrEmpty)
         {
             json["statModifiers"] = WriteStatModifiers(value.StatModifiers);
@@ -494,6 +500,8 @@ internal static class DefinitionJson
         json["copies"] = value.Copies;
         json["lookRole"] = Name(value.LookRole);
         json["requiredLevel"] = value.RequiredLevel;
+        Optional(json, "requiredStatKey", value.RequiredStatKey);
+        json["requiredStatValue"] = value.RequiredStatValue;
         json["sortOrder"] = value.SortOrder;
         return json;
     }
@@ -546,11 +554,46 @@ internal static class DefinitionJson
             ["perMille"] = resistance.PerMille,
         });
 
-    private static JsonArray WriteStatModifiers(ImmutableArray<StatModifier> modifiers) =>
-        Array(modifiers, static modifier => new JsonObject
+    private static JsonArray WriteModifiers(ImmutableArray<AttributeModifier> modifiers) =>
+        Array(modifiers, static modifier =>
         {
-            ["stat"] = modifier.StatKey,
-            ["amount"] = modifier.Amount,
+            var json = new JsonObject
+            {
+                ["kind"] = Name(modifier.Kind),
+                ["amount"] = modifier.Amount,
+            };
+            if (modifier.Percent)
+            {
+                json["percent"] = true;
+            }
+
+            if (modifier.PerLevel)
+            {
+                json["perLevel"] = true;
+            }
+
+            return json;
+        });
+
+    private static JsonArray WriteStatModifiers(ImmutableArray<StatModifier> modifiers) =>
+        Array(modifiers, static modifier =>
+        {
+            var json = new JsonObject
+            {
+                ["stat"] = modifier.StatKey,
+                ["amount"] = modifier.Amount,
+            };
+            if (modifier.Percent)
+            {
+                json["percent"] = true;
+            }
+
+            if (modifier.PerLevel)
+            {
+                json["perLevel"] = true;
+            }
+
+            return json;
         });
 
     private static JsonObject Write(ShopDefinition value)

@@ -1,4 +1,5 @@
 using CryBits.Content.Catalogs;
+using CryBits.Simulation.Systems.Common;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -160,7 +161,9 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 & zone.World.Add(handle, default(ZoneTransfer))
                 & zone.World.Add(handle, default(DialogueSession))
                 & zone.World.Add(handle, components.QuestLog)
-                & zone.World.Add(handle, new Combat(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks));
+                & zone.World.Add(handle, new Combat(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks))
+                & zone.World.Add(handle, BuildCustomVitals(content, spawn))
+                & zone.World.Add(handle, new MapAreaContact(0));
 
             if (!complete)
             {
@@ -195,6 +198,15 @@ public sealed class CharacterSpawner : ICharacterSpawner
             return Result<EntityHandle>.Fail(
                 CharacterErrors.MissingStateError("player world registration"));
         }
+    }
+
+    private static CustomVitals BuildCustomVitals(ContentSnapshot content, CharacterSpawnRequest spawn)
+    {
+        var saved = spawn.State.CustomVitals.IsDefaultOrEmpty
+            ? null
+            : CustomVitalsRules.ToLookup(
+                [.. spawn.State.CustomVitals.Select(static vital => (vital.Key, vital.Value))]);
+        return CustomVitalsRules.CreateFromContent(content, saved);
     }
 
     private EquipmentState RestoreEquipment(

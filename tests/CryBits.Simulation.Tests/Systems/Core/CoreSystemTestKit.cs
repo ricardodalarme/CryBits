@@ -76,6 +76,7 @@ internal static class CoreSystemTestKit
     /// <param name="warps">The warps of the primary map.</param>
     /// <param name="warpsBack">The warps of the second map.</param>
     /// <param name="warpMapZone">The zone of the second map, or <see langword="null"/> for <see cref="Zone"/>.</param>
+    /// <param name="areas">The rectangular areas of the primary map.</param>
     /// <returns>The pinned content snapshot.</returns>
     internal static ContentSnapshot NewContent(
         GameRules? rules = null,
@@ -86,7 +87,8 @@ internal static class CoreSystemTestKit
         bool includeWarpMap = false,
         ImmutableArray<WarpEdge> warps = default,
         ImmutableArray<WarpEdge> warpsBack = default,
-        ZoneId? warpMapZone = null)
+        ZoneId? warpMapZone = null,
+        ImmutableArray<MapArea> areas = default)
     {
         var start = classStart ?? ClassStart;
         var classes = new DefinitionCatalog<ClassDefinition>(
@@ -131,7 +133,7 @@ internal static class CoreSystemTestKit
                 npcs,
                 DefinitionCatalog<ShopDefinition>.Empty,
                 DefinitionCatalog<TilesetDefinition>.Empty),
-            NewMapCatalog(blocked, attributes, includeWarpMap, warps, warpsBack, warpMapZone),
+            NewMapCatalog(blocked, attributes, includeWarpMap, warps, warpsBack, warpMapZone, areas),
             AssetCatalog.Empty,
             rules ?? GameRules.Default,
             LocalizationSet.Empty);
@@ -144,6 +146,7 @@ internal static class CoreSystemTestKit
     /// <param name="warps">The warps of the primary map.</param>
     /// <param name="warpsBack">The warps of the second map.</param>
     /// <param name="warpMapZone">The zone of the second map, or <see langword="null"/> for <see cref="Zone"/>.</param>
+    /// <param name="areas">The rectangular areas of the primary map.</param>
     /// <returns>The map catalog.</returns>
     internal static MapCatalog NewMapCatalog(
         Func<TilePosition, bool>? blocked = null,
@@ -151,9 +154,10 @@ internal static class CoreSystemTestKit
         bool includeWarpMap = false,
         ImmutableArray<WarpEdge> warps = default,
         ImmutableArray<WarpEdge> warpsBack = default,
-        ZoneId? warpMapZone = null)
+        ZoneId? warpMapZone = null,
+        ImmutableArray<MapArea> areas = default)
     {
-        var maps = new List<MapContent> { CreateMap(Map, "core-system-chunk", blocked, attributes, warps) };
+        var maps = new List<MapContent> { CreateMap(Map, "core-system-chunk", blocked, attributes, warps, areas: areas) };
         if (includeWarpMap)
         {
             maps.Add(
@@ -176,7 +180,8 @@ internal static class CoreSystemTestKit
         Func<TilePosition, bool>? blocked,
         Func<TilePosition, TileAttribute?>? attributes,
         ImmutableArray<WarpEdge> warps,
-        ZoneId? mapZone = null)
+        ZoneId? mapZone = null,
+        ImmutableArray<MapArea> areas = default)
     {
         var bounds = new TileRect(0, 0, 8, 8);
         var coordinate = new ChunkCoord(0, 0);
@@ -217,6 +222,7 @@ internal static class CoreSystemTestKit
             Name = new LocalizationKey("map.core.name"),
             Bounds = bounds,
             Warps = warps.IsDefault ? [] : warps,
+            Areas = areas.IsDefault ? [] : areas,
             Environment = MapEnvironment.Default,
             AssetPalette = [Asset],
             Chunks = new ChunkIndex([new ChunkEntry(coordinate, chunk.Hash)]),
@@ -256,6 +262,7 @@ internal static class CoreSystemTestKit
         world.Components.Register<PlayerProfile>(ComponentId.PlayerProfile);
         world.Components.Register<NpcState>(ComponentId.NpcState);
         world.Components.Register<PathFollow>(ComponentId.PathFollow);
+        world.Components.Register<MapAreaContact>(ComponentId.MapAreaContact);
         world.Components.Register<Aggro>(ComponentId.Aggro);
         world.Components.Register<CombatComponent>(ComponentId.Combat);
         world.Components.Register<ProgressionComponent>(ComponentId.Progression);

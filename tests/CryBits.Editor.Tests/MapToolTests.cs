@@ -623,6 +623,26 @@ public sealed class MapToolTests
     }
 
     [Fact]
+    public void Rectangular_areas_are_added_and_removed_without_snapping_to_tiles()
+    {
+        using var session = Session(out _);
+        using var module = Module(session);
+        var area = new MapArea(
+            1,
+            MapAreaKind.Event,
+            new WorldRect(32, 64, 96, 48),
+            name: "gate",
+            trigger: "open");
+
+        Assert.True(module.AddArea(area));
+        var saved = Assert.Single(Map(session).Definition.Areas);
+        Assert.Equal(area.Rect, saved.Rect);
+        Assert.Equal("gate", module.Areas[0].Name);
+        Assert.True(module.RemoveArea(1));
+        Assert.Empty(Map(session).Definition.Areas);
+    }
+
+    [Fact]
     public void SnapToGrid_IsOnByDefault_AndOffPlacesNpcAtTheExactWorldPosition()
     {
         using var session = Session(out _);

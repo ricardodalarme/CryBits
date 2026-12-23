@@ -77,6 +77,10 @@ internal sealed class ClassDto
     public List<LookDto>? Looks { get; set; }
 
     public List<ResistanceDto>? Resistances { get; set; }
+
+    public List<ModifierDto>? Modifiers { get; set; }
+
+    public List<StatModifierDto>? StatModifiers { get; set; }
 }
 
 internal sealed class StatDto
@@ -176,6 +180,10 @@ internal sealed class EquipmentSlotDto
 
     public int? RequiredLevel { get; set; }
 
+    public string? RequiredStatKey { get; set; }
+
+    public int? RequiredStatValue { get; set; }
+
     public int? SortOrder { get; set; }
 }
 
@@ -259,6 +267,10 @@ internal sealed class StatModifierDto
     public string? Stat { get; set; }
 
     public int? Amount { get; set; }
+
+    public bool? Percent { get; set; }
+
+    public bool? PerLevel { get; set; }
 }
 
 internal sealed class LookDto
@@ -568,6 +580,10 @@ internal sealed class ModifierDto
     public string? Kind { get; set; }
 
     public int? Amount { get; set; }
+
+    public bool? Percent { get; set; }
+
+    public bool? PerLevel { get; set; }
 }
 
 internal sealed class LootEntryDto
@@ -610,6 +626,8 @@ internal sealed class MapDocumentDto
 
     public List<WarpDto>? Warps { get; set; }
 
+    public List<AreaDto>? Areas { get; set; }
+
     public int? Revision { get; set; }
 
     public List<ChunkDto>? Chunks { get; set; }
@@ -644,6 +662,21 @@ internal sealed class NpcPlacementDto
     public PositionDto? Position { get; set; }
 
     public int? RespawnSeconds { get; set; }
+}
+
+internal sealed class AreaDto
+{
+    public int? Id { get; set; }
+
+    public string? Kind { get; set; }
+
+    public RectDto? Rect { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? Trigger { get; set; }
+
+    public WarpTargetDto? Warp { get; set; }
 }
 
 internal sealed class WarpDto

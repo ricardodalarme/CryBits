@@ -30,7 +30,7 @@ public sealed class CharacterStateJsonTests
     {
         var json = CharacterStateJson.Serialize(ProviderTestData.RichState());
 
-        Assert.Contains("\"schemaVersion\":4", json, StringComparison.Ordinal);
+        Assert.Contains("\"schemaVersion\":5", json, StringComparison.Ordinal);
         Assert.Contains("\"facing\":\"Down\"", json, StringComparison.Ordinal);
         Assert.Contains("\"slot\":\"Weapon\"", json, StringComparison.Ordinal);
         Assert.Contains("\"slot\":\"Accessory\"", json, StringComparison.Ordinal);
@@ -38,6 +38,7 @@ public sealed class CharacterStateJsonTests
         Assert.Contains("\"kills0\":2", json, StringComparison.Ordinal);
         Assert.Contains("\"lookId\":\"bbbbbbbb-0000-0000-0000-000000000001\"", json, StringComparison.Ordinal);
         Assert.Contains("\"sections\":", json, StringComparison.Ordinal);
+        Assert.Contains("\"customVitals\":", json, StringComparison.Ordinal);
         Assert.DoesNotContain("\"facing\":3", json, StringComparison.Ordinal);
     }
 
@@ -127,6 +128,44 @@ public sealed class CharacterStateJsonTests
         Assert.Equal(TestData.PartyId, decoded.Value.LookId);
         Assert.Empty(decoded.Value.Sections);
         Assert.True((legacy with { SchemaVersion = CharacterState.CurrentSchemaVersion }).ContentEquals(decoded.Value));
+    }
+
+    [Fact]
+    public void Deserialize_MigratesALegacyVersion4DocumentWithNoCustomVitals()
+    {
+        var legacy = TestData.State(schemaVersion: 4, partyId: TestData.PartyId);
+        var json = CharacterStateJson.Serialize(legacy);
+
+        Assert.Contains("\"schemaVersion\":4", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"customVitals\"", json, StringComparison.Ordinal);
+
+        var decoded = CharacterStateJson.TryDeserialize(json);
+
+        Assert.True(decoded.IsSuccess, Failure(decoded));
+        Assert.Equal(CharacterState.CurrentSchemaVersion, decoded.Value.SchemaVersion);
+        Assert.Empty(decoded.Value.CustomVitals);
+        Assert.True((legacy with { SchemaVersion = CharacterState.CurrentSchemaVersion }).ContentEquals(decoded.Value));
+    }
+
+    [Fact]
+    public void RoundTrip_PreservesContentDefinedVitalPools()
+    {
+        var state = TestData.State() with
+        {
+            CustomVitals =
+            [
+                new CustomVitalState("stamina", 40),
+                new CustomVitalState("hunger", 65),
+            ],
+        };
+
+        var decoded = CharacterStateJson.TryDeserialize(CharacterStateJson.Serialize(state));
+
+        Assert.True(decoded.IsSuccess, Failure(decoded));
+        Assert.Equal(2, decoded.Value.CustomVitals.Length);
+        Assert.Equal("hunger", decoded.Value.CustomVitals[0].Key);
+        Assert.Equal(65, decoded.Value.CustomVitals[0].Value);
+        Assert.Equal(40, decoded.Value.CustomVitals[1].Value);
     }
 
     [Fact]
@@ -220,7 +259,7 @@ public sealed class CharacterStateJsonTests
     public void Deserialize_RejectsANewerSchemaVersion()
     {
         var json = CharacterStateJson.Serialize(ProviderTestData.RichState())
-            .Replace("\"schemaVersion\":4", "\"schemaVersion\":5", StringComparison.Ordinal);
+            .Replace("\"schemaVersion\":5", "\"schemaVersion\":6", StringComparison.Ordinal);
 
         var result = CharacterStateJson.TryDeserialize(json);
 
@@ -323,7 +362,7 @@ public sealed class CharacterStateJsonTests
             .SqlQueryRaw<string>("SELECT \"StateJson\" AS \"Value\" FROM \"characters\"")
             .SingleAsync();
 
-        Assert.Contains("\"schemaVersion\":4", stored, StringComparison.Ordinal);
+        Assert.Contains("\"schemaVersion\":5", stored, StringComparison.Ordinal);
         Assert.Contains("\"inventory\"", stored, StringComparison.Ordinal);
         Assert.Contains("\"equipment\"", stored, StringComparison.Ordinal);
         Assert.Contains("\"hotbar\"", stored, StringComparison.Ordinal);

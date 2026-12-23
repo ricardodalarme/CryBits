@@ -45,6 +45,7 @@ public sealed record MapDefinition
     private readonly ImmutableArray<SpawnPoint> _spawns = [];
     private readonly ImmutableArray<NpcPlacement> _npcs = [];
     private readonly ImmutableArray<WarpEdge> _warps = [];
+    private readonly ImmutableArray<MapArea> _areas = [];
 
     /// <summary>The maximum number of entries in <see cref="AssetPalette"/>.</summary>
     public const int MaxAssetPaletteLength = ushort.MaxValue;
@@ -134,6 +135,22 @@ public sealed record MapDefinition
     {
         get => _warps;
         init => _warps = ContentArrays.Normalize(value);
+    }
+
+    /// <summary>The rectangular warp, event and safe areas of the map, sorted by identifier.</summary>
+    public ImmutableArray<MapArea> Areas
+    {
+        get => _areas;
+        init
+        {
+            var areas = ContentArrays.Normalize(value);
+            if (areas.Length > 1)
+            {
+                areas = areas.Sort(static (left, right) => left.Id.CompareTo(right.Id));
+            }
+
+            _areas = areas;
+        }
     }
 
     /// <summary>The content revision of the map.</summary>

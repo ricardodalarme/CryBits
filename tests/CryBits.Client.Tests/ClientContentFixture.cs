@@ -27,6 +27,8 @@ internal static class ClientContentFixture
     public static readonly ContentId<DialogueDefinition> MerchantDialogue = new(Guid.Parse("f1111111-1111-4111-8111-111111111111"));
     public static readonly ContentId<QuestDefinition> SpiderQuest = new(Guid.Parse("f2222222-2222-4222-8222-222222222222"));
     public static readonly ContentId<RarityDefinition> RareRarity = new(Guid.Parse("f3333333-3333-4333-8333-333333333333"));
+    public static readonly ContentId<VitalDefinition> Stamina = new(Guid.Parse("f4444444-4444-4444-8444-444444444444"));
+    public static readonly ContentId<ItemCategoryDefinition> WeaponCategory = new(Guid.Parse("f5555555-5555-4555-8555-555555555555"));
 
     public static ContentSnapshot Snapshot() =>
         new(
@@ -96,6 +98,7 @@ internal static class ClientContentFixture
                         Price = 60,
                         Modifiers = [new AttributeModifier(AttributeKind.Strength, 4)],
                         Rarity = RareRarity,
+                        Category = WeaponCategory,
                     },
                 ]),
                 DefinitionCatalog<NpcDefinition>.Empty,
@@ -121,6 +124,26 @@ internal static class ClientContentFixture
                         Color = new LookTint(110, 170, 255),
                     },
                 ]),
+                Vitals = new DefinitionCatalog<VitalDefinition>(
+                [
+                    new VitalDefinition
+                    {
+                        Id = Stamina,
+                        Key = "stamina",
+                        Name = new LocalizationKey("vital.stamina.name"),
+                        Maximum = 100,
+                        StartingAmount = 100,
+                    },
+                ]),
+                ItemCategories = new DefinitionCatalog<ItemCategoryDefinition>(
+                [
+                    new ItemCategoryDefinition
+                    {
+                        Id = WeaponCategory,
+                        Key = "weapon",
+                        Name = new LocalizationKey("category.weapon.name"),
+                    },
+                ]),
             },
             new MapCatalog([SceneFixture.Map(Map)]),
             AssetCatalog.Empty,
@@ -139,6 +162,8 @@ internal static class ClientContentFixture
                         .Add(new LocalizationKey("item.potion.name"), "Potion")
                         .Add(new LocalizationKey("item.sword.name"), "Sword")
                         .Add(new LocalizationKey("rarity.rare.name"), "Rare")
+                        .Add(new LocalizationKey("vital.stamina.name"), "Stamina")
+                        .Add(new LocalizationKey("category.weapon.name"), "Weapon")
                         .Add(new LocalizationKey("shop.fixture.name"), "General Store")
                         .Add(new LocalizationKey("npc.merchant.name"), "Bruno")
                         .Add(new LocalizationKey("npc.villager.name"), "Lia")

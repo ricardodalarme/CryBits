@@ -341,6 +341,14 @@ public sealed class SnapshotProjection
 
                 break;
 
+            case SnapshotComponentId.CustomVitals:
+                if (Has<CustomVitals>(zone, handle))
+                {
+                    _writer.WriteCustomVitals(zone.World.Read<CustomVitals>(handle));
+                }
+
+                break;
+
             case SnapshotComponentId.QuestLog:
                 if (Has<QuestLog>(zone, handle))
                 {
@@ -442,7 +450,11 @@ public sealed class SnapshotProjection
                 Intelligence = attributes.Intelligence,
                 Agility = attributes.Agility,
                 Will = attributes.Will,
-                CustomStats = DerivedVitals.ResolveCustomStats(zone.Content, progression, equipment),
+                CustomStats = DerivedVitals.ResolveCustomStats(
+                    zone.Content,
+                    progression,
+                    equipment,
+                    zone.World.Read<PlayerProfile>(handle)),
             }
             : progression;
     }

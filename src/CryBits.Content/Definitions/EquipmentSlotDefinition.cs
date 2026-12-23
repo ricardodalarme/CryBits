@@ -52,6 +52,12 @@ public sealed record EquipmentSlotDefinition : Definition<EquipmentSlotDefinitio
     /// <summary>The level at which the slot opens, or zero when it is always open.</summary>
     public int RequiredLevel { get; init; }
 
+    /// <summary>The stat key the slot requires, or <see langword="null"/> when it requires no stat.</summary>
+    public string? RequiredStatKey { get; init; }
+
+    /// <summary>The minimum effective value of <see cref="RequiredStatKey"/>, when one is named.</summary>
+    public int RequiredStatValue { get; init; }
+
     /// <summary>The order the slot appears in lists.</summary>
     public int SortOrder { get; init; }
 

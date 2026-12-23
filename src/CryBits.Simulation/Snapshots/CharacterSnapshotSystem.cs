@@ -73,6 +73,10 @@ public readonly struct CharacterSnapshot
     /// Every content-defined equipment slot, with an empty item when nothing is worn, or a default array when
     /// the game defines none.
     /// </param>
+    /// <param name="customVitals">
+    /// The current values of the game's content-defined vital pools, or a default array when the game
+    /// defines none.
+    /// </param>
     public CharacterSnapshot(
         EntityKey key,
         EntityHandle handle,
@@ -95,7 +99,8 @@ public readonly struct CharacterSnapshot
         ZoneTransfer transfer,
         ImmutableArray<ModuleSaveSection> sections = default,
         ImmutableArray<StatSaveValue> stats = default,
-        ImmutableArray<EquipmentSaveSlot> customEquipment = default)
+        ImmutableArray<EquipmentSaveSlot> customEquipment = default,
+        ImmutableArray<VitalSaveValue> customVitals = default)
     {
         Key = key;
         Handle = handle;
@@ -119,6 +124,7 @@ public readonly struct CharacterSnapshot
         Sections = sections.IsDefault ? ImmutableArray<ModuleSaveSection>.Empty : sections;
         Stats = stats.IsDefault ? ImmutableArray<StatSaveValue>.Empty : stats;
         CustomEquipment = customEquipment.IsDefault ? ImmutableArray<EquipmentSaveSlot>.Empty : customEquipment;
+        CustomVitals = customVitals.IsDefault ? ImmutableArray<VitalSaveValue>.Empty : customVitals;
     }
 
     /// <summary>Gets the durable identity of the character.</summary>
@@ -186,6 +192,9 @@ public readonly struct CharacterSnapshot
 
     /// <summary>Gets every content-defined equipment slot; an empty item means nothing is worn.</summary>
     public ImmutableArray<EquipmentSaveSlot> CustomEquipment { get; }
+
+    /// <summary>Gets the current values of the game's content-defined vital pools.</summary>
+    public ImmutableArray<VitalSaveValue> CustomVitals { get; }
 }
 
 /// <summary>
@@ -742,7 +751,27 @@ public sealed class CharacterSnapshotSystem : ISystem
         || !previous.Transfer.Equals(current.Transfer)
         || !SameSections(previous.Sections, current.Sections)
         || !SameStats(previous.Stats, current.Stats)
+        || !SameVitals(previous.CustomVitals, current.CustomVitals)
         || !SameEquipment(previous.CustomEquipment, current.CustomEquipment);
+
+    /// <summary>Compares the saved content-defined vital values in order.</summary>
+    private static bool SameVitals(ImmutableArray<VitalSaveValue> left, ImmutableArray<VitalSaveValue> right)
+    {
+        if (left.Length != right.Length)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < left.Length; index++)
+        {
+            if (!left[index].Equals(right[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>Compares the saved custom equipment slots in order.</summary>
     private static bool SameEquipment(ImmutableArray<EquipmentSaveSlot> left, ImmutableArray<EquipmentSaveSlot> right)
@@ -867,6 +896,10 @@ public sealed class CharacterSnapshotSystem : ISystem
         var statValues = CaptureStats(context.Content, progression);
         var equipment = world.Read<EquipmentState>(handle);
         var customEquipment = CaptureCustomEquipment(context.Content, equipment);
+        var customPools = world.Components.TryGet<CustomVitals>(out _) && world.Has<CustomVitals>(handle)
+            ? world.Read<CustomVitals>(handle)
+            : default;
+        var customVitals = CaptureCustomVitals(context.Content, customPools);
 
         return new CharacterSnapshot(
             key,
@@ -890,7 +923,8 @@ public sealed class CharacterSnapshotSystem : ISystem
             transfer,
             sections,
             statValues,
-            customEquipment);
+            customEquipment,
+            customVitals);
     }
 
     /// <summary>Captures every content-defined equipment slot, worn or empty, by its stable key.</summary>
@@ -925,6 +959,28 @@ public sealed class CharacterSnapshotSystem : ISystem
         }
 
         return builder.Count == 0 ? ImmutableArray<EquipmentSaveSlot>.Empty : builder.ToImmutable();
+    }
+
+    /// <summary>Captures every content-defined vital pool by its stable key.</summary>
+    private static ImmutableArray<VitalSaveValue> CaptureCustomVitals(
+        ContentSnapshot content,
+        in CustomVitals pools)
+    {
+        var definitions = content.Definitions.Vitals;
+        if (definitions.Count == 0)
+        {
+            return ImmutableArray<VitalSaveValue>.Empty;
+        }
+
+        var all = definitions.All;
+        var count = Math.Min(all.Length, CustomVitals.Capacity);
+        var builder = ImmutableArray.CreateBuilder<VitalSaveValue>(count);
+        for (var index = 0; index < count; index++)
+        {
+            builder.Add(new VitalSaveValue(all[index].Key, pools.Current(index)));
+        }
+
+        return builder.MoveToImmutable();
     }
 
     /// <summary>Captures every content-defined stat allocation by its stable key.</summary>

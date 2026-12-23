@@ -17,4 +17,5 @@ namespace CryBits.Persistence.EntityFrameworkCore.Json;
 [JsonSerializable(typeof(CharacterStateDocumentV2))]
 [JsonSerializable(typeof(CharacterStateDocumentV3))]
 [JsonSerializable(typeof(CharacterStateDocumentV4))]
+[JsonSerializable(typeof(CharacterStateDocumentV5))]
 internal sealed partial class CharacterStateJsonContext : JsonSerializerContext;

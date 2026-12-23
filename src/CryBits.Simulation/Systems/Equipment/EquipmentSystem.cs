@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Contracts.Commands;
@@ -161,10 +162,10 @@ public sealed class EquipmentSystem : ISystem
         }
 
         var equipment = world.Read<EquipmentState>(command.Actor);
-        var level = world.Has<ProgressionComponent>(command.Actor)
-            ? world.Read<ProgressionComponent>(command.Actor).Level
-            : 1;
-        if (!TryDestination(context, definition, equipment, level, out var destination))
+        var progression = world.Has<ProgressionComponent>(command.Actor)
+            ? world.Read<ProgressionComponent>(command.Actor)
+            : new ProgressionComponent(0, 1, 0, 0, 0, 0, 0, 0);
+        if (!TryDestination(context, definition, profile, progression, equipment, out var destination))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
@@ -224,8 +225,9 @@ public sealed class EquipmentSystem : ISystem
     private static bool TryDestination(
         in SystemContext context,
         ItemDefinition definition,
+        in PlayerProfile profile,
+        in ProgressionComponent progression,
         in EquipmentState equipment,
-        int level,
         out int destination)
     {
         destination = -1;
@@ -239,11 +241,12 @@ public sealed class EquipmentSystem : ISystem
             if (context.Content.Definitions.EquipmentSlots.TryGet(customId, out var slotDefinition))
             {
                 if (slotDefinition is null
-                    || level < slotDefinition.RequiredLevel
+                    || progression.Level < slotDefinition.RequiredLevel
                     || !ItemCategoryRules.Fits(
                         context.Content.Definitions,
                         slotDefinition.Categories,
-                        definition.Category))
+                        definition.Category)
+                    || !MeetsRequiredStat(context.Content, profile, progression, equipment, slotDefinition))
                 {
                     return false;
                 }
@@ -269,6 +272,58 @@ public sealed class EquipmentSystem : ISystem
 
         destination = (int)slot;
         return destination < EquipmentState.Capacity;
+    }
+
+    private static bool MeetsRequiredStat(
+        ContentSnapshot content,
+        in PlayerProfile profile,
+        in ProgressionComponent progression,
+        in EquipmentState equipment,
+        EquipmentSlotDefinition slot)
+    {
+        if (slot.RequiredStatKey is not { } key)
+        {
+            return true;
+        }
+
+        if (BuiltInStats.IsBuiltIn(key))
+        {
+            if (!DerivedVitals.TryResolveAttributes(content, profile, progression, equipment, out var attributes))
+            {
+                return false;
+            }
+
+            var value = key switch
+            {
+                "strength" => attributes.Strength,
+                "endurance" => attributes.Endurance,
+                "intelligence" => attributes.Intelligence,
+                "agility" => attributes.Agility,
+                "will" => attributes.Will,
+                _ => 0,
+            };
+            return value >= slot.RequiredStatValue;
+        }
+
+        var all = content.Definitions.Stats.All;
+        var count = Math.Min(all.Length, StatValues.Capacity);
+        var index = -1;
+        for (var candidate = 0; candidate < count; candidate++)
+        {
+            if (string.Equals(all[candidate].Key, key, StringComparison.Ordinal))
+            {
+                index = candidate;
+                break;
+            }
+        }
+
+        if (index < 0)
+        {
+            return false;
+        }
+
+        var stats = DerivedVitals.ResolveCustomStats(content, progression, equipment, profile);
+        return stats.Get(index) >= slot.RequiredStatValue;
     }
 
     private static EquipmentSlot EventSlot(int index) =>

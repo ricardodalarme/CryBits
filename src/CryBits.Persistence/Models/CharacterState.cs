@@ -62,6 +62,10 @@ namespace CryBits.Persistence.Models;
 /// <param name="CustomEquipment">
 /// The equipped items in content-defined equipment slots, or a default array when none are worn.
 /// </param>
+/// <param name="CustomVitals">
+/// The current values of the game's content-defined vital pools, stored by vital key, or a default
+/// array when the character has none.
+/// </param>
 public sealed record CharacterState(
     int SchemaVersion,
     ZoneId Zone,
@@ -86,10 +90,11 @@ public sealed record CharacterState(
     Guid? LookId = null,
     ImmutableArray<ModuleSaveSection> Sections = default,
     ImmutableArray<StatValueState> Stats = default,
-    ImmutableArray<CustomEquipmentSlotState> CustomEquipment = default)
+    ImmutableArray<CustomEquipmentSlotState> CustomEquipment = default,
+    ImmutableArray<CustomVitalState> CustomVitals = default)
 {
     /// <summary>The document schema version this build writes.</summary>
-    public const int CurrentSchemaVersion = 4;
+    public const int CurrentSchemaVersion = 5;
 
     /// <summary>The maximum display-name length accepted by the durable document.</summary>
     public const int MaxDisplayNameLength = 64;
@@ -112,6 +117,7 @@ public sealed record CharacterState(
     private readonly ImmutableArray<ModuleSaveSection> _sections = NormalizeSections(Sections);
     private readonly ImmutableArray<StatValueState> _stats = NormalizeStats(Stats);
     private readonly ImmutableArray<CustomEquipmentSlotState> _customEquipment = NormalizeCustomEquipment(CustomEquipment);
+    private readonly ImmutableArray<CustomVitalState> _customVitals = NormalizeCustomVitals(CustomVitals);
     private readonly long _playedTicks = ValidateNonNegative(PlayedTicks, nameof(PlayedTicks));
 
     /// <summary>The durable document schema version.</summary>
@@ -272,6 +278,14 @@ public sealed record CharacterState(
         init => _customEquipment = NormalizeCustomEquipment(value);
     }
 
+    /// <summary>The current values of the game's content-defined vital pools, in key order.</summary>
+    /// <exception cref="ArgumentException">A vital key is blank or appears more than once.</exception>
+    public ImmutableArray<CustomVitalState> CustomVitals
+    {
+        get => _customVitals;
+        init => _customVitals = NormalizeCustomVitals(value);
+    }
+
     /// <summary>The total played time in authoritative ticks.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
     public long PlayedTicks
@@ -317,7 +331,28 @@ public sealed record CharacterState(
         && LookId == other.LookId
         && SectionsEqual(Sections, other.Sections)
         && StatsEqual(Stats, other.Stats)
-        && CustomEquipmentEqual(CustomEquipment, other.CustomEquipment);
+        && CustomEquipmentEqual(CustomEquipment, other.CustomEquipment)
+        && CustomVitalsEqual(CustomVitals, other.CustomVitals);
+
+    private static bool CustomVitalsEqual(
+        ImmutableArray<CustomVitalState> left,
+        ImmutableArray<CustomVitalState> right)
+    {
+        if (left.Length != right.Length)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < left.Length; index++)
+        {
+            if (!left[index].Equals(right[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     private static bool CustomEquipmentEqual(
         ImmutableArray<CustomEquipmentSlotState> left,
@@ -610,6 +645,36 @@ public sealed record CharacterState(
                 throw new ArgumentException(
                     $"The stat key '{stat.Key}' appears more than once.",
                     nameof(Stats));
+            }
+        }
+
+        return [.. sorted];
+    }
+
+    private static ImmutableArray<CustomVitalState> NormalizeCustomVitals(
+        ImmutableArray<CustomVitalState> value)
+    {
+        var vitals = value.IsDefault ? ImmutableArray<CustomVitalState>.Empty : value;
+        if (vitals.IsEmpty)
+        {
+            return ImmutableArray<CustomVitalState>.Empty;
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var sorted = vitals.ToArray();
+        Array.Sort(sorted, static (left, right) => string.CompareOrdinal(left.Key, right.Key));
+        foreach (var vital in sorted)
+        {
+            if (vital is null)
+            {
+                throw new ArgumentException("A vital value cannot be null.", nameof(CustomVitals));
+            }
+
+            if (!seen.Add(vital.Key))
+            {
+                throw new ArgumentException(
+                    $"The vital key '{vital.Key}' appears more than once.",
+                    nameof(CustomVitals));
             }
         }
 

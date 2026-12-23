@@ -74,6 +74,7 @@ public record ReplicationComponentFilter
             case SnapshotComponentId.Hotbar:
             case SnapshotComponentId.Progression:
             case SnapshotComponentId.QuestLog:
+            case SnapshotComponentId.CustomVitals:
                 return kind == EntityKind.Player && isOwner;
 
             default:

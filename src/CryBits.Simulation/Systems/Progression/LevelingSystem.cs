@@ -153,7 +153,11 @@ public sealed class LevelingSystem : ISystem
         var equipment = world.Has<EquipmentState>(handle)
             ? world.Read<EquipmentState>(handle)
             : EquipmentState.Empty;
-        var effective = DerivedVitals.ResolveCustomStats(context.Content, progression, equipment);
+        var effective = DerivedVitals.ResolveCustomStats(
+            context.Content,
+            progression,
+            equipment,
+            world.Read<PlayerProfile>(handle));
         if (effective.Get(index) >= all[index].Maximum)
         {
             context.Events?.Emit(new CommandRejectedEvent(

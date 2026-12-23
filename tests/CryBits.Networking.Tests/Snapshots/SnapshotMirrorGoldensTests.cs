@@ -45,6 +45,8 @@ public sealed class SnapshotMirrorGoldensTests
     [InlineData(SnapshotComponentId.GroundItem, 17)]
     [InlineData(SnapshotComponentId.DialogueSession, 18)]
     [InlineData(SnapshotComponentId.QuestLog, 19)]
+    [InlineData(SnapshotComponentId.CustomVitals, 20)]
+    [InlineData(SnapshotComponentId.MapAreaContact, 21)]
     public void ComponentId_NumericValuesArePinned(ushort actual, ushort expected)
     {
         Assert.Equal(expected, actual);
@@ -53,7 +55,7 @@ public sealed class SnapshotMirrorGoldensTests
     [Fact]
     public void ComponentId_HighestIsTheLastDeclaredId()
     {
-        Assert.Equal(19, SnapshotComponentId.Highest);
+        Assert.Equal(21, SnapshotComponentId.Highest);
         Assert.True(SnapshotComponentId.IsKnown(SnapshotComponentId.Position));
         Assert.True(SnapshotComponentId.IsKnown(SnapshotComponentId.Highest));
         Assert.False(SnapshotComponentId.IsKnown(0));

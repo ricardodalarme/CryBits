@@ -556,6 +556,10 @@ public sealed partial class ClientScreens
         BindTrade(bindings);
         BindSettings(bindings);
         BindKeyBindings(bindings);
+        bindings.DynamicValues = ResolveDynamicValue;
+        bindings.DynamicPercents = ResolveDynamicPercent;
+        bindings.DynamicFlags = ResolveDynamicFlag;
+        bindings.DynamicActions = ResolveDynamicAction;
         return bindings;
     }
 
@@ -656,12 +660,36 @@ public sealed partial class ClientScreens
 
     private void Stat(InterfaceBindings b, string name, AttributeKind kind, Func<ProgressionView, int> read)
     {
-        b.Values["player." + name] = () => Format(
-            "ui.hud.stat",
-            "{0}: {1}",
-            AttributeName(kind),
-            Player?.Progression is { } p ? read(p) : 0);
+        b.Values["player." + name] = () => StatWithSources(name, kind, read);
         b.Actions["rpg.spend_" + name] = () => Send(() => _session.AllocateStatAsync(kind));
+    }
+
+    private string StatWithSources(string name, AttributeKind kind, Func<ProgressionView, int> read)
+    {
+        int value = Player?.Progression is { } progression ? read(progression) : 0;
+        var level = Player?.Progression?.Level ?? 1;
+        var totals = ModifierTotals(name, level);
+        var baseStats = Player?.Profile is { } profile
+            && Content.Definitions.Classes.TryGet(profile.Class, out var characterClass)
+            && characterClass is not null
+            ? kind switch
+            {
+                AttributeKind.Strength => characterClass.BaseStats.Strength,
+                AttributeKind.Endurance => characterClass.BaseStats.Endurance,
+                AttributeKind.Intelligence => characterClass.BaseStats.Intelligence,
+                AttributeKind.Agility => characterClass.BaseStats.Agility,
+                AttributeKind.Will => characterClass.BaseStats.Will,
+                _ => 0,
+            }
+            : 0;
+        return Format(
+            "ui.hud.stat_sources",
+            "{0}: {1} (base {2}, flat {3}, percent {4}%)",
+            AttributeName(kind),
+            value,
+            baseStats,
+            totals.Flat,
+            PercentText(totals.Percent));
     }
 
     private long ExperienceFor(int level)
@@ -694,6 +722,8 @@ public sealed partial class ClientScreens
         b.Actions["rpg.close_shop"] = () => Shop = null;
         b.Actions["rpg.confirm_custom_stats"] = ConfirmCustomStats;
         b.Actions["rpg.undo_custom_stats"] = UndoCustomStats;
+        b.Values["inventory.filter"] = () => CategoryFilterText(ItemGridKind.Inventory);
+        b.Values["shop.filter"] = () => CategoryFilterText(ItemGridKind.Shop);
         b.Values["inventory.status"] = () => GridStatusText(ItemGridKind.Inventory);
         b.Values["equipment.status"] = () => GridStatusText(ItemGridKind.Equipment);
         b.Values["hotbar.status"] = () => GridStatusText(ItemGridKind.Hotbar);

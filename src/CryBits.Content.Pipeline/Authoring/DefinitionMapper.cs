@@ -251,6 +251,8 @@ internal static class DefinitionMapper
             StartDirection = AuthoringValues.Enum<Direction>(diagnostics, dto.StartDirection, source, "startDirection"),
             Looks = MapLooks(diagnostics, dto.Looks, source),
             Resistances = MapResistances(diagnostics, dto.Resistances, source),
+            Modifiers = MapModifiers(diagnostics, dto.Modifiers, source),
+            StatModifiers = MapStatModifiers(diagnostics, dto.StatModifiers, source),
         };
     }
 
@@ -379,6 +381,8 @@ internal static class DefinitionMapper
                 source,
                 "lookRole"),
             RequiredLevel = dto.RequiredLevel ?? 0,
+            RequiredStatKey = AuthoringValues.OptionalText(dto.RequiredStatKey),
+            RequiredStatValue = dto.RequiredStatValue ?? 0,
             SortOrder = dto.SortOrder ?? 0,
         };
     }
@@ -520,7 +524,9 @@ internal static class DefinitionMapper
             var entrySource = CompileSources.Entry(source, FormattableString.Invariant($"statModifiers[{index}]"));
             modifiers.Add(new StatModifier(
                 AuthoringValues.Text(diagnostics, dtos[index]?.Stat, entrySource, "stat"),
-                AuthoringValues.Int(diagnostics, dtos[index]?.Amount, entrySource, "amount")));
+                AuthoringValues.Int(diagnostics, dtos[index]?.Amount, entrySource, "amount"),
+                dtos[index]?.Percent ?? false,
+                dtos[index]?.PerLevel ?? false));
         }
 
         return modifiers.MoveToImmutable();
@@ -1081,7 +1087,9 @@ internal static class DefinitionMapper
                     dtos[i]?.Kind,
                     modifierSource,
                     "kind"),
-                AuthoringValues.Int(diagnostics, dtos[i]?.Amount, modifierSource, "amount"));
+                AuthoringValues.Int(diagnostics, dtos[i]?.Amount, modifierSource, "amount"),
+                dtos[i]?.Percent ?? false,
+                dtos[i]?.PerLevel ?? false);
         }
 
         return [.. modifiers];
