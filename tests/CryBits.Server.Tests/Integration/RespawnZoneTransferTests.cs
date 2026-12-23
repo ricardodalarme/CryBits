@@ -27,6 +27,9 @@ namespace CryBits.Server.Tests.Integration;
 /// </summary>
 public sealed class RespawnZoneTransferTests
 {
+    // The harness server ticks at 30 Hz.
+    private const int RespawnDelayTicks = DeathSystem.PlayerRespawnDelaySeconds * 30;
+
     private static readonly ZoneId SecondZone = new(Guid.Parse("12121212-1212-1212-1212-121212121212"));
     private static readonly ZoneId MissingZone = new(Guid.Parse("13131313-1313-1313-1313-131313131313"));
     private static readonly MapId SecondMapId = new(Guid.Parse("a2000000-0000-4000-8000-000000000001"));
@@ -81,7 +84,7 @@ public sealed class RespawnZoneTransferTests
         Assert.False(harness.SecondZone.World.Read<ZoneTransfer>(wildsHandle).HasTarget);
 
         // The respawn tick requests the transfer without moving the corpse onto the village map.
-        harness.Tick();
+        TickUntilRespawn(harness);
         var pending = harness.SecondZone.World.Read<ZoneTransfer>(wildsHandle);
         Assert.True(pending.HasTarget);
         Assert.Equal(TestData.Zone, pending.TargetZone);
@@ -176,9 +179,9 @@ public sealed class RespawnZoneTransferTests
             write.Value = current with { Hp = 0 };
         }
 
-        // The death tick schedules the ledger; the next tick requests a transfer to the missing zone.
+        // The death tick schedules the ledger; the respawn tick requests a transfer to the missing zone.
         harness.Tick();
-        harness.Tick();
+        TickUntilRespawn(harness);
 
         var pending = harness.SecondZone.World.Read<ZoneTransfer>(wildsHandle);
         Assert.True(pending.HasTarget);
@@ -334,7 +337,22 @@ public sealed class RespawnZoneTransferTests
         // Death schedules the respawn ledger on the next tick.
         harness.Tick();
         Assert.True(harness.SecondZone.World.Has<Spawn>(wildsHandle));
+
+        // Stop one tick short of the respawn, so a test can change the request before it is due.
+        for (var tick = 1; tick < RespawnDelayTicks; tick++)
+        {
+            harness.Tick();
+        }
+
         return (actor, key, wildsHandle);
+    }
+
+    private static void TickUntilRespawn(OnlineServerHarness harness)
+    {
+        for (var tick = 0; tick < RespawnDelayTicks; tick++)
+        {
+            harness.Tick();
+        }
     }
 
     private static void AssertStayedInSourceAndReRequested(

@@ -6,6 +6,7 @@ using CryBits.Core.Time;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Death;
 using CombatComponent = CryBits.Contracts.Components.Combat;
 using MovementComponent = CryBits.Contracts.Components.Movement;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
@@ -18,6 +19,9 @@ namespace CryBits.Simulation.Tests.Systems.Core;
 /// </summary>
 public sealed class DeathSystemTests
 {
+    // Every scenario dies on tick 10 of a 30 Hz zone.
+    private const long RespawnAt = 10 + (DeathSystem.PlayerRespawnDelaySeconds * 30);
+
     /// <summary>Death clears combat, aggro, path, movement, and transfer state and emits the fact once.</summary>
     [Fact]
     public void Death_clears_transient_state_and_emits_died()
@@ -74,7 +78,7 @@ public sealed class DeathSystemTests
         Assert.Equal(killer, died[0].Killer);
 
         Assert.True(zone.World.Has<Spawn>(player));
-        Assert.Equal(11, zone.World.Read<Spawn>(player).RespawnAtTick);
+        Assert.Equal(RespawnAt, zone.World.Read<Spawn>(player).RespawnAtTick);
         zone.Spatial.Validate(zone.World);
     }
 
@@ -86,9 +90,9 @@ public sealed class DeathSystemTests
         var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(4, 4), hp: 0);
 
         zone.RunPhase(SystemPhase.PostSimulation, 10);
-        Assert.Equal(11, zone.World.Read<Spawn>(player).RespawnAtTick);
+        Assert.Equal(RespawnAt, zone.World.Read<Spawn>(player).RespawnAtTick);
 
-        zone.RunPhase(SystemPhase.PostSimulation, 11);
+        zone.RunPhase(SystemPhase.PostSimulation, RespawnAt);
 
         var position = zone.World.Read<Position>(player);
         Assert.Equal(CoreSystemTestKit.ClassStart, position.Tile);
@@ -106,6 +110,26 @@ public sealed class DeathSystemTests
         var respawned = zone.Events<EntityRespawnedEvent>();
         Assert.Equal(1, respawned.Length);
         Assert.Equal(CoreSystemTestKit.ClassStart, respawned[0].Position);
+    }
+
+    /// <summary>The player stays down for the whole delay, so the death animation can be seen.</summary>
+    [Fact]
+    public void Player_stays_dead_until_the_respawn_delay_ends()
+    {
+        var zone = Zone();
+        var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(4, 4), hp: 0);
+
+        for (var tick = 10L; tick < RespawnAt; tick++)
+        {
+            zone.RunPhase(SystemPhase.PostSimulation, tick);
+            Assert.Equal(0, zone.World.Read<VitalsComponent>(player).Hp);
+            Assert.Equal(new TilePosition(4, 4), zone.World.Read<Position>(player).Tile);
+        }
+
+        zone.RunPhase(SystemPhase.PostSimulation, RespawnAt);
+
+        Assert.Equal(100, zone.World.Read<VitalsComponent>(player).Hp);
+        Assert.Equal(CoreSystemTestKit.ClassStart, zone.World.Read<Position>(player).Tile);
     }
 
     /// <summary>An NPC death schedules the respawn tick W4-I consumes and leaves the NPC dead here.</summary>
@@ -140,7 +164,7 @@ public sealed class DeathSystemTests
         zone.RunPhase(SystemPhase.PostSimulation, 10);
         Assert.Equal(1, zone.Events<EntityDiedEvent>().Length);
 
-        zone.RunPhase(SystemPhase.PostSimulation, 11);
+        zone.RunPhase(SystemPhase.PostSimulation, RespawnAt);
         Assert.Equal(0, zone.Events<EntityDiedEvent>().Length);
     }
 
@@ -166,7 +190,7 @@ public sealed class DeathSystemTests
         var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(4, 4), hp: 0);
 
         zone.RunPhase(SystemPhase.PostSimulation, 10);
-        zone.RunPhase(SystemPhase.PostSimulation, 11);
+        zone.RunPhase(SystemPhase.PostSimulation, RespawnAt);
 
         Assert.Equal(new TilePosition(1, 0), zone.World.Read<Position>(player).Tile);
         Assert.Equal(1, zone.Events<EntityRespawnedEvent>().Length);
@@ -186,16 +210,16 @@ public sealed class DeathSystemTests
         var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(4, 4), hp: 0);
 
         zone.RunPhase(SystemPhase.PostSimulation, 10);
-        zone.RunPhase(SystemPhase.PostSimulation, 11);
+        zone.RunPhase(SystemPhase.PostSimulation, RespawnAt);
 
         Assert.Equal(new TilePosition(4, 4), zone.World.Read<Position>(player).Tile);
         Assert.Equal(0, zone.World.Read<VitalsComponent>(player).Hp);
-        Assert.Equal(12, zone.World.Read<Spawn>(player).RespawnAtTick);
+        Assert.Equal(RespawnAt + 1, zone.World.Read<Spawn>(player).RespawnAtTick);
         Assert.Equal(0, zone.Events<EntityRespawnedEvent>().Length);
         zone.Spatial.Validate(zone.World);
 
-        zone.RunPhase(SystemPhase.PostSimulation, 12);
-        Assert.Equal(13, zone.World.Read<Spawn>(player).RespawnAtTick);
+        zone.RunPhase(SystemPhase.PostSimulation, RespawnAt + 1);
+        Assert.Equal(RespawnAt + 2, zone.World.Read<Spawn>(player).RespawnAtTick);
     }
 
     /// <summary>A respawn that changes map emits a warp fact as well as the respawn fact.</summary>
@@ -206,7 +230,7 @@ public sealed class DeathSystemTests
         var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(4, 4), hp: 0);
 
         zone.RunPhase(SystemPhase.PostSimulation, 10);
-        zone.RunPhase(SystemPhase.PostSimulation, 11);
+        zone.RunPhase(SystemPhase.PostSimulation, RespawnAt);
 
         var position = zone.World.Read<Position>(player);
         Assert.Equal(CoreSystemTestKit.WarpMap, position.Map);
@@ -232,16 +256,16 @@ public sealed class DeathSystemTests
         zone.World.Add(player, default(ZoneTransfer));
 
         zone.RunPhase(SystemPhase.PostSimulation, 10);
-        Assert.Equal(11, zone.World.Read<Spawn>(player).RespawnAtTick);
+        Assert.Equal(RespawnAt, zone.World.Read<Spawn>(player).RespawnAtTick);
 
-        zone.RunPhase(SystemPhase.PostSimulation, 11);
+        zone.RunPhase(SystemPhase.PostSimulation, RespawnAt);
 
         var position = zone.World.Read<Position>(player);
         Assert.Equal(CoreSystemTestKit.Map, position.Map);
         Assert.Equal(new TilePosition(4, 4), position.Tile);
         Assert.Equal(0, zone.World.Read<VitalsComponent>(player).Hp);
         Assert.True(zone.World.Has<Spawn>(player));
-        Assert.Equal(11, zone.World.Read<Spawn>(player).RespawnAtTick);
+        Assert.Equal(RespawnAt, zone.World.Read<Spawn>(player).RespawnAtTick);
 
         var transfer = zone.World.Read<ZoneTransfer>(player);
         Assert.True(transfer.HasTarget);
@@ -264,13 +288,13 @@ public sealed class DeathSystemTests
         zone.World.Add(player, default(ZoneTransfer));
 
         zone.RunPhase(SystemPhase.PostSimulation, 10);
-        zone.RunPhase(SystemPhase.PostSimulation, 11);
+        zone.RunPhase(SystemPhase.PostSimulation, RespawnAt);
 
         ulong revision = zone.World.Revision;
         var transfer = zone.World.Read<ZoneTransfer>(player);
         var spawn = zone.World.Read<Spawn>(player);
 
-        zone.RunPhase(SystemPhase.PostSimulation, 12);
+        zone.RunPhase(SystemPhase.PostSimulation, RespawnAt + 1);
 
         Assert.Equal(revision, zone.World.Revision);
         Assert.Equal(transfer, zone.World.Read<ZoneTransfer>(player));
@@ -292,11 +316,11 @@ public sealed class DeathSystemTests
         zone.World.Add(player, default(ZoneTransfer));
 
         zone.RunPhase(SystemPhase.PostSimulation, 10);
-        zone.RunPhase(SystemPhase.PostSimulation, 11);
+        zone.RunPhase(SystemPhase.PostSimulation, RespawnAt);
 
         Assert.Equal(CoreSystemTestKit.Map, zone.World.Read<Position>(player).Map);
         Assert.Equal(0, zone.World.Read<VitalsComponent>(player).Hp);
-        Assert.Equal(12, zone.World.Read<Spawn>(player).RespawnAtTick);
+        Assert.Equal(RespawnAt + 1, zone.World.Read<Spawn>(player).RespawnAtTick);
         Assert.False(zone.World.Read<ZoneTransfer>(player).HasTarget);
         Assert.Equal(0, zone.Events<EntityRespawnedEvent>().Length);
         zone.Spatial.Validate(zone.World);
@@ -311,7 +335,7 @@ public sealed class DeathSystemTests
         zone.World.Add(player, default(ZoneTransfer));
 
         zone.RunPhase(SystemPhase.PostSimulation, 10);
-        zone.RunPhase(SystemPhase.PostSimulation, 11);
+        zone.RunPhase(SystemPhase.PostSimulation, RespawnAt);
         Assert.True(zone.World.Read<ZoneTransfer>(player).HasTarget);
 
         using (var write = zone.World.Write<VitalsComponent>(player))
@@ -320,7 +344,7 @@ public sealed class DeathSystemTests
             write.Value = vitals with { Hp = vitals.MaxHp };
         }
 
-        zone.RunPhase(SystemPhase.PostSimulation, 12);
+        zone.RunPhase(SystemPhase.PostSimulation, RespawnAt + 1);
 
         Assert.False(zone.World.Read<ZoneTransfer>(player).HasTarget);
         Assert.Equal(0, zone.World.Read<Spawn>(player).RespawnAtTick);
@@ -432,7 +456,7 @@ public sealed class DeathSystemTests
         var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(4, 4), hp: 0);
 
         zone.RunPhase(SystemPhase.PostSimulation, 10);
-        Assert.Equal(11, zone.World.Read<Spawn>(player).RespawnAtTick);
+        Assert.Equal(RespawnAt, zone.World.Read<Spawn>(player).RespawnAtTick);
 
         using (var write = zone.World.Write<VitalsComponent>(player))
         {
@@ -440,7 +464,7 @@ public sealed class DeathSystemTests
             write.Value = vitals with { Hp = vitals.MaxHp };
         }
 
-        zone.RunPhase(SystemPhase.PostSimulation, 11);
+        zone.RunPhase(SystemPhase.PostSimulation, RespawnAt);
         Assert.Equal(0, zone.World.Read<Spawn>(player).RespawnAtTick);
         Assert.Equal(0, zone.Events<EntityRespawnedEvent>().Length);
 
@@ -450,12 +474,13 @@ public sealed class DeathSystemTests
             write.Value = vitals with { Hp = 0 };
         }
 
-        zone.RunPhase(SystemPhase.PostSimulation, 12);
-        Assert.Equal(13, zone.World.Read<Spawn>(player).RespawnAtTick);
+        zone.RunPhase(SystemPhase.PostSimulation, RespawnAt + 1);
+        long secondRespawnAt = RespawnAt + 1 + (DeathSystem.PlayerRespawnDelaySeconds * 30);
+        Assert.Equal(secondRespawnAt, zone.World.Read<Spawn>(player).RespawnAtTick);
         Assert.Equal(1, zone.Events<EntityDiedEvent>().Length);
         Assert.Equal(0, zone.Events<EntityRespawnedEvent>().Length);
 
-        zone.RunPhase(SystemPhase.PostSimulation, 13);
+        zone.RunPhase(SystemPhase.PostSimulation, secondRespawnAt);
         Assert.Equal(CoreSystemTestKit.ClassStart, zone.World.Read<Position>(player).Tile);
     }
 
@@ -533,7 +558,7 @@ public sealed class DeathSystemTests
         zone.World.Add(player, default(ZoneTransfer));
 
         zone.RunPhase(SystemPhase.PostSimulation, 10);
-        zone.RunPhase(SystemPhase.PostSimulation, 11);
+        zone.RunPhase(SystemPhase.PostSimulation, RespawnAt);
         return StateHasher.Hash(zone.World);
     }
 

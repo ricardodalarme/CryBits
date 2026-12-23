@@ -459,6 +459,13 @@ internal sealed partial class CryBitsGame : Game
         }
 
         (Heading heading, bool run) = HeldHeading(keyboard, pad, modal);
+
+        // The server refuses a dead character's moves; predicting them would walk the body and snap it back.
+        if (_screens.Player is { Vitals: { MaxHp: > 0, Hp: <= 0 } })
+        {
+            heading = Heading.None;
+        }
+
         _moving = heading != Heading.None;
         _ = _graph.Session.SendMoveAsync(heading, run);
     }

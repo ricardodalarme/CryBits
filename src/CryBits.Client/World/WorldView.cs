@@ -135,6 +135,7 @@ internal sealed partial class WorldView : IDisposable
 
         foreach (ReplicaEntity entity in _replica.Entities)
         {
+            _animationCues.Observe(entity.Key, entity.Vitals is { MaxHp: > 0, Hp: <= 0 });
             if (_clockStarted && entity.PositionHistory.HasSamples)
             {
                 _shown[entity.Key] = _clock.Resolve(entity.PositionHistory.Samples).World;

@@ -278,8 +278,8 @@ internal static class HarnessFixtures
         builder.At(110).Move(Bob, Direction.Left);
         builder.At(111).Move(Bob, Direction.None);
         builder.At(150).Kill(Bob);
-        builder.At(200).Move(Bob, Direction.Down);
-        builder.At(201).Move(Bob, Direction.None);
+        builder.At(230).Move(Bob, Direction.Down);
+        builder.At(231).Move(Bob, Direction.None);
 
         for (var tick = 35; tick < ticks; tick += 32)
         {

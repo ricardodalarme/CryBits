@@ -1,4 +1,5 @@
 using CryBits.Content.Catalogs;
+using CryBits.Simulation.Systems.Death;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Contracts.Components;
@@ -117,7 +118,8 @@ public sealed class CustomVitalsSystemTests
         var zone = InventoryTestKit.NewZone(Content(decayAmount: 10, decayIntervalTicks: 1000, atZero: VitalZeroBehaviour.Die));
         var player = AddPlayer(zone, 1, current: 10);
 
-        for (var tick = 1000; tick < 1010; tick++)
+        // The pool empties on tick 1000; the respawn follows the authored delay.
+        for (var tick = 1000; tick < 1010 + (DeathSystem.PlayerRespawnDelaySeconds * 30); tick++)
         {
             zone.RunGameplay(tick);
         }
