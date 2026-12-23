@@ -1075,7 +1075,7 @@ public sealed class ServerTickHost :
         SnapshotTickSessions();
 
         var result = _pipeline.Execute(tick);
-        EmitPartyChanges(tick);
+        EmitPartyChanges();
         UpdatePartyRosters(tick);
 
         var faulted = _pipeline.FaultedZones;
@@ -2332,8 +2332,7 @@ public sealed class ServerTickHost :
     }
 
     /// <summary>Drains the party registry's facts and tells every entitled player.</summary>
-    /// <param name="tick">The tick the facts belong to.</param>
-    private void EmitPartyChanges(Tick tick)
+    private void EmitPartyChanges()
     {
         if (_parties is null)
         {
@@ -2360,7 +2359,7 @@ public sealed class ServerTickHost :
         for (var index = 0; index < count; index++)
         {
             var fact = facts[index];
-            var change = new PartyChangedEvent(fact.Member, fact.Kind, fact.Leader, tick);
+            var change = new PartyChangedEvent(fact.Member, fact.Kind, fact.Leader, fact.Tick);
 
             switch (fact.Kind)
             {

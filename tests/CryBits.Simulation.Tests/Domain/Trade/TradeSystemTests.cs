@@ -176,6 +176,15 @@ public sealed class TradeSystemTests
                 TradeChangeKind.Confirmed,
             ],
             updates.Select(update => update.Change).ToArray());
+        // An intermediate offer update carries the offers as they stood when it was recorded, not the
+        // offers a later command in the same tick added.
+        Assert.Equal(1, updates[1].Version);
+        Assert.Equal(1, updates[1].OfferCountA);
+        Assert.Equal(0, updates[1].OfferCountB);
+        Assert.Equal(5, updates[1].OffersA[0].Amount);
+        Assert.Equal(2, updates[2].Version);
+        Assert.Equal(1, updates[2].OfferCountA);
+        Assert.Equal(1, updates[2].OfferCountB);
         Assert.Equal(zone.World.Entities.Key(a), updates[^1].ParticipantA);
         Assert.Equal(zone.World.Entities.Key(b), updates[^1].ParticipantB);
         Assert.Equal(2, updates[^1].Version);

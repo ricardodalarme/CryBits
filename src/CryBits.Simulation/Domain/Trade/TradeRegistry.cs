@@ -1,5 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Contracts;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Contracts.Components;
@@ -123,6 +124,7 @@ public sealed class TradeRegistry : IInventoryReservationQuery
     /// </summary>
     /// <remarks>
     /// The span is a view over registry storage and is valid until the next mutation, drain, or clear.
+    /// Each fact carries the offers as they were when the transition was recorded.
     /// </remarks>
     public ReadOnlySpan<TradeChangeFact> PendingChanges => _changes.AsSpan(0, _changeCount);
 
@@ -999,6 +1001,8 @@ public sealed class TradeRegistry : IInventoryReservationQuery
 
         var confirmedA = session.Version >= 0 && session.ConfirmedVersionA == session.Version;
         var confirmedB = session.Version >= 0 && session.ConfirmedVersionB == session.Version;
+        SnapshotOffers(session.OffersA, session.OfferCountA, out var offersA, out var offerCountA);
+        SnapshotOffers(session.OffersB, session.OfferCountB, out var offersB, out var offerCountB);
         _changes[_changeCount] = new TradeChangeFact(
             session.Id,
             session.ParticipantA,
@@ -1007,8 +1011,33 @@ public sealed class TradeRegistry : IInventoryReservationQuery
             session.Version,
             confirmedA,
             confirmedB,
+            offersA,
+            offersB,
+            offerCountA,
+            offerCountB,
             tick);
         _changeCount++;
+    }
+
+    /// <summary>Copies one side's offers into immutable event storage at record time.</summary>
+    /// <param name="offers">The session's inline offer storage.</param>
+    /// <param name="count">The number of valid offers.</param>
+    /// <param name="snapshot">The copied offers.</param>
+    /// <param name="snapshotCount">The number of valid copied offers.</param>
+    private static void SnapshotOffers(
+        in TradeOfferBuffer offers,
+        int count,
+        out TradeOfferList snapshot,
+        out int snapshotCount)
+    {
+        snapshot = default;
+        snapshotCount = Math.Min(count, TradeUpdatedEvent.MaxOffersPerSide);
+
+        for (var index = 0; index < snapshotCount; index++)
+        {
+            var offer = offers[index];
+            snapshot[index] = new TradeOfferSnapshot(offer.Slot, offer.Item.Value, offer.Amount);
+        }
     }
 
     /// <summary>Moves the buffered change facts to a caller-owned buffer, keeping the rest.</summary>
