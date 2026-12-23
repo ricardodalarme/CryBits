@@ -138,6 +138,20 @@ public sealed class ReferenceValidationTests
             FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}"));
     }
 
+    /// <summary>An empty palette slot means "nothing here" and is not a missing asset.</summary>
+    [Fact]
+    public void Empty_palette_slot_is_accepted()
+    {
+        var definition = ValidationTestData.CreateFirstDefinition() with
+        {
+            AssetPalette = [CryBits.Core.Ids.AssetId.Empty, ValidationTestData.TilesetTextureAssetId],
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(definition));
+
+        ValidationAssertions.AssertDoesNotContain(report, ValidationCodes.MissingAsset);
+    }
+
     /// <summary>A tile index equal to the palette length is outside the palette.</summary>
     [Fact]
     public void Palette_index_equal_to_the_palette_length_is_reported()
