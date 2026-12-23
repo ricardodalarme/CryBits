@@ -154,8 +154,8 @@ public sealed class ModuleDefinitionEditorTests
         var headers = tabs.Items.OfType<Avalonia.Controls.TabItem>()
             .Select(static tab => tab.Header?.ToString())
             .ToArray();
-        Assert.Contains("mygame.ore", headers);
-        tabs.SelectedIndex = Array.IndexOf(headers, "mygame.ore");
+        Assert.Contains("Ore", headers);
+        tabs.SelectedIndex = Array.IndexOf(headers, "Ore");
         AvaloniaTestHost.Pump();
         Assert.Equal("mygame.ore", module.SelectedKind.DefinitionName);
         Assert.Single(module.Definitions);
