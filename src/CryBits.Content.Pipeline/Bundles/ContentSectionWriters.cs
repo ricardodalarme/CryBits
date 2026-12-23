@@ -30,6 +30,7 @@ internal static class ContentSectionWriters
     private const uint RulesMagic = 0x4C555243; // "CRUL"
     private const uint LocalizationMagic = 0x434F4C43; // "CLOC"
     private const uint UiMagic = 0x44495543; // "CUID"
+    private const uint UiFilesMagic = 0x46495543; // "CUIF"
     private const uint MapsMagic = 0x50414D43; // "CMAP"
     private const uint MetadataMagic = 0x54454D43; // "CMET"
 
@@ -262,6 +263,31 @@ internal static class ContentSectionWriters
             writer.WriteGuid(document.Id);
             writer.WriteUInt32(checked((uint)document.Payload.Length));
             writer.WriteBytes(document.Payload);
+        }
+
+        return writer.ToArray();
+    }
+
+    /// <summary>Encodes the client-only Gum interface files section.</summary>
+    /// <param name="files">The interface files, in any order.</param>
+    /// <returns>The canonical payload with files in ascending path order.</returns>
+    internal static byte[] WriteUiFiles(IEnumerable<Authoring.UiProjectLoader.UiFile> files)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+
+        var ordered = new List<Authoring.UiProjectLoader.UiFile>(files);
+        ordered.Sort(static (left, right) => string.CompareOrdinal(left.Path, right.Path));
+
+        var writer = new SectionWriter(4096);
+        writer.WriteUInt32(UiFilesMagic);
+        writer.WriteUInt16(1);
+        writer.WriteUInt16(0);
+        writer.WriteUInt32(checked((uint)ordered.Count));
+        foreach (var file in ordered)
+        {
+            writer.WriteString(file.Path);
+            writer.WriteUInt32(checked((uint)file.Payload.Length));
+            writer.WriteBytes(file.Payload);
         }
 
         return writer.ToArray();

@@ -7,6 +7,7 @@ using CryBits.Content.Reading;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Assets;
+using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 
 namespace CryBits.Client.Content;
@@ -22,8 +23,15 @@ public sealed class GameFolder : IContentSnapshotLoader, IAssetImageSource
     private readonly ContentSnapshot _snapshot;
     private readonly Dictionary<AssetId, CompiledAsset> _assets;
     private readonly Dictionary<int, AtlasPage> _pages;
+    private readonly ImmutableArray<ContentUiFile> _uiFiles;
 
-    private GameFolder(string root, byte[] bundle, ContentCache cache, ContentSnapshot snapshot, AssetSection assets)
+    private GameFolder(
+        string root,
+        byte[] bundle,
+        ContentCache cache,
+        ContentSnapshot snapshot,
+        AssetSection assets,
+        ImmutableArray<ContentUiFile> uiFiles)
     {
         Root = root;
         _bundle = bundle;
@@ -31,6 +39,7 @@ public sealed class GameFolder : IContentSnapshotLoader, IAssetImageSource
         _snapshot = snapshot;
         _assets = assets.Assets.ToDictionary(static asset => asset.Id);
         _pages = assets.Pages.ToDictionary(static page => page.Index);
+        _uiFiles = uiFiles;
     }
 
     /// <summary>The folder the bundle was read from.</summary>
@@ -38,6 +47,9 @@ public sealed class GameFolder : IContentSnapshotLoader, IAssetImageSource
 
     /// <summary>The decoded content.</summary>
     public ContentSnapshot Snapshot => _snapshot;
+
+    /// <summary>The Gum interface files compiled into the client part of the bundle, in path order.</summary>
+    public ImmutableArray<ContentUiFile> UiFiles => _uiFiles;
 
     /// <summary>Reads a compiled game.</summary>
     /// <param name="path">The folder holding one <c>.cbz</c> bundle, or the bundle file itself.</param>
@@ -65,13 +77,28 @@ public sealed class GameFolder : IContentSnapshotLoader, IAssetImageSource
         ContentBundleReadResult container = ContentBundleReader.Read(bundle, schema);
         ContentSection section = container.Bundle!.Sections.Single(
             static s => (ushort)s.Id == (ushort)ContentSectionId.Assets);
+        ImmutableArray<ContentUiFile> uiFiles = [];
+        ContentSection? uiSection = container.Bundle.Sections.FirstOrDefault(
+            static s => (ushort)s.Id == (ushort)ContentSectionId.UiFiles);
+        if (uiSection is { Payload.Length: > 0 } present)
+        {
+            try
+            {
+                uiFiles = UiFilesSectionReader.Read(present.Payload.Span);
+            }
+            catch (InvalidDataException exception)
+            {
+                throw new InvalidDataException($"{file}: {exception.Message}", exception);
+            }
+        }
 
         return new GameFolder(
             Path.GetDirectoryName(file)!,
             bundle,
             cache,
             decoded.Snapshot,
-            AssetSectionCodec.Read(section.Payload.Span));
+            AssetSectionCodec.Read(section.Payload.Span),
+            uiFiles);
     }
 
     /// <inheritdoc />

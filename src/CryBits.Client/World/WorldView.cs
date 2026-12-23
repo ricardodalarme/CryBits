@@ -11,6 +11,7 @@ using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Interpolation;
 using CryBits.Rendering.Map;
+using CryBits.Client.Interface;
 using CryBits.Client.MonoGame;
 using CryBits.Rendering.Scenes;
 using CryBits.Rendering.Text;
@@ -49,10 +50,10 @@ internal sealed partial class WorldView : IDisposable
         ContentSnapshot content,
         ReplicaWorld replica,
         ClientEventStream events,
-        string fontFolder,
+        Interface.InterfaceFiles interfaceFiles,
         Func<PredictionQueue?>? prediction = null)
     {
-        var (font, page) = LoadFont(device, fontFolder);
+        var (font, page) = LoadFont(device, interfaceFiles);
         _labels = new WorldLabels(FontPage, font.LineHeight);
         _events = events.Subscribe();
         _prediction = prediction ?? (static () => null);

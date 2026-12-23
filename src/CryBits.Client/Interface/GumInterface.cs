@@ -54,28 +54,31 @@ public sealed partial class GumInterface
 
     /// <summary>Loads the project.</summary>
     /// <param name="game">The window.</param>
-    /// <param name="projectPath">The <c>.gumj</c> file.</param>
+    /// <param name="files">The interface files, already mounted for Gum.</param>
     /// <param name="bindings">The names screens may use.</param>
     /// <param name="icons">The picture of an item.</param>
     /// <param name="script">Input that replaces the mouse and keyboard.</param>
     /// <param name="windowSize">The current window size in pixels, for remembered positions.</param>
     /// <param name="savedWindowPosition">Returns a remembered window position, or <see langword="null"/>.</param>
     /// <param name="windowMoved">Called after a window is dragged, with its new position.</param>
-    public GumInterface(Game game, string projectPath, InterfaceBindings bindings,
+    public GumInterface(Game game, InterfaceFiles files, InterfaceBindings bindings,
         Func<AssetId, Texture2D?> icons,
         ScriptPlayer? script = null,
         Func<(int Width, int Height)>? windowSize = null,
         Func<string, int, int, WindowPosition?>? savedWindowPosition = null,
         Action<string, int, int, float, float>? windowMoved = null)
     {
+        ArgumentNullException.ThrowIfNull(files);
+
         _bindings = bindings;
         _icons = icons;
         _windowSize = windowSize;
         _savedWindowPosition = savedWindowPosition;
         _windowMoved = windowMoved;
-        ProjectPath = projectPath;
-        _project = GumService.Default.Initialize(game, projectPath)
-            ?? throw new InvalidDataException("The interface project did not load: " + projectPath);
+        ProjectPath = files.ProjectPath;
+        files.Mount();
+        _project = GumService.Default.Initialize(game, files.ProjectPath)
+            ?? throw new InvalidDataException("The interface project did not load: " + files.ProjectPath);
         if (script is not null)
         {
             FormsUtilities.SetCursor(new ScriptCursor(game.Window, script));

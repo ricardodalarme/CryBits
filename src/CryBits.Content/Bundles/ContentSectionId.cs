@@ -36,4 +36,7 @@ public enum ContentSectionId : ushort
 
     /// <summary>Bundle metadata such as the authoring tool version and validation summary.</summary>
     Metadata = 7,
+
+    /// <summary>The client-only Gum interface project files, images and fonts.</summary>
+    UiFiles = 8,
 }

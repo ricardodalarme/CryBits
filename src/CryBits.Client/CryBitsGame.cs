@@ -79,11 +79,14 @@ internal sealed partial class CryBitsGame : Game
             _screens.SetMasterVolume(_options.Volume);
         }
 
-        // A game folder may ship its own interface; the client carries a plain default.
-        var own = Path.Combine(_graph.Game.Root, "ui", "Game.gumj");
+        // The compiled bundle carries the game's interface; a game without one uses the client's default.
+        Interface.InterfaceFiles interfaceFiles = _graph.Game.UiFiles.IsDefaultOrEmpty
+            ? Interface.InterfaceFiles.FromFolder(Path.Combine(AppContext.BaseDirectory, "ui"))
+            : Interface.InterfaceFiles.FromBundle(_graph.Game.UiFiles, _graph.Game.Snapshot.Revision);
+        interfaceFiles.Mount();
         _interface = new GumInterface(
             this,
-            File.Exists(own) ? own : Path.Combine(AppContext.BaseDirectory, "ui", "Game.gumj"),
+            interfaceFiles,
             _screens.Bindings,
             Icon,
             _script,
@@ -96,7 +99,7 @@ internal sealed partial class CryBitsGame : Game
             _graph.Game.Snapshot,
             _graph.World,
             _graph.Runtime.Events,
-            Path.Combine(Path.GetDirectoryName(_interface.ProjectPath)!, "FontCache"),
+            interfaceFiles,
             () => _graph.Runtime.Prediction);
         StartSound();
         _screens.OptionsChanged += ApplyOptions;

@@ -17,13 +17,27 @@ internal sealed partial class WorldView
 {
     private static readonly AssetId FontPage = new(new Guid("6b1f4d52-0f0e-4f55-9a57-3c7f8a5b2d10"));
 
-    private static (FontAtlas Font, AssetImage Page) LoadFont(GraphicsDevice device, string folder)
+    private static (FontAtlas Font, AssetImage Page) LoadFont(GraphicsDevice device, Interface.InterfaceFiles files)
     {
-        var file = Directory.GetFiles(folder, "Font14*_Bold.fnt").FirstOrDefault()
-            ?? throw new InvalidDataException($"The interface needs a bold 14 point font in {folder}.");
-        var (atlas, page) = BitmapFont.Parse(File.ReadAllText(file), FontPage);
+        string file = files.Paths()
+            .FirstOrDefault(static path =>
+                path.StartsWith("FontCache/", StringComparison.OrdinalIgnoreCase)
+                && Path.GetFileName(path).StartsWith("Font14", StringComparison.OrdinalIgnoreCase)
+                && path.EndsWith("_Bold.fnt", StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidDataException("The interface needs a bold 14 point font in its FontCache folder.");
+        if (!files.TryRead(file, out byte[] fnt))
+        {
+            throw new InvalidDataException($"The interface font '{file}' could not be read.");
+        }
 
-        using FileStream stream = File.OpenRead(Path.Combine(folder, page));
+        var (atlas, page) = BitmapFont.Parse(System.Text.Encoding.UTF8.GetString(fnt), FontPage);
+        string pagePath = "FontCache/" + page;
+        if (!files.TryRead(pagePath, out byte[] png))
+        {
+            throw new InvalidDataException($"The interface font page '{pagePath}' is missing.");
+        }
+
+        using var stream = new MemoryStream(png, writable: false);
         using Texture2D texture = Texture2D.FromStream(device, stream);
         var pixels = new byte[texture.Width * texture.Height * 4];
         texture.GetData(pixels);
