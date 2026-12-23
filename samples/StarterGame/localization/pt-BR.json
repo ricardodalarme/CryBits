@@ -244,6 +244,7 @@
     "ui.refusal.inventory_full": "Sua mochila está cheia.",
     "ui.refusal.out_of_range": "Esse espaço não existe.",
     "ui.refusal.invalid_state": "Você não pode fazer isso agora.",
+    "ui.refusal.requirement_not_met": "Seu nível ou atributos não atendem ao que um espaço exige.",
     "ui.refusal.reservation_conflict": "Esse espaço está reservado para uma troca.",
     "ui.refusal.on_cooldown": "Espere um momento antes de fazer isso de novo.",
     "ui.refusal.rate_limited": "Rápido demais. Espere um momento.",

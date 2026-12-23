@@ -5,6 +5,7 @@ using CryBits.Content.Localization;
 using CryBits.Content.Rules;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
@@ -35,6 +36,12 @@ public sealed class CustomEquipmentTests
 
     private static readonly ContentId<ItemDefinition> SecondRing =
         new(Guid.Parse("90000000-0000-4000-8000-000000000004"));
+
+    private static readonly ContentId<ItemDefinition> Charm =
+        new(Guid.Parse("90000000-0000-4000-8000-000000000008"));
+
+    private static readonly ContentId<ItemDefinition> PlainShield =
+        new(Guid.Parse("90000000-0000-4000-8000-000000000009"));
 
     private static readonly ContentId<StatDefinition> Luck =
         new(Guid.Parse("90000000-0000-4000-8000-000000000005"));
@@ -103,9 +110,11 @@ public sealed class CustomEquipmentTests
             StatModifiers = [new StatModifier("luck", 2)],
         };
         var second = ring with { Id = SecondRing, Name = new LocalizationKey("item.ring2.name") };
+        var charm = ring with { Id = Charm, EquipSlotId = null, EquipSlot = EquipmentSlot.Shield, Category = null };
+        var shield = charm with { Id = PlainShield, StatModifiers = [] };
         var definitions = new DefinitionSet(
             baseContent.Definitions.Classes,
-            new DefinitionCatalog<ItemDefinition>([.. baseContent.Definitions.Items.Items, ring, second]),
+            new DefinitionCatalog<ItemDefinition>([.. baseContent.Definitions.Items.Items, ring, second, charm, shield]),
             baseContent.Definitions.Npcs,
             baseContent.Definitions.Shops,
             baseContent.Definitions.Tilesets)
@@ -228,6 +237,55 @@ public sealed class CustomEquipmentTests
         zone.AddCommand(new EquipCommand(ready, 2, 0));
         zone.RunPhase(SystemPhase.Simulation, 3);
         Assert.Equal(new ItemStack(Ring, 1), zone.World.Read<EquipmentState>(ready).Get(6));
+    }
+
+    [Fact]
+    public void An_item_a_worn_ring_depends_on_cannot_be_taken_off_or_swapped_away()
+    {
+        var zone = InventoryTestKit.NewZone(Content(requiredStatKey: "luck", requiredStatValue: 3));
+        var player = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            inventory: InventoryTestKit.Inventory((Charm, 1), (Ring, 1), (PlainShield, 1)));
+        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.AddCommand(new EquipCommand(player, 2, 1));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+        var worn = zone.World.Read<EquipmentState>(player);
+        var shieldSlot = (int)EquipmentSlot.Shield;
+        Assert.Equal(new ItemStack(Ring, 1), worn.Get(6));
+
+        zone.AddCommand(new UnequipCommand(player, 3, shieldSlot));
+        zone.AddCommand(new EquipCommand(player, 4, 2));
+        zone.RunPhase(SystemPhase.Simulation, 2);
+
+        Assert.Equal(worn, zone.World.Read<EquipmentState>(player));
+        Assert.Equal(
+            [CommandRejectionReason.RequirementNotMet, CommandRejectionReason.RequirementNotMet],
+            zone.Events<CommandRejectedEvent>().ToArray().Select(static rejected => rejected.Reason));
+
+        zone.AddCommand(new UnequipCommand(player, 5, 6));
+        zone.AddCommand(new UnequipCommand(player, 6, shieldSlot));
+        zone.RunPhase(SystemPhase.Simulation, 3);
+
+        Assert.True(zone.World.Read<EquipmentState>(player).Get(shieldSlot).IsEmpty);
+        Assert.True(zone.World.Read<EquipmentState>(player).Get(6).IsEmpty);
+    }
+
+    [Fact]
+    public void The_ring_being_replaced_does_not_count_toward_the_requirement()
+    {
+        var zone = InventoryTestKit.NewZone(Content(requiredStatKey: "luck", requiredStatValue: 5));
+        var player = zone.AddPlayer(1, new TilePosition(1, 1), inventory: InventoryTestKit.Inventory((Ring, 1)));
+        using (var write = zone.World.Write<EquipmentState>(player))
+        {
+            write.Value = EquipmentState.Empty.With(6, new ItemStack(SecondRing, 1)).With(7, new ItemStack(SecondRing, 1));
+        }
+
+        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        Assert.Equal(new ItemStack(SecondRing, 1), zone.World.Read<EquipmentState>(player).Get(6));
+        Assert.Equal(new ItemStack(Ring, 1), zone.World.Read<InventoryState>(player).GetSlot(0));
     }
 
     [Fact]

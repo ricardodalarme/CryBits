@@ -48,4 +48,10 @@ public enum CommandRejectionReason
 
     /// <summary>The message body is unusable: empty, whitespace, or otherwise unfilterable text.</summary>
     InvalidMessage = 12,
+
+    /// <summary>
+    /// A level or stat requirement of an equipment slot is not met, or the change would leave a worn item
+    /// in a slot whose requirement it no longer meets.
+    /// </summary>
+    RequirementNotMet = 13,
 }

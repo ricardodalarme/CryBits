@@ -491,6 +491,7 @@ public sealed partial class ClientScreens
         CommandRejectionReason.RateLimited => "ui.refusal.rate_limited",
         CommandRejectionReason.Unauthorized => "ui.refusal.unauthorized",
         CommandRejectionReason.UnknownTarget => "ui.refusal.unknown_target",
+        CommandRejectionReason.RequirementNotMet => "ui.refusal.requirement_not_met",
         _ => null,
     };
 
@@ -507,6 +508,7 @@ public sealed partial class ClientScreens
         CommandRejectionReason.RateLimited => "Too fast. Wait a moment.",
         CommandRejectionReason.Unauthorized => "You cannot do that.",
         CommandRejectionReason.UnknownTarget => "That is no longer there.",
+        CommandRejectionReason.RequirementNotMet => "Your level or stats do not meet what a slot needs.",
         _ => null,
     };
 
