@@ -35,9 +35,9 @@ namespace CryBits.Simulation.Buffers;
 /// <para>
 /// <b>Only facts with a consumer.</b> The batch carries the events the replication layer can frame:
 /// chat, command rejections, damage, death, respawn, experience, level-up, item use/equip/unequip/drop/pickup, shop
-/// open/close/purchase/sale, dialogue shown/closed, and trade committed. It deliberately carries neither the
+/// open/close/purchase/sale, dialogue shown/closed, trade committed and trade updated. It deliberately carries neither the
 /// snapshot-sourced facts (movement, warp, spawn, despawn)
-/// nor a party change:
+/// nor party changes and rosters:
 /// </para>
 /// <list type="bullet">
 /// <item><description>
@@ -46,9 +46,8 @@ namespace CryBits.Simulation.Buffers;
 /// </description></item>
 /// <item><description>
 /// A party change is a keyed registry fact, not an in-zone event: the coordinator drains
-/// <c>PartyRegistry.PendingChanges</c> after the global phase and emits the per-member fact there. That
-/// coordinator is W7-I, and this batch runs before it, so a party fact here would have no producer and no
-/// viable emission order. The type is re-added when the coordinator lands.
+/// <c>PartyRegistry.PendingChanges</c> after the global phase and emits the per-member <c>PartyChanged</c>
+/// and <c>PartyRoster</c> facts there, outside this whole-tick batch.
 /// </description></item>
 /// </list>
 /// </remarks>
