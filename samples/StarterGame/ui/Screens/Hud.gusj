@@ -6384,7 +6384,7 @@
           "Name": "TradeWindow.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 430.0
+          "ValueAsFloat": 448.0
         },
         {
           "Name": "TradeWindow.HeightUnits",
@@ -6738,7 +6738,7 @@
           "Name": "TradeWindowNearbyTitle.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 52.0
+          "ValueAsFloat": 70.0
         },
         {
           "Name": "TradeWindowNearbyTitle.XUnits",
@@ -6804,7 +6804,7 @@
           "Name": "TradeNearby.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 70.0
+          "ValueAsFloat": 88.0
         },
         {
           "Name": "TradeNearby.XUnits",
@@ -6876,7 +6876,7 @@
           "Name": "TradeWindowBagTitle.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 164.0
+          "ValueAsFloat": 182.0
         },
         {
           "Name": "TradeWindowBagTitle.XUnits",
@@ -6942,7 +6942,7 @@
           "Name": "TradeInventory.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 182.0
+          "ValueAsFloat": 200.0
         },
         {
           "Name": "TradeInventory.XUnits",
@@ -7014,7 +7014,7 @@
           "Name": "TradeWindowYourTitle.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 276.0
+          "ValueAsFloat": 294.0
         },
         {
           "Name": "TradeWindowYourTitle.XUnits",
@@ -7080,7 +7080,7 @@
           "Name": "TradeYourOffers.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 294.0
+          "ValueAsFloat": 312.0
         },
         {
           "Name": "TradeYourOffers.XUnits",
@@ -7152,7 +7152,7 @@
           "Name": "TradeWindowTheirTitle.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 326.0
+          "ValueAsFloat": 344.0
         },
         {
           "Name": "TradeWindowTheirTitle.XUnits",
@@ -7218,7 +7218,7 @@
           "Name": "TradeTheirOffers.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 344.0
+          "ValueAsFloat": 362.0
         },
         {
           "Name": "TradeTheirOffers.XUnits",
