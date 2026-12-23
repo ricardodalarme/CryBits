@@ -12,6 +12,20 @@ namespace CryBits.Cli.Tests;
 public sealed class ContentToolsTests
 {
     [Fact]
+    public async Task A_missing_or_wrong_argument_is_named()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using var client = await ContentTestClient.ConnectAsync(ct);
+
+        var missing = await ContentTestClient.CallErrorAsync(client, "create_project", [], ct);
+        var wrong = await ContentTestClient.CallErrorAsync(
+            client, "create_project", new() { ["path"] = new Dictionary<string, object?>() }, ct);
+
+        Assert.Contains("path", missing, StringComparison.Ordinal);
+        Assert.Contains("Its arguments are: ", wrong, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task An_agent_creates_a_map_with_three_goblins_and_check_passes()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

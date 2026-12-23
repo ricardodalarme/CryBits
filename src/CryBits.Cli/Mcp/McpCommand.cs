@@ -29,7 +29,8 @@ public sealed class McpCommand : AsyncCommand
             .WithTools<WindowTools>()
             .WithTools<RecordingTools>()
             .WithTools<ContentTools>()
-            .WithTools<EditorTools>();
+            .WithTools<EditorTools>()
+            .WithRequestFilters(static filters => filters.AddCallToolFilter(ToolErrors.Explain));
 
         // The container disposes the session when the client closes the pipe, which stops everything it started.
         using var host = builder.Build();
