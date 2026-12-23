@@ -182,9 +182,7 @@ public sealed partial class ClientScreens
             }
 
             // Two objectives for one item need their sum, as the server counts them.
-            bool met = current >= (objective.Item is null
-                ? objective.Count
-                : quest.Objectives.Where(o => o.Item == objective.Item).Sum(o => (long)o.Count));
+            bool met = current >= Needed(quest, objective);
             allMet &= met;
             objectives.Add(new QuestObjectiveLine(
                 Format(
@@ -314,6 +312,17 @@ public sealed partial class ClientScreens
         }
     }
 
+    // Objectives that ask for the same item need their sum, as the server counts them.
+    private static long Needed(QuestDefinition quest, in QuestObjective objective)
+    {
+        if (objective.Item is not { } item)
+        {
+            return objective.Count;
+        }
+
+        return quest.Objectives.Where(o => o.Item == item).Sum(o => (long)o.Count);
+    }
+
     private bool IsReady(in QuestEntryView entry)
     {
         if (entry.Done
@@ -327,7 +336,7 @@ public sealed partial class ClientScreens
         {
             QuestObjective objective = quest.Objectives[index];
             int have = objective.Item is { } item ? Carried(item) : entry.Kills(index);
-            if (have < objective.Count)
+            if (have < Needed(quest, objective))
             {
                 return false;
             }

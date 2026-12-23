@@ -140,6 +140,36 @@ public sealed class QuestScreenTests
         Assert.False(screens.Quests()[0].Ready);
     }
 
+    [Fact]
+    public void A_quest_that_asks_for_one_item_twice_is_not_announced_ready_before_both_are_carried()
+    {
+        ContentSnapshot content = ClientContentFixture.StorySnapshot();
+        QuestDefinition spiders = content.Definitions.Get<QuestDefinition>().Items[0];
+        QuestDefinition twice = new()
+        {
+            Id = new ContentId<QuestDefinition>(Guid.Parse("f4444444-4444-4444-8444-444444444444")),
+            Name = spiders.Name,
+            Objectives =
+            [
+                spiders.Objectives[0],
+                new QuestObjective(null, ClientContentFixture.Potion, 2),
+                new QuestObjective(null, ClientContentFixture.Potion, 2),
+            ],
+        };
+        content = content.WithDefinitions(content.Definitions.With(
+            new CryBits.Content.Catalogs.DefinitionCatalog<QuestDefinition>([spiders, twice])));
+        QuestLog log = default(QuestLog).With(0, new QuestEntry(twice.Id, 0, 0, 0, 0, Done: false));
+        (ClientScreens screens, ReplicaSynchronizer sync) =
+            ScreensWithLog(log, content, [(ClientContentFixture.Potion.Value, 3)]);
+        screens.Update();
+
+        ApplyQuestLogUpdate(sync, 2, default(QuestLog).With(0, new QuestEntry(twice.Id, 2, 0, 0, 0, Done: false)));
+        screens.Update();
+
+        Assert.False(screens.Quests()[0].Ready);
+        Assert.DoesNotContain("ready", screens.Bindings.Values["chat.log"](), StringComparison.OrdinalIgnoreCase);
+    }
+
     private static (ClientScreens Screens, ReplicaSynchronizer Sync) ScreensWithLog(
         QuestLog log,
         ContentSnapshot? content = null,
