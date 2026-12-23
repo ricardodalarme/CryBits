@@ -44,12 +44,22 @@ public sealed record LaunchOptions
     /// <summary>Whether an agent drives the window through standard input, one command per line.</summary>
     public bool Agent { get; init; }
 
+    /// <summary>Whether the client starts a local server program and plays alone over loopback.</summary>
+    public bool SinglePlayer { get; init; }
+
+    /// <summary>The SQLite file a single-player game saves to, or <see langword="null"/> for the default beside the game.</summary>
+    public string? Database { get; init; }
+
+    /// <summary>The built server program to start in single-player, or <see langword="null"/> to find it.</summary>
+    public string? ServerProgram { get; init; }
+
     /// <summary>Sound and music volume from 0 to 1; 0 is silent. <c>M</c> mutes while playing.</summary>
     public float Volume { get; init; } = 0.7f;
 
     /// <summary>The usage text.</summary>
     public const string Usage =
         "CryBits.Client --game <folder> --server <host:port> [--zone <guid>] [--size 1280x720] " +
+        "[--single-player [--database <file>] [--server-program <dll>]] " +
         "[--user <name> --password <text> [--character <name>]] [--screenshot <file.png> [--after <seconds>] [--open <window>]] [--script <file>] [--agent stdio] [--volume 0..1]";
 
     /// <summary>Reads the command line.</summary>
@@ -61,15 +71,22 @@ public sealed record LaunchOptions
         ArgumentNullException.ThrowIfNull(args);
 
         var options = new LaunchOptions();
-        for (var index = 0; index < args.Count; index += 2)
+        for (var index = 0; index < args.Count; index++)
         {
-            if (index + 1 >= args.Count)
+            string name = args[index];
+            if (name == "--single-player")
             {
-                throw new ArgumentException($"'{args[index]}' needs a value. {Usage}");
+                options = options with { SinglePlayer = true };
+                continue;
             }
 
-            string value = args[index + 1];
-            options = args[index] switch
+            if (index + 1 >= args.Count)
+            {
+                throw new ArgumentException($"'{name}' needs a value. {Usage}");
+            }
+
+            string value = args[++index];
+            options = name switch
             {
                 "--game" => options with { Game = value },
                 "--server" => options.WithServer(value),
@@ -85,8 +102,10 @@ public sealed record LaunchOptions
                 "--agent" => value == "stdio"
                     ? options with { Agent = true }
                     : throw new ArgumentException($"'--agent' takes 'stdio'. {Usage}"),
+                "--database" => options with { Database = value },
+                "--server-program" => options with { ServerProgram = value },
                 "--volume" => options with { Volume = float.Parse(value, CultureInfo.InvariantCulture) },
-                _ => throw new ArgumentException($"Unknown option '{args[index]}'. {Usage}"),
+                _ => throw new ArgumentException($"Unknown option '{name}'. {Usage}"),
             };
         }
 

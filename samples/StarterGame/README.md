@@ -7,7 +7,14 @@ snakes and worse, and a cave with a one-eyed master at the end.
 dotnet run --project src/CryBits.Cli -- build samples/StarterGame --output artifacts/game
 ```
 
-This writes `artifacts/game/content.cbz`. Then, in two terminals:
+This writes `artifacts/game/content.cbz`. To play alone, one command starts the server it needs:
+
+```bash
+dotnet run --project src/CryBits.Client.App -- --game artifacts/game --single-player
+```
+
+The server program, the SQLite save (`artifacts/game/single-player.db`) and the loopback connection are
+the same as online play. To play with other people, run the server and each client in its own terminal:
 
 ```bash
 dotnet run --project src/CryBits.Server.App -- --game artifacts/game

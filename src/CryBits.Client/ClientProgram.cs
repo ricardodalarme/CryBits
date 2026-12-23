@@ -14,7 +14,7 @@ public static class ClientProgram
         try
         {
             LaunchOptions options = LaunchOptions.Parse(args);
-            await using ClientGraph client = ClientGraph.Create(options);
+            await using ClientGraph client = await ClientGraph.CreateAsync(options).ConfigureAwait(false);
             foreach (var warning in client.Modules.Warnings)
             {
                 Console.Error.WriteLine("Module warning: " + warning);
@@ -30,7 +30,7 @@ public static class ClientProgram
 
             return 0;
         }
-        catch (Exception exception) when (exception is ArgumentException or InvalidDataException or IOException or FormatException or ModuleException)
+        catch (Exception exception) when (exception is ArgumentException or InvalidDataException or IOException or FormatException or ModuleException or InvalidOperationException)
         {
             Console.Error.WriteLine(exception.Message);
             return 1;
