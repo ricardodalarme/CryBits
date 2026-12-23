@@ -10,6 +10,17 @@
             <TextBlock Text="Rules" FontSize="24" FontWeight="SemiBold" />
             <TextBlock Text="{Binding Description}" Opacity="0.75" TextWrapping="Wrap" />
             <TextBlock Text="{Binding Status}" Opacity="0.85" TextWrapping="Wrap" />
+            <Grid ColumnDefinitions="140,260,*" Margin="0,6,0,0">
+                <TextBlock Text="Combat" Opacity="0.6" VerticalAlignment="Center" />
+                <StackPanel Grid.Column="1">
+                    <TextBlock Text="Damage formula (empty: use the numbers)" VerticalAlignment="Center" />
+                    <TextBlock Text="base, strength, level, target.endurance, random(1,6)" FontSize="11" Opacity="0.6" />
+                </StackPanel>
+                <TextBox
+                    Grid.Column="2"
+                    AutomationProperties.Name="Damage formula"
+                    Text="{Binding DamageFormula, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+            </Grid>
         </StackPanel>
         <ScrollViewer Grid.Row="1">
             <ItemsControl ItemsSource="{Binding Fields}">

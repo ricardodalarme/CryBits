@@ -1,3 +1,4 @@
+using CryBits.Content.Formulas;
 using CryBits.Content.Rules;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Editor.Services;
@@ -59,6 +60,30 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
         ];
     }
 
+    /// <summary>The damage formula in the draft; empty uses the numbers. Setting it stages an edit.</summary>
+    public string DamageFormula
+    {
+        get => _rules.Combat.DamageFormula ?? string.Empty;
+        set
+        {
+            var text = string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+            if (_session is null || text == _rules.Combat.DamageFormula)
+            {
+                return;
+            }
+
+            if (text is not null && !Formula.TryParse(text, out _, out var error))
+            {
+                Status = $"Damage formula, character {error!.Value.Position + 1}: {error.Value.Message}";
+                OnPropertyChanged(nameof(DamageFormula));
+                return;
+            }
+
+            _session.Apply(new SetRuleEdit(_rules with { Combat = _rules.Combat with { DamageFormula = text } }));
+            Status = "Edit staged.";
+        }
+    }
+
     /// <summary>Every editable number.</summary>
     public IReadOnlyList<RuleField> Fields { get; }
 
@@ -88,6 +113,8 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
             {
                 field.Load(_rules);
             }
+
+            OnPropertyChanged(nameof(DamageFormula));
         }
     }
 
@@ -127,7 +154,11 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
         Field("Movement", label, r => read(r.Movement), (r, v) => r with { Movement = write(r.Movement, v) });
 
     private RuleField Combat(string label, Func<CombatRules, int> read, Func<CombatRules, int, CombatRules> write) =>
-        Field("Combat", label, r => read(r.Combat), (r, v) => r with { Combat = write(r.Combat, v) });
+        Field(
+            "Combat",
+            label,
+            r => read(r.Combat),
+            (r, v) => r with { Combat = write(r.Combat, v) with { DamageFormula = r.Combat.DamageFormula } });
 
     private RuleField Vitals(string label, Func<VitalsRules, int> read, Func<VitalsRules, int, VitalsRules> write) =>
         Field("Health and mana", label, r => read(r.Vitals), (r, v) => r with { Vitals = write(r.Vitals, v) });

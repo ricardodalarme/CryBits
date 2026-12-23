@@ -16,15 +16,7 @@ internal static class RulesJson
             ["diagonalCostNumerator"] = rules.Movement.DiagonalCostNumerator,
             ["diagonalCostDenominator"] = rules.Movement.DiagonalCostDenominator,
         },
-        ["combat"] = new JsonObject
-        {
-            ["baseDamage"] = rules.Combat.BaseDamage,
-            ["defenseScale"] = rules.Combat.DefenseScale,
-            ["criticalChancePerMille"] = rules.Combat.CriticalChancePerMille,
-            ["criticalMultiplierPerMille"] = rules.Combat.CriticalMultiplierPerMille,
-            ["attackCooldownTicks"] = rules.Combat.AttackCooldownTicks,
-            ["attackRangeTiles"] = rules.Combat.AttackRangeTiles,
-        },
+        ["combat"] = Combat(rules.Combat),
         ["vitals"] = new JsonObject
         {
             ["regenIntervalTicks"] = rules.Vitals.RegenIntervalTicks,
@@ -71,4 +63,23 @@ internal static class RulesJson
             ["sellMultiplierPerMille"] = rules.Shops.SellMultiplierPerMille,
         },
     };
+
+    private static JsonObject Combat(CombatRules combat)
+    {
+        var json = new JsonObject
+        {
+            ["baseDamage"] = combat.BaseDamage,
+            ["defenseScale"] = combat.DefenseScale,
+            ["criticalChancePerMille"] = combat.CriticalChancePerMille,
+            ["criticalMultiplierPerMille"] = combat.CriticalMultiplierPerMille,
+            ["attackCooldownTicks"] = combat.AttackCooldownTicks,
+            ["attackRangeTiles"] = combat.AttackRangeTiles,
+        };
+        if (combat.DamageFormula is { } formula)
+        {
+            json["damageFormula"] = formula;
+        }
+
+        return json;
+    }
 }

@@ -839,6 +839,8 @@ internal sealed class CombatRulesDto
     public int? AttackCooldownTicks { get; set; }
 
     public int? AttackRangeTiles { get; set; }
+
+    public string? DamageFormula { get; set; }
 }
 
 internal sealed class VitalsRulesDto

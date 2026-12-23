@@ -151,14 +151,17 @@ internal static class RulesMapper
     private static CombatRules MapCombat(
         CombatRulesDto dto,
         string source,
-        CompileDiagnosticBag diagnostics) =>
-        new(
+        CompileDiagnosticBag diagnostics)
+    {
+        var rules = new CombatRules(
             AuthoringValues.Int(diagnostics, dto.BaseDamage, source, "baseDamage"),
             AuthoringValues.Int(diagnostics, dto.DefenseScale, source, "defenseScale"),
             AuthoringValues.Int(diagnostics, dto.CriticalChancePerMille, source, "criticalChancePerMille"),
             AuthoringValues.Int(diagnostics, dto.CriticalMultiplierPerMille, source, "criticalMultiplierPerMille"),
             AuthoringValues.Int(diagnostics, dto.AttackCooldownTicks, source, "attackCooldownTicks"),
             AuthoringValues.Int(diagnostics, dto.AttackRangeTiles, source, "attackRangeTiles"));
+        return string.IsNullOrWhiteSpace(dto.DamageFormula) ? rules : rules with { DamageFormula = dto.DamageFormula };
+    }
 
     private static VitalsRules MapVitals(
         VitalsRulesDto dto,
