@@ -94,11 +94,15 @@ public sealed class HudLayoutTests
 
     [Theory]
     [InlineData(1280, 720)]
+    [InlineData(1512, 816)]
     [InlineData(1920, 1080)]
     public void Trade_and_inventory_open_leave_every_control_reachable(int width, int height)
     {
-        var hud = Hud.Load(width, height);
-        var screen = new Rect(0, 0, width, height);
+        int scale = Display.InterfaceScale(width, height);
+        int canvasWidth = width / scale;
+        int canvasHeight = height / scale;
+        var hud = Hud.Load(canvasWidth, canvasHeight);
+        var screen = new Rect(0, 0, canvasWidth, canvasHeight);
         string[] names = [.. FixedHud, "InventoryWindow", "TradeWindow"];
         var overlaps =
             from first in Enumerable.Range(0, names.Length)
