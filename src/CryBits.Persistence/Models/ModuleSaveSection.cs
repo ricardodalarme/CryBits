@@ -16,6 +16,9 @@ public sealed record ModuleSaveSection(string Name, int Version, string Data)
     /// <summary>The first section format version.</summary>
     public const int FirstVersion = 1;
 
+    /// <summary>The reserved section that lists the stacks a character dropped and nobody picked up.</summary>
+    public const string PendingReturnsName = "crybits.pending-returns";
+
     /// <summary>The section name, never blank.</summary>
     /// <exception cref="ArgumentException">The value is empty or whitespace.</exception>
     public string Name { get; init; } = string.IsNullOrWhiteSpace(Name)

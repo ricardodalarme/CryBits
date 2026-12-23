@@ -268,6 +268,15 @@ public sealed class BackupServiceTests
                 displayName: "Aria",
                 level: 5,
                 inventory: [new InventorySlotState(0, TestData.ItemId, 5)]));
+        // Aria had dropped two that still lay on the ground when the backup was taken.
+        aria = aria.WithState(
+            aria.State with
+            {
+                Sections = [new ModuleSaveSection(ModuleSaveSection.PendingReturnsName, 1, $"{TestData.ItemId.Value:D}|2|10")],
+            },
+            aria.ContentRevision,
+            aria.UpdatedAt,
+            aria.LastSeenAt);
         var bruna = TestData.Character(
             id: TestData.OtherCharacterId,
             accountId: TestData.OtherAccountId,
@@ -324,6 +333,7 @@ public sealed class BackupServiceTests
         Assert.Equal(5, compared.Value.Backup.Level);
         Assert.Contains(compared.Value.Changes, change => change.Contains("level 11 -> 5", StringComparison.Ordinal));
         Assert.Contains("lost", compared.Value.Warning, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains($"2 x {TestData.ItemId.Value:D}", compared.Value.Warning, StringComparison.Ordinal);
 
         await using (var store = EfPersistenceStore.CreateSqlite(connection))
         {
