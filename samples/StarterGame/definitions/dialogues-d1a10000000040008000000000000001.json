@@ -16,6 +16,16 @@
               "next": "ring"
             },
             {
+              "text": "dialogue.shopkeeper.gift",
+              "conditions": [
+                { "type": "variable", "key": "gift_taken", "value": 0 }
+              ],
+              "effects": [
+                { "type": "give_item", "item": "3f3fbc82-1cc1-57c1-8981-958a3893510d", "amount": 2 },
+                { "type": "set_variable", "key": "gift_taken", "value": 1 }
+              ]
+            },
+            {
               "text": "dialogue.shopkeeper.bye"
             }
           ]
