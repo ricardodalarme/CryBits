@@ -1,5 +1,6 @@
 using System.Globalization;
 using CryBits.Client.Script;
+using CryBits.Client.Settings;
 using Gum;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
@@ -22,9 +23,25 @@ public sealed class GumInterface
     private const string ButtonComponent = "Controls/ButtonStandard";
     private const float DragThreshold = 4f;
 
+    private static readonly string[] MovableWindows =
+    [
+        "InventoryWindow",
+        "EquipmentWindow",
+        "ShopWindow",
+        "QuestLogWindow",
+        "HotbarWindow",
+        "PartyWindow",
+        "TradeWindow",
+        "SettingsWindow",
+        "KeyBindingsWindow",
+    ];
+
     private readonly InterfaceBindings _bindings;
     private readonly GumProjectSave _project;
     private readonly Func<AssetId, Texture2D?> _icons;
+    private readonly Func<(int Width, int Height)>? _windowSize;
+    private readonly Func<string, int, int, WindowPosition?>? _savedWindowPosition;
+    private readonly Action<string, int, int, float, float>? _windowMoved;
     private readonly List<Action> _refresh = [];
     private GraphicalUiElement? _root;
     private readonly List<ItemGrid> _grids = [];
@@ -32,6 +49,7 @@ public sealed class GumInterface
     private ItemGrid? _activeGrid;
     private Drag? _drag;
     private Press? _press;
+    private WindowDrag? _windowDrag;
     private ContainerRuntime? _preview;
 
     /// <summary>Loads the project.</summary>
@@ -40,12 +58,21 @@ public sealed class GumInterface
     /// <param name="bindings">The names screens may use.</param>
     /// <param name="icons">The picture of an item.</param>
     /// <param name="script">Input that replaces the mouse and keyboard.</param>
+    /// <param name="windowSize">The current window size in pixels, for remembered positions.</param>
+    /// <param name="savedWindowPosition">Returns a remembered window position, or <see langword="null"/>.</param>
+    /// <param name="windowMoved">Called after a window is dragged, with its new position.</param>
     public GumInterface(Game game, string projectPath, InterfaceBindings bindings,
         Func<AssetId, Texture2D?> icons,
-        ScriptPlayer? script = null)
+        ScriptPlayer? script = null,
+        Func<(int Width, int Height)>? windowSize = null,
+        Func<string, int, int, WindowPosition?>? savedWindowPosition = null,
+        Action<string, int, int, float, float>? windowMoved = null)
     {
         _bindings = bindings;
         _icons = icons;
+        _windowSize = windowSize;
+        _savedWindowPosition = savedWindowPosition;
+        _windowMoved = windowMoved;
         ProjectPath = projectPath;
         _project = GumService.Default.Initialize(game, projectPath)
             ?? throw new InvalidDataException("The interface project did not load: " + projectPath);
@@ -79,6 +106,7 @@ public sealed class GumInterface
         _activeGrid = null;
         _drag = null;
         _press = null;
+        _windowDrag = null;
         _preview = null;
         _root = screen.ToGraphicalUiElement();
         _root.AddToRoot();
@@ -91,8 +119,31 @@ public sealed class GumInterface
             Bind(screen, instance);
         }
 
+        ApplySavedWindowPositions();
         Update();
     }
+
+    private void ApplySavedWindowPositions()
+    {
+        if (_savedWindowPosition is null || _root is null)
+        {
+            return;
+        }
+
+        var (width, height) = CurrentWindowSize();
+        foreach (string name in MovableWindows)
+        {
+            GraphicalUiElement? element = _root.GetGraphicalUiElementByName(name);
+            if (element is not null && _savedWindowPosition(name, width, height) is { } position)
+            {
+                element.X = position.X;
+                element.Y = position.Y;
+            }
+        }
+    }
+
+    private (int Width, int Height) CurrentWindowSize() =>
+        _windowSize?.Invoke() ?? ((int)MathF.Round(GraphicalUiElement.CanvasWidth), (int)MathF.Round(GraphicalUiElement.CanvasHeight));
 
     /// <summary>Pulls every bound value into its widget.</summary>
     public void Update()
@@ -258,6 +309,26 @@ public sealed class GumInterface
             }
         }
 
+        if (_windowDrag is not null)
+        {
+            if (cursor.PrimaryDown)
+            {
+                _windowDrag.MoveTo(x, y);
+            }
+            else
+            {
+                FinishWindowDrag(_windowDrag);
+            }
+
+            return;
+        }
+
+        if (cursor.PrimaryPush && TryStartWindowDrag(x, y))
+        {
+            _press = null;
+            return;
+        }
+
         if (cursor.PrimaryPush)
         {
             _press = null;
@@ -295,6 +366,53 @@ public sealed class GumInterface
         {
             CompletePointerRelease();
         }
+    }
+
+    private bool TryStartWindowDrag(float x, float y)
+    {
+        if (_root is null)
+        {
+            return false;
+        }
+
+        foreach (string name in MovableWindows)
+        {
+            GraphicalUiElement? title = Find(name + "Title");
+            if (title is null || title.AbsoluteWidth <= 0f || title.AbsoluteHeight <= 0f)
+            {
+                continue;
+            }
+
+            if (x < title.AbsoluteLeft
+                || x > title.AbsoluteLeft + title.AbsoluteWidth
+                || y < title.AbsoluteTop
+                || y > title.AbsoluteTop + title.AbsoluteHeight)
+            {
+                continue;
+            }
+
+            if (title.Parent is not GraphicalUiElement window)
+            {
+                continue;
+            }
+
+            _windowDrag = new WindowDrag(name, window, x, y);
+            return true;
+        }
+
+        return false;
+    }
+
+    private void FinishWindowDrag(WindowDrag drag)
+    {
+        _windowDrag = null;
+        if (!drag.Moved || _windowMoved is null)
+        {
+            return;
+        }
+
+        var (width, height) = CurrentWindowSize();
+        _windowMoved(drag.Name, width, height, drag.Element.X, drag.Element.Y);
     }
 
     private void CompletePointerRelease()
@@ -798,4 +916,42 @@ public sealed class GumInterface
     private sealed record Drag(ItemGrid Grid, int Index, bool Pointer);
 
     private readonly record struct Press(ItemGrid Grid, int Index, float X, float Y);
+
+    private sealed class WindowDrag
+    {
+        private readonly float _startX;
+        private readonly float _startY;
+        private readonly float _originX;
+        private readonly float _originY;
+
+        public WindowDrag(string name, GraphicalUiElement element, float startX, float startY)
+        {
+            Name = name;
+            Element = element;
+            _startX = startX;
+            _startY = startY;
+            _originX = element.X;
+            _originY = element.Y;
+        }
+
+        public string Name { get; }
+
+        public GraphicalUiElement Element { get; }
+
+        public bool Moved { get; private set; }
+
+        public void MoveTo(float x, float y)
+        {
+            float dx = x - _startX;
+            float dy = y - _startY;
+            if (!Moved && MathF.Abs(dx) < DragThreshold && MathF.Abs(dy) < DragThreshold)
+            {
+                return;
+            }
+
+            Moved = true;
+            Element.X = _originX + dx;
+            Element.Y = _originY + dy;
+        }
+    }
 }

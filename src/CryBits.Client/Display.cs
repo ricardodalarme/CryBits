@@ -12,11 +12,21 @@ public static class Display
     /// <summary>The height of <see cref="CanvasWidth"/>.</summary>
     public const int CanvasHeight = 540;
 
+    /// <summary>The smallest scale preference a player can choose.</summary>
+    public const int MinimumInterfaceScale = 1;
+
+    /// <summary>The largest scale preference a player can choose.</summary>
+    public const int MaximumInterfaceScale = 2;
+
     /// <summary>Screen pixels per interface unit: 1 at 720p, 2 at 1080p and 1440p, 4 at 4K.</summary>
     /// <param name="width">The window width.</param>
     /// <param name="height">The window height.</param>
-    public static int InterfaceScale(int width, int height) =>
-        Math.Max(1, Math.Min(width / CanvasWidth, height / CanvasHeight));
+    /// <param name="preference">A user preference factor from 1 to 2; values outside are clamped.</param>
+    public static int InterfaceScale(int width, int height, int preference = 1)
+    {
+        int baseScale = Math.Max(1, Math.Min(width / CanvasWidth, height / CanvasHeight));
+        return baseScale * Math.Clamp(preference, MinimumInterfaceScale, MaximumInterfaceScale);
+    }
 
     /// <summary>
     /// Screen pixels per art pixel, keeping about 20 by 11 tiles in view: with 32 pixel tiles that is 2 at

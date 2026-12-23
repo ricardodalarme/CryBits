@@ -3698,7 +3698,7 @@
           "Name": "Help.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "WASD move \u00b7 Shift run \u00b7 Space attack \u00b7 F take \u00b7 E talk \u00b7 J quests \u00b7 M mute \u00b7 I bag \u00b7 G gear \u00b7 C stats"
+          "ValueAsString": "WASD move \u00b7 Shift run \u00b7 Space attack \u00b7 F take \u00b7 E talk \u00b7 M mute\nI bag \u00b7 G gear \u00b7 C stats \u00b7 J quests \u00b7 P party \u00b7 T trade \u00b7 O options \u00b7 K keys"
         },
         {
           "Name": "Notice.X",
@@ -5455,6 +5455,4554 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "quest.log.status"
+        },
+        {
+          "Name": "PartyWindow.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -240.0
+        },
+        {
+          "Name": "PartyWindow.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "PartyWindow.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "PartyWindow.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "PartyWindow.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 7
+        },
+        {
+          "Name": "PartyWindow.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "PartyWindow.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 360.0
+        },
+        {
+          "Name": "PartyWindow.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindow.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 500.0
+        },
+        {
+          "Name": "PartyWindow.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindow.HasEvents",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "PartyWindow.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "window.party"
+        },
+        {
+          "Name": "PartyWindowBack.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "PartyWindow"
+        },
+        {
+          "Name": "PartyWindowBack.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "PartyWindowBack.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "PartyWindowBack.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindowBack.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindowBack.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "PartyWindowBack.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindowBack.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "PartyWindowBack.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "PartyWindowBack.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "PartyWindowBack.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "PartyWindowBack.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "PartyWindowBack.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "PartyWindowBack.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 20
+        },
+        {
+          "Name": "PartyWindowBack.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 30
+        },
+        {
+          "Name": "PartyWindowBack.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 235
+        },
+        {
+          "Name": "PartyWindowBack.StrokeRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "PartyWindowBack.StrokeGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 100
+        },
+        {
+          "Name": "PartyWindowBack.StrokeBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "PartyWindowBack.StrokeWidth",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 1.0
+        },
+        {
+          "Name": "PartyWindowTitle.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "PartyWindow"
+        },
+        {
+          "Name": "PartyWindowTitle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "PartyWindowTitle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "PartyWindowTitle.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindowTitle.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindowTitle.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "PartyWindowTitle.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindowTitle.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "PartyWindowTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "party.title"
+        },
+        {
+          "Name": "PartyWindowClose.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "PartyWindow"
+        },
+        {
+          "Name": "PartyWindowClose.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "PartyWindowClose.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "PartyWindowClose.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "PartyWindowClose.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "PartyWindowClose.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "PartyWindowClose.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindowClose.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "PartyWindowClose.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindowClose.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "PartyWindowClose.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindowClose.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "X"
+        },
+        {
+          "Name": "PartyWindowClose.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.close_party"
+        },
+        {
+          "Name": "PartyWindowStatus.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "PartyWindow"
+        },
+        {
+          "Name": "PartyWindowStatus.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "PartyWindowStatus.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 40.0
+        },
+        {
+          "Name": "PartyWindowStatus.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindowStatus.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindowStatus.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "PartyWindowStatus.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindowStatus.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 332.0
+        },
+        {
+          "Name": "PartyWindowStatus.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindowStatus.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "PartyWindowStatus.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "party.status"
+        },
+        {
+          "Name": "PartyWindowMembersTitle.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "PartyWindow"
+        },
+        {
+          "Name": "PartyWindowMembersTitle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "PartyWindowMembersTitle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 80.0
+        },
+        {
+          "Name": "PartyWindowMembersTitle.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindowMembersTitle.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindowMembersTitle.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "PartyWindowMembersTitle.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindowMembersTitle.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 332.0
+        },
+        {
+          "Name": "PartyWindowMembersTitle.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindowMembersTitle.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "PartyWindowMembersTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "party.members_title"
+        },
+        {
+          "Name": "PartyMembers.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "PartyWindow"
+        },
+        {
+          "Name": "PartyMembers.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "PartyMembers.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 102.0
+        },
+        {
+          "Name": "PartyMembers.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyMembers.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyMembers.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyMembers.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyMembers.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 332.0
+        },
+        {
+          "Name": "PartyMembers.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyMembers.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 160.0
+        },
+        {
+          "Name": "PartyMembers.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyMembers.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "party.members"
+        },
+        {
+          "Name": "PartyWindowNearbyTitle.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "PartyWindow"
+        },
+        {
+          "Name": "PartyWindowNearbyTitle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "PartyWindowNearbyTitle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 268.0
+        },
+        {
+          "Name": "PartyWindowNearbyTitle.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindowNearbyTitle.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindowNearbyTitle.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "PartyWindowNearbyTitle.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindowNearbyTitle.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 332.0
+        },
+        {
+          "Name": "PartyWindowNearbyTitle.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyWindowNearbyTitle.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "PartyWindowNearbyTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "party.nearby_title"
+        },
+        {
+          "Name": "PartyNearby.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "PartyWindow"
+        },
+        {
+          "Name": "PartyNearby.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "PartyNearby.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 290.0
+        },
+        {
+          "Name": "PartyNearby.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyNearby.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyNearby.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyNearby.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyNearby.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 332.0
+        },
+        {
+          "Name": "PartyNearby.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyNearby.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 140.0
+        },
+        {
+          "Name": "PartyNearby.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyNearby.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "party.nearby"
+        },
+        {
+          "Name": "PartyInviteButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "PartyWindow"
+        },
+        {
+          "Name": "PartyInviteButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "PartyInviteButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -44.0
+        },
+        {
+          "Name": "PartyInviteButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyInviteButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyInviteButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "PartyInviteButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "PartyInviteButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 100.0
+        },
+        {
+          "Name": "PartyInviteButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyInviteButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "PartyInviteButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyInviteButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Invite"
+        },
+        {
+          "Name": "PartyInviteButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.party_invite"
+        },
+        {
+          "Name": "PartyAcceptButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "PartyWindow"
+        },
+        {
+          "Name": "PartyAcceptButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 122.0
+        },
+        {
+          "Name": "PartyAcceptButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -44.0
+        },
+        {
+          "Name": "PartyAcceptButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyAcceptButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyAcceptButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "PartyAcceptButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "PartyAcceptButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 100.0
+        },
+        {
+          "Name": "PartyAcceptButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyAcceptButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "PartyAcceptButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyAcceptButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Accept"
+        },
+        {
+          "Name": "PartyAcceptButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.party_accept"
+        },
+        {
+          "Name": "PartyLeaveButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "PartyWindow"
+        },
+        {
+          "Name": "PartyLeaveButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 230.0
+        },
+        {
+          "Name": "PartyLeaveButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -44.0
+        },
+        {
+          "Name": "PartyLeaveButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyLeaveButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyLeaveButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "PartyLeaveButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "PartyLeaveButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 100.0
+        },
+        {
+          "Name": "PartyLeaveButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyLeaveButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "PartyLeaveButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyLeaveButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Leave"
+        },
+        {
+          "Name": "PartyLeaveButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.party_leave"
+        },
+        {
+          "Name": "TradeWindow.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 230.0
+        },
+        {
+          "Name": "TradeWindow.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "TradeWindow.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "TradeWindow.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TradeWindow.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 7
+        },
+        {
+          "Name": "TradeWindow.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TradeWindow.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 460.0
+        },
+        {
+          "Name": "TradeWindow.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindow.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 500.0
+        },
+        {
+          "Name": "TradeWindow.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindow.HasEvents",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "TradeWindow.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "window.trade"
+        },
+        {
+          "Name": "TradeWindowBack.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TradeWindow"
+        },
+        {
+          "Name": "TradeWindowBack.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "TradeWindowBack.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "TradeWindowBack.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowBack.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowBack.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TradeWindowBack.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowBack.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "TradeWindowBack.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "TradeWindowBack.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "TradeWindowBack.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "TradeWindowBack.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "TradeWindowBack.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "TradeWindowBack.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 20
+        },
+        {
+          "Name": "TradeWindowBack.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 30
+        },
+        {
+          "Name": "TradeWindowBack.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 235
+        },
+        {
+          "Name": "TradeWindowBack.StrokeRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "TradeWindowBack.StrokeGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 100
+        },
+        {
+          "Name": "TradeWindowBack.StrokeBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "TradeWindowBack.StrokeWidth",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 1.0
+        },
+        {
+          "Name": "TradeWindowTitle.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TradeWindow"
+        },
+        {
+          "Name": "TradeWindowTitle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "TradeWindowTitle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "TradeWindowTitle.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowTitle.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowTitle.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TradeWindowTitle.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowTitle.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "TradeWindowTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "trade.title"
+        },
+        {
+          "Name": "TradeWindowClose.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TradeWindow"
+        },
+        {
+          "Name": "TradeWindowClose.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "TradeWindowClose.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "TradeWindowClose.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "TradeWindowClose.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "TradeWindowClose.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TradeWindowClose.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowClose.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "TradeWindowClose.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowClose.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "TradeWindowClose.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowClose.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "X"
+        },
+        {
+          "Name": "TradeWindowClose.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.close_trade"
+        },
+        {
+          "Name": "TradeWindowStatus.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TradeWindow"
+        },
+        {
+          "Name": "TradeWindowStatus.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "TradeWindowStatus.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 38.0
+        },
+        {
+          "Name": "TradeWindowStatus.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowStatus.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowStatus.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TradeWindowStatus.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowStatus.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 432.0
+        },
+        {
+          "Name": "TradeWindowStatus.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowStatus.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "TradeWindowStatus.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "trade.status"
+        },
+        {
+          "Name": "TradeWindowNearbyTitle.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TradeWindow"
+        },
+        {
+          "Name": "TradeWindowNearbyTitle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "TradeWindowNearbyTitle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 78.0
+        },
+        {
+          "Name": "TradeWindowNearbyTitle.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowNearbyTitle.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowNearbyTitle.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TradeWindowNearbyTitle.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowNearbyTitle.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 432.0
+        },
+        {
+          "Name": "TradeWindowNearbyTitle.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowNearbyTitle.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "TradeWindowNearbyTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "trade.nearby_title"
+        },
+        {
+          "Name": "TradeNearby.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TradeWindow"
+        },
+        {
+          "Name": "TradeNearby.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "TradeNearby.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 98.0
+        },
+        {
+          "Name": "TradeNearby.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeNearby.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeNearby.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeNearby.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeNearby.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 432.0
+        },
+        {
+          "Name": "TradeNearby.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeNearby.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 56.0
+        },
+        {
+          "Name": "TradeNearby.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeNearby.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "trade.nearby"
+        },
+        {
+          "Name": "TradeWindowBagTitle.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TradeWindow"
+        },
+        {
+          "Name": "TradeWindowBagTitle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "TradeWindowBagTitle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 160.0
+        },
+        {
+          "Name": "TradeWindowBagTitle.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowBagTitle.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowBagTitle.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TradeWindowBagTitle.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowBagTitle.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 432.0
+        },
+        {
+          "Name": "TradeWindowBagTitle.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowBagTitle.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "TradeWindowBagTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "trade.bag_title"
+        },
+        {
+          "Name": "TradeInventory.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TradeWindow"
+        },
+        {
+          "Name": "TradeInventory.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "TradeInventory.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 182.0
+        },
+        {
+          "Name": "TradeInventory.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeInventory.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeInventory.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeInventory.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeInventory.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 432.0
+        },
+        {
+          "Name": "TradeInventory.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeInventory.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 104.0
+        },
+        {
+          "Name": "TradeInventory.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeInventory.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "trade.inventory"
+        },
+        {
+          "Name": "TradeWindowYourTitle.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TradeWindow"
+        },
+        {
+          "Name": "TradeWindowYourTitle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "TradeWindowYourTitle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 292.0
+        },
+        {
+          "Name": "TradeWindowYourTitle.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowYourTitle.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowYourTitle.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TradeWindowYourTitle.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowYourTitle.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 432.0
+        },
+        {
+          "Name": "TradeWindowYourTitle.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowYourTitle.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "TradeWindowYourTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "trade.your_title"
+        },
+        {
+          "Name": "TradeYourOffers.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TradeWindow"
+        },
+        {
+          "Name": "TradeYourOffers.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "TradeYourOffers.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 312.0
+        },
+        {
+          "Name": "TradeYourOffers.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeYourOffers.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeYourOffers.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeYourOffers.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeYourOffers.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 432.0
+        },
+        {
+          "Name": "TradeYourOffers.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeYourOffers.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 54.0
+        },
+        {
+          "Name": "TradeYourOffers.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeYourOffers.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "trade.your_offers"
+        },
+        {
+          "Name": "TradeWindowTheirTitle.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TradeWindow"
+        },
+        {
+          "Name": "TradeWindowTheirTitle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "TradeWindowTheirTitle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 370.0
+        },
+        {
+          "Name": "TradeWindowTheirTitle.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowTheirTitle.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowTheirTitle.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TradeWindowTheirTitle.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowTheirTitle.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 432.0
+        },
+        {
+          "Name": "TradeWindowTheirTitle.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeWindowTheirTitle.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "TradeWindowTheirTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "trade.their_title"
+        },
+        {
+          "Name": "TradeTheirOffers.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TradeWindow"
+        },
+        {
+          "Name": "TradeTheirOffers.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "TradeTheirOffers.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 390.0
+        },
+        {
+          "Name": "TradeTheirOffers.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeTheirOffers.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeTheirOffers.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeTheirOffers.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeTheirOffers.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 432.0
+        },
+        {
+          "Name": "TradeTheirOffers.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeTheirOffers.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 54.0
+        },
+        {
+          "Name": "TradeTheirOffers.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeTheirOffers.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "trade.their_offers"
+        },
+        {
+          "Name": "TradeInviteButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TradeWindow"
+        },
+        {
+          "Name": "TradeInviteButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "TradeInviteButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -44.0
+        },
+        {
+          "Name": "TradeInviteButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeInviteButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeInviteButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "TradeInviteButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "TradeInviteButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 100.0
+        },
+        {
+          "Name": "TradeInviteButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeInviteButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "TradeInviteButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeInviteButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Invite"
+        },
+        {
+          "Name": "TradeInviteButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.trade_invite"
+        },
+        {
+          "Name": "TradeConfirmButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TradeWindow"
+        },
+        {
+          "Name": "TradeConfirmButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 122.0
+        },
+        {
+          "Name": "TradeConfirmButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -44.0
+        },
+        {
+          "Name": "TradeConfirmButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeConfirmButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeConfirmButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "TradeConfirmButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "TradeConfirmButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 100.0
+        },
+        {
+          "Name": "TradeConfirmButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeConfirmButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "TradeConfirmButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeConfirmButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Confirm"
+        },
+        {
+          "Name": "TradeConfirmButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.trade_confirm"
+        },
+        {
+          "Name": "TradeCancelButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TradeWindow"
+        },
+        {
+          "Name": "TradeCancelButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 230.0
+        },
+        {
+          "Name": "TradeCancelButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -44.0
+        },
+        {
+          "Name": "TradeCancelButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeCancelButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeCancelButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "TradeCancelButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "TradeCancelButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 100.0
+        },
+        {
+          "Name": "TradeCancelButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeCancelButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "TradeCancelButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeCancelButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Cancel"
+        },
+        {
+          "Name": "TradeCancelButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.trade_cancel"
+        },
+        {
+          "Name": "SettingsWindow.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "SettingsWindow.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "SettingsWindow.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "SettingsWindow.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsWindow.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 7
+        },
+        {
+          "Name": "SettingsWindow.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsWindow.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 380.0
+        },
+        {
+          "Name": "SettingsWindow.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWindow.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 310.0
+        },
+        {
+          "Name": "SettingsWindow.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWindow.HasEvents",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "SettingsWindow.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "window.settings"
+        },
+        {
+          "Name": "SettingsWindowBack.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsWindowBack.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "SettingsWindowBack.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "SettingsWindowBack.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWindowBack.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWindowBack.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsWindowBack.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWindowBack.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "SettingsWindowBack.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "SettingsWindowBack.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "SettingsWindowBack.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "SettingsWindowBack.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "SettingsWindowBack.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "SettingsWindowBack.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 20
+        },
+        {
+          "Name": "SettingsWindowBack.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 30
+        },
+        {
+          "Name": "SettingsWindowBack.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 235
+        },
+        {
+          "Name": "SettingsWindowBack.StrokeRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "SettingsWindowBack.StrokeGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 100
+        },
+        {
+          "Name": "SettingsWindowBack.StrokeBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "SettingsWindowBack.StrokeWidth",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 1.0
+        },
+        {
+          "Name": "SettingsWindowTitle.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsWindowTitle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "SettingsWindowTitle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "SettingsWindowTitle.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWindowTitle.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWindowTitle.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsWindowTitle.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWindowTitle.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SettingsWindowTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "settings.title"
+        },
+        {
+          "Name": "SettingsWindowClose.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsWindowClose.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "SettingsWindowClose.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "SettingsWindowClose.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "SettingsWindowClose.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "SettingsWindowClose.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsWindowClose.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWindowClose.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "SettingsWindowClose.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWindowClose.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "SettingsWindowClose.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWindowClose.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "X"
+        },
+        {
+          "Name": "SettingsWindowClose.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.close_settings"
+        },
+        {
+          "Name": "SettingsVolumeLabel.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsVolumeLabel.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "SettingsVolumeLabel.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 46.0
+        },
+        {
+          "Name": "SettingsVolumeLabel.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsVolumeLabel.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsVolumeLabel.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsVolumeLabel.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsVolumeLabel.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 230.0
+        },
+        {
+          "Name": "SettingsVolumeLabel.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsVolumeLabel.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SettingsVolumeLabel.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "settings.volume"
+        },
+        {
+          "Name": "SettingsMusicLabel.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsMusicLabel.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "SettingsMusicLabel.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 84.0
+        },
+        {
+          "Name": "SettingsMusicLabel.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMusicLabel.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMusicLabel.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsMusicLabel.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMusicLabel.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 230.0
+        },
+        {
+          "Name": "SettingsMusicLabel.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMusicLabel.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SettingsMusicLabel.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "settings.music"
+        },
+        {
+          "Name": "SettingsSoundLabel.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsSoundLabel.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "SettingsSoundLabel.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 122.0
+        },
+        {
+          "Name": "SettingsSoundLabel.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsSoundLabel.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsSoundLabel.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsSoundLabel.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsSoundLabel.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 230.0
+        },
+        {
+          "Name": "SettingsSoundLabel.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsSoundLabel.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SettingsSoundLabel.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "settings.sound"
+        },
+        {
+          "Name": "SettingsScaleLabel.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsScaleLabel.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "SettingsScaleLabel.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 160.0
+        },
+        {
+          "Name": "SettingsScaleLabel.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsScaleLabel.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsScaleLabel.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsScaleLabel.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsScaleLabel.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 230.0
+        },
+        {
+          "Name": "SettingsScaleLabel.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsScaleLabel.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SettingsScaleLabel.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "settings.scale"
+        },
+        {
+          "Name": "SettingsMuteLabel.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsMuteLabel.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "SettingsMuteLabel.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 198.0
+        },
+        {
+          "Name": "SettingsMuteLabel.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMuteLabel.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMuteLabel.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsMuteLabel.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMuteLabel.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 230.0
+        },
+        {
+          "Name": "SettingsMuteLabel.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMuteLabel.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SettingsMuteLabel.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "settings.mute"
+        },
+        {
+          "Name": "SettingsVolumeDown.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsVolumeDown.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 250.0
+        },
+        {
+          "Name": "SettingsVolumeDown.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 42.0
+        },
+        {
+          "Name": "SettingsVolumeDown.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsVolumeDown.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsVolumeDown.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsVolumeDown.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsVolumeDown.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 48.0
+        },
+        {
+          "Name": "SettingsVolumeDown.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsVolumeDown.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "SettingsVolumeDown.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsVolumeDown.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "-"
+        },
+        {
+          "Name": "SettingsVolumeDown.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.settings_volume_down"
+        },
+        {
+          "Name": "SettingsVolumeUp.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsVolumeUp.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 304.0
+        },
+        {
+          "Name": "SettingsVolumeUp.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 42.0
+        },
+        {
+          "Name": "SettingsVolumeUp.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsVolumeUp.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsVolumeUp.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsVolumeUp.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsVolumeUp.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 48.0
+        },
+        {
+          "Name": "SettingsVolumeUp.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsVolumeUp.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "SettingsVolumeUp.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsVolumeUp.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "+"
+        },
+        {
+          "Name": "SettingsVolumeUp.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.settings_volume_up"
+        },
+        {
+          "Name": "SettingsMusicDown.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsMusicDown.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 250.0
+        },
+        {
+          "Name": "SettingsMusicDown.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 80.0
+        },
+        {
+          "Name": "SettingsMusicDown.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMusicDown.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMusicDown.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsMusicDown.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMusicDown.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 48.0
+        },
+        {
+          "Name": "SettingsMusicDown.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMusicDown.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "SettingsMusicDown.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMusicDown.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "-"
+        },
+        {
+          "Name": "SettingsMusicDown.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.settings_music_down"
+        },
+        {
+          "Name": "SettingsMusicUp.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsMusicUp.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 304.0
+        },
+        {
+          "Name": "SettingsMusicUp.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 80.0
+        },
+        {
+          "Name": "SettingsMusicUp.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMusicUp.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMusicUp.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsMusicUp.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMusicUp.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 48.0
+        },
+        {
+          "Name": "SettingsMusicUp.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMusicUp.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "SettingsMusicUp.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMusicUp.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "+"
+        },
+        {
+          "Name": "SettingsMusicUp.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.settings_music_up"
+        },
+        {
+          "Name": "SettingsSoundDown.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsSoundDown.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 250.0
+        },
+        {
+          "Name": "SettingsSoundDown.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 118.0
+        },
+        {
+          "Name": "SettingsSoundDown.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsSoundDown.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsSoundDown.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsSoundDown.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsSoundDown.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 48.0
+        },
+        {
+          "Name": "SettingsSoundDown.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsSoundDown.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "SettingsSoundDown.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsSoundDown.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "-"
+        },
+        {
+          "Name": "SettingsSoundDown.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.settings_sound_down"
+        },
+        {
+          "Name": "SettingsSoundUp.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsSoundUp.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 304.0
+        },
+        {
+          "Name": "SettingsSoundUp.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 118.0
+        },
+        {
+          "Name": "SettingsSoundUp.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsSoundUp.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsSoundUp.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsSoundUp.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsSoundUp.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 48.0
+        },
+        {
+          "Name": "SettingsSoundUp.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsSoundUp.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "SettingsSoundUp.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsSoundUp.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "+"
+        },
+        {
+          "Name": "SettingsSoundUp.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.settings_sound_up"
+        },
+        {
+          "Name": "SettingsScaleButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsScaleButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 250.0
+        },
+        {
+          "Name": "SettingsScaleButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 156.0
+        },
+        {
+          "Name": "SettingsScaleButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsScaleButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsScaleButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsScaleButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsScaleButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 102.0
+        },
+        {
+          "Name": "SettingsScaleButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsScaleButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "SettingsScaleButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsScaleButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Change"
+        },
+        {
+          "Name": "SettingsScaleButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.settings_scale"
+        },
+        {
+          "Name": "SettingsMuteButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsMuteButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 200.0
+        },
+        {
+          "Name": "SettingsMuteButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 196.0
+        },
+        {
+          "Name": "SettingsMuteButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMuteButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMuteButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsMuteButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMuteButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 152.0
+        },
+        {
+          "Name": "SettingsMuteButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMuteButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "SettingsMuteButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMuteButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Sound on/off"
+        },
+        {
+          "Name": "SettingsMuteButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.settings_mute"
+        },
+        {
+          "Name": "SettingsOpenKeysButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsOpenKeysButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "SettingsOpenKeysButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 232.0
+        },
+        {
+          "Name": "SettingsOpenKeysButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsOpenKeysButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsOpenKeysButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsOpenKeysButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsOpenKeysButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 170.0
+        },
+        {
+          "Name": "SettingsOpenKeysButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsOpenKeysButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "SettingsOpenKeysButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsOpenKeysButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Key bindings"
+        },
+        {
+          "Name": "SettingsOpenKeysButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.open_key_bindings"
+        },
+        {
+          "Name": "SettingsWindowStatus.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsWindowStatus.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "SettingsWindowStatus.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 268.0
+        },
+        {
+          "Name": "SettingsWindowStatus.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWindowStatus.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWindowStatus.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsWindowStatus.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWindowStatus.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 352.0
+        },
+        {
+          "Name": "SettingsWindowStatus.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWindowStatus.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SettingsWindowStatus.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "settings.status"
+        },
+        {
+          "Name": "KeyBindingsWindow.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "KeyBindingsWindow.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "KeyBindingsWindow.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "KeyBindingsWindow.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "KeyBindingsWindow.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 7
+        },
+        {
+          "Name": "KeyBindingsWindow.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "KeyBindingsWindow.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 540.0
+        },
+        {
+          "Name": "KeyBindingsWindow.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsWindow.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 460.0
+        },
+        {
+          "Name": "KeyBindingsWindow.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsWindow.HasEvents",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "KeyBindingsWindow.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "window.key_bindings"
+        },
+        {
+          "Name": "KeyBindingsWindowBack.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "KeyBindingsWindow"
+        },
+        {
+          "Name": "KeyBindingsWindowBack.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "KeyBindingsWindowBack.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "KeyBindingsWindowBack.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsWindowBack.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsWindowBack.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "KeyBindingsWindowBack.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsWindowBack.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "KeyBindingsWindowBack.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "KeyBindingsWindowBack.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "KeyBindingsWindowBack.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "KeyBindingsWindowBack.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "KeyBindingsWindowBack.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "KeyBindingsWindowBack.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 20
+        },
+        {
+          "Name": "KeyBindingsWindowBack.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 30
+        },
+        {
+          "Name": "KeyBindingsWindowBack.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 235
+        },
+        {
+          "Name": "KeyBindingsWindowBack.StrokeRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "KeyBindingsWindowBack.StrokeGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 100
+        },
+        {
+          "Name": "KeyBindingsWindowBack.StrokeBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "KeyBindingsWindowBack.StrokeWidth",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 1.0
+        },
+        {
+          "Name": "KeyBindingsWindowTitle.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "KeyBindingsWindow"
+        },
+        {
+          "Name": "KeyBindingsWindowTitle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "KeyBindingsWindowTitle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "KeyBindingsWindowTitle.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsWindowTitle.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsWindowTitle.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "KeyBindingsWindowTitle.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsWindowTitle.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "KeyBindingsWindowTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "keybindings.title"
+        },
+        {
+          "Name": "KeyBindingsWindowClose.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "KeyBindingsWindow"
+        },
+        {
+          "Name": "KeyBindingsWindowClose.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "KeyBindingsWindowClose.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "KeyBindingsWindowClose.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "KeyBindingsWindowClose.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "KeyBindingsWindowClose.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "KeyBindingsWindowClose.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsWindowClose.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "KeyBindingsWindowClose.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsWindowClose.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "KeyBindingsWindowClose.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsWindowClose.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "X"
+        },
+        {
+          "Name": "KeyBindingsWindowClose.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.close_key_bindings"
+        },
+        {
+          "Name": "KeyBindingsWindowPage.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "KeyBindingsWindow"
+        },
+        {
+          "Name": "KeyBindingsWindowPage.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 400.0
+        },
+        {
+          "Name": "KeyBindingsWindowPage.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12.0
+        },
+        {
+          "Name": "KeyBindingsWindowPage.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsWindowPage.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsWindowPage.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "KeyBindingsWindowPage.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsWindowPage.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 100.0
+        },
+        {
+          "Name": "KeyBindingsWindowPage.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsWindowPage.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "KeyBindingsWindowPage.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "keybindings.page"
+        },
+        {
+          "Name": "KeyBindingsWindowStatus.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "KeyBindingsWindow"
+        },
+        {
+          "Name": "KeyBindingsWindowStatus.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "KeyBindingsWindowStatus.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 40.0
+        },
+        {
+          "Name": "KeyBindingsWindowStatus.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsWindowStatus.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsWindowStatus.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "KeyBindingsWindowStatus.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsWindowStatus.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 512.0
+        },
+        {
+          "Name": "KeyBindingsWindowStatus.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsWindowStatus.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "KeyBindingsWindowStatus.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "keybindings.status"
+        },
+        {
+          "Name": "KeyBindingsActions.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "KeyBindingsWindow"
+        },
+        {
+          "Name": "KeyBindingsActions.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "KeyBindingsActions.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 82.0
+        },
+        {
+          "Name": "KeyBindingsActions.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsActions.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsActions.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsActions.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsActions.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 512.0
+        },
+        {
+          "Name": "KeyBindingsActions.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsActions.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 280.0
+        },
+        {
+          "Name": "KeyBindingsActions.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsActions.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "keybindings.actions"
+        },
+        {
+          "Name": "KeyBindingsPrevButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "KeyBindingsWindow"
+        },
+        {
+          "Name": "KeyBindingsPrevButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "KeyBindingsPrevButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -44.0
+        },
+        {
+          "Name": "KeyBindingsPrevButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsPrevButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsPrevButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "KeyBindingsPrevButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "KeyBindingsPrevButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 100.0
+        },
+        {
+          "Name": "KeyBindingsPrevButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsPrevButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "KeyBindingsPrevButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsPrevButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Prev"
+        },
+        {
+          "Name": "KeyBindingsPrevButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.key_bindings_prev"
+        },
+        {
+          "Name": "KeyBindingsNextButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "KeyBindingsWindow"
+        },
+        {
+          "Name": "KeyBindingsNextButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 122.0
+        },
+        {
+          "Name": "KeyBindingsNextButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -44.0
+        },
+        {
+          "Name": "KeyBindingsNextButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsNextButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsNextButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "KeyBindingsNextButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "KeyBindingsNextButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 100.0
+        },
+        {
+          "Name": "KeyBindingsNextButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsNextButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "KeyBindingsNextButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsNextButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Next"
+        },
+        {
+          "Name": "KeyBindingsNextButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.key_bindings_next"
+        },
+        {
+          "Name": "KeyBindingsResetButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "KeyBindingsWindow"
+        },
+        {
+          "Name": "KeyBindingsResetButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -14.0
+        },
+        {
+          "Name": "KeyBindingsResetButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -44.0
+        },
+        {
+          "Name": "KeyBindingsResetButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "KeyBindingsResetButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "KeyBindingsResetButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "KeyBindingsResetButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "KeyBindingsResetButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 120.0
+        },
+        {
+          "Name": "KeyBindingsResetButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsResetButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "KeyBindingsResetButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsResetButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Defaults"
+        },
+        {
+          "Name": "KeyBindingsResetButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.key_bindings_reset"
+        },
+        {
+          "Name": "PartyButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "PartyButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 40.0
+        },
+        {
+          "Name": "PartyButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "PartyButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "PartyButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 150.0
+        },
+        {
+          "Name": "PartyButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "PartyButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PartyButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Party (P)"
+        },
+        {
+          "Name": "PartyButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.toggle_party"
+        },
+        {
+          "Name": "TradeButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "TradeButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 76.0
+        },
+        {
+          "Name": "TradeButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "TradeButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "TradeButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 150.0
+        },
+        {
+          "Name": "TradeButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "TradeButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TradeButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Trade (T)"
+        },
+        {
+          "Name": "TradeButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.toggle_trade"
+        },
+        {
+          "Name": "SettingsButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "SettingsButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 112.0
+        },
+        {
+          "Name": "SettingsButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "SettingsButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "SettingsButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 150.0
+        },
+        {
+          "Name": "SettingsButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "SettingsButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Options (O)"
+        },
+        {
+          "Name": "SettingsButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.toggle_settings"
+        },
+        {
+          "Name": "KeyBindingsButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "KeyBindingsButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 148.0
+        },
+        {
+          "Name": "KeyBindingsButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "KeyBindingsButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "KeyBindingsButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 150.0
+        },
+        {
+          "Name": "KeyBindingsButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "KeyBindingsButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "KeyBindingsButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Keys (K)"
+        },
+        {
+          "Name": "KeyBindingsButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.toggle_key_bindings"
         }
       ]
     }
@@ -5747,6 +10295,250 @@
     {
       "Name": "QuestLogWindowHint",
       "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "PartyWindow",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "PartyWindowBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "PartyWindowTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "PartyWindowClose",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "PartyWindowStatus",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "PartyWindowMembersTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "PartyMembers",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "PartyWindowNearbyTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "PartyNearby",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "PartyInviteButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "PartyAcceptButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "PartyLeaveButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "TradeWindow",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "TradeWindowBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "TradeWindowTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "TradeWindowClose",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "TradeWindowStatus",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "TradeWindowNearbyTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "TradeNearby",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "TradeWindowBagTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "TradeInventory",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "TradeWindowYourTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "TradeYourOffers",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "TradeWindowTheirTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "TradeTheirOffers",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "TradeInviteButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "TradeConfirmButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "TradeCancelButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsWindow",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "SettingsWindowBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "SettingsWindowTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "SettingsWindowClose",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsVolumeLabel",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "SettingsMusicLabel",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "SettingsSoundLabel",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "SettingsScaleLabel",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "SettingsMuteLabel",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "SettingsVolumeDown",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsVolumeUp",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsMusicDown",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsMusicUp",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsSoundDown",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsSoundUp",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsScaleButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsMuteButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsOpenKeysButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsWindowStatus",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "KeyBindingsWindow",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "KeyBindingsWindowBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "KeyBindingsWindowTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "KeyBindingsWindowClose",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "KeyBindingsWindowPage",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "KeyBindingsWindowStatus",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "KeyBindingsActions",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "KeyBindingsPrevButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "KeyBindingsNextButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "KeyBindingsResetButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "PartyButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "TradeButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "KeyBindingsButton",
+      "BaseType": "Controls/ButtonStandard"
     }
   ]
 }

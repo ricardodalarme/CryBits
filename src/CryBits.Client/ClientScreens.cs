@@ -1,6 +1,7 @@
 using System.Globalization;
 using CryBits.Client.Session;
 using CryBits.Client.Interface;
+using CryBits.Client.Settings;
 using CryBits.Client;
 using CryBits.Client.Events;
 using CryBits.Content.Catalogs;
@@ -37,18 +38,22 @@ public sealed partial class ClientScreens
     /// <param name="world">The replicated world.</param>
     /// <param name="player">Who plays.</param>
     /// <param name="content">The game's content.</param>
+    /// <param name="options">The user options file store, or <see langword="null"/> for in-memory defaults.</param>
     public ClientScreens(
         LiveClientSession session,
         ClientRuntime runtime,
         ReplicaWorld world,
         ClientUiLocalPlayer player,
-        Func<ContentSnapshot> content)
+        Func<ContentSnapshot> content,
+        ClientOptionsStore? options = null)
     {
         ArgumentNullException.ThrowIfNull(runtime);
         _session = session;
         _world = world;
         _player = player;
         _content = content;
+        _optionsStore = options;
+        _options = options?.Load() ?? ClientOptions.Default;
         _events = runtime.Events.Subscribe();
         Bindings = Bind();
     }
@@ -117,6 +122,8 @@ public sealed partial class ClientScreens
 
         UpdateQuestChanges();
         UpdateGridWaiting();
+        UpdatePartyWaiting();
+        UpdateTradeWaiting();
     }
 
     /// <summary>Signs in and moves to the character screen.</summary>
@@ -244,20 +251,32 @@ public sealed partial class ClientScreens
                 Log($"You reached level {raised.Amount}!");
                 Announce($"Level {raised.Amount}!");
                 break;
+            case ClientEventKind.Party:
+                RecordParty(raised);
+                break;
+            case ClientEventKind.Trade:
+                RecordTrade(raised);
+                break;
             case ClientEventKind.CommandRejected:
+            {
                 _dialogueWaiting = false;
                 var reason = (CommandRejectionReason)raised.Detail;
                 if (Refusal(reason) is { } why)
                 {
                     RefuseWaiting(why);
+                    RefusePartyWaiting(why);
+                    RefuseTradeWaiting(why);
                     Log(why);
                 }
-                else if (RefuseWaiting("The server refused that."))
+                else if (RefuseWaiting("The server refused that.")
+                    | RefusePartyWaiting("The server refused that.")
+                    | RefuseTradeWaiting("The server refused that."))
                 {
                     Log("The server refused that.");
                 }
 
                 break;
+            }
             case ClientEventKind.Experience when raised.Subject == self:
                 Log($"You gain {raised.Amount} experience.");
                 break;
@@ -270,6 +289,7 @@ public sealed partial class ClientScreens
             case ClientEventKind.ReplicaReset:
                 CloseDialogue();
                 ClearPendingHotbar();
+                ResetTradeOnZoneChange();
                 break;
             case ClientEventKind.EntityDied when raised.Subject == self:
                 Log("You were defeated.");
@@ -332,6 +352,10 @@ public sealed partial class ClientScreens
         BindDialogue(bindings);
         BindQuests(bindings);
         BindWindows(bindings);
+        BindParty(bindings);
+        BindTrade(bindings);
+        BindSettings(bindings);
+        BindKeyBindings(bindings);
         return bindings;
     }
 

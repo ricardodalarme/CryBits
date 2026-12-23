@@ -62,6 +62,84 @@ public sealed partial class LiveClientSession
     public Task<ClientCommandResult> InteractAsync(EntityKey target, CancellationToken cancellationToken = default) =>
         SendTargetAsync(target, (actor, sequence, handle) => new InteractCommand(actor, sequence, handle), "interaction", cancellationToken);
 
+    /// <summary>Invites another player into the local player's party.</summary>
+    /// <param name="target">The player to invite.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the request was sent. The server answers with a party event or a refusal.</returns>
+    public Task<ClientCommandResult> PartyInviteAsync(EntityKey target, CancellationToken cancellationToken = default) =>
+        SendTargetAsync(
+            target,
+            (actor, sequence, handle) => new PartyInviteCommand(actor, sequence, handle),
+            "party invite",
+            cancellationToken);
+
+    /// <summary>Accepts a party invitation from another player.</summary>
+    /// <param name="leader">The player that sent the invitation.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the request was sent. The server answers with a party event or a refusal.</returns>
+    public Task<ClientCommandResult> PartyAcceptAsync(EntityKey leader, CancellationToken cancellationToken = default) =>
+        SendTargetAsync(
+            leader,
+            (actor, sequence, handle) => new PartyAcceptCommand(actor, sequence, handle),
+            "party accept",
+            cancellationToken);
+
+    /// <summary>Leaves the local player's party.</summary>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the request was sent. The server answers with a party event or a refusal.</returns>
+    public Task<ClientCommandResult> PartyLeaveAsync(CancellationToken cancellationToken = default) =>
+        SendAsync((actor, sequence) => new PartyLeaveCommand(actor, sequence), "party leave", cancellationToken);
+
+    /// <summary>Invites another player to trade.</summary>
+    /// <param name="target">The player to trade with.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the request was sent. The server answers with a trade event or a refusal.</returns>
+    public Task<ClientCommandResult> TradeInviteAsync(EntityKey target, CancellationToken cancellationToken = default) =>
+        SendTargetAsync(
+            target,
+            (actor, sequence, handle) => new TradeInviteCommand(actor, sequence, handle),
+            "trade invite",
+            cancellationToken);
+
+    /// <summary>Offers items from one inventory slot in the open trade.</summary>
+    /// <param name="target">The other participant.</param>
+    /// <param name="inventorySlot">The zero-based inventory slot to offer from.</param>
+    /// <param name="amount">The number of items to offer; must be positive.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the request was sent. The server answers with a trade event or a refusal.</returns>
+    public Task<ClientCommandResult> TradeOfferAsync(
+        EntityKey target,
+        int inventorySlot,
+        int amount,
+        CancellationToken cancellationToken = default) =>
+        SendTargetAsync(
+            target,
+            (actor, sequence, handle) => new TradeOfferCommand(actor, sequence, handle, inventorySlot, amount),
+            "trade offer",
+            cancellationToken);
+
+    /// <summary>Confirms the local player's side of the trade.</summary>
+    /// <param name="target">The other participant.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the request was sent. The server answers with a trade event or a refusal.</returns>
+    public Task<ClientCommandResult> TradeConfirmAsync(EntityKey target, CancellationToken cancellationToken = default) =>
+        SendTargetAsync(
+            target,
+            (actor, sequence, handle) => new TradeConfirmCommand(actor, sequence, handle),
+            "trade confirm",
+            cancellationToken);
+
+    /// <summary>Cancels the local player's trade.</summary>
+    /// <param name="target">The other participant.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the request was sent. The server answers with a trade event or a refusal.</returns>
+    public Task<ClientCommandResult> TradeCancelAsync(EntityKey target, CancellationToken cancellationToken = default) =>
+        SendTargetAsync(
+            target,
+            (actor, sequence, handle) => new TradeCancelCommand(actor, sequence, handle),
+            "trade cancel",
+            cancellationToken);
+
     /// <summary>Answers the open conversation node, or leaves it with <see cref="DialogueChooseCommand.Leave"/>.</summary>
     public Task<ClientCommandResult> ChooseDialogueAsync(
         int node,
