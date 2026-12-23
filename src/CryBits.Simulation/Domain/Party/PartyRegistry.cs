@@ -47,7 +47,13 @@ public sealed class PartyRegistry : IPartyQuery
     public const int InviteCapacity = 128;
 
     /// <summary>The number of undrained change facts the registry buffers.</summary>
-    public const int ChangeCapacity = 128;
+    /// <remarks>
+    /// A single tick can dissolve every party at full size, recording one
+    /// <see cref="PartyChangeKind.Disbanded"/> fact per member (<see cref="PartyCapacity"/> x
+    /// <see cref="MaxMembers"/>, 512 facts), and can also record invite and command transitions beside it.
+    /// The ring is sized above that worst case so a coordinate drain never drops a fact in a normal tick.
+    /// </remarks>
+    public const int ChangeCapacity = 1024;
 
     /// <summary>The default seed of the party identity counter.</summary>
     public const ulong DefaultIdSeed = 1;

@@ -469,6 +469,60 @@ public sealed class PartyRegistryTests
         Assert.Equal(member, rest[0].Member);
     }
 
+    /// <summary>The change ring holds a worst-case tick: every party dissolving at full size.</summary>
+    [Fact]
+    public void Change_capacity_covers_a_full_roster_dissolve()
+    {
+        Assert.True(PartyRegistry.ChangeCapacity >= PartyRegistry.PartyCapacity * PartyRegistry.MaxMembers);
+    }
+
+    /// <summary>Dissolving every full party in one tick records every disband fact without a drop.</summary>
+    [Fact]
+    public void Mass_disband_keeps_every_fact_in_one_tick()
+    {
+        var (registry, _) = DomainTestKit.NewPartyRegistry(
+            new PartyRules(PartyRegistry.MaxMembers, 30, 60));
+
+        for (var partyIndex = 0; partyIndex < PartyRegistry.PartyCapacity; partyIndex++)
+        {
+            var baseKey = (partyIndex * PartyRegistry.MaxMembers) + 1;
+            var members = new EntityKey[PartyRegistry.MaxMembers - 1];
+            for (var memberIndex = 0; memberIndex < members.Length; memberIndex++)
+            {
+                members[memberIndex] = DomainTestKit.Key(baseKey + memberIndex + 1);
+            }
+
+            Assert.True(registry.Restore(
+                new PartyId((ulong)(partyIndex + 1)),
+                DomainTestKit.Key(baseKey),
+                members));
+        }
+
+        Assert.Equal(PartyRegistry.PartyCapacity, registry.ActivePartyCount);
+        Assert.Equal(0, registry.PendingChangeCount);
+
+        for (var partyIndex = 0; partyIndex < PartyRegistry.PartyCapacity; partyIndex++)
+        {
+            var leader = DomainTestKit.Key((partyIndex * PartyRegistry.MaxMembers) + 1);
+            Assert.True(registry.TryDisband(DomainTestKit.At(1), leader, out var failure));
+            Assert.Equal(PartyFailure.None, failure);
+        }
+
+        var expected = PartyRegistry.PartyCapacity * PartyRegistry.MaxMembers;
+        Assert.Equal(expected, registry.PendingChangeCount);
+        Assert.Equal(0, registry.DroppedChangeCount);
+
+        Span<PartyChangeFact> drained = stackalloc PartyChangeFact[PartyRegistry.ChangeCapacity];
+        Assert.Equal(expected, registry.DrainPendingChanges(drained));
+        for (var index = 0; index < expected; index++)
+        {
+            Assert.Equal(PartyChangeKind.Disbanded, drained[index].Kind);
+        }
+
+        Assert.Equal(0, registry.PendingChangeCount);
+        Assert.Equal(0, registry.DroppedChangeCount);
+    }
+
     /// <summary>A full change ring drops the oldest facts and counts every dropped one.</summary>
     [Fact]
     public void Change_ring_overflow_is_counted()
@@ -479,7 +533,8 @@ public sealed class PartyRegistryTests
         JoinAll(registry, leader, member);
 
         var currentLeader = leader;
-        for (var index = 0; index < 130; index++)
+        var changes = PartyRegistry.ChangeCapacity + 10;
+        for (var index = 0; index < changes; index++)
         {
             var next = currentLeader.Equals(leader) ? member : leader;
             Assert.True(registry.TryChangeLeader(DomainTestKit.At(2 + index), currentLeader, next, out _));
@@ -487,7 +542,7 @@ public sealed class PartyRegistryTests
         }
 
         Assert.Equal(PartyRegistry.ChangeCapacity, registry.PendingChangeCount);
-        Assert.Equal((3 + 130) - PartyRegistry.ChangeCapacity, registry.DroppedChangeCount);
+        Assert.Equal((3 + changes) - PartyRegistry.ChangeCapacity, registry.DroppedChangeCount);
 
         Span<PartyChangeFact> drained = stackalloc PartyChangeFact[PartyRegistry.ChangeCapacity];
         Assert.Equal(PartyRegistry.ChangeCapacity, registry.DrainPendingChanges(drained));

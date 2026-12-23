@@ -126,6 +126,7 @@ public sealed class ServerTickHost :
     private readonly ModuleEventDispatcher? _moduleEvents;
     private readonly PartyRegistry? _parties;
     private readonly Dictionary<SessionId, ulong> _partyRosters = [];
+    private int _partyDroppedChangesSeen;
     private readonly Dictionary<EntityKey, ServerObserverReplication> _observersByKey = [];
     private readonly Dictionary<ulong, PartyRosterSnapshot> _partyRosterCache = [];
     private readonly AdminTeleportQueue _adminTeleports;
@@ -2341,6 +2342,20 @@ public sealed class ServerTickHost :
 
         Span<PartyChangeFact> facts = stackalloc PartyChangeFact[PartyRegistry.ChangeCapacity];
         var count = _parties.DrainPendingChanges(facts);
+
+        var droppedChanges = _parties.DroppedChangeCount;
+        if (droppedChanges != _partyDroppedChangesSeen)
+        {
+            if (droppedChanges > _partyDroppedChangesSeen)
+            {
+                _logger.LogWarning(
+                    "The party change ring dropped {DroppedCount} fact(s) before the drain ({TotalDroppedCount} total); some party transition notifications were lost.",
+                    droppedChanges - _partyDroppedChangesSeen,
+                    droppedChanges);
+            }
+
+            _partyDroppedChangesSeen = droppedChanges;
+        }
 
         for (var index = 0; index < count; index++)
         {
