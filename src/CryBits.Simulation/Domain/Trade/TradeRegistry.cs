@@ -458,21 +458,36 @@ public sealed class TradeRegistry : IInventoryReservationQuery
     /// <param name="failure"><see cref="TradeFailure.None"/> on success; otherwise the rejection reason.</param>
     /// <returns><see langword="true"/> when the confirmation was recorded or already held.</returns>
     /// <remarks>
-    /// <para>
     /// A confirmation names the offer version it saw. An offer by either side bumps the version and clears
     /// both confirmations, so a previous confirmation can never complete a newer offer set. The session
     /// reaches <see cref="TradeState.Confirmed"/> only when both sides confirmed the same version.
-    /// </para>
-    /// <para>
-    /// The frozen W3-B <c>TradeConfirmCommand</c> carries no offer version, so a client cannot say which
-    /// version it confirmed. A confirmation that arrives after a new offer is therefore applied to the
-    /// current version; it cannot be rejected as stale. This is a protocol gap recorded for the next
-    /// protocol package: the client must send the version (or the server must echo the current one in the
-    /// trade window state) before "confirm the wrong version" can be rejected. Until then the server-side
-    /// version still prevents an old confirmation from completing a new offer set.
-    /// </para>
     /// </remarks>
-    public bool TryConfirm(Tick tick, EntityKey actor, EntityKey target, out TradeFailure failure)
+    public bool TryConfirm(Tick tick, EntityKey actor, EntityKey target, out TradeFailure failure) =>
+        TryConfirm(tick, actor, target, -1, out failure);
+
+    /// <summary>Confirms the actor's side of one named offer version.</summary>
+    /// <param name="tick">The authoritative tick.</param>
+    /// <param name="actor">The durable identity of the confirming participant.</param>
+    /// <param name="target">The durable identity of the other participant.</param>
+    /// <param name="offerVersion">
+    /// The offer version the confirming client saw, or negative to confirm the current version.
+    /// </param>
+    /// <param name="failure"><see cref="TradeFailure.None"/> on success; otherwise the rejection reason.</param>
+    /// <returns>
+    /// <see langword="true"/> when the confirmation was recorded; <see langword="false"/> when the
+    /// session is gone, expired, closed, or the named version is no longer the current one.
+    /// </returns>
+    /// <remarks>
+    /// A client that confirms an offer set the other side has already replaced is refused with
+    /// <see cref="TradeFailure.OfferChanged"/> and confirms nothing. That keeps a late confirmation from
+    /// committing a newer offer set the player never saw.
+    /// </remarks>
+    public bool TryConfirm(
+        Tick tick,
+        EntityKey actor,
+        EntityKey target,
+        int offerVersion,
+        out TradeFailure failure)
     {
         failure = TradeFailure.NoSession;
 
@@ -498,6 +513,12 @@ public sealed class TradeRegistry : IInventoryReservationQuery
         if (ExpireIfStale(ref session, tick))
         {
             failure = TradeFailure.OfferExpired;
+            return false;
+        }
+
+        if (offerVersion >= 0 && offerVersion != session.Version)
+        {
+            failure = TradeFailure.OfferChanged;
             return false;
         }
 

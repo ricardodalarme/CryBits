@@ -367,7 +367,8 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
                 destination.Add(new TradeConfirmCommand(
                     actor,
                     decoded.Sequence,
-                    Resolve(observer, confirm.Target)));
+                    Resolve(observer, confirm.Target),
+                    confirm.Version));
                 return true;
 
             case GameplayCommandKind.TradeCancel when decoded.Payload is TradeCancel cancel:

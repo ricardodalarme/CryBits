@@ -213,7 +213,7 @@ public sealed class TradeSystem : ISystem
             return;
         }
 
-        if (!_registry.TryConfirm(tick, actorKey, targetKey, out var failure))
+        if (!_registry.TryConfirm(tick, actorKey, targetKey, command.OfferVersion, out var failure))
         {
             Reject(context, command.Actor, command.Sequence, Map(failure), tick);
             return;

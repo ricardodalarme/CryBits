@@ -661,6 +661,15 @@ public sealed class GeneratedCommandMessageDecoder
                     return false;
                 }
 
+                if (confirm.Version < TradeConfirmCommand.CurrentOfferVersion)
+                {
+                    return Fail(
+                        GameplayCommandDecodeErrorCode.OutOfRange,
+                        "The trade confirm offer version must be -1 or a non-negative offer version.",
+                        out command,
+                        out error);
+                }
+
                 return Succeed(kind, confirm.Actor, confirm.Sequence, confirm, out command, out error);
 
             case GameplayCommandKind.TradeCancel when decoded is TradeCancel cancel:

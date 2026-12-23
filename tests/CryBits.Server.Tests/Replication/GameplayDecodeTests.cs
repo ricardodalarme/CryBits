@@ -166,6 +166,30 @@ public sealed class GameplayDecodeTests
     }
 
     [Fact]
+    public void TradeConfirmBindsTheOfferVersion()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle other = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        harness.Sync();
+        uint actor = harness.AliasOf(harness.LocalPlayer).Value;
+        uint target = harness.AliasOf(other).Value;
+        var buffer = new CommandBuffer();
+
+        byte[] payload = Encode(MessageIds.TradeConfirm, new TradeConfirm(actor, 4, target, 7));
+
+        CommandDecodeStatus status = Decoder(harness).Decode(
+            Frame(harness, harness.LocalPlayer, 4, MessageIds.TradeConfirm, payload),
+            buffer);
+
+        Assert.Equal(CommandDecodeStatus.Decoded, status);
+        TradeConfirmCommand command = Assert.Single(buffer.Get<TradeConfirmCommand>().ToArray());
+        Assert.Equal(harness.LocalPlayer, command.Actor);
+        Assert.Equal(4u, command.Sequence);
+        Assert.Equal(other, command.Target);
+        Assert.Equal(7, command.OfferVersion);
+    }
+
+    [Fact]
     public void DialogueChooseBindsNodeAndChoice()
     {
         var harness = new ReplicationHarness();

@@ -76,9 +76,9 @@ public readonly partial record struct TradeInvite(uint Actor, uint Sequence, uin
 [Message("rpg.trade_offer")]
 public readonly partial record struct TradeOffer(uint Actor, uint Sequence, uint Target, int InventorySlot, int Amount);
 
-/// <summary>Confirm a trade.</summary>
+/// <summary>Confirm a trade, naming the offer version the client saw (-1 to confirm the current one).</summary>
 [Message("rpg.trade_confirm")]
-public readonly partial record struct TradeConfirm(uint Actor, uint Sequence, uint Target);
+public readonly partial record struct TradeConfirm(uint Actor, uint Sequence, uint Target, int Version = -1);
 
 /// <summary>Cancel a trade.</summary>
 [Message("rpg.trade_cancel")]

@@ -463,6 +463,39 @@ public sealed class TickCharacterPersistenceTests
     }
 
     [Fact]
+    public void Played_time_keeps_adding_across_several_saves_and_the_drain()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var record = PersistenceTestKit.Record();
+        persistence.BindCharacter(PersistenceTestKit.Key, record);
+
+        persistence.BeginTick(new Tick(10));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10)));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+        Assert.Equal(record.State.PlayedTicks + 10, worker.Enqueued[0].Record.State.PlayedTicks);
+
+        persistence.BeginTick(new Tick(60));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 60)));
+        Assert.Equal(1, persistence.Pump(new Tick(90)).Enqueued);
+        Assert.Equal(record.State.PlayedTicks + 60, worker.Enqueued[1].Record.State.PlayedTicks);
+
+        persistence.BeginTick(new Tick(110));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 110)));
+        Assert.Equal(1, persistence.Pump(new Tick(140)).Enqueued);
+        Assert.Equal(record.State.PlayedTicks + 110, worker.Enqueued[2].Record.State.PlayedTicks);
+
+        persistence.BeginTick(new Tick(150));
+        Assert.True(persistence.UnbindCharacter(PersistenceTestKit.Key));
+        Assert.True(
+            persistence.RequestSave(
+                SessionSnapshot(record, PersistenceTestKit.Key),
+                CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(150)).Enqueued);
+        Assert.Equal(record.State.PlayedTicks + 150, worker.Enqueued[3].Record.State.PlayedTicks);
+    }
+
+    [Fact]
     public void Played_time_survives_an_unbind_and_the_drain_save()
     {
         var worker = new FakeWorker();
