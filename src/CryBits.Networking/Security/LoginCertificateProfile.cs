@@ -284,11 +284,8 @@ public static class LoginCertificateProfile
         request.CertificateExtensions.Add(san.Build());
 
         DateTime notBefore = utcNow.AddMinutes(-5);
-        DateTime notAfter = utcNow.AddDays(365);
-        if (notAfter - utcNow > TimeSpan.FromDays(397))
-        {
-            notAfter = utcNow.AddDays(397);
-        }
+        // Players trust the fingerprint, not the date: an expiry would stop the server and make everyone re-pin.
+        DateTime notAfter = utcNow.AddYears(20);
 
         return request.CreateSelfSigned(notBefore, notAfter);
     }

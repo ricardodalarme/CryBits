@@ -132,7 +132,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
         _clock = clock ?? (() => stopwatch.ElapsedMilliseconds);
         _session = new ClientSession();
         _contractHash = _modules is { } moduleHost ? NetworkContract.HashFor(moduleHost.Model) : NetworkContract.Hash;
-        if (_connections is IClientLoginFactory loginFactory && UsesTlsLogin(_options.Connection))
+        if (_connections is IClientLoginFactory loginFactory && !_options.Connection.TrustedLoopback)
         {
             _login = loginFactory.CreateLogin(_contractHash, _options.Connection.ClientVersion);
         }
@@ -1459,22 +1459,6 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
         {
             return ClientCommandResult.Fail(exception.Message);
         }
-    }
-
-    private static bool UsesTlsLogin(ClientConnectionOptions options)
-    {
-        if (options.TrustMode is not null || !string.IsNullOrWhiteSpace(options.LoginHost))
-        {
-            return true;
-        }
-
-        if (string.Equals(options.Host, "localhost", StringComparison.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        return !System.Net.IPAddress.TryParse(options.Host, out var address)
-            || !System.Net.IPAddress.IsLoopback(address);
     }
 
     private void StartReceiveLoop()

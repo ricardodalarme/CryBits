@@ -1,6 +1,7 @@
 using CryBits.Client;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
+using CryBits.Client.Login;
 using CryBits.Client.Modules;
 using CryBits.Client.Session;
 using CryBits.Client.SinglePlayer;
@@ -70,7 +71,16 @@ public sealed class ClientGraph : IAsyncDisposable
 
         var composition = new ClientCompositionOptions
         {
-            Connection = new ClientConnectionOptions { Host = options.Host, Port = options.Port, ZoneId = options.Zone },
+            Connection = new ClientConnectionOptions
+            {
+                Host = options.Host,
+                Port = options.Port,
+                ZoneId = options.Zone,
+                LoginPort = options.LoginPort,
+                Pin = options.Pin ?? string.Empty,
+                TrustMode = options.CertificateAuthority ? LoginTrustMode.Ca : null,
+                PinStorePath = options.PinStore ?? LaunchOptions.DefaultPinStore,
+            },
         };
         var cache = new ContentCache();
         var modules = ClientModuleHost.Load(options.Game);
@@ -81,7 +91,7 @@ public sealed class ClientGraph : IAsyncDisposable
             local = LocalServer.Start(options, cancellationToken);
             composition = composition with
             {
-                Connection = composition.Connection with { Host = "127.0.0.1", Port = local.Port },
+                Connection = composition.Connection with { Host = "127.0.0.1", Port = local.Port, TrustedLoopback = true },
             };
         }
 

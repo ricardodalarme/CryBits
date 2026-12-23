@@ -14,6 +14,24 @@ public sealed record LaunchOptions
     /// <summary>The server port.</summary>
     public int Port { get; init; } = 7777;
 
+    /// <summary>The server's TLS login port.</summary>
+    public int LoginPort { get; init; } = 7778;
+
+    /// <summary>The certificate fingerprint the server owner gave, or <see langword="null"/> to use the saved one.</summary>
+    public string? Pin { get; init; }
+
+    /// <summary>Whether the server has a certificate from a public authority instead of a pinned one.</summary>
+    public bool CertificateAuthority { get; init; }
+
+    /// <summary>The file of trusted server fingerprints, or <see langword="null"/> for <see cref="DefaultPinStore"/>.</summary>
+    public string? PinStore { get; init; }
+
+    /// <summary>The trusted server file in the user's own application data folder.</summary>
+    public static string DefaultPinStore => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
+        "CryBits",
+        "trusted-servers.txt");
+
     /// <summary>The zone to enter.</summary>
     public Guid Zone { get; init; } = Guid.Parse("9f1c2a4e-7b3d-4c5a-8e6f-0a1b2c3d4e5f");
 
@@ -58,7 +76,7 @@ public sealed record LaunchOptions
 
     /// <summary>The usage text.</summary>
     public const string Usage =
-        "CryBits.Client --game <folder> --server <host:port> [--zone <guid>] [--size 1280x720] " +
+        "CryBits.Client --game <folder> --server <host:port> [--login-port 7778] [--pin <fingerprint> | --trust-ca] [--pin-store <file>] [--zone <guid>] [--size 1280x720] " +
         "[--single-player [--database <file>] [--server-program <dll>]] " +
         "[--user <name> --password <text> [--character <name>]] [--screenshot <file.png> [--after <seconds>] [--open <window>]] [--script <file>] [--agent stdio] [--volume 0..1]";
 
@@ -80,6 +98,12 @@ public sealed record LaunchOptions
                 continue;
             }
 
+            if (name == "--trust-ca")
+            {
+                options = options with { CertificateAuthority = true };
+                continue;
+            }
+
             if (index + 1 >= args.Count)
             {
                 throw new ArgumentException($"'{name}' needs a value. {Usage}");
@@ -90,6 +114,9 @@ public sealed record LaunchOptions
             {
                 "--game" => options with { Game = value },
                 "--server" => options.WithServer(value),
+                "--login-port" => options with { LoginPort = int.Parse(value, CultureInfo.InvariantCulture) },
+                "--pin" => options with { Pin = value },
+                "--pin-store" => options with { PinStore = value },
                 "--zone" => options with { Zone = Guid.Parse(value) },
                 "--size" => options with { Size = ParseSize(value) },
                 "--user" => options with { User = value },

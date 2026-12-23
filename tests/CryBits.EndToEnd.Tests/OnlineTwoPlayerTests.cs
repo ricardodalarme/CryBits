@@ -400,6 +400,30 @@ public sealed class OnlineTwoPlayerTests
     }
 
     [Fact]
+    public async Task A_client_with_default_options_registers_and_logs_in_on_the_server_computer()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using var server = await Server.StartAsync(ct);
+        ClientCompositionOptions defaults = HostTestKit.OnlineOptions();
+        ClientCompositionOptions options = defaults with
+        {
+            Connection = new ClientConnectionOptions { Port = server.Endpoint.Port, LoginPort = server.LoginAddress.Port },
+        };
+        var cache = new ContentCache();
+        await using LiveClientSession client = HostTestKit.Session(
+            options,
+            new UdpClientConnectionFactory(options.Connection),
+            new GameLoader(Path.Combine(server.Game, GameContent.BundleName), cache),
+            cache);
+
+        ClientCommandResult registered = await client.RegisterAsync("first_player", "password-1", ct);
+        ClientCommandResult loggedIn = await client.LoginAsync("first_player", "password-1", ct);
+
+        Assert.True(registered.Succeeded, registered.Error);
+        Assert.True(loggedIn.Succeeded, loggedIn.Error);
+    }
+
+    [Fact]
     public async Task A_token_issued_before_a_password_change_cannot_enter_the_game()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

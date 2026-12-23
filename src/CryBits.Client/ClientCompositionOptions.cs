@@ -9,7 +9,7 @@ public sealed record ClientCompositionOptions
     public ClientConnectionOptions Connection { get; init; } = new();
 }
 
-/// <summary>The outbound server connection. Traffic is UDP and not encrypted: localhost and LAN only.</summary>
+/// <summary>The outbound server connection: a TLS login, then encrypted UDP.</summary>
 public sealed record ClientConnectionOptions
 {
     /// <summary>The server host name or literal address.</summary>
@@ -37,13 +37,21 @@ public sealed record ClientConnectionOptions
     public int LoginPort { get; init; } = 7778;
 
     /// <summary>
-    /// The explicit client trust mode, or <see langword="null"/> to resolve it: loopback addresses use
-    /// the local loopback trusted path, and remote endpoints default to <see cref="LoginTrustMode.Pinned"/>
-    /// with no saved pin (pin entry required).
+    /// Connects without a login or encryption. Only for the server this client started itself, on a
+    /// loopback address; it has no effect on any other host.
+    /// </summary>
+    public bool TrustedLoopback { get; init; }
+
+    /// <summary>
+    /// The explicit client trust mode, or <see langword="null"/> to resolve it: the certificate is pinned,
+    /// and a loopback login host without a <see cref="Pin"/> is accepted as it is.
     /// </summary>
     public LoginTrustMode? TrustMode { get; init; }
 
-    /// <summary>An owner-provided 64 lower-case hex fingerprint used for the exact login endpoint, or blank.</summary>
+    /// <summary>
+    /// The server owner's 64 hex digit certificate fingerprint, or blank. It replaces a saved pin of the
+    /// same login endpoint.
+    /// </summary>
     public string Pin { get; init; } = string.Empty;
 
     /// <summary>The owner-only pin store file path, or blank for an in-memory store.</summary>

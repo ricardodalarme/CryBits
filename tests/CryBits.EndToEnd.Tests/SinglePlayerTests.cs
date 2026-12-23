@@ -48,7 +48,7 @@ public sealed class SinglePlayerTests
             ClientCompositionOptions defaults = HostTestKit.OnlineOptions();
             ClientCompositionOptions clientOptions = defaults with
             {
-                Connection = new ClientConnectionOptions { Host = "127.0.0.1", Port = server.Port },
+                Connection = new ClientConnectionOptions { Host = "127.0.0.1", Port = server.Port, TrustedLoopback = true },
             };
             var cache = new ContentCache();
             await using LiveClientSession client = HostTestKit.Session(
@@ -225,7 +225,7 @@ public sealed class SinglePlayerTests
         ClientCompositionOptions defaults = HostTestKit.OnlineOptions();
         ClientCompositionOptions clientOptions = defaults with
         {
-            Connection = new ClientConnectionOptions { Host = "127.0.0.1", Port = server.Port },
+            Connection = new ClientConnectionOptions { Host = "127.0.0.1", Port = server.Port, TrustedLoopback = true },
         };
         var cache = new ContentCache();
         return HostTestKit.Session(

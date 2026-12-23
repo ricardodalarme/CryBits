@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
@@ -79,6 +80,7 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
     private Task? _acceptLoop;
     private LoginCertificateMaterial? _certificate;
     private TransportAddress? _publicGameEndpoint;
+    private readonly Dictionary<string, int> _openByAddress = [];
     private bool _disposed;
 
     /// <summary>Creates the login endpoint graph node. It binds nothing until <see cref="StartAsync"/>.</summary>
@@ -106,6 +108,7 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         _logger = logger ?? NullLogger<LoginEndpoint>.Instance;
 
         ServerNetworkOptions network = options.Network;
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(network.MaxConcurrentLoginConnectionsPerAddress);
         _connectionBudget = new SemaphoreSlim(network.MaxConcurrentLoginConnections);
         _connectionsPerAddress = new AttemptLimiter(
             network.MaxLoginConnectionsPerAddressPerMinute,
@@ -148,7 +151,7 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
             _timeProvider,
             _logger);
 
-        IPAddress address = ResolveBindAddress(network.LoginHost);
+        IPAddress address = ResolveBindAddress(network.EffectiveLoginHost);
         _listener = new TcpListener(address, network.LoginPort);
         try
         {
@@ -164,6 +167,7 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
 
         LocalAddress = new TransportAddress(address.ToString(), ((IPEndPoint)_listener.LocalEndpoint).Port);
         _acceptLoop = AcceptLoopAsync(_lifetime.Token);
+        LogClientCommand(publicGameEndpoint);
         await Task.CompletedTask.ConfigureAwait(false);
     }
 
@@ -212,6 +216,28 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         _certificate = null;
         _lifetime.Dispose();
         _connectionBudget.Dispose();
+    }
+
+    private void LogClientCommand(TransportAddress game)
+    {
+        string command = string.Create(
+            CultureInfo.InvariantCulture,
+            $"CryBits.Client --game <game folder> --server {game.Host}:{game.Port}");
+        if (LocalAddress!.Value.Port != 7778)
+        {
+            command += " --login-port " + LocalAddress.Value.Port.ToString(CultureInfo.InvariantCulture);
+        }
+
+        if (_certificate!.Mode == LoginCertificateMode.Ca)
+        {
+            command += " --trust-ca";
+        }
+        else if (!LoginCertificateProvider.IsLoopbackHost(game.Host))
+        {
+            command += " --pin " + _certificate.Fingerprint;
+        }
+
+        _logger.LogInformation("Players join with: {ClientCommand}", command);
     }
 
     private static IPAddress ResolveBindAddress(string host)
@@ -280,13 +306,51 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
                 continue;
             }
 
-            if (!_connectionBudget.Wait(0))
+            if (!TryEnterAddress(addressKey))
             {
                 client.Dispose();
                 continue;
             }
 
+            if (!_connectionBudget.Wait(0))
+            {
+                ExitAddress(addressKey);
+                client.Dispose();
+                continue;
+            }
+
             _ = HandleClientAsync(client, canonical, addressKey, ct);
+        }
+    }
+
+    // One address must not hold every slot, whatever its rate.
+    private bool TryEnterAddress(string addressKey)
+    {
+        lock (_openByAddress)
+        {
+            _openByAddress.TryGetValue(addressKey, out int open);
+            if (open >= _options.Network.MaxConcurrentLoginConnectionsPerAddress)
+            {
+                return false;
+            }
+
+            _openByAddress[addressKey] = open + 1;
+            return true;
+        }
+    }
+
+    private void ExitAddress(string addressKey)
+    {
+        lock (_openByAddress)
+        {
+            if (_openByAddress[addressKey] <= 1)
+            {
+                _openByAddress.Remove(addressKey);
+            }
+            else
+            {
+                _openByAddress[addressKey]--;
+            }
         }
     }
 
@@ -349,6 +413,7 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         finally
         {
             _connectionBudget.Release();
+            ExitAddress(addressKey);
             if (category is not "accepted" and not "completed")
             {
                 _logger.LogDebug("Login connection ended with category {LoginCategory}.", category);

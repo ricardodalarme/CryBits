@@ -513,6 +513,130 @@ public sealed class LoginEndpointTests
             Assert.IsType<ProtocolError>(versionReply.Value.Payload).Code);
     }
 
+    [Fact]
+    public async Task A_player_on_the_server_computer_signs_in_with_default_options()
+    {
+        await using var host = new LoginHost();
+        await host.StartAsync();
+        var options = new ClientConnectionOptions { LoginPort = host.Endpoint.LocalAddress!.Value.Port };
+
+        LoginResult result = await host.LoginClient(options)
+            .SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken);
+
+        Assert.Equal((ushort)0, result.ErrorCode);
+    }
+
+    [Fact]
+    public async Task A_given_pin_replaces_the_saved_one_of_the_same_server()
+    {
+        await using var host = new LoginHost();
+        await host.StartAsync();
+        string storePath = Path.Combine(host.Folder, "trust", "login-trust.txt");
+        string key = LoginTrustStore.CanonicalEndpointKey("127.0.0.1", host.Endpoint.LocalAddress!.Value.Port);
+        new LoginTrustStore(storePath).Store(key, new LoginTrustRecord(LoginTrustMode.Pinned, new string('1', 64)));
+
+        LoginEndpointException stale = await Assert.ThrowsAsync<LoginEndpointException>(
+            async () => await host.LoginClient(host.ClientOptions(string.Empty, storePath))
+                .SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken));
+        Assert.Contains("--pin", stale.Message, StringComparison.Ordinal);
+
+        LoginResult result = await host.LoginClient(host.ClientOptions(host.Endpoint.Fingerprint!, storePath))
+            .SignInAsync("alice", "secret", Nonce, TestContext.Current.CancellationToken);
+
+        Assert.Equal((ushort)0, result.ErrorCode);
+        Assert.True(new LoginTrustStore(storePath).TryGet(key, out LoginTrustRecord record));
+        Assert.Equal(host.Endpoint.Fingerprint, record.Pin);
+    }
+
+    [Fact]
+    public async Task One_address_cannot_hold_every_login_slot()
+    {
+        await using var host = new LoginHost();
+        await host.StartAsync();
+        IPEndPoint endpoint = new(IPAddress.Loopback, host.Endpoint.LocalAddress!.Value.Port);
+        var idle = new List<TcpClient>();
+        try
+        {
+            for (var index = 0; index < 4; index++)
+            {
+                var silent = new TcpClient();
+                idle.Add(silent);
+                await silent.ConnectAsync(endpoint, TestContext.Current.CancellationToken);
+            }
+
+            // The fifth is closed at once, long before the handshake deadline of the silent ones.
+            using var fifth = new TcpClient();
+            await fifth.ConnectAsync(endpoint, TestContext.Current.CancellationToken);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+            limit.CancelAfter(TimeSpan.FromSeconds(3));
+            try
+            {
+                Assert.Equal(0, await fifth.GetStream().ReadAsync(new byte[1], limit.Token));
+            }
+            catch (IOException)
+            {
+                // A reset is a close too.
+            }
+        }
+        finally
+        {
+            idle.ForEach(static client => client.Dispose());
+        }
+    }
+
+    [Theory]
+    [InlineData(SslProtocols.Tls12)]
+    [InlineData(SslProtocols.Tls13)]
+    public async Task The_server_accepts_a_peer_that_speaks_only_one_allowed_version(SslProtocols only)
+    {
+        Assert.SkipWhen(only == SslProtocols.Tls13 && OperatingSystem.IsMacOS(), "macOS SslStream has no TLS 1.3.");
+        await using var host = new LoginHost();
+        await host.StartAsync();
+        using var client = new TcpClient();
+        await client.ConnectAsync(IPAddress.Loopback, host.Endpoint.LocalAddress!.Value.Port, TestContext.Current.CancellationToken);
+        await using var ssl = new SslStream(client.GetStream(), false, (_, _, _, _) => true);
+
+        await ssl.AuthenticateAsClientAsync(
+            new SslClientAuthenticationOptions { TargetHost = "127.0.0.1", EnabledSslProtocols = only },
+            TestContext.Current.CancellationToken);
+
+        Assert.Equal(only, ssl.SslProtocol);
+    }
+
+    [Theory]
+    [InlineData(SslProtocols.Tls12)]
+    [InlineData(SslProtocols.Tls13)]
+    public async Task The_client_reaches_a_server_that_speaks_only_one_allowed_version(SslProtocols only)
+    {
+        Assert.SkipWhen(only == SslProtocols.Tls13 && OperatingSystem.IsMacOS(), "macOS SslStream has no TLS 1.3.");
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        using X509Certificate2 generated = LoginCertificateProfile.GenerateSelfSigned("127.0.0.1", DateTime.UtcNow, true);
+        using X509Certificate2 certificate = X509CertificateLoader.LoadPkcs12(
+            generated.Export(X509ContentType.Pkcs12), null, X509KeyStorageFlags.DefaultKeySet);
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        Task<int> received = Task.Run(async () =>
+        {
+            using TcpClient accepted = await listener.AcceptTcpClientAsync(ct);
+            await using var ssl = new SslStream(accepted.GetStream());
+            await ssl.AuthenticateAsServerAsync(
+                new SslServerAuthenticationOptions { ServerCertificate = certificate, EnabledSslProtocols = only },
+                ct);
+            return await ssl.ReadAsync(new byte[64], ct);
+        }, ct);
+        var login = new TlsLoginClient(
+            new ClientConnectionOptions { LoginPort = ((IPEndPoint)listener.LocalEndpoint).Port },
+            new LoginTrustStore(),
+            NetworkContract.Hash,
+            "test-client");
+
+        // The server hangs up without an answer; what matters is that the request crossed the handshake.
+        await Assert.ThrowsAsync<LoginEndpointException>(
+            async () => await login.SignInAsync("alice", "secret", Nonce, ct));
+
+        Assert.True(await received > 0);
+    }
+
     private sealed class RawLoginConnection : IAsyncDisposable
     {
         private readonly TcpClient _client;
