@@ -84,6 +84,8 @@ public static class MessageRegistry
         Define<DeleteAccount>(MessageIds.DeleteAccount, MessageChannel.Control),
         Define<DeleteAccountWithToken>(MessageIds.DeleteAccountWithToken, MessageChannel.Control),
         Define<AccountActionResult>(MessageIds.AccountActionResult, MessageChannel.Control),
+        Define<AdminCommandRequest>(MessageIds.AdminCommandRequest, MessageChannel.Control),
+        Define<AdminCommandResult>(MessageIds.AdminCommandResult, MessageChannel.Control),
     }.ToFrozenDictionary(entry => entry.Id);
 
     private delegate bool Writer(object message, IBufferWriter<byte> output);

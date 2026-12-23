@@ -805,6 +805,48 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
             cancellationToken).ConfigureAwait(false);
     }
 
+    /// <inheritdoc />
+    public async Task<ClientCommandResult> SendAdminCommandAsync(
+        AdminActionKind action,
+        string target = "",
+        string text = "",
+        Guid map = default,
+        int x = 0,
+        int y = 0,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_session.CanSendCommands || _connection is null)
+        {
+            return ClientCommandResult.Fail("The session is not live.");
+        }
+
+        if (Encoding.UTF8.GetByteCount(target ?? string.Empty) > 128
+            || Encoding.UTF8.GetByteCount(text ?? string.Empty) > 256)
+        {
+            return ClientCommandResult.Fail("The administrative command text is too long.");
+        }
+
+        try
+        {
+            await SendAsync(
+                    MessageIds.AdminCommandRequest,
+                    new AdminCommandRequest(
+                        action,
+                        target ?? string.Empty,
+                        text ?? string.Empty,
+                        map,
+                        x,
+                        y),
+                    cancellationToken)
+                .ConfigureAwait(false);
+            return ClientCommandResult.Ok();
+        }
+        catch (ClientProtocolException exception)
+        {
+            return ClientCommandResult.Fail(exception.Message);
+        }
+    }
+
     /// <summary>Asks the server to spend one unspent stat point on an attribute of the local player.</summary>
     /// <param name="attribute">The attribute that receives the point.</param>
     /// <param name="cancellationToken">A token that cancels the send.</param>
@@ -1560,6 +1602,25 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
                             new ContentId<ItemDefinition>(sale.Item),
                             sale.Amount,
                             sale.TotalPrice));
+                    _eventCount++;
+                }
+
+                break;
+
+            case MessageIds.AdminCommandResult:
+                if (TryRead<AdminCommandResult>(frame, out AdminCommandResult adminResult))
+                {
+                    var adminText = string.IsNullOrEmpty(adminResult.Message)
+                        ? (adminResult.ErrorCode == 0
+                            ? "Administrative command accepted."
+                            : "Administrative command failed with code " + adminResult.ErrorCode + ".")
+                        : adminResult.Message;
+                    _runtime.Publish(
+                        ClientEvent.Chat(
+                            0,
+                            EntityKey.Empty,
+                            ClientChatChannel.System,
+                            adminText));
                     _eventCount++;
                 }
 
