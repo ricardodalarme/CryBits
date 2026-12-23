@@ -14,13 +14,14 @@ public sealed class MemoryLongRunTests
     /// <summary>How much the working set of the last part of the run may exceed that of the first.</summary>
     private const double AllowedGrowthMegabytes = 60;
 
-    // One round of ordinary play: walking, every window, resizing and full screen.
+    // One round of ordinary play: walking, every window and resizing. No full screen: it takes over the display
+    // of whoever is using the computer.
     private static readonly string[] Round =
     [
         "hold D 2", "hold S 2", "hold A 2", "hold W 2",
         "key I", "wait 2", "key I", "key C", "wait 2", "key C", "key Q", "key Space",
         "size 1600x900", "wait 2", "size 640x360", "wait 2", "size 1280x720",
-        "key F11", "wait 3", "hold D 2", "key F11", "wait 3", "hold A 2",
+        "hold D 2", "hold A 2",
         "key Enter", "type still here", "key Enter", "wait 5",
     ];
 
