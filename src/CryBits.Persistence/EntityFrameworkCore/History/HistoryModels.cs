@@ -61,10 +61,12 @@ public static class HistoryErrors
 /// <param name="Key">The key that was followed.</param>
 /// <param name="MatchedBy">How the key matched: <c>trace</c>, <c>entry</c> or <c>item</c>.</param>
 /// <param name="Entries">The ledger rows, oldest first.</param>
+/// <param name="Names">The display names of the characters the entries name.</param>
 public sealed record HistoryTimeline(
     string Key,
     string MatchedBy,
-    ImmutableArray<ItemHistoryRecord> Entries);
+    ImmutableArray<ItemHistoryRecord> Entries,
+    ImmutableDictionary<Guid, string> Names);
 
 /// <summary>One character's day from the ledger.</summary>
 /// <param name="CharacterId">The character identity.</param>
@@ -75,6 +77,7 @@ public sealed record HistoryTimeline(
 /// <param name="ItemsLost">Total non-money items lost.</param>
 /// <param name="MoneyGained">Total money gained.</param>
 /// <param name="MoneyLost">Total money lost.</param>
+/// <param name="Names">The display names of the characters the entries name.</param>
 public sealed record CharacterDayReport(
     Guid CharacterId,
     string Name,
@@ -83,7 +86,8 @@ public sealed record CharacterDayReport(
     long ItemsGained,
     long ItemsLost,
     long MoneyGained,
-    long MoneyLost);
+    long MoneyLost,
+    ImmutableDictionary<Guid, string> Names);
 
 /// <summary>Money made and spent for one reason in a report.</summary>
 /// <param name="Reason">The reason.</param>
