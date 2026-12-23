@@ -632,6 +632,21 @@ public sealed class BackupService
                 ? $"The character {backup.Name} is not in the target database; restoring creates it from the backup taken at {loaded.Value.Manifest.CreatedAt:u}."
                 : $"Restoring replaces {backup.Name} with the copy from {loaded.Value.Manifest.CreatedAt:u}; changes since then are lost: {(changes.Length == 0 ? "none" : string.Join("; ", changes))}.";
 
+            // A stack that lay on the ground is still listed in the backup row and is given back on the next
+            // login, whether or not somebody else has picked it up since.
+            var onGround = backupRecord.Value.State.Sections
+                .Where(section => section.Name == ModuleSaveSection.PendingReturnsName)
+                .SelectMany(section => section.Data.Split('\n', StringSplitOptions.RemoveEmptyEntries))
+                .Select(line => line.Split('|'))
+                .Where(parts => parts.Length >= 3)
+                .Select(parts => $"{parts[^2]} x {parts[^3]}")
+                .ToArray();
+            if (onGround.Length > 0)
+            {
+                warning += $" WARNING: the backup also holds dropped stacks that were on the ground ({string.Join("; ", onGround)}); "
+                    + "they return to the character on the next login, so anyone who picked them up since keeps a copy.";
+            }
+
             if (!request.Apply)
             {
                 return Result<CharacterRestoreResult>.Ok(
