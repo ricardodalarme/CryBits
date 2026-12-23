@@ -8,7 +8,6 @@
     <Copyright>Copyright (c) 2026 Ricardo Dalarme</Copyright>
     <Description>ORPG Game Engine</Description>
 
-    <LangVersion>preview</LangVersion>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
     <AnalysisLevel>latest</AnalysisLevel>
     <EnableNETAnalyzers>true</EnableNETAnalyzers>
