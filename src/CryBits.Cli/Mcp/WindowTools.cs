@@ -23,7 +23,8 @@ public sealed class WindowTools(PlaySession game)
     {
         string server = string.Create(CultureInfo.InvariantCulture, $"127.0.0.1:{game.Server.Port}");
         string program = await game.Repository.BuildAsync("CryBits.Client.App", cancellationToken).ConfigureAwait(false);
-        List<string> arguments = ["--server", server, "--size", size, "--volume", "0"];
+        string loginPort = game.Server.LoginPort.ToString(CultureInfo.InvariantCulture);
+        List<string> arguments = ["--server", server, "--login-port", loginPort, "--size", size, "--volume", "0"];
         string name = string.Empty;
         if (player.Length > 0)
         {

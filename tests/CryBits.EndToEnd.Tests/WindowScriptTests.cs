@@ -25,6 +25,7 @@ public sealed class WindowScriptTests
                 Path.Combine(AppContext.BaseDirectory, "CryBits.Client.App.dll"),
                 "--game", server.Game,
                 "--server", server.Address,
+                "--login-port", server.LoginAddress.Port.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 "--volume", "0",
                 "--script", Path.Combine(AppContext.BaseDirectory, "register-and-play.txt"),
             },

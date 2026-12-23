@@ -41,6 +41,9 @@ public sealed class EditorPlayOptions
 
     /// <summary>Chooses the server port, or <see langword="null"/> to bind a free local UDP port.</summary>
     public Func<int>? AllocatePort { get; init; }
+
+    /// <summary>Chooses the sign-in port, or <see langword="null"/> to bind a free local TCP port.</summary>
+    public Func<int>? AllocateLoginPort { get; init; }
 }
 
 /// <summary>Finds the engine checkout for the editor's Play button.</summary>
