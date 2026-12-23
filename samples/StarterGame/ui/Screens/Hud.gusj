@@ -1838,13 +1838,25 @@
           "Name": "ChatLog.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 0.0
+          "ValueAsFloat": 96.0
         },
         {
           "Name": "ChatLog.HeightUnits",
           "Type": "DimensionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 4
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ChatLog.MaxNumberOfLines",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "Chat.ClipsChildren",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
         },
         {
           "Name": "ChatLog.Text",
@@ -4878,25 +4890,25 @@
           "Name": "QuestTracker.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -10.0
+          "ValueAsFloat": 10.0
         },
         {
           "Name": "QuestTracker.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 86.0
+          "ValueAsFloat": 150.0
         },
         {
           "Name": "QuestTracker.XUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 4
+          "ValueAsInt": 0
         },
         {
           "Name": "QuestTracker.XOrigin",
           "Type": "HorizontalAlignment",
           "SetsValue": true,
-          "ValueAsInt": 2
+          "ValueAsInt": 0
         },
         {
           "Name": "QuestTracker.YUnits",
@@ -4926,7 +4938,19 @@
           "Name": "QuestTracker.HeightUnits",
           "Type": "DimensionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 4
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "QuestTracker.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 112.0
+        },
+        {
+          "Name": "QuestTracker.MaxNumberOfLines",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 7
         },
         {
           "Name": "QuestTracker.Text",

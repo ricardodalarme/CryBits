@@ -15,8 +15,8 @@ public sealed class HudLayoutTests
 {
     private static readonly string[] FixedHud =
     [
-        "Vitals", "Chat", "HotbarWindow", "CharacterButton", "EquipmentButton", "InventoryButton",
-        "PartyButton", "TradeButton", "SettingsButton", "KeyBindingsButton",
+        "Vitals", "Chat", "QuestTracker", "HotbarWindow", "CharacterButton", "EquipmentButton",
+        "InventoryButton", "PartyButton", "TradeButton", "SettingsButton", "KeyBindingsButton",
     ];
 
     [Fact]
@@ -115,6 +115,38 @@ public sealed class HudLayoutTests
             hud.Names.Where(name => name.EndsWith("Window", StringComparison.Ordinal) && hud.Has(name, "Width") && hud.Has(name, "Height"))
                 .Append("Dialogue"),
             name => Assert.True(screen.Contains(hud.Rect(name)), $"{name} {hud.Rect(name)}"));
+    }
+
+    [Theory]
+    [InlineData(1280, 720)]
+    [InlineData(1920, 1080)]
+    public void A_long_chat_stays_inside_the_chat_window(int width, int height)
+    {
+        var hud = Hud.Load(width, height);
+        Rect chat = hud.Rect("Chat");
+        Rect log = hud.Rect("ChatLog");
+
+        Assert.True(log.Width > 0 && log.Height > 0);
+        Assert.True(chat.Contains(log), $"ChatLog {log} leaves Chat {chat}");
+        Assert.True(hud.Int("ChatLog", "MaxNumberOfLines") > 0, "ChatLog must limit its visible lines");
+    }
+
+    [Theory]
+    [InlineData(1280, 720)]
+    [InlineData(1512, 816)]
+    [InlineData(1920, 1080)]
+    public void Quest_tracker_and_inventory_never_overlap_with_a_quest_active(int width, int height)
+    {
+        var hud = Hud.Load(width, height);
+        var screen = new Rect(0, 0, width, height);
+        Rect tracker = hud.Rect("QuestTracker");
+        Rect inventory = hud.Rect("InventoryWindow");
+
+        Assert.True(tracker.Width > 0 && tracker.Height > 0);
+        Assert.True(inventory.Width > 0 && inventory.Height > 0);
+        Assert.False(tracker.Overlaps(inventory), $"QuestTracker {tracker} overlaps InventoryWindow {inventory}");
+        Assert.True(screen.Contains(tracker), $"QuestTracker {tracker} leaves the window");
+        Assert.True(screen.Contains(inventory), $"InventoryWindow {inventory} leaves the window");
     }
 
     [Fact]
