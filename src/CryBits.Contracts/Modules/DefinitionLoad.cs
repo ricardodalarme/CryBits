@@ -22,23 +22,19 @@ internal sealed class DefinitionLoad(string gameFolder, DefinitionSet content)
 
     private readonly List<string> _errors = [];
     private readonly List<(string File, object Definition)> _loaded = [];
+    private readonly System.Collections.Immutable.ImmutableArray<ModuleDefinitionDocument>? _documents =
+        content.ModuleDocuments;
     private DefinitionSet _set = content;
 
     public void Read<T>(string name)
         where T : Definition<T>
     {
-        var folder = Path.Combine(gameFolder, "definitions", name);
         var definitions = new Dictionary<ContentId<T>, T>();
-        var files = Directory.Exists(folder)
-            ? Directory.GetFiles(folder, "*.json").Order(StringComparer.Ordinal)
-            : Enumerable.Empty<string>();
-
-        foreach (var path in files)
+        foreach (var (file, read) in Sources(name))
         {
-            var file = $"definitions/{name}/{Path.GetFileName(path)}";
             try
             {
-                var definition = JsonSerializer.Deserialize<T>(File.ReadAllBytes(path), Options)
+                var definition = JsonSerializer.Deserialize<T>(read(), Options)
                     ?? throw new JsonException("The file holds no object.");
                 if (definition.Id.IsEmpty)
                 {
@@ -60,6 +56,33 @@ internal sealed class DefinitionLoad(string gameFolder, DefinitionSet content)
         }
 
         _set = _set.With(new DefinitionCatalog<T>(definitions.Values));
+    }
+
+    private IEnumerable<(string File, Func<byte[]> Read)> Sources(string name)
+    {
+        if (_documents is { } documents)
+        {
+            return documents
+                .Where(document => document.Type == name)
+                .Select(document => (document.File, (Func<byte[]>)(() => [.. document.Json])));
+        }
+
+        var folder = Path.Combine(gameFolder, "definitions", name);
+        return Directory.Exists(folder)
+            ? Directory.GetFiles(folder, "*.json").Order(StringComparer.Ordinal).Select(path =>
+                ($"definitions/{name}/{Path.GetFileName(path)}", (Func<byte[]>)(() => File.ReadAllBytes(path))))
+            : [];
+    }
+
+    /// <summary>Refuses content built with a module this program does not have.</summary>
+    public void RefuseUnread(IEnumerable<string> names)
+    {
+        var known = names.ToHashSet(StringComparer.Ordinal);
+        _errors.AddRange((_documents ?? [])
+            .Where(document => !known.Contains(document.Type))
+            .Select(document =>
+                $"{document.File}: the game was built with a module that defines '{document.Type}', which is not "
+                + "loaded. Add its DLL to the game's modules folder."));
     }
 
     /// <summary>Checks rules and references once every catalog is read.</summary>

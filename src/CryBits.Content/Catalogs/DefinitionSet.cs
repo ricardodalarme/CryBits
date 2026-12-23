@@ -42,6 +42,12 @@ public sealed record DefinitionSet
     private ImmutableDictionary<Type, IDefinitionCatalog> ModuleCatalogByType { get; init; } =
         ImmutableDictionary<Type, IDefinitionCatalog>.Empty;
 
+    /// <summary>
+    /// The module definitions the game bundle carries, not yet read into catalogs, or <see langword="null"/>
+    /// when the content did not come from a bundle that carries them.
+    /// </summary>
+    public ImmutableArray<ModuleDefinitionDocument>? ModuleDocuments { get; init; }
+
     /// <summary>The dialogue catalog.</summary>
     public DefinitionCatalog<DialogueDefinition> Dialogues { get; init; } =
         DefinitionCatalog<DialogueDefinition>.Empty;

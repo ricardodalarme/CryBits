@@ -118,8 +118,8 @@ public sealed class GameModel
     }
 
     /// <summary>
-    /// Reads the definitions modules add from <c>definitions/&lt;name&gt;/*.json</c> under a game folder, one
-    /// definition per file.
+    /// Reads the definitions modules add: those the game bundle carries, or for content that carries none,
+    /// <c>definitions/&lt;name&gt;/*.json</c> under the game folder, one definition per file.
     /// </summary>
     /// <param name="gameFolder">The folder that holds <c>definitions</c>.</param>
     /// <param name="content">The engine's definitions, which module definitions may refer to.</param>
@@ -135,6 +135,7 @@ public sealed class GameModel
             _loaders[type](load, name);
         }
 
+        load.RefuseUnread(_definitionTypes.Select(definition => definition.Name));
         return load.Complete();
     }
 

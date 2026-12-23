@@ -77,9 +77,11 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
 
         ct.ThrowIfCancellationRequested();
         EffectRegistry effects;
+        IReadOnlyList<Type> definitionTypes;
         try
         {
             effects = ModuleFolder.LoadEffects(request.ProjectFolder);
+            definitionTypes = ModuleFolder.LoadDefinitionTypes(request.ProjectFolder);
         }
         catch (ModuleException exception)
         {
@@ -93,7 +95,8 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
             ContentSchemaVersion.Current,
             Strict: true,
             Path.Combine(gameFolder, "content.cbz"),
-            effects));
+            effects,
+            ModuleDefinitionTypes: definitionTypes));
         if (!result.Success)
         {
             string[] problems = [.. result.Diagnostics.Select(Describe)];
@@ -154,7 +157,7 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
         }
     }
 
-    /// <summary>Gives the Play game the project's module assemblies and module definitions.</summary>
+    /// <summary>Gives the Play game the project's module assemblies.</summary>
     private static void CopyModules(string projectFolder, string gameFolder)
     {
         var modules = Path.Combine(projectFolder, ModuleFolder.Name);
@@ -167,12 +170,6 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
         foreach (var file in assemblies)
         {
             File.Copy(file, Path.Combine(target, Path.GetFileName(file)), overwrite: true);
-        }
-
-        var definitions = Path.Combine(projectFolder, "definitions");
-        foreach (var folder in Directory.Exists(definitions) ? Directory.GetDirectories(definitions) : [])
-        {
-            CopyDirectory(folder, Path.Combine(gameFolder, "definitions", Path.GetFileName(folder)));
         }
     }
 

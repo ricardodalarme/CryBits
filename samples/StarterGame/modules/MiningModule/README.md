@@ -40,8 +40,8 @@ dotnet run --project src/CryBits.Cli -- build samples/StarterGame \
 ```
 
 `crybits build --modules <folder>` copies the folder's `*.dll` files into
-`artifacts/game/modules/` and its optional `definitions/` folder into
-`artifacts/game/definitions/`. Then start the server and client as usual:
+`artifacts/game/modules/` and checks its `definitions/` and compiles them into the game bundle.
+A wrong file stops the build and names the file and field. Then start the server and client as usual:
 
 ```bash
 dotnet run --project src/CryBits.Server.App -- --game artifacts/game

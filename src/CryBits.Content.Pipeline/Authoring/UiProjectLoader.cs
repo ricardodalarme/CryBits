@@ -56,7 +56,9 @@ internal static class UiProjectLoader
         string[] absoluteFiles;
         try
         {
-            absoluteFiles = Directory.GetFiles(uiRoot, "*", SearchOption.AllDirectories);
+            // A build looking for an overlap with this folder puts a short-lived probe file in it.
+            absoluteFiles = [.. Directory.GetFiles(uiRoot, "*", SearchOption.AllDirectories)
+                .Where(static file => !Path.GetFileName(file).StartsWith(".crybits-probe-", StringComparison.Ordinal))];
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {

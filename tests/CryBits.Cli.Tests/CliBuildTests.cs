@@ -82,7 +82,7 @@ public sealed class CliBuildTests
     }
 
     [Fact]
-    public void Build_copies_module_assemblies_and_definitions_into_the_game_folder()
+    public void Build_copies_module_assemblies_into_the_game_folder()
     {
         using var workspace = CompilerTestWorkspace.Create();
         var output = Directory.CreateTempSubdirectory("crybits-cli-modules-").FullName;
@@ -90,8 +90,6 @@ public sealed class CliBuildTests
         try
         {
             File.Copy(FirstAssembly, Path.Combine(modules, "Example.Module.dll"));
-            var definitions = Directory.CreateDirectory(Path.Combine(modules, "definitions", "mygame.ore")).FullName;
-            File.WriteAllText(Path.Combine(definitions, "copper.json"), "{}");
 
             var outcome = new ContentBuildService().Build(
                 workspace.AuthoringRoot,
@@ -104,9 +102,6 @@ public sealed class CliBuildTests
             Assert.Equal(
                 File.ReadAllBytes(FirstAssembly),
                 File.ReadAllBytes(Path.Combine(output, "modules", "Example.Module.dll")));
-            Assert.Equal(
-                "{}",
-                File.ReadAllText(Path.Combine(output, "definitions", "mygame.ore", "copper.json")));
         }
         finally
         {
@@ -116,7 +111,7 @@ public sealed class CliBuildTests
     }
 
     [Fact]
-    public void Build_replaces_what_an_earlier_build_copied_and_copies_only_json_definitions()
+    public void Build_replaces_what_an_earlier_build_copied()
     {
         using var workspace = CompilerTestWorkspace.Create();
         var output = Directory.CreateTempSubdirectory("crybits-cli-modules-stale-").FullName;
@@ -125,30 +120,24 @@ public sealed class CliBuildTests
         {
             File.Copy(FirstAssembly, Path.Combine(modules, "Example.Module.dll"));
             File.Copy(SecondAssembly, Path.Combine(modules, "Stale.dll"));
-            var definitions = Directory.CreateDirectory(Path.Combine(modules, "definitions", "mygame.ore")).FullName;
-            File.WriteAllText(Path.Combine(definitions, "stale.json"), "{}");
             var service = new ContentBuildService();
             Assert.True(service.Build(workspace.AuthoringRoot, workspace.AssetRoot, output, Revision, modules).Success);
 
             File.Delete(Path.Combine(modules, "Stale.dll"));
-            File.Delete(Path.Combine(definitions, "stale.json"));
+            // What a build of an earlier version copied is removed: definitions are in the bundle now.
+            var old = Directory.CreateDirectory(Path.Combine(output, "definitions", "mygame.ore")).FullName;
+            File.WriteAllText(Path.Combine(old, "stale.json"), "{}");
+            File.AppendAllText(Path.Combine(output, ".crybits-build"), "definitions/mygame.ore/stale.json\n");
             File.Copy(SecondAssembly, Path.Combine(modules, "Example.Module.dll"), overwrite: true);
-            File.WriteAllText(Path.Combine(definitions, "copper.json"), "{}");
-            File.WriteAllText(Path.Combine(definitions, "notes.txt"), "ignored");
-            var nested = Directory.CreateDirectory(Path.Combine(definitions, "nested")).FullName;
-            File.WriteAllText(Path.Combine(nested, "iron.json"), "{}");
 
             var outcome = service.Build(workspace.AuthoringRoot, workspace.AssetRoot, output, Revision, modules);
 
             Assert.True(outcome.Success);
             Assert.False(File.Exists(Path.Combine(output, "modules", "Stale.dll")));
-            Assert.False(File.Exists(Path.Combine(output, "definitions", "mygame.ore", "stale.json")));
-            Assert.False(File.Exists(Path.Combine(output, "definitions", "mygame.ore", "notes.txt")));
+            Assert.False(Directory.Exists(Path.Combine(output, "definitions")));
             Assert.Equal(
                 File.ReadAllBytes(SecondAssembly),
                 File.ReadAllBytes(Path.Combine(output, "modules", "Example.Module.dll")));
-            Assert.True(File.Exists(Path.Combine(output, "definitions", "mygame.ore", "copper.json")));
-            Assert.True(File.Exists(Path.Combine(output, "definitions", "mygame.ore", "nested", "iron.json")));
         }
         finally
         {
@@ -289,18 +278,17 @@ public sealed class CliBuildTests
     {
         using var workspace = CompilerTestWorkspace.Create();
         using var scratch = new Scratch();
-        var source = Directory.CreateDirectory(Path.Combine(scratch.Modules, "definitions", "mygame.ore")).FullName;
-        File.WriteAllText(Path.Combine(source, "copper.json"), "{}");
+        File.Copy(FirstAssembly, Path.Combine(scratch.Modules, "Linked.dll"));
         var elsewhere = Directory.CreateDirectory(Path.Combine(scratch.Root, "elsewhere")).FullName;
-        File.WriteAllText(Path.Combine(elsewhere, "copper.json"), "{}");
-        Directory.CreateDirectory(Path.Combine(scratch.Output, "definitions"));
-        Directory.CreateSymbolicLink(Path.Combine(scratch.Output, "definitions", "mygame.ore"), elsewhere);
+        Directory.CreateDirectory(scratch.Output);
+        Directory.CreateSymbolicLink(Path.Combine(scratch.Output, "modules"), elsewhere);
 
         var outcome = BuildWithModule(workspace, scratch, scratch.Output);
 
         Assert.False(outcome.Success);
         Assert.Contains(outcome.Diagnostics, diagnostic => diagnostic.Code == "cli.modules.output_conflict");
         Assert.False(File.Exists(Path.Combine(scratch.Output, ".crybits-build")));
+        Assert.Empty(Directory.GetFiles(elsewhere));
     }
 
     [Fact]

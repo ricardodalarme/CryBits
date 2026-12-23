@@ -478,6 +478,26 @@ internal static class ContentSectionWriters
         return writer.ToArray();
     }
 
+    /// <summary>Encodes the section that carries the definitions modules add.</summary>
+    /// <param name="documents">The definitions, already in canonical order.</param>
+    internal static byte[] WriteModuleDefinitions(ImmutableArray<ModuleDefinitionDocument> documents)
+    {
+        var writer = new SectionWriter(1024);
+        writer.WriteUInt32(0x46444D43); // "CMDF"
+        writer.WriteUInt16(1);
+        writer.WriteUInt16(0);
+        writer.WriteUInt32(checked((uint)documents.Length));
+        foreach (var document in documents)
+        {
+            writer.WriteString(document.Type);
+            writer.WriteString(document.File);
+            writer.WriteUInt32(checked((uint)document.Json.Length));
+            writer.WriteBytes(document.Json.AsSpan());
+        }
+
+        return writer.ToArray();
+    }
+
     /// <summary>Encodes the maps section.</summary>
     /// <param name="maps">The published maps in identity order.</param>
     /// <param name="payloads">The encoded chunk payloads keyed by map identity.</param>

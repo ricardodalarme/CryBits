@@ -142,6 +142,17 @@ internal static class ContentBundleAssembler
                 false));
         }
 
+        // Written whenever modules add definition types, even with no file of them, so a game folder's
+        // leftover definition files are never read instead.
+        if (snapshot.Definitions.ModuleDocuments is { } documents)
+        {
+            sections.Add(new ContentSection(
+                ContentSectionId.ModuleDefinitions,
+                1,
+                ContentSectionWriters.WriteModuleDefinitions(documents),
+                false));
+        }
+
         var bundle = new ContentBundle(snapshot.Revision, schemaHash, sections.ToImmutable());
         return ContentBundleWriter.Write(bundle);
     }

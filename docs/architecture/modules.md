@@ -217,11 +217,16 @@ One definition per file, in `definitions/<definition name>/*.json` under the gam
 points at nothing, also inside nested records, lists and dictionaries, naming every file and field. Systems read them with
 `context.Content.Definitions.Get<T>()`.
 
+`crybits validate`, `crybits build` and the editor's Play check the same files (also those a `--modules` folder
+brings) and put them in the game bundle, so a built game folder needs no loose definition files. A folder under
+`definitions/` that no module of the game reads is an error, and so is a bundle that carries definitions of a
+module the program did not load.
+
 ## What one registration replaces
 
 | Register | The engine handles today | Still to come |
 |---|---|---|
-| Definition | JSON loading, validation, references | Bundle, editor form |
+| Definition | JSON loading, validation, references, game bundle | Editor form for every field |
 | Component | Storage, number, dirty tracking, state hash | Snapshots, saving |
 | Command | Number, serializer, decoder, ownership check, sequence, target aliases | Rate limit, dead check declaration |
 | Event | Number, serializer, audience, observer alias filtering, client handler | Phase visibility |
@@ -251,12 +256,11 @@ rendering packages; the client loads the same folder and skips assemblies that r
 simulation, server or persistence packages. Skipped assemblies and model warnings are printed to
 stderr. A missing `modules` folder is allowed and runs the engine alone; a `modules` path that is a
 file, cannot be read, or contains a bad assembly stops startup with a `ModuleException` naming the
-path or file. `crybits build --modules <folder>` copies the folder's DLLs into the game's `modules` folder and each
-folder under its `definitions` into the game's `definitions`. Files directly in its `definitions` and
-`localization` folders are compiled into the bundle with the game's own, so a module can bring items
-and text. Without `--modules`, the game source's own `modules/*.dll` are used. A rebuild replaces only
-the files an earlier build copied, listed in the game folder's `.crybits-build`, and `build` refuses an
-output folder that overlaps a source folder.
+path or file. `crybits build --modules <folder>` copies the folder's DLLs into the game's `modules` folder. The
+`definitions` and `localization` files in that folder are compiled into the bundle with the game's own, so a
+module can bring items, text and definitions of its own. Without `--modules`, the game source's own
+`modules/*.dll` are used. A rebuild replaces only the files an earlier build copied, listed in the game folder's
+`.crybits-build`, and `build` refuses an output folder that overlaps a source folder.
 
 ## Rules
 
@@ -285,9 +289,6 @@ output folder that overlaps a source folder.
 - **Saving and replication** of module components (E03-06). `MiningSkill` and `OreNode` are not
   persisted or replicated; the ore node is visible because the sample gives it the ordinary NPC
   content definition.
-- **Definitions in the bundle** (E03-05). The compiler and `--game` output skip module definitions;
-  `--modules` copies them beside the bundle instead. The editor reads and writes
-  `definitions/<name>/*.json` and generates their forms, but the bundle does not carry them yet.
 - **Systems that write what built-in systems write.** A module system cannot write `InventoryState` in
   the simulation phase: it has no order against the built-in inventory system, so startup fails. The
   sample uses the pre-simulation phase.
