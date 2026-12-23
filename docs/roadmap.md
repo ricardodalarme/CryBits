@@ -5,13 +5,16 @@ is in [Features](features.md). Last checked against the code on 2026-12-23.
 
 ## What works today
 
-- **Play:** sign up, create a character, walk freely, fight, gain levels, loot, equip, shop,
-  talk, follow quests, chat, join a party, trade and change maps.
+- **Play:** play alone in one command or online with another player: sign up, create a
+  character, walk freely, fight, gain levels, loot, equip, shop, talk, follow quests, chat, join
+  a party, trade and change maps. The whole slice is proved from sign-up to a server restart,
+  including a lossy delayed link.
 - **Make:** edit maps with autotiles, items, NPCs, classes, shops, dialogue, quests, rules and
-  languages, and press Play. Change the game's windows with Gum.
+  languages, and press Play. Change the game's windows with Gum; the interface is compiled
+  into the bundle and checked for missing images, fonts and broken files.
 - **Extend:** add commands, components, effects and content with a C# module.
 - **Run:** one zone per map that restarts after a fault, safe trades and saves, staff commands,
-  health and measurements.
+  health and measurements. Single-player runs the real server program with a local SQLite file.
 - **Agents:** make, play and check a game through `crybits mcp`.
 
 ## What stops a public game today
