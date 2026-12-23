@@ -10,6 +10,9 @@ internal sealed partial class CryBitsGame : IScriptTarget
 {
     private readonly ScriptPlayer? _script;
     private string? _scriptShot;
+    private int _lastCanvasWidth;
+    private int _lastCanvasHeight;
+    private int _lastInterfaceScale;
 
     private string? _captureFailure;
 
@@ -43,6 +46,7 @@ internal sealed partial class CryBitsGame : IScriptTarget
         _graphics.PreferredBackBufferWidth = width;
         _graphics.PreferredBackBufferHeight = height;
         _graphics.ApplyChanges();
+        FitInterface();
     }
 
     private void PlayScript(double seconds)
@@ -68,9 +72,20 @@ internal sealed partial class CryBitsGame : IScriptTarget
     // Whole-number zoom keeps font and frame pixels square at every window size.
     private void FitInterface()
     {
-        var scale = InterfaceScale;
+        int viewportWidth = GraphicsDevice.Viewport.Width;
+        int viewportHeight = GraphicsDevice.Viewport.Height;
+        int scale = Display.InterfaceScale(viewportWidth, viewportHeight, _screens.Options.InterfaceScale);
+        int canvasWidth = viewportWidth / scale;
+        int canvasHeight = viewportHeight / scale;
         GumService.Default.Renderer.Camera.Zoom = scale;
-        GraphicalUiElement.CanvasWidth = GraphicsDevice.Viewport.Width / scale;
-        GraphicalUiElement.CanvasHeight = GraphicsDevice.Viewport.Height / scale;
+        GraphicalUiElement.CanvasWidth = canvasWidth;
+        GraphicalUiElement.CanvasHeight = canvasHeight;
+        if (canvasWidth != _lastCanvasWidth || canvasHeight != _lastCanvasHeight || scale != _lastInterfaceScale)
+        {
+            _lastCanvasWidth = canvasWidth;
+            _lastCanvasHeight = canvasHeight;
+            _lastInterfaceScale = scale;
+            _interface.RefreshLayout();
+        }
     }
 }
