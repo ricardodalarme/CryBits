@@ -124,12 +124,14 @@ public sealed class QuestScreenTests
             Objectives = [new QuestObjective(null, ClientContentFixture.Potion, 3)],
         };
         content = content.WithDefinitions(
-            content.Definitions.With(
-                new CryBits.Content.Catalogs.DefinitionCatalog<QuestDefinition>(
+            content.Definitions with
+            {
+                Quests = new CryBits.Content.Catalogs.DefinitionCatalog<QuestDefinition>(
                 [
-                    content.Definitions.Get<QuestDefinition>().Items[0],
+                    content.Definitions.Quests.Items[0],
                     itemQuest,
-                ])));
+                ]),
+            });
         QuestLog log = default(QuestLog)
             .With(0, new QuestEntry(itemQuest.Id, 0, 0, 0, 0, Done: false));
         (ClientScreens screens, _) = ScreensWithLog(log, content, [(ClientContentFixture.Potion.Value, 2)]);
@@ -156,8 +158,10 @@ public sealed class QuestScreenTests
                 new QuestObjective(null, ClientContentFixture.Potion, 2),
             ],
         };
-        content = content.WithDefinitions(content.Definitions.With(
-            new CryBits.Content.Catalogs.DefinitionCatalog<QuestDefinition>([spiders, twice])));
+        content = content.WithDefinitions(content.Definitions with
+        {
+            Quests = new CryBits.Content.Catalogs.DefinitionCatalog<QuestDefinition>([spiders, twice]),
+        });
         QuestLog log = default(QuestLog).With(0, new QuestEntry(twice.Id, 0, 0, 0, 0, Done: false));
         (ClientScreens screens, ReplicaSynchronizer sync) =
             ScreensWithLog(log, content, [(ClientContentFixture.Potion.Value, 3)]);

@@ -324,8 +324,10 @@ public sealed class DialogueQuestEditorTests : IDisposable
             baseSnapshot.Definitions.Npcs,
             baseSnapshot.Definitions.Shops,
             baseSnapshot.Definitions.Tilesets)
-            .With(new DefinitionCatalog<DialogueDefinition>([dialogue]))
-            .With(new DefinitionCatalog<QuestDefinition>([quest]));
+        {
+            Dialogues = new DefinitionCatalog<DialogueDefinition>([dialogue]),
+            Quests = new DefinitionCatalog<QuestDefinition>([quest]),
+        };
         return new ContentSnapshot(
             baseSnapshot.Revision,
             baseSnapshot.SchemaVersion,

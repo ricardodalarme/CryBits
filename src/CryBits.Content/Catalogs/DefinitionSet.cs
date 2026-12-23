@@ -42,6 +42,13 @@ public sealed record DefinitionSet
     private ImmutableDictionary<Type, IDefinitionCatalog> ModuleCatalogByType { get; init; } =
         ImmutableDictionary<Type, IDefinitionCatalog>.Empty;
 
+    /// <summary>The dialogue catalog.</summary>
+    public DefinitionCatalog<DialogueDefinition> Dialogues { get; init; } =
+        DefinitionCatalog<DialogueDefinition>.Empty;
+
+    /// <summary>The quest catalog.</summary>
+    public DefinitionCatalog<QuestDefinition> Quests { get; init; } = DefinitionCatalog<QuestDefinition>.Empty;
+
     /// <summary>The catalog of content-defined stats, such as Luck and Stamina.</summary>
     public DefinitionCatalog<StatDefinition> Stats { get; init; } = DefinitionCatalog<StatDefinition>.Empty;
 
@@ -75,7 +82,9 @@ public sealed record DefinitionSet
 
     /// <summary>The catalogs of definition types modules add, in ordinal type-name order.</summary>
     public IEnumerable<IDefinitionCatalog> ModuleCatalogs =>
-        ModuleCatalogByType.Values.OrderBy(static catalog => catalog.DefinitionType.FullName, StringComparer.Ordinal);
+        ModuleCatalogByType.Values
+            .Where(static catalog => !IsBuiltInType(catalog.DefinitionType))
+            .OrderBy(static catalog => catalog.DefinitionType.FullName, StringComparer.Ordinal);
 
     /// <summary>The catalog of a definition type a module adds.</summary>
     /// <param name="definitionType">The definition type.</param>
@@ -83,7 +92,9 @@ public sealed record DefinitionSet
     public IDefinitionCatalog? GetModuleCatalog(Type definitionType)
     {
         ArgumentNullException.ThrowIfNull(definitionType);
-        return ModuleCatalogByType.TryGetValue(definitionType, out var catalog) ? catalog : null;
+        return !IsBuiltInType(definitionType) && ModuleCatalogByType.TryGetValue(definitionType, out var catalog)
+            ? catalog
+            : null;
     }
 
     /// <summary>A copy of this set that also holds the catalog of a definition type a module adds.</summary>
@@ -128,6 +139,8 @@ public sealed record DefinitionSet
         type == typeof(NpcDefinition) ||
         type == typeof(ShopDefinition) ||
         type == typeof(TilesetDefinition) ||
+        type == typeof(DialogueDefinition) ||
+        type == typeof(QuestDefinition) ||
         type == typeof(StatDefinition) ||
         type == typeof(VitalDefinition) ||
         type == typeof(EquipmentSlotDefinition) ||
@@ -142,6 +155,8 @@ public sealed record DefinitionSet
         ?? (object)Npcs as DefinitionCatalog<T>
         ?? (object)Shops as DefinitionCatalog<T>
         ?? (object)Tilesets as DefinitionCatalog<T>
+        ?? (object)Dialogues as DefinitionCatalog<T>
+        ?? (object)Quests as DefinitionCatalog<T>
         ?? (object)Stats as DefinitionCatalog<T>
         ?? (object)Vitals as DefinitionCatalog<T>
         ?? (object)EquipmentSlots as DefinitionCatalog<T>

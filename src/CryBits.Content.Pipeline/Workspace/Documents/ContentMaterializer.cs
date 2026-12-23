@@ -51,15 +51,15 @@ internal static class ContentMaterializer
         ArgumentNullException.ThrowIfNull(overlay);
 
         var definitions = baseSnapshot.Definitions;
-        var materializedDefinitions = (new DefinitionSet(
+        var materializedDefinitions = new DefinitionSet(
             MaterializeCatalog(definitions.Classes, DefinitionKind.Class, overlay),
             MaterializeCatalog(definitions.Items, DefinitionKind.Item, overlay),
             MaterializeCatalog(definitions.Npcs, DefinitionKind.Npc, overlay),
             MaterializeCatalog(definitions.Shops, DefinitionKind.Shop, overlay),
             MaterializeCatalog(definitions.Tilesets, DefinitionKind.Tileset, overlay))
-            .With(MaterializeCatalog(definitions.Get<DialogueDefinition>(), DefinitionKind.Dialogue, overlay))
-            .With(MaterializeCatalog(definitions.Get<QuestDefinition>(), DefinitionKind.Quest, overlay))) with
         {
+            Dialogues = MaterializeCatalog(definitions.Dialogues, DefinitionKind.Dialogue, overlay),
+            Quests = MaterializeCatalog(definitions.Quests, DefinitionKind.Quest, overlay),
             Stats = MaterializeCatalog(definitions.Stats, DefinitionKind.Stat, overlay),
             Vitals = MaterializeCatalog(definitions.Vitals, DefinitionKind.Vital, overlay),
             EquipmentSlots = MaterializeCatalog(definitions.EquipmentSlots, DefinitionKind.EquipmentSlot, overlay),
@@ -93,15 +93,15 @@ internal static class ContentMaterializer
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(documents);
 
-        var definitions = (new DefinitionSet(
+        var definitions = new DefinitionSet(
             BuildCatalog<ClassDefinition>(documents, DefinitionKind.Class),
             BuildCatalog<ItemDefinition>(documents, DefinitionKind.Item),
             BuildCatalog<NpcDefinition>(documents, DefinitionKind.Npc),
             BuildCatalog<ShopDefinition>(documents, DefinitionKind.Shop),
             BuildCatalog<TilesetDefinition>(documents, DefinitionKind.Tileset))
-            .With(BuildCatalog<DialogueDefinition>(documents, DefinitionKind.Dialogue))
-            .With(BuildCatalog<QuestDefinition>(documents, DefinitionKind.Quest))) with
         {
+            Dialogues = BuildCatalog<DialogueDefinition>(documents, DefinitionKind.Dialogue),
+            Quests = BuildCatalog<QuestDefinition>(documents, DefinitionKind.Quest),
             Stats = BuildCatalog<StatDefinition>(documents, DefinitionKind.Stat),
             Vitals = BuildCatalog<VitalDefinition>(documents, DefinitionKind.Vital),
             EquipmentSlots = BuildCatalog<EquipmentSlotDefinition>(documents, DefinitionKind.EquipmentSlot),

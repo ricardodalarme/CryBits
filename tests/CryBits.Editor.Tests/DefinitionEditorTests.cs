@@ -165,7 +165,9 @@ public sealed class DefinitionEditorTests
             new DefinitionCatalog<NpcDefinition>(npcs),
             baseSnapshot.Definitions.Shops,
             baseSnapshot.Definitions.Tilesets)
-            .With(new DefinitionCatalog<DialogueDefinition>([dialogue]));
+        {
+            Dialogues = new DefinitionCatalog<DialogueDefinition>([dialogue]),
+        };
         var snapshot = new ContentSnapshot(
             baseSnapshot.Revision,
             baseSnapshot.SchemaVersion,

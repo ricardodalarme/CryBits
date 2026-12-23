@@ -178,8 +178,10 @@ internal static class ValidationTestData
                 new DefinitionCatalog<NpcDefinition>(npcs ?? [CreateNpc()]),
                 new DefinitionCatalog<ShopDefinition>(shops ?? [CreateShop()]),
                 new DefinitionCatalog<TilesetDefinition>(tilesets ?? [CreateTileset()]))
-                .With(new DefinitionCatalog<DialogueDefinition>(dialogues ?? [CreateDialogue()]))
-                .With(new DefinitionCatalog<QuestDefinition>(quests ?? [CreateQuest()])),
+            {
+                Dialogues = new DefinitionCatalog<DialogueDefinition>(dialogues ?? [CreateDialogue()]),
+                Quests = new DefinitionCatalog<QuestDefinition>(quests ?? [CreateQuest()]),
+            },
             new MapCatalog(maps ?? [CreateFirstMap(), CreateSecondMap()]),
             new AssetCatalog(assets ?? CreateAssets()),
             rules ?? GameRules.Default,
