@@ -38,7 +38,7 @@ public sealed class SinglePlayerTests
                 ServerProgram = LocalServer.ResolveProgram(null),
             };
 
-            await using LocalServer server = await LocalServer.StartAsync(options, ct);
+            await using LocalServer server = LocalServer.Start(options, ct);
 
             Assert.True(server.IsRunning);
             Assert.True(File.Exists(database));
@@ -113,7 +113,7 @@ public sealed class SinglePlayerTests
                 Database = Path.Combine(root, "save.db"),
             };
 
-            ClientGraph graph = await ClientGraph.CreateAsync(options, ct);
+            ClientGraph graph = ClientGraph.Create(options, ct);
             LocalServer? server = graph.LocalServer;
             Assert.NotNull(server);
             Assert.True(server!.IsRunning);

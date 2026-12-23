@@ -14,7 +14,7 @@ public static class ClientProgram
         try
         {
             LaunchOptions options = LaunchOptions.Parse(args);
-            await using ClientGraph client = await ClientGraph.CreateAsync(options).ConfigureAwait(false);
+            await using ClientGraph client = ClientGraph.Create(options);
             foreach (var warning in client.Modules.Warnings)
             {
                 Console.Error.WriteLine("Module warning: " + warning);
