@@ -112,10 +112,19 @@ public readonly record struct DefinitionEditorKind
         ArgumentNullException.ThrowIfNull(definitionType);
         var attribute = definitionType.GetCustomAttribute<DefinitionAttribute>(inherit: false);
         var name = attribute?.Name ?? definitionType.Name;
-        var title = attribute?.Name ?? (definitionType.Name.EndsWith("Definition", StringComparison.Ordinal)
-            ? definitionType.Name[..^"Definition".Length]
-            : definitionType.Name);
+        // "mygame.ore_node" reads as "Ore node": the prefix only keeps modules apart.
+        var title = attribute is null
+            ? DefinitionFormSchema.Humanize(definitionType.Name.EndsWith("Definition", StringComparison.Ordinal)
+                ? definitionType.Name[..^"Definition".Length]
+                : definitionType.Name)
+            : Sentence(name[(name.LastIndexOf('.') + 1)..]);
         return new DefinitionEditorKind(title, name, name, definitionType, DefinitionKind.Module);
+    }
+
+    private static string Sentence(string words)
+    {
+        var text = words.Replace('_', ' ');
+        return text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
     }
 
     /// <summary>The built-in kind of a content document discriminator, or <see langword="null"/>.</summary>
