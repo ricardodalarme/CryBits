@@ -112,6 +112,11 @@ public sealed class HudLayoutTests
 
         Assert.Empty(overlaps);
         Assert.All(names, name => Assert.True(screen.Contains(hud.Rect(name)), name));
+
+        // The status has no fixed height and wraps: "Bruna wants to trade..." takes two 18-pixel lines.
+        Assert.True(
+            hud.Int("TradeWindowNearbyTitle", "Y") - hud.Int("TradeWindowStatus", "Y") >= 36,
+            "TradeWindowStatus needs room for two lines above TradeWindowNearbyTitle");
     }
 
     [Theory]
