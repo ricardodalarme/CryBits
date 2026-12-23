@@ -3,6 +3,7 @@ using CryBits.Networking.Abstractions;
 using CryBits.Server.Admin;
 using CryBits.Server.Backup;
 using CryBits.Server.Ingress;
+using CryBits.Server.Login;
 using CryBits.Server.Observability;
 using CryBits.Server.Options;
 using CryBits.Server.Persistence;
@@ -169,6 +170,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     private readonly TickMetrics? _tickMetrics;
     private readonly ServerTelemetry? _telemetry;
     private readonly IBackupStatusSource? _backups;
+    private readonly IServerLoginEndpoint? _loginEndpoint;
     private bool _commandDecoderBound;
 
     private ITransportListener? _listener;
@@ -220,6 +222,9 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     /// <param name="backups">
     /// The backup status source health reports through, or <see langword="null"/> when backups are not composed.
     /// </param>
+    /// <param name="loginEndpoint">
+    /// The TLS login listener, or <see langword="null"/> when the host runs no login endpoint.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public ServerRuntime(
         IServerTransportFactory transportFactory,
@@ -238,7 +243,8 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         ISessionCommandIngress? commandIngress = null,
         TickMetrics? tickMetrics = null,
         ServerTelemetry? telemetry = null,
-        IBackupStatusSource? backups = null)
+        IBackupStatusSource? backups = null,
+        IServerLoginEndpoint? loginEndpoint = null)
     {
         _transportFactory = transportFactory ?? throw new ArgumentNullException(nameof(transportFactory));
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
@@ -257,6 +263,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _tickMetrics = tickMetrics;
         _telemetry = telemetry;
         _backups = backups;
+        _loginEndpoint = loginEndpoint;
 
         // The unbound decoder is a placeholder, not a decoder: every command frame it sees is rejected.
         _commandDecoderBound = _commandDecoders.Any(static decoder => decoder is not UnboundCommandMessageDecoder);
@@ -264,6 +271,15 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
 
     /// <summary>The admin command service.</summary>
     public IAdminService Admin => _admin;
+
+    /// <summary>The bound game listener address after startup, or <see langword="null"/> before it binds.</summary>
+    public TransportAddress? GameAddress => _listener?.LocalAddress;
+
+    /// <summary>The bound TLS login address after startup, or <see langword="null"/> when login is disabled or not started.</summary>
+    public TransportAddress? LoginAddress => _loginEndpoint?.LocalAddress;
+
+    /// <summary>The login certificate SHA-256 fingerprint after startup, or <see langword="null"/>.</summary>
+    public string? LoginFingerprint => _loginEndpoint?.Fingerprint;
 
     /// <summary>A point-in-time status view.</summary>
     /// <remarks>
@@ -379,12 +395,29 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         try
         {
             _listener = await _transportFactory.CreateAsync(cancellationToken).ConfigureAwait(false);
+            if (_loginEndpoint is { Enabled: true })
+            {
+                await _loginEndpoint
+                    .StartAsync(ResolvePublicGameEndpoint(_listener.LocalAddress), cancellationToken)
+                    .ConfigureAwait(false);
+            }
         }
         catch
         {
             // The pieces already started are torn down, and the runtime joins the tick host in being
             // single-use: a half-started graph that lost its listener cannot be restarted safely.
             _stopped = true;
+            if (_loginEndpoint is not null)
+            {
+                await _loginEndpoint.DisposeAsync().ConfigureAwait(false);
+            }
+
+            if (_listener is not null)
+            {
+                await _listener.DisposeAsync().ConfigureAwait(false);
+                _listener = null;
+            }
+
             await StopStartedGraphAsync().ConfigureAwait(false);
             throw;
         }
@@ -427,6 +460,12 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _stopping = true;
         using var stopActivity = _telemetry?.StartRuntimeActivity("stop");
         var timeout = TimeSpan.FromSeconds(_options.ShutdownTimeoutSeconds);
+
+        if (_loginEndpoint is { Enabled: true })
+        {
+            await RunStepAsync("stop login", () => _loginEndpoint.StopAsync(cancellationToken), cancellationToken)
+                .ConfigureAwait(false);
+        }
 
         await RunStepAsync("stop accepting", () => _sessions.StopAcceptingAsync().AsTask(), cancellationToken)
             .ConfigureAwait(false);
@@ -558,6 +597,11 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     public async ValueTask DisposeAsync()
     {
         await StopAsync(CancellationToken.None).ConfigureAwait(false);
+        if (_loginEndpoint is not null)
+        {
+            await _loginEndpoint.DisposeAsync().ConfigureAwait(false);
+        }
+
         _lifetime?.Dispose();
         _workerLifetime?.Dispose();
         _tickMetrics?.Dispose();
@@ -589,6 +633,17 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _workerLifetime?.Dispose();
         _workerLifetime = null;
 
+    }
+
+    private TransportAddress ResolvePublicGameEndpoint(TransportAddress listenerAddress)
+    {
+        string host = string.IsNullOrWhiteSpace(_options.Network.PublicGameHost)
+            ? _options.Network.ListenHost
+            : _options.Network.PublicGameHost.Trim();
+        int port = _options.Network.PublicGamePort != 0
+            ? _options.Network.PublicGamePort
+            : listenerAddress.Port;
+        return new TransportAddress(host, port);
     }
 
     private async Task RunStepAsync(string name, Func<Task> step, CancellationToken cancellationToken)

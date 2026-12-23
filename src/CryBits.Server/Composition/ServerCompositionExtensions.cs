@@ -4,6 +4,7 @@ using CryBits.Server.History;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
 using CryBits.Server.Ingress;
+using CryBits.Server.Login;
 using CryBits.Server.Interest;
 using CryBits.Server.Observability;
 using CryBits.Server.Options;
@@ -15,6 +16,7 @@ using CryBits.Server.Snapshots;
 using CryBits.Server.Ticking;
 using CryBits.Server.World;
 using CryBits.Content.Definitions;
+using CryBits.Networking.Security;
 using CryBits.Contracts.Modules;
 using CryBits.Simulation.Domain.History;
 using CryBits.Simulation.Domain.Party;
@@ -187,11 +189,43 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton<IWorldRuntime>(provider => provider.GetRequiredService<WorldRuntime>());
         services.TryAddSingleton<IWorldEntryGate>(provider => provider.GetRequiredService<WorldRuntime>());
 
+        services.TryAddSingleton(provider =>
+        {
+            var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
+            var clock = provider.GetRequiredService<IServerClock>();
+            var timeProvider = provider.GetRequiredService<TimeProvider>();
+            long startUtcMs = timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
+            return new ConnectTokenAuthority(
+                startUtcMs,
+                options.Network.ConnectTokenLifetimeSeconds * 1000L,
+                options.Network.MaxTokenHistory,
+                options.Network.MaxPendingTokensPerAccount,
+                monotonicMilliseconds: () => clock.NowMilliseconds);
+        });
         services.TryAddSingleton<IServerTransportFactory>(provider =>
         {
             var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
-            return new UdpServerTransportFactory(options.Network, options.MaxSessions);
+            var clock = provider.GetRequiredService<IServerClock>();
+            return new UdpServerTransportFactory(
+                options.Network,
+                options.MaxSessions,
+                provider.GetRequiredService<ConnectTokenAuthority>(),
+                provider.GetRequiredService<TimeProvider>(),
+                () => clock.NowMilliseconds);
         });
+        services.TryAddSingleton(provider => new LoginEndpoint(
+            provider.GetRequiredService<IOptions<ServerOptions>>().Value,
+            provider.GetRequiredService<ConnectTokenAuthority>(),
+            provider.GetRequiredService<IAuthenticationService>(),
+            provider.GetService<IRegistrationService>(),
+            provider.GetService<IAccountRecoveryService>(),
+            provider.GetService<IBanService>(),
+            provider.GetRequiredService<GameModel>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<IServerClock>(),
+            provider.GetService<Microsoft.Extensions.Logging.ILogger<LoginEndpoint>>()));
+        services.TryAddSingleton<IServerLoginEndpoint>(provider =>
+            provider.GetRequiredService<LoginEndpoint>());
         services.TryAddSingleton<ISessionActorFactory>(provider =>
             new ServerSessionActorFactory(
                 provider.GetRequiredService<IServerClock>(),
@@ -212,7 +246,8 @@ public static class ServerCompositionExtensions
                 () => provider.GetRequiredService<IAccountRecoveryService>(),
                 provider.GetRequiredService<AccountSessionGate>(),
                 () => provider.GetRequiredService<IAdminService>(),
-                provider.GetRequiredService<IBanService>()));
+                provider.GetRequiredService<IBanService>(),
+                provider.GetRequiredService<IPersistenceStoreFactory>()));
         services.TryAddSingleton(provider =>
         {
             var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;

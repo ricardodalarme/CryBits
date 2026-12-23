@@ -7,6 +7,7 @@ using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client;
 using CryBits.Client.Events;
+using CryBits.Client.Login;
 using CryBits.Client.Commands;
 using CryBits.Client.Modules;
 using CryBits.Client.Replication;
@@ -77,6 +78,10 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
     private readonly List<CharacterSummary> _characters = [];
     private readonly SemaphoreSlim _receiveGate = new(1, 1);
     private readonly FrameSequence _commandSequences = new(initialSequence: 1);
+    private readonly IClientLogin? _login;
+    private readonly ContentHash _contractHash;
+    private string? _rememberedUsername;
+    private string? _rememberedPassword;
 
     private CancellationTokenSource? _lifetime;
     private IClientConnection? _connection;
@@ -123,6 +128,11 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         _clock = clock ?? (() => stopwatch.ElapsedMilliseconds);
         _session = new ClientSession();
+        _contractHash = _modules is { } moduleHost ? NetworkContract.HashFor(moduleHost.Model) : NetworkContract.Hash;
+        if (_connections is IClientLoginFactory loginFactory && UsesTlsLogin(_options.Connection))
+        {
+            _login = loginFactory.CreateLogin(_contractHash, _options.Connection.ClientVersion);
+        }
     }
 
     /// <summary>The session state machine.</summary>
@@ -225,6 +235,11 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
         {
             return ClientCommandResult.Fail("A username and password are required.");
+        }
+
+        if (_login is not null)
+        {
+            return await SecureLoginAsync(username, password, cancellationToken).ConfigureAwait(false);
         }
 
         try
@@ -330,6 +345,24 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
             return ClientCommandResult.Fail("Log out before creating another account.");
         }
 
+        if (_login is not null)
+        {
+            try
+            {
+                RegisterResult registered = await _login
+                    .RegisterAsync(username, password, email ?? string.Empty, cancellationToken)
+                    .ConfigureAwait(false);
+                return registered.ErrorCode == 0
+                    ? ClientCommandResult.Ok(
+                        string.IsNullOrEmpty(registered.RecoveryCode) ? null : registered.RecoveryCode)
+                    : ClientCommandResult.Fail(Describe((AccountError)registered.ErrorCode));
+            }
+            catch (LoginEndpointException exception)
+            {
+                return ClientCommandResult.Fail(exception.Message);
+            }
+        }
+
         try
         {
             await ConnectAsync(cancellationToken).ConfigureAwait(false);
@@ -376,6 +409,25 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
         if (_session.State >= ClientSessionState.CharacterSelect)
         {
             return ClientPasswordResetRequest.Fail("Log out before recovering an account.");
+        }
+
+        if (_login is not null)
+        {
+            try
+            {
+                PasswordResetRequested requested = await _login
+                    .RequestPasswordResetAsync(username, recoveryCode ?? string.Empty, cancellationToken)
+                    .ConfigureAwait(false);
+                return requested.ErrorCode == 0
+                    ? ClientPasswordResetRequest.Ok(
+                        string.IsNullOrEmpty(requested.ResetToken) ? null : requested.ResetToken,
+                        string.IsNullOrEmpty(requested.NewRecoveryCode) ? null : requested.NewRecoveryCode)
+                    : ClientPasswordResetRequest.Fail(Describe((AccountError)requested.ErrorCode));
+            }
+            catch (LoginEndpointException exception)
+            {
+                return ClientPasswordResetRequest.Fail(exception.Message);
+            }
         }
 
         try
@@ -429,6 +481,23 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
             return ClientCommandResult.Fail("Log out before resetting a password.");
         }
 
+        if (_login is not null)
+        {
+            try
+            {
+                AccountActionResult reset = await _login
+                    .ResetPasswordAsync(username, resetToken, newPassword, cancellationToken)
+                    .ConfigureAwait(false);
+                return reset.ErrorCode == 0
+                    ? ClientCommandResult.Ok()
+                    : ClientCommandResult.Fail(Describe((AccountError)reset.ErrorCode));
+            }
+            catch (LoginEndpointException exception)
+            {
+                return ClientCommandResult.Fail(exception.Message);
+            }
+        }
+
         try
         {
             await ConnectAsync(cancellationToken).ConfigureAwait(false);
@@ -461,23 +530,47 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
     /// <param name="newPassword">The new password.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>Success, or why the change was refused.</returns>
-    public Task<ClientCommandResult> ChangePasswordAsync(
+    public async Task<ClientCommandResult> ChangePasswordAsync(
         string currentPassword,
         string newPassword,
-        CancellationToken cancellationToken = default) =>
-        SendAccountActionAsync(
+        CancellationToken cancellationToken = default)
+    {
+        if (_login is not null)
+        {
+            return await SecureAccountActionAsync(
+                currentPassword,
+                (login, username, nonce, token) => login.ChangePasswordAsync(
+                    username, currentPassword, newPassword, nonce, token),
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        return await SendAccountActionAsync(
             MessageIds.ChangePassword,
             new ChangePassword(currentPassword, newPassword),
-            cancellationToken);
+            cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>Deletes the signed-in account and its data and signs out.</summary>
     /// <param name="password">The current password.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>Success, or why the deletion was refused.</returns>
-    public Task<ClientCommandResult> DeleteAccountAsync(
+    public async Task<ClientCommandResult> DeleteAccountAsync(
         string password,
-        CancellationToken cancellationToken = default) =>
-        SendAccountActionAsync(MessageIds.DeleteAccount, new DeleteAccount(password), cancellationToken);
+        CancellationToken cancellationToken = default)
+    {
+        if (_login is not null)
+        {
+            return await SecureAccountActionAsync(
+                password,
+                (login, username, nonce, token) => login.DeleteAccountAsync(username, password, nonce, token),
+                cancellationToken).ConfigureAwait(false);
+        }
+
+        return await SendAccountActionAsync(
+            MessageIds.DeleteAccount,
+            new DeleteAccount(password),
+            cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>Deletes an account and its data using a single-use reset token.</summary>
     /// <param name="username">The account name.</param>
@@ -497,6 +590,23 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
         if (_session.State >= ClientSessionState.CharacterSelect)
         {
             return ClientCommandResult.Fail("Log out before deleting the account this way.");
+        }
+
+        if (_login is not null)
+        {
+            try
+            {
+                AccountActionResult deletion = await _login
+                    .DeleteAccountWithTokenAsync(username, resetToken, cancellationToken)
+                    .ConfigureAwait(false);
+                return deletion.ErrorCode == 0
+                    ? ClientCommandResult.Ok()
+                    : ClientCommandResult.Fail(Describe((AccountError)deletion.ErrorCode));
+            }
+            catch (LoginEndpointException exception)
+            {
+                return ClientCommandResult.Fail(exception.Message);
+            }
         }
 
         try
@@ -671,6 +781,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
         AccountError.EmailRecoveryUnavailable => "Email recovery is not available on this server.",
         AccountError.AccountNotFound => "That account does not exist.",
         AccountError.InvalidEmail => "That email address is not valid.",
+        AccountError.InvalidCredentials => "The username or password is incorrect.",
         _ => "The server could not complete the request.",
     };
 
@@ -1064,6 +1175,17 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
         ContentRevision = ContentRevision.Empty;
         _zone = Guid.Empty;
 
+        if (_login is not null)
+        {
+            if (_rememberedUsername is null || _rememberedPassword is null)
+            {
+                return ClientCommandResult.Fail("Enter the account and password to sign in again.");
+            }
+
+            return await SecureLoginAsync(_rememberedUsername, _rememberedPassword, cancellationToken)
+                .ConfigureAwait(false);
+        }
+
         try
         {
             await ConnectAsync(cancellationToken).ConfigureAwait(false);
@@ -1193,6 +1315,8 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
+        _rememberedPassword = null;
+        _rememberedUsername = null;
         if (_connection is not null)
         {
             await DisconnectAsync().ConfigureAwait(false);
@@ -1201,6 +1325,149 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
         await StopReceiveLoopAsync().ConfigureAwait(false);
         _connection = null;
         _receiveGate.Dispose();
+    }
+
+
+    private async Task<ClientCommandResult> SecureLoginAsync(
+        string username,
+        string password,
+        CancellationToken cancellationToken)
+    {
+        if (_session.State != ClientSessionState.Disconnected)
+        {
+            return ClientCommandResult.Fail(
+                "The session is already open; log out before signing in again.");
+        }
+
+        try
+        {
+            var nonce = NewNonce();
+            LoginResult result = await _login!
+                .SignInAsync(username, password, nonce, cancellationToken)
+                .ConfigureAwait(false);
+            if (result.ErrorCode != 0)
+            {
+                return ClientCommandResult.Fail(Describe((AccountError)result.ErrorCode));
+            }
+
+            var credential = new ConnectTokenCredential(
+                result.ConnectToken,
+                result.ClientToServerRootKey,
+                result.ServerToClientRootKey);
+
+            CancellationToken lifetime = EnsureLifetime().Token;
+            _session.Fire(ClientSessionEvent.Connect, _clock());
+            try
+            {
+                _connection = await _connections.ConnectAsync(credential, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                _session.Fire(ClientSessionEvent.ConnectionLost, _clock());
+                return ClientCommandResult.Fail("The server is unreachable: " + exception.Message);
+            }
+
+            _session.Fire(ClientSessionEvent.Connected, _clock());
+            _handshake = new ClientHandshake(
+                new ClientHandshakeOptions(
+                    new ProtocolVersion(1, 0),
+                    _contractHash,
+                    _options.Connection.ClientVersion,
+                    Guid.Empty,
+                    Capabilities: (ulong)ProtocolCapabilities.Snapshots,
+                    RequiredCapabilities: (ulong)ProtocolCapabilities.Snapshots,
+                    Contract: _modules is { } summary
+                        ? NetworkContract.SummaryFor(summary.Model)
+                        : NetworkContract.DevelopmentSummary,
+                    AuthenticatedByToken: true));
+
+            HandshakeStep begin = _handshake.Begin();
+            EnsureAccepted(begin, "the handshake could not start");
+
+            using var deadline = CreateDeadline(cancellationToken);
+            await SendAsync(MessageIds.ClientHello, _handshake.CreateHello(), deadline.Token).ConfigureAwait(false);
+            ServerHello hello = await ReadAsync<ServerHello>(MessageIds.ServerHello, deadline.Token)
+                .ConfigureAwait(false);
+            HandshakeStep accepted = _handshake.AcceptServerHello(
+                hello,
+                _clock(),
+                _clock() + _options.Connection.ProtocolHandshakeTimeoutMilliseconds);
+            EnsureAccepted(accepted, "the server hello was refused");
+
+            AuthResult auth = await ReadAsync<AuthResult>(MessageIds.AuthResult, deadline.Token).ConfigureAwait(false);
+            HandshakeStep credentials = _handshake.AcceptAuthResult(auth, _clock(), long.MaxValue);
+            EnsureAccepted(credentials, "the credentials were refused");
+
+            _session.Fire(ClientSessionEvent.HandshakeSucceeded, _clock());
+            if (_session.Fire(ClientSessionEvent.Authenticated, _clock()).Terminated)
+            {
+                return ClientCommandResult.Fail("The server rejected the session.");
+            }
+
+            ReadCharacters(auth.Characters);
+            _rememberedUsername = username;
+            _rememberedPassword = password;
+            return ClientCommandResult.Ok();
+        }
+        catch (LoginEndpointException exception)
+        {
+            await DisconnectAsync(cancellationToken).ConfigureAwait(false);
+            return ClientCommandResult.Fail(exception.Message);
+        }
+        catch (ClientProtocolException exception)
+        {
+            await DisconnectAsync(cancellationToken).ConfigureAwait(false);
+            return ClientCommandResult.Fail(exception.Message);
+        }
+    }
+
+    private async Task<ClientCommandResult> SecureAccountActionAsync(
+        string currentPassword,
+        Func<IClientLogin, string, Guid, CancellationToken, Task<AccountActionResult>> action,
+        CancellationToken cancellationToken)
+    {
+        if (_rememberedUsername is null)
+        {
+            return ClientCommandResult.Fail("Log in before changing account settings.");
+        }
+
+        try
+        {
+            AccountActionResult result = await action(
+                    _login!,
+                    _rememberedUsername,
+                    NewNonce(),
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (result.ErrorCode != 0)
+            {
+                return ClientCommandResult.Fail(Describe((AccountError)result.ErrorCode));
+            }
+
+            await DisconnectAsync(cancellationToken).ConfigureAwait(false);
+            _rememberedPassword = null;
+            return ClientCommandResult.Ok();
+        }
+        catch (LoginEndpointException exception)
+        {
+            return ClientCommandResult.Fail(exception.Message);
+        }
+    }
+
+    private static bool UsesTlsLogin(ClientConnectionOptions options)
+    {
+        if (options.TrustMode is not null || !string.IsNullOrWhiteSpace(options.LoginHost))
+        {
+            return true;
+        }
+
+        if (string.Equals(options.Host, "localhost", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        return !System.Net.IPAddress.TryParse(options.Host, out var address)
+            || !System.Net.IPAddress.IsLoopback(address);
     }
 
     private void StartReceiveLoop()

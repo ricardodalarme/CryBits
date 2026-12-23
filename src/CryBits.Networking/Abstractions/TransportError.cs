@@ -32,4 +32,7 @@ public enum TransportErrorCode
 
     /// <summary>An unexpected transport fault occurred.</summary>
     Internal = 6,
+
+    /// <summary>A connect token, handshake record or encrypted envelope was refused.</summary>
+    Security = 7,
 }

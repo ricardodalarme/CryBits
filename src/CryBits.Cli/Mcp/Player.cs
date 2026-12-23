@@ -1,6 +1,7 @@
 using CryBits.Client;
 using CryBits.Client.Modules;
 using CryBits.Client.Connection;
+using CryBits.Client.Login;
 using CryBits.Client.Content;
 using CryBits.Client.Session;
 using CryBits.Client.Events;
@@ -74,7 +75,7 @@ public sealed class Player : IAsyncDisposable
     /// <param name="cancellationToken">Cancels the join.</param>
     /// <returns>The joined player. The caller pumps it until <see cref="Self"/> arrives.</returns>
     public static Task<Player> JoinAsync(string name, DevServer server, bool register, CancellationToken cancellationToken) =>
-        JoinAsync(name, "agent_" + name.ToLowerInvariant(), server.Port, server.Folder, register, cancellationToken);
+        JoinAsync(name, "agent_" + name.ToLowerInvariant(), server.Port, server.Folder, register, cancellationToken, server.LoginPort, server.Fingerprint);
 
     /// <summary>Logs an account in to a server on this computer and enters with one of its characters.</summary>
     /// <param name="name">The character name.</param>
@@ -83,6 +84,8 @@ public sealed class Player : IAsyncDisposable
     /// <param name="folder">The compiled game the server runs.</param>
     /// <param name="register">Whether the account is new.</param>
     /// <param name="cancellationToken">Cancels the join.</param>
+    /// <param name="loginPort">The TLS login TCP port, or <see langword="null"/> for the default.</param>
+    /// <param name="pin">The pinned server certificate SHA-256 fingerprint, or <see langword="null"/> for local default trust.</param>
     /// <returns>The joined player.</returns>
     public static async Task<Player> JoinAsync(
         string name,
@@ -90,12 +93,22 @@ public sealed class Player : IAsyncDisposable
         int port,
         string folder,
         bool register,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int? loginPort = null,
+        string? pin = null)
     {
         var player = new Player(name) { Account = account };
         var options = new ClientCompositionOptions
         {
-            Connection = new ClientConnectionOptions { Port = port },
+            Connection = new ClientConnectionOptions
+            {
+                Host = "127.0.0.1",
+                Port = port,
+                LoginHost = "127.0.0.1",
+                LoginPort = loginPort ?? 7778,
+                TrustMode = string.IsNullOrEmpty(pin) ? null : LoginTrustMode.Pinned,
+                Pin = pin ?? string.Empty,
+            },
         };
         var cache = new ContentCache();
         var modules = ClientModuleHost.Load(folder);

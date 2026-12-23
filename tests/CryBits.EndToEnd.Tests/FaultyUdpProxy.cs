@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Sockets;
 using CryBits.Core.Determinism;
@@ -43,6 +44,12 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
 
     /// <summary>The datagrams the proxy forwarded, in both directions.</summary>
     public long Forwarded => Interlocked.Read(ref _forwarded);
+
+    /// <summary>Whether every datagram is retained in <see cref="Captured"/> for packet-capture checks.</summary>
+    public bool Capture { get; set; }
+
+    /// <summary>The captured raw datagrams, when <see cref="Capture"/> is enabled.</summary>
+    public ConcurrentQueue<byte[]> Captured { get; } = new();
 
     public async ValueTask DisposeAsync()
     {
@@ -179,6 +186,11 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
 
         private async Task SendAsync(byte[] data, bool toServer)
         {
+            if (_proxy.Capture)
+            {
+                _proxy.Captured.Enqueue(data);
+            }
+
             int jitterMs;
             lock (_randomLock)
             {

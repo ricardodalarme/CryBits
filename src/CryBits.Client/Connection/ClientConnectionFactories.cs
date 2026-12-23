@@ -1,3 +1,5 @@
+using CryBits.Client.Login;
+using CryBits.Core.Hashing;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Loopback;
 using CryBits.Networking.Udp;
@@ -9,11 +11,13 @@ namespace CryBits.Client.Connection;
 /// </summary>
 /// <remarks>
 /// A new <see cref="UdpTransportClient"/> is created per connection attempt so a failed attempt never
-/// leaves a half-open channel behind. Traffic is not encrypted: localhost and LAN only.
+/// leaves a half-open channel behind. A session presents a connect token over the encrypted token
+/// handshake; the explicit local loopback trusted path is the only unauthenticated option.
 /// </remarks>
-public sealed class UdpClientConnectionFactory : IClientConnectionFactory
+public sealed class UdpClientConnectionFactory : IClientConnectionFactory, IClientLoginFactory
 {
     private readonly ClientConnectionOptions _options;
+    private readonly LoginTrustStore _trustStore;
 
     /// <summary>Creates the factory.</summary>
     /// <param name="options">The client connection options.</param>
@@ -22,15 +26,31 @@ public sealed class UdpClientConnectionFactory : IClientConnectionFactory
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         Address = new TransportAddress(options.Host, options.Port);
+        _trustStore = new LoginTrustStore(options.PinStorePath);
     }
 
     /// <summary>The endpoint the factory dials.</summary>
     public TransportAddress Address { get; }
 
+    /// <summary>Whether this configuration selects the explicit local loopback trusted path.</summary>
+    public bool UsesTrustedLoopback =>
+        _options.TrustMode is null && UdpTransportListener.IsLoopbackHost(_options.Host);
+
+    /// <inheritdoc />
+    public IClientLogin CreateLogin(ContentHash contractHash, string clientVersion) =>
+        new TlsLoginClient(_options, _trustStore, contractHash, clientVersion);
+
     /// <inheritdoc />
     public async ValueTask<IClientConnection> ConnectAsync(CancellationToken ct)
     {
-        var client = new UdpTransportClient();
+        if (!UsesTrustedLoopback)
+        {
+            throw new TransportException(new TransportError(
+                TransportErrorCode.Unsupported,
+                "A remote or explicitly trusted connection requires a connect token from the TLS login endpoint."));
+        }
+
+        var client = new UdpTransportClient(TrustedOptions());
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(_options.HandshakeTimeoutSeconds));
         try
@@ -44,6 +64,28 @@ public sealed class UdpClientConnectionFactory : IClientConnectionFactory
             throw;
         }
     }
+
+    /// <inheritdoc />
+    public async ValueTask<IClientConnection> ConnectAsync(ConnectTokenCredential credential, CancellationToken ct)
+    {
+        var client = new UdpTransportClient();
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(_options.HandshakeTimeoutSeconds));
+        try
+        {
+            ISessionChannel channel = await client
+                .ConnectSecureAsync(Address, credential, deadline.Token)
+                .ConfigureAwait(false);
+            return new OwnedTransportClientConnection(channel, client);
+        }
+        catch
+        {
+            await client.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private UdpTransportOptions TrustedOptions() => new() { AllowLoopbackTrusted = true };
 
     private sealed class OwnedTransportClientConnection : IClientConnection
     {

@@ -90,6 +90,8 @@ public sealed class LocalServer : IAsyncDisposable
             "--port", port.ToString(CultureInfo.InvariantCulture),
             "--database", "Data Source=" + database + ";Pooling=False",
             "--urls", "http://127.0.0.1:0",
+            "--allow-loopback-trusted", "true",
+            "--login-tls-enabled", "false",
             "--exit-on-eof",
         ])
         {
@@ -224,6 +226,7 @@ public sealed class LocalServer : IAsyncDisposable
         probe.Bind(new IPEndPoint(IPAddress.Loopback, 0));
         return ((IPEndPoint)probe.LocalEndPoint!).Port;
     }
+
 
     private void WaitForReady(CancellationToken cancellationToken)
     {
