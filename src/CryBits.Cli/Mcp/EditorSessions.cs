@@ -2,20 +2,22 @@ using System.Text.Json.Nodes;
 
 namespace CryBits.Cli.Mcp;
 
-/// <summary>One open project in the headless editor, and the process that serves it.</summary>
+/// <summary>One open project in a headless or attached live editor, and its transport.</summary>
 internal sealed class EditorSession(Repository repository, string project) : IAsyncDisposable
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private EditorProcess? _process;
+    private IEditorTransport? _transport;
 
     public string Project { get; } = project;
 
-    public bool IsRunning => _process is { IsRunning: true };
+    public bool IsRunning => _transport is { IsRunning: true };
+
+    public bool IsLive => _transport is LiveEditorConnection;
 
     public async Task<JsonNode> OpenAsync(CancellationToken ct)
     {
         EditorProcess process = await EditorProcess.StartAsync(repository, ct).ConfigureAwait(false);
-        _process = process;
+        _transport = process;
         try
         {
             return await process.RequestAsync(
@@ -25,9 +27,17 @@ internal sealed class EditorSession(Repository repository, string project) : IAs
         catch
         {
             await process.DisposeAsync().ConfigureAwait(false);
-            _process = null;
+            _transport = null;
             throw;
         }
+    }
+
+    public async Task<JsonNode> AttachAsync(string client, CancellationToken ct)
+    {
+        (LiveEditorConnection connection, JsonNode snapshot) =
+            await LiveEditorConnection.AttachAsync(Project, client, ct).ConfigureAwait(false);
+        _transport = connection;
+        return snapshot;
     }
 
     public async Task<JsonNode> RequestAsync(JsonObject request, CancellationToken ct)
@@ -35,9 +45,9 @@ internal sealed class EditorSession(Repository repository, string project) : IAs
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            EditorProcess process = _process
-                ?? throw new InvalidOperationException($"No editor is open for project '{Project}'. Call editor_open_project first.");
-            return await process.RequestAsync(request, ct).ConfigureAwait(false);
+            IEditorTransport transport = _transport
+                ?? throw new InvalidOperationException($"No editor is open for project '{Project}'. Call editor_open_project or editor_attach first.");
+            return await transport.RequestAsync(request, ct).ConfigureAwait(false);
         }
         finally
         {
@@ -50,11 +60,11 @@ internal sealed class EditorSession(Repository repository, string project) : IAs
         await _gate.WaitAsync().ConfigureAwait(false);
         try
         {
-            EditorProcess? process = _process;
-            _process = null;
-            if (process is not null)
+            IEditorTransport? transport = _transport;
+            _transport = null;
+            if (transport is not null)
             {
-                await process.DisposeAsync().ConfigureAwait(false);
+                await transport.DisposeAsync().ConfigureAwait(false);
             }
         }
         finally
@@ -127,6 +137,52 @@ public sealed class EditorSessionRegistry(Repository repository) : IAsyncDisposa
                 }
 
                 // The old editor goes only once the new one works.
+                if (previous is not null)
+                {
+                    await previous.CloseAsync().ConfigureAwait(false);
+                }
+
+                return snapshot;
+            }
+            catch
+            {
+                await session.CloseAsync().ConfigureAwait(false);
+                throw;
+            }
+        }
+        finally
+        {
+            _lifecycle.Release();
+        }
+    }
+
+    /// <summary>Connects to an already-open desktop editor window after the user agrees.</summary>
+    /// <param name="path">The project folder, relative to the checkout or absolute.</param>
+    /// <param name="client">The assistant name shown to the user.</param>
+    /// <param name="cancellationToken">Cancels connecting or waiting for user confirmation.</param>
+    /// <returns>The snapshot after attaching.</returns>
+    public async Task<JsonNode> AttachAsync(string path, string client, CancellationToken cancellationToken)
+    {
+        string full = ResolvePath(path);
+        await _lifecycle.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            EditorSession? previous;
+            lock (_sync)
+            {
+                previous = _sessions.GetValueOrDefault(full);
+            }
+
+            var session = new EditorSession(repository, full);
+            try
+            {
+                JsonNode snapshot = await session.AttachAsync(client, cancellationToken).ConfigureAwait(false);
+                lock (_sync)
+                {
+                    _sessions[full] = session;
+                    _current = full;
+                }
+
                 if (previous is not null)
                 {
                     await previous.CloseAsync().ConfigureAwait(false);

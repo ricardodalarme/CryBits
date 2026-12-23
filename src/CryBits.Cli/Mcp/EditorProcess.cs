@@ -12,7 +12,7 @@ namespace CryBits.Cli.Mcp;
 /// Standard output carries replies prefixed with <c>@editor </c>; any other output goes to the log. Calls
 /// are serialized because one process answers one request at a time.
 /// </remarks>
-public sealed class EditorProcess : IAsyncDisposable
+public sealed class EditorProcess : IEditorTransport
 {
     private const string ReplyPrefix = "@editor ";
 
