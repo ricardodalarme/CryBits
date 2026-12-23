@@ -57,6 +57,12 @@ public sealed class NpcBrainSystem : ISystem
     /// <summary>How far from its target's centre a chaser stands, in world units.</summary>
     public const int ChaseSpacing = 800;
 
+    // Keep fallback chase slots well apart from slots already taken this tick, so blocked spots
+    // do not collapse several chasers onto one boundary angle.
+    private const int ChaseSlotSeparation = 4;
+
+    private readonly List<SlotMask> _slotMasks = [];
+
     private MapCatalogCollision? _collision;
     private ContentSnapshot? _collisionContent;
     private int _searches;
@@ -78,6 +84,7 @@ public sealed class NpcBrainSystem : ISystem
 
         _searches = 0;
         _tick = context.Tick.Tick.Value;
+        _slotMasks.Clear();
 
         foreach (var handle in world.Query<NpcState, Position>())
         {
@@ -171,15 +178,7 @@ public sealed class NpcBrainSystem : ISystem
         }
 
         var target = world.Read<Position>(focus).World;
-        var (x, y) = new Heading((byte)(1 + (handle.Index * 11 % Heading.Count))).Vector;
-        var goal = new WorldPosition(
-            target.X + (x * ChaseSpacing / Heading.Scale),
-            target.Y + (y * ChaseSpacing / Heading.Scale));
-
-        if (!FreeMovementKernel.Fits(new MapWalls(_collision!, position.Map), goal, CharacterBody.Box))
-        {
-            goal = target;
-        }
+        var goal = ChooseChaseGoal(handle, focus, position.Map, target);
 
         var near = (long)definition.MovementSpeed * definition.MovementSpeed;
         if (position.World.DistanceSquared(goal) <= near)
@@ -189,6 +188,142 @@ public sealed class NpcBrainSystem : ISystem
         }
 
         Steer(world, handle, position, goal, definition, due);
+    }
+
+    /// <summary>
+    /// Picks a free, distinct spot around the chase target for this NPC, keeping the order stable by
+    /// handle index and avoiding slots already reserved by earlier chasers of the same target.
+    /// </summary>
+    private WorldPosition ChooseChaseGoal(
+        EntityHandle handle,
+        EntityHandle focus,
+        MapId map,
+        WorldPosition target)
+    {
+        var slotIndex = SlotMaskIndex(focus);
+        var used = _slotMasks[slotIndex].Used;
+        var baseSlot = (int)(handle.Index % Heading.Count) * 11 % Heading.Count;
+        var walls = new MapWalls(_collision!, map);
+
+        var chosen = -1;
+        if (!IsSlotUsed(used, baseSlot)
+            && MinUsedSlotDistance(used, baseSlot) >= ChaseSlotSeparation
+            && FitsSlot(walls, target, baseSlot, out _))
+        {
+            chosen = baseSlot;
+        }
+        else
+        {
+            chosen = FindFallbackSlot(walls, target, baseSlot, used);
+        }
+
+        if (chosen < 0)
+        {
+            return target;
+        }
+
+        _ = FitsSlot(walls, target, chosen, out var goal);
+        _slotMasks[slotIndex] = new SlotMask(focus, used | (1UL << chosen));
+        return goal;
+    }
+
+    /// <summary>Finds the closest free and fitting slot, preferring separation from already used slots.</summary>
+    private static int FindFallbackSlot(IWallGrid walls, WorldPosition target, int baseSlot, ulong used)
+    {
+        var chosen = -1;
+        var chosenDistance = int.MaxValue;
+        var fallback = -1;
+        var fallbackSeparation = -1;
+        var fallbackDistance = int.MaxValue;
+
+        for (var slot = 0; slot < Heading.Count; slot++)
+        {
+            if (IsSlotUsed(used, slot) || !FitsSlot(walls, target, slot, out _))
+            {
+                continue;
+            }
+
+            var distance = CircularDistance(slot, baseSlot);
+            var separation = MinUsedSlotDistance(used, slot);
+            if (separation >= ChaseSlotSeparation)
+            {
+                if (distance < chosenDistance)
+                {
+                    chosen = slot;
+                    chosenDistance = distance;
+                }
+            }
+            else if (separation > fallbackSeparation
+                || (separation == fallbackSeparation && distance < fallbackDistance))
+            {
+                fallback = slot;
+                fallbackSeparation = separation;
+                fallbackDistance = distance;
+            }
+        }
+
+        return chosen >= 0 ? chosen : fallback;
+    }
+
+    /// <summary>Determines whether a chase slot places a body on open floor around the target.</summary>
+    private static bool FitsSlot(IWallGrid walls, WorldPosition target, int slot, out WorldPosition goal)
+    {
+        var (x, y) = new Heading((byte)(slot + 1)).Vector;
+        goal = new WorldPosition(
+            target.X + (x * ChaseSpacing / Heading.Scale),
+            target.Y + (y * ChaseSpacing / Heading.Scale));
+        return FreeMovementKernel.Fits(walls, goal, CharacterBody.Box);
+    }
+
+    private static bool IsSlotUsed(ulong used, int slot) => (used & (1UL << slot)) != 0;
+
+    private static int MinUsedSlotDistance(ulong used, int slot)
+    {
+        var minimum = Heading.Count;
+        for (var other = 0; other < Heading.Count; other++)
+        {
+            if (IsSlotUsed(used, other))
+            {
+                var distance = CircularDistance(slot, other);
+                if (distance < minimum)
+                {
+                    minimum = distance;
+                }
+            }
+        }
+
+        return minimum;
+    }
+
+    private static int CircularDistance(int left, int right)
+    {
+        var distance = Math.Abs(left - right);
+        return Math.Min(distance, Heading.Count - distance);
+    }
+
+    /// <summary>Finds or creates the reservation mask for a chase focus.</summary>
+    private int SlotMaskIndex(EntityHandle focus)
+    {
+        for (var index = 0; index < _slotMasks.Count; index++)
+        {
+            if (_slotMasks[index].Focus == focus)
+            {
+                return index;
+            }
+        }
+
+        _slotMasks.Add(new SlotMask(focus, 0));
+        return _slotMasks.Count - 1;
+    }
+
+    /// <summary>The chase slots already reserved for one focus this tick.</summary>
+    private readonly struct SlotMask(EntityHandle focus, ulong used)
+    {
+        /// <summary>The target the reservations belong to.</summary>
+        public EntityHandle Focus { get; } = focus;
+
+        /// <summary>The bit set of reserved slot indexes.</summary>
+        public ulong Used { get; } = used;
     }
 
     private void Flee(
