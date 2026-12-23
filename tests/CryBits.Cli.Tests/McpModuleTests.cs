@@ -1,5 +1,8 @@
 using System.Text.Json.Nodes;
 using CryBits.Cli.Mcp;
+using CryBits.Client.Events;
+using CryBits.Core.Ids;
+using Mining.Shared;
 
 namespace CryBits.Cli.Tests;
 
@@ -38,6 +41,39 @@ public sealed class McpModuleTests
             await using Player player = await Player.JoinAsync("Alice", server, register: true, ct);
 
             Assert.True(server.IsRunning);
+        }
+        finally
+        {
+            ContentTestClient.Delete(game);
+        }
+    }
+
+    [Fact]
+    public async Task Mining_is_told_in_the_game_s_own_words()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        var game = GameWithMiningModule();
+        try
+        {
+            using DevServer server = await DevServer.StartAsync(new Repository(ContentTestClient.FindRoot()), game, ct);
+            await using Player player = await Player.JoinAsync("Alice", server, register: true, ct);
+
+            string? mined = null;
+            var until = DateTime.UtcNow.AddSeconds(20);
+            while (mined is null && DateTime.UtcNow < until)
+            {
+                player.Pump(static (_, happened) => happened.Kind == ClientEventKind.Chat ? happened.Message : null);
+                if (player.World.Entities.FirstOrDefault(e => e.Npc == MiningContent.NodeDefinition) is { } node)
+                {
+                    await player.Session.SendModuleCommandAsync(new Mine(new EntityHandle(node.WireId.Value, 1)), ct);
+                }
+
+                await Task.Delay(100, ct);
+                mined = player.Messages.FirstOrDefault(line => line.StartsWith("Mined", StringComparison.Ordinal));
+            }
+
+            Assert.NotNull(mined);
+            Assert.Contains("ore (+", mined, StringComparison.Ordinal);
         }
         finally
         {

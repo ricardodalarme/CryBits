@@ -1694,9 +1694,17 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
                             this,
                             module.Tick,
                             module.Audience == ModuleEventAudience.Player ? KeyFor(module.Target) : EntityKey.Empty);
-                        if (!_modules.TryHandleEvent(decoded, sink))
+                        try
                         {
-                            sink.Log(decoded.ToString() ?? "Module event");
+                            if (!_modules.TryHandleEvent(decoded, sink))
+                            {
+                                sink.Log(decoded.ToString() ?? "Module event");
+                            }
+                        }
+                        catch (Exception failure)
+                        {
+                            // A handler with a bad translated format must not end the game.
+                            sink.Log($"A module could not show an event: {failure.Message}");
                         }
 
                         _eventCount++;
