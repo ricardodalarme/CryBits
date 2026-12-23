@@ -27,7 +27,11 @@ internal sealed class UdpSession : ISessionChannel
     private readonly Channel<(ChannelKind Channel, byte[] Payload)> _inbound;
     private readonly AsyncSignal _progress = new();
     private readonly Lock _gate = new();
+    /// <summary>How many queues' worth of senders may wait on one channel before the peer is dropped.</summary>
+    private const int MaxWaitingPerCapacity = 8;
+
     private readonly int[] _pending = new int[ChannelCount];
+    private readonly int[] _waiting = new int[ChannelCount];
     private readonly DeliveryMode?[] _bound = new DeliveryMode?[ChannelCount];
 
     private Task? _closing;
@@ -271,28 +275,51 @@ internal sealed class UdpSession : ISessionChannel
     {
         var slot = (int)channel;
         var capacity = _options.SendQueue.Capacity;
+        var waits = false;
 
-        while (true)
+        try
         {
-            // Take the signal before looking, so an acknowledgement in between is not lost.
-            var progress = _progress.WaitAsync(ct);
-            EnsureOpen();
-
-            lock (_gate)
+            while (true)
             {
-                if (Volatile.Read(ref _pending[slot]) < capacity)
+                // Take the signal before looking, so an acknowledgement in between is not lost.
+                var progress = _progress.WaitAsync(ct);
+                EnsureOpen();
+
+                lock (_gate)
                 {
-                    Interlocked.Increment(ref _pending[slot]);
-                    return;
+                    if (Volatile.Read(ref _pending[slot]) < capacity)
+                    {
+                        Interlocked.Increment(ref _pending[slot]);
+                        return;
+                    }
                 }
-            }
 
-            if (_options.SendQueue.Backpressure == BackpressurePolicy.Reject)
+                if (_options.SendQueue.Backpressure == BackpressurePolicy.Reject)
+                {
+                    throw TransportException.Backpressure(channel, capacity);
+                }
+
+                // Senders that do not await would pile messages up without end behind a slow reader.
+                if (!waits)
+                {
+                    waits = true;
+                    if (Interlocked.Increment(ref _waiting[slot]) > (long)capacity * MaxWaitingPerCapacity)
+                    {
+                        Complete(TransportCloseReason.Timeout);
+                        _peer.Disconnect([(byte)TransportCloseReason.Timeout]);
+                        throw TransportException.Backpressure(channel, capacity);
+                    }
+                }
+
+                await progress.ConfigureAwait(false);
+            }
+        }
+        finally
+        {
+            if (waits)
             {
-                throw TransportException.Backpressure(channel, capacity);
+                Interlocked.Decrement(ref _waiting[slot]);
             }
-
-            await progress.ConfigureAwait(false);
         }
     }
 

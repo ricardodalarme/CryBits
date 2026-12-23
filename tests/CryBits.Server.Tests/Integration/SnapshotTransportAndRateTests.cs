@@ -9,6 +9,7 @@ using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
 using CryBits.Server.Interest;
+using CryBits.Server.Tests.Ingress;
 using CryBits.Server.Tests.Replication;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
@@ -82,6 +83,34 @@ public sealed class SnapshotTransportAndRateTests
         }
 
         Assert.Equal(2, session.Transport.Sent.Count);
+    }
+
+    [Fact]
+    public async Task A_client_that_reads_nothing_does_not_slow_the_tick_for_others()
+    {
+        using var harness = new RuntimeHarness(systems: []);
+        _ = harness.SpawnPlayer(10, 10, IngressTestKit.PlayerKey, "Alice");
+        var other = new EntityKey(Guid.Parse("b2000000-0000-4000-8000-000000000009"));
+        _ = harness.SpawnPlayer(11, 10, other, "Bob");
+        JoinedSession stalled = await harness.JoinAsync(key: IngressTestKit.PlayerKey);
+        JoinedSession healthy = await harness.JoinAsync(key: other);
+        var never = new TaskCompletionSource();
+        stalled.Transport.SendBehavior = _ => new ValueTask(never.Task);
+
+        for (var tick = 0; tick < 5; tick++)
+        {
+            Assert.False(harness.Tick().IsFaulted);
+            _ = healthy.Actor.Observer.AcknowledgeSnapshot(LastSequence(healthy));
+        }
+
+        Assert.Equal(5, healthy.Transport.Sent.Count);
+    }
+
+    private static uint LastSequence(JoinedSession session)
+    {
+        var last = session.Transport.Sent[^1];
+        Assert.True(TryDecodeSnapshot(last.Channel, last.Payload, out SnapshotReadResult snapshot));
+        return snapshot.Header.SnapshotSequence;
     }
 
     [Fact]

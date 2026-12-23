@@ -74,7 +74,8 @@ dotnet run --project src/CryBits.Client.App -- --game artifacts/game --server 19
 
 The client remembers the fingerprint, so `--pin` is only needed once. Use `--login-port` if
 you changed the sign-in port. A server with its own domain certificate is joined with
-`--trust-ca` instead. A player on the server computer needs neither.
+`--trust-ca` instead. A player on the server computer needs neither. What the server does
+against abuse is listed in [security](../architecture/security.md#what-a-server-owner-can-expect).
 
 ## Ask an agent to play
 

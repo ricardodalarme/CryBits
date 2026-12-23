@@ -81,6 +81,12 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
     /// <summary>The datagrams the proxy dropped, in both directions.</summary>
     public long Dropped => Interlocked.Read(ref _dropped);
 
+    /// <summary>The datagrams the proxy sent a second time.</summary>
+    public long Duplicated => Interlocked.Read(ref _duplicated);
+
+    /// <summary>The datagrams the proxy held back so that later ones overtook them.</summary>
+    public long Reordered => Interlocked.Read(ref _reordered);
+
     /// <summary>The datagrams the proxy forwarded, in both directions.</summary>
     public long Forwarded => Interlocked.Read(ref _forwarded);
 
@@ -172,6 +178,8 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
 
     private long _forwarded;
     private long _dropped;
+    private long _duplicated;
+    private long _reordered;
 
     private sealed class Session : IDisposable
     {
@@ -253,6 +261,16 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
                 lost = profile.LossPermille > 0 && lossDraw < profile.LossPermille;
                 duplicate = profile.DuplicationPermille > 0 && duplicateDraw < profile.DuplicationPermille;
                 bool reordered = profile.ReorderPermille > 0 && reorderDraw < profile.ReorderPermille;
+
+                if (!lost && reordered)
+                {
+                    Interlocked.Increment(ref _proxy._reordered);
+                }
+
+                if (!lost && duplicate)
+                {
+                    Interlocked.Increment(ref _proxy._duplicated);
+                }
 
                 delay = profile.Delay
                     + TimeSpan.FromMilliseconds(jitterMs)
