@@ -19,6 +19,7 @@ using CryBits.Server.Interest;
 using CryBits.Server.Observability;
 using CryBits.Server.Options;
 using CryBits.Server.Persistence;
+using CryBits.Server.Recording;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Server.Snapshots;
@@ -132,6 +133,7 @@ public sealed class ServerTickHost :
     private readonly Dictionary<EntityKey, ServerObserverReplication> _observersByKey = [];
     private readonly Dictionary<ulong, PartyRosterSnapshot> _partyRosterCache = [];
     private readonly AdminTeleportQueue _adminTeleports;
+    private readonly TickRecorder? _recorder;
     private readonly ServerIngress _ingress;
     private readonly ServerTickPipeline _pipeline;
     private readonly ServerTickDriver _driver;
@@ -213,6 +215,9 @@ public sealed class ServerTickHost :
     /// <param name="adminTeleports">
     /// The tick-boundary administrative teleport queue, or <see langword="null"/> for an unshared queue.
     /// </param>
+    /// <param name="recorder">
+    /// Records the simulation's inputs on a development server, or <see langword="null"/> to record nothing.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
     /// <exception cref="ArgumentException">The declared zone layout is not usable.</exception>
@@ -241,7 +246,8 @@ public sealed class ServerTickHost :
         ICharacterSpawner? spawner = null,
         ModuleEventDispatcher? moduleEvents = null,
         PartyRegistry? parties = null,
-        AdminTeleportQueue? adminTeleports = null)
+        AdminTeleportQueue? adminTeleports = null,
+        TickRecorder? recorder = null)
     {
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
         _world = world ?? throw new ArgumentNullException(nameof(world));
@@ -263,6 +269,7 @@ public sealed class ServerTickHost :
         _spawner = spawner ?? new CharacterSpawner();
         _moduleEvents = moduleEvents;
         _parties = parties;
+        _recorder = recorder;
         _adminTeleports = adminTeleports ?? new AdminTeleportQueue();
         _flowPolicy = flowPolicy ?? SnapshotClientFlowPolicy.Default;
 
@@ -274,7 +281,7 @@ public sealed class ServerTickHost :
         ValidateLayout(_layout);
 
         _ingress = new ServerIngress(
-            commands,
+            recorder?.Record(commands) ?? commands,
             sessions,
             this,
             decoder,
@@ -1104,6 +1111,7 @@ public sealed class ServerTickHost :
     /// <inheritdoc />
     public TickResult Execute(Tick tick)
     {
+        _recorder?.BeginTick(tick);
         EnsureZones();
         PruneClosedSessions();
         SnapshotTickSessions();
@@ -1120,6 +1128,7 @@ public sealed class ServerTickHost :
 
         _metrics.CommandsAccepted(result.CommandsAccepted);
         _metrics.CommandsRejected(result.CommandsRejected);
+        _recorder?.EndTick(_zones.Zones);
 
         return result;
     }
@@ -2234,6 +2243,7 @@ public sealed class ServerTickHost :
         EntityHandle handle = spawned.Value;
         _ = _persistence.EnsureCharacterBound(ticket.Spawn.Key, ticket.Spawn.Record);
         _spawned[ticket.SessionId] = new SpawnedCharacter(ticket.Zone, ticket.Spawn.Key, handle);
+        _recorder?.Joined(ticket.SessionId, ticket.Spawn.Record);
 
         if (!actor.TryEnqueue(new SessionMessage.CharacterSpawned(ticket.Zone, handle, ticket.Spawn.Key)))
         {
@@ -2345,6 +2355,7 @@ public sealed class ServerTickHost :
         Tick tick)
     {
         _spawned.Remove(session);
+        _recorder?.Left(session);
         _unavailableTransferWarnings.Remove(key);
 
         if (_world.FindZone(zoneId) is { } zone && zone.World.Entities.IsAlive(handle))

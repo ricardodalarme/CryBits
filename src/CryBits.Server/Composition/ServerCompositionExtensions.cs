@@ -8,6 +8,7 @@ using CryBits.Server.Interest;
 using CryBits.Server.Observability;
 using CryBits.Server.Options;
 using CryBits.Server.Persistence;
+using CryBits.Server.Recording;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Server.Snapshots;
@@ -349,6 +350,7 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton(provider =>
         {
             var loggerFactory = provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>();
+            var server = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
             return new ServerTickHost(
                 provider.GetRequiredService<ISessionManager>(),
                 provider.GetRequiredService<IWorldRuntime>(),
@@ -368,6 +370,7 @@ public static class ServerCompositionExtensions
                 presence: provider.GetRequiredService<ISessionPresenceSink>(),
                 spawnRequests: provider.GetRequiredService<CharacterSpawnQueue>(),
                 spawner: provider.GetRequiredService<ICharacterSpawner>(),
+                recorder: server.Development && server.Record.Length > 0 ? new TickRecorder(server.Record) : null,
                 moduleEvents: provider.GetRequiredService<ModuleEventDispatcher>(),
                 parties: provider.GetRequiredService<PartyRegistry>(),
                 adminTeleports: provider.GetRequiredService<AdminTeleportQueue>());

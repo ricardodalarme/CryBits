@@ -27,6 +27,7 @@ public sealed class McpCommand : AsyncCommand
             .WithStdioServerTransport()
             .WithTools<PlayTools>()
             .WithTools<WindowTools>()
+            .WithTools<RecordingTools>()
             .WithTools<ContentTools>()
             .WithTools<EditorTools>();
 

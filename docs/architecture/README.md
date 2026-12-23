@@ -126,6 +126,8 @@ flowchart BT
     cli --> core
     cli --> pers
     cli --> render
+    cli --> net
+    cli --> server
 ```
 
 Arrows mean "depends on". Editor and client share scene building, camera and draw lists.
@@ -142,7 +144,7 @@ samples/   a small demo game with its example module
 
 `Server.App` and `Client.App` only start `Server` and `Client`. `Cli` is the `crybits` command:
 it builds and validates content, and `crybits mcp` plays the game for an AI agent, which is why
-it also uses `Client`.
+it also uses `Client`, and `Server` to play a recording again inside the tools.
 
 The code follows this layout ([ADR-068](../decisions/0068-from-37-projects-to-about-17.md)).
 
