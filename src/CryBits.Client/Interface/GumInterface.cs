@@ -158,6 +158,9 @@ public sealed partial class GumInterface
         ShowTooltip();
     }
 
+    /// <summary>Recomputes every widget's bounds after the canvas size or scale changes.</summary>
+    public void RefreshLayout() => _root?.UpdateLayout();
+
     /// <summary>Cycles the active item grid when more than one is open.</summary>
     /// <returns><see langword="true"/> when another grid became active.</returns>
     internal bool NextGrid()
