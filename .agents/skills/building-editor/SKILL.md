@@ -59,3 +59,6 @@ The tools are `editor_open_project`, `editor_snapshot`, `editor_click`, `editor_
 error names the control as not found, disabled or hidden. A control's snapshot name is stable
 between calls. Open a throwaway copy of the game folder when testing edits, and look at the
 picture before reporting (E17-01, ADR-084).
+
+A question from the editor (overwrite outside changes, delete a file) is answered "no" and the call
+fails with it; repeat `editor_click` or `editor_press_key` with `confirm=true` to say yes.

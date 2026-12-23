@@ -90,8 +90,9 @@ public sealed class EditorSessionRegistry(Repository repository) : IAsyncDisposa
     /// <summary>Opens a project folder in its own headless editor process.</summary>
     /// <param name="path">The project folder, relative to the checkout or absolute.</param>
     /// <param name="cancellationToken">Cancels the open.</param>
+    /// <param name="discardChanges">Whether an editor already open on the folder may lose unsaved changes.</param>
     /// <returns>The snapshot after the editor opens.</returns>
-    public async Task<JsonNode> OpenAsync(string path, CancellationToken cancellationToken)
+    public async Task<JsonNode> OpenAsync(string path, CancellationToken cancellationToken, bool discardChanges = false)
     {
         string full = ResolvePath(path);
         await _lifecycle.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -100,12 +101,19 @@ public sealed class EditorSessionRegistry(Repository repository) : IAsyncDisposa
             EditorSession? previous;
             lock (_sync)
             {
-                previous = _sessions.Remove(full, out EditorSession? old) ? old : null;
+                previous = _sessions.GetValueOrDefault(full);
             }
 
-            if (previous is not null)
+            if (previous is { IsRunning: true } && !discardChanges)
             {
-                await previous.CloseAsync().ConfigureAwait(false);
+                JsonNode state = await previous.RequestAsync(
+                    new JsonObject { ["command"] = "snapshot" },
+                    cancellationToken).ConfigureAwait(false);
+                if (state["state"]?["dirty"]?.GetValue<bool>() == true)
+                {
+                    throw new InvalidOperationException(
+                        $"The editor already open on '{full}' has unsaved changes. Save them first, or repeat with discardChanges=true to lose them.");
+                }
             }
 
             var session = new EditorSession(repository, full);
@@ -116,6 +124,12 @@ public sealed class EditorSessionRegistry(Repository repository) : IAsyncDisposa
                 {
                     _sessions[full] = session;
                     _current = full;
+                }
+
+                // The old editor goes only once the new one works.
+                if (previous is not null)
+                {
+                    await previous.CloseAsync().ConfigureAwait(false);
                 }
 
                 return snapshot;

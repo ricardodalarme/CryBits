@@ -130,6 +130,44 @@ public sealed class EditorToolTests
     }
 
     [Fact]
+    public async Task A_question_from_the_editor_is_not_answered_yes_unless_the_agent_confirms()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string folder = CopySample();
+        string file = Path.Combine(folder, "definitions", "items-consumables.json");
+        var tools = new EditorTools(new Repository(Root()));
+        try
+        {
+            await tools.OpenProject(folder, ct);
+            await tools.Click("Definitions", ct);
+            await tools.Click("Items", ct);
+            await tools.Click("Health potion", ct);
+            await tools.Type("42", "Price", commit: true, cancellationToken: ct);
+
+            await AssertToolError(() => tools.OpenProject(folder, ct), "unsaved changes");
+
+            // Another program rewrites the file the editor is about to save.
+            string theirs = File.ReadAllText(file) + "\n";
+            File.WriteAllText(file, theirs);
+            await AssertToolError(() => tools.PressKey("Ctrl+S", cancellationToken: ct), "Files changed outside the editor");
+            Assert.Equal(theirs, File.ReadAllText(file));
+
+            string saved = await tools.PressKey("Ctrl+S", cancellationToken: ct, confirm: true);
+            Assert.Contains("Saved.", saved, StringComparison.Ordinal);
+            Assert.Contains("\"price\": 42", File.ReadAllText(file), StringComparison.Ordinal);
+
+            await tools.Type("43", "Price", commit: true, cancellationToken: ct);
+            string reopened = await tools.OpenProject(folder, ct, discardChanges: true);
+            Assert.Contains("dirty=false", reopened, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await tools.Close(ct);
+            Delete(folder);
+        }
+    }
+
+    [Fact]
     public async Task Disposing_an_editor_process_stops_it()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

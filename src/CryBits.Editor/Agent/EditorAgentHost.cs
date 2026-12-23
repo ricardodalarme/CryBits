@@ -191,10 +191,9 @@ public static class EditorAgentHost
                     }
                 case "click":
                     {
-                        EditorSnapshot snapshot = await Agent.ClickAsync(
-                            OptionalString(request, "name")
-                                ?? throw new InvalidOperationException("click: a control name is required.")).ConfigureAwait(true);
-                        return Diff(_last, snapshot);
+                        string name = OptionalString(request, "name")
+                            ?? throw new InvalidOperationException("click: a control name is required.");
+                        return await AskingAsync(request, () => Agent.ClickAsync(name)).ConfigureAwait(true);
                     }
                 case "type":
                     {
@@ -213,10 +212,11 @@ public static class EditorAgentHost
                     }
                 case "press":
                     {
-                        EditorSnapshot snapshot = await Agent.PressAsync(
-                            OptionalString(request, "key") ?? throw new InvalidOperationException("press_key: a key is required."),
-                            OptionalString(request, "modifiers")).ConfigureAwait(true);
-                        return Diff(_last, snapshot);
+                        string key = OptionalString(request, "key")
+                            ?? throw new InvalidOperationException("press_key: a key is required.");
+                        return await AskingAsync(
+                            request,
+                            () => Agent.PressAsync(key, OptionalString(request, "modifiers"))).ConfigureAwait(true);
                     }
                 case "scroll":
                     {
@@ -243,6 +243,28 @@ public static class EditorAgentHost
             }
         }
 
+        /// <summary>Runs an action that may ask a question, and fails when it was answered "no".</summary>
+        private async Task<JsonNode> AskingAsync(JsonElement request, Func<Task<EditorSnapshot>> action)
+        {
+            _dialogs.Clear();
+            _dialogs.ConfirmNext = OptionalBool(request, "confirm");
+            EditorSnapshot snapshot;
+            try
+            {
+                snapshot = await action().ConfigureAwait(true);
+            }
+            finally
+            {
+                _dialogs.ConfirmNext = false;
+            }
+
+            JsonNode diff = Diff(_last, snapshot);
+            return _dialogs.Refused is { } question
+                ? throw new InvalidOperationException(
+                    $"Not done. The editor asks \"{question}\" To answer yes, repeat the call with confirm=true.")
+                : diff;
+        }
+
         public void Dispose()
         {
             try
@@ -256,7 +278,6 @@ public static class EditorAgentHost
 
             _provider.Dispose();
             _ = _shell;
-            _ = _dialogs;
         }
 
         private JsonObject Diff(EditorSnapshot? previous, EditorSnapshot current)

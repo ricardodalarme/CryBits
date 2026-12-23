@@ -40,13 +40,15 @@ public sealed class EditorTools
     /// <summary>Opens a project in a fresh headless editor process.</summary>
     /// <param name="path">The project folder, relative to the checkout or absolute.</param>
     /// <param name="cancellationToken">Cancels starting the editor.</param>
+    /// <param name="discardChanges">Whether to drop unsaved changes of an editor already open on this folder.</param>
     /// <returns>The snapshot after the project opens.</returns>
-    [McpServerTool(Name = "editor_open_project"), Description("Open a CryBits project in a headless instance of the real editor. Returns the full snapshot. Later editor tools act on this project, or on the most recently opened one when project is omitted.")]
+    [McpServerTool(Name = "editor_open_project"), Description("Open a CryBits project in a headless instance of the real editor. Returns the full snapshot. Later editor tools act on this project, or on the most recently opened one when project is omitted. Opening a folder again restarts its editor; this fails while it has unsaved changes unless discardChanges=true.")]
     public Task<string> OpenProject(
         [Description("Project folder path")] string path,
-        CancellationToken cancellationToken = default) => Run(async () =>
+        CancellationToken cancellationToken = default,
+        [Description("Drop the unsaved changes of the editor already open on this folder")] bool discardChanges = false) => Run(async () =>
     {
-        JsonNode result = await _sessions.OpenAsync(path, cancellationToken).ConfigureAwait(false);
+        JsonNode result = await _sessions.OpenAsync(path, cancellationToken, discardChanges).ConfigureAwait(false);
         return FormatSnapshot(result);
     });
 
@@ -70,13 +72,15 @@ public sealed class EditorTools
     /// <param name="name">The control name.</param>
     /// <param name="project">Optional project folder.</param>
     /// <param name="cancellationToken">Cancels the click.</param>
+    /// <param name="confirm">Whether to answer yes to the question this click makes the editor ask.</param>
     /// <returns>Only what changed.</returns>
-    [McpServerTool(Name = "editor_click"), Description("Click a named control in the editor, wait until it is idle, and return only what changed. Errors say not found, disabled or hidden. Pass project when more than one project is open.")]
+    [McpServerTool(Name = "editor_click"), Description("Click a named control in the editor, wait until it is idle, and return only what changed. Errors say not found, disabled or hidden. When the editor asks a question, such as overwriting outside changes or deleting a file, the call fails with the question and nothing is done; repeat it with confirm=true to answer yes. Pass project when more than one project is open.")]
     public Task<string> Click(
         [Description("Control name from the snapshot")] string name,
         CancellationToken cancellationToken = default,
-        [Description("Optional project folder to target")] string project = "") => ActAsync(
-        new JsonObject { ["command"] = "click", ["name"] = name },
+        [Description("Optional project folder to target")] string project = "",
+        [Description("Answer yes to the editor's question")] bool confirm = false) => ActAsync(
+        new JsonObject { ["command"] = "click", ["name"] = name, ["confirm"] = confirm },
         project,
         cancellationToken);
 
@@ -119,14 +123,16 @@ public sealed class EditorTools
     /// <param name="modifiers">Optional modifiers, such as Ctrl or Shift.</param>
     /// <param name="project">Optional project folder.</param>
     /// <param name="cancellationToken">Cancels the key.</param>
+    /// <param name="confirm">Whether to answer yes to the question this key makes the editor ask.</param>
     /// <returns>Only what changed.</returns>
-    [McpServerTool(Name = "editor_press_key"), Description("Press a key (Enter, Escape, Tab, F5, S, or Ctrl+S / Meta+S). Returns only what changed.")]
+    [McpServerTool(Name = "editor_press_key"), Description("Press a key (Enter, Escape, Tab, F5, S, or Ctrl+S / Meta+S). A question from the editor fails the call unless confirm=true. Returns only what changed.")]
     public Task<string> PressKey(
         [Description("Key name, or Key with + modifiers such as Ctrl+S")] string key,
         [Description("Optional modifiers such as Ctrl, Shift, Alt, Meta")] string modifiers = "",
         CancellationToken cancellationToken = default,
-        [Description("Optional project folder to target")] string project = "") => ActAsync(
-        new JsonObject { ["command"] = "press", ["key"] = key, ["modifiers"] = modifiers },
+        [Description("Optional project folder to target")] string project = "",
+        [Description("Answer yes to the editor's question")] bool confirm = false) => ActAsync(
+        new JsonObject { ["command"] = "press", ["key"] = key, ["modifiers"] = modifiers, ["confirm"] = confirm },
         project,
         cancellationToken);
 

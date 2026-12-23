@@ -78,7 +78,7 @@ public sealed partial class ShellViewModel
                 await _dialogs
                     .ConfirmAsync(
                         "Files changed outside the editor",
-                        $"{string.Join(Environment.NewLine, folder.ChangedFiles)}{Environment.NewLine}{Environment.NewLine}Save your changes into them anyway? Their other values are kept.",
+                        $"{string.Join(Environment.NewLine, folder.ChangedFiles)}{Environment.NewLine}{Environment.NewLine}Save your changes into them anyway? Their other values are kept, except in maps, which are replaced whole.",
                         ct)
                     .ConfigureAwait(true))
             {
