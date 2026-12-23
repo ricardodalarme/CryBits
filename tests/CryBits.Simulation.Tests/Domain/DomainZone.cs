@@ -4,6 +4,7 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
 using CryBits.Contracts.Components;
+using CryBits.Simulation.Domain.History;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs;
@@ -21,6 +22,7 @@ using CryBits.Simulation.Systems.Progression;
 using CryBits.Simulation.Systems.Shops;
 using CryBits.Simulation.Systems.Spawning;
 using CryBits.Simulation.Systems.Vitals;
+using CryBits.Simulation.Tests.Domain.History;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Inventory;
 using CryBits.Simulation.Zones;
@@ -43,6 +45,7 @@ internal sealed class DomainZone
     internal DomainZone(ContentSnapshot content, ICharacterSnapshotSink? snapshotSink = null)
     {
         Content = content;
+        History = new RecordingItemHistoryJournal();
         World = DomainTestKit.NewWorld(content);
         Spatial = new ZoneSpatialIndex();
         Journal = new ReplicationJournal(8);
@@ -51,7 +54,7 @@ internal sealed class DomainZone
         Party = new PartyRegistry(PartyRules.Default, new RecordingPartyStore());
         JournalPort = new RecordingTradeJournal();
         Trade = new TradeRegistry(TradeRules.Default, CoreSystemTestKit.Zone, JournalPort);
-        TradeSystem = new TradeSystem(Trade);
+        TradeSystem = new TradeSystem(Trade, History);
         Sink = snapshotSink ?? new RecordingSnapshotSink();
 
         ISystem[] systems =
@@ -60,10 +63,10 @@ internal sealed class DomainZone
             new CombatSystem(),
             new VitalsRegenSystem(),
             new HotbarSystem(),
-            new InventorySystem(Trade),
+            new InventorySystem(Trade, History),
             new EquipmentSystem(Trade),
-            new ShopSystem(Trade),
-            new GroundItemSystem(Trade),
+            new ShopSystem(Trade, History),
+            new GroundItemSystem(Trade, history: History),
             new NpcSpawnSystem(),
             new LevelingSystem(),
             new DeathSystem(),
@@ -110,6 +113,9 @@ internal sealed class DomainZone
 
     /// <summary>Gets the trade journal the registry writes through.</summary>
     internal RecordingTradeJournal JournalPort { get; }
+
+    /// <summary>Gets the item history journal the systems report to.</summary>
+    internal RecordingItemHistoryJournal History { get; }
 
     /// <summary>Gets the snapshot sink the snapshot system enqueues to.</summary>
     internal ICharacterSnapshotSink Sink { get; }

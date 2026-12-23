@@ -1,3 +1,4 @@
+using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Contracts;
@@ -5,6 +6,7 @@ using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Domain.History;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Simulation.Systems.Spawning;
@@ -72,6 +74,7 @@ namespace CryBits.Simulation.Domain.Trade;
 public sealed class TradeSystem : ISystem
 {
     private readonly TradeRegistry _registry;
+    private readonly IItemHistoryJournal? _history;
     private readonly List<PendingTradeEvent> _pendingEvents = [];
     private readonly TradeChangeFact[] _changes = new TradeChangeFact[TradeRegistry.ChangeCapacity];
 
@@ -80,11 +83,13 @@ public sealed class TradeSystem : ISystem
     /// The world coordinator's trade registry. The composition root must also use it as the inventory
     /// reservation query of every inventory-mutating system.
     /// </param>
+    /// <param name="history">The item history port, or <see langword="null"/> when history is off.</param>
     /// <exception cref="ArgumentNullException"><paramref name="registry"/> is <see langword="null"/>.</exception>
-    public TradeSystem(TradeRegistry registry)
+    public TradeSystem(TradeRegistry registry, IItemHistoryJournal? history = null)
     {
         ArgumentNullException.ThrowIfNull(registry);
         _registry = registry;
+        _history = history;
     }
 
     /// <summary>Gets the registry this system drives.</summary>
@@ -305,6 +310,10 @@ public sealed class TradeSystem : ISystem
 
         var inventoryA = world.Read<InventoryState>(session.HandleA);
         var inventoryB = world.Read<InventoryState>(session.HandleB);
+        Span<TradeOffer> offersA = stackalloc TradeOffer[TradeRegistry.MaxOffersPerSide];
+        Span<TradeOffer> offersB = stackalloc TradeOffer[TradeRegistry.MaxOffersPerSide];
+        _registry.OffersOf(session.Id, session.ParticipantA).CopyTo(offersA);
+        _registry.OffersOf(session.Id, session.ParticipantB).CopyTo(offersB);
 
         if (!_registry.TryCommit(
                 context.Content,
@@ -333,6 +342,18 @@ public sealed class TradeSystem : ISystem
             write.Value = plan.InventoryB;
         }
 
+        RecordTradeHistory(
+            in context,
+            session.ParticipantA,
+            session.ParticipantB,
+            offersA,
+            offersB,
+            inventoryA,
+            inventoryB,
+            plan.InventoryA,
+            plan.InventoryB,
+            plan.Trade);
+
         if (_registry.IsStored(plan.Trade))
         {
             context.Events?.Emit(plan.Event);
@@ -341,6 +362,74 @@ public sealed class TradeSystem : ISystem
         {
             _pendingEvents.Add(new PendingTradeEvent(plan.Trade, plan.Event));
         }
+    }
+
+    /// <summary>Reports the traded stacks as moved for both sides, giving side first.</summary>
+    private void RecordTradeHistory(
+        in SystemContext context,
+        EntityKey participantA,
+        EntityKey participantB,
+        ReadOnlySpan<TradeOffer> offersA,
+        ReadOnlySpan<TradeOffer> offersB,
+        in InventoryState beforeA,
+        in InventoryState beforeB,
+        in InventoryState afterA,
+        in InventoryState afterB,
+        TradeId trade)
+    {
+        if (_history is null)
+        {
+            return;
+        }
+
+        for (var index = 0; index < offersA.Length; index++)
+        {
+            var offer = offersA[index];
+            RecordTradeStack(in context, participantA, participantB, offer, beforeA, afterA, beforeB, afterB, trade);
+        }
+
+        for (var index = 0; index < offersB.Length; index++)
+        {
+            var offer = offersB[index];
+            RecordTradeStack(in context, participantB, participantA, offer, beforeB, afterB, beforeA, afterA, trade);
+        }
+    }
+
+    private void RecordTradeStack(
+        in SystemContext context,
+        EntityKey giver,
+        EntityKey receiver,
+        in TradeOffer offer,
+        in InventoryState giverBefore,
+        in InventoryState giverAfter,
+        in InventoryState receiverBefore,
+        in InventoryState receiverAfter,
+        TradeId trade)
+    {
+        ItemHistoryFacts.Record(
+            in context,
+            _history,
+            giver,
+            ItemHistoryKind.Moved,
+            ItemHistoryReason.Trade,
+            offer.Item,
+            offer.Amount,
+            ItemHistoryFacts.Total(giverBefore, offer.Item),
+            ItemHistoryFacts.Total(giverAfter, offer.Item),
+            other: receiver,
+            reference: trade.Value);
+        ItemHistoryFacts.Record(
+            in context,
+            _history,
+            receiver,
+            ItemHistoryKind.Moved,
+            ItemHistoryReason.Trade,
+            offer.Item,
+            offer.Amount,
+            ItemHistoryFacts.Total(receiverBefore, offer.Item),
+            ItemHistoryFacts.Total(receiverAfter, offer.Item),
+            other: giver,
+            reference: trade.Value);
     }
 
     /// <summary>Emits every held commit fact whose pair the durability port reports stored.</summary>

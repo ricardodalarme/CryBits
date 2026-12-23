@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using CryBits.Core.History;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -280,6 +281,8 @@ internal sealed class FakePersistenceScope : IPersistenceScope
 
     public IAdminAuditRepository AdminAudit { get; }
 
+    public IItemHistoryRepository History { get; } = new FakeItemHistoryRepository();
+
     public IUnitOfWork UnitOfWork { get; } = new NoopUnitOfWork();
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
@@ -486,5 +489,67 @@ internal static class TestData
     {
         var all = new[] { leader }.Concat(members).Distinct().ToArray();
         return new PartyRecord(Guid.CreateVersion7(), leader, DateTimeOffset.UnixEpoch, [.. all], 1);
+    }
+}
+
+
+internal sealed class FakeItemHistoryRepository : IItemHistoryRepository
+{
+    public List<ItemHistoryRecord> Records { get; } = [];
+
+    public ImmutableArray<ItemHistoryRecord> Snapshot() => [.. Records.OrderBy(row => row.Tick).ThenBy(row => row.OccurredAt).ThenBy(row => row.Id)];
+
+    public Task<Result> AppendBatchAsync(
+        ImmutableArray<ItemHistoryRecord> records,
+        CancellationToken cancellationToken = default)
+    {
+        Records.AddRange(records);
+        return Task.FromResult(Result.Ok());
+    }
+
+    public Task<Result<ImmutableArray<ItemHistoryRecord>>> ListByCharacterAsync(
+        Guid characterId,
+        DateTimeOffset? from = null,
+        DateTimeOffset? to = null,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result<ImmutableArray<ItemHistoryRecord>>.Ok(
+            [.. Snapshot().Where(row => row.CharacterId == characterId
+                && (from is null || row.OccurredAt >= from)
+                && (to is null || row.OccurredAt <= to))]));
+
+    public Task<Result<ImmutableArray<ItemHistoryRecord>>> ListByTraceAsync(
+        Guid traceId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result<ImmutableArray<ItemHistoryRecord>>.Ok(
+            [.. Snapshot().Where(row => row.TraceId == traceId)]));
+
+    public Task<Result<ImmutableArray<ItemHistoryRecord>>> ListByItemAsync(
+        Guid itemId,
+        int limit = 200,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result<ImmutableArray<ItemHistoryRecord>>.Ok(
+            [.. Snapshot().Where(row => row.ItemId == itemId).TakeLast(Math.Max(limit, 0))]));
+
+    public Task<Result<ImmutableArray<ItemHistoryRecord>>> ListByReferenceAsync(
+        long reference,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result<ImmutableArray<ItemHistoryRecord>>.Ok(
+            [.. Snapshot().Where(row => row.Reference == reference)]));
+
+    public Task<Result<ImmutableArray<ItemHistoryRecord>>> ListAllAsync(
+        DateTimeOffset? from = null,
+        DateTimeOffset? to = null,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result<ImmutableArray<ItemHistoryRecord>>.Ok(
+            [.. Snapshot().Where(row => (from is null || row.OccurredAt >= from)
+                && (to is null || row.OccurredAt <= to))]));
+
+    public Task<Result<int>> PruneBeforeAsync(
+        DateTimeOffset cutoff,
+        ItemHistoryKind? kind = null,
+        CancellationToken cancellationToken = default)
+    {
+        var removed = Records.RemoveAll(row => row.OccurredAt < cutoff && (kind is null || row.Kind == kind));
+        return Task.FromResult(Result<int>.Ok(removed));
     }
 }

@@ -39,6 +39,7 @@ internal static class CryBitsModel
         ConfigureAdminAudit(modelBuilder, types);
         ConfigureContentRevisions(modelBuilder, types);
         ConfigureOutbox(modelBuilder, types);
+        ConfigureItemHistory(modelBuilder, types);
     }
 
     private static void ConfigureAccounts(ModelBuilder modelBuilder, ColumnTypes types)
@@ -264,6 +265,42 @@ internal static class CryBitsModel
             .IsUnique()
             .HasFilter("\"Status\" = 'Live'")
             .HasDatabaseName("ux_content_revisions_live");
+    }
+
+    private static void ConfigureItemHistory(ModelBuilder modelBuilder, ColumnTypes types)
+    {
+        var entity = modelBuilder.Entity<ItemHistoryEntity>();
+        entity.ToTable("item_history", table =>
+        {
+            table.HasCheckConstraint("ck_item_history_amount", "\"Amount\" > 0");
+            table.HasCheckConstraint("ck_item_history_before", "\"Before\" >= 0");
+            table.HasCheckConstraint("ck_item_history_after", "\"After\" >= 0");
+            table.HasCheckConstraint("ck_item_history_tick", "\"Tick\" >= 0");
+            table.HasCheckConstraint("ck_item_history_reference", "\"Reference\" >= 0");
+            table.HasCheckConstraint("ck_item_history_kind", "\"Kind\" IN (0, 1, 2)");
+            table.HasCheckConstraint("ck_item_history_reason", "\"Reason\" IN (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)");
+        });
+
+        entity.HasKey(row => row.Id).HasName("pk_item_history");
+        entity.Property(row => row.Id).ValueGeneratedNever();
+        entity.Property(row => row.OccurredAt).HasColumnType(types.Timestamp);
+        entity.Property(row => row.TraceId);
+        entity.Property(row => row.CharacterId);
+        entity.Property(row => row.OtherCharacterId);
+        entity.Property(row => row.ItemId);
+        entity.Property(row => row.Reference);
+        entity.Property(row => row.GroundKey);
+
+        entity.HasIndex(row => new { row.CharacterId, row.Tick, row.Id })
+            .HasDatabaseName("ix_item_history_character_tick");
+        entity.HasIndex(row => new { row.TraceId, row.Tick, row.Id })
+            .HasDatabaseName("ix_item_history_trace_tick");
+        entity.HasIndex(row => new { row.ItemId, row.Tick, row.Id })
+            .HasDatabaseName("ix_item_history_item_tick");
+        entity.HasIndex(row => new { row.Reference, row.Tick })
+            .HasDatabaseName("ix_item_history_reference_tick");
+        entity.HasIndex(row => row.OccurredAt)
+            .HasDatabaseName("ix_item_history_occurred_at");
     }
 
     private static void ConfigureOutbox(ModelBuilder modelBuilder, ColumnTypes types)

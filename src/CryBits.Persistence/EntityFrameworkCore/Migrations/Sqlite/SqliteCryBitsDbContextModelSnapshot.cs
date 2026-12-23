@@ -15,7 +15,7 @@ partial class SqliteCryBitsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223013236_AddBansAndAdminAudit";
+    public override string LastMigrationId => "20261223053258_AddItemHistory";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -326,6 +326,89 @@ partial class SqliteCryBitsDbContextModelSnapshot : ModelSnapshot
                         t.HasCheckConstraint("ck_content_revisions_schema_hash", "length(\"SchemaHash\") = 64");
 
                         t.HasCheckConstraint("ck_content_revisions_status", "\"Status\" IN ('Draft', 'Validated', 'Published', 'Live', 'Archived')");
+                    });
+            });
+
+        modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.ItemHistoryEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("After")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("Amount")
+                    .HasColumnType("INTEGER");
+
+                b.Property<int>("Before")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid>("CharacterId")
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid?>("GroundKey")
+                    .HasColumnType("TEXT");
+
+                b.Property<bool>("IsMoney")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid>("ItemId")
+                    .HasColumnType("TEXT");
+
+                b.Property<byte>("Kind")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long>("OccurredAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid?>("OtherCharacterId")
+                    .HasColumnType("TEXT");
+
+                b.Property<byte>("Reason")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long>("Reference")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long>("Tick")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid>("TraceId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id")
+                    .HasName("pk_item_history");
+
+                b.HasIndex("OccurredAt")
+                    .HasDatabaseName("ix_item_history_occurred_at");
+
+                b.HasIndex("Reference", "Tick")
+                    .HasDatabaseName("ix_item_history_reference_tick");
+
+                b.HasIndex("CharacterId", "Tick", "Id")
+                    .HasDatabaseName("ix_item_history_character_tick");
+
+                b.HasIndex("ItemId", "Tick", "Id")
+                    .HasDatabaseName("ix_item_history_item_tick");
+
+                b.HasIndex("TraceId", "Tick", "Id")
+                    .HasDatabaseName("ix_item_history_trace_tick");
+
+                b.ToTable("item_history", t =>
+                    {
+                        t.HasCheckConstraint("ck_item_history_after", "\"After\" >= 0");
+
+                        t.HasCheckConstraint("ck_item_history_amount", "\"Amount\" > 0");
+
+                        t.HasCheckConstraint("ck_item_history_before", "\"Before\" >= 0");
+
+                        t.HasCheckConstraint("ck_item_history_kind", "\"Kind\" IN (0, 1, 2)");
+
+                        t.HasCheckConstraint("ck_item_history_reason", "\"Reason\" IN (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)");
+
+                        t.HasCheckConstraint("ck_item_history_reference", "\"Reference\" >= 0");
+
+                        t.HasCheckConstraint("ck_item_history_tick", "\"Tick\" >= 0");
                     });
             });
 

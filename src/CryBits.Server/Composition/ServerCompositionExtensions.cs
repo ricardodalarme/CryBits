@@ -1,5 +1,6 @@
 using CryBits.Server.Admin;
 using CryBits.Server.Backup;
+using CryBits.Server.History;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
 using CryBits.Server.Ingress;
@@ -14,6 +15,7 @@ using CryBits.Server.Ticking;
 using CryBits.Server.World;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
+using CryBits.Simulation.Domain.History;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Effects;
@@ -278,6 +280,14 @@ public static class ServerCompositionExtensions
         // are registered as singletons so a drain step can be attached without re-composing the layout.
         services.TryAddSingleton<ITradeJournal>(provider => provider.GetRequiredService<TickCharacterPersistence>());
         services.TryAddSingleton<IItemCustodyJournal>(provider => provider.GetRequiredService<TickCharacterPersistence>());
+        services.TryAddSingleton<ServerItemHistoryJournal>();
+        services.TryAddSingleton<IItemHistoryJournal>(provider => provider.GetRequiredService<ServerItemHistoryJournal>());
+        services.TryAddSingleton(provider => new ItemHistoryWriter(
+            provider.GetRequiredService<ServerItemHistoryJournal>(),
+            provider.GetRequiredService<IPersistenceStoreFactory>(),
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetService<Microsoft.Extensions.Logging.ILogger<ItemHistoryWriter>>()));
+        services.AddHostedService(provider => provider.GetRequiredService<ItemHistoryWriter>());
         services.TryAddSingleton(static _ => new BoundedPartyStore());
         services.TryAddSingleton<IPartyStore>(provider => provider.GetRequiredService<BoundedPartyStore>());
 
@@ -303,7 +313,8 @@ public static class ServerCompositionExtensions
                 effectHandlers: provider.GetService<EffectHandlerRegistry>(),
                 modules: provider.GetRequiredService<GameModel>().Server(),
                 services: provider,
-                itemCustody: provider.GetRequiredService<IItemCustodyJournal>()));
+                itemCustody: provider.GetRequiredService<IItemCustodyJournal>(),
+                itemHistory: provider.GetRequiredService<IItemHistoryJournal>()));
         services.TryAddSingleton<IServerZoneLayout>(provider =>
             provider.GetRequiredService<ProductionServerZoneLayout>());
 

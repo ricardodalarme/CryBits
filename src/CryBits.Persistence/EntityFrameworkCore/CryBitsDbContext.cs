@@ -51,6 +51,9 @@ public abstract class CryBitsDbContext : DbContext
     /// <summary>The durable transactional outbox.</summary>
     public DbSet<OutboxMessageEntity> OutboxMessages => Set<OutboxMessageEntity>();
 
+    /// <summary>The append-only item and money history ledger.</summary>
+    public DbSet<ItemHistoryEntity> ItemHistory => Set<ItemHistoryEntity>();
+
     /// <summary>The provider this context was built for.</summary>
     public abstract PersistenceProvider Provider { get; }
 
