@@ -69,4 +69,7 @@ public enum CommandRejectionReason
 
     /// <summary>The item on the ground still belongs to someone else.</summary>
     NotYourLoot = 18,
+
+    /// <summary>The shop is closed at this time of the day.</summary>
+    ShopClosed = 19,
 }

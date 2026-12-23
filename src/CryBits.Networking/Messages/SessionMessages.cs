@@ -58,7 +58,7 @@ public readonly partial record struct ClientHello(ProtocolVersion Version, Conte
 
 /// <summary>Session identity, rates and live content.</summary>
 [Message("net.server_hello")]
-public readonly partial record struct ServerHello(Guid SessionToken, ushort TickRate, ushort SnapshotRate, ContentHash ContentManifestHash, ulong ServerTick, ulong Capabilities);
+public readonly partial record struct ServerHello(Guid SessionToken, ushort TickRate, ushort SnapshotRate, ContentHash ContentManifestHash, ulong ServerTick, ulong Capabilities, ulong ClockOffset = 0);
 
 /// <summary>Credentials. Never log them.</summary>
 [Message("net.authenticate")]

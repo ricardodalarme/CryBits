@@ -19,6 +19,7 @@ builder.Configuration.AddCommandLine(arguments, new Dictionary<string, string>
     ["--database"] = $"{ServerOptions.SectionName}:ConnectionString",
     ["--development"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.Development)}",
     ["--seed"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.ZoneWorldSeed)}",
+    ["--real-clock"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.ClockFollowsRealTime)}",
     ["--record"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.Record)}",
     ["--public-host"] = $"{ServerOptions.SectionName}:Network:PublicHost",
     ["--login-host"] = $"{ServerOptions.SectionName}:Network:LoginHost",
@@ -33,6 +34,12 @@ builder.Configuration.AddCommandLine(arguments, new Dictionary<string, string>
 if (string.IsNullOrEmpty(builder.Configuration["urls"]))
 {
     builder.WebHost.UseUrls("http://127.0.0.1:7780");
+}
+
+// A real server's clock goes on while it is down; a development server starts at the rules' start hour.
+if (!builder.Configuration.GetValue<bool>($"{ServerOptions.SectionName}:{nameof(ServerOptions.Development)}"))
+{
+    builder.Configuration[$"{ServerOptions.SectionName}:{nameof(ServerOptions.ClockFollowsRealTime)}"] ??= "true";
 }
 
 builder.Services.AddCryBitsServer(builder.Configuration);

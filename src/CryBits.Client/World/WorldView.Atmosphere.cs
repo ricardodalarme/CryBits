@@ -36,6 +36,17 @@ internal sealed partial class WorldView
     /// <summary>What a player chose about flashing and the amount of weather.</summary>
     public bool ReduceFlashing { get; set; }
 
+    /// <summary>World ticks that had passed when the server's ticks started.</summary>
+    public ulong ClockOffset { get; set; }
+
+    /// <summary>The server's ticks per second.</summary>
+    public int TickRate { get; set; } = 30;
+
+    /// <summary>The minute of the game day, or <see langword="null"/> for a game without a clock.</summary>
+    public int? MinuteOfDay => _content.Rules.Clock.Runs
+        ? _content.Rules.Clock.MinuteOfDay((ulong)(_skySeconds * TickRate), TickRate)
+        : null;
+
     /// <summary>Whether weather draws fewer particles.</summary>
     public bool LessWeather { get; set; }
 
@@ -67,11 +78,11 @@ internal sealed partial class WorldView
     public void UpdateSky(double seconds, MapContent map)
     {
         // The sky follows the server's tick, smoothed by frame time, so two players see the same moment.
-        var server = _newestTick / 30.0;
+        var server = (_newestTick + ClockOffset) / (double)TickRate;
         _skySeconds = Math.Abs(_skySeconds + seconds - server) > 0.5 ? server : _skySeconds + seconds;
 
         var environment = map.Definition.Environment;
-        WeatherDefinition? wanted = WeatherForecast.Falls(map.Definition.Id, environment, (ulong)(_skySeconds * 30))
+        WeatherDefinition? wanted = WeatherForecast.Falls(map.Definition.Id, environment, (ulong)(_skySeconds * TickRate))
             && environment.Weather is { } id
             && _content.Definitions.Weathers.TryGet(id, out var found)
                 ? found
@@ -148,8 +159,10 @@ internal sealed partial class WorldView
             flash = WeatherField.Lightning(weather.LightningPerMinute, _skySeconds, out _) * amount;
         }
 
-        // Weather dims what the map leaves lit, and lightning opens the dark for a moment.
-        var clear = (1f - (environment.Darkness / 100f)) * (1f - ((weather?.Darkness ?? 0) * amount / 100f));
+        // A roof keeps out the night as well as the rain. Weather dims what is left lit, and lightning
+        // opens the dark for a moment.
+        var night = !_underRoof && MinuteOfDay is { } minute ? _content.Rules.Clock.Darkness(minute) : 0;
+        var clear = (1f - (Math.Max(environment.Darkness, night) / 100f)) * (1f - ((weather?.Darkness ?? 0) * amount / 100f));
         var darkness = (int)Math.Round((1f - clear) * 100f * (1f - (ReduceFlashing ? 0 : flash * 0.8f)));
         AddDarkness(overlays, map, view, darkness);
 

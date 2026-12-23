@@ -75,7 +75,16 @@ internal static class RulesSectionReader
             ProtectWhileBusy = reader.ReadBool(),
         };
 
+        var clock = new ClockRules
+        {
+            DayMinutes = reader.ReadInt32(),
+            StartHour = reader.ReadInt32(),
+            DawnHour = reader.ReadInt32(),
+            DuskHour = reader.ReadInt32(),
+            NightDarkness = reader.ReadInt32(),
+        };
+
         reader.EnsureEnd();
-        return new GameRules(movement, combat, vitals, progression, loot, shops) { TileSize = tileSize, FairPlay = fairPlay };
+        return new GameRules(movement, combat, vitals, progression, loot, shops) { TileSize = tileSize, FairPlay = fairPlay, Clock = clock };
     }
 }

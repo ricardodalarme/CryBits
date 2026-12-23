@@ -1217,7 +1217,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             RequiredCapabilities: (ulong)ProtocolCapabilities.Snapshots,
             Deadline: deadline,
             Contract: _contractSummary,
-            TokenAuthenticated: _secureClaims is not null));
+            TokenAuthenticated: _secureClaims is not null,
+            ClockOffset: _options.ClockOffset));
     }
 
     private long NextDeadline(long now, ServerHandshakeState next)

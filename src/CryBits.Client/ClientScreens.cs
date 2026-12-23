@@ -21,6 +21,7 @@ namespace CryBits.Client;
 public sealed partial class ClientScreens
 {
     private readonly LiveClientSession _session;
+    private int? _minute;
     private readonly ReplicaWorld _world;
     private readonly ClientUiLocalPlayer _player;
     private readonly Func<ContentSnapshot> _content;
@@ -411,11 +412,36 @@ public sealed partial class ClientScreens
     public string Text(LocalizationKey key) =>
         Content.Localization.TryGet(key, out string? value) ? value : key.Value;
 
-    /// <summary>The localized name of the map the local player stands on, or empty before placement.</summary>
+    /// <summary>
+    /// The localized name of the map the local player stands on, with the time of day when the game has a
+    /// clock; empty before placement.
+    /// </summary>
     public string MapName() =>
         !_world.CurrentMap.IsEmpty && Content.Maps.TryGet(_world.CurrentMap, out MapContent? map)
-            ? Text(map.Definition.Name)
+            ? _minute is { } minute
+                ? string.Create(
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    $"{Text(map.Definition.Name)}  {minute / 60:00}:{minute % 60:00}")
+                : Text(map.Definition.Name)
             : string.Empty;
+
+    /// <summary>Takes the time of day and tells the player when night falls or day breaks.</summary>
+    /// <param name="minute">The minute of the game day, or <see langword="null"/> without a clock.</param>
+    public void TellTime(int? minute)
+    {
+        if (minute is { } now && _minute is { } before)
+        {
+            bool night = Content.Rules.Clock.IsNight(now);
+            if (night != Content.Rules.Clock.IsNight(before))
+            {
+                Log(night
+                    ? Local("ui.clock.night", "Night falls.")
+                    : Local("ui.clock.day", "Day breaks."));
+            }
+        }
+
+        _minute = minute;
+    }
 
     private async Task ReportAsync(Func<Task<ClientCommandResult>> request)
     {
@@ -576,6 +602,7 @@ public sealed partial class ClientScreens
         CommandRejectionReason.SameParty => "ui.refusal.same_party",
         CommandRejectionReason.InCombat => "ui.refusal.in_combat",
         CommandRejectionReason.NotYourLoot => "ui.refusal.not_your_loot",
+        CommandRejectionReason.ShopClosed => "ui.refusal.shop_closed",
         _ => null,
     };
 
@@ -598,6 +625,7 @@ public sealed partial class ClientScreens
         CommandRejectionReason.SameParty => "You cannot hurt your own party.",
         CommandRejectionReason.InCombat => "Not while you are in combat.",
         CommandRejectionReason.NotYourLoot => "That is not yours yet.",
+        CommandRejectionReason.ShopClosed => "The shop is closed at this hour.",
         _ => null,
     };
 

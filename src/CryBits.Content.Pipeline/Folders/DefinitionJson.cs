@@ -428,6 +428,11 @@ internal static class DefinitionJson
         Optional(json, "conversation", value.Conversation?.Value.ToString("D"));
         Optional(json, "shop", value.Shop?.Value.ToString("D"));
         json["respawnSeconds"] = value.RespawnSeconds;
+        if (value.Appears != NpcPresence.Always)
+        {
+            json["appears"] = Name(value.Appears);
+        }
+
         if (!value.Resistances.IsDefaultOrEmpty)
         {
             json["resistances"] = WriteResistances(value.Resistances);
@@ -707,6 +712,12 @@ internal static class DefinitionJson
             ["buyPrice"] = item.BuyPrice,
             ["sellPrice"] = item.SellPrice,
         });
+        if (value.OpenHour != value.CloseHour)
+        {
+            json["openHour"] = value.OpenHour;
+            json["closeHour"] = value.CloseHour;
+        }
+
         return json;
     }
 

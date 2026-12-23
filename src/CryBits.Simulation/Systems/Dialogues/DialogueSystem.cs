@@ -13,6 +13,7 @@ using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Chat;
+using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Systems.Progression;
 using CryBits.Simulation.Systems.Quests;
@@ -154,14 +155,15 @@ public sealed class DialogueSystem : ISystem
             return;
         }
 
-        var opened = speaker.Shop is not null && OpenShop(context, actor, npc);
+        var refusal = CommandRejectionReason.InvalidState;
+        var opened = speaker.Shop is not null && OpenShop(context, actor, npc, out refusal);
         if (speaker.Dialogue is not null)
         {
             context.Events?.Emit(new DialogueShownEvent(actor, speaker.Id, default, 0, 0, context.Tick.Tick));
         }
         else if (!opened)
         {
-            Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
+            Reject(context, actor, command.Sequence, refusal);
         }
     }
 
@@ -256,7 +258,10 @@ public sealed class DialogueSystem : ISystem
         var speaker = session.Speaker;
         if (choice.OpensShop)
         {
-            OpenShop(context, actor, speaker);
+            if (!OpenShop(context, actor, speaker, out var closed) && closed == CommandRejectionReason.ShopClosed)
+            {
+                Reject(context, actor, command.Sequence, closed);
+            }
         }
 
         for (var node = 0; node < dialogue.Nodes.Length; node++)
@@ -304,9 +309,13 @@ public sealed class DialogueSystem : ISystem
         context.Events?.Emit(new DialogueShownEvent(actor, speaker, dialogue.Id, node, offered, context.Tick.Tick));
     }
 
-    private static bool OpenShop(in SystemContext context, EntityHandle actor, EntityHandle npc)
+    private static bool OpenShop(
+        in SystemContext context,
+        EntityHandle actor,
+        EntityHandle npc,
+        out CommandRejectionReason reason)
     {
-        if (!ShopSystem.TryOpen(context.World, context.Content, actor, npc, out _))
+        if (!ShopSystem.TryOpen(context.World, context.Content, actor, npc, out reason, WorldTime.Hour(context)))
         {
             return false;
         }

@@ -6,7 +6,25 @@ namespace CryBits.Content.Pipeline.Folders;
 /// <summary>The groups of <c>rules.json</c>.</summary>
 internal static class RulesJson
 {
-    internal static JsonObject Write(GameRules rules) => new()
+    internal static JsonObject Write(GameRules rules)
+    {
+        var json = WriteNumbers(rules);
+        if (rules.Clock.Runs)
+        {
+            json["clock"] = new JsonObject
+            {
+                ["dayMinutes"] = rules.Clock.DayMinutes,
+                ["startHour"] = rules.Clock.StartHour,
+                ["dawnHour"] = rules.Clock.DawnHour,
+                ["duskHour"] = rules.Clock.DuskHour,
+                ["nightDarkness"] = rules.Clock.NightDarkness,
+            };
+        }
+
+        return json;
+    }
+
+    private static JsonObject WriteNumbers(GameRules rules) => new()
     {
         ["tileSize"] = rules.TileSize,
         ["movement"] = new JsonObject

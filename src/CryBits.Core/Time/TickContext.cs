@@ -21,6 +21,12 @@ public readonly record struct TickContext(
     ContentRevision ContentRevision,
     ulong WorldSeed)
 {
+    /// <summary>How many ticks the world had run when this server's ticks started.</summary>
+    public ulong ClockOffset { get; init; }
+
+    /// <summary>Ticks the world has run; the time of day follows from it.</summary>
+    public ulong WorldTick => (ulong)Tick.Value + ClockOffset;
+
     /// <summary>
     /// Gets a value indicating whether this context carries an initialized rate and a non-empty
     /// content revision.

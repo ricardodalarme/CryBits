@@ -141,6 +141,12 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
     /// <summary>The session state machine.</summary>
     public ClientSession Session => _session;
 
+    /// <summary>World ticks that had passed when the server's ticks started.</summary>
+    public ulong ClockOffset { get; private set; }
+
+    /// <summary>The server's ticks per second.</summary>
+    public int TickRate { get; private set; } = 30;
+
     /// <summary>The client runtime the screen binds to.</summary>
     public ClientRuntime Runtime => _runtime;
 
@@ -225,8 +231,15 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
             _clock(),
             _clock() + _options.Connection.ProtocolHandshakeTimeoutMilliseconds);
         EnsureAccepted(accepted, "the server hello was refused");
+        KeepClock(hello);
 
         _session.Fire(ClientSessionEvent.HandshakeSucceeded, _clock());
+    }
+
+    private void KeepClock(in ServerHello hello)
+    {
+        ClockOffset = hello.ClockOffset;
+        TickRate = Math.Max(1, (int)hello.TickRate);
     }
 
     /// <inheritdoc />
@@ -1400,6 +1413,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
                 _clock(),
                 _clock() + _options.Connection.ProtocolHandshakeTimeoutMilliseconds);
             EnsureAccepted(accepted, "the server hello was refused");
+            KeepClock(hello);
 
             AuthResult auth = await ReadAsync<AuthResult>(MessageIds.AuthResult, deadline.Token).ConfigureAwait(false);
             HandshakeStep credentials = _handshake.AcceptAuthResult(auth, _clock(), long.MaxValue);

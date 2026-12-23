@@ -1,6 +1,7 @@
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
+using System.ComponentModel;
 
 namespace CryBits.Content.Definitions;
 
@@ -91,4 +92,9 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
 
     /// <summary>The delay in seconds before a defeated NPC respawns.</summary>
     public required int RespawnSeconds { get; init; }
+
+    /// <summary>When the NPC is in the world. It needs a clock in the rules.</summary>
+    [DisplayName("Appears")]
+    [Description("When this NPC is in the world. Day and night come from the clock in the rules.")]
+    public NpcPresence Appears { get; init; }
 }

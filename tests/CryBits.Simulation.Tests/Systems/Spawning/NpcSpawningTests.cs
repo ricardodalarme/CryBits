@@ -36,6 +36,32 @@ public sealed class NpcSpawningTests
 {
     private static readonly TilePosition PlacementTile = new(3, 3);
 
+    /// <summary>One who only comes out at night is spawned at dusk and sent home at dawn.</summary>
+    [Fact]
+    public void Spawn_system_brings_the_night_folk_out_at_dusk_and_home_at_dawn()
+    {
+        // A day of 24 minutes starting at 18:00: a game hour is 1800 ticks.
+        var clock = new CryBits.Content.Rules.ClockRules { DayMinutes = 24, StartHour = 18, DawnHour = 6, DuskHour = 19 };
+        var zone = new SpawnZone(AiTestKit.NewContent(
+            placements: [new NpcPlacement(AiTestKit.AggressiveNpc, PlacementTile)],
+            clock: clock,
+            aggressiveAppears: NpcPresence.ByNight));
+
+        zone.RunTick(0);
+        Assert.Empty(zone.Npcs());
+
+        zone.RunTick(1800);
+        var npc = Assert.Single(zone.Npcs());
+
+        zone.RunTick(1800 + (11 * 1800));
+        Assert.Empty(zone.Npcs());
+        Assert.False(zone.World.Entities.IsAlive(npc));
+        zone.Spatial.Validate(zone.World);
+
+        zone.RunTick(1800 + (24 * 1800));
+        Assert.Single(zone.Npcs());
+    }
+
     /// <summary>A placement is materialized once, with the placement respawn override (ADR-026).</summary>
     [Fact]
     public void Spawn_system_materializes_a_placement_once()

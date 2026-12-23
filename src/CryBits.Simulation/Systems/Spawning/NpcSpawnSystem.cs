@@ -3,6 +3,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Contracts.Components;
+using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Contracts.Movement.Collision;
@@ -80,6 +81,7 @@ public sealed class NpcSpawnSystem : ISystem
     private const int SpawnIndexStride = 65536;
 
     private readonly List<PlacementEntry> _entries = [];
+    private readonly List<int> _timed = [];
     private readonly List<EntityHandle> _entryOwners = [];
     private readonly Dictionary<(MapId Map, int PlacementIndex), int> _slots = [];
     private readonly Dictionary<EntityHandle, int> _owners = [];
@@ -107,6 +109,8 @@ public sealed class NpcSpawnSystem : ISystem
         var world = context.World;
         Prepare(context, world);
         ReleaseUnbound(world);
+        var night = context.Content.Rules.Clock.IsNight(WorldTime.Minute(context));
+        SendHome(context, world, night);
 
         LastDuePlacementCount = 0;
         if (_pending.Count == 0)
@@ -126,6 +130,12 @@ public sealed class NpcSpawnSystem : ISystem
         {
             var entryIndex = _due[index];
             var entry = _entries[entryIndex];
+            if (!IsAbout(context, entry.Definition, night))
+            {
+                _pending.Add(entryIndex);
+                continue;
+            }
+
             LastDuePlacementCount++;
 
             if (collision.IsBlocked(entry.Map, entry.Tile, EntityHandle.None))
@@ -141,6 +151,52 @@ public sealed class NpcSpawnSystem : ISystem
     }
 
     /// <summary>Builds the placement table and seeds its index from matching live entities.</summary>
+    private static bool IsAbout(in SystemContext context, NpcDefinition definition, bool night) =>
+        !context.Content.Rules.Clock.Runs || definition.Appears switch
+        {
+            NpcPresence.ByDay => !night,
+            NpcPresence.ByNight => night,
+            _ => true,
+        };
+
+    // Removes those whose time is over. One who is fighting stays until the fight ends.
+    private void SendHome(in SystemContext context, World world, bool night)
+    {
+        for (var index = 0; index < _timed.Count; index++)
+        {
+            var entryIndex = _timed[index];
+            var handle = _entryOwners[entryIndex];
+            if (handle.IsNone || IsAbout(context, _entries[entryIndex].Definition, night))
+            {
+                continue;
+            }
+
+            if (world.Has<Aggro>(handle) && !world.Read<Aggro>(handle).Target.IsNone)
+            {
+                continue;
+            }
+
+            if (world.Has<Position>(handle))
+            {
+                var position = world.Read<Position>(handle);
+                if (SpatialIndexSync.IsIndexed(context.Spatial, handle, position.Map, position.Tile))
+                {
+                    context.Spatial.Remove(handle);
+                }
+            }
+
+            Release(handle);
+            if (context.Structural is { } structural)
+            {
+                structural.Destroy(new DestroyEntityCommand(handle));
+            }
+            else
+            {
+                _ = world.Destroy(handle);
+            }
+        }
+    }
+
     private void Prepare(in SystemContext context, World world)
     {
         if (ReferenceEquals(_preparedContent, context.Content) && ReferenceEquals(_preparedWorld, world))
@@ -157,6 +213,7 @@ public sealed class NpcSpawnSystem : ISystem
         _pending.Clear();
         _due.Clear();
         _stale.Clear();
+        _timed.Clear();
 
         var maps = context.Content.Maps.All;
         for (var mapOrdinal = 0; mapOrdinal < maps.Length; mapOrdinal++)
@@ -187,6 +244,10 @@ public sealed class NpcSpawnSystem : ISystem
                 _entryOwners.Add(EntityHandle.None);
                 _slots[(map.Definition.Id, placementIndex)] = entryIndex;
                 _pending.Add(entryIndex);
+                if (definition.Appears != NpcPresence.Always)
+                {
+                    _timed.Add(entryIndex);
+                }
             }
         }
 

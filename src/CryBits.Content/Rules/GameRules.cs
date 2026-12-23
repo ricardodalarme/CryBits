@@ -95,6 +95,9 @@ public readonly record struct GameRules(
         new LootRules(1000),
         new ShopRules(1000, 500));
 
+    /// <summary>Day and night. The default value has no clock.</summary>
+    public ClockRules Clock { get; init; }
+
     /// <summary>
     /// Returns <see langword="true"/> when the rule set was constructed rather than defaulted.
     /// </summary>
