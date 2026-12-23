@@ -15,7 +15,7 @@ internal sealed partial class CryBitsGame : IScriptTarget
     public string? ScriptFailure => _script?.Failure;
 
     private int InterfaceScale =>
-        Display.InterfaceScale(GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height);
+        Display.InterfaceScale(GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height, _screens.Options.InterfaceScale);
 
     string IScriptTarget.ScreenName => _interface.ScreenName;
 

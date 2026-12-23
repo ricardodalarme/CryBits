@@ -1,5 +1,5 @@
 using CryBits.Client.Events;
-using Microsoft.Xna.Framework.Input;
+using CryBits.Client.Input;
 
 namespace CryBits.Client;
 
@@ -18,7 +18,7 @@ internal sealed partial class CryBitsGame
         _heard = _graph.Runtime.Events.Subscribe();
     }
 
-    private void Hear(KeyboardState keyboard)
+    private void Hear()
     {
         while (_heard.TryRead(out ClientEvent raised))
         {
@@ -31,18 +31,17 @@ internal sealed partial class CryBitsGame
             return;
         }
 
-        bool Pressed(Keys key) => keyboard.IsKeyDown(key) && _previous.IsKeyUp(key);
-        if (Pressed(Keys.M))
+        if (_inputState.WasPressed(InputAction.Mute))
         {
-            _sound.ToggleMute();
+            _screens.ToggleMute();
         }
 
-        if (Pressed(Keys.Space))
+        if (_inputState.WasPressed(InputAction.Attack))
         {
             _sound.Play("swing");
         }
 
-        if (Pressed(Keys.F))
+        if (_inputState.WasPressed(InputAction.Pickup))
         {
             _sound.Play("pickup");
         }

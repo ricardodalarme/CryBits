@@ -3,7 +3,10 @@ using CryBits.Client.Commands;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Modules;
+using CryBits.Client.MonoGame;
 using CryBits.Client.Script;
+using CryBits.Client.Session;
+using CryBits.Client.Settings;
 using CryBits.Client.World;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
@@ -30,6 +33,7 @@ internal sealed partial class CryBitsGame : Game
     private readonly LaunchOptions _options;
     private readonly GraphicsDeviceManager _graphics;
     private readonly InputTickClock _inputTick = new(ticksPerSecond: 30);
+    private InputState _inputState = null!;
     private ClientScreens _screens = null!;
     private GumInterface _interface = null!;
     private WorldView _world = null!;
@@ -59,12 +63,21 @@ internal sealed partial class CryBitsGame : Game
 
     protected override void Initialize()
     {
+        string optionsPath = Path.Combine(_graph.Game.Root, "user-options.txt");
+        bool hasOptions = File.Exists(optionsPath);
+        var optionsStore = new ClientOptionsStore(optionsPath);
         _screens = new ClientScreens(
             _graph.Session,
             _graph.Runtime,
             _graph.World,
             _graph.Player,
-            () => _graph.Game.Snapshot);
+            () => _graph.Game.Snapshot,
+            optionsStore);
+        _inputState = new InputState(_screens.Options.Bindings);
+        if (!hasOptions && _options.Volume != ClientOptions.DefaultMasterVolume)
+        {
+            _screens.SetMasterVolume(_options.Volume);
+        }
 
         // A game folder may ship its own interface; the client carries a plain default.
         var own = Path.Combine(_graph.Game.Root, "ui", "Game.gumj");
@@ -73,7 +86,10 @@ internal sealed partial class CryBitsGame : Game
             File.Exists(own) ? own : Path.Combine(AppContext.BaseDirectory, "ui", "Game.gumj"),
             _screens.Bindings,
             Icon,
-            _script);
+            _script,
+            () => (GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height),
+            _screens.WindowPositionFor,
+            _screens.RememberWindowPosition);
         _world = new WorldView(
             GraphicsDevice,
             _graph.Game,
@@ -83,6 +99,8 @@ internal sealed partial class CryBitsGame : Game
             Path.Combine(Path.GetDirectoryName(_interface.ProjectPath)!, "FontCache"),
             () => _graph.Runtime.Prediction);
         StartSound();
+        _screens.OptionsChanged += ApplyOptions;
+        ApplyOptions(_screens.Options);
         _interface.Clicked = () => _sound.Play("click");
         Show(_screens.Screen);
         if (_options.User is { } user && _options.Password is { } password)
@@ -91,6 +109,12 @@ internal sealed partial class CryBitsGame : Game
         }
 
         base.Initialize();
+    }
+
+    private void ApplyOptions(ClientOptions options)
+    {
+        _sound.ApplyVolumes(options.MasterVolume, options.MusicVolume, options.SoundVolume, options.Mute);
+        _inputState.SetMap(options.Bindings);
     }
 
     protected override void Update(GameTime gameTime)
@@ -116,6 +140,7 @@ internal sealed partial class CryBitsGame : Game
 
         KeyboardState keyboard = _script?.Keyboard ?? Keyboard.GetState();
         GamePadState pad = GamePad.GetState(PlayerIndex.One);
+        _inputState.Sample(MonoGameInput.Sample(keyboard, pad));
         if (_screens.Screen == "Hud" && (IsActive || _script is not null))
         {
             _world.Update(gameTime.ElapsedGameTime.TotalSeconds, _graph.Player.Key);
@@ -130,7 +155,7 @@ internal sealed partial class CryBitsGame : Game
             _screens.Submit();
         }
 
-        Hear(keyboard);
+        Hear();
         _previous = keyboard;
         _previousPad = pad;
         base.Update(gameTime);
@@ -238,7 +263,18 @@ internal sealed partial class CryBitsGame : Game
             return;
         }
 
-        if (Pressed(Keys.Enter))
+        if (_screens.BindingCaptureAction is not null)
+        {
+            Stand();
+            if (TryCaptureBinding(keyboard, pad, Pressed))
+            {
+                _inputTick.Reset();
+            }
+
+            return;
+        }
+
+        if (_inputState.WasPressed(InputAction.Chat) || Pressed(Keys.Enter))
         {
             chat.IsFocused = true;
             Stand();
@@ -246,76 +282,81 @@ internal sealed partial class CryBitsGame : Game
             return;
         }
 
-        if (Pressed(Keys.I))
+        if (_inputState.WasPressed(InputAction.Inventory))
         {
             _screens.InventoryOpen = !_screens.InventoryOpen;
         }
 
-        if (Pressed(Keys.C))
+        if (_inputState.WasPressed(InputAction.Character))
         {
             _screens.CharacterOpen = !_screens.CharacterOpen;
         }
 
-        if (Pressed(Keys.G))
+        if (_inputState.WasPressed(InputAction.Equipment))
         {
             _screens.EquipmentOpen = !_screens.EquipmentOpen;
         }
 
-        if (Pressed(Keys.J))
+        if (_inputState.WasPressed(InputAction.Quests))
         {
             _screens.QuestLogOpen = !_screens.QuestLogOpen;
         }
 
+        if (_inputState.WasPressed(InputAction.Party))
+        {
+            _screens.PartyOpen = !_screens.PartyOpen;
+        }
+
+        if (_inputState.WasPressed(InputAction.Trade))
+        {
+            _screens.TradeOpen = !_screens.TradeOpen;
+        }
+
+        if (_inputState.WasPressed(InputAction.Settings))
+        {
+            _screens.SettingsOpen = !_screens.SettingsOpen;
+        }
+
+        if (_inputState.WasPressed(InputAction.KeyBindings))
+        {
+            _screens.KeyBindingsOpen = !_screens.KeyBindingsOpen;
+        }
+
         bool itemWindows = _screens.InventoryOpen || _screens.EquipmentOpen || _screens.Shop is not null;
-        bool modal = itemWindows || _screens.QuestLogOpen;
+        bool overlayWindows = _screens.QuestLogOpen
+            || _screens.PartyOpen
+            || _screens.TradeOpen
+            || _screens.SettingsOpen
+            || _screens.KeyBindingsOpen;
+        bool modal = itemWindows || overlayWindows;
         if (itemWindows)
         {
             ReadItemKeys(keyboard, pad, Pressed, PadPressed);
         }
 
-        if (Pressed(Keys.Escape) && !_interface.CancelGrid())
+        if (_inputState.WasPressed(InputAction.Menu) && !_interface.CancelGrid())
         {
-            if (_screens.QuestLogOpen)
-            {
-                _screens.QuestLogOpen = false;
-            }
-            else
-            {
-                CloseItemWindows();
-            }
+            CloseOverlayAndItemWindows();
         }
 
         if (modal && PadPressed(Buttons.B) && !_interface.CancelGrid())
         {
-            if (_screens.QuestLogOpen)
-            {
-                _screens.QuestLogOpen = false;
-            }
-            else
-            {
-                CloseItemWindows();
-            }
+            CloseOverlayAndItemWindows();
         }
 
-        if (modal && PadPressed(Buttons.Start))
-        {
-            _screens.QuestLogOpen = false;
-            CloseItemWindows();
-        }
-
-        if (!modal && Pressed(Keys.Space) && Nearest(EntityKind.Npc, EntityKind.Player) is { } foe)
+        if (!modal && _inputState.WasPressed(InputAction.Attack) && Nearest(EntityKind.Npc, EntityKind.Player) is { } foe)
         {
             _screens.Send(() => _graph.Session.AttackAsync(foe.Key));
         }
 
-        if (!modal && Pressed(Keys.F) && Nearest(EntityKind.GroundItem) is { } loot)
+        if (!modal && _inputState.WasPressed(InputAction.Pickup) && Nearest(EntityKind.GroundItem) is { } loot)
         {
             _screens.Send(() => _graph.Session.PickUpAsync(loot.Key));
         }
 
         if (!modal)
         {
-            int hotbarKey = PressedHotbarSlot(keyboard);
+            int hotbarKey = PressedHotbarSlot();
             if (hotbarKey >= 0)
             {
                 _screens.UseHotbar(hotbarKey);
@@ -332,7 +373,7 @@ internal sealed partial class CryBitsGame : Game
             }
 
             bool interactConsumed = RunModuleBindings(keyboard);
-            if (Pressed(Keys.E) && !interactConsumed)
+            if (_inputState.WasPressed(InputAction.Interact) && !interactConsumed)
             {
                 Talk();
             }
@@ -348,6 +389,78 @@ internal sealed partial class CryBitsGame : Game
         (Heading heading, bool run) = HeldHeading(keyboard, pad, modal);
         _moving = heading != Heading.None;
         _ = _graph.Session.SendMoveAsync(heading, run);
+    }
+
+    private bool TryCaptureBinding(KeyboardState keyboard, GamePadState pad, Func<Keys, bool> pressed)
+    {
+        foreach (Keys key in keyboard.GetPressedKeys())
+        {
+            if (!pressed(key))
+            {
+                continue;
+            }
+
+            if (key == Keys.Escape)
+            {
+                _screens.CancelBindingsCapture();
+                return true;
+            }
+
+            InputControl control = MonoGameInput.FromKey(key);
+            if (control != InputControl.None)
+            {
+                _screens.CaptureBinding(control);
+                return true;
+            }
+        }
+
+        if (pad.IsConnected)
+        {
+            ReadOnlySpan<Buttons> buttons =
+            [
+                Buttons.A,
+                Buttons.B,
+                Buttons.X,
+                Buttons.Y,
+                Buttons.Back,
+                Buttons.Start,
+                Buttons.DPadUp,
+                Buttons.DPadDown,
+                Buttons.DPadLeft,
+                Buttons.DPadRight,
+                Buttons.LeftShoulder,
+                Buttons.RightShoulder,
+                Buttons.LeftStick,
+                Buttons.RightStick,
+                Buttons.BigButton,
+            ];
+            foreach (Buttons button in buttons)
+            {
+                if (pad.IsButtonDown(button) && _previousPad.IsButtonUp(button))
+                {
+                    InputControl control = MonoGameInput.FromButton(button);
+                    if (control != InputControl.None)
+                    {
+                        _screens.CaptureBinding(control);
+                        return true;
+                    }
+                }
+            }
+
+            if (_previousPad.Triggers.Left <= 0.5f && pad.Triggers.Left > 0.5f)
+            {
+                _screens.CaptureBinding(InputControl.GamepadTriggerLeft);
+                return true;
+            }
+
+            if (_previousPad.Triggers.Right <= 0.5f && pad.Triggers.Right > 0.5f)
+            {
+                _screens.CaptureBinding(InputControl.GamepadTriggerRight);
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static readonly Keys[] DialogueNumberKeys =
@@ -452,7 +565,7 @@ internal sealed partial class CryBitsGame : Game
             _interface.CancelGrid();
         }
 
-        int hotbarSlot = PressedHotbarSlot(keyboard);
+        int hotbarSlot = PressedHotbarSlot();
         if (hotbarSlot >= 0
             && _interface.ActiveGridName == ClientScreens.InventoryGrid
             && _interface.SelectedCell >= 0)
@@ -466,23 +579,27 @@ internal sealed partial class CryBitsGame : Game
         }
     }
 
-    private static readonly Keys[] HotbarKeys =
-    [
-        Keys.D1, Keys.D2, Keys.D3, Keys.D4, Keys.D5,
-        Keys.D6, Keys.D7, Keys.D8, Keys.D9, Keys.D0,
-    ];
-
-    private int PressedHotbarSlot(KeyboardState keyboard)
+    private int PressedHotbarSlot()
     {
-        for (var index = 0; index < HotbarKeys.Length; index++)
+        for (var index = 0; index < InputActions.Hotbar.Length; index++)
         {
-            if (keyboard.IsKeyDown(HotbarKeys[index]) && _previous.IsKeyUp(HotbarKeys[index]))
+            if (_inputState.WasPressed(InputActions.Hotbar[index]))
             {
                 return index;
             }
         }
 
         return -1;
+    }
+
+    private void CloseOverlayAndItemWindows()
+    {
+        _screens.QuestLogOpen = false;
+        _screens.PartyOpen = false;
+        _screens.TradeOpen = false;
+        _screens.SettingsOpen = false;
+        _screens.KeyBindingsOpen = false;
+        CloseItemWindows();
     }
 
     private void CloseItemWindows()
@@ -500,35 +617,26 @@ internal sealed partial class CryBitsGame : Game
         }
     }
 
-    private static (Heading Heading, bool Run) HeldHeading(
+    private (Heading Heading, bool Run) HeldHeading(
         KeyboardState keyboard,
         GamePadState pad,
         bool itemWindows)
     {
-        int Axis(Keys negative, Keys alternative, Keys positive, Keys other) =>
-            (keyboard.IsKeyDown(positive) || (!itemWindows && keyboard.IsKeyDown(other)) ? 1 : 0)
-            - (keyboard.IsKeyDown(negative) || (!itemWindows && keyboard.IsKeyDown(alternative)) ? 1 : 0);
-
-        int x = Axis(Keys.A, Keys.Left, Keys.D, Keys.Right);
-        int y = Axis(Keys.W, Keys.Up, Keys.S, Keys.Down);
-        float stickX = 0f;
-        float stickY = 0f;
-        bool run = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
-
-        if (!itemWindows && pad.IsConnected)
+        if (itemWindows)
         {
-            if (x == 0 && y == 0)
-            {
-                x = (pad.DPad.Right == ButtonState.Pressed ? 1 : 0) - (pad.DPad.Left == ButtonState.Pressed ? 1 : 0);
-                y = (pad.DPad.Down == ButtonState.Pressed ? 1 : 0) - (pad.DPad.Up == ButtonState.Pressed ? 1 : 0);
-            }
-
-            stickX = pad.ThumbSticks.Left.X;
-            stickY = pad.ThumbSticks.Left.Y;
-            run |= pad.Buttons.RightShoulder == ButtonState.Pressed || pad.Triggers.Right > 0.5f;
+            // While a window is open the arrows and pad navigate it; only WASD/Shift still walk.
+            int rawX = (keyboard.IsKeyDown(Keys.D) ? 1 : 0) - (keyboard.IsKeyDown(Keys.A) ? 1 : 0);
+            int rawY = (keyboard.IsKeyDown(Keys.S) ? 1 : 0) - (keyboard.IsKeyDown(Keys.W) ? 1 : 0);
+            bool rawRun = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
+            return (MovementInput.ToHeading(rawX, rawY, 0f, 0f), rawRun);
         }
 
-        return (MovementInput.ToHeading(x, y, stickX, stickY), run);
+        int x = (_inputState.IsDown(InputAction.MoveRight) ? 1 : 0)
+            - (_inputState.IsDown(InputAction.MoveLeft) ? 1 : 0);
+        int y = (_inputState.IsDown(InputAction.MoveDown) ? 1 : 0)
+            - (_inputState.IsDown(InputAction.MoveUp) ? 1 : 0);
+        bool run = _inputState.IsDown(InputAction.Run);
+        return (MovementInput.ToHeading(x, y, 0f, 0f), run);
     }
 
     private void Talk()
