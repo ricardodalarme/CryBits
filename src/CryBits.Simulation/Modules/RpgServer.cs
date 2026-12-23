@@ -204,8 +204,12 @@ public sealed class RpgServer : IServerModule
 
         Action<ServerBuilder>[] registrations =
         [
-            static s => s.AddSystem<MovementSystem>(name: "rpg.movement"),
-            static s => s.AddSystem<MapAreaSystem>(name: "rpg.map_area"),
+            static s => s.AddSystem(
+                services => new MovementSystem(Optional<VariableStore>(services), Require<PartyRegistry>(services)),
+                name: "rpg.movement"),
+            static s => s.AddSystem(
+                services => new MapAreaSystem(Optional<VariableStore>(services), Require<PartyRegistry>(services)),
+                name: "rpg.map_area"),
             static s => s.AddSystem(
                 services => new CombatSystem(Require<PartyRegistry>(services), Optional<VariableStore>(services)),
                 name: "rpg.combat"),
@@ -234,7 +238,9 @@ public sealed class RpgServer : IServerModule
             static s => s.AddSystem(
                 services => new ShopSystem(
                     Require<TradeRegistry>(services),
-                    Optional<IItemHistoryJournal>(services)),
+                    Optional<IItemHistoryJournal>(services),
+                    Optional<VariableStore>(services),
+                    Require<PartyRegistry>(services)),
                 name: "rpg.shops"),
             static s => s.AddSystem(
                 services => new DialogueSystem(

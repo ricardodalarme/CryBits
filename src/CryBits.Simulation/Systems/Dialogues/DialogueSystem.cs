@@ -309,13 +309,13 @@ public sealed class DialogueSystem : ISystem
         context.Events?.Emit(new DialogueShownEvent(actor, speaker, dialogue.Id, node, offered, context.Tick.Tick));
     }
 
-    private static bool OpenShop(
+    private bool OpenShop(
         in SystemContext context,
         EntityHandle actor,
         EntityHandle npc,
         out CommandRejectionReason reason)
     {
-        if (!ShopSystem.TryOpen(context.World, context.Content, actor, npc, out reason, WorldTime.Hour(context)))
+        if (!ShopSystem.TryOpen(context.World, context.Content, actor, npc, out reason, WorldTime.Hour(context), _variables, _parties))
         {
             return false;
         }
@@ -374,7 +374,7 @@ public sealed class DialogueSystem : ISystem
         return true;
     }
 
-    private static bool TryPrepareStart(
+    private bool TryPrepareStart(
         in SystemContext context,
         EntityHandle actor,
         ContentId<QuestDefinition> quest,
@@ -385,7 +385,7 @@ public sealed class DialogueSystem : ISystem
         nextLog = default;
         reason = CommandRejectionReason.InvalidState;
 
-        if (QuestRules.State(world, context.Content, actor, quest) != QuestState.Available
+        if (QuestRules.State(world, context.Content, actor, quest, _variables, _parties) != QuestState.Available
             || !world.Has<QuestLog>(actor))
         {
             return false;
@@ -417,7 +417,7 @@ public sealed class DialogueSystem : ISystem
         experience = 0;
         reason = CommandRejectionReason.InvalidState;
 
-        if (QuestRules.State(world, context.Content, actor, id) != QuestState.Ready
+        if (QuestRules.State(world, context.Content, actor, id, _variables, _parties) != QuestState.Ready
             || !context.Content.Definitions.Get<QuestDefinition>().TryGet(id, out var quest)
             || !world.Has<InventoryState>(actor)
             || !world.Has<QuestLog>(actor))
@@ -496,7 +496,7 @@ public sealed class DialogueSystem : ISystem
 
     private bool NodeHolds(in SystemContext context, EntityHandle actor, DialogueNode node)
     {
-        if (!QuestRules.Holds(context.World, context.Content, actor, node.When))
+        if (!QuestRules.Holds(context.World, context.Content, actor, node.When, _variables, _parties))
         {
             return false;
         }
@@ -520,7 +520,7 @@ public sealed class DialogueSystem : ISystem
 
     private bool ChoiceHolds(in SystemContext context, EntityHandle actor, DialogueChoice choice, ulong seed)
     {
-        if (!QuestRules.Holds(context.World, context.Content, actor, choice.When))
+        if (!QuestRules.Holds(context.World, context.Content, actor, choice.When, _variables, _parties))
         {
             return false;
         }

@@ -6,11 +6,14 @@ using CryBits.Core.Math;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
+using CryBits.Simulation.Conditions;
 using CryBits.Simulation.Domain.History;
+using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Inventory;
+using CryBits.Simulation.Variables;
 using EquipmentSystemType = CryBits.Simulation.Systems.Equipment.EquipmentSystem;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
@@ -77,6 +80,8 @@ public sealed class ShopSystem : ISystem
 
     private readonly IInventoryReservationQuery? _reservations;
     private readonly IItemHistoryJournal? _history;
+    private readonly VariableStore? _variables;
+    private readonly IPartyQuery? _parties;
 
     /// <summary>Initializes the shop system.</summary>
     /// <param name="reservations">
@@ -86,10 +91,18 @@ public sealed class ShopSystem : ISystem
     /// dependency required.
     /// </param>
     /// <param name="history">The item history port, or <see langword="null"/> when history is off.</param>
-    public ShopSystem(IInventoryReservationQuery? reservations = null, IItemHistoryJournal? history = null)
+    /// <param name="variables">Optional variable store for shop entry and buy conditions.</param>
+    /// <param name="parties">Optional party query for shop entry and buy conditions.</param>
+    public ShopSystem(
+        IInventoryReservationQuery? reservations = null,
+        IItemHistoryJournal? history = null,
+        VariableStore? variables = null,
+        IPartyQuery? parties = null)
     {
         _reservations = reservations;
         _history = history;
+        _variables = variables;
+        _parties = parties;
     }
 
     /// <inheritdoc />
@@ -129,6 +142,8 @@ public sealed class ShopSystem : ISystem
     /// <param name="reason">
     /// <see cref="CommandRejectionReason.InvalidState"/> on success; otherwise the reason nothing changed.
     /// </param>
+    /// <param name="variables">Optional variable store for evaluating shop entry conditions.</param>
+    /// <param name="parties">Optional party query for evaluating shop entry conditions.</param>
     /// <returns><see langword="true"/> when the session was opened.</returns>
     /// <remarks>
     /// <para>
@@ -147,7 +162,9 @@ public sealed class ShopSystem : ISystem
         EntityHandle actor,
         EntityHandle npc,
         out CommandRejectionReason reason,
-        int hour = 12)
+        int hour = 12,
+        VariableStore? variables = null,
+        IPartyQuery? parties = null)
     {
         reason = CommandRejectionReason.InvalidState;
 
@@ -192,6 +209,15 @@ public sealed class ShopSystem : ISystem
         {
             reason = CommandRejectionReason.OutOfRangeTarget;
             return false;
+        }
+
+        if (!shop.EntryConditions.IsDefaultOrEmpty)
+        {
+            var condCtx = new ConditionContext(world, content, actor, npc, variables, parties);
+            if (!ConditionEvaluator.EvaluateAll(in condCtx, shop.EntryConditions).Passed)
+            {
+                return false;
+            }
         }
 
         var session = new ShopSession(shopId, Open: true);
@@ -307,6 +333,22 @@ public sealed class ShopSystem : ISystem
             return;
         }
 
+        if (!shop.BuyConditions.IsDefaultOrEmpty)
+        {
+            var condCtx = new ConditionContext(
+                world,
+                context.Content,
+                command.Actor,
+                variables: _variables,
+                parties: _parties,
+                random: ConditionRandom.For(context, command.Actor, command.Sequence));
+            if (!ConditionEvaluator.EvaluateAll(in condCtx, shop.BuyConditions).Passed)
+            {
+                Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+                return;
+            }
+        }
+
         if (!TryFindItem(shop, command.Item, out var entry) || entry.BuyPrice < 0)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
@@ -397,6 +439,22 @@ public sealed class ShopSystem : ISystem
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
+        }
+
+        if (!shop.BuyConditions.IsDefaultOrEmpty)
+        {
+            var condCtx = new ConditionContext(
+                world,
+                context.Content,
+                command.Actor,
+                variables: _variables,
+                parties: _parties,
+                random: ConditionRandom.For(context, command.Actor, command.Sequence));
+            if (!ConditionEvaluator.EvaluateAll(in condCtx, shop.BuyConditions).Passed)
+            {
+                Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+                return;
+            }
         }
 
         if (!TryFindItem(shop, command.Item, out var entry) || entry.SellPrice <= 0)

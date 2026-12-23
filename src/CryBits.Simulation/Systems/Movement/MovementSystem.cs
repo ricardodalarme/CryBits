@@ -5,11 +5,14 @@ using CryBits.Core.Math;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
+using CryBits.Simulation.Conditions;
+using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
+using CryBits.Simulation.Variables;
 using MovementComponent = CryBits.Contracts.Components.Movement;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
@@ -42,8 +45,19 @@ public sealed class MovementSystem : ISystem
 
     private readonly HashSet<EntityHandle> _fed = [];
 
+    private readonly VariableStore? _variables;
+    private readonly IPartyQuery? _parties;
     private MapCatalogCollision? _collision;
     private ContentSnapshot? _collisionContent;
+
+    /// <summary>Initializes the movement system.</summary>
+    /// <param name="variables">Optional variable store for warp condition checks.</param>
+    /// <param name="parties">Optional party query for warp condition checks.</param>
+    public MovementSystem(VariableStore? variables = null, IPartyQuery? parties = null)
+    {
+        _variables = variables;
+        _parties = parties;
+    }
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -241,7 +255,7 @@ public sealed class MovementSystem : ISystem
         return true;
     }
 
-    private static void FollowWarp(in SystemContext context, World world, EntityHandle handle, in Position from)
+    private void FollowWarp(in SystemContext context, World world, EntityHandle handle, in Position from)
     {
         if (!context.Content.Maps.TryGet(from.Map, out var source))
         {
@@ -254,6 +268,21 @@ public sealed class MovementSystem : ISystem
                 || !context.Content.Maps.TryGet(warp.Target.Map, out var target))
             {
                 continue;
+            }
+
+            if (!warp.Conditions.IsDefaultOrEmpty)
+            {
+                var condCtx = new ConditionContext(
+                    world,
+                    context.Content,
+                    handle,
+                    variables: _variables,
+                    parties: _parties,
+                    random: ConditionRandom.For(context, handle, 0));
+                if (!ConditionEvaluator.EvaluateAll(in condCtx, warp.Conditions).Passed)
+                {
+                    continue;
+                }
             }
 
             if (target.Definition.Zone != source.Definition.Zone)

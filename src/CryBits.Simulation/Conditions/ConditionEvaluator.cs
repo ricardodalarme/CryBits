@@ -100,6 +100,12 @@ public interface IConditionHandler<in TCondition>
 public sealed class ConditionHandlerRegistry
 {
     private static readonly ConditionHandlerRegistry BuiltInRegistry = CreateBuiltIn();
+    private static readonly ConditionalWeakTable<Condition, CachedFormula> FormulaCache = new();
+
+    private sealed class CachedFormula(Formula? value)
+    {
+        public Formula? Value { get; } = value;
+    }
 
     private readonly Dictionary<Type, Func<ConditionContext, Condition, bool>> _handlers;
 
@@ -159,9 +165,12 @@ public sealed class ConditionHandlerRegistry
     private static bool EvaluateClass(in ConditionContext ctx, ClassCondition c) =>
         ctx.World.Has<PlayerProfile>(ctx.Actor) && ctx.World.Read<PlayerProfile>(ctx.Actor).Class == c.ClassId;
 
+    private static Formula? GetCachedFormula(Condition condition, string expression) =>
+        FormulaCache.GetValue(condition, c => new CachedFormula(Formula.TryParse(expression, out var parsed, out _) ? parsed : null)).Value;
+
     private static bool EvaluateStat(in ConditionContext ctx, StatCondition c)
     {
-        if (!Formula.TryParse(c.StatKey, out var formula, out _))
+        if (GetCachedFormula(c, c.StatKey) is not { } formula)
         {
             return false;
         }
@@ -248,7 +257,7 @@ public sealed class ConditionHandlerRegistry
     }
 
     private static bool EvaluateQuestState(in ConditionContext ctx, QuestStateCondition c) =>
-        QuestRules.State(ctx.World, ctx.Content, ctx.Actor, c.Quest) == c.State;
+        QuestRules.State(ctx.World, ctx.Content, ctx.Actor, c.Quest, ctx.Variables, ctx.Parties) == c.State;
 
     private static bool EvaluateVariable(in ConditionContext ctx, VariableCondition c)
     {
@@ -303,7 +312,7 @@ public sealed class ConditionHandlerRegistry
 
     private static bool EvaluateFormula(in ConditionContext ctx, FormulaCondition c)
     {
-        if (!Formula.TryParse(c.Expression, out var formula, out _))
+        if (GetCachedFormula(c, c.Expression) is not { } formula)
         {
             return false;
         }
