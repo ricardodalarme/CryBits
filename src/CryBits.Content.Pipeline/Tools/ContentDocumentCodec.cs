@@ -27,6 +27,12 @@ internal static class ContentDocumentCodec
         [DefinitionKind.Tileset] = ("tilesets", typeof(TilesetDto)),
         [DefinitionKind.Dialogue] = ("dialogues", typeof(DialogueDto)),
         [DefinitionKind.Quest] = ("quests", typeof(QuestDto)),
+        [DefinitionKind.Stat] = ("stats", typeof(StatDto)),
+        [DefinitionKind.Vital] = ("vitals", typeof(VitalDto)),
+        [DefinitionKind.EquipmentSlot] = ("equipmentSlots", typeof(EquipmentSlotDto)),
+        [DefinitionKind.ItemCategory] = ("itemCategories", typeof(ItemCategoryDto)),
+        [DefinitionKind.DamageType] = ("damageTypes", typeof(DamageTypeDto)),
+        [DefinitionKind.Rarity] = ("rarities", typeof(RarityDto)),
     };
 
     private static readonly Dictionary<Type, Dictionary<string, Type>> FieldCache = [];
@@ -82,6 +88,12 @@ internal static class ContentDocumentCodec
             DefinitionKind.Tileset => mapped.Tilesets.Cast<object>().ToArray(),
             DefinitionKind.Dialogue => mapped.Dialogues.Cast<object>().ToArray(),
             DefinitionKind.Quest => mapped.Quests.Cast<object>().ToArray(),
+            DefinitionKind.Stat => mapped.Stats.Cast<object>().ToArray(),
+            DefinitionKind.Vital => mapped.Vitals.Cast<object>().ToArray(),
+            DefinitionKind.EquipmentSlot => mapped.EquipmentSlots.Cast<object>().ToArray(),
+            DefinitionKind.ItemCategory => mapped.ItemCategories.Cast<object>().ToArray(),
+            DefinitionKind.DamageType => mapped.DamageTypes.Cast<object>().ToArray(),
+            DefinitionKind.Rarity => mapped.Rarities.Cast<object>().ToArray(),
             _ => [],
         };
         return values.Length == 1

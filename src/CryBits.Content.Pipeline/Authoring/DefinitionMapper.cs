@@ -2,6 +2,7 @@ using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
+using System.Collections.Immutable;
 using System.Text.Json;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -33,6 +34,12 @@ internal static class DefinitionMapper
     /// <param name="Tilesets">The mapped tilesets.</param>
     /// <param name="Dialogues">The mapped dialogues.</param>
     /// <param name="Quests">The mapped quests.</param>
+    /// <param name="Stats">The mapped stats.</param>
+    /// <param name="Vitals">The mapped vitals.</param>
+    /// <param name="EquipmentSlots">The mapped equipment slots.</param>
+    /// <param name="ItemCategories">The mapped item categories.</param>
+    /// <param name="DamageTypes">The mapped damage types.</param>
+    /// <param name="Rarities">The mapped rarities.</param>
     internal readonly record struct Definitions(
         List<ClassDefinition> Classes,
         List<ItemDefinition> Items,
@@ -40,7 +47,13 @@ internal static class DefinitionMapper
         List<ShopDefinition> Shops,
         List<TilesetDefinition> Tilesets,
         List<DialogueDefinition> Dialogues,
-        List<QuestDefinition> Quests);
+        List<QuestDefinition> Quests,
+        List<StatDefinition> Stats,
+        List<VitalDefinition> Vitals,
+        List<EquipmentSlotDefinition> EquipmentSlots,
+        List<ItemCategoryDefinition> ItemCategories,
+        List<DamageTypeDefinition> DamageTypes,
+        List<RarityDefinition> Rarities);
 
     /// <summary>Maps one definition document.</summary>
     /// <param name="relativePath">The root-relative document path.</param>
@@ -150,7 +163,53 @@ internal static class DefinitionMapper
             }
         }
 
-        return new Definitions(classes, items, npcs, shops, tilesets, dialogues, quests);
+        var stats = MapList(document.Stats, relativePath, "stats", diagnostics, MapStat);
+        var vitals = MapList(document.Vitals, relativePath, "vitals", diagnostics, MapVital);
+        var equipmentSlots = MapList(document.EquipmentSlots, relativePath, "equipmentSlots", diagnostics, MapEquipmentSlot);
+        var itemCategories = MapList(document.ItemCategories, relativePath, "itemCategories", diagnostics, MapItemCategory);
+        var damageTypes = MapList(document.DamageTypes, relativePath, "damageTypes", diagnostics, MapDamageType);
+        var rarities = MapList(document.Rarities, relativePath, "rarities", diagnostics, MapRarity);
+
+        return new Definitions(
+            classes,
+            items,
+            npcs,
+            shops,
+            tilesets,
+            dialogues,
+            quests,
+            stats,
+            vitals,
+            equipmentSlots,
+            itemCategories,
+            damageTypes,
+            rarities);
+    }
+
+    private static List<T> MapList<TDto, T>(
+        List<TDto>? dtos,
+        string relativePath,
+        string field,
+        CompileDiagnosticBag diagnostics,
+        Func<TDto?, string, CompileDiagnosticBag, T?> map)
+        where T : class
+    {
+        var result = new List<T>(dtos?.Count ?? 0);
+        if (dtos is null)
+        {
+            return result;
+        }
+
+        for (var i = 0; i < dtos.Count; i++)
+        {
+            var source = CompileSources.Entry(relativePath, FormattableString.Invariant($"{field}[{i}]"));
+            if (TryMap(source, diagnostics, () => map(dtos[i], source, diagnostics), out var mapped))
+            {
+                result.Add(mapped);
+            }
+        }
+
+        return result;
     }
 
     private static ClassDefinition? MapClass(
@@ -191,7 +250,280 @@ internal static class DefinitionMapper
             StartPosition = MapPosition(diagnostics, dto.StartPosition, source, "startPosition"),
             StartDirection = AuthoringValues.Enum<Direction>(diagnostics, dto.StartDirection, source, "startDirection"),
             Looks = MapLooks(diagnostics, dto.Looks, source),
+            Resistances = MapResistances(diagnostics, dto.Resistances, source),
         };
+    }
+
+    private static StatDefinition? MapStat(StatDto? dto, string source, CompileDiagnosticBag diagnostics)
+    {
+        if (dto is null)
+        {
+            throw new InvalidOperationException("A stat entry is null.");
+        }
+
+        var id = AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id");
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        var icon = AuthoringValues.OptionalGuid(diagnostics, dto.Icon, source, "icon");
+        return new StatDefinition
+        {
+            Id = new ContentId<StatDefinition>(id),
+            Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
+            Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
+            Key = AuthoringValues.Text(diagnostics, dto.Key, source, "key"),
+            ShortName = ToKey(AuthoringValues.OptionalText(dto.ShortName)),
+            Icon = icon is { } iconValue ? new AssetId(iconValue) : null,
+            Minimum = dto.Minimum ?? 0,
+            Maximum = dto.Maximum ?? 9999,
+            StartingValue = dto.StartingValue ?? 0,
+            Spendable = dto.Spendable ?? true,
+            Formula = AuthoringValues.OptionalText(dto.Formula),
+            SortOrder = dto.SortOrder ?? 0,
+        };
+    }
+
+    private static VitalDefinition? MapVital(VitalDto? dto, string source, CompileDiagnosticBag diagnostics)
+    {
+        if (dto is null)
+        {
+            throw new InvalidOperationException("A vital entry is null.");
+        }
+
+        var id = AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id");
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        var icon = AuthoringValues.OptionalGuid(diagnostics, dto.Icon, source, "icon");
+        return new VitalDefinition
+        {
+            Id = new ContentId<VitalDefinition>(id),
+            Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
+            Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
+            Key = AuthoringValues.Text(diagnostics, dto.Key, source, "key"),
+            ShortName = ToKey(AuthoringValues.OptionalText(dto.ShortName)),
+            Icon = icon is { } iconValue ? new AssetId(iconValue) : null,
+            Color = MapColor(diagnostics, dto.Color, source),
+            Maximum = dto.Maximum ?? 100,
+            StartingAmount = dto.StartingAmount ?? 100,
+            AtZero = AuthoringValues.Enum<VitalZeroBehaviour>(
+                diagnostics,
+                dto.AtZero ?? nameof(VitalZeroBehaviour.Nothing),
+                source,
+                "atZero"),
+            ZeroEventKey = AuthoringValues.OptionalText(dto.ZeroEventKey),
+            CombatRegen = MapRegen(diagnostics, dto.CombatRegen, source, "combatRegen"),
+            RestingRegen = MapRegen(diagnostics, dto.RestingRegen, source, "restingRegen"),
+            MovingRegen = MapRegen(diagnostics, dto.MovingRegen, source, "movingRegen"),
+            DecayAmount = dto.DecayAmount ?? 0,
+            DecayIntervalTicks = dto.DecayIntervalTicks ?? 0,
+            SortOrder = dto.SortOrder ?? 0,
+        };
+    }
+
+    private static VitalRegenRules MapRegen(
+        CompileDiagnosticBag diagnostics,
+        RegenDto? dto,
+        string source,
+        string field) =>
+        dto is null
+            ? VitalRegenRules.None
+            : new VitalRegenRules(
+                AuthoringValues.Int(diagnostics, dto.Amount ?? 0, source, $"{field}.amount"),
+                AuthoringValues.Int(diagnostics, dto.PercentPerMille ?? 0, source, $"{field}.percentPerMille"),
+                AuthoringValues.Int(diagnostics, dto.IntervalTicks ?? 0, source, $"{field}.intervalTicks"));
+
+    private static EquipmentSlotDefinition? MapEquipmentSlot(
+        EquipmentSlotDto? dto,
+        string source,
+        CompileDiagnosticBag diagnostics)
+    {
+        if (dto is null)
+        {
+            throw new InvalidOperationException("An equipment slot entry is null.");
+        }
+
+        var id = AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id");
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        var icon = AuthoringValues.OptionalGuid(diagnostics, dto.Icon, source, "icon");
+        var categories = ImmutableArray.CreateBuilder<ContentId<ItemCategoryDefinition>>(dto.Categories?.Count ?? 0);
+        for (var index = 0; index < (dto.Categories?.Count ?? 0); index++)
+        {
+            var categorySource = CompileSources.Entry(source, FormattableString.Invariant($"categories[{index}]"));
+            categories.Add(new ContentId<ItemCategoryDefinition>(
+                AuthoringValues.RequiredGuid(diagnostics, dto.Categories![index], categorySource, "categories")));
+        }
+
+        return new EquipmentSlotDefinition
+        {
+            Id = new ContentId<EquipmentSlotDefinition>(id),
+            Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
+            Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
+            Key = AuthoringValues.Text(diagnostics, dto.Key, source, "key"),
+            ShortName = ToKey(AuthoringValues.OptionalText(dto.ShortName)),
+            Icon = icon is { } iconValue ? new AssetId(iconValue) : null,
+            Position = dto.Position ?? 0,
+            Categories = categories.MoveToImmutable(),
+            Copies = dto.Copies ?? 1,
+            LookRole = AuthoringValues.Enum<LookLayerRole>(
+                diagnostics,
+                dto.LookRole ?? nameof(LookLayerRole.Extra),
+                source,
+                "lookRole"),
+            RequiredLevel = dto.RequiredLevel ?? 0,
+            SortOrder = dto.SortOrder ?? 0,
+        };
+    }
+
+    private static ItemCategoryDefinition? MapItemCategory(
+        ItemCategoryDto? dto,
+        string source,
+        CompileDiagnosticBag diagnostics)
+    {
+        if (dto is null)
+        {
+            throw new InvalidOperationException("An item category entry is null.");
+        }
+
+        var id = AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id");
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        var icon = AuthoringValues.OptionalGuid(diagnostics, dto.Icon, source, "icon");
+        return new ItemCategoryDefinition
+        {
+            Id = new ContentId<ItemCategoryDefinition>(id),
+            Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
+            Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
+            Key = AuthoringValues.Text(diagnostics, dto.Key, source, "key"),
+            Icon = icon is { } iconValue ? new AssetId(iconValue) : null,
+            Parent = OptionalId<ItemCategoryDefinition>(diagnostics, dto.Parent, source, "parent"),
+            SortOrder = dto.SortOrder ?? 0,
+            ShowAsFilter = dto.ShowAsFilter ?? true,
+        };
+    }
+
+    private static DamageTypeDefinition? MapDamageType(
+        DamageTypeDto? dto,
+        string source,
+        CompileDiagnosticBag diagnostics)
+    {
+        if (dto is null)
+        {
+            throw new InvalidOperationException("A damage type entry is null.");
+        }
+
+        var id = AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id");
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        var icon = AuthoringValues.OptionalGuid(diagnostics, dto.Icon, source, "icon");
+        var hitSound = AuthoringValues.OptionalGuid(diagnostics, dto.HitSound, source, "hitSound");
+        var hitEffect = AuthoringValues.OptionalGuid(diagnostics, dto.HitEffect, source, "hitEffect");
+        return new DamageTypeDefinition
+        {
+            Id = new ContentId<DamageTypeDefinition>(id),
+            Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
+            Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
+            Key = AuthoringValues.Text(diagnostics, dto.Key, source, "key"),
+            Icon = icon is { } iconValue ? new AssetId(iconValue) : null,
+            Color = MapColor(diagnostics, dto.Color, source),
+            HitSound = hitSound is { } sound ? new AssetId(sound) : null,
+            HitEffect = hitEffect is { } effect ? new AssetId(effect) : null,
+        };
+    }
+
+    private static RarityDefinition? MapRarity(RarityDto? dto, string source, CompileDiagnosticBag diagnostics)
+    {
+        if (dto is null)
+        {
+            throw new InvalidOperationException("A rarity entry is null.");
+        }
+
+        var id = AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id");
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        var dropSound = AuthoringValues.OptionalGuid(diagnostics, dto.DropSound, source, "dropSound");
+        return new RarityDefinition
+        {
+            Id = new ContentId<RarityDefinition>(id),
+            Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
+            Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
+            Key = AuthoringValues.Text(diagnostics, dto.Key, source, "key"),
+            Color = MapColor(diagnostics, dto.Color, source),
+            SortOrder = dto.SortOrder ?? 0,
+            DropSound = dropSound is { } sound ? new AssetId(sound) : null,
+            GroundLight = dto.GroundLight ?? 0,
+        };
+    }
+
+    private static LookTint MapColor(CompileDiagnosticBag diagnostics, ColorDto? dto, string source) =>
+        dto is null
+            ? LookTint.White
+            : new LookTint(
+                MapColorChannel(diagnostics, dto.R, source, "color.r"),
+                MapColorChannel(diagnostics, dto.G, source, "color.g"),
+                MapColorChannel(diagnostics, dto.B, source, "color.b"),
+                dto.A is null ? (byte)255 : MapColorChannel(diagnostics, dto.A, source, "color.a"));
+
+    private static ImmutableArray<DamageResistance> MapResistances(
+        CompileDiagnosticBag diagnostics,
+        List<ResistanceDto>? dtos,
+        string source)
+    {
+        if (dtos is null || dtos.Count == 0)
+        {
+            return [];
+        }
+
+        var resistances = ImmutableArray.CreateBuilder<DamageResistance>(dtos.Count);
+        for (var index = 0; index < dtos.Count; index++)
+        {
+            var entrySource = CompileSources.Entry(source, FormattableString.Invariant($"resistances[{index}]"));
+            resistances.Add(new DamageResistance(
+                new ContentId<DamageTypeDefinition>(
+                    AuthoringValues.RequiredGuid(diagnostics, dtos[index]?.Type, entrySource, "type")),
+                AuthoringValues.Int(diagnostics, dtos[index]?.PerMille, entrySource, "perMille")));
+        }
+
+        return resistances.MoveToImmutable();
+    }
+
+    private static ImmutableArray<StatModifier> MapStatModifiers(
+        CompileDiagnosticBag diagnostics,
+        List<StatModifierDto>? dtos,
+        string source)
+    {
+        if (dtos is null || dtos.Count == 0)
+        {
+            return [];
+        }
+
+        var modifiers = ImmutableArray.CreateBuilder<StatModifier>(dtos.Count);
+        for (var index = 0; index < dtos.Count; index++)
+        {
+            var entrySource = CompileSources.Entry(source, FormattableString.Invariant($"statModifiers[{index}]"));
+            modifiers.Add(new StatModifier(
+                AuthoringValues.Text(diagnostics, dtos[index]?.Stat, entrySource, "stat"),
+                AuthoringValues.Int(diagnostics, dtos[index]?.Amount, entrySource, "amount")));
+        }
+
+        return modifiers.MoveToImmutable();
     }
 
     private static System.Collections.Immutable.ImmutableArray<LookDefinition> MapLooks(
@@ -384,6 +716,12 @@ internal static class DefinitionMapper
                 dto.EquipSlot,
                 source,
                 "equipSlot"),
+            EquipSlotId = OptionalId<EquipmentSlotDefinition>(diagnostics, dto.EquipSlotId, source, "equipSlotId"),
+            Category = OptionalId<ItemCategoryDefinition>(diagnostics, dto.Category, source, "category"),
+            Rarity = OptionalId<RarityDefinition>(diagnostics, dto.Rarity, source, "rarity"),
+            DamageType = OptionalId<DamageTypeDefinition>(diagnostics, dto.DamageType, source, "damageType"),
+            StatModifiers = MapStatModifiers(diagnostics, dto.StatModifiers, source),
+            Resistances = MapResistances(diagnostics, dto.Resistances, source),
             RequiredClass = requiredClass is { } classValue
                 ? new ContentId<ClassDefinition>(classValue)
                 : null,
@@ -432,6 +770,7 @@ internal static class DefinitionMapper
             MovementSpeed = AuthoringValues.Int(diagnostics, dto.MovementSpeed, source, "movementSpeed"),
             ExperienceReward = dto.ExperienceReward ?? 0,
             Drops = MapDrops(diagnostics, dto.Drops, source),
+            Resistances = MapResistances(diagnostics, dto.Resistances, source),
             Dialogue = ToKey(AuthoringValues.OptionalText(dto.Dialogue)),
             Shop = shop is { } shopValue ? new ContentId<ShopDefinition>(shopValue) : null,
             Conversation = conversation,

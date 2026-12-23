@@ -55,6 +55,13 @@ namespace CryBits.Persistence.Models;
 /// The named, versioned module sections of the character, or a default array when the character has no
 /// saved module data.
 /// </param>
+/// <param name="Stats">
+/// The allocated values of the game's content-defined stats, stored by stat key, or a default array when
+/// the character has none.
+/// </param>
+/// <param name="CustomEquipment">
+/// The equipped items in content-defined equipment slots, or a default array when none are worn.
+/// </param>
 public sealed record CharacterState(
     int SchemaVersion,
     ZoneId Zone,
@@ -77,7 +84,9 @@ public sealed record CharacterState(
     long PlayedTicks,
     DateTimeOffset LastSeenAt,
     Guid? LookId = null,
-    ImmutableArray<ModuleSaveSection> Sections = default)
+    ImmutableArray<ModuleSaveSection> Sections = default,
+    ImmutableArray<StatValueState> Stats = default,
+    ImmutableArray<CustomEquipmentSlotState> CustomEquipment = default)
 {
     /// <summary>The document schema version this build writes.</summary>
     public const int CurrentSchemaVersion = 4;
@@ -101,6 +110,8 @@ public sealed record CharacterState(
     private readonly Guid? _partyId = ModelValidation.OptionalId(PartyId, nameof(PartyId));
     private readonly Guid? _lookId = ModelValidation.OptionalId(LookId, nameof(LookId));
     private readonly ImmutableArray<ModuleSaveSection> _sections = NormalizeSections(Sections);
+    private readonly ImmutableArray<StatValueState> _stats = NormalizeStats(Stats);
+    private readonly ImmutableArray<CustomEquipmentSlotState> _customEquipment = NormalizeCustomEquipment(CustomEquipment);
     private readonly long _playedTicks = ValidateNonNegative(PlayedTicks, nameof(PlayedTicks));
 
     /// <summary>The durable document schema version.</summary>
@@ -245,6 +256,22 @@ public sealed record CharacterState(
         init => _sections = NormalizeSections(value);
     }
 
+    /// <summary>The allocated values of the game's content-defined stats, in key order.</summary>
+    /// <exception cref="ArgumentException">A stat key is blank or appears more than once.</exception>
+    public ImmutableArray<StatValueState> Stats
+    {
+        get => _stats;
+        init => _stats = NormalizeStats(value);
+    }
+
+    /// <summary>The equipped items in content-defined equipment slots.</summary>
+    /// <exception cref="ArgumentException">A slot key is blank or the same slot appears twice.</exception>
+    public ImmutableArray<CustomEquipmentSlotState> CustomEquipment
+    {
+        get => _customEquipment;
+        init => _customEquipment = NormalizeCustomEquipment(value);
+    }
+
     /// <summary>The total played time in authoritative ticks.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
     public long PlayedTicks
@@ -288,7 +315,47 @@ public sealed record CharacterState(
         && PlayedTicks == other.PlayedTicks
         && LastSeenAt == other.LastSeenAt
         && LookId == other.LookId
-        && SectionsEqual(Sections, other.Sections);
+        && SectionsEqual(Sections, other.Sections)
+        && StatsEqual(Stats, other.Stats)
+        && CustomEquipmentEqual(CustomEquipment, other.CustomEquipment);
+
+    private static bool CustomEquipmentEqual(
+        ImmutableArray<CustomEquipmentSlotState> left,
+        ImmutableArray<CustomEquipmentSlotState> right)
+    {
+        if (left.Length != right.Length)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < left.Length; index++)
+        {
+            if (!left[index].Equals(right[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static bool StatsEqual(ImmutableArray<StatValueState> left, ImmutableArray<StatValueState> right)
+    {
+        if (left.Length != right.Length)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < left.Length; index++)
+        {
+            if (!left[index].Equals(right[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     private static bool SectionsEqual(ImmutableArray<ModuleSaveSection> left, ImmutableArray<ModuleSaveSection> right)
     {
@@ -514,6 +581,70 @@ public sealed record CharacterState(
                 throw new ArgumentException(
                     $"The module save section '{section.Name}' appears more than once.",
                     nameof(Sections));
+            }
+        }
+
+        return [.. sorted];
+    }
+
+    private static ImmutableArray<StatValueState> NormalizeStats(ImmutableArray<StatValueState> value)
+    {
+        var stats = value.IsDefault ? ImmutableArray<StatValueState>.Empty : value;
+        if (stats.IsEmpty)
+        {
+            return ImmutableArray<StatValueState>.Empty;
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var sorted = stats.ToArray();
+        Array.Sort(sorted, static (left, right) => string.CompareOrdinal(left.Key, right.Key));
+        foreach (var stat in sorted)
+        {
+            if (stat is null)
+            {
+                throw new ArgumentException("A stat value cannot be null.", nameof(Stats));
+            }
+
+            if (!seen.Add(stat.Key))
+            {
+                throw new ArgumentException(
+                    $"The stat key '{stat.Key}' appears more than once.",
+                    nameof(Stats));
+            }
+        }
+
+        return [.. sorted];
+    }
+
+    private static ImmutableArray<CustomEquipmentSlotState> NormalizeCustomEquipment(
+        ImmutableArray<CustomEquipmentSlotState> value)
+    {
+        var slots = value.IsDefault ? ImmutableArray<CustomEquipmentSlotState>.Empty : value;
+        if (slots.IsEmpty)
+        {
+            return ImmutableArray<CustomEquipmentSlotState>.Empty;
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var sorted = slots.ToArray();
+        Array.Sort(sorted, static (left, right) =>
+        {
+            var byKey = string.CompareOrdinal(left.SlotKey, right.SlotKey);
+            return byKey != 0 ? byKey : left.Copy.CompareTo(right.Copy);
+        });
+        foreach (var slot in sorted)
+        {
+            if (slot is null)
+            {
+                throw new ArgumentException("A custom equipment slot cannot be null.", nameof(CustomEquipment));
+            }
+
+            var identity = slot.SlotKey + "#" + slot.Copy.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (!seen.Add(identity))
+            {
+                throw new ArgumentException(
+                    $"The custom equipment slot '{identity}' appears more than once.",
+                    nameof(CustomEquipment));
             }
         }
 

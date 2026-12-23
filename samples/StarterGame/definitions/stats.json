@@ -1,0 +1,41 @@
+{
+  "stats": [
+    {
+      "id": "f1000000-0000-4000-8000-000000000001",
+      "key": "luck",
+      "name": "stat.luck.name",
+      "shortName": "stat.luck.short",
+      "description": "stat.luck.description",
+      "minimum": 0,
+      "maximum": 99,
+      "startingValue": 1,
+      "spendable": true,
+      "sortOrder": 10
+    },
+    {
+      "id": "f1000000-0000-4000-8000-000000000002",
+      "key": "stamina",
+      "name": "stat.stamina.name",
+      "shortName": "stat.stamina.short",
+      "description": "stat.stamina.description",
+      "minimum": 0,
+      "maximum": 200,
+      "startingValue": 50,
+      "spendable": true,
+      "sortOrder": 20
+    },
+    {
+      "id": "f1000000-0000-4000-8000-000000000003",
+      "key": "max_stamina",
+      "name": "stat.max_stamina.name",
+      "shortName": "stat.max_stamina.short",
+      "description": "stat.max_stamina.description",
+      "minimum": 0,
+      "maximum": 999,
+      "startingValue": 0,
+      "spendable": false,
+      "formula": "stamina * 2 + level",
+      "sortOrder": 30
+    }
+  ]
+}

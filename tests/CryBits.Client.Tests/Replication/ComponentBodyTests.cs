@@ -32,7 +32,7 @@ public sealed class ComponentBodyTests
     {
         var classId = Guid.Parse("11111111-2222-3333-4444-555555555555");
         byte[] profile = [.. classId.ToByteArray(), 0, 3, .. "Ana"u8];
-        var progression = new byte[36];
+        var progression = new byte[164];
         BinaryPrimitives.WriteInt64LittleEndian(progression, 250);
         BinaryPrimitives.WriteInt32LittleEndian(progression.AsSpan(8), 2);
         BinaryPrimitives.WriteInt32LittleEndian(progression.AsSpan(12), 3);

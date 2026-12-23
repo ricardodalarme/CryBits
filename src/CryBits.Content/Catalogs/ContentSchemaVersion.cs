@@ -14,7 +14,8 @@ namespace CryBits.Content.Catalogs;
 /// effects bumped it to version 3; the definitions section version was bumped with it. Adding
 /// autotile rules to tilesets bumped it to version 4, with the definitions section at version 4.
 /// Adding layered looks and item appearance overrides bumped it to version 5, with the definitions
-/// section at version 5.
+/// section at version 5. Adding data-defined stats, vitals, equipment slots, item categories, damage
+/// types and rarities bumped it to version 6, with the definitions section at version 6.
 /// </para>
 /// <para>
 /// The value carries no validation of its own so a future version can be constructed before this
@@ -26,5 +27,5 @@ namespace CryBits.Content.Catalogs;
 public readonly record struct ContentSchemaVersion(int Value)
 {
     /// <summary>The schema version produced by the current content model.</summary>
-    public static readonly ContentSchemaVersion Current = new(5);
+    public static readonly ContentSchemaVersion Current = new(6);
 }

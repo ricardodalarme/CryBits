@@ -14,8 +14,8 @@ namespace CryBits.Contracts.Components;
 /// </remarks>
 public readonly struct EquipmentState : IEquatable<EquipmentState>
 {
-    /// <summary>The number of equipment slots, one per <see cref="EquipmentSlot"/> value.</summary>
-    public const int Capacity = 6;
+    /// <summary>The number of equipment slots: six built-in slots and room for content-defined ones.</summary>
+    public const int Capacity = EquipmentSlotCatalog.MaxTotalSlots;
 
     private readonly EquipmentBuffer _slots;
 
@@ -63,6 +63,16 @@ public readonly struct EquipmentState : IEquatable<EquipmentState>
         return _slots[(int)slot];
     }
 
+    /// <summary>Gets the stack worn in one absolute slot index.</summary>
+    /// <param name="index">The zero-based slot index, from 0 to <see cref="Capacity"/> - 1.</param>
+    /// <returns>The worn stack, or <see cref="ItemStack.Empty"/> when the slot is empty.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is outside the capacity.</exception>
+    public ItemStack Get(int index)
+    {
+        ValidateIndex(index);
+        return _slots[index];
+    }
+
     /// <summary>Returns new equipment with one slot replaced.</summary>
     /// <param name="slot">The equipment slot.</param>
     /// <param name="stack">The stack to wear, or <see cref="ItemStack.Empty"/> to clear the slot.</param>
@@ -78,6 +88,20 @@ public readonly struct EquipmentState : IEquatable<EquipmentState>
 
         var slots = _slots;
         slots[(int)slot] = stack.IsEmpty ? ItemStack.Empty : stack;
+        return new EquipmentState(slots);
+    }
+
+    /// <summary>Returns new equipment with one absolute slot index replaced.</summary>
+    /// <param name="index">The zero-based slot index, from 0 to <see cref="Capacity"/> - 1.</param>
+    /// <param name="stack">The stack to wear, or <see cref="ItemStack.Empty"/> to clear the slot.</param>
+    /// <returns>New equipment; this value is unchanged.</returns>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="index"/> is outside the capacity.</exception>
+    public EquipmentState With(int index, ItemStack stack)
+    {
+        ValidateIndex(index);
+
+        var slots = _slots;
+        slots[index] = stack.IsEmpty ? ItemStack.Empty : stack;
         return new EquipmentState(slots);
     }
 
@@ -134,12 +158,23 @@ public readonly struct EquipmentState : IEquatable<EquipmentState>
 
     private static void ValidateSlot(EquipmentSlot slot)
     {
-        if ((uint)slot >= Capacity)
+        if ((uint)slot >= EquipmentSlotCatalog.BuiltInCapacity)
         {
             throw new ArgumentOutOfRangeException(
                 nameof(slot),
                 slot,
-                $"An equipment slot must be one of the {Capacity} defined slots.");
+                $"An equipment slot must be one of the {EquipmentSlotCatalog.BuiltInCapacity} built-in slots.");
+        }
+    }
+
+    private static void ValidateIndex(int index)
+    {
+        if ((uint)index >= Capacity)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(index),
+                index,
+                $"An equipment slot index must be smaller than {Capacity}.");
         }
     }
 }

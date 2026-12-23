@@ -24,6 +24,12 @@
                         <TabItem Header="Shops" />
                         <TabItem Header="Dialogues" />
                         <TabItem Header="Quests" />
+                        <TabItem Header="Stats" />
+                        <TabItem Header="Vitals" />
+                        <TabItem Header="Slots" />
+                        <TabItem Header="Categories" />
+                        <TabItem Header="Damage" />
+                        <TabItem Header="Rarities" />
                     </TabControl>
                     <ListBox
                         Grid.Row="2"

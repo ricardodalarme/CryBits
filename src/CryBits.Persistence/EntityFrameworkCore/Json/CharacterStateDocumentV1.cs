@@ -224,6 +224,8 @@ internal sealed record CharacterStateDocumentV3(
 /// <param name="LastSeenAt">The authoritative last-seen timestamp.</param>
 /// <param name="LookId">The chosen look identity, or <see langword="null"/> for the class fallback sprite.</param>
 /// <param name="Sections">The named module save sections.</param>
+/// <param name="Stats">The allocated values of content-defined stats, by key.</param>
+/// <param name="CustomEquipment">The occupied content-defined equipment slots.</param>
 internal sealed record CharacterStateDocumentV4(
     int SchemaVersion,
     Guid Zone,
@@ -248,7 +250,20 @@ internal sealed record CharacterStateDocumentV4(
     long PlayedTicks,
     DateTimeOffset LastSeenAt,
     Guid? LookId,
-    ModuleSectionDocument[] Sections);
+    ModuleSectionDocument[] Sections,
+    NamedStatDocument[]? Stats,
+    CustomEquipmentSlotDocument[]? CustomEquipment);
+
+/// <summary>The storage shape of one content-defined equipment slot.</summary>
+/// <param name="SlotKey">The stable slot key.</param>
+/// <param name="Copy">The zero-based copy index.</param>
+/// <param name="Item">The equipped item identity.</param>
+internal sealed record CustomEquipmentSlotDocument(string SlotKey, int Copy, Guid Item);
+
+/// <summary>The storage shape of one content-defined stat value.</summary>
+/// <param name="Key">The stable stat key.</param>
+/// <param name="Value">The allocated points.</param>
+internal sealed record NamedStatDocument(string Key, int Value);
 
 /// <summary>The storage shape of one named module save section.</summary>
 /// <param name="Name">The component name the section belongs to.</param>

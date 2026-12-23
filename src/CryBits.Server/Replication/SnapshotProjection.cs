@@ -403,11 +403,10 @@ public sealed class SnapshotProjection
         EquipmentState visible = worn;
         for (var index = 0; index < EquipmentState.Capacity; index++)
         {
-            var slot = (EquipmentSlot)index;
-            ItemStack stack = worn.Get(slot);
+            ItemStack stack = worn.Get(index);
             if (!zone.Content.Definitions.Items.TryGet(stack.Item, out var item) || item.Appearance is null)
             {
-                visible = visible.With(slot, default);
+                visible = visible.With(index, default);
             }
         }
 
@@ -443,6 +442,7 @@ public sealed class SnapshotProjection
                 Intelligence = attributes.Intelligence,
                 Agility = attributes.Agility,
                 Will = attributes.Will,
+                CustomStats = DerivedVitals.ResolveCustomStats(zone.Content, progression, equipment),
             }
             : progression;
     }

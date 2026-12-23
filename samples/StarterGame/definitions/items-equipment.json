@@ -32,7 +32,8 @@
             ]
           }
         ]
-      }
+      },
+      "category": "f4000000-0000-4000-8000-000000000002"
     },
     {
       "id": "370b1b46-ed73-540c-a441-50fc42345aa1",
@@ -114,7 +115,9 @@
             }
           }
         ]
-      }
+      },
+      "damageType": "f5000000-0000-4000-8000-000000000001",
+      "category": "f4000000-0000-4000-8000-000000000001"
     },
     {
       "id": "64492d42-68c4-54ae-8dcf-341458fdc461",
@@ -341,6 +344,61 @@
         {
           "kind": "endurance",
           "amount": 4
+        }
+      ],
+      "effects": [],
+      "rarity": "f6000000-0000-4000-8000-000000000003"
+    },
+    {
+      "id": "f7000000-0000-4000-8000-000000000001",
+      "name": "item.ring_copper.name",
+      "description": "item.ring_copper.description",
+      "icon": "458544e2-37a8-5662-a906-7f28e93ee7ef",
+      "kind": "equipment",
+      "stackable": false,
+      "maxStack": 1,
+      "equipSlotId": "f3000000-0000-4000-8000-000000000001",
+      "category": "f4000000-0000-4000-8000-000000000003",
+      "rarity": "f6000000-0000-4000-8000-000000000002",
+      "price": 80,
+      "potionExperience": 0,
+      "modifiers": [],
+      "statModifiers": [
+        {
+          "stat": "luck",
+          "amount": 2
+        }
+      ],
+      "effects": []
+    },
+    {
+      "id": "f7000000-0000-4000-8000-000000000002",
+      "name": "item.ring_ember.name",
+      "description": "item.ring_ember.description",
+      "icon": "458544e2-37a8-5662-a906-7f28e93ee7ef",
+      "kind": "equipment",
+      "stackable": false,
+      "maxStack": 1,
+      "equipSlotId": "f3000000-0000-4000-8000-000000000001",
+      "category": "f4000000-0000-4000-8000-000000000003",
+      "rarity": "f6000000-0000-4000-8000-000000000003",
+      "price": 140,
+      "potionExperience": 0,
+      "modifiers": [],
+      "statModifiers": [
+        {
+          "stat": "luck",
+          "amount": 3
+        },
+        {
+          "stat": "stamina",
+          "amount": 10
+        }
+      ],
+      "resistances": [
+        {
+          "type": "f5000000-0000-4000-8000-000000000001",
+          "perMille": 500
         }
       ],
       "effects": []

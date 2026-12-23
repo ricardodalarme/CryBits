@@ -71,6 +71,36 @@ public sealed partial class ContentProject
             AddRows(rows, DefinitionKind.Quest, snapshot.Definitions.Get<QuestDefinition>().Items, snapshot);
         }
 
+        if (kind is null or DefinitionKind.Stat)
+        {
+            AddRows(rows, DefinitionKind.Stat, snapshot.Definitions.Stats.Items, snapshot);
+        }
+
+        if (kind is null or DefinitionKind.Vital)
+        {
+            AddRows(rows, DefinitionKind.Vital, snapshot.Definitions.Vitals.Items, snapshot);
+        }
+
+        if (kind is null or DefinitionKind.EquipmentSlot)
+        {
+            AddRows(rows, DefinitionKind.EquipmentSlot, snapshot.Definitions.EquipmentSlots.Items, snapshot);
+        }
+
+        if (kind is null or DefinitionKind.ItemCategory)
+        {
+            AddRows(rows, DefinitionKind.ItemCategory, snapshot.Definitions.ItemCategories.Items, snapshot);
+        }
+
+        if (kind is null or DefinitionKind.DamageType)
+        {
+            AddRows(rows, DefinitionKind.DamageType, snapshot.Definitions.DamageTypes.Items, snapshot);
+        }
+
+        if (kind is null or DefinitionKind.Rarity)
+        {
+            AddRows(rows, DefinitionKind.Rarity, snapshot.Definitions.Rarities.Items, snapshot);
+        }
+
         rows.Sort(static (left, right) =>
         {
             var result = left.Kind.CompareTo(right.Kind);
@@ -221,6 +251,27 @@ public sealed partial class ContentProject
                 when definitions.Get<QuestDefinition>().TryGet(new ContentId<QuestDefinition>(id), out var value):
                 definition = value;
                 return true;
+            case DefinitionKind.Stat when definitions.Stats.TryGet(new ContentId<StatDefinition>(id), out var value):
+                definition = value;
+                return true;
+            case DefinitionKind.Vital when definitions.Vitals.TryGet(new ContentId<VitalDefinition>(id), out var value):
+                definition = value;
+                return true;
+            case DefinitionKind.EquipmentSlot
+                when definitions.EquipmentSlots.TryGet(new ContentId<EquipmentSlotDefinition>(id), out var value):
+                definition = value;
+                return true;
+            case DefinitionKind.ItemCategory
+                when definitions.ItemCategories.TryGet(new ContentId<ItemCategoryDefinition>(id), out var value):
+                definition = value;
+                return true;
+            case DefinitionKind.DamageType
+                when definitions.DamageTypes.TryGet(new ContentId<DamageTypeDefinition>(id), out var value):
+                definition = value;
+                return true;
+            case DefinitionKind.Rarity when definitions.Rarities.TryGet(new ContentId<RarityDefinition>(id), out var value):
+                definition = value;
+                return true;
             default:
                 return false;
         }
@@ -274,6 +325,12 @@ public sealed partial class ContentProject
             DefinitionKind.Tileset => new AddDefinitionEdit<TilesetDefinition>((TilesetDefinition)definition),
             DefinitionKind.Dialogue => new AddDefinitionEdit<DialogueDefinition>((DialogueDefinition)definition),
             DefinitionKind.Quest => new AddDefinitionEdit<QuestDefinition>((QuestDefinition)definition),
+            DefinitionKind.Stat => new AddDefinitionEdit<StatDefinition>((StatDefinition)definition),
+            DefinitionKind.Vital => new AddDefinitionEdit<VitalDefinition>((VitalDefinition)definition),
+            DefinitionKind.EquipmentSlot => new AddDefinitionEdit<EquipmentSlotDefinition>((EquipmentSlotDefinition)definition),
+            DefinitionKind.ItemCategory => new AddDefinitionEdit<ItemCategoryDefinition>((ItemCategoryDefinition)definition),
+            DefinitionKind.DamageType => new AddDefinitionEdit<DamageTypeDefinition>((DamageTypeDefinition)definition),
+            DefinitionKind.Rarity => new AddDefinitionEdit<RarityDefinition>((RarityDefinition)definition),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a definition kind."),
         };
 
@@ -301,6 +358,24 @@ public sealed partial class ContentProject
             DefinitionKind.Quest => new UpdateDefinitionEdit<QuestDefinition>(
                 new ContentId<QuestDefinition>(id),
                 (QuestDefinition)definition),
+            DefinitionKind.Stat => new UpdateDefinitionEdit<StatDefinition>(
+                new ContentId<StatDefinition>(id),
+                (StatDefinition)definition),
+            DefinitionKind.Vital => new UpdateDefinitionEdit<VitalDefinition>(
+                new ContentId<VitalDefinition>(id),
+                (VitalDefinition)definition),
+            DefinitionKind.EquipmentSlot => new UpdateDefinitionEdit<EquipmentSlotDefinition>(
+                new ContentId<EquipmentSlotDefinition>(id),
+                (EquipmentSlotDefinition)definition),
+            DefinitionKind.ItemCategory => new UpdateDefinitionEdit<ItemCategoryDefinition>(
+                new ContentId<ItemCategoryDefinition>(id),
+                (ItemCategoryDefinition)definition),
+            DefinitionKind.DamageType => new UpdateDefinitionEdit<DamageTypeDefinition>(
+                new ContentId<DamageTypeDefinition>(id),
+                (DamageTypeDefinition)definition),
+            DefinitionKind.Rarity => new UpdateDefinitionEdit<RarityDefinition>(
+                new ContentId<RarityDefinition>(id),
+                (RarityDefinition)definition),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a definition kind."),
         };
 
@@ -314,6 +389,12 @@ public sealed partial class ContentProject
             DefinitionKind.Tileset => new RemoveDefinitionEdit<TilesetDefinition>(new ContentId<TilesetDefinition>(id)),
             DefinitionKind.Dialogue => new RemoveDefinitionEdit<DialogueDefinition>(new ContentId<DialogueDefinition>(id)),
             DefinitionKind.Quest => new RemoveDefinitionEdit<QuestDefinition>(new ContentId<QuestDefinition>(id)),
+            DefinitionKind.Stat => new RemoveDefinitionEdit<StatDefinition>(new ContentId<StatDefinition>(id)),
+            DefinitionKind.Vital => new RemoveDefinitionEdit<VitalDefinition>(new ContentId<VitalDefinition>(id)),
+            DefinitionKind.EquipmentSlot => new RemoveDefinitionEdit<EquipmentSlotDefinition>(new ContentId<EquipmentSlotDefinition>(id)),
+            DefinitionKind.ItemCategory => new RemoveDefinitionEdit<ItemCategoryDefinition>(new ContentId<ItemCategoryDefinition>(id)),
+            DefinitionKind.DamageType => new RemoveDefinitionEdit<DamageTypeDefinition>(new ContentId<DamageTypeDefinition>(id)),
+            DefinitionKind.Rarity => new RemoveDefinitionEdit<RarityDefinition>(new ContentId<RarityDefinition>(id)),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a definition kind."),
         };
 }

@@ -358,6 +358,13 @@ public static class CanonicalStateHasher
         hasher.Append(value.Intelligence);
         hasher.Append(value.Agility);
         hasher.Append(value.Will);
+        if (!value.CustomStats.IsZero)
+        {
+            for (var index = 0; index < StatValues.Capacity; index++)
+            {
+                hasher.Append(value.CustomStats.Get(index));
+            }
+        }
     }
 
     /// <summary>Appends the respawn binding fields.</summary>

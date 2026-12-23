@@ -190,7 +190,8 @@ public sealed class InventoryComponentTests
         }
 
         Assert.Equal(EquipmentState.Capacity, equipped.Slots.Length);
-        Assert.Equal(6, EquipmentState.Capacity);
+        Assert.Equal(16, EquipmentState.Capacity);
+        Assert.Equal(6, Enum.GetValues<EquipmentSlot>().Length);
 
         foreach (var slot in Enum.GetValues<EquipmentSlot>())
         {

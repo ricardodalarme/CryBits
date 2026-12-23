@@ -1,6 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 
 namespace CryBits.Content.Pipeline.Folders;
@@ -55,6 +56,36 @@ internal static class DefinitionJson
             all.Add(("quests", value.Id.Value), Write(value));
         }
 
+        foreach (var value in set.Stats.Items)
+        {
+            all.Add(("stats", value.Id.Value), Write(value));
+        }
+
+        foreach (var value in set.Vitals.Items)
+        {
+            all.Add(("vitals", value.Id.Value), Write(value));
+        }
+
+        foreach (var value in set.EquipmentSlots.Items)
+        {
+            all.Add(("equipmentSlots", value.Id.Value), Write(value));
+        }
+
+        foreach (var value in set.ItemCategories.Items)
+        {
+            all.Add(("itemCategories", value.Id.Value), Write(value));
+        }
+
+        foreach (var value in set.DamageTypes.Items)
+        {
+            all.Add(("damageTypes", value.Id.Value), Write(value));
+        }
+
+        foreach (var value in set.Rarities.Items)
+        {
+            all.Add(("rarities", value.Id.Value), Write(value));
+        }
+
         return all;
     }
 
@@ -75,6 +106,12 @@ internal static class DefinitionJson
             TilesetDefinition value => Write(value),
             DialogueDefinition value => Write(value),
             QuestDefinition value => Write(value),
+            StatDefinition value => Write(value),
+            VitalDefinition value => Write(value),
+            EquipmentSlotDefinition value => Write(value),
+            ItemCategoryDefinition value => Write(value),
+            DamageTypeDefinition value => Write(value),
+            RarityDefinition value => Write(value),
             _ => throw new ArgumentException(
                 FormattableString.Invariant($"The definition type '{definition.GetType().Name}' has no authoring JSON writer."),
                 nameof(definition)),
@@ -122,6 +159,11 @@ internal static class DefinitionJson
             json["looks"] = Array(value.Looks, WriteLook);
         }
 
+        if (!value.Resistances.IsDefaultOrEmpty)
+        {
+            json["resistances"] = WriteResistances(value.Resistances);
+        }
+
         return json;
     }
 
@@ -167,6 +209,10 @@ internal static class DefinitionJson
         json["stackable"] = value.Stackable;
         json["maxStack"] = value.MaxStack;
         Optional(json, "equipSlot", value.EquipSlot is { } slot ? Name(slot) : null);
+        Optional(json, "equipSlotId", value.EquipSlotId?.Value.ToString("D"));
+        Optional(json, "category", value.Category?.Value.ToString("D"));
+        Optional(json, "rarity", value.Rarity?.Value.ToString("D"));
+        Optional(json, "damageType", value.DamageType?.Value.ToString("D"));
         Optional(json, "requiredClass", value.RequiredClass?.Value.ToString("D"));
         json["price"] = value.Price;
         json["potionExperience"] = value.PotionExperience;
@@ -175,6 +221,16 @@ internal static class DefinitionJson
             ["kind"] = Name(modifier.Kind),
             ["amount"] = modifier.Amount,
         });
+        if (!value.StatModifiers.IsDefaultOrEmpty)
+        {
+            json["statModifiers"] = WriteStatModifiers(value.StatModifiers);
+        }
+
+        if (!value.Resistances.IsDefaultOrEmpty)
+        {
+            json["resistances"] = WriteResistances(value.Resistances);
+        }
+
         json["effects"] = Array(value.Effects, effect => WriteEffect(effect, registry));
         if (value.Appearance is { } appearance)
         {
@@ -300,6 +356,11 @@ internal static class DefinitionJson
         Optional(json, "conversation", value.Conversation?.Value.ToString("D"));
         Optional(json, "shop", value.Shop?.Value.ToString("D"));
         json["respawnSeconds"] = value.RespawnSeconds;
+        if (!value.Resistances.IsDefaultOrEmpty)
+        {
+            json["resistances"] = WriteResistances(value.Resistances);
+        }
+
         return json;
     }
 
@@ -379,6 +440,118 @@ internal static class DefinitionJson
 
         target[property] = json;
     }
+
+    private static JsonObject Write(StatDefinition value)
+    {
+        var json = Head(value.Id.Value, value.Name.Value, value.Description?.Value);
+        json["key"] = value.Key;
+        Optional(json, "shortName", value.ShortName?.Value);
+        Optional(json, "icon", value.Icon?.Value.ToString("D"));
+        json["minimum"] = value.Minimum;
+        json["maximum"] = value.Maximum;
+        json["startingValue"] = value.StartingValue;
+        json["spendable"] = value.Spendable;
+        Optional(json, "formula", value.Formula);
+        json["sortOrder"] = value.SortOrder;
+        return json;
+    }
+
+    private static JsonObject Write(VitalDefinition value)
+    {
+        var json = Head(value.Id.Value, value.Name.Value, value.Description?.Value);
+        json["key"] = value.Key;
+        Optional(json, "shortName", value.ShortName?.Value);
+        Optional(json, "icon", value.Icon?.Value.ToString("D"));
+        json["color"] = WriteColor(value.Color);
+        json["maximum"] = value.Maximum;
+        json["startingAmount"] = value.StartingAmount;
+        json["atZero"] = Name(value.AtZero);
+        Optional(json, "zeroEventKey", value.ZeroEventKey);
+        json["combatRegen"] = WriteRegen(value.CombatRegen);
+        json["restingRegen"] = WriteRegen(value.RestingRegen);
+        json["movingRegen"] = WriteRegen(value.MovingRegen);
+        json["decayAmount"] = value.DecayAmount;
+        json["decayIntervalTicks"] = value.DecayIntervalTicks;
+        json["sortOrder"] = value.SortOrder;
+        return json;
+    }
+
+    private static JsonObject WriteRegen(VitalRegenRules rules) => new()
+    {
+        ["amount"] = rules.Amount,
+        ["percentPerMille"] = rules.PercentPerMille,
+        ["intervalTicks"] = rules.IntervalTicks,
+    };
+
+    private static JsonObject Write(EquipmentSlotDefinition value)
+    {
+        var json = Head(value.Id.Value, value.Name.Value, value.Description?.Value);
+        json["key"] = value.Key;
+        Optional(json, "shortName", value.ShortName?.Value);
+        Optional(json, "icon", value.Icon?.Value.ToString("D"));
+        json["position"] = value.Position;
+        json["categories"] = Array(value.Categories, static category => JsonValue.Create(category.Value.ToString("D")));
+        json["copies"] = value.Copies;
+        json["lookRole"] = Name(value.LookRole);
+        json["requiredLevel"] = value.RequiredLevel;
+        json["sortOrder"] = value.SortOrder;
+        return json;
+    }
+
+    private static JsonObject Write(ItemCategoryDefinition value)
+    {
+        var json = Head(value.Id.Value, value.Name.Value, value.Description?.Value);
+        json["key"] = value.Key;
+        Optional(json, "icon", value.Icon?.Value.ToString("D"));
+        Optional(json, "parent", value.Parent?.Value.ToString("D"));
+        json["sortOrder"] = value.SortOrder;
+        json["showAsFilter"] = value.ShowAsFilter;
+        return json;
+    }
+
+    private static JsonObject Write(DamageTypeDefinition value)
+    {
+        var json = Head(value.Id.Value, value.Name.Value, value.Description?.Value);
+        json["key"] = value.Key;
+        Optional(json, "icon", value.Icon?.Value.ToString("D"));
+        json["color"] = WriteColor(value.Color);
+        Optional(json, "hitSound", value.HitSound?.Value.ToString("D"));
+        Optional(json, "hitEffect", value.HitEffect?.Value.ToString("D"));
+        return json;
+    }
+
+    private static JsonObject Write(RarityDefinition value)
+    {
+        var json = Head(value.Id.Value, value.Name.Value, value.Description?.Value);
+        json["key"] = value.Key;
+        json["color"] = WriteColor(value.Color);
+        json["sortOrder"] = value.SortOrder;
+        Optional(json, "dropSound", value.DropSound?.Value.ToString("D"));
+        json["groundLight"] = value.GroundLight;
+        return json;
+    }
+
+    private static JsonObject WriteColor(LookTint color) => new()
+    {
+        ["r"] = color.R,
+        ["g"] = color.G,
+        ["b"] = color.B,
+        ["a"] = color.A,
+    };
+
+    private static JsonArray WriteResistances(ImmutableArray<DamageResistance> resistances) =>
+        Array(resistances, static resistance => new JsonObject
+        {
+            ["type"] = resistance.Type.Value.ToString("D"),
+            ["perMille"] = resistance.PerMille,
+        });
+
+    private static JsonArray WriteStatModifiers(ImmutableArray<StatModifier> modifiers) =>
+        Array(modifiers, static modifier => new JsonObject
+        {
+            ["stat"] = modifier.StatKey,
+            ["amount"] = modifier.Amount,
+        });
 
     private static JsonObject Write(ShopDefinition value)
     {

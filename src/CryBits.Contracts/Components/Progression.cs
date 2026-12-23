@@ -16,6 +16,10 @@ namespace CryBits.Contracts.Components;
 /// <param name="Intelligence">The points allocated to intelligence.</param>
 /// <param name="Agility">The points allocated to agility.</param>
 /// <param name="Will">The points allocated to will.</param>
+/// <param name="CustomStats">
+/// The allocated points of every content-defined stat, by catalog index; all zero when the game defines
+/// none or the character has spent nothing on them.
+/// </param>
 public readonly record struct Progression(
     long Experience,
     int Level,
@@ -24,4 +28,5 @@ public readonly record struct Progression(
     int Endurance,
     int Intelligence,
     int Agility,
-    int Will);
+    int Will,
+    StatValues CustomStats = default);

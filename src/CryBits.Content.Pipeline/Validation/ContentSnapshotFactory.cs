@@ -86,9 +86,17 @@ internal static class ContentSnapshotFactory
             var snapshot = new ContentSnapshot(
                 revision,
                 schemaVersion,
-                new DefinitionSet(classes, items, npcs, shops, tilesets)
+                (new DefinitionSet(classes, items, npcs, shops, tilesets)
                     .With(BuildCatalog(authoring.Dialogues, "dialogue", diagnostics))
-                    .With(BuildCatalog(authoring.Quests, "quest", diagnostics)),
+                    .With(BuildCatalog(authoring.Quests, "quest", diagnostics))) with
+                {
+                    Stats = BuildCatalog(authoring.Stats, "stat", diagnostics),
+                    Vitals = BuildCatalog(authoring.Vitals, "vital", diagnostics),
+                    EquipmentSlots = BuildCatalog(authoring.EquipmentSlots, "equipment slot", diagnostics),
+                    ItemCategories = BuildCatalog(authoring.ItemCategories, "item category", diagnostics),
+                    DamageTypes = BuildCatalog(authoring.DamageTypes, "damage type", diagnostics),
+                    Rarities = BuildCatalog(authoring.Rarities, "rarity", diagnostics),
+                },
                 new MapCatalog(maps.Select(static map => map.Content)),
                 new AssetCatalog(assets),
                 authoring.Rules,

@@ -41,6 +41,27 @@ public sealed record DefinitionSet
 
     private ImmutableDictionary<Type, object> ModuleCatalogs { get; init; } = ImmutableDictionary<Type, object>.Empty;
 
+    /// <summary>The catalog of content-defined stats, such as Luck and Stamina.</summary>
+    public DefinitionCatalog<StatDefinition> Stats { get; init; } = DefinitionCatalog<StatDefinition>.Empty;
+
+    /// <summary>The catalog of content-defined vitals, such as Stamina or Hunger.</summary>
+    public DefinitionCatalog<VitalDefinition> Vitals { get; init; } = DefinitionCatalog<VitalDefinition>.Empty;
+
+    /// <summary>The catalog of content-defined equipment slots, such as two ring slots.</summary>
+    public DefinitionCatalog<EquipmentSlotDefinition> EquipmentSlots { get; init; } =
+        DefinitionCatalog<EquipmentSlotDefinition>.Empty;
+
+    /// <summary>The catalog of item categories.</summary>
+    public DefinitionCatalog<ItemCategoryDefinition> ItemCategories { get; init; } =
+        DefinitionCatalog<ItemCategoryDefinition>.Empty;
+
+    /// <summary>The catalog of damage types, such as fire.</summary>
+    public DefinitionCatalog<DamageTypeDefinition> DamageTypes { get; init; } =
+        DefinitionCatalog<DamageTypeDefinition>.Empty;
+
+    /// <summary>The catalog of item rarities.</summary>
+    public DefinitionCatalog<RarityDefinition> Rarities { get; init; } = DefinitionCatalog<RarityDefinition>.Empty;
+
     /// <summary>The catalog of one definition type, including the types modules add.</summary>
     /// <typeparam name="T">The definition type.</typeparam>
     /// <returns>The catalog, empty when the content holds none of that type.</returns>
@@ -73,7 +94,13 @@ public sealed record DefinitionSet
         ?? (object)Items as DefinitionCatalog<T>
         ?? (object)Npcs as DefinitionCatalog<T>
         ?? (object)Shops as DefinitionCatalog<T>
-        ?? (object)Tilesets as DefinitionCatalog<T>;
+        ?? (object)Tilesets as DefinitionCatalog<T>
+        ?? (object)Stats as DefinitionCatalog<T>
+        ?? (object)Vitals as DefinitionCatalog<T>
+        ?? (object)EquipmentSlots as DefinitionCatalog<T>
+        ?? (object)ItemCategories as DefinitionCatalog<T>
+        ?? (object)DamageTypes as DefinitionCatalog<T>
+        ?? (object)Rarities as DefinitionCatalog<T>;
 
     /// <summary>A set whose catalogs are all empty.</summary>
     public static DefinitionSet Empty { get; } = new(

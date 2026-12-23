@@ -19,6 +19,12 @@ namespace CryBits.Content.Pipeline.Authoring;
 /// <param name="Tilesets">The mapped tilesets.</param>
 /// <param name="Dialogues">The mapped dialogues.</param>
 /// <param name="Quests">The mapped quests.</param>
+/// <param name="Stats">The mapped stats.</param>
+/// <param name="Vitals">The mapped vitals.</param>
+/// <param name="EquipmentSlots">The mapped equipment slots.</param>
+/// <param name="ItemCategories">The mapped item categories.</param>
+/// <param name="DamageTypes">The mapped damage types.</param>
+/// <param name="Rarities">The mapped rarities.</param>
 /// <param name="Maps">The mapped map drafts.</param>
 /// <param name="Rules">The mapped game rules.</param>
 /// <param name="FallbackLocale">The localization fallback locale.</param>
@@ -35,6 +41,12 @@ internal sealed record LoadedAuthoring(
     ImmutableArray<TilesetDefinition> Tilesets,
     ImmutableArray<DialogueDefinition> Dialogues,
     ImmutableArray<QuestDefinition> Quests,
+    ImmutableArray<StatDefinition> Stats,
+    ImmutableArray<VitalDefinition> Vitals,
+    ImmutableArray<EquipmentSlotDefinition> EquipmentSlots,
+    ImmutableArray<ItemCategoryDefinition> ItemCategories,
+    ImmutableArray<DamageTypeDefinition> DamageTypes,
+    ImmutableArray<RarityDefinition> Rarities,
     ImmutableArray<MapMapper.MapDraft> Maps,
     GameRules Rules,
     string FallbackLocale,
@@ -112,6 +124,12 @@ internal static class AuthoringLoader
         var tilesets = new List<TilesetDefinition>();
         var dialogues = new List<DialogueDefinition>();
         var quests = new List<QuestDefinition>();
+        var stats = new List<StatDefinition>();
+        var vitals = new List<VitalDefinition>();
+        var equipmentSlots = new List<EquipmentSlotDefinition>();
+        var itemCategories = new List<ItemCategoryDefinition>();
+        var damageTypes = new List<DamageTypeDefinition>();
+        var rarities = new List<RarityDefinition>();
 
         string[] contentRoots = [authoringRoot, .. overlays ?? []];
         foreach (var root in contentRoots)
@@ -133,6 +151,12 @@ internal static class AuthoringLoader
                 tilesets.AddRange(mapped.Tilesets);
                 dialogues.AddRange(mapped.Dialogues);
                 quests.AddRange(mapped.Quests);
+                stats.AddRange(mapped.Stats);
+                vitals.AddRange(mapped.Vitals);
+                equipmentSlots.AddRange(mapped.EquipmentSlots);
+                itemCategories.AddRange(mapped.ItemCategories);
+                damageTypes.AddRange(mapped.DamageTypes);
+                rarities.AddRange(mapped.Rarities);
             }
         }
 
@@ -203,6 +227,12 @@ internal static class AuthoringLoader
             [.. tilesets],
             [.. dialogues],
             [.. quests],
+            [.. stats],
+            [.. vitals],
+            [.. equipmentSlots],
+            [.. itemCategories],
+            [.. damageTypes],
+            [.. rarities],
             [.. maps],
             rules.Rules,
             rules.FallbackLocale,

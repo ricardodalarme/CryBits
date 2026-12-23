@@ -124,6 +124,73 @@ public static class DerivedVitals
         return true;
     }
 
+    /// <summary>
+    /// Resolves the effective values of the content-defined stats from their starting values, the
+    /// allocated points, and the equipped item stat modifiers, clamped to each stat's limits.
+    /// </summary>
+    /// <param name="content">The pinned content snapshot that owns the stat and item catalogs.</param>
+    /// <param name="progression">The progression carrying the allocated points.</param>
+    /// <param name="equipment">The equipment whose stat modifiers join the derivation.</param>
+    /// <returns>The effective values by catalog index; derived stats keep their starting value.</returns>
+    public static StatValues ResolveCustomStats(
+        ContentSnapshot content,
+        in ProgressionComponent progression,
+        in EquipmentState equipment)
+    {
+        var stats = content.Definitions.Stats;
+        if (stats.Count == 0)
+        {
+            return StatValues.Zero;
+        }
+
+        var result = StatValues.Zero;
+        var all = stats.All;
+        var count = Math.Min(all.Length, StatValues.Capacity);
+        for (var index = 0; index < count; index++)
+        {
+            var definition = all[index];
+            if (definition.IsDerived)
+            {
+                result = result.With(index, Math.Clamp(definition.StartingValue, definition.Minimum, definition.Maximum));
+                continue;
+            }
+
+            var value = SaturatingAdd(definition.StartingValue, progression.CustomStats.Get(index));
+            value = SaturatingAdd(value, EquipmentStatBonus(content, equipment, definition.Key));
+            result = result.With(index, Math.Clamp(value, definition.Minimum, definition.Maximum));
+        }
+
+        return result;
+    }
+
+    private static int EquipmentStatBonus(
+        ContentSnapshot content,
+        in EquipmentState equipment,
+        string key)
+    {
+        var total = 0;
+        var slots = equipment.Slots;
+        for (var slot = 0; slot < slots.Length; slot++)
+        {
+            var stack = slots[slot];
+            if (stack.IsEmpty || !content.Definitions.Items.TryGet(stack.Item, out var item))
+            {
+                continue;
+            }
+
+            var modifiers = item.StatModifiers;
+            for (var index = 0; index < modifiers.Length; index++)
+            {
+                if (string.Equals(modifiers[index].StatKey, key, StringComparison.Ordinal))
+                {
+                    total = SaturatingAdd(total, modifiers[index].Amount);
+                }
+            }
+        }
+
+        return total;
+    }
+
     /// <summary>Combines class base, allocated, and equipment modifiers into one attribute block.</summary>
     private static StatBlock ResolveAttributes(
         ContentSnapshot content,

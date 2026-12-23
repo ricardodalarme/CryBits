@@ -187,8 +187,8 @@ public sealed class SlotSnapshotTests
     {
         var slots = Enum.GetValues<EquipmentSlot>();
 
-        Assert.Equal(EquipmentState.Capacity, slots.Length);
         Assert.Equal(6, slots.Length);
+        Assert.Equal(EquipmentSlotCatalog.BuiltInCapacity, slots.Length);
 
         for (var index = 0; index < slots.Length; index++)
         {

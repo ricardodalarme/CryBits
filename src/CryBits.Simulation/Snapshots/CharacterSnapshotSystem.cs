@@ -1,4 +1,5 @@
 using CryBits.Content.Catalogs;
+using EquipmentSlotCatalog = CryBits.Content.Definitions.EquipmentSlotCatalog;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Contracts.Components;
@@ -64,6 +65,13 @@ public readonly struct CharacterSnapshot
     /// The saved module sections of the character, or a default array when the character has no saved
     /// module components.
     /// </param>
+    /// <param name="stats">
+    /// The allocated values of the game's content-defined stats, or a default array when the game defines
+    /// none.
+    /// </param>
+    /// <param name="customEquipment">
+    /// The equipped items in content-defined equipment slots, or a default array when none are worn.
+    /// </param>
     public CharacterSnapshot(
         EntityKey key,
         EntityHandle handle,
@@ -84,7 +92,9 @@ public readonly struct CharacterSnapshot
         PartyId party,
         bool hasPendingTransfer,
         ZoneTransfer transfer,
-        ImmutableArray<ModuleSaveSection> sections = default)
+        ImmutableArray<ModuleSaveSection> sections = default,
+        ImmutableArray<StatSaveValue> stats = default,
+        ImmutableArray<EquipmentSaveSlot> customEquipment = default)
     {
         Key = key;
         Handle = handle;
@@ -106,6 +116,8 @@ public readonly struct CharacterSnapshot
         HasPendingTransfer = hasPendingTransfer;
         Transfer = transfer;
         Sections = sections.IsDefault ? ImmutableArray<ModuleSaveSection>.Empty : sections;
+        Stats = stats.IsDefault ? ImmutableArray<StatSaveValue>.Empty : stats;
+        CustomEquipment = customEquipment.IsDefault ? ImmutableArray<EquipmentSaveSlot>.Empty : customEquipment;
     }
 
     /// <summary>Gets the durable identity of the character.</summary>
@@ -167,6 +179,12 @@ public readonly struct CharacterSnapshot
 
     /// <summary>Gets the saved module sections captured for the character, in component id order.</summary>
     public ImmutableArray<ModuleSaveSection> Sections { get; }
+
+    /// <summary>Gets the allocated values of the game's content-defined stats, in catalog order.</summary>
+    public ImmutableArray<StatSaveValue> Stats { get; }
+
+    /// <summary>Gets the equipped items in content-defined equipment slots.</summary>
+    public ImmutableArray<EquipmentSaveSlot> CustomEquipment { get; }
 }
 
 /// <summary>
@@ -721,7 +739,47 @@ public sealed class CharacterSnapshotSystem : ISystem
         || !previous.Party.Equals(current.Party)
         || previous.HasPendingTransfer != current.HasPendingTransfer
         || !previous.Transfer.Equals(current.Transfer)
-        || !SameSections(previous.Sections, current.Sections);
+        || !SameSections(previous.Sections, current.Sections)
+        || !SameStats(previous.Stats, current.Stats)
+        || !SameEquipment(previous.CustomEquipment, current.CustomEquipment);
+
+    /// <summary>Compares the saved custom equipment slots in order.</summary>
+    private static bool SameEquipment(ImmutableArray<EquipmentSaveSlot> left, ImmutableArray<EquipmentSaveSlot> right)
+    {
+        if (left.Length != right.Length)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < left.Length; index++)
+        {
+            if (!left[index].Equals(right[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Compares the saved content-defined stat values in order.</summary>
+    private static bool SameStats(ImmutableArray<StatSaveValue> left, ImmutableArray<StatSaveValue> right)
+    {
+        if (left.Length != right.Length)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < left.Length; index++)
+        {
+            if (!left[index].Equals(right[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>Compares the saved module sections in order.</summary>
     private static bool SameSections(ImmutableArray<ModuleSaveSection> left, ImmutableArray<ModuleSaveSection> right)
@@ -804,6 +862,10 @@ public sealed class CharacterSnapshotSystem : ISystem
             ? view.Id
             : PartyId.Empty;
         var sections = world.Components.CaptureSaved(world, handle);
+        var progression = world.Read<Progression>(handle);
+        var statValues = CaptureStats(context.Content, progression);
+        var equipment = world.Read<EquipmentState>(handle);
+        var customEquipment = CaptureCustomEquipment(context.Content, equipment);
 
         return new CharacterSnapshot(
             key,
@@ -817,15 +879,74 @@ public sealed class CharacterSnapshotSystem : ISystem
             world.Read<PlayerProfile>(handle),
             world.Read<Appearance>(handle),
             world.Read<Vitals>(handle),
-            world.Read<Progression>(handle),
+            progression,
             world.Read<InventoryState>(handle),
-            world.Read<EquipmentState>(handle),
+            equipment,
             world.Read<HotbarState>(handle),
             world.Read<QuestLog>(handle),
             party,
             hasTransfer && transfer.HasTarget,
             transfer,
-            sections);
+            sections,
+            statValues,
+            customEquipment);
+    }
+
+    /// <summary>Captures every occupied content-defined equipment slot by its stable key.</summary>
+    private static ImmutableArray<EquipmentSaveSlot> CaptureCustomEquipment(
+        ContentSnapshot content,
+        in EquipmentState equipment)
+    {
+        var definitions = content.Definitions;
+        var count = EquipmentSlotCatalog.CustomSlotCount(definitions);
+        if (count == 0)
+        {
+            return ImmutableArray<EquipmentSaveSlot>.Empty;
+        }
+
+        var builder = ImmutableArray.CreateBuilder<EquipmentSaveSlot>();
+        for (var customIndex = 0; customIndex < count; customIndex++)
+        {
+            var absolute = EquipmentSlotCatalog.BuiltInCapacity + customIndex;
+            if (absolute >= EquipmentState.Capacity)
+            {
+                break;
+            }
+
+            var stack = equipment.Get(absolute);
+            if (stack.IsEmpty
+                || !EquipmentSlotCatalog.TryGet(definitions, customIndex, out var definition, out var copy)
+                || definition is null)
+            {
+                continue;
+            }
+
+            builder.Add(new EquipmentSaveSlot(definition.Key, copy, stack.Item));
+        }
+
+        return builder.Count == 0 ? ImmutableArray<EquipmentSaveSlot>.Empty : builder.ToImmutable();
+    }
+
+    /// <summary>Captures every content-defined stat allocation by its stable key.</summary>
+    private static ImmutableArray<StatSaveValue> CaptureStats(
+        ContentSnapshot content,
+        in Progression progression)
+    {
+        var stats = content.Definitions.Stats;
+        if (stats.Count == 0)
+        {
+            return ImmutableArray<StatSaveValue>.Empty;
+        }
+
+        var all = stats.All;
+        var count = Math.Min(all.Length, StatValues.Capacity);
+        var builder = ImmutableArray.CreateBuilder<StatSaveValue>(count);
+        for (var index = 0; index < count; index++)
+        {
+            builder.Add(new StatSaveValue(all[index].Key, progression.CustomStats.Get(index)));
+        }
+
+        return builder.MoveToImmutable();
     }
 
     /// <summary>Reports every missing required component through the diagnostics port and the trace channel.</summary>

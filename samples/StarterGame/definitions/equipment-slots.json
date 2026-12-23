@@ -1,0 +1,18 @@
+{
+  "equipmentSlots": [
+    {
+      "id": "f3000000-0000-4000-8000-000000000001",
+      "key": "ring",
+      "name": "slot.ring.name",
+      "shortName": "slot.ring.short",
+      "description": "slot.ring.description",
+      "position": 60,
+      "categories": [
+        "f4000000-0000-4000-8000-000000000003"
+      ],
+      "copies": 2,
+      "lookRole": "accessory",
+      "sortOrder": 60
+    }
+  ]
+}

@@ -1,0 +1,158 @@
+using CryBits.Content.Assets;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Rules;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Common;
+using CryBits.Simulation.Systems.Inventory;
+using Xunit;
+
+namespace CryBits.Simulation.Tests.Systems.Inventory;
+
+/// <summary>Covers content-defined equipment slots and stats.</summary>
+public sealed class CustomEquipmentTests
+{
+    private static readonly ContentId<EquipmentSlotDefinition> RingSlot =
+        new(Guid.Parse("90000000-0000-4000-8000-000000000001"));
+
+    private static readonly ContentId<ItemCategoryDefinition> RingCategory =
+        new(Guid.Parse("90000000-0000-4000-8000-000000000002"));
+
+    private static readonly ContentId<ItemDefinition> Ring =
+        new(Guid.Parse("90000000-0000-4000-8000-000000000003"));
+
+    private static readonly ContentId<ItemDefinition> SecondRing =
+        new(Guid.Parse("90000000-0000-4000-8000-000000000004"));
+
+    private static readonly ContentId<StatDefinition> Luck =
+        new(Guid.Parse("90000000-0000-4000-8000-000000000005"));
+
+    private static ContentSnapshot Content()
+    {
+        var baseContent = InventoryTestKit.NewContent();
+        var ringSlot = new EquipmentSlotDefinition
+        {
+            Id = RingSlot,
+            Key = "ring",
+            Name = new LocalizationKey("slot.ring.name"),
+            Categories = [RingCategory],
+            Copies = 2,
+            Position = 60,
+        };
+        var category = new ItemCategoryDefinition
+        {
+            Id = RingCategory,
+            Key = "ring",
+            Name = new LocalizationKey("category.ring.name"),
+        };
+        var luck = new StatDefinition
+        {
+            Id = Luck,
+            Key = "luck",
+            Name = new LocalizationKey("stat.luck.name"),
+            StartingValue = 1,
+            Maximum = 99,
+        };
+        var ring = new ItemDefinition
+        {
+            Id = Ring,
+            Name = new LocalizationKey("item.ring.name"),
+            Icon = baseContent.Definitions.Items.Items[0].Icon,
+            Kind = ItemKind.Equipment,
+            Stackable = false,
+            MaxStack = 1,
+            Price = 10,
+            EquipSlotId = RingSlot,
+            StatModifiers = [new StatModifier("luck", 2)],
+        };
+        var second = ring with { Id = SecondRing, Name = new LocalizationKey("item.ring2.name") };
+        var definitions = new DefinitionSet(
+            baseContent.Definitions.Classes,
+            new DefinitionCatalog<ItemDefinition>([.. baseContent.Definitions.Items.Items, ring, second]),
+            baseContent.Definitions.Npcs,
+            baseContent.Definitions.Shops,
+            baseContent.Definitions.Tilesets)
+            with
+            {
+                EquipmentSlots = new DefinitionCatalog<EquipmentSlotDefinition>([ringSlot]),
+                ItemCategories = new DefinitionCatalog<ItemCategoryDefinition>([category]),
+                Stats = new DefinitionCatalog<StatDefinition>([luck]),
+            };
+        return new ContentSnapshot(
+            baseContent.Revision,
+            baseContent.SchemaVersion,
+            definitions,
+            baseContent.Maps,
+            baseContent.Assets,
+            baseContent.Rules,
+            baseContent.Localization);
+    }
+
+    [Fact]
+    public void Two_copies_of_a_ring_slot_hold_two_rings()
+    {
+        var zone = InventoryTestKit.NewZone(Content());
+        var player = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            inventory: InventoryTestKit.Inventory((Ring, 1), (SecondRing, 1)));
+
+        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.AddCommand(new EquipCommand(player, 2, 1));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        var equipment = zone.World.Read<EquipmentState>(player);
+        Assert.Equal(new ItemStack(Ring, 1), equipment.Get(6));
+        Assert.Equal(new ItemStack(SecondRing, 1), equipment.Get(7));
+        Assert.True(zone.World.Read<InventoryState>(player).GetSlot(0).IsEmpty);
+        Assert.True(zone.World.Read<InventoryState>(player).GetSlot(1).IsEmpty);
+    }
+
+    [Fact]
+    public void A_third_ring_swaps_with_the_first_ring_slot()
+    {
+        var zone = InventoryTestKit.NewZone(Content());
+        var player = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            inventory: InventoryTestKit.Inventory((Ring, 1), (SecondRing, 2)));
+
+        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.AddCommand(new EquipCommand(player, 2, 1));
+        zone.AddCommand(new EquipCommand(player, 3, 1));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        var equipment = zone.World.Read<EquipmentState>(player);
+        Assert.Equal(new ItemStack(SecondRing, 1), equipment.Get(6));
+        Assert.Equal(new ItemStack(SecondRing, 1), equipment.Get(7));
+        Assert.Equal(new ItemStack(Ring, 1), zone.World.Read<InventoryState>(player).GetSlot(1));
+    }
+
+    [Fact]
+    public void A_ring_stat_modifier_raises_the_effective_stat()
+    {
+        var content = Content();
+        var progression = new Progression(0, 1, 0, 0, 0, 0, 0, 0);
+        var equipment = EquipmentState.Empty.With(6, new ItemStack(Ring, 1));
+
+        var stats = DerivedVitals.ResolveCustomStats(content, progression, equipment);
+
+        Assert.Equal(3, stats.Get(0));
+    }
+
+    [Fact]
+    public void A_stat_formula_uses_another_stat_and_level()
+    {
+        var values = new Dictionary<string, int> { ["stamina"] = 50, ["level"] = 1 };
+
+        Assert.True(StatFormula.TryEvaluate("stamina * 2 + level", values, out var result));
+        Assert.Equal(101, result);
+        Assert.False(StatFormula.TryEvaluate("stamina / 0", values, out _));
+        Assert.False(StatFormula.TryEvaluate("luck + 1", values, out _));
+    }
+}

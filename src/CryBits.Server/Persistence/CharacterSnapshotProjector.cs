@@ -162,7 +162,9 @@ public static class CharacterSnapshotProjector
                 playedTicks ?? baseline.State.PlayedTicks,
                 updatedAt,
                 baseline.State.LookId,
-                ProjectSections(baseline.State.Sections, snapshot.Sections));
+                ProjectSections(baseline.State.Sections, snapshot.Sections),
+                ProjectStats(baseline.State.Stats, snapshot.Stats),
+                ProjectCustomEquipment(baseline.State.CustomEquipment, snapshot.CustomEquipment));
             return true;
         }
         catch (ArgumentException)
@@ -170,6 +172,98 @@ public static class CharacterSnapshotProjector
             errorCode = "persistence.character.invalid_state";
             return false;
         }
+    }
+
+    /// <summary>Merges the captured content-defined equipment slots over the durable ones.</summary>
+    /// <param name="durable">The custom slots the loaded record carried.</param>
+    /// <param name="captured">The custom slots the simulation captured this tick.</param>
+    /// <returns>
+    /// The captured slots plus any durable slot whose key and copy the loaded content no longer defines.
+    /// </returns>
+    internal static ImmutableArray<CustomEquipmentSlotState> ProjectCustomEquipment(
+        ImmutableArray<CustomEquipmentSlotState> durable,
+        ImmutableArray<CryBits.Contracts.Modules.EquipmentSaveSlot> captured)
+    {
+        if (durable.IsEmpty && captured.IsEmpty)
+        {
+            return ImmutableArray<CustomEquipmentSlotState>.Empty;
+        }
+
+        var capturedKeys = new HashSet<string>(StringComparer.Ordinal);
+        for (var index = 0; index < captured.Length; index++)
+        {
+            capturedKeys.Add(captured[index].SlotKey + "#" + captured[index].Copy.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        }
+
+        var merged = new Dictionary<string, CustomEquipmentSlotState>(StringComparer.Ordinal);
+        for (var index = 0; index < durable.Length; index++)
+        {
+            var key = durable[index].SlotKey + "#" + durable[index].Copy.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (!capturedKeys.Contains(key))
+            {
+                merged[key] = durable[index];
+            }
+        }
+
+        for (var index = 0; index < captured.Length; index++)
+        {
+            var key = captured[index].SlotKey + "#" + captured[index].Copy.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            merged[key] = new CustomEquipmentSlotState(captured[index].SlotKey, captured[index].Copy, captured[index].Item);
+        }
+
+        var keys = merged.Keys.ToArray();
+        Array.Sort(keys, StringComparer.Ordinal);
+        var builder = ImmutableArray.CreateBuilder<CustomEquipmentSlotState>(keys.Length);
+        foreach (var key in keys)
+        {
+            builder.Add(merged[key]);
+        }
+
+        return builder.ToImmutable();
+    }
+
+    /// <summary>Merges the captured content-defined stats over the durable ones by stat key.</summary>
+    /// <param name="durable">The stats the loaded record carried.</param>
+    /// <param name="captured">The stats the simulation captured this tick.</param>
+    /// <returns>The merged stats in key order, keeping a key the loaded content no longer defines.</returns>
+    internal static ImmutableArray<StatValueState> ProjectStats(
+        ImmutableArray<StatValueState> durable,
+        ImmutableArray<CryBits.Contracts.Modules.StatSaveValue> captured)
+    {
+        if (durable.IsEmpty && captured.IsEmpty)
+        {
+            return ImmutableArray<StatValueState>.Empty;
+        }
+
+        var capturedKeys = new HashSet<string>(StringComparer.Ordinal);
+        for (var index = 0; index < captured.Length; index++)
+        {
+            capturedKeys.Add(captured[index].Key);
+        }
+
+        var merged = new Dictionary<string, StatValueState>(StringComparer.Ordinal);
+        for (var index = 0; index < durable.Length; index++)
+        {
+            if (!capturedKeys.Contains(durable[index].Key))
+            {
+                merged[durable[index].Key] = durable[index];
+            }
+        }
+
+        for (var index = 0; index < captured.Length; index++)
+        {
+            merged[captured[index].Key] = new StatValueState(captured[index].Key, captured[index].Value);
+        }
+
+        var keys = merged.Keys.ToArray();
+        Array.Sort(keys, StringComparer.Ordinal);
+        var builder = ImmutableArray.CreateBuilder<StatValueState>(keys.Length);
+        foreach (var key in keys)
+        {
+            builder.Add(merged[key]);
+        }
+
+        return builder.ToImmutable();
     }
 
     /// <summary>
@@ -242,7 +336,7 @@ public static class CharacterSnapshotProjector
         var slots = equipment.Slots;
         var builder = ImmutableArray.CreateBuilder<EquipmentSlotState>(equipment.UsedSlotCount);
 
-        for (var index = 0; index < slots.Length; index++)
+        for (var index = 0; index < EquipmentSlotCatalog.BuiltInCapacity; index++)
         {
             var stack = slots[index];
 

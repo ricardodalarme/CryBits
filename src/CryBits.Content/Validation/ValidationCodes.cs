@@ -108,6 +108,9 @@ public static class ValidationCodes
     /// <summary>A chunk tile attribute is outside the chunk or disagrees with its tile.</summary>
     public const string InvalidAttribute = "content.spatial.invalid-attribute";
 
+    /// <summary>A stats, vitals, slot, category, damage type or rarity rule is broken.</summary>
+    public const string InvalidDefinition = "content.gameplay.invalid-definition";
+
     /// <summary>A class starting item is invalid for the starting inventory.</summary>
     public const string InvalidStartingItem = "content.gameplay.invalid-starting-item";
 

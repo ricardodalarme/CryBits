@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
@@ -17,6 +18,10 @@ public readonly record struct ProfileView(string Name, ContentId<ClassDefinition
 /// <param name="Intelligence">The intelligence attribute.</param>
 /// <param name="Agility">The agility attribute.</param>
 /// <param name="Will">The will attribute.</param>
+/// <param name="CustomStats">
+/// The effective values of the game's content-defined stats, in catalog order, or empty when the game
+/// defines none.
+/// </param>
 public readonly record struct ProgressionView(
     long Experience,
     int Level,
@@ -25,7 +30,8 @@ public readonly record struct ProgressionView(
     int Endurance,
     int Intelligence,
     int Agility,
-    int Will);
+    int Will,
+    ImmutableArray<int> CustomStats = default);
 
 /// <summary>An item lying on the ground.</summary>
 /// <param name="Item">The item definition.</param>

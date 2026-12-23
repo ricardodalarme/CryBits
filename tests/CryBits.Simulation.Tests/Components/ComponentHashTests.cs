@@ -40,7 +40,7 @@ public sealed class ComponentHashTests
     public void Empty_slot_collection_hashes_are_process_stable()
     {
         Assert.Equal(1398284509, InventoryState.Empty.GetHashCode());
-        Assert.Equal(-1060162689, EquipmentState.Empty.GetHashCode());
+        Assert.Equal(1327790250, EquipmentState.Empty.GetHashCode());
         Assert.Equal(15365455, HotbarState.Empty.GetHashCode());
     }
 

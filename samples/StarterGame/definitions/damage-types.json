@@ -1,0 +1,16 @@
+{
+  "damageTypes": [
+    {
+      "id": "f5000000-0000-4000-8000-000000000001",
+      "key": "fire",
+      "name": "damage.fire.name",
+      "description": "damage.fire.description",
+      "color": {
+        "r": 255,
+        "g": 120,
+        "b": 40,
+        "a": 255
+      }
+    }
+  ]
+}

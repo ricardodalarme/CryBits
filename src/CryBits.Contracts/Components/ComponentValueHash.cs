@@ -76,6 +76,20 @@ internal static class ComponentValueHash
     }
 
 
+    /// <summary>Returns a process-stable 32-bit hash of an ordered sequence of integers.</summary>
+    /// <param name="values">The integers to hash, in order.</param>
+    /// <returns>A process-stable 32-bit hash.</returns>
+    public static int HashInts(ReadOnlySpan<int> values)
+    {
+        Span<byte> buffer = stackalloc byte[values.Length * Int32Size];
+        for (var index = 0; index < values.Length; index++)
+        {
+            BinaryPrimitives.WriteInt32LittleEndian(buffer[(index * Int32Size)..], values[index]);
+        }
+
+        return ToHash(buffer);
+    }
+
     /// <summary>Hashes an ordered sequence of quest log entries.</summary>
     /// <param name="entries">The entries to hash, in slot order.</param>
     /// <returns>A process-stable 32-bit hash of every slot.</returns>

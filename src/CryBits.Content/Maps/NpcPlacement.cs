@@ -32,10 +32,17 @@ public sealed record NpcPlacement
     /// The respawn delay override in seconds, or <see cref="InheritedRespawnSeconds"/> to inherit the
     /// definition's delay.
     /// </param>
+    /// <param name="world">
+    /// The exact world position inside or near the tile, or <see langword="null"/> for the tile center.
+    /// </param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="respawnSeconds"/> is negative and is not <see cref="InheritedRespawnSeconds"/>.
     /// </exception>
-    public NpcPlacement(ContentId<NpcDefinition> npc, TilePosition position, int respawnSeconds = InheritedRespawnSeconds)
+    public NpcPlacement(
+        ContentId<NpcDefinition> npc,
+        TilePosition position,
+        int respawnSeconds = InheritedRespawnSeconds,
+        WorldPosition? world = null)
     {
         if (respawnSeconds < InheritedRespawnSeconds)
         {
@@ -49,6 +56,7 @@ public sealed record NpcPlacement
         Npc = npc;
         Position = position;
         RespawnSeconds = respawnSeconds;
+        World = world;
     }
 
     /// <summary>The referenced NPC definition.</summary>
@@ -56,6 +64,9 @@ public sealed record NpcPlacement
 
     /// <summary>The tile the NPC spawns on.</summary>
     public TilePosition Position { get; }
+
+    /// <summary>The exact world position inside the tile, or <see langword="null"/> for the tile center.</summary>
+    public WorldPosition? World { get; }
 
     /// <summary>
     /// The respawn delay override in seconds, or <see cref="InheritedRespawnSeconds"/> to inherit

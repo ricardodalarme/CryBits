@@ -165,6 +165,32 @@ public sealed class CharacterStateJsonTests
     }
 
     [Fact]
+    public void RoundTrip_PreservesContentStatsAndCustomEquipment()
+    {
+        var ringSlot = new CustomEquipmentSlotState(
+            "ring",
+            1,
+            new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.ItemDefinition>(Guid.Parse("dddddddd-0000-0000-0000-000000000001")));
+        var state = TestData.State() with
+        {
+            Stats = [new StatValueState("stamina", 12), new StatValueState("luck", 4)],
+            CustomEquipment = [ringSlot],
+        };
+
+        var decoded = CharacterStateJson.TryDeserialize(CharacterStateJson.Serialize(state));
+
+        Assert.True(decoded.IsSuccess, Failure(decoded));
+        Assert.True(state.ContentEquals(decoded.Value));
+        Assert.Equal(2, decoded.Value.Stats.Length);
+        Assert.Equal("luck", decoded.Value.Stats[0].Key);
+        Assert.Equal(4, decoded.Value.Stats[0].Value);
+        var savedSlot = Assert.Single(decoded.Value.CustomEquipment);
+        Assert.Equal("ring", savedSlot.SlotKey);
+        Assert.Equal(1, savedSlot.Copy);
+        Assert.Equal(ringSlot.Item, savedSlot.Item);
+    }
+
+    [Fact]
     public void Deserialize_RejectsAVersion4DocumentWithoutSections()
     {
         var root = JsonNode.Parse(CharacterStateJson.Serialize(ProviderTestData.RichState()))!.AsObject();

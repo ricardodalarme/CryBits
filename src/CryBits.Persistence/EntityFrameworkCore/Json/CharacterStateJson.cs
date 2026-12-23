@@ -192,7 +192,9 @@ public static class CharacterStateJson
             [.. state.Sections.Select(section => new ModuleSectionDocument(
                 section.Name,
                 section.Version,
-                section.Data))]);
+                section.Data))],
+            [.. state.Stats.Select(stat => new NamedStatDocument(stat.Key, stat.Value))],
+            [.. state.CustomEquipment.Select(slot => new CustomEquipmentSlotDocument(slot.SlotKey, slot.Copy, slot.Item.Value))]);
 
         return JsonSerializer.Serialize(document, CharacterStateJsonContext.Default.CharacterStateDocumentV4);
     }
@@ -324,6 +326,8 @@ public static class CharacterStateJson
             document.PlayedTicks,
             document.LastSeenAt,
             null,
+            null,
+            null,
             null);
     }
 
@@ -395,6 +399,8 @@ public static class CharacterStateJson
             document.PartyId,
             document.PlayedTicks,
             document.LastSeenAt,
+            null,
+            null,
             null,
             null);
     }
@@ -468,6 +474,8 @@ public static class CharacterStateJson
             document.PlayedTicks,
             document.LastSeenAt,
             document.LookId,
+            null,
+            null,
             null);
     }
 
@@ -550,7 +558,9 @@ public static class CharacterStateJson
             document.PlayedTicks,
             document.LastSeenAt,
             document.LookId,
-            document.Sections);
+            document.Sections,
+            document.Stats,
+            document.CustomEquipment);
     }
 
     private static bool ValidateDocumentParts(
@@ -589,7 +599,9 @@ public static class CharacterStateJson
         long playedTicks,
         DateTimeOffset lastSeenAt,
         Guid? lookId,
-        ModuleSectionDocument[]? sections)
+        ModuleSectionDocument[]? sections,
+        NamedStatDocument[]? stats,
+        CustomEquipmentSlotDocument[]? customEquipment)
     {
         var equipment = ImmutableArray.CreateBuilder<EquipmentSlotState>(equipmentSlots?.Length ?? 0);
         foreach (var slot in equipmentSlots ?? [])
@@ -651,6 +663,31 @@ public static class CharacterStateJson
             moduleSections.Add(new ModuleSaveSection(section.Name, section.Version, section.Data));
         }
 
+        var namedStats = ImmutableArray.CreateBuilder<StatValueState>(stats?.Length ?? 0);
+        foreach (var stat in stats ?? [])
+        {
+            if (stat is null)
+            {
+                return NullDocumentEntry(nameof(CharacterState.Stats));
+            }
+
+            namedStats.Add(new StatValueState(stat.Key, stat.Value));
+        }
+
+        var customSlots = ImmutableArray.CreateBuilder<CustomEquipmentSlotState>(customEquipment?.Length ?? 0);
+        foreach (var slot in customEquipment ?? [])
+        {
+            if (slot is null)
+            {
+                return NullDocumentEntry(nameof(CharacterState.CustomEquipment));
+            }
+
+            customSlots.Add(new CustomEquipmentSlotState(
+                slot.SlotKey,
+                slot.Copy,
+                new ContentId<ItemDefinition>(slot.Item)));
+        }
+
         try
         {
             return Result<CharacterState>.Ok(
@@ -685,7 +722,9 @@ public static class CharacterStateJson
                     playedTicks,
                     lastSeenAt,
                     lookId,
-                    moduleSections.ToImmutable()));
+                    moduleSections.ToImmutable(),
+                    namedStats.ToImmutable(),
+                    customSlots.ToImmutable()));
         }
         catch (ArgumentException exception)
         {

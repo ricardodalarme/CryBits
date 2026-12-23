@@ -195,6 +195,12 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
             DefinitionKind.Tileset => "tileset",
             DefinitionKind.Dialogue => "dialogue",
             DefinitionKind.Quest => "quest",
+            DefinitionKind.Stat => "stat",
+            DefinitionKind.Vital => "vital",
+            DefinitionKind.EquipmentSlot => "slot",
+            DefinitionKind.ItemCategory => "category",
+            DefinitionKind.DamageType => "damageType",
+            DefinitionKind.Rarity => "rarity",
             _ => "definition",
         };
 }

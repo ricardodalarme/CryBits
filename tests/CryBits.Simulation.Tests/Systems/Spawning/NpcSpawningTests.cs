@@ -54,6 +54,20 @@ public sealed class NpcSpawningTests
         zone.Spatial.Validate(zone.World);
     }
 
+    /// <summary>An exact world position between tile centers is where the NPC spawns.</summary>
+    [Fact]
+    public void Spawn_system_uses_an_exact_world_position_between_tiles()
+    {
+        var world = new WorldPosition((3 * WorldUnits.PerTile) + 256, (3 * WorldUnits.PerTile) + 768);
+        var zone = new SpawnZone(Content(new NpcPlacement(AiTestKit.AggressiveNpc, PlacementTile, world: world)));
+
+        zone.RunTick(0);
+
+        var handle = Assert.Single(zone.Npcs());
+        Assert.Equal(world, zone.World.Read<Position>(handle).World);
+        Assert.Equal(PlacementTile, zone.World.Read<Position>(handle).Tile);
+    }
+
     /// <summary>Two runs of the same tick create the same deterministic key.</summary>
     [Fact]
     public void Placement_key_is_deterministic()

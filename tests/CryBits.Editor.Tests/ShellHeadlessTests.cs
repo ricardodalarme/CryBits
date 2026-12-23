@@ -210,7 +210,7 @@ public sealed class ShellHeadlessTests
         var view = Assert.IsType<DefinitionModuleView>(FindModuleHost(window)!.Presenter?.Child);
         var tabs = view.GetVisualDescendants().OfType<TabControl>().First();
         Assert.Equal(
-            ["Classes", "Items", "NPCs", "Shops", "Dialogues", "Quests"],
+            ["Classes", "Items", "NPCs", "Shops", "Dialogues", "Quests", "Stats", "Vitals", "Slots", "Categories", "Damage", "Rarities"],
             tabs.Items.OfType<TabItem>().Select(static tab => tab.Header?.ToString()).ToArray());
 
         var module = Assert.IsType<DefinitionEditorViewModel>(

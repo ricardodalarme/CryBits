@@ -96,7 +96,7 @@ internal static class GameplayRules
                     source);
             }
 
-            if (item.Kind == ItemKind.Equipment && item.EquipSlot is null)
+            if (item.Kind == ItemKind.Equipment && item.EquipSlot is null && item.EquipSlotId is null)
             {
                 context.Error(
                     ValidationCodes.InvalidStartingItem,

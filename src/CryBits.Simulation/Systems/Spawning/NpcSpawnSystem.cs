@@ -182,7 +182,8 @@ public sealed class NpcSpawnSystem : ISystem
                     placement.Position,
                     placementIndex,
                     mapOrdinal,
-                    definition));
+                    definition,
+                    placement.World));
                 _entryOwners.Add(EntityHandle.None);
                 _slots[(map.Definition.Id, placementIndex)] = entryIndex;
                 _pending.Add(entryIndex);
@@ -308,7 +309,7 @@ public sealed class NpcSpawnSystem : ISystem
             (entry.MapOrdinal * SpawnIndexStride) + entry.PlacementIndex);
 
         var handle = world.Create(key);
-        var position = new Position(entry.Map, entry.Tile.ToWorldCenter(), Direction.Down);
+        var position = new Position(entry.Map, entry.World ?? entry.Tile.ToWorldCenter(), Direction.Down);
 
         world.Add(handle, position);
         world.Add(
@@ -376,5 +377,6 @@ public sealed class NpcSpawnSystem : ISystem
         TilePosition Tile,
         int PlacementIndex,
         int MapOrdinal,
-        NpcDefinition Definition);
+        NpcDefinition Definition,
+        WorldPosition? World);
 }

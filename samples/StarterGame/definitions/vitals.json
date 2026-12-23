@@ -1,0 +1,31 @@
+{
+  "vitals": [
+    {
+      "id": "f2000000-0000-4000-8000-000000000001",
+      "key": "stamina",
+      "name": "vital.stamina.name",
+      "shortName": "vital.stamina.short",
+      "description": "vital.stamina.description",
+      "color": {
+        "r": 90,
+        "g": 200,
+        "b": 120,
+        "a": 255
+      },
+      "maximum": 100,
+      "startingAmount": 100,
+      "atZero": "nothing",
+      "restingRegen": {
+        "amount": 2,
+        "percentPerMille": 0,
+        "intervalTicks": 30
+      },
+      "movingRegen": {
+        "amount": 1,
+        "percentPerMille": 0,
+        "intervalTicks": 30
+      },
+      "sortOrder": 10
+    }
+  ]
+}
