@@ -1,4 +1,4 @@
-namespace CryBits.Contracts.Modules;
+namespace CryBits.Content.Definitions;
 
 /// <summary>A definition with rules of its own, checked when content is loaded.</summary>
 public interface IValidatedDefinition

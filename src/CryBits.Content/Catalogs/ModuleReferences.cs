@@ -36,23 +36,27 @@ public static class ModuleReferences
 
     /// <summary>What a definition that validates itself says is wrong with it.</summary>
     /// <param name="definition">A definition of a module type.</param>
-    /// <returns>Each problem its <c>Validate</c> method reports; empty when it has none.</returns>
+    /// <returns>
+    /// Each problem its <see cref="IValidatedDefinition.Validate"/> reports, or the message of what it
+    /// threw; empty when it has no rules of its own.
+    /// </returns>
     public static IReadOnlyList<string> Problems(object definition)
     {
         ArgumentNullException.ThrowIfNull(definition);
-        var validate = definition.GetType().GetMethod("Validate", BindingFlags.Instance | BindingFlags.Public, Type.EmptyTypes);
-        if (validate is null || !typeof(IEnumerable<string>).IsAssignableFrom(validate.ReturnType))
+        if (definition is not IValidatedDefinition validated)
         {
             return [];
         }
 
         try
         {
-            return validate.Invoke(definition, null) is IEnumerable<string> problems ? [.. problems] : [];
+            // Enumerate here: an iterator method runs, and throws, only now.
+            return [.. validated.Validate()];
         }
-        catch (TargetInvocationException exception) when (exception.InnerException is not null)
+        catch (Exception exception)
         {
-            return [exception.InnerException.Message];
+            // Module code reading a broken file must not end the editor or the game.
+            return [$"its rules could not be checked: {exception.Message}"];
         }
     }
 
