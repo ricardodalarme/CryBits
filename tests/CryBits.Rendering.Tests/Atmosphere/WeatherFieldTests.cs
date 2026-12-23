@@ -57,6 +57,32 @@ public sealed class WeatherFieldTests
         Assert.Equal(0f, WeatherField.Lightning(0, 12, out _));
     }
 
+    [Fact]
+    public void Lightning_NeverFlashesMoreThanThreeTimesInASecond()
+    {
+        for (var perMinute = 1; perMinute <= 30; perMinute++)
+        {
+            var rises = new Queue<int>();
+            var before = 0f;
+            for (var hundredth = 0; hundredth < 100 * 60 * 10; hundredth++)
+            {
+                var now = WeatherField.Lightning(perMinute, hundredth / 100.0, out _);
+                if (now > before + 0.3f)
+                {
+                    rises.Enqueue(hundredth);
+                    while (rises.Peek() <= hundredth - 100)
+                    {
+                        rises.Dequeue();
+                    }
+
+                    Assert.True(rises.Count <= 3, FormattableString.Invariant($"{perMinute} a minute flashes {rises.Count} times at {hundredth / 100.0} s."));
+                }
+
+                before = now;
+            }
+        }
+    }
+
     private static WeatherDefinition Rain() => new()
     {
         Id = new ContentId<WeatherDefinition>(Guid.Parse("5eaa0000-0000-4000-8000-000000000001")),
