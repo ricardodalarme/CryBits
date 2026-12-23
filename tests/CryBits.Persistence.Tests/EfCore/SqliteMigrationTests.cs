@@ -149,6 +149,22 @@ public sealed class SqliteMigrationTests
     }
 
     [Fact]
+    public async Task Migrations_AddTheAccountEmailAndResetTokenColumns()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+
+        var columns = await context.Database
+            .SqlQueryRaw<string>("SELECT name AS Value FROM pragma_table_info('accounts')")
+            .ToListAsync();
+
+        Assert.Contains("Email", columns);
+        Assert.Contains("PasswordResetTokenHash", columns);
+        Assert.Contains("PasswordResetTokenScheme", columns);
+        Assert.Contains("PasswordResetTokenExpiresAt", columns);
+    }
+
+    [Fact]
     public async Task TheRecoveryCodeMigrationKeepsExistingAccountsWithNullRecoveryColumns()
     {
         await using var database = SqliteTestDatabase.CreateEmpty();
@@ -185,6 +201,10 @@ public sealed class SqliteMigrationTests
         Assert.Equal("Alice", loaded.Value.UsernameDisplay);
         Assert.Null(loaded.Value.RecoveryCodeHash);
         Assert.Null(loaded.Value.RecoveryCodeScheme);
+        Assert.Null(loaded.Value.Email);
+        Assert.Null(loaded.Value.PasswordResetTokenHash);
+        Assert.Null(loaded.Value.PasswordResetTokenScheme);
+        Assert.Null(loaded.Value.PasswordResetTokenExpiresAt);
         Assert.Equal(TestData.AccountId, byName.Value.Id);
     }
 

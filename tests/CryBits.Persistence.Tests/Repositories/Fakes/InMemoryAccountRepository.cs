@@ -118,4 +118,24 @@ internal sealed class InMemoryAccountRepository : IAccountRepository
             return Task.FromResult(Result<AccountRecord>.Ok(updated));
         }
     }
+
+    /// <inheritdoc />
+    public Task<Result> DeleteAsync(
+        Guid accountId,
+        CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        lock (_gate)
+        {
+            if (!_accounts.Remove(accountId, out var removed))
+            {
+                return Task.FromResult(
+                    Result.Fail(PersistenceErrors.NotFoundError($"No account has identity '{accountId}'.")));
+            }
+
+            _usernames.Remove(removed.UsernameNormalized);
+            return Task.FromResult(Result.Ok());
+        }
+    }
 }

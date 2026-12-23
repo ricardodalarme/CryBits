@@ -68,6 +68,38 @@ public sealed class PostgresProviderTests
     }
 
     [Fact]
+    public async Task Migrations_AddNullableEmailAndResetTokenColumnsWithExpectedLengths()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using var context = database.CreateContext();
+
+        var columns = await context.Database
+            .SqlQueryRaw<string>(
+                """
+                SELECT column_name || ':' || data_type || ':' || is_nullable || ':' ||
+                       coalesce(character_maximum_length::text, '') AS "Value"
+                FROM information_schema.columns
+                WHERE table_name = 'accounts'
+                  AND column_name IN (
+                      'Email',
+                      'PasswordResetTokenExpiresAt',
+                      'PasswordResetTokenHash',
+                      'PasswordResetTokenScheme')
+                ORDER BY column_name
+                """)
+            .ToListAsync();
+
+        Assert.Equal(
+            [
+                "Email:character varying:YES:254",
+                "PasswordResetTokenExpiresAt:timestamp with time zone:YES:",
+                "PasswordResetTokenHash:character varying:YES:256",
+                "PasswordResetTokenScheme:character varying:YES:64",
+            ],
+            columns);
+    }
+
+    [Fact]
     public async Task Account_DuplicateMapsToDuplicateAndConflictIsDetected()
     {
         await using var database = await PostgresTestDatabase.CreateAsync();

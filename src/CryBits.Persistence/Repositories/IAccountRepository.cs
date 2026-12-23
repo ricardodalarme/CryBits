@@ -70,4 +70,18 @@ public interface IAccountRepository
         AccountRecord account,
         long expectedVersion,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes an account and all data it owns in one transaction.
+    /// </summary>
+    /// <param name="accountId">The account identity.</param>
+    /// <param name="cancellationToken">Cancels the database call.</param>
+    /// <returns>Success, or <c>persistence.not_found</c> when the account does not exist.</returns>
+    /// <remarks>
+    /// The account's characters, their party memberships, and any party they lead are removed together
+    /// with the account row, so a deletion cannot leave orphaned characters or rows that reference them.
+    /// </remarks>
+    Task<Result> DeleteAsync(
+        Guid accountId,
+        CancellationToken cancellationToken = default);
 }

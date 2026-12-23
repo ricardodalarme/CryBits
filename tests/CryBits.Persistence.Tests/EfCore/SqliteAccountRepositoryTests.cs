@@ -70,6 +70,78 @@ public sealed class SqliteAccountRepositoryTests
     }
 
     [Fact]
+    public async Task Email_and_reset_token_fields_RoundTripAndUpdate()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var store = database.CreateStore();
+        var expires = TestData.Updated.AddMinutes(15);
+        var account = TestData.Account(
+            email: "alice@example.test",
+            passwordResetTokenHash: "$argon2id$v=19$m=8,t=1,p=1$c2FsdA$aGFzaA",
+            passwordResetTokenScheme: "argon2id",
+            passwordResetTokenExpiresAt: expires);
+        var created = await store.Accounts.CreateAsync(account);
+        Assert.True(created.IsSuccess, Failure(created));
+
+        var loaded = await store.Accounts.GetAsync(TestData.AccountId);
+        Assert.True(loaded.IsSuccess, Failure(loaded));
+        Assert.Equal("alice@example.test", loaded.Value.Email);
+        Assert.Equal(account.PasswordResetTokenHash, loaded.Value.PasswordResetTokenHash);
+        Assert.Equal("argon2id", loaded.Value.PasswordResetTokenScheme);
+        Assert.Equal(expires, loaded.Value.PasswordResetTokenExpiresAt);
+
+        var updated = await store.Accounts.UpdateAsync(
+            loaded.Value
+                .WithEmail("new@example.test")
+                .WithoutPasswordResetToken()
+                .WithPassword("hash:changed", "argon2id", TestData.Updated),
+            loaded.Value.Version);
+        Assert.True(updated.IsSuccess, Failure(updated));
+        Assert.Equal("new@example.test", updated.Value.Email);
+        Assert.Null(updated.Value.PasswordResetTokenHash);
+        Assert.Null(updated.Value.PasswordResetTokenScheme);
+        Assert.Null(updated.Value.PasswordResetTokenExpiresAt);
+    }
+
+    [Fact]
+    public async Task Delete_RemovesTheAccountItsCharactersAndPartyRows()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        var accountId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
+        var leaderId = Guid.Parse("bbbbbbbb-0000-0000-0000-000000000001");
+        var memberId = Guid.Parse("bbbbbbbb-0000-0000-0000-000000000002");
+        await database.SeedTwoCharactersAsync(leaderId, memberId);
+
+        await using (var store = database.CreateStore())
+        {
+            var party = TestData.Party(leader: leaderId, members: [leaderId, memberId]);
+            var created = await store.Parties.CreateAsync(party);
+            Assert.True(created.IsSuccess, Failure(created));
+
+            var deleted = await store.Accounts.DeleteAsync(accountId);
+            Assert.True(deleted.IsSuccess, deleted.IsFailure ? deleted.Error.Message : null);
+        }
+
+        await using var verify = database.CreateStore();
+        Assert.Equal(PersistenceErrors.NotFound, (await verify.Accounts.GetAsync(accountId)).Error.Code);
+        Assert.Equal(PersistenceErrors.NotFound, (await verify.Characters.GetAsync(leaderId)).Error.Code);
+        Assert.Equal(PersistenceErrors.NotFound, (await verify.Characters.GetAsync(memberId)).Error.Code);
+        Assert.Equal(PersistenceErrors.NotFound, (await verify.Parties.GetByCharacterAsync(leaderId)).Error.Code);
+    }
+
+    [Fact]
+    public async Task Delete_MissingAccount_ReturnsNotFound()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var store = database.CreateStore();
+
+        var deleted = await store.Accounts.DeleteAsync(TestData.AccountId);
+
+        Assert.True(deleted.IsFailure);
+        Assert.Equal(PersistenceErrors.NotFound, deleted.Error.Code);
+    }
+
+    [Fact]
     public async Task Update_AdvancesTheVersion()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();

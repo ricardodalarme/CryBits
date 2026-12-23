@@ -68,6 +68,10 @@ internal static class TestData
     /// <param name="version">The optimistic version.</param>
     /// <param name="recoveryCodeHash">The optional recovery-code hash.</param>
     /// <param name="recoveryCodeScheme">The optional recovery-code scheme.</param>
+    /// <param name="email">The optional email address.</param>
+    /// <param name="passwordResetTokenHash">The optional reset-token hash.</param>
+    /// <param name="passwordResetTokenScheme">The optional reset-token scheme.</param>
+    /// <param name="passwordResetTokenExpiresAt">The optional reset-token expiry.</param>
     /// <returns>The account record.</returns>
     public static AccountRecord Account(
         string usernameNormalized = "alice",
@@ -75,7 +79,11 @@ internal static class TestData
         Guid? id = null,
         long version = 0,
         string? recoveryCodeHash = null,
-        string? recoveryCodeScheme = null) =>
+        string? recoveryCodeScheme = null,
+        string? email = null,
+        string? passwordResetTokenHash = null,
+        string? passwordResetTokenScheme = null,
+        DateTimeOffset? passwordResetTokenExpiresAt = null) =>
         new(
             id ?? AccountId,
             usernameNormalized,
@@ -88,7 +96,11 @@ internal static class TestData
             Created,
             Created,
             recoveryCodeHash,
-            recoveryCodeScheme);
+            recoveryCodeScheme,
+            email,
+            passwordResetTokenHash,
+            passwordResetTokenScheme,
+            passwordResetTokenExpiresAt);
 
     /// <summary>Creates a valid durable character document.</summary>
     /// <param name="schemaVersion">The document schema version.</param>

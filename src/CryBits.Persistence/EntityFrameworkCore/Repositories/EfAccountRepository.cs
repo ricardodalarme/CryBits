@@ -144,6 +144,12 @@ public sealed class EfAccountRepository : IAccountRepository
                         .SetProperty(stored => stored.Status, account.Status)
                         .SetProperty(stored => stored.RecoveryCodeHash, account.RecoveryCodeHash)
                         .SetProperty(stored => stored.RecoveryCodeScheme, account.RecoveryCodeScheme)
+                        .SetProperty(stored => stored.Email, account.Email)
+                        .SetProperty(stored => stored.PasswordResetTokenHash, account.PasswordResetTokenHash)
+                        .SetProperty(stored => stored.PasswordResetTokenScheme, account.PasswordResetTokenScheme)
+                        .SetProperty(
+                            stored => stored.PasswordResetTokenExpiresAt,
+                            account.PasswordResetTokenExpiresAt?.ToUniversalTime())
                         .SetProperty(stored => stored.UpdatedAt, account.UpdatedAt.ToUniversalTime())
                         .SetProperty(stored => stored.Version, expectedVersion + 1),
                     cancellationToken)
@@ -168,6 +174,65 @@ public sealed class EfAccountRepository : IAccountRepository
         {
             return Result<AccountRecord>.Fail(
                 Infrastructure.StorageErrors.Map(exception, "Updating an account"));
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<Result> DeleteAsync(
+        Guid accountId,
+        CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            await using var transaction = await _context.Database
+                .BeginTransactionAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            var characterIds = await _context.Characters
+                .Where(character => character.AccountId == accountId)
+                .Select(character => character.Id)
+                .ToListAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            if (characterIds.Count > 0)
+            {
+                // Membership and leadership reference characters with restricted deletes, so they must go
+                // before the character rows and their owning account.
+                await _context.PartyMembers
+                    .Where(member => characterIds.Contains(member.CharacterId))
+                    .ExecuteDeleteAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                await _context.Parties
+                    .Where(party => characterIds.Contains(party.LeaderCharacterId))
+                    .ExecuteDeleteAsync(cancellationToken)
+                    .ConfigureAwait(false);
+                await _context.Characters
+                    .Where(character => character.AccountId == accountId)
+                    .ExecuteDeleteAsync(cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            var affected = await _context.Accounts
+                .Where(account => account.Id == accountId)
+                .ExecuteDeleteAsync(cancellationToken)
+                .ConfigureAwait(false);
+
+            if (affected == 0)
+            {
+                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                return Result.Fail(PersistenceErrors.NotFoundError($"Account {accountId} does not exist."));
+            }
+
+            await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);
+            return Result.Ok();
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception) when (Infrastructure.StorageErrors.IsStorageFailure(exception))
+        {
+            return Result.Fail(Infrastructure.StorageErrors.Map(exception, "Deleting an account"));
         }
     }
 

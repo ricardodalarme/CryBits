@@ -70,6 +70,30 @@ internal sealed class FakeAccountRepository : IAccountRepository
         return Task.FromResult(Result<AccountRecord>.Ok(stored));
     }
 
+    public Task<Result> DeleteAsync(Guid accountId, CancellationToken cancellationToken = default)
+    {
+        ObserveThread();
+        if (!Accounts.Remove(accountId))
+        {
+            return Task.FromResult(Result.Fail(PersistenceErrors.NotFoundError("missing")));
+        }
+
+        if (Characters is not null)
+        {
+            foreach (var character in Characters.Characters.Values
+                         .Where(candidate => candidate.AccountId == accountId)
+                         .Select(static candidate => candidate.Id)
+                         .ToArray())
+            {
+                Characters.Characters.Remove(character);
+            }
+        }
+
+        return Task.FromResult(Result.Ok());
+    }
+
+    public FakeCharacterRepository? Characters { get; set; }
+
     private void ObserveThread() =>
         ObservedTickThread |= Thread.CurrentThread.Name == "simulation-tick";
 }
@@ -235,6 +259,10 @@ internal sealed class FakePersistenceStoreFactory : IPersistenceStoreFactory
         Accounts = accounts;
         Characters = characters;
         Parties = parties;
+        if (accounts is FakeAccountRepository fakeAccounts)
+        {
+            fakeAccounts.Characters = characters as FakeCharacterRepository;
+        }
     }
 
     public IAccountRepository Accounts { get; }
