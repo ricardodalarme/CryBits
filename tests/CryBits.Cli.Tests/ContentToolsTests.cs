@@ -510,6 +510,51 @@ public sealed class ContentToolsTests
     }
 
     [Fact]
+    public async Task Paint_area_works_on_the_sample_village_and_the_check_stays_clean()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        var game = StarterCopy.Create();
+        try
+        {
+            await using var client = await ConnectAsync(ct);
+            await CallAsync(client, "open_project", new() { ["path"] = game }, ct);
+            const string Village = "db9435c7-ef10-5a47-90c7-5de774dbf274";
+            const string NatureTileset = "b66db0c5-7af4-59e9-9423-6ebab29262dd";
+
+            string painted = await CallAsync(client, "paint_area", new()
+            {
+                ["project"] = game,
+                ["map"] = Village,
+                ["x"] = 1,
+                ["y"] = 1,
+                ["width"] = 3,
+                ["height"] = 3,
+                ["tileset"] = NatureTileset,
+                ["layer"] = "ground",
+                ["tile"] = 0,
+            }, ct);
+            Assert.Contains("saved", painted, StringComparison.Ordinal);
+
+            Assert.StartsWith(
+                "ok:",
+                await CallAsync(client, "check", new() { ["project"] = game }, ct),
+                StringComparison.Ordinal);
+            var map = JsonNode.Parse(await CallAsync(client, "read_map", new()
+            {
+                ["project"] = game,
+                ["map"] = Village,
+            }, ct))!.AsObject();
+            var palette = map["assetPalette"]!.AsArray();
+            Assert.Equal(4, palette.Count);
+            Assert.Equal(Guid.Empty.ToString("D"), palette[0]!.GetValue<string>());
+        }
+        finally
+        {
+            Delete(game);
+        }
+    }
+
+    [Fact]
     public async Task Create_map_and_paint_area_keep_palette_slot_zero_blank_and_unpainted_cells_empty()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

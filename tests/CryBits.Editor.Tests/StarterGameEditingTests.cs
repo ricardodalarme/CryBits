@@ -120,7 +120,7 @@ public sealed class StarterGameEditingTests : IDisposable
         Assert.Contains("\"baseDamage\": 12", File.ReadAllText(Path.Combine(_game, "rules.json")));
         var saved = ProjectFolder.Open(_game).Snapshot;
         Assert.Contains(saved.Maps.Items, map =>
-            map.GetChunk(new ChunkCoord(0, 0)).Ground[3 * 32 + 3] is { AssetIndex: 1, SourceX: 32 });
+            map.GetChunk(new ChunkCoord(0, 0)).Ground[3 * 32 + 3] is { AssetIndex: 2, SourceX: 32 });
         window.Close();
     });
 

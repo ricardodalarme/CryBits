@@ -1802,7 +1802,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
             var palette = map.Definition.AssetPalette;
             for (var index = 0; index < palette.Length; index++)
             {
-                if (palette[index] != BlankTileAsset.Id)
+                if (!palette[index].IsEmpty && palette[index] != BlankTileAsset.Id)
                 {
                     AddEntry(index, palette[index]);
                 }

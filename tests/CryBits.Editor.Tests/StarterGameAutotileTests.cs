@@ -70,10 +70,11 @@ public sealed class StarterGameAutotileTests : IDisposable
 
         Assert.True(session.TryGetDraftSnapshot(out var draft));
         MapContent village = draft.Maps.Items.Single(static map => map.Definition.Name.Value == "map.village.name");
-        Assert.Equal(4, village.Definition.AssetPalette.Length);
+        Assert.Equal(5, village.Definition.AssetPalette.Length);
+        Assert.True(village.Definition.AssetPalette[0].IsEmpty);
         Assert.Equal(
             folder.Snapshot.Definitions.Tilesets.Items.Single(static t => t.Name.Value == "tileset.water.name").Texture,
-            village.Definition.AssetPalette[3]);
+            village.Definition.AssetPalette[4]);
         MapChunk chunk = village.GetChunk(new ChunkCoord(0, 0));
         AssertTile(chunk, 2, 2, 32, 16);  // east + south -> slot 6
         AssertTile(chunk, 3, 2, 0, 48);   // west + south -> slot 12
