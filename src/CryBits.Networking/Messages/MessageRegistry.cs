@@ -34,7 +34,6 @@ public static class MessageRegistry
         Define<ShopBuy>(MessageIds.ShopBuy, MessageChannel.Commands),
         Define<ShopSell>(MessageIds.ShopSell, MessageChannel.Commands),
         Define<Chat>(MessageIds.Chat, MessageChannel.Commands),
-        Define<Warp>(MessageIds.Warp, MessageChannel.Commands),
         Define<PartyInvite>(MessageIds.PartyInvite, MessageChannel.Commands),
         Define<PartyAccept>(MessageIds.PartyAccept, MessageChannel.Commands),
         Define<PartyLeave>(MessageIds.PartyLeave, MessageChannel.Commands),

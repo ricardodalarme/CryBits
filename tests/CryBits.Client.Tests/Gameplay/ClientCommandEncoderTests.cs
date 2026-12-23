@@ -29,7 +29,6 @@ public sealed class ClientCommandEncoderTests
     private static readonly WireEntityId WireSecondTarget = new(22);
     private static readonly Guid ShopId = new("11111111-2222-3333-4444-555555555555");
     private static readonly Guid ItemId = new("aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee");
-    private static readonly Guid MapIdValue = new("01234567-89ab-cdef-0123-456789abcdef");
 
     [Fact]
     public void Move_RoundTripsFromTypedCommandToTypedCommand()
@@ -327,7 +326,6 @@ public sealed class ClientCommandEncoderTests
         object[] commands =
         [
             new ChatCommand(Actor, generator.AllocateSequence(), ContractChatChannel.Global, FixedString256.From("hello"), default),
-            new WarpCommand(Actor, generator.AllocateSequence(), new MapId(MapIdValue), new TilePosition(1, 2)),
             new ShopBuyCommand(Actor, generator.AllocateSequence(), new ContentId<ShopDefinition>(ShopId), new ContentId<ItemDefinition>(ItemId), 1),
             new ShopSellCommand(Actor, generator.AllocateSequence(), new ContentId<ShopDefinition>(ShopId), new ContentId<ItemDefinition>(ItemId), 1),
             new PartyInviteCommand(Actor, generator.AllocateSequence(), Target),
@@ -341,8 +339,8 @@ public sealed class ClientCommandEncoderTests
             Assert.False(error.IsError, command.GetType().Name);
         }
 
-        Assert.Equal(6u, generator.Sequence);
-        Assert.Equal(6u, encoder.LastSequence);
+        Assert.Equal(5u, generator.Sequence);
+        Assert.Equal(5u, encoder.LastSequence);
     }
 
     [Fact]
@@ -462,7 +460,6 @@ public sealed class ClientCommandEncoderTests
                 ContractChatChannel.Global,
                 FixedString256.From("hello"),
                 FixedString64.From("target")),
-            new WarpCommand(Actor, 12, new MapId(MapIdValue), new TilePosition(10, 20)),
             new PartyInviteCommand(Actor, 13, Target),
             new PartyAcceptCommand(Actor, 14, Target),
             new PartyLeaveCommand(Actor, 15),
@@ -490,7 +487,6 @@ public sealed class ClientCommandEncoderTests
             ShopBuy buy => new ShopBuyCommand(Actor, buy.Sequence, new ContentId<ShopDefinition>(buy.Shop), new ContentId<ItemDefinition>(buy.Item), buy.Amount),
             ShopSell sell => new ShopSellCommand(Actor, sell.Sequence, new ContentId<ShopDefinition>(sell.Shop), new ContentId<ItemDefinition>(sell.Item), sell.Amount),
             Chat chat => new ChatCommand(Actor, chat.Sequence, (ContractChatChannel)(byte)chat.Channel, FixedString256.From(chat.Message), FixedString64.From(chat.TargetName)),
-            Warp warp => new WarpCommand(Actor, warp.Sequence, new MapId(warp.Map), new TilePosition(warp.X, warp.Y)),
             PartyInvite invite => new PartyInviteCommand(Actor, invite.Sequence, FromWire(invite.Target)),
             PartyAccept accept => new PartyAcceptCommand(Actor, accept.Sequence, FromWire(accept.Leader)),
             PartyLeave leave => new PartyLeaveCommand(Actor, leave.Sequence),

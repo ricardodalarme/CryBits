@@ -314,14 +314,6 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
                     FixedString64.From(chat.TargetName)));
                 return true;
 
-            case GameplayCommandKind.Warp when decoded.Payload is Warp warp:
-                destination.Add(new WarpCommand(
-                    actor,
-                    decoded.Sequence,
-                    new MapId(warp.Map),
-                    new CryBits.Core.Math.TilePosition(warp.X, warp.Y)));
-                return true;
-
             case GameplayCommandKind.PartyInvite when decoded.Payload is PartyInvite invite:
                 destination.Add(new PartyInviteCommand(
                     actor,

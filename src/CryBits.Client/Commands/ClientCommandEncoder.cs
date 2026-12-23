@@ -188,7 +188,6 @@ public sealed class ClientCommandEncoder
             ShopBuyCommand buy => EncodeShopBuy(buy, destination, out error),
             ShopSellCommand sell => EncodeShopSell(sell, destination, out error),
             ChatCommand chat => EncodeChat(chat, destination, out error),
-            WarpCommand warp => EncodeWarp(warp, destination, out error),
             PartyInviteCommand invite => EncodeTargetCommand(invite.Actor, invite.Sequence, invite.Target, GameplayCommandKind.PartyInvite, destination, out error),
             PartyAcceptCommand accept => EncodeTargetCommand(accept.Actor, accept.Sequence, accept.Leader, GameplayCommandKind.PartyAccept, destination, out error),
             PartyLeaveCommand leave => EncodePartyLeave(leave, destination, out error),
@@ -378,21 +377,6 @@ public sealed class ClientCommandEncoder
                 (ChatChannel)(byte)command.Channel,
                 command.Message.ToString(),
                 command.TargetName.ToString()),
-            command.Sequence,
-            destination,
-            out error);
-    }
-
-    private bool EncodeWarp(WarpCommand command, IBufferWriter<byte> destination, out CommandEncodeError error)
-    {
-        if (!Validate(command.Actor, command.Sequence, GameplayCommandKind.Warp, out error))
-        {
-            return false;
-        }
-
-        return Frame(
-            GameplayCommandKind.Warp,
-            new Warp(_wireActor.Value, command.Sequence, command.Map.Value, command.Position.X, command.Position.Y),
             command.Sequence,
             destination,
             out error);
@@ -628,10 +612,6 @@ public sealed class ClientCommandEncoder
             case ChatCommand chat:
                 kind = GameplayCommandKind.Chat;
                 sequence = chat.Sequence;
-                return true;
-            case WarpCommand warp:
-                kind = GameplayCommandKind.Warp;
-                sequence = warp.Sequence;
                 return true;
             case PartyInviteCommand invite:
                 kind = GameplayCommandKind.PartyInvite;

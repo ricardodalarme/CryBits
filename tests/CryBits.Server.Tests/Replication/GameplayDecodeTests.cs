@@ -103,16 +103,6 @@ public sealed class GameplayDecodeTests
             buffer));
         Assert.Single(buffer.Get<ShopBuyCommand>().ToArray());
 
-        Assert.Equal(CommandDecodeStatus.Decoded, decoder.Decode(
-            Frame(
-                harness,
-                harness.LocalPlayer,
-                8,
-                MessageIds.Warp,
-                Encode(MessageIds.Warp, new Warp(actor, 8, ReplicationTestKit.Map.Value, 3, 4))),
-            buffer));
-        Assert.Single(buffer.Get<WarpCommand>().ToArray());
-        Assert.Equal(new CryBits.Core.Math.TilePosition(3, 4), buffer.Get<WarpCommand>()[0].Position);
     }
 
     [Fact]
@@ -140,7 +130,6 @@ public sealed class GameplayDecodeTests
             (MessageIds.ShopBuy, new ShopBuy(actor, 9, ShopId, ReplicationTestKit.ItemId.Value, 1), b => b.Get<ShopBuyCommand>().Length),
             (MessageIds.ShopSell, new ShopSell(actor, 10, ShopId, ReplicationTestKit.ItemId.Value, 1), b => b.Get<ShopSellCommand>().Length),
             (MessageIds.Chat, new Chat(actor, 11, ChatChannel.Local, "hi", string.Empty), b => b.Get<ChatCommand>().Length),
-            (MessageIds.Warp, new Warp(actor, 12, ReplicationTestKit.Map.Value, 1, 2), b => b.Get<WarpCommand>().Length),
             (MessageIds.PartyInvite, new PartyInvite(actor, 13, target), b => b.Get<PartyInviteCommand>().Length),
             (MessageIds.PartyAccept, new PartyAccept(actor, 14, target), b => b.Get<PartyAcceptCommand>().Length),
             (MessageIds.PartyLeave, new PartyLeave(actor, 15), b => b.Get<PartyLeaveCommand>().Length),
@@ -413,7 +402,6 @@ public sealed class GameplayDecodeTests
         ShopBuy buy => buy.Sequence,
         ShopSell sell => sell.Sequence,
         Chat chat => chat.Sequence,
-        Warp warp => warp.Sequence,
         PartyInvite invite => invite.Sequence,
         PartyAccept accept => accept.Sequence,
         PartyLeave leave => leave.Sequence,

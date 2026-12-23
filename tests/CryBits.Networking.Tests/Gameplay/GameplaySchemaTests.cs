@@ -19,7 +19,7 @@ public sealed class GameplaySchemaTests
     {
         Assert.Equal(11, GameplayCommandIds.First);
         Assert.Equal(54, GameplayCommandIds.Last);
-        Assert.Equal(24, Enum.GetValues<GameplayCommandKind>().Length);
+        Assert.Equal(23, Enum.GetValues<GameplayCommandKind>().Length);
 
         int expected = GameplayCommandIds.First;
         foreach (GameplayCommandKind kind in Enum.GetValues<GameplayCommandKind>())
@@ -30,6 +30,7 @@ public sealed class GameplaySchemaTests
             // 30..45, 48..49, and 52..56 belong to events.
             expected = expected switch
             {
+                21 => 23,
                 29 => 46,
                 47 => 50,
                 51 => 54,
@@ -99,7 +100,7 @@ public sealed class GameplaySchemaTests
 
         Assert.True(ids.Add(GameplayEventIds.KeyframeRequest));
         Assert.True(ids.Add(GameplayEventIds.KeyframeResponse));
-        Assert.Equal(48, ids.Count);
+        Assert.Equal(47, ids.Count);
     }
 
     [Fact]

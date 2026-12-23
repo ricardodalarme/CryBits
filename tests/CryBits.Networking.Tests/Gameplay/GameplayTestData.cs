@@ -36,7 +36,6 @@ internal static class GameplayTestData
             (GameplayCommandKind.ShopBuy, MessageIds.ShopBuy, new ShopBuy(Actor, 9, Shop, Item, 2)),
             (GameplayCommandKind.ShopSell, MessageIds.ShopSell, new ShopSell(Actor, 10, Shop, Item, 3)),
             (GameplayCommandKind.Chat, MessageIds.Chat, new Chat(Actor, 11, ChatChannel.Global, "hello", "target")),
-            (GameplayCommandKind.Warp, MessageIds.Warp, new Warp(Actor, 12, Map, 10, 20)),
             (GameplayCommandKind.PartyInvite, MessageIds.PartyInvite, new PartyInvite(Actor, 13, Target)),
             (GameplayCommandKind.PartyAccept, MessageIds.PartyAccept, new PartyAccept(Actor, 14, Target)),
             (GameplayCommandKind.PartyLeave, MessageIds.PartyLeave, new PartyLeave(Actor, 15)),
