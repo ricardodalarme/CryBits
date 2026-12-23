@@ -60,7 +60,7 @@ public sealed class MovementSystemTests
         Assert.False(zone.World.Read<MovementComponent>(player).Moving);
     }
 
-    /// <summary>A character that dies stops, and its later inputs are refused.</summary>
+    /// <summary>A character that dies stops, and the inputs its client keeps sending raise no error.</summary>
     [Fact]
     public void Dead_actors_do_not_move()
     {
@@ -74,12 +74,17 @@ public sealed class MovementSystemTests
         }
 
         var before = Where(zone, player);
-        zone.AddCommand(new MoveCommand(player, 2, East, MovementMode.Walk));
-        zone.RunPhase(SystemPhase.Simulation, 2);
+        for (uint tick = 2; tick <= 10; tick++)
+        {
+            // Standing still and a held key, as the client sends one or the other every tick.
+            zone.AddCommand(new MoveCommand(player, tick, tick % 2 == 0 ? default : East, MovementMode.Walk));
+            zone.RunPhase(SystemPhase.Simulation, tick);
+
+            Assert.Empty(zone.Events<CommandRejectedEvent>().ToArray());
+        }
 
         Assert.Equal(before, Where(zone, player));
-        var rejection = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
-        Assert.Equal(CommandRejectionReason.InvalidState, rejection.Reason);
+        Assert.False(zone.World.Read<MovementComponent>(player).Moving);
     }
 
     /// <summary>Arriving on a warp tile that leads back does not bounce the character.</summary>
