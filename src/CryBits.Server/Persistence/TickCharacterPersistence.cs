@@ -1,6 +1,5 @@
 using System.Collections.Immutable;
 using System.Globalization;
-using System.Security.Cryptography;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
@@ -160,8 +159,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     private readonly Dictionary<Guid, CharacterEntry> _entriesByCharacter = [];
     /// <summary>Who dropped each player-dropped stack still on the ground, so its pickup is paired.</summary>
     private readonly Dictionary<EntityKey, DroppedStack> _droppedStacks = [];
-    private readonly string _runId = Convert.ToHexString(RandomNumberGenerator.GetBytes(8));
-    private long _dropCount;
     private readonly Dictionary<Guid, PendingPair> _pendingPairs = [];
     private readonly List<Guid> _pendingPairScratch = [];
 
@@ -999,7 +996,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             drop.Tick.Value);
 
         var pending = new PendingReturn(
-            string.Create(CultureInfo.InvariantCulture, $"{_runId}-{++_dropCount}"),
             drop.Item.Value,
             drop.Amount,
             drop.MaxStack > 0 ? drop.MaxStack : int.MaxValue);
@@ -1007,7 +1003,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         owner.RawTick = drop.Tick.Value;
         owner.ProjectionConsumed = false;
 
-        _droppedStacks[drop.GroundItem] = new DroppedStack(drop.Zone, drop.Owner, owner.CharacterId, pending.Id);
+        _droppedStacks[drop.GroundItem] = new DroppedStack(drop.Zone, drop.Owner, owner.CharacterId, pending.Item, drop.Amount);
         return true;
     }
 
@@ -1047,7 +1043,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 pickup.ActorInventory,
                 pickup.ActorEquipment,
                 pickup.Tick.Value);
-            UpdateEntryRawLocked(actor, PendingReturns.Remove(raw, stack.ReturnId), pickup.Tick.Value);
+            UpdateEntryRawLocked(actor, PendingReturns.Remove(raw, stack.Item, stack.Amount), pickup.Tick.Value);
             _droppedStacks.Remove(pickup.GroundItem);
             PruneEntryLocked(actor);
             return true;
@@ -1062,7 +1058,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 pickup.OwnerEquipment,
                 pickup.Tick.Value)
             : AdvancePlayedRecordLocked(owner, owner.Raw, pickup.Tick.Value);
-        ownerRaw = PendingReturns.Remove(ownerRaw, stack.ReturnId);
+        ownerRaw = PendingReturns.Remove(ownerRaw, stack.Item, stack.Amount);
 
         var actorRaw = BuildInventoryRecordLocked(
             actor,
@@ -1274,22 +1270,26 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             // A retained entry knows about pickups made after the record was loaded.
             _entriesByCharacter.TryGetValue(spawn.CharacterId, out var entry);
             var listed = PendingReturns.Read(entry?.Raw ?? spawn.Record);
-            var onGround = _droppedStacks.Values.Select(stack => stack.ReturnId).ToHashSet(StringComparer.Ordinal);
             var record = spawn.Record;
             var kept = new List<PendingReturn>(listed.Count);
 
             foreach (var pending in listed)
             {
-                var returned = onGround.Contains(pending.Id)
-                    ? null
-                    : WithReturnedStack(record, new ContentId<ItemDefinition>(pending.Item), pending.Amount, pending.MaxStack);
-                if (returned is null)
+                // What still lies on the ground is not the character's to take back.
+                var onGround = _droppedStacks.Values
+                    .Where(stack => stack.OwnerCharacterId == spawn.CharacterId && stack.Item == pending.Item)
+                    .Sum(stack => (long)stack.Amount);
+                var missing = (int)Math.Max(0, pending.Amount - onGround);
+                record = WithReturnedStack(
+                    record,
+                    new ContentId<ItemDefinition>(pending.Item),
+                    missing,
+                    pending.MaxStack,
+                    out var unfit);
+                var stays = pending.Amount - (missing - unfit);
+                if (stays > 0)
                 {
-                    kept.Add(pending);
-                }
-                else
-                {
-                    record = returned;
+                    kept.Add(pending with { Amount = stays });
                 }
             }
 
@@ -1317,12 +1317,13 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         }
     }
 
-    /// <summary>Builds a record whose inventory holds a returned dropped stack.</summary>
-    private CharacterRecord? WithReturnedStack(
+    /// <summary>Builds a record whose inventory holds as much of a returned dropped stack as fits.</summary>
+    private CharacterRecord WithReturnedStack(
         CharacterRecord record,
         ContentId<ItemDefinition> item,
         int amount,
-        int maxStack)
+        int maxStack,
+        out int unfit)
     {
         var slots = record.State.Inventory;
         var next = new List<InventorySlotState>(slots.Length + 1);
@@ -1368,9 +1369,10 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             remaining -= take;
         }
 
-        if (remaining > 0)
+        unfit = remaining;
+        if (remaining == amount)
         {
-            return null;
+            return record;
         }
 
         var state = record.State with { Inventory = [.. next] };
@@ -1386,11 +1388,17 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             return;
         }
 
-        owner.Raw = PendingReturns.Remove(owner.Raw, stack.ReturnId);
-        owner.ProjectionConsumed = false;
+        owner.Raw = PendingReturns.Remove(owner.Raw, stack.Item, stack.Amount);
         _queue.Discard(owner.CharacterId);
-        if (!TryEnqueueRecord(owner.Raw, CharacterSavePriority.Disconnect))
+        if (TryEnqueueRecord(owner.Raw, CharacterSavePriority.Disconnect))
         {
+            // The queued save carries the change. An owner who already left has nothing else to wait for,
+            // so the entry is not held in memory until that character comes back.
+            owner.ProjectionConsumed &= !owner.Bound;
+        }
+        else
+        {
+            owner.ProjectionConsumed = false;
             _logger.LogError(
                 "The expired drop of character {CharacterId} could not be queued for saving; it may be returned to them.",
                 owner.CharacterId);
@@ -2352,7 +2360,8 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         ZoneId Zone,
         EntityKey OwnerKey,
         Guid OwnerCharacterId,
-        string ReturnId);
+        Guid Item,
+        int Amount);
 
     /// <summary>The staged item custody operation kind.</summary>
     private enum CustodyKind
