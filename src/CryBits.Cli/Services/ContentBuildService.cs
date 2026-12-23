@@ -108,6 +108,23 @@ public sealed class ContentBuildService
                     "modules")]);
         }
 
+        var outputDirectory = Path.GetDirectoryName(Path.GetFullPath(outputPath))!;
+        if (Overlapped(outputDirectory, authoringRoot, modulesDirectory) is { } source)
+        {
+            return new ContentBuildOutcome(
+                false,
+                1,
+                effective,
+                ContentHash.Empty,
+                null,
+                [new Diagnostic(
+                    "cli.output.overlaps",
+                    DiagnosticSeverity.Error,
+                    $"The output folder '{outputDirectory}' overlaps the source folder '{source}'. "
+                    + "Build into a folder of its own.",
+                    "output")]);
+        }
+
         var result = ContentCompiler.Compile(
             new ContentCompileRequest(
                 authoringRoot,
@@ -117,18 +134,16 @@ public sealed class ContentBuildService
                 Strict: true,
                 OutputPath: outputPath));
 
-        if (result.Success && modulesDirectory is not null)
+        if (result.Success && modulesDirectory is not null
+            && CopyModules(modulesDirectory, outputDirectory) is { } copied)
         {
-            if (CopyModules(modulesDirectory, Path.GetDirectoryName(Path.GetFullPath(outputPath))!) is { } failure)
-            {
-                return new ContentBuildOutcome(
-                    false,
-                    1,
-                    effective,
-                    result.BundleHash,
-                    result.BundlePath,
-                    [.. result.Diagnostics, failure]);
-            }
+            return new ContentBuildOutcome(
+                copied.Severity != DiagnosticSeverity.Error,
+                copied.Severity != DiagnosticSeverity.Error ? 0 : 1,
+                effective,
+                result.BundleHash,
+                result.BundlePath,
+                [.. result.Diagnostics, copied]);
         }
 
         return new ContentBuildOutcome(
@@ -140,47 +155,138 @@ public sealed class ContentBuildService
             result.Diagnostics);
     }
 
-    /// <summary>Replaces a game folder's module outputs from a module source folder.</summary>
+    /// <summary>The file in a game folder that lists what <c>build</c> copied into it.</summary>
+    private const string CopiedListName = ".crybits-build";
+
+    /// <summary>The folders of an authoring root or a module folder that hold source files.</summary>
+    private static readonly string[] SourceFolders =
+        ["definitions", "maps", "localization", "ui", "assets", ModuleFolder.Name];
+
+    /// <summary>
+    /// Returns the source folder the output folder would write into: the output is that folder, holds it,
+    /// or lies inside one of its source folders.
+    /// </summary>
+    private static string? Overlapped(string output, string authoringRoot, string? modulesDirectory)
+    {
+        foreach (var source in new[] { authoringRoot, modulesDirectory })
+        {
+            if (string.IsNullOrWhiteSpace(source))
+            {
+                continue;
+            }
+
+            var root = Path.GetFullPath(source);
+            if (IsWithin(root, output)
+                || SourceFolders.Any(folder => IsWithin(output, Path.Combine(root, folder))))
+            {
+                return root;
+            }
+        }
+
+        return null;
+    }
+
+    private static bool IsWithin(string path, string folder)
+    {
+        var relative = Path.GetRelativePath(Path.GetFullPath(folder), Path.GetFullPath(path));
+        return !Path.IsPathRooted(relative)
+            && relative != ".."
+            && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// Copies module DLLs and definitions into a game folder. Only files an earlier build copied are replaced
+    /// or removed; anything else in the game folder stays.
+    /// </summary>
     /// <param name="modulesDirectory">The folder holding the module DLLs and optional <c>definitions</c>.</param>
     /// <param name="outputDirectory">The game folder that receives <c>modules</c> and <c>definitions</c>.</param>
-    /// <returns>A diagnostic when the copy failed, or <see langword="null"/> on success.</returns>
+    /// <returns>An error when the copy failed, a warning about module files kept, or <see langword="null"/>.</returns>
     private static Diagnostic? CopyModules(string modulesDirectory, string outputDirectory)
     {
-        var staging = Path.Combine(outputDirectory, ".modules-staging");
         try
         {
-            if (Directory.Exists(staging))
+            // Game folder path (with '/') to source file.
+            var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            foreach (var file in Directory.GetFiles(modulesDirectory, "*.dll"))
             {
-                Directory.Delete(staging, recursive: true);
+                files.Add($"{ModuleFolder.Name}/{Path.GetFileName(file)}", file);
             }
 
-            var stagedModules = Directory.CreateDirectory(Path.Combine(staging, ModuleFolder.Name)).FullName;
-            foreach (var file in Directory.GetFiles(modulesDirectory, "*.dll").Order(StringComparer.Ordinal))
-            {
-                File.Copy(file, Path.Combine(stagedModules, Path.GetFileName(file)), overwrite: true);
-            }
-
-            var stagedDefinitions = Path.Combine(staging, "definitions");
             var sourceDefinitions = Path.Combine(modulesDirectory, "definitions");
             if (Directory.Exists(sourceDefinitions))
             {
-                foreach (var file in Directory.GetFiles(sourceDefinitions, "*.json", SearchOption.AllDirectories)
-                    .Order(StringComparer.Ordinal))
+                foreach (var file in Directory.GetFiles(sourceDefinitions, "*.json", SearchOption.AllDirectories))
                 {
-                    var target = Path.Combine(
-                        stagedDefinitions,
-                        Path.GetRelativePath(sourceDefinitions, file));
-                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                    File.Copy(file, target, overwrite: true);
+                    var relative = Path.GetRelativePath(sourceDefinitions, file).Replace('\\', '/');
+                    files.Add($"definitions/{relative}", file);
                 }
             }
 
-            ReplaceDirectory(stagedModules, Path.Combine(outputDirectory, ModuleFolder.Name));
-            ReplaceDirectory(stagedDefinitions, Path.Combine(outputDirectory, "definitions"));
-            return null;
+            var list = Path.Combine(outputDirectory, CopiedListName);
+            var copiedBefore = File.Exists(list)
+                ? File.ReadAllLines(list)
+                    .Where(line => (line.StartsWith("definitions/", StringComparison.Ordinal)
+                            || line.StartsWith(ModuleFolder.Name + "/", StringComparison.Ordinal))
+                        && !line.Split('/').Contains(".."))
+                    .ToHashSet(StringComparer.Ordinal)
+                : [];
+
+            // Check every target before changing anything.
+            foreach (var (name, source) in files)
+            {
+                var target = Path.Combine(outputDirectory, name);
+                if (!copiedBefore.Contains(name)
+                    && File.Exists(target)
+                    && !File.ReadAllBytes(target).AsSpan().SequenceEqual(File.ReadAllBytes(source)))
+                {
+                    return new Diagnostic(
+                        "cli.modules.output_conflict",
+                        DiagnosticSeverity.Error,
+                        $"'{target}' exists and was not written by an earlier build. Delete it, or build into "
+                        + "another folder.",
+                        "modules");
+                }
+            }
+
+            foreach (var name in copiedBefore.Where(name => !files.ContainsKey(name)))
+            {
+                var target = Path.Combine(outputDirectory, name);
+                if (File.Exists(target))
+                {
+                    File.Delete(target);
+                    RemoveEmptyFolders(Path.GetDirectoryName(target)!, outputDirectory);
+                }
+            }
+
+            // Written before the copy, so an interrupted build can still replace its own files.
+            Directory.CreateDirectory(outputDirectory);
+            File.WriteAllLines(list, files.Keys);
+            foreach (var (name, source) in files)
+            {
+                var target = Path.Combine(outputDirectory, name);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(source, target, overwrite: true);
+            }
+
+            var modules = Path.Combine(outputDirectory, ModuleFolder.Name);
+            var kept = Directory.Exists(modules)
+                ? Directory.GetFiles(modules, "*.dll")
+                    .Select(Path.GetFileName)
+                    .Where(name => !files.ContainsKey($"{ModuleFolder.Name}/{name}"))
+                    .Order(StringComparer.Ordinal)
+                    .ToArray()
+                : [];
+            return kept.Length == 0
+                ? null
+                : new Diagnostic(
+                    "cli.modules.kept",
+                    DiagnosticSeverity.Warning,
+                    $"'{modules}' also holds {string.Join(", ", kept)}, which this build did not copy. "
+                    + "The server and client load them.",
+                    "modules");
         }
         catch (Exception exception) when (
-            exception is IOException or UnauthorizedAccessException or DirectoryNotFoundException or ArgumentException)
+            exception is IOException or UnauthorizedAccessException or ArgumentException)
         {
             return new Diagnostic(
                 "cli.modules.copy_failed",
@@ -188,36 +294,14 @@ public sealed class ContentBuildService
                 $"The modules folder '{modulesDirectory}' could not be copied: {exception.Message}",
                 "modules");
         }
-        finally
-        {
-            try
-            {
-                if (Directory.Exists(staging))
-                {
-                    Directory.Delete(staging, recursive: true);
-                }
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                // The staging folder is disposable; a failed cleanup must not hide the real outcome.
-            }
-        }
     }
 
-    private static void ReplaceDirectory(string staged, string target)
+    private static void RemoveEmptyFolders(string folder, string stopAt)
     {
-        if (Directory.Exists(target))
+        while (!IsWithin(stopAt, folder) && !Directory.EnumerateFileSystemEntries(folder).Any())
         {
-            Directory.Delete(target, recursive: true);
-        }
-        else if (File.Exists(target))
-        {
-            File.Delete(target);
-        }
-
-        if (Directory.Exists(staged))
-        {
-            Directory.Move(staged, target);
+            Directory.Delete(folder);
+            folder = Path.GetDirectoryName(folder)!;
         }
     }
 
