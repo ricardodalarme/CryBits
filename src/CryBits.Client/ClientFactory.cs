@@ -3,6 +3,7 @@ using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Modules;
 using CryBits.Client.Session;
+using CryBits.Client.SinglePlayer;
 using CryBits.Client.Replication;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
@@ -16,17 +17,20 @@ public sealed class ClientGraph : IAsyncDisposable
     private readonly ClientCompositionOptions _options;
     private readonly IClientConnectionFactory _connections;
     private readonly ContentCache _cache = new();
+    private readonly LocalServer? _localServer;
 
     private ClientGraph(
         ClientCompositionOptions options,
         IClientConnectionFactory connections,
         GameFolder game,
-        ClientModuleHost modules)
+        ClientModuleHost modules,
+        LocalServer? localServer)
     {
         _options = options;
         _connections = connections;
         Game = game;
         Modules = modules;
+        _localServer = localServer;
         World = new ReplicaWorld();
         Player = new ClientUiLocalPlayer();
         Content = new ActiveContent();
@@ -53,10 +57,14 @@ public sealed class ClientGraph : IAsyncDisposable
     /// <summary>The live session.</summary>
     public LiveClientSession Session { get; private set; } = null!;
 
+    /// <summary>The single-player server this client started, if any.</summary>
+    public LocalServer? LocalServer => _localServer;
+
     /// <summary>Reads the game folder and prepares a session. Nothing connects yet.</summary>
     /// <param name="options">The command line.</param>
+    /// <param name="cancellationToken">Cancels starting a single-player server.</param>
     /// <returns>The graph.</returns>
-    public static ClientGraph Create(LaunchOptions options)
+    public static async Task<ClientGraph> CreateAsync(LaunchOptions options, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -66,17 +74,35 @@ public sealed class ClientGraph : IAsyncDisposable
         };
         var cache = new ContentCache();
         var gameFolder = GameFolder.Open(options.Game, cache);
+        LocalServer? local = null;
+        if (options.SinglePlayer)
+        {
+            local = await LocalServer.StartAsync(options, cancellationToken).ConfigureAwait(false);
+            composition = composition with
+            {
+                Connection = composition.Connection with { Host = "127.0.0.1", Port = local.Port },
+            };
+        }
+
         var graph = new ClientGraph(
             composition,
             new UdpClientConnectionFactory(composition.Connection),
             gameFolder,
-            ClientModuleHost.Load(options.Game));
+            ClientModuleHost.Load(options.Game),
+            local);
         graph.Start(cache);
         return graph;
     }
 
     /// <inheritdoc />
-    public ValueTask DisposeAsync() => Session.DisposeAsync();
+    public async ValueTask DisposeAsync()
+    {
+        await Session.DisposeAsync().ConfigureAwait(false);
+        if (_localServer is not null)
+        {
+            await _localServer.DisposeAsync().ConfigureAwait(false);
+        }
+    }
 
     private void Start(ContentCache cache)
     {

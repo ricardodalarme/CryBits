@@ -1,0 +1,34 @@
+using CryBits.Client;
+
+namespace CryBits.Client.Tests;
+
+public sealed class LaunchOptionsTests
+{
+    [Fact]
+    public void Single_player_is_a_flag_and_keeps_the_other_options()
+    {
+        LaunchOptions options = LaunchOptions.Parse(
+        [
+            "--game", "artifacts/game",
+            "--single-player",
+            "--database", "saves/hero.db",
+            "--server-program", "artifacts/bin/CryBits.Server.App/debug/CryBits.Server.App.dll",
+            "--volume", "0",
+        ]);
+
+        Assert.True(options.SinglePlayer);
+        Assert.Equal("artifacts/game", options.Game);
+        Assert.Equal("saves/hero.db", options.Database);
+        Assert.EndsWith("CryBits.Server.App.dll", options.ServerProgram, StringComparison.Ordinal);
+        Assert.Equal(0f, options.Volume);
+    }
+
+    [Fact]
+    public void An_unknown_option_still_fails_with_the_usage()
+    {
+        ArgumentException error = Assert.Throws<ArgumentException>(() => LaunchOptions.Parse(["--nope", "1"]));
+
+        Assert.Contains("Unknown option", error.Message, StringComparison.Ordinal);
+        Assert.Contains("--single-player", error.Message, StringComparison.Ordinal);
+    }
+}

@@ -1,0 +1,199 @@
+using CryBits.Client;
+using CryBits.Client.Tests;
+using CryBits.Client.Connection;
+using CryBits.Client.Content;
+using CryBits.Client.Session;
+using CryBits.Client.SinglePlayer;
+using CryBits.Content.Bundles;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Pipeline;
+using CryBits.Content.Reading;
+using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Rendering.Views;
+using CryBits.Server.Composition;
+
+namespace CryBits.EndToEnd.Tests;
+
+/// <summary>Single-player starts the real server program and saves to SQLite beside the game.</summary>
+public sealed class SinglePlayerTests
+{
+    [Fact]
+    public async Task The_client_starts_a_real_server_and_a_player_moves_in_the_production_world()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string root = Directory.CreateTempSubdirectory("crybits-single-player-").FullName;
+        try
+        {
+            string game = Path.Combine(root, "game");
+            Directory.CreateDirectory(game);
+            BuildStarterGame(game);
+            string database = Path.Combine(root, "save.db");
+            var options = new LaunchOptions
+            {
+                Game = game,
+                SinglePlayer = true,
+                Database = database,
+                ServerProgram = LocalServer.ResolveProgram(null),
+            };
+
+            await using LocalServer server = await LocalServer.StartAsync(options, ct);
+
+            Assert.True(server.IsRunning);
+            Assert.True(File.Exists(database));
+            Assert.True(server.Port > 0);
+
+            ClientCompositionOptions defaults = HostTestKit.OnlineOptions();
+            ClientCompositionOptions clientOptions = defaults with
+            {
+                Connection = new ClientConnectionOptions { Host = "127.0.0.1", Port = server.Port },
+            };
+            var cache = new ContentCache();
+            await using LiveClientSession client = HostTestKit.Session(
+                clientOptions,
+                new UdpClientConnectionFactory(clientOptions.Connection),
+                new GameLoader(Path.Combine(game, GameContent.BundleName), cache),
+                cache);
+
+            Assert.True((await client.RegisterAsync("hero", "password-1", ct)).Succeeded);
+            Assert.True((await client.LoginAsync("hero", "password-1", ct)).Succeeded);
+            Assert.True((await client.CreateCharacterAsync("Alice", ct)).Succeeded);
+            var created = Assert.Single((await client.ListCharactersAsync(ct)).Characters);
+            Assert.True((await client.SelectCharacterAsync(created.Id, ct)).Succeeded);
+
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            deadline.CancelAfter(TimeSpan.FromSeconds(30));
+            while (!client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out _))
+            {
+                client.Pump();
+                await Task.Delay(25, deadline.Token);
+            }
+
+            // The production movement system moves the character on the server and replicates the new tile.
+            TilePosition start = Self(client).Position.Tile;
+            using var moving = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            moving.CancelAfter(TimeSpan.FromSeconds(10));
+            while (Self(client).Position.Tile == start)
+            {
+                await client.SendMoveAsync(CryBits.Contracts.Movement.Free.Heading.FromVector(0, 1024 * 4), run: false, moving.Token);
+                await Task.Delay(33, moving.Token);
+                client.Pump();
+            }
+
+            Assert.NotEqual(start, Self(client).Position.Tile);
+            Assert.True(Nearest(client, EntityKind.Npc) is not null, "the production world loads its NPCs");
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(root, recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+        }
+    }
+
+    [Fact]
+    public async Task The_client_graph_starts_and_stops_its_own_local_server()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string root = Directory.CreateTempSubdirectory("crybits-single-player-").FullName;
+        try
+        {
+            string game = Path.Combine(root, "game");
+            Directory.CreateDirectory(game);
+            BuildStarterGame(game);
+            var options = new LaunchOptions
+            {
+                Game = game,
+                SinglePlayer = true,
+                Database = Path.Combine(root, "save.db"),
+            };
+
+            ClientGraph graph = await ClientGraph.CreateAsync(options, ct);
+            LocalServer? server = graph.LocalServer;
+            Assert.NotNull(server);
+            Assert.True(server!.IsRunning);
+            Assert.True(server.Port > 0);
+
+            await graph.DisposeAsync();
+            Assert.False(server.IsRunning);
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(root, recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+        }
+    }
+
+    [Fact]
+    public void The_product_has_one_gameplay_zone_layout()
+    {
+        Type[] layouts = [.. typeof(CryBits.Server.Ticking.IServerZoneLayout).Assembly
+            .GetTypes()
+            .Where(type => typeof(CryBits.Server.Ticking.IServerZoneLayout).IsAssignableFrom(type)
+                && type is { IsClass: true, IsAbstract: false }
+                && type != typeof(CryBits.Server.Ticking.EmptyServerZoneLayout))];
+
+        Assert.Equal([typeof(CryBits.Server.Composition.ProductionServerZoneLayout)], layouts);
+    }
+
+    private static ReplicaEntity Self(LiveClientSession client)
+    {
+        Assert.True(client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out ReplicaEntity? self));
+        return self;
+    }
+
+    private static ReplicaEntity? Nearest(LiveClientSession client, EntityKind kind)
+    {
+        ReplicaEntity self = Self(client);
+        return client.Runtime.Synchronizer.World.Entities
+            .Where(entity => entity.Kind == kind && entity.Vitals.Hp > 0)
+            .OrderBy(entity => self.Position.World.DistanceSquared(entity.Position.World))
+            .FirstOrDefault();
+    }
+
+    private static void BuildStarterGame(string output)
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "CryBits.slnx")))
+        {
+            root = root.Parent;
+        }
+
+        Assert.NotNull(root);
+        string source = Path.Combine(root.FullName, "samples", "StarterGame");
+        ContentCompileResult result = ContentCompiler.Compile(new ContentCompileRequest(
+            source,
+            Path.Combine(source, "assets"),
+            ContentRevision.New(),
+            ContentSchemaVersion.Current,
+            Strict: true,
+            Path.Combine(output, GameContent.BundleName)));
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));
+    }
+
+    private sealed class GameLoader(string bundlePath, ContentCache cache) : IContentSnapshotLoader
+    {
+        public async Task<ContentSnapshotLoadResult> LoadAsync(ContentRevision revision, CancellationToken ct = default)
+        {
+            byte[] bundle = await File.ReadAllBytesAsync(bundlePath, ct);
+            ContentHash hash = ContentHash.From(bundle);
+            Assert.True(cache.Store(revision, hash, bundle).Success);
+            var decoded = ContentBundleSnapshotReader.Read(
+                bundle,
+                ContentSchemaIdentity.Compute(ContentSchemaVersion.Current),
+                revision);
+            Assert.True(decoded.Success, decoded.Error?.Message);
+            return ContentSnapshotLoadResult.Ok(decoded.Snapshot!, hash);
+        }
+    }
+}
