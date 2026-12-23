@@ -5,7 +5,7 @@ using Spectre.Console.Cli;
 
 namespace CryBits.Cli.Mcp;
 
-/// <summary><c>crybits mcp</c>: serves the play tools to an AI agent over standard input and output.</summary>
+/// <summary><c>crybits mcp</c>: serves the make, edit and play tools to an AI agent over standard input and output.</summary>
 public sealed class McpCommand : AsyncCommand
 {
     /// <inheritdoc />
@@ -21,11 +21,13 @@ public sealed class McpCommand : AsyncCommand
         builder.Services.AddSingleton(new Repository(Repository.Find()));
         builder.Services.AddSingleton<PlaySession>();
         builder.Services.AddSingleton<ContentSession>();
+        builder.Services.AddSingleton<EditorTools>();
         builder.Services.AddMcpServer()
             .WithStdioServerTransport()
             .WithTools<PlayTools>()
             .WithTools<WindowTools>()
-            .WithTools<ContentTools>();
+            .WithTools<ContentTools>()
+            .WithTools<EditorTools>();
 
         // The container disposes the session when the client closes the pipe, which stops everything it started.
         await builder.Build().RunAsync(cancellationToken).ConfigureAwait(false);

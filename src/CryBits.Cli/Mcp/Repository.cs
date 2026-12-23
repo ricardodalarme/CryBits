@@ -31,6 +31,27 @@ public sealed record Repository(string Root)
     /// <returns>The built assembly.</returns>
     public async Task<string> BuildAsync(string project, CancellationToken cancellationToken)
     {
+        // Two agents can start programs in the same checkout at once; one build at a time keeps their
+        // shared output folders intact.
+        string lockFolder = Path.Combine(Root, "artifacts", ".build");
+        Directory.CreateDirectory(lockFolder);
+        FileStream buildLock;
+        while (true)
+        {
+            try
+            {
+                buildLock = new FileStream(Path.Combine(lockFolder, "programs.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
+                break;
+            }
+            catch (IOException)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        using (buildLock)
+        {
         var start = new ProcessStartInfo("dotnet")
         {
             WorkingDirectory = Root,
@@ -54,5 +75,6 @@ public sealed record Repository(string Root)
         }
 
         return Path.Combine(Root, "artifacts", "bin", project, "debug", project + ".dll");
+        }
     }
 }

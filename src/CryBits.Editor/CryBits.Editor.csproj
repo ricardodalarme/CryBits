@@ -10,6 +10,7 @@
   <ItemGroup>
     <PackageReference Include="Avalonia" />
     <PackageReference Include="Avalonia.Desktop" />
+    <PackageReference Include="Avalonia.Headless" />
     <PackageReference Include="Avalonia.Fonts.Inter" />
     <PackageReference Include="Nox.Avalonia" />
     <PackageReference Include="Nox.Avalonia.PropertyGrid" />
