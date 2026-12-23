@@ -333,6 +333,27 @@ public sealed class DefinitionFormSchema
             return;
         }
 
+        if (effective == typeof(LookTint))
+        {
+            fields.Add(new DefinitionFieldSpec
+            {
+                Name = path,
+                DisplayName = display,
+                Category = categoryName,
+                Description = "A colour as #rrggbb, or #rrggbbaa to let some through.",
+                ValueType = typeof(string),
+                Kind = DefinitionFieldKind.Text,
+                Getter = record => LookFormFields.FormatTint((LookTint?)RecordAccess.GetPath(record, path)),
+                Setter = (record, value) => RecordAccess.SetPath(
+                    record,
+                    path,
+                    LookFormFields.ParseTint(value as string)
+                        ?? (nullableUnderlying is null ? throw new ArgumentException($"{display} needs a colour.") : (LookTint?)null)),
+                IsRequired = nullableUnderlying is null,
+            });
+            return;
+        }
+
         if (effective == typeof(string))
         {
             fields.Add(new DefinitionFieldSpec

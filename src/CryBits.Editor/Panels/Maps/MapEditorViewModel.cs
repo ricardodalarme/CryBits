@@ -672,10 +672,15 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         }
     }
 
+    private string WeatherName(ContentId<WeatherDefinition>? id) =>
+        id is not { } weather ? "none"
+        : _definitions.Weathers.TryGet(weather, out var found) ? GameText.Read(_localization, found.Name)
+        : "missing";
+
     /// <summary>A readable environment summary.</summary>
     public string EnvironmentSummary => _map is { } map
         ? FormattableString.Invariant(
-            $"darkness {map.Definition.Environment.Darkness} · weather {map.Definition.Environment.Weather} · music {Asset(map.Definition.Environment.Music)} · fog {Asset(map.Definition.Environment.FogTexture)}")
+            $"darkness {map.Definition.Environment.Darkness} · weather {WeatherName(map.Definition.Environment.Weather)} · music {Asset(map.Definition.Environment.Music)} · fog {Asset(map.Definition.Environment.FogTexture)}")
         : "No map open";
 
     /// <summary>A readable selection summary.</summary>

@@ -98,7 +98,7 @@ public sealed class StarterGameEditingTests : IDisposable
         Assert.Empty(dialogs.Errors);
         Assert.Empty(shell.Diagnostics);
         var maps = (MapEditorViewModel)shell.Modules.Single(static module => module.Id == "maps");
-        Assert.Equal(["Clearing village", "Cyclops cave", "Old wilds"], maps.MapChoices.Order(StringComparer.Ordinal));
+        Assert.Equal(["Clearing village", "Cyclops cave", "Old wilds", "Village house"], maps.MapChoices.Order(StringComparer.Ordinal));
         Assert.Contains("Nature", maps.Palette.Select(static entry => entry.DisplayText));
         Assert.NotNull(maps.SelectedPaletteImage);
         Screenshot(window, "maps");
