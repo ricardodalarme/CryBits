@@ -395,6 +395,19 @@ public sealed class ContentToolMoreTests
             Assert.DoesNotContain(
                 AppDomain.CurrentDomain.GetAssemblies(),
                 static assembly => assembly.GetName().Name == "Mining.Client");
+
+            // `..` after a linked folder leaves the project although the target text does not.
+            File.Delete(Path.Combine(modules, "evil.dll"));
+            var elsewhere = Directory.CreateDirectory(Path.Combine(outside, "dir")).FullName;
+            Directory.CreateSymbolicLink(
+                Path.Combine(modules, "sub"), Path.GetRelativePath(modules, elsewhere));
+            File.CreateSymbolicLink(Path.Combine(modules, "x.dll"), "sub/../Mining.Client.dll");
+            var chainFailure = await Assert.ThrowsAsync<McpException>(
+                () => tools.DescribeFields("mygame.ore", game, ct));
+            Assert.Contains("content.path.outside-project", chainFailure.Message, StringComparison.Ordinal);
+            Assert.DoesNotContain(
+                AppDomain.CurrentDomain.GetAssemblies(),
+                static assembly => assembly.GetName().Name == "Mining.Client");
         }
         finally
         {

@@ -8,6 +8,8 @@ namespace CryBits.Content.Pipeline.Tools;
 /// </remarks>
 public static class ContentPaths
 {
+    private const int MaxLinkHops = 40;
+
     /// <summary>Resolves one project-relative path and refuses escapes.</summary>
     /// <param name="projectRoot">The absolute project folder root.</param>
     /// <param name="relativePath">The relative path supplied by the tool caller.</param>
@@ -93,55 +95,114 @@ public static class ContentPaths
         return full;
     }
 
+    /// <summary>Refuses a project folder that holds a symbolic link leading outside of it.</summary>
+    /// <remarks>
+    /// Loading a project reads its whole tree, so every link is checked first. Linked folders are not
+    /// entered: a link that stays inside leads to entries this walk already visits.
+    /// </remarks>
+    /// <param name="projectRoot">The project folder root.</param>
+    /// <exception cref="ContentToolException">A link leads outside the folder or cannot be resolved.</exception>
+    public static void RequireLinksInside(string projectRoot)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(projectRoot);
+        var root = Path.GetFullPath(projectRoot);
+        var pending = new Stack<DirectoryInfo>();
+        pending.Push(new DirectoryInfo(root));
+        while (pending.TryPop(out var directory))
+        {
+            foreach (var entry in directory.EnumerateFileSystemInfos())
+            {
+                if (entry.LinkTarget is not null)
+                {
+                    ResolveInsideProject(root, Path.GetRelativePath(root, entry.FullName));
+                }
+                else if (entry is DirectoryInfo child)
+                {
+                    pending.Push(child);
+                }
+            }
+        }
+    }
+
     private static ContentToolException Outside(string relativePath, string reason) =>
         new(
             "content.path.outside-project",
             FormattableString.Invariant($"The path '{relativePath}' is refused: {reason}."));
 
+    // Always case-sensitive: folding case would accept a sibling folder on a case-sensitive volume.
     private static bool IsWithin(string root, string path)
     {
-        var fullRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
-        var fullPath = Path.GetFullPath(path);
-        var comparison = OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
-            ? StringComparison.OrdinalIgnoreCase
-            : StringComparison.Ordinal;
-        if (string.Equals(fullPath, fullRoot, comparison))
-        {
-            return true;
-        }
-
-        return fullPath.StartsWith(fullRoot + Path.DirectorySeparatorChar, comparison);
+        var fullRoot = Path.TrimEndingDirectorySeparator(root);
+        return string.Equals(path, fullRoot, StringComparison.Ordinal) ||
+            path.StartsWith(
+                Path.EndsInDirectorySeparator(fullRoot) ? fullRoot : fullRoot + Path.DirectorySeparatorChar,
+                StringComparison.Ordinal);
     }
 
-    /// <summary>Resolves every symbolic link along a path, keeping the final absolute path.</summary>
+    /// <summary>Resolves every symbolic link along a path the way the file system follows them.</summary>
+    /// <remarks>
+    /// A link target is walked one segment at a time, so <c>..</c> applies to the folder a preceding
+    /// link leads to and not to the text of the target.
+    /// </remarks>
     /// <param name="path">The path to resolve.</param>
-    /// <returns>The path with symbolic link components resolved.</returns>
+    /// <returns>The path without symbolic link components.</returns>
+    /// <exception cref="IOException">The path follows too many links.</exception>
     public static string ResolveRealPath(string path)
     {
         var full = Path.GetFullPath(path);
-        var root = Path.GetPathRoot(full) ?? string.Empty;
-        var current = root;
-        var remainder = full[root.Length..].Split(
-            [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
-            StringSplitOptions.RemoveEmptyEntries);
-        foreach (var segment in remainder)
+        var current = Path.GetPathRoot(full) ?? string.Empty;
+        var pending = new Stack<string>();
+        Push(pending, full[current.Length..]);
+        var hops = 0;
+        while (pending.TryPop(out var segment))
         {
+            if (segment == ".")
+            {
+                continue;
+            }
+
+            if (segment == "..")
+            {
+                current = Path.GetDirectoryName(current) ?? current;
+                continue;
+            }
+
             var next = Path.Combine(current, segment);
             FileSystemInfo info = Directory.Exists(next)
                 ? new DirectoryInfo(next)
                 : new FileInfo(next);
-            if (info.LinkTarget is not null)
+            if (info.LinkTarget is not { } target)
             {
-                var target = info.ResolveLinkTarget(returnFinalTarget: true);
-                if (target is not null)
-                {
-                    next = ResolveRealPath(target.FullName);
-                }
+                current = next;
+                continue;
             }
 
-            current = next;
+            if (++hops > MaxLinkHops)
+            {
+                throw new IOException(FormattableString.Invariant($"'{path}' follows too many symbolic links."));
+            }
+
+            if (Path.IsPathRooted(target))
+            {
+                var targetRoot = Path.GetPathRoot(target)!;
+                current = Path.IsPathFullyQualified(target) ? targetRoot : Path.GetPathRoot(current)!;
+                target = target[targetRoot.Length..];
+            }
+
+            Push(pending, target);
         }
 
-        return Path.GetFullPath(current);
+        return current;
+    }
+
+    private static void Push(Stack<string> pending, string path)
+    {
+        var segments = path.Split(
+            [Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar],
+            StringSplitOptions.RemoveEmptyEntries);
+        for (var index = segments.Length - 1; index >= 0; index--)
+        {
+            pending.Push(segments[index]);
+        }
     }
 }

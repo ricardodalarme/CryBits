@@ -5,6 +5,7 @@ using CryBits.Content.Reading;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
+using CryBits.Content.Pipeline.Tools;
 using CryBits.Content.Pipeline.Workspace.Publishing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
@@ -24,6 +25,7 @@ namespace CryBits.Content.Pipeline.Folders;
 /// The folder has the layout the content compiler reads: <c>rules.json</c>, <c>assets.json</c>,
 /// <c>definitions/</c>, <c>maps/</c>, <c>localization/</c>, <c>ui/</c> and <c>assets/</c>. A save writes
 /// only what changed since the folder was opened, so a Git diff shows the edit and nothing else.
+/// Nothing is read, written or deleted through a symbolic link that leads outside the folder.
 /// </remarks>
 public sealed class ProjectFolder
 {
@@ -77,6 +79,15 @@ public sealed class ProjectFolder
         if (!File.Exists(System.IO.Path.Combine(root, "rules.json")))
         {
             throw new ProjectFolderException($"'{root}' is not a CryBits project: it has no rules.json.");
+        }
+
+        try
+        {
+            ContentPaths.RequireLinksInside(root);
+        }
+        catch (Exception exception) when (exception is ContentToolException or IOException or UnauthorizedAccessException)
+        {
+            throw new ProjectFolderException(exception.Message, exception);
         }
 
         // Fingerprint first: a file changed while compiling is then reported at save instead of missed.
@@ -344,9 +355,10 @@ public sealed class ProjectFolder
 
         list.Add(entry);
         var bytes = Serialize(root);
+        var asset = Full($"assets/{path}");
         try
         {
-            Write(Full($"assets/{path}"), content);
+            Write(asset, content);
             Write(Full(Manifest), bytes);
             var assets = Open(Path).Snapshot.Assets;
             _seen[Manifest] = ContentHash.From(bytes);
@@ -355,7 +367,7 @@ public sealed class ProjectFolder
         }
         catch
         {
-            File.Delete(Full($"assets/{path}"));
+            File.Delete(asset);
             if (original is null)
             {
                 File.Delete(Full(Manifest));
@@ -611,7 +623,18 @@ public sealed class ProjectFolder
             : [];
     }
 
-    private string Full(string relative) => System.IO.Path.Combine(Path, relative);
+    /// <summary>The path of a project file, refused when a link would take it outside the folder.</summary>
+    private string Full(string relative)
+    {
+        try
+        {
+            return ContentPaths.ResolveInsideProject(Path, relative);
+        }
+        catch (ContentToolException exception)
+        {
+            throw new ProjectFolderException(exception.Message, exception);
+        }
+    }
 
     private bool Matches(string file) =>
         File.Exists(Full(file))
@@ -630,7 +653,9 @@ public sealed class ProjectFolder
     {
         Directory.CreateDirectory(System.IO.Path.GetDirectoryName(target)!);
         var temporary = target + ".tmp";
-        using (var stream = new FileStream(temporary, FileMode.Create, FileAccess.Write))
+        // A link left at the temporary name is removed, never written through.
+        File.Delete(temporary);
+        using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write))
         {
             stream.Write(bytes);
             stream.Flush(flushToDisk: true);
