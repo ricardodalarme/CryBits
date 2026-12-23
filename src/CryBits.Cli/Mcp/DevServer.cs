@@ -34,6 +34,9 @@ public sealed class DevServer : IDisposable
     /// <summary>The development world seed the server was started with.</summary>
     public ulong Seed { get; private set; } = 1;
 
+    /// <summary>Whether the development tick loop is paused.</summary>
+    public bool IsPaused { get; private set; }
+
     /// <summary>Whether the server program is still running.</summary>
     public bool IsRunning => !_process.HasExited;
 
@@ -106,14 +109,24 @@ public sealed class DevServer : IDisposable
     /// <summary>Pauses the development tick loop.</summary>
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns>The server's confirmation line.</returns>
-    public async Task<string> PauseAsync(CancellationToken cancellationToken = default) =>
-        Check(await SendConsoleAsync("pause", "Development server paused.", cancellationToken).ConfigureAwait(false));
+    public async Task<string> PauseAsync(CancellationToken cancellationToken = default)
+    {
+        string line = Check(
+            await SendConsoleAsync("pause", "Development server paused.", cancellationToken).ConfigureAwait(false));
+        IsPaused = true;
+        return line;
+    }
 
     /// <summary>Resumes the development tick loop.</summary>
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns>The server's confirmation line.</returns>
-    public async Task<string> ResumeAsync(CancellationToken cancellationToken = default) =>
-        Check(await SendConsoleAsync("resume", "Development server resumed.", cancellationToken).ConfigureAwait(false));
+    public async Task<string> ResumeAsync(CancellationToken cancellationToken = default)
+    {
+        string line = Check(
+            await SendConsoleAsync("resume", "Development server resumed.", cancellationToken).ConfigureAwait(false));
+        IsPaused = false;
+        return line;
+    }
 
     /// <summary>Pauses if needed and runs exactly the requested number of ticks.</summary>
     /// <param name="ticks">The positive number of ticks.</param>
@@ -142,6 +155,7 @@ public sealed class DevServer : IDisposable
             throw new InvalidOperationException($"The server did not report its tick: {line}");
         }
 
+        IsPaused = true;
         return value;
     }
 
@@ -162,6 +176,7 @@ public sealed class DevServer : IDisposable
         _process = process;
         Port = port;
         Seed = seed;
+        IsPaused = false;
         Hook(process);
         await WaitForStartAsync(process, cancellationToken).ConfigureAwait(false);
     }

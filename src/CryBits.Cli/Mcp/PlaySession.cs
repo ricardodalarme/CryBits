@@ -257,6 +257,12 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     /// <summary>Starts a send while the pump is paused and waits for it outside.</summary>
     public async Task SendAsync(Func<Task<ClientCommandResult>> send)
     {
+        if (Server.IsPaused)
+        {
+            throw new InvalidOperationException(
+                "The development server is paused. Use step_ticks or resume before sending commands.");
+        }
+
         Task<ClientCommandResult> sending = With(send);
         ClientCommandResult result = await sending.ConfigureAwait(false);
         if (!result.Succeeded)
