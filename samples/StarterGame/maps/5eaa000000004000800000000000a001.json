@@ -8,6 +8,7 @@
     "width": 12,
     "height": 10
   },
+  "fightRule": "safe",
   "environment": {
     "darkness": 0,
     "indoors": true
