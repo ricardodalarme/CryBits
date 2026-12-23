@@ -36,7 +36,13 @@
           "maxAmount": 2
         }
       ],
-      "respawnSeconds": 15
+      "respawnSeconds": 15,
+      "resistances": [
+        {
+          "type": "f5000000-0000-4000-8000-000000000001",
+          "perMille": -1000
+        }
+      ]
     }
   ]
 }

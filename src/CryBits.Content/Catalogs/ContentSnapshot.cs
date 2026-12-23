@@ -148,6 +148,12 @@ public sealed class ContentSnapshot
         definitions.Npcs.Count > 0 ||
         definitions.Shops.Count > 0 ||
         definitions.Tilesets.Count > 0 ||
+        definitions.Stats.Count > 0 ||
+        definitions.Vitals.Count > 0 ||
+        definitions.EquipmentSlots.Count > 0 ||
+        definitions.ItemCategories.Count > 0 ||
+        definitions.DamageTypes.Count > 0 ||
+        definitions.Rarities.Count > 0 ||
         maps.Count > 0 ||
         assets.Count > 0 ||
         localization.Locales.Count > 0;

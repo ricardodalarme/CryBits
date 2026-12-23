@@ -186,7 +186,8 @@ internal static class MapMapper
                     new ContentId<CryBits.Content.Definitions.NpcDefinition>(
                         AuthoringValues.RequiredGuid(diagnostics, dto?.Npc, placementSource, "npc")),
                     MapPosition(diagnostics, dto?.Position, placementSource, "position"),
-                    dto?.RespawnSeconds ?? NpcPlacement.InheritedRespawnSeconds);
+                    dto?.RespawnSeconds ?? NpcPlacement.InheritedRespawnSeconds,
+                    MapWorldPosition(diagnostics, dto?.Position, placementSource));
             }
             catch (ArgumentOutOfRangeException)
             {
@@ -245,4 +246,34 @@ internal static class MapMapper
         new(
             AuthoringValues.Int(diagnostics, dto?.X, source, FormattableString.Invariant($"{field}.x")),
             AuthoringValues.Int(diagnostics, dto?.Y, source, FormattableString.Invariant($"{field}.y")));
+
+    /// <summary>Maps the optional exact world position inside an authored tile position.</summary>
+    /// <param name="diagnostics">The compile diagnostic bag.</param>
+    /// <param name="dto">The authored position.</param>
+    /// <param name="source">The diagnostic source.</param>
+    /// <returns>The world position, or <see langword="null"/> when the position is tile-centered.</returns>
+    internal static WorldPosition? MapWorldPosition(
+        CompileDiagnosticBag diagnostics,
+        PositionDto? dto,
+        string source)
+    {
+        if (dto?.WorldX is null && dto?.WorldY is null)
+        {
+            return null;
+        }
+
+        if (dto.WorldX is null || dto.WorldY is null)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                "The world position needs both 'worldX' and 'worldY'.",
+                source,
+                "Give both world coordinates, or omit both to use the tile center.");
+            return null;
+        }
+
+        return new WorldPosition(
+            AuthoringValues.Int(diagnostics, dto.WorldX, source, "position.worldX"),
+            AuthoringValues.Int(diagnostics, dto.WorldY, source, "position.worldY"));
+    }
 }

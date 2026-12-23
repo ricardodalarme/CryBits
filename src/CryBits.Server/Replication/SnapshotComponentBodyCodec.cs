@@ -81,7 +81,7 @@ public static class SnapshotComponentBodyCodec
     public const int GroundItemBodySize = GuidSize + sizeof(int) + sizeof(long);
 
     /// <summary>The size of a <c>Progression</c> body.</summary>
-    public const int ProgressionBodySize = sizeof(long) + (7 * sizeof(int));
+    public const int ProgressionBodySize = sizeof(long) + (7 * sizeof(int)) + (StatValues.Capacity * sizeof(int));
 
     /// <summary>The size of a <c>Combat</c> body.</summary>
     public const int CombatBodySize = sizeof(long) + sizeof(int);
@@ -467,9 +467,9 @@ public static class SnapshotComponentBodyCodec
         }
 
         var result = EquipmentState.Empty;
-        for (var index = 0; index < slots.Length; index++)
+        for (var index = 0; index < EquipmentState.Capacity; index++)
         {
-            result = result.With((EquipmentSlot)index, slots[index]);
+            result = result.With(index, slots[index]);
         }
 
         value = result;
@@ -641,6 +641,14 @@ public static class SnapshotComponentBodyCodec
         BinaryPrimitives.WriteInt32LittleEndian(body.Slice(sizeof(long) + (4 * sizeof(int))), value.Intelligence);
         BinaryPrimitives.WriteInt32LittleEndian(body.Slice(sizeof(long) + (5 * sizeof(int))), value.Agility);
         BinaryPrimitives.WriteInt32LittleEndian(body.Slice(sizeof(long) + (6 * sizeof(int))), value.Will);
+        var custom = value.CustomStats.Values;
+        for (var index = 0; index < StatValues.Capacity; index++)
+        {
+            BinaryPrimitives.WriteInt32LittleEndian(
+                body.Slice(sizeof(long) + ((7 + index) * sizeof(int))),
+                custom[index]);
+        }
+
         writer.Advance(ProgressionBodySize);
     }
 
@@ -656,6 +664,14 @@ public static class SnapshotComponentBodyCodec
             return false;
         }
 
+        var custom = StatValues.Zero;
+        for (var index = 0; index < StatValues.Capacity; index++)
+        {
+            custom = custom.With(
+                index,
+                BinaryPrimitives.ReadInt32LittleEndian(body.Slice(sizeof(long) + ((7 + index) * sizeof(int)))));
+        }
+
         value = new Progression(
             BinaryPrimitives.ReadInt64LittleEndian(body),
             BinaryPrimitives.ReadInt32LittleEndian(body.Slice(sizeof(long))),
@@ -664,7 +680,8 @@ public static class SnapshotComponentBodyCodec
             BinaryPrimitives.ReadInt32LittleEndian(body.Slice(sizeof(long) + (3 * sizeof(int)))),
             BinaryPrimitives.ReadInt32LittleEndian(body.Slice(sizeof(long) + (4 * sizeof(int)))),
             BinaryPrimitives.ReadInt32LittleEndian(body.Slice(sizeof(long) + (5 * sizeof(int)))),
-            BinaryPrimitives.ReadInt32LittleEndian(body.Slice(sizeof(long) + (6 * sizeof(int)))));
+            BinaryPrimitives.ReadInt32LittleEndian(body.Slice(sizeof(long) + (6 * sizeof(int)))),
+            custom);
         return true;
     }
 

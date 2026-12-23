@@ -728,7 +728,7 @@
           "Name": "CharacterWindow.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 218.0
+          "ValueAsFloat": 380.0
         },
         {
           "Name": "CharacterWindow.HeightUnits",
@@ -2690,7 +2690,7 @@
           "Name": "EquipmentWindow.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 300.0
+          "ValueAsFloat": 330.0
         },
         {
           "Name": "EquipmentWindow.WidthUnits",
@@ -3008,7 +3008,7 @@
           "Name": "EquipmentSlots.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 276.0
+          "ValueAsFloat": 306.0
         },
         {
           "Name": "EquipmentSlots.WidthUnits",
@@ -3823,14 +3823,14 @@
           "Name": "EquipmentSlots.CellWidth",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "42",
+          "ValueAsString": "34",
           "IsCustomVariable": true
         },
         {
           "Name": "EquipmentSlots.CellHeight",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "42",
+          "ValueAsString": "34",
           "IsCustomVariable": true
         },
         {
@@ -10237,6 +10237,84 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "2"
+        },
+        {
+          "Name": "ExtraStats.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CharacterWindow"
+        },
+        {
+          "Name": "ExtraStats.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12.0
+        },
+        {
+          "Name": "ExtraStats.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 216.0
+        },
+        {
+          "Name": "ExtraStats.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ExtraStats.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ExtraStats.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ExtraStats.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ExtraStats.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 276.0
+        },
+        {
+          "Name": "ExtraStats.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ExtraStats.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 150.0
+        },
+        {
+          "Name": "ExtraStats.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ExtraStats.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "character.stats"
+        },
+        {
+          "Name": "ExtraStats.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 1
         }
       ]
     }
@@ -10769,6 +10847,10 @@
     {
       "Name": "KeyBindingsResetButton",
       "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "ExtraStats",
+      "BaseType": "Container"
     }
   ]
 }

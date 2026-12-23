@@ -180,10 +180,16 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 
                     break;
 
-                // i64 experience, then i32 level, stat points and the five attributes.
+                // i64 experience, then i32 level, stat points, five attributes and 32 custom stats.
                 case SnapshotComponentId.Progression:
-                    if (body.Length == sizeof(long) + (7 * sizeof(int)))
+                    if (body.Length == sizeof(long) + ((7 + 32) * sizeof(int)))
                     {
+                        var custom = ImmutableArray.CreateBuilder<int>(32);
+                        for (var index = 0; index < 32; index++)
+                        {
+                            custom.Add(ReadInt(body, 7 + index));
+                        }
+
                         progression = new ProgressionView(
                             BinaryPrimitives.ReadInt64LittleEndian(body),
                             ReadInt(body, 0),
@@ -192,7 +198,8 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
                             ReadInt(body, 3),
                             ReadInt(body, 4),
                             ReadInt(body, 5),
-                            ReadInt(body, 6));
+                            ReadInt(body, 6),
+                            custom.MoveToImmutable());
                     }
 
                     break;

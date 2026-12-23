@@ -51,14 +51,22 @@ internal static class ContentMaterializer
         ArgumentNullException.ThrowIfNull(overlay);
 
         var definitions = baseSnapshot.Definitions;
-        var materializedDefinitions = new DefinitionSet(
+        var materializedDefinitions = (new DefinitionSet(
             MaterializeCatalog(definitions.Classes, DefinitionKind.Class, overlay),
             MaterializeCatalog(definitions.Items, DefinitionKind.Item, overlay),
             MaterializeCatalog(definitions.Npcs, DefinitionKind.Npc, overlay),
             MaterializeCatalog(definitions.Shops, DefinitionKind.Shop, overlay),
             MaterializeCatalog(definitions.Tilesets, DefinitionKind.Tileset, overlay))
             .With(MaterializeCatalog(definitions.Get<DialogueDefinition>(), DefinitionKind.Dialogue, overlay))
-            .With(MaterializeCatalog(definitions.Get<QuestDefinition>(), DefinitionKind.Quest, overlay));
+            .With(MaterializeCatalog(definitions.Get<QuestDefinition>(), DefinitionKind.Quest, overlay))) with
+        {
+            Stats = MaterializeCatalog(definitions.Stats, DefinitionKind.Stat, overlay),
+            Vitals = MaterializeCatalog(definitions.Vitals, DefinitionKind.Vital, overlay),
+            EquipmentSlots = MaterializeCatalog(definitions.EquipmentSlots, DefinitionKind.EquipmentSlot, overlay),
+            ItemCategories = MaterializeCatalog(definitions.ItemCategories, DefinitionKind.ItemCategory, overlay),
+            DamageTypes = MaterializeCatalog(definitions.DamageTypes, DefinitionKind.DamageType, overlay),
+            Rarities = MaterializeCatalog(definitions.Rarities, DefinitionKind.Rarity, overlay),
+        };
 
         return new ContentSnapshot(
             revision,
@@ -83,14 +91,22 @@ internal static class ContentMaterializer
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(documents);
 
-        var definitions = new DefinitionSet(
+        var definitions = (new DefinitionSet(
             BuildCatalog<ClassDefinition>(documents, DefinitionKind.Class),
             BuildCatalog<ItemDefinition>(documents, DefinitionKind.Item),
             BuildCatalog<NpcDefinition>(documents, DefinitionKind.Npc),
             BuildCatalog<ShopDefinition>(documents, DefinitionKind.Shop),
             BuildCatalog<TilesetDefinition>(documents, DefinitionKind.Tileset))
             .With(BuildCatalog<DialogueDefinition>(documents, DefinitionKind.Dialogue))
-            .With(BuildCatalog<QuestDefinition>(documents, DefinitionKind.Quest));
+            .With(BuildCatalog<QuestDefinition>(documents, DefinitionKind.Quest))) with
+        {
+            Stats = BuildCatalog<StatDefinition>(documents, DefinitionKind.Stat),
+            Vitals = BuildCatalog<VitalDefinition>(documents, DefinitionKind.Vital),
+            EquipmentSlots = BuildCatalog<EquipmentSlotDefinition>(documents, DefinitionKind.EquipmentSlot),
+            ItemCategories = BuildCatalog<ItemCategoryDefinition>(documents, DefinitionKind.ItemCategory),
+            DamageTypes = BuildCatalog<DamageTypeDefinition>(documents, DefinitionKind.DamageType),
+            Rarities = BuildCatalog<RarityDefinition>(documents, DefinitionKind.Rarity),
+        };
 
         var maps = new List<MapContent>();
         var definitionsById = new Dictionary<MapId, MapDefinition>();

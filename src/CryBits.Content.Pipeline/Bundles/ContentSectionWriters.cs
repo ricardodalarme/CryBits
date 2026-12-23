@@ -45,7 +45,7 @@ internal static class ContentSectionWriters
 
         var writer = new SectionWriter(4096);
         writer.WriteUInt32(DefinitionsMagic);
-        writer.WriteUInt16(5);
+        writer.WriteUInt16(6);
         writer.WriteUInt16(0);
 
         writer.WriteUInt32(checked((uint)definitions.Classes.Count));
@@ -69,6 +69,7 @@ internal static class ContentSectionWriters
             writer.WriteInt32(definition.StartPosition.Y);
             writer.WriteByte((byte)definition.StartDirection);
             WriteLooks(writer, definition.Looks);
+            WriteResistances(writer, definition.Resistances);
         }
 
         writer.WriteUInt32(checked((uint)definitions.Items.Count));
@@ -97,6 +98,12 @@ internal static class ContentSectionWriters
             }
 
             WriteItemAppearance(writer, definition.Appearance);
+            WriteOptionalGuid(writer, definition.EquipSlotId?.Value);
+            WriteOptionalGuid(writer, definition.Category?.Value);
+            WriteOptionalGuid(writer, definition.Rarity?.Value);
+            WriteOptionalGuid(writer, definition.DamageType?.Value);
+            WriteStatModifiers(writer, definition.StatModifiers);
+            WriteResistances(writer, definition.Resistances);
         }
 
         writer.WriteUInt32(checked((uint)definitions.Npcs.Count));
@@ -122,6 +129,7 @@ internal static class ContentSectionWriters
             WriteOptionalString(writer, definition.Dialogue);
             WriteOptionalGuid(writer, definition.Shop?.Value);
             writer.WriteInt32(definition.RespawnSeconds);
+            WriteResistances(writer, definition.Resistances);
         }
 
         writer.WriteUInt32(checked((uint)definitions.Shops.Count));
@@ -176,7 +184,165 @@ internal static class ContentSectionWriters
             WriteOptionalGuid(writer, definition.Conversation?.Value);
         }
 
+        WriteStats(writer, definitions.Stats);
+        WriteVitals(writer, definitions.Vitals);
+        WriteEquipmentSlots(writer, definitions.EquipmentSlots);
+        WriteItemCategories(writer, definitions.ItemCategories);
+        WriteDamageTypes(writer, definitions.DamageTypes);
+        WriteRarities(writer, definitions.Rarities);
+
         return writer.ToArray();
+    }
+
+    private static void WriteStats(SectionWriter writer, DefinitionCatalog<StatDefinition> stats)
+    {
+        writer.WriteUInt32(checked((uint)stats.Count));
+        foreach (var definition in stats.All)
+        {
+            WriteCommon(writer, definition.Id.Value, definition.Name, definition.Description);
+            writer.WriteString(definition.Key);
+            WriteOptionalString(writer, definition.ShortName);
+            WriteOptionalGuid(writer, definition.Icon?.Value);
+            writer.WriteInt32(definition.Minimum);
+            writer.WriteInt32(definition.Maximum);
+            writer.WriteInt32(definition.StartingValue);
+            writer.WriteBool(definition.Spendable);
+            writer.WriteBool(definition.Formula is not null);
+            if (definition.Formula is { } formula)
+            {
+                writer.WriteString(formula);
+            }
+
+            writer.WriteInt32(definition.SortOrder);
+        }
+    }
+
+    private static void WriteVitals(SectionWriter writer, DefinitionCatalog<VitalDefinition> vitals)
+    {
+        writer.WriteUInt32(checked((uint)vitals.Count));
+        foreach (var definition in vitals.All)
+        {
+            WriteCommon(writer, definition.Id.Value, definition.Name, definition.Description);
+            writer.WriteString(definition.Key);
+            WriteOptionalString(writer, definition.ShortName);
+            WriteOptionalGuid(writer, definition.Icon?.Value);
+            WriteTint(writer, definition.Color);
+            writer.WriteInt32(definition.Maximum);
+            writer.WriteInt32(definition.StartingAmount);
+            writer.WriteByte((byte)definition.AtZero);
+            writer.WriteBool(definition.ZeroEventKey is not null);
+            if (definition.ZeroEventKey is { } eventKey)
+            {
+                writer.WriteString(eventKey);
+            }
+
+            WriteRegen(writer, definition.CombatRegen);
+            WriteRegen(writer, definition.RestingRegen);
+            WriteRegen(writer, definition.MovingRegen);
+            writer.WriteInt32(definition.DecayAmount);
+            writer.WriteInt32(definition.DecayIntervalTicks);
+            writer.WriteInt32(definition.SortOrder);
+        }
+    }
+
+    private static void WriteRegen(SectionWriter writer, VitalRegenRules rules)
+    {
+        writer.WriteInt32(rules.Amount);
+        writer.WriteInt32(rules.PercentPerMille);
+        writer.WriteInt32(rules.IntervalTicks);
+    }
+
+    private static void WriteEquipmentSlots(SectionWriter writer, DefinitionCatalog<EquipmentSlotDefinition> slots)
+    {
+        writer.WriteUInt32(checked((uint)slots.Count));
+        foreach (var definition in slots.All)
+        {
+            WriteCommon(writer, definition.Id.Value, definition.Name, definition.Description);
+            writer.WriteString(definition.Key);
+            WriteOptionalString(writer, definition.ShortName);
+            WriteOptionalGuid(writer, definition.Icon?.Value);
+            writer.WriteInt32(definition.Position);
+            writer.WriteUInt32(checked((uint)definition.Categories.Length));
+            foreach (var category in definition.Categories)
+            {
+                writer.WriteGuid(category.Value);
+            }
+
+            writer.WriteInt32(definition.Copies);
+            writer.WriteByte((byte)definition.LookRole);
+            writer.WriteInt32(definition.RequiredLevel);
+            writer.WriteInt32(definition.SortOrder);
+        }
+    }
+
+    private static void WriteItemCategories(SectionWriter writer, DefinitionCatalog<ItemCategoryDefinition> categories)
+    {
+        writer.WriteUInt32(checked((uint)categories.Count));
+        foreach (var definition in categories.All)
+        {
+            WriteCommon(writer, definition.Id.Value, definition.Name, definition.Description);
+            writer.WriteString(definition.Key);
+            WriteOptionalGuid(writer, definition.Icon?.Value);
+            WriteOptionalGuid(writer, definition.Parent?.Value);
+            writer.WriteInt32(definition.SortOrder);
+            writer.WriteBool(definition.ShowAsFilter);
+        }
+    }
+
+    private static void WriteDamageTypes(SectionWriter writer, DefinitionCatalog<DamageTypeDefinition> damageTypes)
+    {
+        writer.WriteUInt32(checked((uint)damageTypes.Count));
+        foreach (var definition in damageTypes.All)
+        {
+            WriteCommon(writer, definition.Id.Value, definition.Name, definition.Description);
+            writer.WriteString(definition.Key);
+            WriteOptionalGuid(writer, definition.Icon?.Value);
+            WriteTint(writer, definition.Color);
+            WriteOptionalGuid(writer, definition.HitSound?.Value);
+            WriteOptionalGuid(writer, definition.HitEffect?.Value);
+        }
+    }
+
+    private static void WriteRarities(SectionWriter writer, DefinitionCatalog<RarityDefinition> rarities)
+    {
+        writer.WriteUInt32(checked((uint)rarities.Count));
+        foreach (var definition in rarities.All)
+        {
+            WriteCommon(writer, definition.Id.Value, definition.Name, definition.Description);
+            writer.WriteString(definition.Key);
+            WriteTint(writer, definition.Color);
+            writer.WriteInt32(definition.SortOrder);
+            WriteOptionalGuid(writer, definition.DropSound?.Value);
+            writer.WriteInt32(definition.GroundLight);
+        }
+    }
+
+    private static void WriteTint(SectionWriter writer, LookTint tint)
+    {
+        writer.WriteByte(tint.R);
+        writer.WriteByte(tint.G);
+        writer.WriteByte(tint.B);
+        writer.WriteByte(tint.A);
+    }
+
+    private static void WriteStatModifiers(SectionWriter writer, ImmutableArray<StatModifier> modifiers)
+    {
+        writer.WriteUInt32(checked((uint)modifiers.Length));
+        foreach (var modifier in modifiers)
+        {
+            writer.WriteString(modifier.StatKey);
+            writer.WriteInt32(modifier.Amount);
+        }
+    }
+
+    private static void WriteResistances(SectionWriter writer, ImmutableArray<DamageResistance> resistances)
+    {
+        writer.WriteUInt32(checked((uint)resistances.Length));
+        foreach (var resistance in resistances)
+        {
+            writer.WriteGuid(resistance.Type.Value);
+            writer.WriteInt32(resistance.PerMille);
+        }
     }
 
     /// <summary>Encodes the game rules section.</summary>
@@ -309,7 +475,7 @@ internal static class ContentSectionWriters
 
         var writer = new SectionWriter(4096);
         writer.WriteUInt32(MapsMagic);
-        writer.WriteUInt16(1);
+        writer.WriteUInt16(2);
         writer.WriteUInt16(0);
         writer.WriteUInt32(checked((uint)ordered.Count));
 
@@ -351,6 +517,12 @@ internal static class ContentSectionWriters
                 writer.WriteInt32(placement.Position.X);
                 writer.WriteInt32(placement.Position.Y);
                 writer.WriteInt32(placement.RespawnSeconds);
+                writer.WriteBool(placement.World is not null);
+                if (placement.World is { } world)
+                {
+                    writer.WriteInt32(world.X);
+                    writer.WriteInt32(world.Y);
+                }
             }
 
             writer.WriteUInt32(checked((uint)definition.Warps.Length));

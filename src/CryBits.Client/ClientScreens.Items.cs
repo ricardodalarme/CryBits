@@ -4,6 +4,7 @@ using CryBits.Client.Interface;
 using CryBits.Client.Session;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
@@ -24,10 +25,78 @@ public sealed partial class ClientScreens
     /// <summary>The list name of the shop stock grid.</summary>
     public const string ShopGrid = "shop.stock";
 
+    /// <summary>The list name of the character window's content-defined stats.</summary>
+    public const string CharacterStatsList = "character.stats";
+
     private static readonly string[] EmptyPlaces = ["Wpn", "Armor", "Helm", "Shld", "Boot", "Acc"];
     private readonly Dictionary<ItemGridKind, GridState> _gridStates = [];
     private int _pendingHotbarIndex = -1;
     private HotbarSlotView _pendingHotbar;
+
+    private IReadOnlyList<ListEntry> CharacterStatRows()
+    {
+        var rows = new List<ListEntry>();
+        var definitions = Content.Definitions.Stats;
+        if (Player?.Progression is not { } progression || definitions.Count == 0)
+        {
+            return rows;
+        }
+
+        var values = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["strength"] = progression.Strength,
+            ["endurance"] = progression.Endurance,
+            ["intelligence"] = progression.Intelligence,
+            ["agility"] = progression.Agility,
+            ["will"] = progression.Will,
+            ["level"] = progression.Level,
+        };
+        var all = definitions.All;
+        var count = Math.Min(all.Length, StatValues.Capacity);
+        for (var index = 0; index < count; index++)
+        {
+            values[all[index].Key] = progression.CustomStats.IsDefaultOrEmpty || index >= progression.CustomStats.Length
+                ? 0
+                : progression.CustomStats[index];
+        }
+
+        var ordered = new List<(StatDefinition Definition, int Index)>(count);
+        for (var index = 0; index < count; index++)
+        {
+            ordered.Add((all[index], index));
+        }
+
+        ordered.Sort(static (left, right) =>
+        {
+            var result = left.Definition.SortOrder.CompareTo(right.Definition.SortOrder);
+            return result != 0 ? result : left.Definition.Id.CompareTo(right.Definition.Id);
+        });
+        foreach (var (definition, index) in ordered)
+        {
+            int value;
+            if (definition.IsDerived)
+            {
+                if (definition.Formula is not { } formula || !StatFormula.TryEvaluate(formula, values, out value))
+                {
+                    continue;
+                }
+
+                value = Math.Clamp(value, definition.Minimum, definition.Maximum);
+            }
+            else
+            {
+                value = values.TryGetValue(definition.Key, out var effective)
+                    ? effective
+                    : definition.StartingValue;
+            }
+
+            rows.Add(new ListEntry(
+                Format("ui.character.stat_row", "{0}: {1}", Text(definition.Name), value),
+                () => { }));
+        }
+
+        return rows;
+    }
 
     private IReadOnlyList<ListEntry> InventoryRows()
     {
@@ -50,7 +119,7 @@ public sealed partial class ClientScreens
 
             var hint = Shop is not null
                 ? Local("ui.inventory.hint_sell_one", "Click to sell one")
-                : item.EquipSlot is not null
+                : item.EquipSlot is not null || item.EquipSlotId is not null
                     ? Local("ui.inventory.hint_equip", "Click to equip")
                     : Local("ui.inventory.hint_use", "Click to use");
             Action activate = () => UseSlot(at, slot);
@@ -66,7 +135,7 @@ public sealed partial class ClientScreens
                             "ui.inventory.tooltip",
                             "{0}\nDrag to move, Shift-drag to split",
                             hint))),
-                item.EquipSlot is not null && Shop is null ? () => EquipSlot(at) : null));
+                item.EquipSlot is not null || item.EquipSlotId is not null ? () => EquipSlot(at) : null));
         }
 
         return rows;
@@ -80,13 +149,22 @@ public sealed partial class ClientScreens
             return rows;
         }
 
-        for (var index = 0; index < equipment.Slots.Length; index++)
+        var slotCount = Math.Min(
+            equipment.Slots.Length,
+            EquipmentSlotCatalog.BuiltInCapacity + EquipmentSlotCatalog.CustomSlotCount(Content.Definitions));
+        for (var index = 0; index < slotCount; index++)
         {
             InventorySlotView slot = equipment[index];
-            var place = (EquipmentSlot)index;
-            string placeText = SlotName(place);
+            string placeText = SlotName(index);
             var worn = !slot.IsEmpty && Content.Definitions.Items.TryGet(slot.Item, out var item) ? item : null;
-            Action unequip = () => UnequipSlot(place);
+            var placeIndex = index;
+            Action unequip = () =>
+            {
+                if (placeIndex < EquipmentSlotCatalog.BuiltInCapacity)
+                {
+                    UnequipSlot((EquipmentSlot)placeIndex);
+                }
+            };
             rows.Add(new ListEntry(
                 Format("ui.equipment.row", "{0}: {1}", placeText, worn is null ? "-" : Text(worn.Name)),
                 unequip,
@@ -210,10 +288,55 @@ public sealed partial class ClientScreens
     private string SlotName(EquipmentSlot place) =>
         Local("ui.equipment.slot." + place, place.ToString());
 
-    private string EmptyPlace(int index) =>
-        index >= 0 && index < EmptyPlaces.Length
-            ? Local("ui.equipment.badge." + EmptyPlaces[index], EmptyPlaces[index])
-            : string.Empty;
+    private string SlotName(int index)
+    {
+        if (index < EquipmentSlotCatalog.BuiltInCapacity)
+        {
+            return SlotName((EquipmentSlot)index);
+        }
+
+        if (EquipmentSlotCatalog.TryGet(Content.Definitions, index - EquipmentSlotCatalog.BuiltInCapacity, out var definition, out var copy)
+            && definition is not null)
+        {
+            return definition.Copies > 1
+                ? Format("ui.equipment.slot_copy", "{0} {1}", Text(definition.Name), copy + 1)
+                : Text(definition.Name);
+        }
+
+        return string.Empty;
+    }
+
+    private string EmptyPlace(int index)
+    {
+        if (index < EquipmentSlotCatalog.BuiltInCapacity)
+        {
+            return index >= 0 && index < EmptyPlaces.Length
+                ? Local("ui.equipment.badge." + EmptyPlaces[index], EmptyPlaces[index])
+                : string.Empty;
+        }
+
+        if (EquipmentSlotCatalog.TryGet(Content.Definitions, index - EquipmentSlotCatalog.BuiltInCapacity, out var definition, out var copy)
+            && definition is not null)
+        {
+            var text = Text(definition.ShortName ?? definition.Name);
+            return definition.Copies > 1 ? text + (copy + 1).ToString(CultureInfo.InvariantCulture) : text;
+        }
+
+        return string.Empty;
+    }
+
+    private string CustomSlotName(ContentId<EquipmentSlotDefinition> id)
+    {
+        foreach (var definition in Content.Definitions.EquipmentSlots.Items)
+        {
+            if (definition.Id == id)
+            {
+                return Text(definition.Name);
+            }
+        }
+
+        return string.Empty;
+    }
 
     private string Describe(ItemDefinition item, string hint)
     {
@@ -227,6 +350,10 @@ public sealed partial class ClientScreens
         {
             text.Append('\n').Append(SlotName(place));
         }
+        else if (item.EquipSlotId is { } customSlot)
+        {
+            text.Append('\n').Append(CustomSlotName(customSlot));
+        }
 
         foreach (var modifier in item.Modifiers)
         {
@@ -235,6 +362,37 @@ public sealed partial class ClientScreens
                 "{0} {1}",
                 modifier.Amount.ToString("+0;-0", CultureInfo.InvariantCulture),
                 AttributeName(modifier.Kind)));
+        }
+
+        foreach (var modifier in item.StatModifiers)
+        {
+            var name = modifier.StatKey;
+            foreach (var stat in Content.Definitions.Stats.Items)
+            {
+                if (string.Equals(stat.Key, modifier.StatKey, StringComparison.Ordinal))
+                {
+                    name = Text(stat.Name);
+                    break;
+                }
+            }
+
+            text.Append('\n').Append(Format(
+                "ui.item.modifier",
+                "{0} {1}",
+                modifier.Amount.ToString("+0;-0", CultureInfo.InvariantCulture),
+                name));
+        }
+
+        if (item.DamageType is { } damageType)
+        {
+            foreach (var definition in Content.Definitions.DamageTypes.Items)
+            {
+                if (definition.Id == damageType)
+                {
+                    text.Append('\n').Append(Text(definition.Name));
+                    break;
+                }
+            }
         }
 
         foreach (var effect in item.Effects)

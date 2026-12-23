@@ -60,7 +60,7 @@ public static class ComponentSchemaCatalog
             ComponentFlags.ServerOnly),
         Register<Progression>(
             ComponentId.Progression,
-            40,
+            168,
             ComponentFlags.Replicated | ComponentFlags.Persistent),
         Register<Spawn>(
             ComponentId.Spawn,
@@ -76,7 +76,7 @@ public static class ComponentSchemaCatalog
             ComponentFlags.Replicated | ComponentFlags.Persistent),
         Register<EquipmentState>(
             ComponentId.Equipment,
-            120,
+            320,
             ComponentFlags.Replicated | ComponentFlags.Persistent),
         Register<HotbarState>(
             ComponentId.Hotbar,

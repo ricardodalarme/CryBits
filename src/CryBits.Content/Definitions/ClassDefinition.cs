@@ -12,6 +12,7 @@ public sealed record ClassDefinition : Definition<ClassDefinition>
     private readonly AssetId? _femaleSprite;
     private readonly ImmutableArray<ItemStackDefinition> _startingItems = [];
     private readonly ImmutableArray<LookDefinition> _looks = [];
+    private readonly ImmutableArray<DamageResistance> _resistances = [];
 
     /// <summary>The asset used to render the male avatar, and the default avatar for both genders.</summary>
     public required AssetId Sprite { get; init; }
@@ -45,6 +46,13 @@ public sealed record ClassDefinition : Definition<ClassDefinition>
 
     /// <summary>The vital pool the class starts with.</summary>
     public required Vitals BaseVitals { get; init; }
+
+    /// <summary>How the class reacts to each damage type; a missing type is neutral.</summary>
+    public ImmutableArray<DamageResistance> Resistances
+    {
+        get => _resistances;
+        init => _resistances = ContentArrays.Normalize(value);
+    }
 
     /// <summary>The items a new character of this class receives.</summary>
     public ImmutableArray<ItemStackDefinition> StartingItems

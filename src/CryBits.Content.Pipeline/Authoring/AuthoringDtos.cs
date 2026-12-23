@@ -34,6 +34,18 @@ internal sealed class DefinitionDocumentDto
     public List<DialogueDto>? Dialogues { get; set; }
 
     public List<QuestDto>? Quests { get; set; }
+
+    public List<StatDto>? Stats { get; set; }
+
+    public List<VitalDto>? Vitals { get; set; }
+
+    public List<EquipmentSlotDto>? EquipmentSlots { get; set; }
+
+    public List<ItemCategoryDto>? ItemCategories { get; set; }
+
+    public List<DamageTypeDto>? DamageTypes { get; set; }
+
+    public List<RarityDto>? Rarities { get; set; }
 }
 
 internal sealed class ClassDto
@@ -63,6 +75,190 @@ internal sealed class ClassDto
     public string? StartDirection { get; set; }
 
     public List<LookDto>? Looks { get; set; }
+
+    public List<ResistanceDto>? Resistances { get; set; }
+}
+
+internal sealed class StatDto
+{
+    public string? Id { get; set; }
+
+    public string? Key { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? ShortName { get; set; }
+
+    public string? Icon { get; set; }
+
+    public string? Description { get; set; }
+
+    public int? Minimum { get; set; }
+
+    public int? Maximum { get; set; }
+
+    public int? StartingValue { get; set; }
+
+    public bool? Spendable { get; set; }
+
+    public string? Formula { get; set; }
+
+    public int? SortOrder { get; set; }
+}
+
+internal sealed class VitalDto
+{
+    public string? Id { get; set; }
+
+    public string? Key { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? ShortName { get; set; }
+
+    public string? Icon { get; set; }
+
+    public string? Description { get; set; }
+
+    public ColorDto? Color { get; set; }
+
+    public int? Maximum { get; set; }
+
+    public int? StartingAmount { get; set; }
+
+    public string? AtZero { get; set; }
+
+    public string? ZeroEventKey { get; set; }
+
+    public RegenDto? CombatRegen { get; set; }
+
+    public RegenDto? RestingRegen { get; set; }
+
+    public RegenDto? MovingRegen { get; set; }
+
+    public int? DecayAmount { get; set; }
+
+    public int? DecayIntervalTicks { get; set; }
+
+    public int? SortOrder { get; set; }
+}
+
+internal sealed class RegenDto
+{
+    public int? Amount { get; set; }
+
+    public int? PercentPerMille { get; set; }
+
+    public int? IntervalTicks { get; set; }
+}
+
+internal sealed class EquipmentSlotDto
+{
+    public string? Id { get; set; }
+
+    public string? Key { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? ShortName { get; set; }
+
+    public string? Icon { get; set; }
+
+    public string? Description { get; set; }
+
+    public int? Position { get; set; }
+
+    public List<string>? Categories { get; set; }
+
+    public int? Copies { get; set; }
+
+    public string? LookRole { get; set; }
+
+    public int? RequiredLevel { get; set; }
+
+    public int? SortOrder { get; set; }
+}
+
+internal sealed class ItemCategoryDto
+{
+    public string? Id { get; set; }
+
+    public string? Key { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? Icon { get; set; }
+
+    public string? Description { get; set; }
+
+    public string? Parent { get; set; }
+
+    public int? SortOrder { get; set; }
+
+    public bool? ShowAsFilter { get; set; }
+}
+
+internal sealed class DamageTypeDto
+{
+    public string? Id { get; set; }
+
+    public string? Key { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? Icon { get; set; }
+
+    public string? Description { get; set; }
+
+    public ColorDto? Color { get; set; }
+
+    public string? HitSound { get; set; }
+
+    public string? HitEffect { get; set; }
+}
+
+internal sealed class RarityDto
+{
+    public string? Id { get; set; }
+
+    public string? Key { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? Description { get; set; }
+
+    public ColorDto? Color { get; set; }
+
+    public int? SortOrder { get; set; }
+
+    public string? DropSound { get; set; }
+
+    public int? GroundLight { get; set; }
+}
+
+internal sealed class ColorDto
+{
+    public int? R { get; set; }
+
+    public int? G { get; set; }
+
+    public int? B { get; set; }
+
+    public int? A { get; set; }
+}
+
+internal sealed class ResistanceDto
+{
+    public string? Type { get; set; }
+
+    public int? PerMille { get; set; }
+}
+
+internal sealed class StatModifierDto
+{
+    public string? Stat { get; set; }
+
+    public int? Amount { get; set; }
 }
 
 internal sealed class LookDto
@@ -125,6 +321,18 @@ internal sealed class ItemDto
 
     public string? EquipSlot { get; set; }
 
+    public string? EquipSlotId { get; set; }
+
+    public string? Category { get; set; }
+
+    public string? Rarity { get; set; }
+
+    public string? DamageType { get; set; }
+
+    public List<StatModifierDto>? StatModifiers { get; set; }
+
+    public List<ResistanceDto>? Resistances { get; set; }
+
     public string? RequiredClass { get; set; }
 
     public int? Price { get; set; }
@@ -164,6 +372,8 @@ internal sealed class NpcDto
     public long? ExperienceReward { get; set; }
 
     public List<LootEntryDto>? Drops { get; set; }
+
+    public List<ResistanceDto>? Resistances { get; set; }
 
     public string? Dialogue { get; set; }
 
@@ -329,6 +539,10 @@ internal sealed class PositionDto
     public int? X { get; set; }
 
     public int? Y { get; set; }
+
+    public int? WorldX { get; set; }
+
+    public int? WorldY { get; set; }
 }
 
 internal sealed class RectDto

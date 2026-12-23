@@ -49,6 +49,12 @@ internal sealed class DocumentSet
         AddDefinitions(documents, DefinitionKind.Tileset, snapshot.Definitions.Tilesets);
         AddDefinitions(documents, DefinitionKind.Dialogue, snapshot.Definitions.Get<DialogueDefinition>());
         AddDefinitions(documents, DefinitionKind.Quest, snapshot.Definitions.Get<QuestDefinition>());
+        AddDefinitions(documents, DefinitionKind.Stat, snapshot.Definitions.Stats);
+        AddDefinitions(documents, DefinitionKind.Vital, snapshot.Definitions.Vitals);
+        AddDefinitions(documents, DefinitionKind.EquipmentSlot, snapshot.Definitions.EquipmentSlots);
+        AddDefinitions(documents, DefinitionKind.ItemCategory, snapshot.Definitions.ItemCategories);
+        AddDefinitions(documents, DefinitionKind.DamageType, snapshot.Definitions.DamageTypes);
+        AddDefinitions(documents, DefinitionKind.Rarity, snapshot.Definitions.Rarities);
 
         foreach (var map in snapshot.Maps.Items)
         {

@@ -36,7 +36,7 @@ internal static class DefinitionSectionReader
     {
         var registry = effects ?? EffectRegistry.BuiltIn;
         var reader = new SectionPayloadReader(payload);
-        reader.ReadHeader(DefinitionsMagic, "definitions", 5);
+        reader.ReadHeader(DefinitionsMagic, "definitions", 6);
 
         var classes = ReadClasses(ref reader);
         var items = ReadItems(ref reader, registry);
@@ -53,11 +53,18 @@ internal static class DefinitionSectionReader
             }
         }
 
+        var stats = ReadStatDefinitions(ref reader);
+        var vitals = ReadVitalDefinitions(ref reader);
+        var equipmentSlots = ReadEquipmentSlotDefinitions(ref reader);
+        var itemCategories = ReadItemCategoryDefinitions(ref reader);
+        var damageTypes = ReadDamageTypeDefinitions(ref reader);
+        var rarities = ReadRarityDefinitions(ref reader);
+
         reader.EnsureEnd();
 
         try
         {
-            return new DefinitionSet(
+            var definitions = new DefinitionSet(
                 new DefinitionCatalog<ClassDefinition>(classes),
                 new DefinitionCatalog<ItemDefinition>(items),
                 new DefinitionCatalog<NpcDefinition>(npcs),
@@ -65,6 +72,15 @@ internal static class DefinitionSectionReader
                 new DefinitionCatalog<TilesetDefinition>(tilesets))
                 .With(new DefinitionCatalog<DialogueDefinition>(dialogues))
                 .With(new DefinitionCatalog<QuestDefinition>(quests));
+            return definitions with
+            {
+                Stats = new DefinitionCatalog<StatDefinition>(stats),
+                Vitals = new DefinitionCatalog<VitalDefinition>(vitals),
+                EquipmentSlots = new DefinitionCatalog<EquipmentSlotDefinition>(equipmentSlots),
+                ItemCategories = new DefinitionCatalog<ItemCategoryDefinition>(itemCategories),
+                DamageTypes = new DefinitionCatalog<DamageTypeDefinition>(damageTypes),
+                Rarities = new DefinitionCatalog<RarityDefinition>(rarities),
+            };
         }
         catch (ArgumentException exception)
         {
@@ -109,6 +125,7 @@ internal static class DefinitionSectionReader
             var startPosition = new TilePosition(reader.ReadInt32(), reader.ReadInt32());
             var startDirection = ReadDirection(ref reader);
             var looks = ReadLooks(ref reader);
+            var resistances = ReadResistances(ref reader);
 
             builder.Add(
                 new ClassDefinition
@@ -126,6 +143,7 @@ internal static class DefinitionSectionReader
                     StartPosition = startPosition,
                     StartDirection = startDirection,
                     Looks = looks,
+                    Resistances = resistances,
                 });
         }
 
@@ -300,6 +318,12 @@ internal static class DefinitionSectionReader
             }
 
             var appearance = ReadItemAppearance(ref reader);
+            var equipSlotId = ReadOptionalId<EquipmentSlotDefinition>(ref reader);
+            var category = ReadOptionalId<ItemCategoryDefinition>(ref reader);
+            var rarity = ReadOptionalId<RarityDefinition>(ref reader);
+            var damageType = ReadOptionalId<DamageTypeDefinition>(ref reader);
+            var statModifiers = ReadStatModifiers(ref reader);
+            var itemResistances = ReadResistances(ref reader);
 
             builder.Add(
                 new ItemDefinition
@@ -318,6 +342,12 @@ internal static class DefinitionSectionReader
                     Modifiers = modifiers.MoveToImmutable(),
                     Effects = effects.MoveToImmutable(),
                     Appearance = appearance,
+                    EquipSlotId = equipSlotId,
+                    Category = category,
+                    Rarity = rarity,
+                    DamageType = damageType,
+                    StatModifiers = statModifiers,
+                    Resistances = itemResistances,
                 });
         }
 
@@ -559,6 +589,7 @@ internal static class DefinitionSectionReader
                 ? new ContentId<ShopDefinition>(RequireIdentity(shopId, "npc shop"))
                 : (ContentId<ShopDefinition>?)null;
             var respawnSeconds = reader.ReadInt32();
+            var npcResistances = ReadResistances(ref reader);
 
             builder.Add(
                 new NpcDefinition
@@ -577,6 +608,7 @@ internal static class DefinitionSectionReader
                     Dialogue = dialogue,
                     Shop = shop,
                     RespawnSeconds = respawnSeconds,
+                    Resistances = npcResistances,
                 });
         }
 
@@ -767,6 +799,263 @@ internal static class DefinitionSectionReader
         return new DialogueCondition(quest, state, reader.ReadInt32());
     }
 
+    private static ImmutableArray<StatDefinition> ReadStatDefinitions(ref SectionPayloadReader reader)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 24);
+        var builder = ImmutableArray.CreateBuilder<StatDefinition>(checked((int)count));
+        for (var i = 0; i < count; i++)
+        {
+            var (id, name, description) = ReadCommon(ref reader);
+            var key = reader.ReadString();
+            var shortName = ReadOptionalString(ref reader);
+            var icon = ReadOptionalAsset(ref reader);
+            var minimum = reader.ReadInt32();
+            var maximum = reader.ReadInt32();
+            var starting = reader.ReadInt32();
+            var spendable = reader.ReadBool();
+            var hasFormula = reader.ReadBool();
+            var formula = hasFormula ? reader.ReadString() : null;
+            var sortOrder = reader.ReadInt32();
+            builder.Add(new StatDefinition
+            {
+                Id = new ContentId<StatDefinition>(RequireIdentity(id, "stat")),
+                Name = name,
+                Description = description,
+                Key = key,
+                ShortName = shortName,
+                Icon = icon,
+                Minimum = minimum,
+                Maximum = maximum,
+                StartingValue = starting,
+                Spendable = spendable,
+                Formula = formula,
+                SortOrder = sortOrder,
+            });
+        }
+
+        return builder.MoveToImmutable();
+    }
+
+    private static ImmutableArray<VitalDefinition> ReadVitalDefinitions(ref SectionPayloadReader reader)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 48);
+        var builder = ImmutableArray.CreateBuilder<VitalDefinition>(checked((int)count));
+        for (var i = 0; i < count; i++)
+        {
+            var (id, name, description) = ReadCommon(ref reader);
+            var key = reader.ReadString();
+            var shortName = ReadOptionalString(ref reader);
+            var icon = ReadOptionalAsset(ref reader);
+            var color = ReadTint(ref reader);
+            var maximum = reader.ReadInt32();
+            var starting = reader.ReadInt32();
+            var atZero = ReadEnumValue<VitalZeroBehaviour>(reader.ReadByte(), "vital zero behaviour", reader.Offset);
+            var zeroEventKey = reader.ReadBool() ? reader.ReadString() : null;
+            var combat = ReadRegen(ref reader);
+            var resting = ReadRegen(ref reader);
+            var moving = ReadRegen(ref reader);
+            var decayAmount = reader.ReadInt32();
+            var decayInterval = reader.ReadInt32();
+            var sortOrder = reader.ReadInt32();
+            builder.Add(new VitalDefinition
+            {
+                Id = new ContentId<VitalDefinition>(RequireIdentity(id, "vital")),
+                Name = name,
+                Description = description,
+                Key = key,
+                ShortName = shortName,
+                Icon = icon,
+                Color = color,
+                Maximum = maximum,
+                StartingAmount = starting,
+                AtZero = atZero,
+                ZeroEventKey = zeroEventKey,
+                CombatRegen = combat,
+                RestingRegen = resting,
+                MovingRegen = moving,
+                DecayAmount = decayAmount,
+                DecayIntervalTicks = decayInterval,
+                SortOrder = sortOrder,
+            });
+        }
+
+        return builder.MoveToImmutable();
+    }
+
+    private static VitalRegenRules ReadRegen(ref SectionPayloadReader reader) =>
+        new(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
+
+    private static ImmutableArray<EquipmentSlotDefinition> ReadEquipmentSlotDefinitions(ref SectionPayloadReader reader)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 32);
+        var builder = ImmutableArray.CreateBuilder<EquipmentSlotDefinition>(checked((int)count));
+        for (var i = 0; i < count; i++)
+        {
+            var (id, name, description) = ReadCommon(ref reader);
+            var key = reader.ReadString();
+            var shortName = ReadOptionalString(ref reader);
+            var icon = ReadOptionalAsset(ref reader);
+            var position = reader.ReadInt32();
+            var categoryCount = reader.ReadUInt32();
+            reader.EnsureCount(categoryCount, 16);
+            var categories = ImmutableArray.CreateBuilder<ContentId<ItemCategoryDefinition>>(checked((int)categoryCount));
+            for (var c = 0; c < categoryCount; c++)
+            {
+                categories.Add(new ContentId<ItemCategoryDefinition>(RequireIdentity(reader.ReadGuid(), "slot category")));
+            }
+
+            var copies = reader.ReadInt32();
+            var lookRole = ReadEnumValue<LookLayerRole>(reader.ReadByte(), "look layer role", reader.Offset);
+            var requiredLevel = reader.ReadInt32();
+            var sortOrder = reader.ReadInt32();
+            builder.Add(new EquipmentSlotDefinition
+            {
+                Id = new ContentId<EquipmentSlotDefinition>(RequireIdentity(id, "equipment slot")),
+                Name = name,
+                Description = description,
+                Key = key,
+                ShortName = shortName,
+                Icon = icon,
+                Position = position,
+                Categories = categories.MoveToImmutable(),
+                Copies = copies,
+                LookRole = lookRole,
+                RequiredLevel = requiredLevel,
+                SortOrder = sortOrder,
+            });
+        }
+
+        return builder.MoveToImmutable();
+    }
+
+    private static ImmutableArray<ItemCategoryDefinition> ReadItemCategoryDefinitions(ref SectionPayloadReader reader)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 20);
+        var builder = ImmutableArray.CreateBuilder<ItemCategoryDefinition>(checked((int)count));
+        for (var i = 0; i < count; i++)
+        {
+            var (id, name, description) = ReadCommon(ref reader);
+            var key = reader.ReadString();
+            var icon = ReadOptionalAsset(ref reader);
+            var parent = ReadOptionalId<ItemCategoryDefinition>(ref reader);
+            var sortOrder = reader.ReadInt32();
+            var showAsFilter = reader.ReadBool();
+            builder.Add(new ItemCategoryDefinition
+            {
+                Id = new ContentId<ItemCategoryDefinition>(RequireIdentity(id, "item category")),
+                Name = name,
+                Description = description,
+                Key = key,
+                Icon = icon,
+                Parent = parent,
+                SortOrder = sortOrder,
+                ShowAsFilter = showAsFilter,
+            });
+        }
+
+        return builder.MoveToImmutable();
+    }
+
+    private static ImmutableArray<DamageTypeDefinition> ReadDamageTypeDefinitions(ref SectionPayloadReader reader)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 24);
+        var builder = ImmutableArray.CreateBuilder<DamageTypeDefinition>(checked((int)count));
+        for (var i = 0; i < count; i++)
+        {
+            var (id, name, description) = ReadCommon(ref reader);
+            var key = reader.ReadString();
+            var icon = ReadOptionalAsset(ref reader);
+            var color = ReadTint(ref reader);
+            var hitSound = ReadOptionalAsset(ref reader);
+            var hitEffect = ReadOptionalAsset(ref reader);
+            builder.Add(new DamageTypeDefinition
+            {
+                Id = new ContentId<DamageTypeDefinition>(RequireIdentity(id, "damage type")),
+                Name = name,
+                Description = description,
+                Key = key,
+                Icon = icon,
+                Color = color,
+                HitSound = hitSound,
+                HitEffect = hitEffect,
+            });
+        }
+
+        return builder.MoveToImmutable();
+    }
+
+    private static ImmutableArray<RarityDefinition> ReadRarityDefinitions(ref SectionPayloadReader reader)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 24);
+        var builder = ImmutableArray.CreateBuilder<RarityDefinition>(checked((int)count));
+        for (var i = 0; i < count; i++)
+        {
+            var (id, name, description) = ReadCommon(ref reader);
+            var key = reader.ReadString();
+            var color = ReadTint(ref reader);
+            var sortOrder = reader.ReadInt32();
+            var dropSound = ReadOptionalAsset(ref reader);
+            var groundLight = reader.ReadInt32();
+            builder.Add(new RarityDefinition
+            {
+                Id = new ContentId<RarityDefinition>(RequireIdentity(id, "rarity")),
+                Name = name,
+                Description = description,
+                Key = key,
+                Color = color,
+                SortOrder = sortOrder,
+                DropSound = dropSound,
+                GroundLight = groundLight,
+            });
+        }
+
+        return builder.MoveToImmutable();
+    }
+
+    private static LookTint ReadTint(ref SectionPayloadReader reader) =>
+        new(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte());
+
+    private static AssetId? ReadOptionalAsset(ref SectionPayloadReader reader)
+    {
+        var present = reader.ReadBool();
+        var value = reader.ReadGuid();
+        return present ? new AssetId(RequireIdentity(value, "asset")) : null;
+    }
+
+    private static ImmutableArray<StatModifier> ReadStatModifiers(ref SectionPayloadReader reader)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 6);
+        var builder = ImmutableArray.CreateBuilder<StatModifier>(checked((int)count));
+        for (var i = 0; i < count; i++)
+        {
+            builder.Add(new StatModifier(reader.ReadString(), reader.ReadInt32()));
+        }
+
+        return builder.MoveToImmutable();
+    }
+
+    private static ImmutableArray<DamageResistance> ReadResistances(ref SectionPayloadReader reader)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 20);
+        var builder = ImmutableArray.CreateBuilder<DamageResistance>(checked((int)count));
+        for (var i = 0; i < count; i++)
+        {
+            builder.Add(new DamageResistance(
+                new ContentId<DamageTypeDefinition>(RequireIdentity(reader.ReadGuid(), "damage type")),
+                reader.ReadInt32()));
+        }
+
+        return builder.MoveToImmutable();
+    }
+
     private static ContentId<T>? ReadOptionalId<T>(ref SectionPayloadReader reader)
         where T : Definition<T>
     {
@@ -860,14 +1149,27 @@ internal static class DefinitionSectionReader
     private static TEnum ReadEnumValue<TEnum>(ushort raw, string name, int offset)
         where TEnum : struct, Enum
     {
-        if (!Enum.IsDefined(typeof(TEnum), (int)raw))
+        var underlying = Enum.GetUnderlyingType(typeof(TEnum));
+        object converted;
+        try
+        {
+            converted = Convert.ChangeType(raw, underlying, System.Globalization.CultureInfo.InvariantCulture);
+        }
+        catch (OverflowException)
         {
             throw new SectionDecodeException(
                 FormattableString.Invariant($"The {name} value {raw} is not defined."),
                 offset);
         }
 
-        return (TEnum)Enum.ToObject(typeof(TEnum), raw);
+        if (!Enum.IsDefined(typeof(TEnum), converted))
+        {
+            throw new SectionDecodeException(
+                FormattableString.Invariant($"The {name} value {raw} is not defined."),
+                offset);
+        }
+
+        return (TEnum)Enum.ToObject(typeof(TEnum), converted);
     }
 
     private static Guid RequireIdentity(Guid value, string kind)

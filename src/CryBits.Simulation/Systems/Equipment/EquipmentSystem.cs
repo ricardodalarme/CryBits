@@ -134,13 +134,7 @@ public sealed class EquipmentSystem : ISystem
             return;
         }
 
-        if (definition.Kind != ItemKind.Equipment || definition.EquipSlot is not { } destination)
-        {
-            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
-            return;
-        }
-
-        if ((uint)destination >= EquipmentState.Capacity)
+        if (definition.Kind != ItemKind.Equipment)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
@@ -167,6 +161,12 @@ public sealed class EquipmentSystem : ISystem
         }
 
         var equipment = world.Read<EquipmentState>(command.Actor);
+        if (!TryDestination(context, definition, equipment, out var destination))
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
+        }
+
         var previous = equipment.Get(destination);
 
         var nextInventory = stack.Amount == 1
@@ -215,8 +215,49 @@ public sealed class EquipmentSystem : ISystem
             write.Value = nextVitals;
         }
 
-        context.Events?.Emit(new ItemEquippedEvent(command.Actor, destination, context.Tick.Tick));
+        context.Events?.Emit(new ItemEquippedEvent(command.Actor, EventSlot(destination), context.Tick.Tick));
     }
+
+    private static bool TryDestination(
+        in SystemContext context,
+        ItemDefinition definition,
+        in EquipmentState equipment,
+        out int destination)
+    {
+        destination = -1;
+        if (definition.EquipSlotId is { } customId)
+        {
+            if (!EquipmentSlotCatalog.TryRange(context.Content.Definitions, customId, out var first, out var copies))
+            {
+                return false;
+            }
+
+            for (var index = 0; index < copies; index++)
+            {
+                if (equipment.Get(first + index).IsEmpty)
+                {
+                    destination = first + index;
+                    return true;
+                }
+            }
+
+            destination = first;
+            return true;
+        }
+
+        if (definition.EquipSlot is not { } slot)
+        {
+            return false;
+        }
+
+        destination = (int)slot;
+        return destination < EquipmentState.Capacity;
+    }
+
+    private static EquipmentSlot EventSlot(int index) =>
+        index >= 0 && index < EquipmentSlotCatalog.BuiltInCapacity
+            ? (EquipmentSlot)index
+            : EquipmentSlot.Accessory;
 
     /// <summary>Resolves one unequip request, returning the worn stack to the first free slot.</summary>
     private void Unequip(in SystemContext context, in UnequipCommand command)

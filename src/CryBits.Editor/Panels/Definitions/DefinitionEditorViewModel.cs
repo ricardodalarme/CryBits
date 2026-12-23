@@ -34,6 +34,24 @@ public enum DefinitionEditorKind
 
     /// <summary>A quest.</summary>
     Quest = 5,
+
+    /// <summary>A content-defined stat.</summary>
+    Stat = 6,
+
+    /// <summary>A content-defined vital.</summary>
+    Vital = 7,
+
+    /// <summary>A content-defined equipment slot.</summary>
+    EquipmentSlot = 8,
+
+    /// <summary>An item category.</summary>
+    ItemCategory = 9,
+
+    /// <summary>A damage type.</summary>
+    DamageType = 10,
+
+    /// <summary>An item rarity.</summary>
+    Rarity = 11,
 }
 
 /// <summary>One entry in the definition list.</summary>
@@ -73,6 +91,12 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DefinitionEditorKind.Shop,
         DefinitionEditorKind.Dialogue,
         DefinitionEditorKind.Quest,
+        DefinitionEditorKind.Stat,
+        DefinitionEditorKind.Vital,
+        DefinitionEditorKind.EquipmentSlot,
+        DefinitionEditorKind.ItemCategory,
+        DefinitionEditorKind.DamageType,
+        DefinitionEditorKind.Rarity,
     ];
     private readonly DefinitionFormRegistry _registry;
 
@@ -104,6 +128,12 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         NpcForm = new DefinitionForm(typeof(NpcDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         ShopForm = new DefinitionForm(typeof(ShopDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         QuestForm = new DefinitionForm(typeof(QuestDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
+        StatForm = new DefinitionForm(typeof(StatDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
+        VitalForm = new DefinitionForm(typeof(VitalDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
+        EquipmentSlotForm = new DefinitionForm(typeof(EquipmentSlotDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
+        ItemCategoryForm = new DefinitionForm(typeof(ItemCategoryDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
+        DamageTypeForm = new DefinitionForm(typeof(DamageTypeDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
+        RarityForm = new DefinitionForm(typeof(RarityDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         DialogueForm = new DialogueEditorForm();
         foreach (var form in GeneratedForms)
         {
@@ -217,6 +247,24 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     /// <summary>The quest form.</summary>
     public DefinitionForm QuestForm { get; }
 
+    /// <summary>The stat form.</summary>
+    public DefinitionForm StatForm { get; }
+
+    /// <summary>The vital form.</summary>
+    public DefinitionForm VitalForm { get; }
+
+    /// <summary>The equipment slot form.</summary>
+    public DefinitionForm EquipmentSlotForm { get; }
+
+    /// <summary>The item category form.</summary>
+    public DefinitionForm ItemCategoryForm { get; }
+
+    /// <summary>The damage type form.</summary>
+    public DefinitionForm DamageTypeForm { get; }
+
+    /// <summary>The rarity form.</summary>
+    public DefinitionForm RarityForm { get; }
+
     /// <summary>The dialogue node and choice editor.</summary>
     public DialogueEditorForm DialogueForm { get; }
 
@@ -231,6 +279,12 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DefinitionEditorKind.Npc => NpcForm,
         DefinitionEditorKind.Shop => ShopForm,
         DefinitionEditorKind.Quest => QuestForm,
+        DefinitionEditorKind.Stat => StatForm,
+        DefinitionEditorKind.Vital => VitalForm,
+        DefinitionEditorKind.EquipmentSlot => EquipmentSlotForm,
+        DefinitionEditorKind.ItemCategory => ItemCategoryForm,
+        DefinitionEditorKind.DamageType => DamageTypeForm,
+        DefinitionEditorKind.Rarity => RarityForm,
         _ => null,
     };
 
@@ -245,7 +299,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     };
 
     private IEnumerable<DefinitionForm> GeneratedForms =>
-        [ClassForm, ItemForm, NpcForm, ShopForm, QuestForm];
+        [ClassForm, ItemForm, NpcForm, ShopForm, QuestForm, StatForm, VitalForm, EquipmentSlotForm, ItemCategoryForm, DamageTypeForm, RarityForm];
 
     /// <summary>Selects the definition a document path addresses.</summary>
     public bool Select(DocumentPath path)
@@ -275,6 +329,24 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                 break;
             case DefinitionKind.Quest:
                 kind = DefinitionEditorKind.Quest;
+                break;
+            case DefinitionKind.Stat:
+                kind = DefinitionEditorKind.Stat;
+                break;
+            case DefinitionKind.Vital:
+                kind = DefinitionEditorKind.Vital;
+                break;
+            case DefinitionKind.EquipmentSlot:
+                kind = DefinitionEditorKind.EquipmentSlot;
+                break;
+            case DefinitionKind.ItemCategory:
+                kind = DefinitionEditorKind.ItemCategory;
+                break;
+            case DefinitionKind.DamageType:
+                kind = DefinitionEditorKind.DamageType;
+                break;
+            case DefinitionKind.Rarity:
+                kind = DefinitionEditorKind.Rarity;
                 break;
             default:
                 return false;
@@ -312,6 +384,12 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DefinitionEditorKind.Shop => "shop",
         DefinitionEditorKind.Dialogue => "dialogue",
         DefinitionEditorKind.Quest => "quest",
+        DefinitionEditorKind.Stat => "stat",
+        DefinitionEditorKind.Vital => "vital",
+        DefinitionEditorKind.EquipmentSlot => "slot",
+        DefinitionEditorKind.ItemCategory => "category",
+        DefinitionEditorKind.DamageType => "damageType",
+        DefinitionEditorKind.Rarity => "rarity",
         _ => "item",
     };
 
@@ -441,6 +519,18 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                     new ContentId<DialogueDefinition>(selection.Id)),
                 DefinitionEditorKind.Quest => new RemoveDefinitionEdit<QuestDefinition>(
                     new ContentId<QuestDefinition>(selection.Id)),
+                DefinitionEditorKind.Stat => new RemoveDefinitionEdit<StatDefinition>(
+                    new ContentId<StatDefinition>(selection.Id)),
+                DefinitionEditorKind.Vital => new RemoveDefinitionEdit<VitalDefinition>(
+                    new ContentId<VitalDefinition>(selection.Id)),
+                DefinitionEditorKind.EquipmentSlot => new RemoveDefinitionEdit<EquipmentSlotDefinition>(
+                    new ContentId<EquipmentSlotDefinition>(selection.Id)),
+                DefinitionEditorKind.ItemCategory => new RemoveDefinitionEdit<ItemCategoryDefinition>(
+                    new ContentId<ItemCategoryDefinition>(selection.Id)),
+                DefinitionEditorKind.DamageType => new RemoveDefinitionEdit<DamageTypeDefinition>(
+                    new ContentId<DamageTypeDefinition>(selection.Id)),
+                DefinitionEditorKind.Rarity => new RemoveDefinitionEdit<RarityDefinition>(
+                    new ContentId<RarityDefinition>(selection.Id)),
                 _ => new RemoveDefinitionEdit<ItemDefinition>(
                     new ContentId<ItemDefinition>(selection.Id)),
             };
@@ -653,6 +743,54 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
                 break;
 
+            case DefinitionEditorKind.Stat:
+                foreach (var definition in draft.Definitions.Stats.Items)
+                {
+                    AddEntry(DefinitionEditorKind.Stat, definition.Id.Value, definition.Name);
+                }
+
+                break;
+
+            case DefinitionEditorKind.Vital:
+                foreach (var definition in draft.Definitions.Vitals.Items)
+                {
+                    AddEntry(DefinitionEditorKind.Vital, definition.Id.Value, definition.Name);
+                }
+
+                break;
+
+            case DefinitionEditorKind.EquipmentSlot:
+                foreach (var definition in draft.Definitions.EquipmentSlots.Items)
+                {
+                    AddEntry(DefinitionEditorKind.EquipmentSlot, definition.Id.Value, definition.Name);
+                }
+
+                break;
+
+            case DefinitionEditorKind.ItemCategory:
+                foreach (var definition in draft.Definitions.ItemCategories.Items)
+                {
+                    AddEntry(DefinitionEditorKind.ItemCategory, definition.Id.Value, definition.Name);
+                }
+
+                break;
+
+            case DefinitionEditorKind.DamageType:
+                foreach (var definition in draft.Definitions.DamageTypes.Items)
+                {
+                    AddEntry(DefinitionEditorKind.DamageType, definition.Id.Value, definition.Name);
+                }
+
+                break;
+
+            case DefinitionEditorKind.Rarity:
+                foreach (var definition in draft.Definitions.Rarities.Items)
+                {
+                    AddEntry(DefinitionEditorKind.Rarity, definition.Id.Value, definition.Name);
+                }
+
+                break;
+
             default:
                 foreach (var definition in draft.Definitions.Items.Items)
                 {
@@ -696,6 +834,30 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                 return _draft.Definitions.Get<QuestDefinition>()
                     .TryGet(new ContentId<QuestDefinition>(entry.Id), out var quest)
                     ? quest
+                    : null;
+            case DefinitionEditorKind.Stat:
+                return _draft.Definitions.Stats.TryGet(new ContentId<StatDefinition>(entry.Id), out var stat)
+                    ? stat
+                    : null;
+            case DefinitionEditorKind.Vital:
+                return _draft.Definitions.Vitals.TryGet(new ContentId<VitalDefinition>(entry.Id), out var vital)
+                    ? vital
+                    : null;
+            case DefinitionEditorKind.EquipmentSlot:
+                return _draft.Definitions.EquipmentSlots.TryGet(new ContentId<EquipmentSlotDefinition>(entry.Id), out var slot)
+                    ? slot
+                    : null;
+            case DefinitionEditorKind.ItemCategory:
+                return _draft.Definitions.ItemCategories.TryGet(new ContentId<ItemCategoryDefinition>(entry.Id), out var category)
+                    ? category
+                    : null;
+            case DefinitionEditorKind.DamageType:
+                return _draft.Definitions.DamageTypes.TryGet(new ContentId<DamageTypeDefinition>(entry.Id), out var damageType)
+                    ? damageType
+                    : null;
+            case DefinitionEditorKind.Rarity:
+                return _draft.Definitions.Rarities.TryGet(new ContentId<RarityDefinition>(entry.Id), out var rarity)
+                    ? rarity
                     : null;
             default:
                 return _draft.Definitions.Items.TryGet(new ContentId<ItemDefinition>(entry.Id), out var item)

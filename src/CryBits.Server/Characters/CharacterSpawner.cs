@@ -129,6 +129,8 @@ public sealed class CharacterSpawner : ICharacterSpawner
         }
 
         PlayerSpawnComponents components = spawn.Components;
+        var progression = RestoreProgression(components.Progression, spawn, content);
+        var equipment = RestoreEquipment(components.Equipment, spawn, content);
         var movement = new Movement(0, components.Movement.Mode, 0, Moving: false);
         var appearance = new Appearance(
             classDefinition.Sprite,
@@ -150,9 +152,9 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 & zone.World.Add(handle, components.Profile)
                 & zone.World.Add(handle, components.Vitals)
                 & zone.World.Add(handle, appearance)
-                & zone.World.Add(handle, components.Progression)
+                & zone.World.Add(handle, progression)
                 & zone.World.Add(handle, components.Inventory)
-                & zone.World.Add(handle, components.Equipment)
+                & zone.World.Add(handle, equipment)
                 & zone.World.Add(handle, components.Hotbar)
                 & zone.World.Add(handle, default(ShopSession))
                 & zone.World.Add(handle, default(ZoneTransfer))
@@ -193,6 +195,76 @@ public sealed class CharacterSpawner : ICharacterSpawner
             return Result<EntityHandle>.Fail(
                 CharacterErrors.MissingStateError("player world registration"));
         }
+    }
+
+    private EquipmentState RestoreEquipment(
+        EquipmentState equipment,
+        CharacterSpawnRequest spawn,
+        ContentSnapshot content)
+    {
+        if (spawn.State.CustomEquipment.IsDefaultOrEmpty)
+        {
+            return equipment;
+        }
+
+        var result = equipment;
+        foreach (var slot in spawn.State.CustomEquipment)
+        {
+            var index = EquipmentSlotCatalog.IndexOf(content.Definitions, slot.SlotKey, slot.Copy);
+            if (index < EquipmentSlotCatalog.BuiltInCapacity || index >= EquipmentState.Capacity)
+            {
+                _logger.LogWarning(
+                    "The saved equipment slot '{SlotKey}#{Copy}' of character {CharacterId} is no longer defined by the content and is ignored.",
+                    slot.SlotKey,
+                    slot.Copy,
+                    spawn.CharacterId);
+                continue;
+            }
+
+            result = result.With(index, new ItemStack(slot.Item, 1));
+        }
+
+        return result;
+    }
+
+    private Progression RestoreProgression(
+        Progression progression,
+        CharacterSpawnRequest spawn,
+        ContentSnapshot content)
+    {
+        if (spawn.State.Stats.IsDefaultOrEmpty)
+        {
+            return progression;
+        }
+
+        var definitions = content.Definitions.Stats;
+        var all = definitions.All;
+        var custom = progression.CustomStats;
+        foreach (var stat in spawn.State.Stats)
+        {
+            var index = -1;
+            for (var candidate = 0; candidate < all.Length && candidate < CryBits.Contracts.Components.StatValues.Capacity; candidate++)
+            {
+                if (string.Equals(all[candidate].Key, stat.Key, StringComparison.Ordinal))
+                {
+                    index = candidate;
+                    break;
+                }
+            }
+
+            if (index < 0)
+            {
+                _logger.LogWarning(
+                    "The saved stat '{StatKey}' of character {CharacterId} is no longer defined by the content and is ignored.",
+                    stat.Key,
+                    spawn.CharacterId);
+                continue;
+            }
+
+            custom = custom.With(index, stat.Value);
+        }
+
+        return progression with { CustomStats = custom };
     }
 
     private void RestoreSavedSections(ZoneState zone, EntityHandle handle, CharacterSpawnRequest spawn)

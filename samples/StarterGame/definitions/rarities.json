@@ -1,0 +1,40 @@
+{
+  "rarities": [
+    {
+      "id": "f6000000-0000-4000-8000-000000000001",
+      "key": "common",
+      "name": "rarity.common.name",
+      "color": {
+        "r": 235,
+        "g": 235,
+        "b": 235,
+        "a": 255
+      },
+      "sortOrder": 10
+    },
+    {
+      "id": "f6000000-0000-4000-8000-000000000002",
+      "key": "uncommon",
+      "name": "rarity.uncommon.name",
+      "color": {
+        "r": 120,
+        "g": 220,
+        "b": 140,
+        "a": 255
+      },
+      "sortOrder": 20
+    },
+    {
+      "id": "f6000000-0000-4000-8000-000000000003",
+      "key": "rare",
+      "name": "rarity.rare.name",
+      "color": {
+        "r": 110,
+        "g": 170,
+        "b": 255,
+        "a": 255
+      },
+      "sortOrder": 30
+    }
+  ]
+}

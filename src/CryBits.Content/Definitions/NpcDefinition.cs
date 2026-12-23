@@ -12,6 +12,7 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     private readonly ContentId<ShopDefinition>? _shop;
     private readonly long _experienceReward;
     private readonly ImmutableArray<LootEntry> _drops = [];
+    private readonly ImmutableArray<DamageResistance> _resistances = [];
 
     /// <summary>The asset used to render the NPC.</summary>
     public required AssetId Sprite { get; init; }
@@ -48,6 +49,13 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     {
         get => _drops;
         init => _drops = ContentArrays.Normalize(value);
+    }
+
+    /// <summary>How the NPC reacts to each damage type; a missing type is neutral.</summary>
+    public ImmutableArray<DamageResistance> Resistances
+    {
+        get => _resistances;
+        init => _resistances = ContentArrays.Normalize(value);
     }
 
     /// <summary>

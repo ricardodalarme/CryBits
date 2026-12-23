@@ -33,7 +33,7 @@ public sealed class StarterGameTests
             Assert.Equal(3, game.Maps.Count);
             Assert.All(game.Maps.Items, map => Assert.NotEmpty(map.Definition.Warps));
             Assert.Equal(3, game.Definitions.Classes.Items.Count);
-            Assert.Equal(19, game.Definitions.Items.Items.Count);
+            Assert.Equal(21, game.Definitions.Items.Items.Count);
             Assert.Single(game.Definitions.Shops.Items);
             Assert.Equal(7, game.Definitions.Npcs.Items.Count(npc => npc.Behavior == NpcBehavior.Aggressive));
             Assert.Single(game.Definitions.Npcs.Items, npc => npc.Shop is not null);
@@ -46,6 +46,22 @@ public sealed class StarterGameTests
             Assert.Equal(new HealEffect(40), Assert.Single(healthPotion.Effects));
             Assert.Equal(new HealEffect(120), Assert.Single(greaterPotion.Effects));
             Assert.Equal(["en", "pt-BR"], game.Localization.SortedLocales);
+
+            // The sample defines Luck and Stamina, two ring slots, fire damage and a fire-weak slime.
+            Assert.Contains(game.Definitions.Stats.Items, stat => stat.Key == "luck");
+            Assert.Contains(game.Definitions.Stats.Items, stat => stat.Key == "stamina");
+            Assert.Contains(game.Definitions.Stats.Items, stat => stat.Key == "max_stamina" && stat.Formula is not null);
+            var ringSlot = Assert.Single(game.Definitions.EquipmentSlots.Items, slot => slot.Key == "ring");
+            Assert.Equal(2, ringSlot.Copies);
+            var fire = Assert.Single(game.Definitions.DamageTypes.Items, damage => damage.Key == "fire");
+            var slime = game.Definitions.Npcs.Get(
+                new ContentId<NpcDefinition>(Guid.Parse("c4a2aed2-42c6-56f3-be6f-ed2cc8f98770")));
+            var resistance = Assert.Single(slime.Resistances);
+            Assert.Equal(fire.Id, resistance.Type);
+            Assert.Equal(-1000, resistance.PerMille);
+            var staff = game.Definitions.Items.Get(
+                new ContentId<ItemDefinition>(Guid.Parse("8952676e-bfd0-52b4-b492-ee14bbba8823")));
+            Assert.Equal(fire.Id, staff.DamageType);
             Assert.All(
                 game.Localization.SortedLocales,
                 locale => Assert.Equal(

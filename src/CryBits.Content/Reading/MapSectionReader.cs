@@ -51,7 +51,7 @@ internal static class MapSectionReader
     internal static MapCatalog Read(ReadOnlySpan<byte> payload)
     {
         var reader = new SectionPayloadReader(payload);
-        reader.ReadHeader(MapsMagic, "maps");
+        reader.ReadHeader(MapsMagic, "maps", 2);
 
         var count = reader.ReadUInt32();
         reader.EnsureCount(count, 48);
@@ -131,7 +131,11 @@ internal static class MapSectionReader
             var npc = new ContentId<Definitions.NpcDefinition>(RequireIdentity(reader.ReadGuid(), "map npc"));
             var position = new TilePosition(reader.ReadInt32(), reader.ReadInt32());
             var respawn = reader.ReadInt32();
-            npcs.Add(new NpcPlacement(npc, position, respawn));
+            var hasWorld = reader.ReadBool();
+            WorldPosition? world = hasWorld
+                ? new WorldPosition(reader.ReadInt32(), reader.ReadInt32())
+                : null;
+            npcs.Add(new NpcPlacement(npc, position, respawn, world));
         }
 
         var warpCount = reader.ReadUInt32();

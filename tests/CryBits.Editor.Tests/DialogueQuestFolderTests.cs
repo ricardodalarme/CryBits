@@ -175,7 +175,15 @@ public sealed class DialogueQuestFolderTests : IDisposable
         new(
             snapshot.Revision,
             snapshot.SchemaVersion,
-            definitions,
+            definitions with
+            {
+                Stats = snapshot.Definitions.Stats,
+                Vitals = snapshot.Definitions.Vitals,
+                EquipmentSlots = snapshot.Definitions.EquipmentSlots,
+                ItemCategories = snapshot.Definitions.ItemCategories,
+                DamageTypes = snapshot.Definitions.DamageTypes,
+                Rarities = snapshot.Definitions.Rarities,
+            },
             snapshot.Maps,
             snapshot.Assets,
             snapshot.Rules,

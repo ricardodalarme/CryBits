@@ -14,6 +14,12 @@ public static class ContentKinds
         (DefinitionKind.Tileset, "tileset"),
         (DefinitionKind.Dialogue, "dialogue"),
         (DefinitionKind.Quest, "quest"),
+        (DefinitionKind.Stat, "stat"),
+        (DefinitionKind.Vital, "vital"),
+        (DefinitionKind.EquipmentSlot, "slot"),
+        (DefinitionKind.ItemCategory, "category"),
+        (DefinitionKind.DamageType, "damageType"),
+        (DefinitionKind.Rarity, "rarity"),
     ];
 
     /// <summary>The singular tool names of every built-in definition kind.</summary>

@@ -64,7 +64,7 @@ internal static class MapJson
                 var json = new JsonObject
                 {
                     ["npc"] = npc.Npc.Value.ToString("D"),
-                    ["position"] = Position(npc.Position),
+                    ["position"] = PositionWithWorld(npc.Position, npc.World),
                 };
                 if (npc.RespawnSeconds != NpcPlacement.InheritedRespawnSeconds)
                 {
@@ -91,6 +91,18 @@ internal static class MapJson
     };
 
     private static JsonObject Position(TilePosition position) => new() { ["x"] = position.X, ["y"] = position.Y };
+
+    private static JsonObject PositionWithWorld(TilePosition position, WorldPosition? world)
+    {
+        var json = Position(position);
+        if (world is { } exact)
+        {
+            json["worldX"] = exact.X;
+            json["worldY"] = exact.Y;
+        }
+
+        return json;
+    }
 
     private static JsonObject Target(WarpTarget target) => new()
     {

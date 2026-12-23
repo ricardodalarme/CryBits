@@ -35,6 +35,24 @@ public enum DefinitionKind : byte
 
     /// <summary>A <see cref="QuestDefinition"/>.</summary>
     Quest = 7,
+
+    /// <summary>A <see cref="StatDefinition"/>.</summary>
+    Stat = 8,
+
+    /// <summary>A <see cref="VitalDefinition"/>.</summary>
+    Vital = 9,
+
+    /// <summary>An <see cref="EquipmentSlotDefinition"/>.</summary>
+    EquipmentSlot = 10,
+
+    /// <summary>An <see cref="ItemCategoryDefinition"/>.</summary>
+    ItemCategory = 11,
+
+    /// <summary>A <see cref="DamageTypeDefinition"/>.</summary>
+    DamageType = 12,
+
+    /// <summary>A <see cref="RarityDefinition"/>.</summary>
+    Rarity = 13,
 }
 
 /// <summary>
@@ -57,6 +75,12 @@ internal static class DefinitionKinds
             var type when type == typeof(TilesetDefinition) => DefinitionKind.Tileset,
             var type when type == typeof(DialogueDefinition) => DefinitionKind.Dialogue,
             var type when type == typeof(QuestDefinition) => DefinitionKind.Quest,
+            var type when type == typeof(StatDefinition) => DefinitionKind.Stat,
+            var type when type == typeof(VitalDefinition) => DefinitionKind.Vital,
+            var type when type == typeof(EquipmentSlotDefinition) => DefinitionKind.EquipmentSlot,
+            var type when type == typeof(ItemCategoryDefinition) => DefinitionKind.ItemCategory,
+            var type when type == typeof(DamageTypeDefinition) => DefinitionKind.DamageType,
+            var type when type == typeof(RarityDefinition) => DefinitionKind.Rarity,
             _ => throw new InvalidOperationException(
                 FormattableString.Invariant($"Unknown definition type '{typeof(T).FullName}'.")),
         };
@@ -75,6 +99,12 @@ internal static class DefinitionKinds
             DefinitionKind.Tileset => typeof(TilesetDefinition),
             DefinitionKind.Dialogue => typeof(DialogueDefinition),
             DefinitionKind.Quest => typeof(QuestDefinition),
+            DefinitionKind.Stat => typeof(StatDefinition),
+            DefinitionKind.Vital => typeof(VitalDefinition),
+            DefinitionKind.EquipmentSlot => typeof(EquipmentSlotDefinition),
+            DefinitionKind.ItemCategory => typeof(ItemCategoryDefinition),
+            DefinitionKind.DamageType => typeof(DamageTypeDefinition),
+            DefinitionKind.Rarity => typeof(RarityDefinition),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(kind),
                 kind,

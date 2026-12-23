@@ -418,6 +418,12 @@ public sealed class DefinitionEditorTests
                 DefinitionEditorKind.Shop,
                 DefinitionEditorKind.Dialogue,
                 DefinitionEditorKind.Quest,
+                DefinitionEditorKind.Stat,
+                DefinitionEditorKind.Vital,
+                DefinitionEditorKind.EquipmentSlot,
+                DefinitionEditorKind.ItemCategory,
+                DefinitionEditorKind.DamageType,
+                DefinitionEditorKind.Rarity,
             ],
             module.Kinds);
 

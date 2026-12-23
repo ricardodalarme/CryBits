@@ -1,0 +1,23 @@
+{
+  "itemCategories": [
+    {
+      "id": "f4000000-0000-4000-8000-000000000001",
+      "key": "weapon",
+      "name": "category.weapon.name",
+      "sortOrder": 10
+    },
+    {
+      "id": "f4000000-0000-4000-8000-000000000002",
+      "key": "sword",
+      "name": "category.sword.name",
+      "parent": "f4000000-0000-4000-8000-000000000001",
+      "sortOrder": 11
+    },
+    {
+      "id": "f4000000-0000-4000-8000-000000000003",
+      "key": "ring",
+      "name": "category.ring.name",
+      "sortOrder": 20
+    }
+  ]
+}
