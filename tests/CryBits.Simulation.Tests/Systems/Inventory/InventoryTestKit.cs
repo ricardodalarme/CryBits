@@ -625,26 +625,7 @@ internal sealed class InventoryZone
     /// <summary>Creates a world with every component the graph declares registered.</summary>
     private static World NewWorld()
     {
-        var world = new World();
-        world.Components.Register<Position>(ComponentId.Position);
-        world.Components.Register<MovementComponent>(ComponentId.Movement);
-        world.Components.Register<VitalsComponent>(ComponentId.Vitals);
-        world.Components.Register<PlayerProfile>(ComponentId.PlayerProfile);
-        world.Components.Register<NpcState>(ComponentId.NpcState);
-        world.Components.Register<PathFollow>(ComponentId.PathFollow);
-        world.Components.Register<Aggro>(ComponentId.Aggro);
-        world.Components.Register<CombatComponent>(ComponentId.Combat);
-        world.Components.Register<ProgressionComponent>(ComponentId.Progression);
-        world.Components.Register<SpawnComponent>(ComponentId.Spawn);
-        world.Components.Register<ZoneTransfer>(ComponentId.ZoneTransfer);
-        world.Components.Register<InventoryState>(ComponentId.Inventory);
-        world.Components.Register<EquipmentState>(ComponentId.Equipment);
-        world.Components.Register<HotbarState>(ComponentId.Hotbar);
-        world.Components.Register<ShopSession>(ComponentId.ShopSession);
-        world.Components.Register<DialogueSession>(ComponentId.DialogueSession);
-        world.Components.Register<QuestLog>(ComponentId.QuestLog);
-        world.Components.Register<CustomVitals>(ComponentId.CustomVitals);
-        return world;
+        return World.CreateEngine();
     }
 }
 

@@ -99,6 +99,19 @@ public sealed class ComponentRegistry
         return column;
     }
 
+    /// <summary>Registers every engine component published by <see cref="RpgShared"/>.</summary>
+    /// <remarks>
+    /// Keeps one single component list across the server, the simulation harness, and tests instead of
+    /// hand-copying <see cref="Register{T}"/> calls.
+    /// </remarks>
+    public void RegisterEngineComponents() => RpgShared.VisitComponents(new EngineRegistrar(this));
+
+    private sealed class EngineRegistrar(ComponentRegistry registry) : IComponentVisitor
+    {
+        public void Component<T>(string name, ushort number)
+            where T : unmanaged => registry.Register<T>(number);
+    }
+
     /// <summary>Captures every saved component present on an entity into named sections.</summary>
     /// <param name="world">The world that owns the entity.</param>
     /// <param name="handle">The entity to capture.</param>

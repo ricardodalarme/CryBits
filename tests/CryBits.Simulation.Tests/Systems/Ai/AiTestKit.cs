@@ -252,25 +252,7 @@ internal static class AiTestKit
     /// <returns>The world.</returns>
     internal static World NewWorld()
     {
-        var world = new World();
-        world.Components.Register<Position>(ComponentId.Position);
-        world.Components.Register<MovementComponent>(ComponentId.Movement);
-        world.Components.Register<VitalsComponent>(ComponentId.Vitals);
-        world.Components.Register<PlayerProfile>(ComponentId.PlayerProfile);
-        world.Components.Register<NpcState>(ComponentId.NpcState);
-        world.Components.Register<PathFollow>(ComponentId.PathFollow);
-        world.Components.Register<Aggro>(ComponentId.Aggro);
-        world.Components.Register<Combat>(ComponentId.Combat);
-        world.Components.Register<Progression>(ComponentId.Progression);
-        world.Components.Register<SpawnComponent>(ComponentId.Spawn);
-        world.Components.Register<CryBits.Contracts.Components.CustomVitals>(ComponentId.CustomVitals);
-        world.Components.Register<ZoneTransfer>(ComponentId.ZoneTransfer);
-        world.Components.Register<GroundItem>(ComponentId.GroundItem);
-        world.Components.Register<EquipmentState>(ComponentId.Equipment);
-        world.Components.Register<InventoryState>(ComponentId.Inventory);
-        world.Components.Register<HotbarState>(ComponentId.Hotbar);
-        world.Components.Register<ShopSession>(ComponentId.ShopSession);
-        return world;
+        return World.CreateEngine();
     }
 
     /// <summary>Creates a deterministic, non-empty entity key.</summary>

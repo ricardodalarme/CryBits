@@ -38,6 +38,18 @@ public sealed class World
         Changes = new ChangeSet();
     }
 
+    /// <summary>
+    /// Creates a world with every engine component registered from <see cref="Contracts.Modules.RpgShared"/>.
+    /// </summary>
+    /// <param name="tick">The tick the world starts at.</param>
+    /// <returns>A ready-to-simulate world.</returns>
+    public static World CreateEngine(Tick tick = default)
+    {
+        var world = new World(tick);
+        world.Components.RegisterEngineComponents();
+        return world;
+    }
+
     /// <summary>Set by the scheduler while a system with enforced writes runs.</summary>
     internal WriteGuard? Guard { get; set; }
 

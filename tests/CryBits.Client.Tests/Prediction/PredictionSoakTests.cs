@@ -312,21 +312,8 @@ public sealed class PredictionSoakTests
         return step;
     }
 
-    private static void RegisterComponents(SimWorld world)
-    {
-        world.Components.Register<Position>(ComponentId.Position);
-        world.Components.Register<Movement>(ComponentId.Movement);
-        world.Components.Register<VitalsComponent>(ComponentId.Vitals);
-        world.Components.Register<PlayerProfile>(ComponentId.PlayerProfile);
-        world.Components.Register<NpcState>(ComponentId.NpcState);
-        world.Components.Register<PathFollow>(ComponentId.PathFollow);
-        world.Components.Register<Aggro>(ComponentId.Aggro);
-        world.Components.Register<Combat>(ComponentId.Combat);
-        world.Components.Register<Progression>(ComponentId.Progression);
-        world.Components.Register<Spawn>(ComponentId.Spawn);
-        world.Components.Register<ZoneTransfer>(ComponentId.ZoneTransfer);
-        world.Components.Register<EquipmentState>(ComponentId.Equipment);
-    }
+    private static void RegisterComponents(SimWorld world) =>
+        world.Components.RegisterEngineComponents();
 
     private static ContentSnapshot BuildContent()
     {

@@ -1,16 +1,17 @@
 using System.Runtime.CompilerServices;
+using CryBits.Contracts.Modules;
 
 namespace CryBits.Contracts.Components;
 
 /// <summary>
-/// The authoritative registry of every simulation component schema.
+/// The authoritative schema view of every engine component registered by <see cref="RpgShared"/>.
 /// </summary>
 /// <remarks>
 /// <para>
-/// Each component is registered exactly once, in <see cref="ComponentId"/> order, with its stable
-/// identity, its declared managed size, and its replication policy. Registration asserts that the
-/// declared size equals <c>Unsafe.SizeOf&lt;T&gt;()</c> for the registered type, so a component whose
-/// layout drifts fails at startup instead of silently changing a persisted or replicated contract.
+/// <see cref="RpgShared"/> is the single registration list. This catalog builds its immutable schema table
+/// from it in <see cref="ComponentId"/> order and asserts that each declared size equals
+/// <c>Unsafe.SizeOf&lt;T&gt;()</c>, so a component whose layout drifts fails at startup instead of silently
+/// changing a persisted or replicated contract.
 /// </para>
 /// <para>
 /// The catalog is immutable after type initialization and safe to read from any thread. It is
@@ -20,95 +21,24 @@ namespace CryBits.Contracts.Components;
 /// </remarks>
 public static class ComponentSchemaCatalog
 {
-    private static readonly ComponentSchema[] Registrations =
-    [
-        Register<Position>(
-            ComponentId.Position,
-            28,
-            ComponentFlags.Replicated | ComponentFlags.Persistent),
-        Register<Movement>(
-            ComponentId.Movement,
-            36,
-            ComponentFlags.Replicated),
-        Register<Vitals>(
-            ComponentId.Vitals,
-            16,
-            ComponentFlags.Replicated | ComponentFlags.Persistent),
-        Register<Appearance>(
-            ComponentId.Appearance,
-            40,
-            ComponentFlags.Replicated | ComponentFlags.Persistent),
-        Register<PlayerProfile>(
-            ComponentId.PlayerProfile,
-            88,
-            ComponentFlags.Replicated | ComponentFlags.Persistent),
-        Register<NpcState>(
-            ComponentId.NpcState,
-            40,
-            ComponentFlags.ServerOnly),
-        Register<PathFollow>(
-            ComponentId.PathFollow,
-            12,
-            ComponentFlags.ServerOnly),
-        Register<Aggro>(
-            ComponentId.Aggro,
-            24,
-            ComponentFlags.ServerOnly),
-        Register<Combat>(
-            ComponentId.Combat,
-            32,
-            ComponentFlags.ServerOnly),
-        Register<Progression>(
-            ComponentId.Progression,
-            168,
-            ComponentFlags.Replicated | ComponentFlags.Persistent),
-        Register<Spawn>(
-            ComponentId.Spawn,
-            56,
-            ComponentFlags.ServerOnly),
-        Register<ZoneTransfer>(
-            ComponentId.ZoneTransfer,
-            44,
-            ComponentFlags.ServerOnly),
-        Register<InventoryState>(
-            ComponentId.Inventory,
-            600,
-            ComponentFlags.Replicated | ComponentFlags.Persistent),
-        Register<EquipmentState>(
-            ComponentId.Equipment,
-            320,
-            ComponentFlags.Replicated | ComponentFlags.Persistent),
-        Register<HotbarState>(
-            ComponentId.Hotbar,
-            200,
-            ComponentFlags.Replicated | ComponentFlags.Persistent),
-        Register<ShopSession>(
-            ComponentId.ShopSession,
-            20,
-            ComponentFlags.Replicated),
-        Register<GroundItem>(
-            ComponentId.GroundItem,
-            32,
-            ComponentFlags.Replicated),
-        Register<DialogueSession>(
-            ComponentId.DialogueSession,
-            28,
-            ComponentFlags.ServerOnly),
-        Register<QuestLog>(
-            ComponentId.QuestLog,
-            4608,
-            ComponentFlags.Replicated | ComponentFlags.Persistent),
-        Register<CustomVitals>(
-            ComponentId.CustomVitals,
-            112,
-            ComponentFlags.Replicated | ComponentFlags.Persistent),
-        Register<MapAreaContact>(
-            ComponentId.MapAreaContact,
-            4,
-            ComponentFlags.ServerOnly),
-    ];
+    private static readonly ComponentSchema[] Registrations = BuildRegistrations();
 
     static ComponentSchemaCatalog() => Validate();
+
+    private static ComponentSchema[] BuildRegistrations()
+    {
+        var collector = new Collector();
+        RpgShared.VisitSchemas(collector);
+        return [.. collector.Schemas];
+    }
+
+    private sealed class Collector : IComponentSchemaVisitor
+    {
+        public List<ComponentSchema> Schemas { get; } = [];
+
+        public void Component<T>(string moduleName, ushort id, int declaredSize, ComponentFlags flags)
+            where T : unmanaged => Schemas.Add(Register<T>(id, declaredSize, flags));
+    }
 
     /// <summary>Gets every registered schema in ascending identity order.</summary>
     public static ReadOnlySpan<ComponentSchema> All => Registrations;

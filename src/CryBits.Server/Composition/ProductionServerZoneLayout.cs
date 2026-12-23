@@ -489,7 +489,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
             itemHistory: itemHistory);
     }
 
-    /// <summary>Registers the seventeen published component ids in one world.</summary>
+    /// <summary>Registers every engine component published by <see cref="Contracts.Modules.RpgShared"/> in one world.</summary>
     /// <param name="world">The world to configure.</param>
     /// <exception cref="ArgumentNullException"><paramref name="world"/> is <see langword="null"/>.</exception>
     /// <remarks>
@@ -500,28 +500,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     public static void RegisterComponents(SimulationWorld world)
     {
         ArgumentNullException.ThrowIfNull(world);
-
-        world.Components.Register<Position>(ComponentId.Position);
-        world.Components.Register<MovementComponent>(ComponentId.Movement);
-        world.Components.Register<Vitals>(ComponentId.Vitals);
-        world.Components.Register<Appearance>(ComponentId.Appearance);
-        world.Components.Register<PlayerProfile>(ComponentId.PlayerProfile);
-        world.Components.Register<NpcState>(ComponentId.NpcState);
-        world.Components.Register<PathFollow>(ComponentId.PathFollow);
-        world.Components.Register<Aggro>(ComponentId.Aggro);
-        world.Components.Register<Combat>(ComponentId.Combat);
-        world.Components.Register<Progression>(ComponentId.Progression);
-        world.Components.Register<Spawn>(ComponentId.Spawn);
-        world.Components.Register<ZoneTransfer>(ComponentId.ZoneTransfer);
-        world.Components.Register<InventoryState>(ComponentId.Inventory);
-        world.Components.Register<EquipmentState>(ComponentId.Equipment);
-        world.Components.Register<HotbarState>(ComponentId.Hotbar);
-        world.Components.Register<ShopSession>(ComponentId.ShopSession);
-        world.Components.Register<GroundItem>(ComponentId.GroundItem);
-        world.Components.Register<DialogueSession>(ComponentId.DialogueSession);
-        world.Components.Register<QuestLog>(ComponentId.QuestLog);
-        world.Components.Register<CustomVitals>(ComponentId.CustomVitals);
-        world.Components.Register<MapAreaContact>(ComponentId.MapAreaContact);
+        world.Components.RegisterEngineComponents();
     }
 
     /// <summary>Creates the zone factory of one definition.</summary>
