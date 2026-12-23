@@ -198,7 +198,9 @@ public sealed class PartyTradeScreenTests
         FakeClientConnection.SentFrame confirmFrame =
             await fixture.SingleSentAsync(MessageIds.TradeConfirm);
         Assert.True(MessageRegistry.TryRead(MessageIds.TradeConfirm, confirmFrame.Payload, out object? decodedConfirm));
-        Assert.Equal(SocialScreenFixture.OtherAlias, Assert.IsType<TradeConfirm>(decodedConfirm).Target);
+        TradeConfirm confirmed = Assert.IsType<TradeConfirm>(decodedConfirm);
+        Assert.Equal(SocialScreenFixture.OtherAlias, confirmed.Target);
+        Assert.Equal(screens.TradeVersion, confirmed.Version);
         await fixture.PumpUntilAsync(() => screens.TradeWaiting, "the confirmed waiting state never appeared");
         Assert.True(screens.Bindings.Flags["trade.waiting"]());
         Assert.Contains("Waiting", screens.Bindings.Values["trade.status"](), StringComparison.OrdinalIgnoreCase);

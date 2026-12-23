@@ -240,10 +240,10 @@ public sealed class TradeSystemTests
     }
 
     /// <summary>
-    /// A same-tick confirmation without a version applies to the current offer set after a newer offer.
+    /// A same-tick confirmation naming an older offer version is refused once the other side offers.
     /// </summary>
     [Fact]
-    public void A_same_tick_confirmation_applies_to_the_newer_offer_version()
+    public void A_same_tick_confirmation_of_an_older_offer_version_is_refused()
     {
         var zone = new DomainZone(DomainTestKit.Content());
         var inventoryA = DomainTestKit.Inventory((InventoryTestKit.Gold, 10));
@@ -255,20 +255,47 @@ public sealed class TradeSystemTests
         zone.AddCommand(new TradeOfferCommand(a, 2, b, 0, 5));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
-        // The confirm command is queued before the newer offer in the same tick, but the system applies
-        // offers first. The frozen command carries no offer version, so the confirmation names version 2.
-        zone.AddCommand(new TradeConfirmCommand(a, 3, b));
+        // The confirm is queued before the newer offer in the same tick, but the system applies offers
+        // first. The confirmation names the version it saw (1), so it cannot confirm the new version (2).
+        zone.AddCommand(new TradeConfirmCommand(a, 3, b, 1));
         zone.AddCommand(new TradeOfferCommand(b, 4, a, 1, 1));
         zone.RunPhase(SystemPhase.GlobalDomain, 2);
 
-        Assert.Empty(zone.Events<CommandRejectedEvent>().ToArray());
-        var session = zone.Trade.OffersOf(AssertSessionId(zone, a), zone.World.Entities.Key(a));
-        Assert.Single(session.ToArray());
+        Assert.Equal(CommandRejectionReason.InvalidState, SingleRejection(zone));
         Assert.True(zone.Trade.TryGetSession(zone.World.Entities.Key(a), out var view));
         Assert.Equal(2, view.Version);
-        Assert.True(view.ConfirmedA);
+        Assert.False(view.ConfirmedA);
         Assert.False(view.ConfirmedB);
         Assert.Equal(TradeState.Offering, view.State);
+    }
+
+    /// <summary>A confirmation naming the current offer version completes the trade.</summary>
+    [Fact]
+    public void A_confirmation_naming_the_current_offer_version_completes_the_trade()
+    {
+        var zone = new DomainZone(DomainTestKit.Content());
+        var inventoryA = DomainTestKit.Inventory((InventoryTestKit.Gold, 10));
+        var inventoryB = DomainTestKit.Inventory((InventoryTestKit.Sword, 1));
+        var a = zone.AddPlayer(1, inventoryA);
+        var b = zone.AddPlayer(2, inventoryB);
+
+        zone.AddCommand(new TradeInviteCommand(a, 1, b));
+        zone.AddCommand(new TradeOfferCommand(a, 2, b, 0, 10));
+        zone.AddCommand(new TradeOfferCommand(b, 3, a, 0, 1));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+        Assert.True(zone.Trade.TryGetSession(zone.World.Entities.Key(a), out var offered));
+        Assert.Equal(2, offered.Version);
+
+        zone.AddCommand(new TradeConfirmCommand(a, 4, b, offered.Version));
+        zone.AddCommand(new TradeConfirmCommand(b, 5, a, offered.Version));
+        zone.RunPhase(SystemPhase.GlobalDomain, 2);
+
+        Assert.Empty(zone.Events<CommandRejectedEvent>().ToArray());
+        Assert.Single(zone.Events<TradeCommittedEvent>().ToArray());
+        Assert.Equal(TradeState.Committed, SessionState(zone, a));
+        Assert.Equal(1, zone.World.Read<InventoryState>(a).GetSlot(0).Amount);
+        Assert.Equal(InventoryTestKit.Sword, zone.World.Read<InventoryState>(a).GetSlot(0).Item);
+        Assert.Equal(10, zone.World.Read<InventoryState>(b).GetSlot(0).Amount);
     }
 
     /// <summary>Reads the active trade identity of one participant.</summary>

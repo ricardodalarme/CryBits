@@ -194,7 +194,7 @@ public sealed class ClientCommandEncoder
             PartyLeaveCommand leave => EncodePartyLeave(leave, destination, out error),
             TradeInviteCommand invite => EncodeTargetCommand(invite.Actor, invite.Sequence, invite.Target, GameplayCommandKind.TradeInvite, destination, out error),
             TradeOfferCommand offer => EncodeTradeOffer(offer, destination, out error),
-            TradeConfirmCommand confirm => EncodeTargetCommand(confirm.Actor, confirm.Sequence, confirm.Target, GameplayCommandKind.TradeConfirm, destination, out error),
+            TradeConfirmCommand confirm => EncodeTradeConfirm(confirm, destination, out error),
             TradeCancelCommand cancel => EncodeTargetCommand(cancel.Actor, cancel.Sequence, cancel.Target, GameplayCommandKind.TradeCancel, destination, out error),
             AllocateStatCommand allocate => EncodeAllocateStat(allocate, destination, out error),
             InteractCommand interact => EncodeInteract(interact, destination, out error),
@@ -439,6 +439,26 @@ public sealed class ClientCommandEncoder
             out error);
     }
 
+    private bool EncodeTradeConfirm(TradeConfirmCommand command, IBufferWriter<byte> destination, out CommandEncodeError error)
+    {
+        if (!Validate(command.Actor, command.Sequence, GameplayCommandKind.TradeConfirm, out error))
+        {
+            return false;
+        }
+
+        if (!TryResolve(command.Target, GameplayCommandKind.TradeConfirm, out uint target, out error))
+        {
+            return false;
+        }
+
+        return Frame(
+            GameplayCommandKind.TradeConfirm,
+            new TradeConfirm(_wireActor.Value, command.Sequence, target, command.OfferVersion),
+            command.Sequence,
+            destination,
+            out error);
+    }
+
     private bool EncodeTargetCommand(
         EntityHandle actor,
         uint sequence,
@@ -462,7 +482,6 @@ public sealed class ClientCommandEncoder
             GameplayCommandKind.PartyInvite => Frame(kind, new PartyInvite(_wireActor.Value, sequence, wireTarget), sequence, destination, out error),
             GameplayCommandKind.PartyAccept => Frame(kind, new PartyAccept(_wireActor.Value, sequence, wireTarget), sequence, destination, out error),
             GameplayCommandKind.TradeInvite => Frame(kind, new TradeInvite(_wireActor.Value, sequence, wireTarget), sequence, destination, out error),
-            GameplayCommandKind.TradeConfirm => Frame(kind, new TradeConfirm(_wireActor.Value, sequence, wireTarget), sequence, destination, out error),
             GameplayCommandKind.TradeCancel => Frame(kind, new TradeCancel(_wireActor.Value, sequence, wireTarget), sequence, destination, out error),
             _ => Fail(CommandEncodeErrorCode.UnknownCommand, 0, "The target command kind is not declared.", out error),
         };

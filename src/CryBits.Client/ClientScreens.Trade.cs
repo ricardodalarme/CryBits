@@ -221,10 +221,11 @@ public sealed partial class ClientScreens
         _tradeSince = Environment.TickCount64;
         _tradeMessage = Local("ui.trade.confirming", "Confirming...");
         EntityKey target = _tradePartner;
+        int offerVersion = _tradeVersion;
         _ = OnGameThread(() => CompleteTradeCommandAsync(
             TradePending.Confirm,
             target,
-            () => _session.TradeConfirmAsync(target)));
+            () => _session.TradeConfirmAsync(target, offerVersion)));
         return true;
     }
 

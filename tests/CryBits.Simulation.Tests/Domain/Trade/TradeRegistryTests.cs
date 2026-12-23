@@ -680,9 +680,9 @@ public sealed class TradeRegistryTests
         Assert.False(registry.IsSlotReserved(A, 0));
     }
 
-    /// <summary>A confirmation that arrives after a new offer applies to the current version, not the old one.</summary>
+    /// <summary>A confirmation naming an offer the other side replaced is refused as stale.</summary>
     [Fact]
-    public void A_late_confirmation_applies_to_the_current_offer_version()
+    public void A_late_confirmation_of_an_older_offer_version_is_refused()
     {
         var (registry, _) = DomainTestKit.NewTradeRegistry();
         var inventoryA = DomainTestKit.Inventory((InventoryTestKit.Gold, 10));
@@ -694,6 +694,7 @@ public sealed class TradeRegistryTests
 
         Assert.True(registry.TryGetSession(A, out var firstVersion));
         Assert.True(firstVersion.ConfirmedA);
+        var confirmedVersion = firstVersion.Version;
 
         // The second offer bumps the version and clears both confirmations.
         registry.TryOffer(DomainTestKit.At(3), B, A, inventoryB, 1, 1, out _);
@@ -701,23 +702,30 @@ public sealed class TradeRegistryTests
         Assert.True(registry.TryGetSession(A, out var bumped));
         Assert.False(bumped.ConfirmedA);
         Assert.False(bumped.ConfirmedB);
+        Assert.Equal(confirmedVersion + 1, bumped.Version);
 
-        // A client that confirms "late" (it saw the old version) is applied to the current version,
-        // because the frozen W3-B TradeConfirmCommand carries no version. It cannot complete the trade
-        // until B also confirms the same version.
-        Assert.True(registry.TryConfirm(DomainTestKit.At(4), A, B, out _));
-        Assert.True(registry.TryGetSession(A, out var late));
-        Assert.True(late.ConfirmedA);
-        Assert.False(late.ConfirmedB);
-        Assert.Equal(TradeState.Offering, late.State);
+        // A client that still names the version it saw before the new offer is refused and confirms
+        // nothing, so the player never confirms an offer set they did not see.
+        Assert.False(registry.TryConfirm(DomainTestKit.At(4), A, B, confirmedVersion, out var stale));
+        Assert.Equal(TradeFailure.OfferChanged, stale);
+        Assert.True(registry.TryGetSession(A, out var unchanged));
+        Assert.False(unchanged.ConfirmedA);
+        Assert.False(unchanged.ConfirmedB);
+        Assert.Equal(TradeState.Offering, unchanged.State);
 
-        Assert.True(registry.TryConfirm(DomainTestKit.At(5), B, A, out _));
+        // Confirming the current version works and needs both sides on that same version.
+        Assert.True(registry.TryConfirm(DomainTestKit.At(5), A, B, bumped.Version, out _));
+        Assert.True(registry.TryGetSession(A, out var confirmedA));
+        Assert.True(confirmedA.ConfirmedA);
+        Assert.False(confirmedA.ConfirmedB);
+
+        Assert.True(registry.TryConfirm(DomainTestKit.At(6), B, A, bumped.Version, out _));
         Assert.True(registry.TryGetSession(A, out var complete));
         Assert.Equal(TradeState.Confirmed, complete.State);
 
         Assert.True(registry.TryCommit(
             DomainTestKit.Content(),
-            DomainTestKit.At(6),
+            DomainTestKit.At(7),
             trade,
             inventoryA,
             inventoryB,

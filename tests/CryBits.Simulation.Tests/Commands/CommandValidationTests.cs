@@ -226,6 +226,21 @@ public sealed class CommandValidationTests
             Assert.Throws<CommandValidationException>(() => new TradeCancelCommand(Actor, 1, EntityHandle.None)).Reason);
     }
 
+    /// <summary>A trade confirm accepts the current-version sentinel or a non-negative offer version.</summary>
+    [Fact]
+    public void Trade_confirm_rejects_an_unknown_negative_offer_version()
+    {
+        var latest = new TradeConfirmCommand(Actor, 1, Target, 0);
+        Assert.Equal(0, latest.OfferVersion);
+
+        var current = new TradeConfirmCommand(Actor, 2, Target);
+        Assert.Equal(TradeConfirmCommand.CurrentOfferVersion, current.OfferVersion);
+
+        var rejection = Assert.Throws<CommandValidationException>(
+            () => new TradeConfirmCommand(Actor, 3, Target, -2));
+        Assert.Equal(CommandRejectionReason.OutOfRange, rejection.Reason);
+    }
+
     /// <summary>Shop commands need both content identities.</summary>
     [Fact]
     public void Shop_commands_reject_empty_content_identities()

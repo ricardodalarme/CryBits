@@ -120,12 +120,19 @@ public sealed partial class LiveClientSession
 
     /// <summary>Confirms the local player's side of the trade.</summary>
     /// <param name="target">The other participant.</param>
+    /// <param name="offerVersion">
+    /// The offer version from the last trade update the client applied, or
+    /// <see cref="TradeConfirmCommand.CurrentOfferVersion"/> to confirm the current version.
+    /// </param>
     /// <param name="cancellationToken">Cancels the send.</param>
     /// <returns>Success when the request was sent. The server answers with a trade event or a refusal.</returns>
-    public Task<ClientCommandResult> TradeConfirmAsync(EntityKey target, CancellationToken cancellationToken = default) =>
+    public Task<ClientCommandResult> TradeConfirmAsync(
+        EntityKey target,
+        int offerVersion = TradeConfirmCommand.CurrentOfferVersion,
+        CancellationToken cancellationToken = default) =>
         SendTargetAsync(
             target,
-            (actor, sequence, handle) => new TradeConfirmCommand(actor, sequence, handle),
+            (actor, sequence, handle) => new TradeConfirmCommand(actor, sequence, handle, offerVersion),
             "trade confirm",
             cancellationToken);
 
