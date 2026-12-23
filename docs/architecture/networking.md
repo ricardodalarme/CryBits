@@ -28,7 +28,7 @@ sequenceDiagram
     end
     C->>L: name and password
     L->>L: check password hash, rate limit
-    L-->>C: connect token, session keys, server address
+    L-->>C: connect token (with root keys), game address
     C->>G: connect with token
     G->>G: token valid, unused, not expired?
     G-->>C: accepted
@@ -51,7 +51,8 @@ passwords belong on TLS and game traffic belongs on UDP.
 LiteNetLib does not encrypt. Every game packet is encrypted and authenticated with
 keys from the token, one key per direction, a counter as nonce and a replay window.
 This design needs a security review before a public server uses it. See
-[ADR-063](../decisions/0063-udp-through-litenetlib-is-the-default-transport.md).
+[ADR-063](../decisions/0063-udp-through-litenetlib-is-the-default-transport.md) and the
+full design with the threat table in [Security](security.md).
 
 ## Channels
 

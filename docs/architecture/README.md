@@ -12,6 +12,7 @@ This page describes the **target**. What works today is in [the roadmap](../road
 | [Gameplay](gameplay.md) | Stats, effects, spells, events, dialogue, quests |
 | [Server and simulation](server.md) | Ticks, zones, ECS, saving, faults |
 | [Networking](networking.md) | Login, transport, snapshots, prediction |
+| [Security](security.md) | TLS login, connect tokens, encrypted game traffic, threats |
 | [Client](client.md) | Drawing, game interface, input |
 | [Content and editor](content-and-editor.md) | Project folder, compiler, editor, live reload |
 | [AI agents](agents.md) | How agents make, test and play a game |
