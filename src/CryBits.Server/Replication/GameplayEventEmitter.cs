@@ -28,10 +28,19 @@ namespace CryBits.Server.Replication;
 /// traffic cannot drift onto independent sequence lanes.
 /// </para>
 /// <para>
-/// An event names entities by alias, never by handle or durable key. An event whose subject is not
-/// visible to this observer is skipped rather than encoded with a foreign alias: a client must never be
-/// told about an entity it cannot resolve. The skip is counted in
-/// <see cref="SkippedEventCount"/> so the replication metrics can see it.
+/// Handle-addressed facts name entities by alias, never by handle or durable key. The emitter resolves
+/// each handle through the observer's alias table and skips a fact whose subject is not visible rather
+/// than encoding a foreign alias: a client must never be told about an entity it cannot resolve. The skip
+/// is counted in <see cref="SkippedEventCount"/> so the replication metrics can see it.
+/// </para>
+/// <para>
+/// Party and trade facts are the exception: <see cref="PartyRosterEvent"/>, <see cref="TradeUpdatedEvent"/>,
+/// and <see cref="TradeCommittedEvent"/> intentionally carry durable keys, because a roster, trade
+/// session, or committed trade can outlive the zone alias table that named it on the wire. Those facts
+/// fail closed here when the observer's character is not an addressed participant; the caller offers a
+/// <see cref="PartyChangedEvent"/> only to its entitled member and filters trade facts by key before
+/// framing. A <see cref="TradeCommittedEvent"/> resolves its participant handles only for the wire
+/// aliases, after the participant gate has passed.
 /// </para>
 /// <para>
 /// <b>Chat audience.</b> The generated <c>ChatMessage</c> carries a session alias, a channel, the text, and
