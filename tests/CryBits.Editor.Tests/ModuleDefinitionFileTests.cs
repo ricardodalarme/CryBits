@@ -1,6 +1,7 @@
 using CryBits.Content;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Validation;
 using CryBits.Core.Ids;
 using CryBits.Editor.Folders;
 using Mining.Shared;
@@ -8,7 +9,7 @@ using Xunit;
 
 namespace CryBits.Editor.Tests;
 
-/// <summary>Module definition files a person wrote survive a save.</summary>
+/// <summary>Module definition files a person wrote survive a save, and their ids are checked.</summary>
 public sealed class ModuleDefinitionFileTests : IDisposable
 {
     private static readonly ContentId<OreDefinition> CopperId =
@@ -65,6 +66,24 @@ public sealed class ModuleDefinitionFileTests : IDisposable
 
         Assert.Contains("renamed", error.Message, StringComparison.Ordinal);
         Assert.Equal(files, Directory.GetFiles(Ores).Length);
+    }
+
+    [Fact]
+    public void An_id_inside_a_module_definition_that_does_not_exist_is_an_error()
+    {
+        var folder = ProjectFolder.Open(_game);
+        Assert.DoesNotContain(
+            ContentValidator.Validate(folder.Snapshot, folder.Effects).Diagnostics,
+            static d => d.Code == ValidationCodes.MissingModuleReference);
+        var gone = new ContentId<ItemDefinition>(Guid.Parse("0198f2d4-6c1a-7b3e-9d20-000000000001"));
+
+        var broken = WithOres(folder.Snapshot, ores => ores.Select(ore =>
+            ore.Id == CopperId ? ore with { Drop = gone } : ore));
+
+        var problem = Assert.Single(
+            ContentValidator.Validate(broken, folder.Effects).Diagnostics,
+            static d => d.Code == ValidationCodes.MissingModuleReference);
+        Assert.Contains("'drop'", problem.Message, StringComparison.Ordinal);
     }
 
     private static ContentSnapshot WithOres(
