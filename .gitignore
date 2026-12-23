@@ -356,3 +356,6 @@ Dev/
 
 # Local development database
 crybits.db*
+
+# The server writes its generated certificate and private key here.
+server-data/
