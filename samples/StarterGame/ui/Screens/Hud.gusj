@@ -10507,6 +10507,594 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "rpg.undo_custom_stats"
+        },
+        {
+          "Name": "TargetFrame.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 316.0
+        },
+        {
+          "Name": "TargetFrame.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "TargetFrame.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetFrame.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetFrame.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TargetFrame.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetFrame.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 210.0
+        },
+        {
+          "Name": "TargetFrame.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetFrame.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 48.0
+        },
+        {
+          "Name": "TargetFrame.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetFrame.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "target.visible"
+        },
+        {
+          "Name": "TargetFrameBack.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TargetFrame"
+        },
+        {
+          "Name": "TargetFrameBack.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "TargetFrameBack.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "TargetFrameBack.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetFrameBack.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetFrameBack.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TargetFrameBack.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetFrameBack.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "TargetFrameBack.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "TargetFrameBack.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "TargetFrameBack.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "TargetFrameBack.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "TargetFrameBack.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "TargetFrameBack.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 20
+        },
+        {
+          "Name": "TargetFrameBack.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 30
+        },
+        {
+          "Name": "TargetFrameBack.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 225
+        },
+        {
+          "Name": "TargetFrameBack.StrokeRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "TargetFrameBack.StrokeGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 100
+        },
+        {
+          "Name": "TargetFrameBack.StrokeBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "TargetFrameBack.StrokeWidth",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 1.0
+        },
+        {
+          "Name": "TargetTitle.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TargetFrame"
+        },
+        {
+          "Name": "TargetTitle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 8.0
+        },
+        {
+          "Name": "TargetTitle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 2.0
+        },
+        {
+          "Name": "TargetTitle.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetTitle.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetTitle.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TargetTitle.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetTitle.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 100.0
+        },
+        {
+          "Name": "TargetTitle.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetTitle.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12.0
+        },
+        {
+          "Name": "TargetTitle.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetTitle.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "TargetTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.target_title"
+        },
+        {
+          "Name": "TargetLevel.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TargetFrame"
+        },
+        {
+          "Name": "TargetLevel.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 110.0
+        },
+        {
+          "Name": "TargetLevel.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 2.0
+        },
+        {
+          "Name": "TargetLevel.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetLevel.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetLevel.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TargetLevel.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetLevel.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 92.0
+        },
+        {
+          "Name": "TargetLevel.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetLevel.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12.0
+        },
+        {
+          "Name": "TargetLevel.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetLevel.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "TargetLevel.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "target.level"
+        },
+        {
+          "Name": "TargetName.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TargetFrame"
+        },
+        {
+          "Name": "TargetName.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 8.0
+        },
+        {
+          "Name": "TargetName.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "TargetName.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetName.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetName.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TargetName.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetName.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 194.0
+        },
+        {
+          "Name": "TargetName.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetName.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 16.0
+        },
+        {
+          "Name": "TargetName.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetName.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "TargetName.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "target.name"
+        },
+        {
+          "Name": "TargetHealthBar.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TargetFrame"
+        },
+        {
+          "Name": "TargetHealthBar.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 8.0
+        },
+        {
+          "Name": "TargetHealthBar.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "TargetHealthBar.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetHealthBar.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetHealthBar.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TargetHealthBar.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetHealthBar.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 194.0
+        },
+        {
+          "Name": "TargetHealthBar.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetHealthBar.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "TargetHealthBar.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetHealthBar.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "target.health_percent"
+        },
+        {
+          "Name": "TargetHealthBar.IndicatorInstance.Red",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 200
+        },
+        {
+          "Name": "TargetHealthBar.IndicatorInstance.Green",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 50
+        },
+        {
+          "Name": "TargetHealthBar.IndicatorInstance.Blue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 50
+        },
+        {
+          "Name": "TargetHealthText.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "TargetFrame"
+        },
+        {
+          "Name": "TargetHealthText.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "TargetHealthText.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "TargetHealthText.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetHealthText.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetHealthText.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TargetHealthText.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetHealthText.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 190.0
+        },
+        {
+          "Name": "TargetHealthText.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetHealthText.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12.0
+        },
+        {
+          "Name": "TargetHealthText.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetHealthText.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "TargetHealthText.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "target.health"
         }
       ]
     }
@@ -11051,6 +11639,34 @@
     {
       "Name": "StatsUndo",
       "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "TargetFrame",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "TargetFrameBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "TargetTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "TargetLevel",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "TargetName",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "TargetHealthBar",
+      "BaseType": "Controls/ProgressBar"
+    },
+    {
+      "Name": "TargetHealthText",
+      "BaseType": "Controls/Label"
     }
   ]
 }
