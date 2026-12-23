@@ -1,0 +1,26 @@
+{
+  "variables": [
+    {
+      "id": "f7000000-0000-4000-8000-000000000001",
+      "name": "variable.gift_taken.name",
+      "description": "variable.gift_taken.description",
+      "key": "gift_taken",
+      "folder": "Village",
+      "kind": "switch",
+      "scope": "character",
+      "lifetime": "forever"
+    },
+    {
+      "id": "f7000000-0000-4000-8000-000000000002",
+      "name": "variable.town_logs.name",
+      "description": "variable.town_logs.description",
+      "key": "town_logs",
+      "folder": "Village",
+      "kind": "number",
+      "scope": "world",
+      "lifetime": "forever",
+      "minValue": 0,
+      "maxValue": 100
+    }
+  ]
+}

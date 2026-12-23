@@ -47,8 +47,8 @@ public sealed class VariablesScreenTests : IDisposable
         defs.StartNew();
         AvaloniaTestHost.Pump();
 
-        defs.VariableForm.SetValue("Name", "Town logs");
-        defs.VariableForm.SetValue("Key", "town_logs");
+        defs.VariableForm.SetValue("Name", "Guild banner");
+        defs.VariableForm.SetValue("Key", "guild_banner");
         defs.VariableForm.SetValue("Kind", VariableType.Number);
         defs.VariableForm.SetValue("Scope", VariableScope.World);
         defs.VariableForm.SetValue("DefaultNumber", 0);
@@ -61,13 +61,13 @@ public sealed class VariablesScreenTests : IDisposable
         Assert.Equal("Saved.", shell.StatusMessage);
 
         var reopened = ProjectFolder.Open(_game).Snapshot;
-        var variable = Assert.Single(reopened.Definitions.Variables.Items, v => v.Key == "town_logs");
+        var variable = Assert.Single(reopened.Definitions.Variables.Items, v => v.Key == "guild_banner");
         Assert.Equal(VariableScope.World, variable.Scope);
         Assert.Equal(VariableType.Number, variable.Kind);
 
         var rules = (RulesEditorViewModel)shell.Modules.Single(m => m.Id == "rules");
-        rules.DamageFormulaInput = "world.town";
-        Assert.Contains(rules.SuggestedCompletions, c => c.Name == "world.town_logs");
+        rules.DamageFormulaInput = "world.guild";
+        Assert.Contains(rules.SuggestedCompletions, c => c.Name == "world.guild_banner");
 
         window.Close();
     });
