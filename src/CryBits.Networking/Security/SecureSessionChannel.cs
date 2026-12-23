@@ -30,7 +30,9 @@ public sealed class SecureSessionChannel : ISessionChannel
     private readonly Lock _receiveGate = new();
     private readonly SecurePayloadCipher _sendCipher;
     private readonly SecurePayloadCipher _receiveCipher;
-    private readonly ReplayWindow _window = new();
+    // One window per channel: a slow reliable channel must not fall out of the window of a fast one.
+    private readonly ReplayWindow[] _windows =
+        [.. Enum.GetValues<ChannelKind>().Select(static _ => new ReplayWindow())];
     private readonly Queue<long> _failures = new();
 
     private ulong _nextSequence;
@@ -178,11 +180,12 @@ public sealed class SecureSessionChannel : ISessionChannel
             bool opened;
             lock (_receiveGate)
             {
-                replay = !_window.CanAccept(sequence);
+                ReplayWindow window = _windows[(int)received.Channel];
+                replay = !window.CanAccept(sequence);
                 opened = !replay && _receiveCipher.TryOpen(sequence, received.Channel, envelope, plaintext);
                 if (opened)
                 {
-                    _window.Commit(sequence);
+                    window.Commit(sequence);
                 }
             }
 
@@ -271,7 +274,11 @@ public sealed class SecureSessionChannel : ISessionChannel
 
         lock (_receiveGate)
         {
-            _window.Reset();
+            foreach (ReplayWindow window in _windows)
+            {
+                window.Reset();
+            }
+
             _receiveCipher.Dispose();
         }
 
