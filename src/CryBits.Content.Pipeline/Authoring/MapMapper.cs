@@ -150,7 +150,17 @@ internal static class MapMapper
         }
 
         var authored = dto?.Weather;
-        var weather = authored is null || string.Equals(authored, "none", StringComparison.OrdinalIgnoreCase)
+        var old = authored?.ToLowerInvariant() is "rain" or "snow" or "fog" or "storm";
+        if (old)
+        {
+            diagnostics.Warning(
+                CompileDiagnosticCodes.InvalidValue,
+                FormattableString.Invariant($"The weather '{authored}' is from before weathers became definitions, so the map now has none."),
+                source,
+                "Make a weather in Definitions and choose it for this map.");
+        }
+
+        var weather = authored is null || old || string.Equals(authored, "none", StringComparison.OrdinalIgnoreCase)
             ? null
             : AuthoringValues.OptionalGuid(diagnostics, authored, source, "environment.weather");
         var ambient = AuthoringValues.OptionalGuid(diagnostics, dto?.AmbientSound, source, "environment.ambientSound");

@@ -65,9 +65,10 @@ public sealed partial class MapEditorViewModel
     /// <summary>The music files of the game.</summary>
     public IReadOnlyList<MapAssetChoice> MusicChoices { get; private set; } = [];
 
-    /// <summary>The images that can be drawn as fog.</summary>
+    /// <summary>The sounds a map can play.</summary>
     public IReadOnlyList<MapAssetChoice> SoundChoices { get; private set; } = [];
 
+    /// <summary>The images that can be drawn as fog.</summary>
     public IReadOnlyList<MapAssetChoice> FogChoices { get; private set; } = [];
 
     /// <summary>Creates a map and opens it.</summary>

@@ -30,7 +30,7 @@ public sealed class StarterGameTests
                 ContentSchemaIdentity.Compute(ContentSchemaVersion.Current));
             var game = read.Snapshot!;
 
-            Assert.Equal(3, game.Maps.Count);
+            Assert.Equal(4, game.Maps.Count);
             Assert.All(game.Maps.Items, map => Assert.NotEmpty(map.Definition.Warps));
             Assert.Equal(3, game.Definitions.Classes.Items.Count);
             Assert.Equal(22, game.Definitions.Items.Items.Count);
