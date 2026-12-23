@@ -47,6 +47,8 @@ public sealed class HistoryServiceTests
         Assert.True(byTrace.IsSuccess, byTrace.IsFailure ? byTrace.Error.Message : null);
         Assert.Equal("trace", byTrace.Value.MatchedBy);
         Assert.Equal(3, byTrace.Value.Entries.Length);
+        Assert.Equal("Aria", byTrace.Value.Names[aria.Id]);
+        Assert.Equal("Bruna", byTrace.Value.Names[bruna.Id]);
 
         var byEntry = await service.FollowAsync(connection, PersistenceProvider.Sqlite, outRow.Id.ToString("D"));
         Assert.True(byEntry.IsSuccess);
@@ -117,6 +119,7 @@ public sealed class HistoryServiceTests
         var ariaDay = await service.CharacterDayAsync(connection, PersistenceProvider.Sqlite, "Aria", day);
         Assert.True(ariaDay.IsSuccess, ariaDay.IsFailure ? ariaDay.Error.Message : null);
         Assert.Equal("Aria", ariaDay.Value.Name);
+        Assert.Equal("Aria", ariaDay.Value.Names[aria.Id]);
         Assert.Equal(2000, ariaDay.Value.MoneyGained);
         Assert.Equal(1800, ariaDay.Value.MoneyLost);
         Assert.Equal(3, ariaDay.Value.ItemsGained);
