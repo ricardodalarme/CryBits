@@ -46,7 +46,7 @@ public sealed class EditorCustomEffectTests : IDisposable
         module.SelectedKind = DefinitionEditorKind.Item;
         module.SelectedDefinition = module.Definitions.Single(entry => entry.Id == HealthPotion.Value);
         var form = module.ItemForm;
-        Assert.Empty(Assert.IsType<PropertyGridListValue>(form.GetValue("Effects")).Rows);
+        Assert.Single(Assert.IsType<PropertyGridListValue>(form.GetValue("Effects")).Rows);
         form.SetValue("Price", item.Price + 1);
         Assert.True(editing.TryGetDraftSnapshot(out var draft));
         Assert.True(draft!.Definitions.Items.TryGet(HealthPotion, out var edited));

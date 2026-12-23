@@ -411,7 +411,7 @@ public sealed class DefinitionForm : ViewModelBase
 
             case DefinitionFieldKind.List:
             {
-                var columns = spec.ListColumns.Select(BuildListColumn).ToArray();
+                var columns = spec.ListColumns.Select(GridColumn).ToArray();
                 return new PropertyGridField
                 {
                     Name = spec.Name,
@@ -670,6 +670,18 @@ public sealed class DefinitionForm : ViewModelBase
         return new PropertyGridListValue(result);
     }
 
+    /// <summary>Describes a list column for a view that hosts one outside a generated form.</summary>
+    internal PropertyGridListColumn GridColumn(DefinitionListColumn column) =>
+        BuildListColumn(column) with { VisibleFor = column.VisibleFor };
+
+    /// <summary>The grid value of a column's model value.</summary>
+    internal object? GridValue(DefinitionListColumn column, object row) =>
+        ToEditorValue(column, column.Read(row), row);
+
+    /// <summary>The model value of a column's grid value.</summary>
+    internal object? ModelValue(DefinitionListColumn column, object row, object? value) =>
+        FromEditorValue(column, row, value, []);
+
     private PropertyGridListColumn BuildListColumn(DefinitionListColumn column)
     {
         switch (column.Kind)
@@ -739,9 +751,17 @@ public sealed class DefinitionForm : ViewModelBase
                     DefaultValue = false,
                 };
 
+            case DefinitionFieldKind.Carried:
+                return new PropertyGridListColumn
+                {
+                    Name = column.Name,
+                    DisplayName = column.DisplayName,
+                    ValueType = column.ValueType,
+                };
+
             case DefinitionFieldKind.List:
             {
-                var nested = column.NestedColumns.Select(BuildListColumn).ToArray();
+                var nested = column.NestedColumns.Select(GridColumn).ToArray();
                 return new PropertyGridListColumn
                 {
                     Name = column.Name,
