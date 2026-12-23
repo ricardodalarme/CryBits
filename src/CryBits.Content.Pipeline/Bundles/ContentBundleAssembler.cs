@@ -91,7 +91,9 @@ internal static class ContentBundleAssembler
                 ContentBundleFormat.MaxSectionPayloadLength);
         }
 
-        var sections = ImmutableArray.Create(
+        var sections = ImmutableArray.CreateBuilder<ContentSection>(8);
+        ContentSection[] required =
+        [
             new ContentSection(
                 ContentSectionId.Assets,
                 1,
@@ -128,9 +130,19 @@ internal static class ContentBundleAssembler
                 ContentSectionId.Metadata,
                 1,
                 ContentSectionWriters.WriteMetadata(metadata),
+                false),
+        ];
+        sections.AddRange(required);
+        if (!authoring.UiFiles.IsEmpty)
+        {
+            sections.Add(new ContentSection(
+                ContentSectionId.UiFiles,
+                1,
+                ContentSectionWriters.WriteUiFiles(authoring.UiFiles),
                 false));
+        }
 
-        var bundle = new ContentBundle(snapshot.Revision, schemaHash, sections);
+        var bundle = new ContentBundle(snapshot.Revision, schemaHash, sections.ToImmutable());
         return ContentBundleWriter.Write(bundle);
     }
 }

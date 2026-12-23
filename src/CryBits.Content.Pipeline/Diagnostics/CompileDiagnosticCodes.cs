@@ -98,6 +98,15 @@ public static class CompileDiagnosticCodes
     /// <summary>A UI document has no stable identity.</summary>
     public const string InvalidUiDocument = "content.compile.ui.invalid-document";
 
+    /// <summary>A Gum interface file is not valid JSON or cannot be read as a Gum document.</summary>
+    public const string BrokenUiFile = "content.compile.ui.broken-file";
+
+    /// <summary>A Gum interface file names an image, font or other file that is not in the ui folder.</summary>
+    public const string MissingUiFile = "content.compile.ui.missing-file";
+
+    /// <summary>The ui folder has Gum files but no Game.gumj interface project.</summary>
+    public const string MissingUiProject = "content.compile.ui.missing-project";
+
     /// <summary>The bundle cannot be assembled or written.</summary>
     public const string BundleFailed = "content.compile.bundle-failed";
 

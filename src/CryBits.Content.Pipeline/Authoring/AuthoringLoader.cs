@@ -25,6 +25,7 @@ namespace CryBits.Content.Pipeline.Authoring;
 /// <param name="Localization">The mapped localization set.</param>
 /// <param name="TextCodepoints">The codepoints used by authored text.</param>
 /// <param name="UiDocuments">The canonical UI documents.</param>
+/// <param name="UiFiles">The client-only Gum interface project files.</param>
 /// <param name="Assets">The asset requests in identity order.</param>
 internal sealed record LoadedAuthoring(
     ImmutableArray<ClassDefinition> Classes,
@@ -40,6 +41,7 @@ internal sealed record LoadedAuthoring(
     LocalizationSet Localization,
     ImmutableArray<int> TextCodepoints,
     ImmutableArray<UiDocumentLoader.UiDocument> UiDocuments,
+    ImmutableArray<UiProjectLoader.UiFile> UiFiles,
     ImmutableArray<AssetRequest> Assets);
 
 /// <summary>
@@ -187,6 +189,7 @@ internal static class AuthoringLoader
         }
 
         uiDocuments.Sort(static (left, right) => left.Id.CompareTo(right.Id));
+        var uiFiles = UiProjectLoader.Load(authoringRoot, diagnostics);
 
         var orderedCodepoints = new int[textCodepoints.Count];
         textCodepoints.CopyTo(orderedCodepoints);
@@ -206,6 +209,7 @@ internal static class AuthoringLoader
             localization,
             ImmutableArray.Create(orderedCodepoints),
             [.. uiDocuments],
+            uiFiles,
             AssetManifestLoader.Load(authoringRoot, assetRoot, diagnostics));
     }
 

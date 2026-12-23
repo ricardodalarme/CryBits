@@ -1,0 +1,70 @@
+using CryBits.Client.Content;
+using CryBits.Client.Interface;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Pipeline;
+using CryBits.Content.Reading;
+using CryBits.Core.Ids;
+
+namespace CryBits.Client.Tests;
+
+/// <summary>The client reads its Gum interface from the compiled bundle, not from loose files.</summary>
+public sealed class InterfaceBundleTests
+{
+    [Fact]
+    public void The_compiled_bundle_carries_the_interface_and_the_client_reads_it_in_memory()
+    {
+        string sample = SampleRoot();
+        string output = Directory.CreateTempSubdirectory("crybits-ui-bundle-").FullName;
+        try
+        {
+            ContentCompileResult result = ContentCompiler.Compile(new ContentCompileRequest(
+                sample,
+                Path.Combine(sample, "assets"),
+                ContentRevision.New(),
+                ContentSchemaVersion.Current,
+                Strict: true,
+                Path.Combine(output, "content.cbz")));
+            Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));
+
+            // A stale loose interface beside the bundle must not change what the client loads.
+            string looseFolder = Path.Combine(output, "ui", "Screens");
+            Directory.CreateDirectory(looseFolder);
+            File.WriteAllText(Path.Combine(looseFolder, "Login.gusj"), "{\"Name\":\"Stale\"}");
+
+            var cache = new ContentCache();
+            GameFolder game = GameFolder.Open(output, cache);
+            Assert.NotEmpty(game.UiFiles);
+            Assert.Contains(game.UiFiles, static file => file.Path == "Game.gumj");
+            Assert.Contains(game.UiFiles, static file => file.Path == "Screens/Login.gusj");
+            Assert.Contains(game.UiFiles, static file => file.Path == "UISpriteSheet.png");
+            Assert.Contains(game.UiFiles, static file => file.Path.StartsWith("FontCache/", StringComparison.Ordinal));
+            Assert.Contains(game.UiFiles, static file => file.Path == "Fonts/LiberationSans-Regular.ttf");
+
+            InterfaceFiles files = InterfaceFiles.FromBundle(game.UiFiles, game.Snapshot.Revision);
+            Assert.True(files.IsBundled);
+            Assert.EndsWith("Game.gumj", files.ProjectPath, StringComparison.Ordinal);
+            Assert.True(files.TryRead("Screens/Login.gusj", out byte[] login));
+            string original = File.ReadAllText(Path.Combine(sample, "ui", "Screens", "Login.gusj"));
+            Assert.Equal(original, System.Text.Encoding.UTF8.GetString(login));
+            Assert.False(files.TryRead("Screens/DoesNotExist.gusj", out _));
+        }
+        finally
+        {
+            Directory.Delete(output, recursive: true);
+        }
+    }
+
+    private static string SampleRoot()
+    {
+        for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)
+        {
+            var candidate = Path.Combine(folder.FullName, "samples", "StarterGame");
+            if (Directory.Exists(candidate))
+            {
+                return candidate;
+            }
+        }
+
+        throw new DirectoryNotFoundException("samples/StarterGame was not found above the test output.");
+    }
+}

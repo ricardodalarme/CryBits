@@ -96,6 +96,11 @@ public sealed record ContentBundleMetadata(
 /// </remarks>
 public sealed record ContentUiDocument(Guid Id, ReadOnlyMemory<byte> Payload);
 
+/// <summary>One file of the client-only Gum interface project carried by a bundle.</summary>
+/// <param name="Path">The path relative to the interface project folder, with forward slashes.</param>
+/// <param name="Payload">The exact file bytes.</param>
+public sealed record ContentUiFile(string Path, ReadOnlyMemory<byte> Payload);
+
 /// <summary>
 /// The outcome of decoding a bundle into a runtime snapshot.
 /// </summary>
