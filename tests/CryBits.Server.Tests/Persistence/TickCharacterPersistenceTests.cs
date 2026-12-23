@@ -1429,26 +1429,21 @@ public sealed class TickCharacterPersistenceTests
         };
         Assert.True(persistence.TryRecordDrop(in drop));
 
-        // The zone is discarded (fault or stop): the unpicked stack returns to the owner once.
+        // The session drain saves the inventory without the stack, then the zone is discarded.
+        Assert.True(persistence.RequestSave(SessionSnapshot(owner, ownerKey), CharacterSavePriority.Disconnect));
         persistence.ForgetZoneGround(owner.State.Zone);
         Assert.Equal(1, persistence.Pump(new Tick(20)).Enqueued);
         var saved = Assert.Single(worker.Enqueued).Record;
-        Assert.Equal(originalTotal, saved.State.Inventory.Sum(slot => slot.Amount));
+        Assert.Equal(originalTotal - 1, saved.State.Inventory.Sum(slot => slot.Amount));
 
-        // A second teardown or stop has nothing left to return, so the stack is not duplicated.
+        // A later teardown or stop saves nothing again.
         persistence.ReturnAllGround();
         Assert.Equal(0, persistence.Pump(new Tick(21)).Enqueued);
-        Assert.Single(worker.Enqueued);
 
-        // Reconnecting loads the returned stack in the owner's inventory exactly once.
-        var restartedWorker = new FakeWorker();
-        var restarted = NewPersistence(restartedWorker, metrics: null);
-        restarted.BeginTick(new Tick(30));
-        restarted.BindCharacter(ownerKey, saved);
-        Assert.True(restarted.TryEnqueue(PersistenceTestKit.Snapshot(tick: 30)));
-        Assert.Equal(1, restarted.Pump(new Tick(60)).Enqueued);
-        var reloaded = restartedWorker.Enqueued[0].Record;
-        Assert.Equal(originalTotal, reloaded.State.Inventory.Sum(slot => slot.Amount));
+        // Entering again holds the returned stack exactly once.
+        var returned = PendingReturnKit.EnterAgain(saved, ownerKey);
+        Assert.Equal(originalTotal, PendingReturnKit.Total(returned));
+        Assert.Equal(originalTotal, PendingReturnKit.Total(PendingReturnKit.EnterAgain(returned, ownerKey)));
     }
 
     [Fact]
@@ -1485,11 +1480,11 @@ public sealed class TickCharacterPersistenceTests
         Assert.Equal(1, persistence.Pump(new Tick(11)).Enqueued);
         Assert.Equal(originalTotal - 1, worker.Enqueued[0].Record.State.Inventory.Sum(slot => slot.Amount));
 
-        // Before the flush the shutdown returns every ground stack and queues its save; the last write wins.
+        // The stop clears the ground; the stored record gives the stack back at the next entry.
         persistence.ReturnAllGround();
-        Assert.Equal(1, persistence.Pump(new Tick(12)).Enqueued);
-        var final = worker.Enqueued[^1].Record;
-        Assert.Equal(originalTotal, final.State.Inventory.Sum(slot => slot.Amount));
+        Assert.Equal(0, persistence.Pump(new Tick(12)).Enqueued);
+        var final = PendingReturnKit.EnterAgain(worker.Enqueued[^1].Record, ownerKey);
+        Assert.Equal(originalTotal, PendingReturnKit.Total(final));
     }
 
     [Fact]

@@ -2,13 +2,14 @@ using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Persistence.Models;
+using CryBits.Server.Characters;
+using CryBits.Server.Persistence;
 using CryBits.Simulation.Systems.GroundItems;
 
 namespace CryBits.Server.Tests.Integration;
 
 /// <summary>
-/// Proves the tick host's shutdown flush returns an unpicked ground stack to its owner's save before the
-/// persistence boundary seals.
+/// Proves the tick host's shutdown flush stores an unpicked ground stack with its owner, who gets it back.
 /// </summary>
 public sealed class DropShutdownTests
 {
@@ -43,10 +44,15 @@ public sealed class DropShutdownTests
             };
             Assert.True(harness.Persistence.TryRecordDrop(in drop));
 
+            var spawn = CharacterStateMapper.ToSpawn(owner, key, 0).Value;
+            Assert.True(harness.Persistence.RequestSave(
+                CharacterStateMapper.ToSnapshot(spawn), CharacterSavePriority.Disconnect));
+
             Assert.True(await harness.Host.FlushPersistenceAsync(TimeSpan.FromSeconds(10), ct));
 
             var written = Assert.Single(harness.Worker.Written, record => record.Id == owner.Id);
-            Assert.Equal(originalTotal, written.State.Inventory.Sum(slot => slot.Amount));
+            var returned = Durability.PendingReturnKit.EnterAgain(written, key);
+            Assert.Equal(originalTotal, Durability.PendingReturnKit.Total(returned));
         }
         finally
         {
