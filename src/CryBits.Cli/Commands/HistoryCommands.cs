@@ -161,7 +161,7 @@ public sealed class HistoryFollowCommand : AsyncCommand<HistoryFollowSettings>
         var lines = new List<string> { $"follow: {result.Value.Key} (matched by {result.Value.MatchedBy})" };
         foreach (var row in result.Value.Entries)
         {
-            lines.Add(HistoryCli.Row(row));
+            lines.Add(HistoryCli.Row(row, result.Value.Names));
         }
 
         if (lines.Count == 1)
@@ -221,7 +221,7 @@ public sealed class HistoryDayCommand : AsyncCommand<HistoryDaySettings>
         };
         foreach (var row in report.Entries)
         {
-            lines.Add(HistoryCli.Row(row));
+            lines.Add(HistoryCli.Row(row, result.Value.Names));
         }
 
         _console.WriteLine(string.Join(Environment.NewLine, lines));
@@ -494,14 +494,20 @@ internal static class HistoryCli
 
     public static string Json<T>(T value) => JsonSerializer.Serialize(value, JsonOptions);
 
-    public static string Row(ItemHistoryRecord row)
+    public static string Row(ItemHistoryRecord row, IReadOnlyDictionary<Guid, string>? names = null)
     {
-        var other = row.OtherCharacterId is { } value ? $" other {value:D}" : string.Empty;
+        var character = NameOrId(names, row.CharacterId);
+        var other = row.OtherCharacterId is { } value ? $" other {NameOrId(names, value)}" : string.Empty;
         var money = row.IsMoney ? " money" : string.Empty;
         var trade = row.Reference > 0 ? $" trade {row.Reference}" : string.Empty;
         return FormattableString.Invariant(
-            $"#{row.Tick} {row.OccurredAt:u} trace {row.TraceId:D} entry {row.Id:D} {row.Kind}/{row.Reason} char {row.CharacterId:D}{other} item {row.ItemId:D} x{row.Amount} before {row.Before} after {row.After}{money}{trade}");
+            $"#{row.Tick} {row.OccurredAt:u} trace {row.TraceId:D} entry {row.Id:D} {row.Kind}/{row.Reason} char {character}{other} item {row.ItemId:D} x{row.Amount} before {row.Before} after {row.After}{money}{trade}");
     }
+
+    private static string NameOrId(IReadOnlyDictionary<Guid, string>? names, Guid id) =>
+        names is not null && names.TryGetValue(id, out var name) && !string.IsNullOrWhiteSpace(name)
+            ? name
+            : id.ToString("D", CultureInfo.InvariantCulture);
 
     public static async Task<int> RunItemRepairAsync(
         IAnsiConsole console,

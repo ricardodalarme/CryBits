@@ -61,7 +61,8 @@ public sealed class HistoryService
 
         if (byTrace.Value.Length > 0)
         {
-            return Result<HistoryTimeline>.Ok(new HistoryTimeline(key, "trace", byTrace.Value));
+            var traceNames = await NamesForAsync(store, byTrace.Value, cancellationToken).ConfigureAwait(false);
+            return Result<HistoryTimeline>.Ok(new HistoryTimeline(key, "trace", byTrace.Value, traceNames));
         }
 
         var all = await store.History.ListAllAsync(null, null, cancellationToken).ConfigureAwait(false);
@@ -75,9 +76,13 @@ public sealed class HistoryService
             if (row.Id == id)
             {
                 var trace = await store.History.ListByTraceAsync(row.TraceId, cancellationToken).ConfigureAwait(false);
-                return trace.IsFailure
-                    ? Result<HistoryTimeline>.Fail(HistoryErrors.PersistenceFailedError(trace.Error.Message))
-                    : Result<HistoryTimeline>.Ok(new HistoryTimeline(key, "entry", trace.Value));
+                if (trace.IsFailure)
+                {
+                    return Result<HistoryTimeline>.Fail(HistoryErrors.PersistenceFailedError(trace.Error.Message));
+                }
+
+                var entryNames = await NamesForAsync(store, trace.Value, cancellationToken).ConfigureAwait(false);
+                return Result<HistoryTimeline>.Ok(new HistoryTimeline(key, "entry", trace.Value, entryNames));
             }
         }
 
@@ -87,10 +92,14 @@ public sealed class HistoryService
             return Result<HistoryTimeline>.Fail(HistoryErrors.PersistenceFailedError(byItem.Error.Message));
         }
 
-        return byItem.Value.Length == 0
-            ? Result<HistoryTimeline>.Fail(
-                HistoryErrors.NotFoundError($"No trace, entry or item matches '{key}'."))
-            : Result<HistoryTimeline>.Ok(new HistoryTimeline(key, "item", byItem.Value));
+        if (byItem.Value.Length == 0)
+        {
+            return Result<HistoryTimeline>.Fail(
+                HistoryErrors.NotFoundError($"No trace, entry or item matches '{key}'."));
+        }
+
+        var itemNames = await NamesForAsync(store, byItem.Value, cancellationToken).ConfigureAwait(false);
+        return Result<HistoryTimeline>.Ok(new HistoryTimeline(key, "item", byItem.Value, itemNames));
     }
 
     /// <summary>Returns one character's ledger day and totals.</summary>
@@ -175,6 +184,7 @@ public sealed class HistoryService
             }
         }
 
+        var dayNames = await NamesForAsync(store, entries.Value, cancellationToken).ConfigureAwait(false);
         return Result<CharacterDayReport>.Ok(
             new CharacterDayReport(
                 resolved.Value.Id,
@@ -184,7 +194,8 @@ public sealed class HistoryService
                 itemsGained,
                 itemsLost,
                 moneyGained,
-                moneyLost));
+                moneyLost,
+                dayNames));
     }
 
     /// <summary>Builds the daily report: money by reason, richest characters and alerts.</summary>
@@ -805,6 +816,34 @@ public sealed class HistoryService
         }
 
         return map;
+    }
+
+    private static async Task<ImmutableDictionary<Guid, string>> NamesForAsync(
+        EfPersistenceStore store,
+        ImmutableArray<ItemHistoryRecord> entries,
+        CancellationToken cancellationToken)
+    {
+        if (entries.IsEmpty)
+        {
+            return ImmutableDictionary<Guid, string>.Empty;
+        }
+
+        var all = await LoadCharacterNamesAsync(store, cancellationToken).ConfigureAwait(false);
+        var builder = ImmutableDictionary.CreateBuilder<Guid, string>();
+        foreach (var row in entries)
+        {
+            if (all.TryGetValue(row.CharacterId, out var name))
+            {
+                builder[row.CharacterId] = name.Name;
+            }
+
+            if (row.OtherCharacterId is { } other && all.TryGetValue(other, out var otherName))
+            {
+                builder[other] = otherName.Name;
+            }
+        }
+
+        return builder.ToImmutable();
     }
 
     private static string NameOf(Dictionary<Guid, (string Name, Guid AccountId)> names, Guid id) =>
