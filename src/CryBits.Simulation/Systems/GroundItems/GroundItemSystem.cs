@@ -93,7 +93,7 @@ public sealed class GroundItemSystem : ISystem
     /// expires.
     /// </param>
     /// <param name="custody">
-    /// The durability seam that holds a dropped stack as its owner's custody and pairs a pickup between
+    /// The durability seam that records a drop and pairs a pickup between
     /// two characters, or <see langword="null"/> for an ephemeral host with no durable item custody.
     /// </param>
     public GroundItemSystem(
@@ -168,7 +168,7 @@ public sealed class GroundItemSystem : ISystem
             return;
         }
 
-        if (!context.Content.Definitions.Items.TryGet(stack.Item, out var itemDefinition))
+        if (!context.Content.Definitions.Items.TryGet(stack.Item, out _))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
@@ -206,7 +206,6 @@ public sealed class GroundItemSystem : ISystem
                 OwnerEquipment = world.Has<EquipmentState>(command.Actor)
                     ? world.Read<EquipmentState>(command.Actor)
                     : null,
-                MaxStack = itemDefinition.Stackable ? Math.Max(1, itemDefinition.MaxStack) : 1,
             };
 
             if (!_custody.TryRecordDrop(in drop))

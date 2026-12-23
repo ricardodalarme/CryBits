@@ -61,7 +61,7 @@ public sealed class ZoneRestartTests
     }
 
     [Fact]
-    public async Task Restarting_a_faulted_zone_releases_its_live_escrows()
+    public async Task Restarting_a_faulted_zone_forgets_its_ground_items()
     {
         var system = new HalfWriteThenThrowSystem();
         using var harness = new RuntimeHarness(systems: [system]);
@@ -81,10 +81,7 @@ public sealed class ZoneRestartTests
             item,
             1,
             new Tick(1),
-            InventoryState.Empty.WithSlot(0, new ItemStack(item, 2)))
-        {
-            MaxStack = 10,
-        };
+            InventoryState.Empty.WithSlot(0, new ItemStack(item, 2)));
         Assert.True(harness.Persistence.TryRecordDrop(in drop));
 
         system.Armed = true;
@@ -93,11 +90,9 @@ public sealed class ZoneRestartTests
         Assert.Equal(1, result.ZonesFaulted);
         Assert.Equal(SessionCloseReason.InternalError, session.Actor.AbortReason);
 
-        // The stack released with the zone stays a released overlay until the next load consumes it from
-        // the row that already carries it, so the owner sees every item exactly once.
-        var ticket = harness.Persistence.BeginLoad(owner.Id);
-        var reloaded = harness.Persistence.CompleteLoad(in ticket, owner);
-        Assert.Equal(3, reloaded.State.Inventory.Single(slot => slot.Slot == 0).Amount);
+        // The stack was destroyed with the zone: the journal no longer holds its ground key.
+        harness.Persistence.BindCharacter(IngressTestKit.PlayerKey, owner);
+        Assert.True(harness.Persistence.TryRecordDrop(in drop));
     }
 
     [Fact]

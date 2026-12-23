@@ -13,7 +13,7 @@ namespace CryBits.Simulation.Systems.GroundItems;
 /// A drop moves a stack out of one character into a transient ground entity, and a pickup moves it into
 /// another character. Neither is a trade, but the durable result is the same kind of two-character item
 /// move: writing only the dropper removes the item, writing only the picker duplicates it. The server
-/// implements this port so a drop is held as custody of its owner until it is picked up or removed, and a
+/// implements this port so a drop leaves its owner's durable record at once, and a
 /// pickup by another character is written as one pair transaction covering both inventories.
 /// </para>
 /// <para>
@@ -50,10 +50,6 @@ public interface IItemCustodyJournal
 /// <param name="Amount">The dropped amount.</param>
 /// <param name="Tick">The authoritative tick of the drop.</param>
 /// <param name="OwnerInventory">The owner's inventory after the removal.</param>
-/// <remarks>
-/// <see cref="MaxStack"/> must be positive; a zero or negative cap is rejected by the custody journal
-/// rather than accepted as an uncapped stack.
-/// </remarks>
 public readonly record struct ItemDropCustody(
     ZoneId Zone,
     EntityKey GroundItem,
@@ -66,13 +62,6 @@ public readonly record struct ItemDropCustody(
 {
     /// <summary>The owner's equipment at the drop, or <see langword="null"/> when it has none.</summary>
     public EquipmentState? OwnerEquipment { get; init; }
-
-    /// <summary>
-    /// The item's positive stack cap at the drop. The durable overlay uses it so a returned or escrowed
-    /// stack is never merged past the authored cap; zero or a negative value is refused instead of
-    /// treating the stack as uncapped.
-    /// </summary>
-    public int MaxStack { get; init; }
 }
 
 /// <summary>

@@ -114,13 +114,11 @@ public sealed record TickPersistenceOptions
 /// stop before storage reloads the pre-change durable rows with every item conserved.
 /// </para>
 /// <para>
-/// <b>Ground-item custody:</b> there is one entry per character and one joint-save ledger. The raw record of
-/// an entry never contains any stack that the character still owns in custody: a dropped stack stays in a
-/// ground-stack ledger, and only the durable form written on a save overlays those stacks back onto the raw
-/// record in drop order. A drop updates the raw record immediately, a pickup by another character writes one
-/// pair transaction, a released zone keeps its stacks as released overlays until the next load consumes
-/// them, an expired stack stays as a removal marker that a load subtracts from the older row until a save
-/// consumes it, and a load reconciles the row with the live ledger through <see cref="ILiveItemCustodyLoad"/>.
+/// <b>Ground items:</b> a drop leaves the dropper's saved inventory at once, so the saved record is always
+/// the simulated inventory and no save can be refused because of what lies on the ground. Ground items are
+/// not durable: a stack that nobody picked up before a zone teardown or a server stop is gone. A pickup of
+/// another character's drop writes both characters as one pair transaction, so a stop cannot leave the
+/// stack in both rows.
 /// </para>
 /// <para>
 /// <b>Threading</b> (ADR-055 shutdown order, W7-H review W-1): the tick thread owns projection and custody,
@@ -131,7 +129,7 @@ public sealed record TickPersistenceOptions
 /// across an await or blocking I/O.
 /// </para>
 /// </remarks>
-public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacterSnapshotRefusalSource, IPersistenceTickStep, ITradeJournal, IItemCustodyJournal, IPersistenceZoneStaging, ILiveItemCustodyLoad
+public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacterSnapshotRefusalSource, IPersistenceTickStep, ITradeJournal, IItemCustodyJournal, IPersistenceZoneStaging
 {
     private readonly ICharacterPersistenceWorker _worker;
     private readonly CharacterSaveQueue _queue;
@@ -157,8 +155,8 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
     private readonly Dictionary<EntityKey, CharacterEntry> _entriesByKey = [];
     private readonly Dictionary<Guid, CharacterEntry> _entriesByCharacter = [];
-    private readonly Dictionary<EntityKey, GroundStack> _stacksByGround = [];
-    private readonly Dictionary<Guid, List<GroundStack>> _stacksByOwner = [];
+    /// <summary>Who dropped each player-dropped stack still on the ground, so its pickup is paired.</summary>
+    private readonly Dictionary<EntityKey, DroppedStack> _droppedStacks = [];
     private readonly Dictionary<Guid, PendingPair> _pendingPairs = [];
     private readonly List<Guid> _pendingPairScratch = [];
 
@@ -341,7 +339,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             entry.Raw = record;
             entry.RawTick = _tick.Value;
             entry.Bound = true;
-            entry.Revision++;
             entry.ProjectionConsumed = false;
 
             if (!wasBound || entry.Played is null)
@@ -372,7 +369,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             }
 
             entry.Bound = false;
-            entry.Revision++;
             PruneEntryLocked(entry);
             return true;
         }
@@ -391,7 +387,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             }
 
             entry.Bound = false;
-            entry.Revision++;
             PruneEntryLocked(entry);
             return true;
         }
@@ -458,9 +453,9 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         {
             _entriesByKey.TryGetValue(snapshot.Key, out var entry);
 
-            // An entry that owns custody stacks keeps its raw record as the baseline even after a
-            // drain consumed the projection: the raw record excludes every owned stack, while the
-            // selection-time snapshot could still contain a dropped stack and duplicate it on overlay.
+            // An entry whose drop is still on the ground keeps its raw record as the baseline even after a
+            // drain consumed the projection: the selection-time snapshot could still contain the dropped
+            // stack and duplicate it.
             var raw = entry is not null
                 && (!entry.ProjectionConsumed || OwnsAnyStackLocked(entry.CharacterId))
                 ? entry.Raw
@@ -483,14 +478,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 raw = WithPlayedTicks(raw, Math.Max(total, entry.Raw.State.PlayedTicks));
             }
 
-            var characterId = entry?.CharacterId ?? raw.Id;
-            if (!TryOverlayStacksCore(raw, GetOwnerStacksLocked(characterId), excluded: null, out var record, logFailure: true))
-            {
-                _metrics?.Rejected();
-                return false;
-            }
-
-            if (!TryEnqueueRecord(record, priority))
+            if (!TryEnqueueRecord(raw, priority))
             {
                 // The projection is retained, not consumed: the queue refused the save, and a retry still
                 // has to write the freshest simulated state instead of the session's selection-time record.
@@ -505,7 +493,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 // a later pickup pair or load that advances from entry.Raw cannot write an older total over
                 // this stored drain record.
                 entry.Raw = WithPlayedTicks(entry.Raw, raw.State.PlayedTicks);
-                entry.Revision++;
 
                 if (entry.Bound)
                 {
@@ -518,7 +505,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 }
             }
 
-            ConsumeRemovedStacksLocked(characterId);
             if (entry is not null)
             {
                 PruneEntryLocked(entry);
@@ -570,16 +556,9 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 raw = WithPlayedTicks(raw, Math.Max(total, entry.Raw.State.PlayedTicks));
             }
 
-            var characterId = entry?.CharacterId ?? raw.Id;
-            if (!TryOverlayStacksCore(raw, GetOwnerStacksLocked(characterId), excluded: null, out var record, logFailure: true))
-            {
-                _metrics?.Rejected();
-                return false;
-            }
-
-            // Deliberately do not touch ProjectionConsumed, Raw, Played, or custody stacks: the drain owns
-            // consuming the projection, and a checkpoint must be repeatable and leave that state intact.
-            return TryEnqueueRecord(record, CharacterSavePriority.Disconnect);
+            // Deliberately do not touch ProjectionConsumed, Raw, or Played: the drain owns consuming the
+            // projection, and a checkpoint must be repeatable and leave that state intact.
+            return TryEnqueueRecord(raw, CharacterSavePriority.Disconnect);
         }
     }
 
@@ -622,7 +601,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
         lock (_stateGate)
         {
-            ConsumeRemovedStacksLocked(record.Id);
             PruneByIdLocked(record.Id);
         }
 
@@ -748,7 +726,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     /// <summary>Applies one projected snapshot to the entry and the save queue.</summary>
     private bool CommitSnapshot(EntityKey key, Tick tick, CharacterRecord record)
     {
-        CharacterRecord durable;
         Guid characterId;
 
         lock (_stateGate)
@@ -774,17 +751,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 return false;
             }
 
-            if (!TryOverlayStacksCore(
-                    record,
-                    GetOwnerStacksLocked(characterId),
-                    excluded: null,
-                    out durable,
-                    logFailure: true))
-            {
-                _metrics?.Rejected();
-                return false;
-            }
-
             if (entry is null)
             {
                 entry = new CharacterEntry(record.Id, key);
@@ -794,12 +760,11 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
             entry.Raw = record;
             entry.RawTick = tick.Value;
-            entry.Revision++;
             entry.ProjectionConsumed = false;
             entry.Played = new PlayedClock(record.State.PlayedTicks, tick.Value);
         }
 
-        if (!TryEnqueueRecord(durable, CharacterSavePriority.Dirty))
+        if (!TryEnqueueRecord(record, CharacterSavePriority.Dirty))
         {
             _metrics?.Rejected();
             _logger.LogWarning(
@@ -810,7 +775,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
         lock (_stateGate)
         {
-            ConsumeRemovedStacksLocked(characterId);
             PruneByIdLocked(characterId);
         }
 
@@ -825,7 +789,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             || drop.Owner.IsEmpty
             || drop.Item.IsEmpty
             || drop.Amount <= 0
-            || drop.MaxStack <= 0
             || (uint)drop.Slot >= InventorySlotState.Capacity)
         {
             return false;
@@ -838,7 +801,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 return false;
             }
 
-            if (_stacksByGround.ContainsKey(drop.GroundItem) || HasStagedGroundLocked(drop.GroundItem))
+            if (_droppedStacks.ContainsKey(drop.GroundItem) || HasStagedGroundLocked(drop.GroundItem))
             {
                 return false;
             }
@@ -879,13 +842,8 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             }
 
             CharacterEntry? pairOwner = null;
-            if (_stacksByGround.TryGetValue(pickup.GroundItem, out var stack))
+            if (_droppedStacks.TryGetValue(pickup.GroundItem, out var stack))
             {
-                if (stack.Phase != GroundStackPhase.OnGround)
-                {
-                    return false;
-                }
-
                 if (!_entriesByCharacter.TryGetValue(stack.OwnerCharacterId, out pairOwner))
                 {
                     _logger.LogError(
@@ -989,7 +947,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
         lock (_stateGate)
         {
-            if (!_stacksByGround.ContainsKey(groundItem) && !HasStagedDropLocked(groundItem))
+            if (!_droppedStacks.ContainsKey(groundItem) && !HasStagedDropLocked(groundItem))
             {
                 return;
             }
@@ -1004,19 +962,15 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 return;
             }
 
-            if (_stacksByGround.TryGetValue(groundItem, out var stack))
-            {
-                _ = DiscardStackLocked(stack);
-            }
+            ForgetDropLocked(groundItem);
         }
     }
 
-    /// <summary>Records one drop as raw post-drop state plus an on-ground custody stack.</summary>
+    /// <summary>Records one drop: the raw state after it, and who the ground stack came from.</summary>
     private bool CommitDropLocked(in ItemDropCustody drop)
     {
         if (!_entriesByKey.TryGetValue(drop.Owner, out var owner)
-            || _stacksByGround.ContainsKey(drop.GroundItem)
-            || drop.MaxStack <= 0)
+            || _droppedStacks.ContainsKey(drop.GroundItem))
         {
             return false;
         }
@@ -1030,29 +984,9 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
         owner.Raw = raw;
         owner.RawTick = drop.Tick.Value;
-        owner.Revision++;
         owner.ProjectionConsumed = false;
 
-        var stack = new GroundStack(
-            drop.Zone,
-            drop.GroundItem,
-            drop.Owner,
-            owner.CharacterId,
-            drop.Slot,
-            drop.Item,
-            drop.Amount,
-            drop.MaxStack,
-            drop.Tick.Value,
-            GroundStackPhase.OnGround);
-
-        _stacksByGround[drop.GroundItem] = stack;
-        if (!_stacksByOwner.TryGetValue(owner.CharacterId, out var stacks))
-        {
-            stacks = [];
-            _stacksByOwner[owner.CharacterId] = stacks;
-        }
-
-        stacks.Add(stack);
+        _droppedStacks[drop.GroundItem] = new DroppedStack(drop.Zone, drop.Owner, owner.CharacterId);
         return true;
     }
 
@@ -1064,7 +998,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             return false;
         }
 
-        if (!_stacksByGround.TryGetValue(pickup.GroundItem, out var stack))
+        if (!_droppedStacks.TryGetValue(pickup.GroundItem, out var stack))
         {
             // A loot stack or any other ground stack without a tracked drop has no second character:
             // update the picker's raw state and let its normal save carry it.
@@ -1072,13 +1006,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 actor,
                 BuildInventoryRecordLocked(actor, actor.Raw, pickup.ActorInventory, pickup.ActorEquipment, pickup.Tick.Value),
                 pickup.Tick.Value);
-            actor.Revision++;
             return true;
-        }
-
-        if (stack.Phase != GroundStackPhase.OnGround)
-        {
-            return false;
         }
 
         if (!_entriesByCharacter.TryGetValue(stack.OwnerCharacterId, out var owner))
@@ -1099,8 +1027,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 pickup.ActorEquipment,
                 pickup.Tick.Value);
             UpdateEntryRawLocked(actor, raw, pickup.Tick.Value);
-            RemoveStackFromLedgerLocked(stack);
-            actor.Revision++;
+            _droppedStacks.Remove(pickup.GroundItem);
             PruneEntryLocked(actor);
             return true;
         }
@@ -1122,28 +1049,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             pickup.ActorEquipment,
             pickup.Tick.Value);
 
-        if (!TryOverlayStacksCore(
-                ownerRaw,
-                GetOwnerStacksLocked(owner.CharacterId),
-                excluded: stack,
-                out var ownerDurable,
-                logFailure: true)
-            || !TryOverlayStacksCore(
-                actorRaw,
-                GetOwnerStacksLocked(actor.CharacterId),
-                excluded: null,
-                out var actorDurable,
-                logFailure: true))
-        {
-            _metrics?.Rejected();
-            var failedChangeId = DeterministicChangeId(
-                ItemCustodyChangeDomain,
-                pickup.GroundItem.Value,
-                pickup.Tick.Value);
-            RemoveStagedPendingPairLocked(failedChangeId);
-            return false;
-        }
-
         var json = string.Create(
             CultureInfo.InvariantCulture,
             $$"""{"schema":1,"item":"{{pickup.GroundItem}}","tick":{{pickup.Tick.Value}},"characters":["{{ownerRaw.Id}}","{{actorRaw.Id}}"]}""");
@@ -1153,7 +1058,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             pickup.Tick.Value);
 
         if (Volatile.Read(ref _sealed) != 0
-            || !_worker.TryEnqueueJointSave(ownerDurable, actorDurable, "item.custody.pickup", json, changeId))
+            || !_worker.TryEnqueueJointSave(ownerRaw, actorRaw, "item.custody.pickup", json, changeId))
         {
             _metrics?.Rejected();
             RemoveStagedPendingPairLocked(changeId);
@@ -1167,7 +1072,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         UpdateEntryRawLocked(actor, actorRaw, pickup.Tick.Value);
         MarkPlayedLocked(owner, ownerRaw.State.PlayedTicks, pickup.Tick.Value);
         MarkPlayedLocked(actor, actorRaw.State.PlayedTicks, pickup.Tick.Value);
-        RemoveStackFromLedgerLocked(stack);
+        _droppedStacks.Remove(pickup.GroundItem);
 
         if (_pendingPairs.TryGetValue(changeId, out var pending))
         {
@@ -1189,10 +1094,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 _tick.Value);
         }
 
-        owner.Revision++;
-        actor.Revision++;
-        ConsumeRemovedStacksLocked(owner.CharacterId);
-        ConsumeRemovedStacksLocked(actor.CharacterId);
         PruneEntryLocked(owner);
         PruneEntryLocked(actor);
         return true;
@@ -1294,237 +1195,13 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         return false;
     }
 
-    /// <summary>Returns the owned ground stacks of a character, or <see langword="null"/> when it owns none.</summary>
-    private List<GroundStack>? GetOwnerStacksLocked(Guid characterId) =>
-        _stacksByOwner.TryGetValue(characterId, out var stacks) ? stacks : null;
-
-    /// <summary>Applies every owned ground stack, in drop order, to a raw record before a durable write.</summary>
-    /// <param name="raw">The raw record, which excludes every owned custody stack.</param>
-    /// <param name="stacks">The owned stacks in drop order, or <see langword="null"/> when none.</param>
-    /// <param name="excluded">A stack being removed by the operation, or <see langword="null"/>.</param>
-    /// <param name="durable">The overlaid record when every stack fits.</param>
-    /// <param name="logFailure">Whether a failure is logged as an invariant error.</param>
-    /// <returns><see langword="true"/> when every stack fit; <see langword="false"/> refuses the operation.</returns>
-    private bool TryOverlayStacksCore(
-        CharacterRecord raw,
-        List<GroundStack>? stacks,
-        GroundStack? excluded,
-        out CharacterRecord durable,
-        bool logFailure)
-    {
-        durable = raw;
-        if (stacks is null || stacks.Count == 0)
-        {
-            return true;
-        }
-
-        var slots = new InventorySlotState[InventorySlotState.Capacity];
-        foreach (var slot in raw.State.Inventory)
-        {
-            if (slot.IsValid)
-            {
-                slots[slot.Slot] = slot;
-            }
-        }
-
-        var any = false;
-        for (var index = 0; index < stacks.Count; index++)
-        {
-            var stack = stacks[index];
-            if (stack.Phase == GroundStackPhase.Removed || ReferenceEquals(stack, excluded))
-            {
-                continue;
-            }
-
-            any = true;
-            if (!TryPlaceStack(slots, stack.Slot, stack.Item, stack.Amount, stack.MaxStack))
-            {
-                if (logFailure)
-                {
-                    _logger.LogError(
-                        "The dropped stack {Item} x{Amount} of character {CharacterId} could not be overlaid on its durable inventory because no slot or matching stack below the stack cap was free; the durable write is refused instead of omitting the active escrow.",
-                        stack.Item,
-                        stack.Amount,
-                        stack.OwnerCharacterId);
-                }
-
-                return false;
-            }
-        }
-
-        if (!any)
-        {
-            return true;
-        }
-
-        var builder = ImmutableArray.CreateBuilder<InventorySlotState>();
-        for (var index = 0; index < slots.Length; index++)
-        {
-            if (!slots[index].IsEmpty)
-            {
-                builder.Add(slots[index]);
-            }
-        }
-
-        durable = raw.WithState(
-            raw.State with { Inventory = builder.ToImmutable() },
-            raw.ContentRevision,
-            raw.UpdatedAt,
-            raw.LastSeenAt);
-        return true;
-    }
-
-    /// <summary>Places a stack into the sparse slot scratch, respecting a positive stack cap.</summary>
-    private static bool TryPlaceStack(
-        InventorySlotState[] slots,
-        int preferredSlot,
-        ContentId<ItemDefinition> item,
-        int amount,
-        int maxStack)
-    {
-        if (maxStack <= 0 || amount <= 0)
-        {
-            return false;
-        }
-
-        var cap = maxStack;
-        var remaining = amount;
-
-        if ((uint)preferredSlot < (uint)slots.Length)
-        {
-            ref var original = ref slots[preferredSlot];
-            if (original.IsEmpty)
-            {
-                var placed = Math.Min(remaining, cap);
-                original = new InventorySlotState(preferredSlot, item, placed);
-                remaining -= placed;
-            }
-            else if (original.Item.Equals(item) && original.Amount < cap)
-            {
-                var placed = Math.Min(remaining, cap - original.Amount);
-                original = new InventorySlotState(original.Slot, item, original.Amount + placed);
-                remaining -= placed;
-            }
-        }
-
-        for (var index = 0; index < slots.Length && remaining > 0; index++)
-        {
-            var slot = slots[index];
-            if (slot.IsEmpty || !slot.Item.Equals(item) || slot.Amount >= cap)
-            {
-                continue;
-            }
-
-            var placed = Math.Min(remaining, cap - slot.Amount);
-            slots[index] = new InventorySlotState(slot.Slot, item, slot.Amount + placed);
-            remaining -= placed;
-        }
-
-        for (var index = 0; index < slots.Length && remaining > 0; index++)
-        {
-            if (!slots[index].IsEmpty)
-            {
-                continue;
-            }
-
-            var placed = Math.Min(remaining, cap);
-            slots[index] = new InventorySlotState(index, item, placed);
-            remaining -= placed;
-        }
-
-        return remaining == 0;
-    }
-
-    /// <summary>Removes live on-ground custody amounts from a loaded durable record.</summary>
-    private CharacterRecord SubtractStacksFromRecord(
-        CharacterRecord record,
-        List<GroundStack>? stacks,
-        bool logShortfall)
-    {
-        if (stacks is null || stacks.Count == 0)
-        {
-            return record;
-        }
-
-        var slots = new InventorySlotState[InventorySlotState.Capacity];
-        foreach (var slot in record.State.Inventory)
-        {
-            if (slot.IsValid)
-            {
-                slots[slot.Slot] = slot;
-            }
-        }
-
-        for (var stackIndex = 0; stackIndex < stacks.Count; stackIndex++)
-        {
-            var stack = stacks[stackIndex];
-            var remaining = stack.Amount;
-
-            if ((uint)stack.Slot < (uint)slots.Length)
-            {
-                var slot = slots[stack.Slot];
-                if (!slot.IsEmpty && slot.Item.Equals(stack.Item))
-                {
-                    var take = Math.Min(slot.Amount, remaining);
-                    remaining -= take;
-                    slots[stack.Slot] = slot.Amount == take
-                        ? default
-                        : new InventorySlotState(slot.Slot, slot.Item, slot.Amount - take);
-                }
-            }
-
-            for (var index = slots.Length - 1; index >= 0 && remaining > 0; index--)
-            {
-                var slot = slots[index];
-                if (slot.IsEmpty || !slot.Item.Equals(stack.Item))
-                {
-                    continue;
-                }
-
-                var take = Math.Min(slot.Amount, remaining);
-                remaining -= take;
-                slots[index] = slot.Amount == take
-                    ? default
-                    : new InventorySlotState(slot.Slot, slot.Item, slot.Amount - take);
-            }
-
-            if (remaining > 0 && logShortfall)
-            {
-                _logger.LogError(
-                    "The loaded record of character {CharacterId} could not remove {Remaining} of the escrowed {Item} while its ground stack is still live.",
-                    record.Id,
-                    remaining,
-                    stack.Item);
-            }
-        }
-
-        var builder = ImmutableArray.CreateBuilder<InventorySlotState>();
-        for (var index = 0; index < slots.Length; index++)
-        {
-            if (!slots[index].IsEmpty)
-            {
-                builder.Add(slots[index]);
-            }
-        }
-
-        return record.WithState(
-            record.State with { Inventory = builder.ToImmutable() },
-            record.ContentRevision,
-            record.UpdatedAt,
-            record.LastSeenAt);
-    }
-
-    /// <summary>Releases every ground stack of a zone as a released custody overlay.</summary>
+    /// <summary>Forgets the ground stacks of a zone that is being torn down.</summary>
     /// <param name="zone">The zone being torn down.</param>
     /// <remarks>
-    /// The ground entities of the zone are destroyed with its world, so the stacks can no longer be picked
-    /// up. They are never returned to a live inventory here and never removed: returning them can fail on a
-    /// full inventory and writing them into a projected record lets the next snapshot overwrite them. The
-    /// ledger keeps them in the released phase, every later durable write overlays them in drop order, a
-    /// live owner in another zone keeps the stack durable, and the next load consumes it from the row that
-    /// already contains the overlay.
+    /// The ground entities are destroyed with the zone's world and ground items are not durable, so the
+    /// stacks are gone. Their droppers' records already exclude them.
     /// </remarks>
-    public void ReleaseZoneEscrows(ZoneId zone)
+    public void ForgetZoneGround(ZoneId zone)
     {
         if (zone.IsEmpty)
         {
@@ -1533,259 +1210,20 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
         lock (_stateGate)
         {
-            foreach (var stack in _stacksByGround.Values)
+            foreach (var key in _droppedStacks.Where(stack => stack.Value.Zone.Equals(zone)).Select(stack => stack.Key).ToArray())
             {
-                if (stack.Zone.Equals(zone) && stack.Phase == GroundStackPhase.OnGround)
-                {
-                    stack.Phase = GroundStackPhase.Released;
-                }
+                ForgetDropLocked(key);
             }
         }
     }
 
-    /// <inheritdoc />
-    public ItemCustodyLoadTicket BeginLoad(Guid characterId)
+    /// <summary>Forgets a ground stack that left the world without a pickup.</summary>
+    private void ForgetDropLocked(EntityKey groundItem)
     {
-        if (characterId == Guid.Empty)
+        if (_droppedStacks.Remove(groundItem, out var stack))
         {
-            return default;
+            PruneByIdLocked(stack.OwnerCharacterId);
         }
-
-        lock (_stateGate)
-        {
-            _entriesByCharacter.TryGetValue(characterId, out var entry);
-            return new ItemCustodyLoadTicket(characterId, entry, entry?.Revision ?? 0);
-        }
-    }
-
-    /// <inheritdoc />
-    public CharacterRecord CompleteLoad(in ItemCustodyLoadTicket ticket, CharacterRecord loaded)
-    {
-        ArgumentNullException.ThrowIfNull(loaded);
-
-        lock (_stateGate)
-        {
-            var characterId = loaded.Id;
-            _entriesByCharacter.TryGetValue(characterId, out var current);
-
-            if (current is null && ticket.Entry is null)
-            {
-                return loaded;
-            }
-
-            var unchanged = current is not null
-                && ticket.Entry is not null
-                && ReferenceEquals(current, ticket.Entry)
-                && current.Revision == ticket.Revision;
-            var onGround = CollectPhaseLocked(characterId, GroundStackPhase.OnGround);
-            var released = CollectPhaseLocked(characterId, GroundStackPhase.Released);
-            var removed = CollectPhaseLocked(characterId, GroundStackPhase.Removed);
-
-            if (unchanged)
-            {
-                // The row already contains both phases through the save overlay. Remove the stacks that
-                // are still on the ground and the expired removal markers, keep the released stacks in
-                // the row, and consume the released ones. Removed markers stay until a durable save
-                // carries the removal so a repeated load cannot resurrect the expired stack.
-                var unchangedResult = SubtractStacksFromRecord(loaded, onGround, logShortfall: true);
-                if (removed is not null)
-                {
-                    unchangedResult = SubtractStacksFromRecord(unchangedResult, removed, logShortfall: false);
-                }
-
-                unchangedResult = EnsurePlayedAtLeast(unchangedResult, current!.Raw.State.PlayedTicks);
-                ConsumeReleasedStacksLocked(characterId);
-                UpdateEntryFromLoadLocked(current!, unchangedResult);
-                return unchangedResult;
-            }
-
-            var source = current ?? ticket.Entry!;
-            var sourceRaw = EnsurePlayedAtLeast(source.Raw, loaded.State.PlayedTicks);
-
-            // The raw record excludes every owned custody stack. Overlay only the released stacks, which
-            // belong back in the world inventory; the on-ground stacks stay live in the world.
-            var result = sourceRaw;
-            if (released is { Count: > 0 })
-            {
-                if (!TryOverlayStacksCore(sourceRaw, released, excluded: null, out var withReleased, logFailure: false))
-                {
-                    // Adding the released stacks to the raw state does not fit a full inventory. Do not
-                    // fall back to the older database row: that could discard state that changed while
-                    // the read was in flight (for example a pickup). Keep the live source state and leave
-                    // the released stacks owed in the ledger for a later load or save with room.
-                    _logger.LogError(
-                        "The released ground stacks of character {CharacterId} could not be overlaid on the live state captured while its row was loading; the live state is kept and the released stacks remain owed.",
-                        characterId);
-                    if (current is not null)
-                    {
-                        UpdateEntryFromLoadLocked(current, sourceRaw);
-                    }
-
-                    return sourceRaw;
-                }
-
-                result = withReleased;
-            }
-
-            result = EnsurePlayedAtLeast(result, loaded.State.PlayedTicks);
-            ConsumeReleasedStacksLocked(characterId);
-            if (current is not null)
-            {
-                UpdateEntryFromLoadLocked(current, result);
-            }
-
-            return result;
-        }
-    }
-
-    /// <summary>Returns a record with at least a floor of played ticks.</summary>
-    private static CharacterRecord EnsurePlayedAtLeast(CharacterRecord record, long floor) =>
-        record.State.PlayedTicks >= floor ? record : WithPlayedTicks(record, floor);
-
-    /// <summary>Collects the owned stacks in one custody phase.</summary>
-    private List<GroundStack>? CollectPhaseLocked(Guid ownerId, GroundStackPhase phase)
-    {
-        if (!_stacksByOwner.TryGetValue(ownerId, out var stacks))
-        {
-            return null;
-        }
-
-        List<GroundStack>? collected = null;
-        for (var index = 0; index < stacks.Count; index++)
-        {
-            if (stacks[index].Phase == phase)
-            {
-                (collected ??= []).Add(stacks[index]);
-            }
-        }
-
-        return collected;
-    }
-
-    /// <summary>Removes every released stack of a character from the ledger after a load consumed it.</summary>
-    private void ConsumeReleasedStacksLocked(Guid ownerId)
-    {
-        if (!_stacksByOwner.TryGetValue(ownerId, out var stacks))
-        {
-            return;
-        }
-
-        for (var index = stacks.Count - 1; index >= 0; index--)
-        {
-            var stack = stacks[index];
-            if (stack.Phase != GroundStackPhase.Released)
-            {
-                continue;
-            }
-
-            stacks.RemoveAt(index);
-            if (_stacksByGround.TryGetValue(stack.GroundKey, out var current)
-                && ReferenceEquals(current, stack))
-            {
-                _stacksByGround.Remove(stack.GroundKey);
-            }
-        }
-
-        if (stacks.Count == 0)
-        {
-            _stacksByOwner.Remove(ownerId);
-        }
-    }
-
-    /// <summary>Updates an entry from a completed load and marks it as the freshest raw state.</summary>
-    private void UpdateEntryFromLoadLocked(CharacterEntry entry, CharacterRecord record)
-    {
-        entry.Raw = record;
-        entry.RawTick = _tick.Value;
-        entry.Revision++;
-        entry.ProjectionConsumed = false;
-    }
-
-    /// <summary>Removes one stack from the ground index while keeping it in its owner's list.</summary>
-    private void RemoveFromGroundIndexLocked(GroundStack stack)
-    {
-        if (_stacksByGround.TryGetValue(stack.GroundKey, out var current)
-            && ReferenceEquals(current, stack))
-        {
-            _stacksByGround.Remove(stack.GroundKey);
-        }
-    }
-
-    /// <summary>Removes one stack from both custody indexes.</summary>
-    private void RemoveStackFromLedgerLocked(GroundStack stack)
-    {
-        RemoveFromGroundIndexLocked(stack);
-
-        if (_stacksByOwner.TryGetValue(stack.OwnerCharacterId, out var stacks))
-        {
-            stacks.Remove(stack);
-            if (stacks.Count == 0)
-            {
-                _stacksByOwner.Remove(stack.OwnerCharacterId);
-            }
-        }
-    }
-
-    /// <summary>Consumes expired-stack removal markers after a durable save excluded them.</summary>
-    private void ConsumeRemovedStacksLocked(Guid ownerId)
-    {
-        if (!_stacksByOwner.TryGetValue(ownerId, out var stacks))
-        {
-            return;
-        }
-
-        for (var index = stacks.Count - 1; index >= 0; index--)
-        {
-            var stack = stacks[index];
-            if (stack.Phase != GroundStackPhase.Removed)
-            {
-                continue;
-            }
-
-            RemoveFromGroundIndexLocked(stack);
-            stacks.RemoveAt(index);
-        }
-
-        if (stacks.Count == 0)
-        {
-            _stacksByOwner.Remove(ownerId);
-        }
-    }
-
-    /// <summary>Marks an on-ground stack expired without losing its durable removal marker.</summary>
-    private bool DiscardStackLocked(GroundStack stack)
-    {
-        if (stack.Phase != GroundStackPhase.OnGround)
-        {
-            return true;
-        }
-
-        if (!_entriesByCharacter.TryGetValue(stack.OwnerCharacterId, out var owner))
-        {
-            RemoveStackFromLedgerLocked(stack);
-            return true;
-        }
-
-        // The item expired on the ground but an older durable row still has it through the custody
-        // overlay. Keep a removal marker in the ownership list (never overlaid again) so the next
-        // load subtracts it from that row and a durable save consumes the marker.
-        RemoveFromGroundIndexLocked(stack);
-        stack.Phase = GroundStackPhase.Removed;
-        owner.Revision++;
-        owner.ProjectionConsumed = false;
-        PruneEntryLocked(owner);
-        return true;
-    }
-
-    /// <summary>Removes an on-ground stack by ground key when its entity expired without a pickup.</summary>
-    private bool DiscardGroundStackLocked(EntityKey groundItem)
-    {
-        if (!_stacksByGround.TryGetValue(groundItem, out var stack))
-        {
-            return true;
-        }
-
-        return DiscardStackLocked(stack);
     }
 
     /// <summary>Drops an entry that no longer has any reason to exist.</summary>
@@ -1812,9 +1250,9 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         }
     }
 
-    /// <summary>Determines whether a character still owns any ground stack in any phase.</summary>
+    /// <summary>Determines whether a stack this character dropped is still on the ground.</summary>
     private bool OwnsAnyStackLocked(Guid characterId) =>
-        _stacksByOwner.TryGetValue(characterId, out var stacks) && stacks.Count > 0;
+        _droppedStacks.Values.Any(stack => stack.OwnerCharacterId == characterId);
 
     /// <summary>Determines whether an entity key owns a staged drop that cannot commit without its entry.</summary>
     private bool IsPinnedDropOwnerLocked(EntityKey key) => _pinnedDropOwners.Contains(key);
@@ -1948,16 +1386,8 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             return false;
         }
 
-        if (!TryOverlayStacksCore(first, GetOwnerStacksLocked(first.Id), excluded: null, out var firstDurable, logFailure: true)
-            || !TryOverlayStacksCore(second, GetOwnerStacksLocked(second.Id), excluded: null, out var secondDurable, logFailure: true))
-        {
-            _metrics?.Rejected();
-            RemoveStagedPendingPairLocked(changeId);
-            return false;
-        }
-
         if (Volatile.Read(ref _sealed) != 0
-            || !_worker.TryEnqueueJointSave(firstDurable, secondDurable, "trade.committed", json, changeId))
+            || !_worker.TryEnqueueJointSave(first, second, "trade.committed", json, changeId))
         {
             _metrics?.Rejected();
             RemoveStagedPendingPairLocked(changeId);
@@ -1996,10 +1426,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 _tick.Value);
         }
 
-        firstEntry.Revision++;
-        secondEntry.Revision++;
-        ConsumeRemovedStacksLocked(firstEntry.CharacterId);
-        ConsumeRemovedStacksLocked(secondEntry.CharacterId);
         return true;
     }
 
@@ -2068,19 +1494,12 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         lock (_stateGate)
         {
             var zone = _stagingZone;
-            var simulatedGround = new Dictionary<EntityKey, GroundStack>(_stacksByGround);
-            var simulatedOwners = new Dictionary<Guid, List<GroundStack>>(_stacksByOwner.Count);
-            foreach (var owner in _stacksByOwner)
-            {
-                simulatedOwners[owner.Key] = [.. owner.Value];
-            }
-
-            var simulatedRaws = new Dictionary<Guid, CharacterRecord>();
+            // Ground key to the character who dropped it, as it will stand after each staged effect.
+            var droppers = _droppedStacks.ToDictionary(stack => stack.Key, stack => stack.Value.OwnerCharacterId);
             var pairPickups = 0;
 
-            for (var index = 0; index < _stagedCustody.Count; index++)
+            foreach (var staged in _stagedCustody)
             {
-                var staged = _stagedCustody[index];
                 if (staged.Kind == CustodyKind.Drop)
                 {
                     var drop = staged.Drop;
@@ -2090,179 +1509,41 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                             $"The staged drop of ground item {drop.GroundItem} in zone {zone} names an owner without a durable binding and cannot be committed.");
                     }
 
-                    if (drop.MaxStack <= 0 || simulatedGround.ContainsKey(drop.GroundItem))
+                    if (!droppers.TryAdd(drop.GroundItem, owner.CharacterId))
                     {
                         throw CommitRefusal(
-                            $"The staged drop of ground item {drop.GroundItem} in zone {zone} is invalid and cannot be committed.");
+                            $"The staged drop of ground item {drop.GroundItem} in zone {zone} is already on the ground and cannot be committed.");
                     }
-
-                    var baseRaw = SimulatedRaw(owner, simulatedRaws);
-                    var newRaw = BuildInventoryRecord(
-                        baseRaw,
-                        owner.Played,
-                        drop.OwnerInventory,
-                        drop.OwnerEquipment,
-                        drop.Tick.Value);
-                    simulatedRaws[owner.CharacterId] = newRaw;
-                    var stack = new GroundStack(
-                        drop.Zone,
-                        drop.GroundItem,
-                        drop.Owner,
-                        owner.CharacterId,
-                        drop.Slot,
-                        drop.Item,
-                        drop.Amount,
-                        drop.MaxStack,
-                        drop.Tick.Value,
-                        GroundStackPhase.OnGround);
-                    simulatedGround[drop.GroundItem] = stack;
-                    SimulatedOwnerStacks(simulatedOwners, owner.CharacterId).Add(stack);
-
-                    if (!TryOverlayStacksCore(
-                            newRaw,
-                            SimulatedOwnerStacksIfAny(simulatedOwners, owner.CharacterId),
-                            excluded: null,
-                            out _,
-                            logFailure: false))
-                    {
-                        throw CommitRefusal(
-                            $"The staged drop of ground item {drop.GroundItem} in zone {zone} cannot overlay its owner's custody stacks and cannot be committed.");
-                    }
-
-                    continue;
                 }
-
-                if (staged.Kind == CustodyKind.Pickup)
+                else if (staged.Kind == CustodyKind.Pickup)
                 {
-                    var pickup = staged.Pickup;
-                    if (!_entriesByKey.TryGetValue(pickup.Actor, out var actor))
+                    if (!_entriesByKey.TryGetValue(staged.Pickup.Actor, out var actor))
                     {
                         throw CommitRefusal(
                             $"The staged pickup of ground item {staged.GroundItem} in zone {zone} names a picker without a durable binding and cannot be committed.");
                     }
 
-                    simulatedGround.TryGetValue(pickup.GroundItem, out var stack);
-                    if (stack is not null && stack.Phase != GroundStackPhase.OnGround)
+                    if (!droppers.Remove(staged.GroundItem, out var dropper) || dropper == actor.CharacterId)
                     {
-                        throw CommitRefusal(
-                            $"The staged pickup of ground item {pickup.GroundItem} in zone {zone} targets a stack that is no longer on the ground and cannot be committed.");
-                    }
-
-                    var actorRaw = SimulatedRaw(actor, simulatedRaws);
-                    if (stack is null)
-                    {
-                        var updated = BuildInventoryRecord(
-                            actorRaw,
-                            actor.Played,
-                            pickup.ActorInventory,
-                            pickup.ActorEquipment,
-                            pickup.Tick.Value);
-                        if (!TryOverlayStacksCore(
-                                updated,
-                                SimulatedOwnerStacksIfAny(simulatedOwners, actor.CharacterId),
-                                excluded: null,
-                                out _,
-                                logFailure: false))
-                        {
-                            throw CommitRefusal(
-                                $"The staged pickup of ground item {pickup.GroundItem} in zone {zone} cannot overlay the picker's custody stacks and cannot be committed.");
-                        }
-
-                        simulatedRaws[actor.CharacterId] = updated;
                         continue;
                     }
 
-                    if (!_entriesByCharacter.TryGetValue(stack.OwnerCharacterId, out var owner))
-                    {
-                        _logger.LogError(
-                            "The ground stack {GroundItem} owned by character {CharacterId} has no custody entry; the staged pickup was refused as an invariant violation.",
-                            pickup.GroundItem,
-                            stack.OwnerCharacterId);
-                        throw CommitRefusal(
-                            $"The staged pickup of ground item {pickup.GroundItem} in zone {zone} names an owner without a custody entry and cannot be committed.");
-                    }
-
-                    if (actor.CharacterId == owner.CharacterId)
-                    {
-                        var updated = BuildInventoryRecord(
-                            actorRaw,
-                            actor.Played,
-                            pickup.ActorInventory,
-                            pickup.ActorEquipment,
-                            pickup.Tick.Value);
-                        RemoveSimulatedStack(simulatedGround, simulatedOwners, stack);
-                        if (!TryOverlayStacksCore(
-                                updated,
-                                SimulatedOwnerStacksIfAny(simulatedOwners, actor.CharacterId),
-                                excluded: null,
-                                out _,
-                                logFailure: false))
-                        {
-                            throw CommitRefusal(
-                                $"The staged pickup of ground item {pickup.GroundItem} in zone {zone} cannot overlay the picker's custody stacks and cannot be committed.");
-                        }
-
-                        simulatedRaws[actor.CharacterId] = updated;
-                        continue;
-                    }
-
-                    var ownerRaw = SimulatedRaw(owner, simulatedRaws);
-                    if (pickup.HasOwnerState
-                        && (pickup.Owner.Equals(stack.OwnerKey) || pickup.Owner.Equals(owner.Key)))
-                    {
-                        ownerRaw = BuildInventoryRecord(
-                            ownerRaw,
-                            owner.Played,
-                            pickup.OwnerInventory,
-                            pickup.OwnerEquipment,
-                            pickup.Tick.Value);
-                    }
-                    else
-                    {
-                        ownerRaw = AdvancePlayedRecord(ownerRaw, owner.Played, pickup.Tick.Value);
-                    }
-
-                    var actorUpdated = BuildInventoryRecord(
-                        actorRaw,
-                        actor.Played,
-                        pickup.ActorInventory,
-                        pickup.ActorEquipment,
-                        pickup.Tick.Value);
-
-                    if (!TryOverlayStacksCore(
-                            ownerRaw,
-                            SimulatedOwnerStacksIfAny(simulatedOwners, owner.CharacterId),
-                            excluded: stack,
-                            out _,
-                            logFailure: false)
-                        || !TryOverlayStacksCore(
-                            actorUpdated,
-                            SimulatedOwnerStacksIfAny(simulatedOwners, actor.CharacterId),
-                            excluded: null,
-                            out _,
-                            logFailure: false))
+                    if (!_entriesByCharacter.ContainsKey(dropper))
                     {
                         throw CommitRefusal(
-                            $"The staged pickup of ground item {pickup.GroundItem} in zone {zone} cannot overlay both characters and cannot be committed.");
+                            $"The staged pickup of ground item {staged.GroundItem} in zone {zone} names an owner without a custody entry and cannot be committed.");
                     }
 
-                    RemoveSimulatedStack(simulatedGround, simulatedOwners, stack);
-                    simulatedRaws[owner.CharacterId] = ownerRaw;
-                    simulatedRaws[actor.CharacterId] = actorUpdated;
                     pairPickups++;
-                    continue;
                 }
-
-                if (simulatedGround.TryGetValue(staged.GroundItem, out var discarded)
-                    && discarded.Phase == GroundStackPhase.OnGround)
+                else
                 {
-                    RemoveSimulatedStack(simulatedGround, simulatedOwners, discarded);
+                    droppers.Remove(staged.GroundItem);
                 }
             }
 
-            for (var index = 0; index < _stagedTrades.Count; index++)
+            foreach (var trade in _stagedTrades)
             {
-                var trade = _stagedTrades[index];
                 if (trade.First.Id == trade.Second.Id)
                 {
                     throw CommitRefusal(
@@ -2275,23 +1556,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                     throw CommitRefusal(
                         $"The staged trade {trade.Entry.Trade} of zone {zone} names a participant without a durable binding and cannot be committed.");
                 }
-
-                if (!TryOverlayStacksCore(
-                        trade.First,
-                        SimulatedOwnerStacksIfAny(simulatedOwners, trade.First.Id),
-                        excluded: null,
-                        out _,
-                        logFailure: false)
-                    || !TryOverlayStacksCore(
-                        trade.Second,
-                        SimulatedOwnerStacksIfAny(simulatedOwners, trade.Second.Id),
-                        excluded: null,
-                        out _,
-                        logFailure: false))
-                {
-                    throw CommitRefusal(
-                        $"The staged trade {trade.Entry.Trade} of zone {zone} cannot overlay its participants' custody stacks and cannot be committed.");
-                }
             }
 
             var pairs = _stagedTrades.Count + pairPickups;
@@ -2300,47 +1564,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 throw CommitRefusal(
                     $"The persistence worker cannot accept {pairs} staged pair save(s) from zone {zone}; the tick is refused before any durable effect is applied.");
             }
-        }
-    }
-
-    /// <summary>Reads the simulated raw record of one entry during preflight.</summary>
-    private static CharacterRecord SimulatedRaw(CharacterEntry entry, Dictionary<Guid, CharacterRecord> raws) =>
-        raws.TryGetValue(entry.CharacterId, out var raw) ? raw : entry.Raw;
-
-    /// <summary>Returns or creates the simulated owned-stack list of one character.</summary>
-    private static List<GroundStack> SimulatedOwnerStacks(
-        Dictionary<Guid, List<GroundStack>> owners,
-        Guid characterId)
-    {
-        if (!owners.TryGetValue(characterId, out var stacks))
-        {
-            stacks = [];
-            owners[characterId] = stacks;
-        }
-
-        return stacks;
-    }
-
-    /// <summary>Returns the simulated owned-stack list of one character, or <see langword="null"/>.</summary>
-    private static List<GroundStack>? SimulatedOwnerStacksIfAny(
-        Dictionary<Guid, List<GroundStack>> owners,
-        Guid characterId) =>
-        owners.TryGetValue(characterId, out var stacks) && stacks.Count > 0 ? stacks : null;
-
-    /// <summary>Removes a simulated stack from the preflight copies.</summary>
-    private static void RemoveSimulatedStack(
-        Dictionary<EntityKey, GroundStack> ground,
-        Dictionary<Guid, List<GroundStack>> owners,
-        GroundStack stack)
-    {
-        if (ground.TryGetValue(stack.GroundKey, out var current) && ReferenceEquals(current, stack))
-        {
-            ground.Remove(stack.GroundKey);
-        }
-
-        if (owners.TryGetValue(stack.OwnerCharacterId, out var stacks))
-        {
-            stacks.Remove(stack);
         }
     }
 
@@ -2377,7 +1600,8 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                     }
                     else
                     {
-                        committed = DiscardGroundStackLocked(staged.GroundItem);
+                        ForgetDropLocked(staged.GroundItem);
+                        committed = true;
                     }
                 }
 
@@ -2874,7 +2098,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         /// <summary>The current entity key bound to this entry.</summary>
         internal EntityKey Key { get; set; } = key;
 
-        /// <summary>The latest raw durable record; never contains an owned custody stack.</summary>
+        /// <summary>The latest durable record; it holds exactly the simulated inventory.</summary>
         internal CharacterRecord Raw { get; set; } = null!;
 
         /// <summary>The authoritative tick the raw record was captured at.</summary>
@@ -2883,9 +2107,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         /// <summary>Whether the character is currently in a world.</summary>
         internal bool Bound { get; set; }
 
-        /// <summary>Bumped on every custody-affecting or retained-state mutation.</summary>
-        internal long Revision { get; set; }
-
         /// <summary>The running played-time total, or <see langword="null"/> when no longer accruing.</summary>
         internal PlayedClock? Played { get; set; }
 
@@ -2893,62 +2114,8 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         internal bool ProjectionConsumed { get; set; }
     }
 
-    /// <summary>One dropped ground stack held as custody of its owner.</summary>
-    private sealed class GroundStack(
-        ZoneId zone,
-        EntityKey groundKey,
-        EntityKey ownerKey,
-        Guid ownerCharacterId,
-        int slot,
-        ContentId<ItemDefinition> item,
-        int amount,
-        int maxStack,
-        long dropTick,
-        GroundStackPhase phase)
-    {
-        /// <summary>The zone that owns the dropped ground entity.</summary>
-        public ZoneId Zone { get; } = zone;
-
-        /// <summary>The durable key of the ground entity.</summary>
-        public EntityKey GroundKey { get; } = groundKey;
-
-        /// <summary>The durable identity of the owner at drop time.</summary>
-        public EntityKey OwnerKey { get; } = ownerKey;
-
-        /// <summary>The durable character identity of the owner.</summary>
-        public Guid OwnerCharacterId { get; } = ownerCharacterId;
-
-        /// <summary>The inventory slot the stack came from.</summary>
-        public int Slot { get; } = slot;
-
-        /// <summary>The dropped item.</summary>
-        public ContentId<ItemDefinition> Item { get; } = item;
-
-        /// <summary>The dropped amount.</summary>
-        public int Amount { get; } = amount;
-
-        /// <summary>The item's positive stack cap at the drop.</summary>
-        public int MaxStack { get; } = maxStack;
-
-        /// <summary>The authoritative tick of the drop.</summary>
-        public long DropTick { get; } = dropTick;
-
-        /// <summary>The custody phase of the stack.</summary>
-        public GroundStackPhase Phase { get; set; } = phase;
-    }
-
-    /// <summary>Whether a ground stack is live, released with its zone, or expired with a removal marker.</summary>
-    private enum GroundStackPhase
-    {
-        /// <summary>The stack is still live on the ground and can be picked up.</summary>
-        OnGround = 0,
-
-        /// <summary>The stack was released with its zone and only remains as a durable overlay.</summary>
-        Released = 1,
-
-        /// <summary>The stack expired on the ground and stays as a marker until a load or save removes it.</summary>
-        Removed = 2,
-    }
+    /// <summary>Where a player-dropped stack lies and who dropped it.</summary>
+    private readonly record struct DroppedStack(ZoneId Zone, EntityKey OwnerKey, Guid OwnerCharacterId);
 
     /// <summary>The staged item custody operation kind.</summary>
     private enum CustodyKind
