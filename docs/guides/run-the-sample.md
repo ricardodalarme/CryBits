@@ -51,21 +51,30 @@ On the login screen choose **Register**, create an account and a character, then
 
 ## Play with another player on two computers
 
-On the server computer:
+On the server computer, with the address the other player will type (here `192.168.1.20`):
 
 ```bash
-dotnet run --project src/CryBits.Server.App -- --game artifacts/game --listen 0.0.0.0 --port 7777 --database "Data Source=server.db"
+dotnet run --project src/CryBits.Server.App -- --game artifacts/game --listen 0.0.0.0 --public-host 192.168.1.20 --port 7777 --database "Data Source=server.db"
 ```
 
-On each player's computer, copy the game folder and run the client with the server's IP
-address:
+The server needs TCP port 7778 (sign-in) and UDP port 7777 (the game) reachable. On first
+start it creates a certificate in `server-data/` and prints a line like this:
+
+```text
+Players join with: CryBits.Client --game <game folder> --server 192.168.1.20:7777 --pin <fingerprint>
+```
+
+Give that line to your players through a channel you trust: the fingerprint is how their
+client knows it is talking to your server. On each player's computer, copy the game folder
+and run:
 
 ```bash
-dotnet run --project src/CryBits.Client.App -- --game artifacts/game --server 192.168.1.20:7777
+dotnet run --project src/CryBits.Client.App -- --game artifacts/game --server 192.168.1.20:7777 --pin <fingerprint>
 ```
 
-Both computers need the same game folder and network access to UDP port 7777 on the server.
-Traffic is not encrypted yet, so use this only on a trusted local network.
+The client remembers the fingerprint, so `--pin` is only needed once. Use `--login-port` if
+you changed the sign-in port. A server with its own domain certificate is joined with
+`--trust-ca` instead. A player on the server computer needs neither.
 
 ## Ask an agent to play
 

@@ -5,12 +5,13 @@ implements [ADR-063](../decisions/0063-udp-through-litenetlib-is-the-default-tra
 [ADR-082](../decisions/0082-accounts-and-characters-are-created-on-the-server.md) and
 [ADR-086](../decisions/0086-secure-login-and-connect-tokens.md).
 
-**Today this is not built.** Passwords, recovery messages and game packets cross the network
-without protection. Use localhost or a trusted LAN until E05-03 and E16 updates land.
+**Built in E05-03.** The login endpoint, connect tokens and encrypted game traffic run as
+described here. Still missing: a fingerprint field on the game client's login screen
+(players pass `--pin` for now). Linux and Windows are untested for this path.
 
 ## Goals
 
-- Passwords, recovery codes and account actions travel only inside TLS 1.3.
+- Passwords, recovery codes and account actions travel only inside TLS 1.3 or 1.2.
 - Only a player with a valid, single-use connect token can enter the game connection.
 - Every game message is encrypted and authenticated with a key unique to that connection
   and direction. Replayed, altered, expired or unknown messages are refused cheaply.
@@ -43,8 +44,10 @@ path is only for local in-process/loopback connections; see
 
 ### Transport
 
-- TCP with `SslStream`, TLS 1.3 only (`SslProtocols.Tls13`, no TLS 1.2 or older, no
-  renegotiation).
+- TCP with `SslStream`, TLS 1.3 or TLS 1.2, nothing older and no renegotiation. TLS 1.2 is
+  offered because macOS clients cannot negotiate 1.3 through `SslStream`, so a Mac could not
+  join a Linux host. Linux and macOS restrict TLS 1.2 to ECDHE with AEAD ciphers; Windows
+  uses the system's cipher order, which .NET cannot restrict.
 - Default port `7778`; configured by `Server:Network:LoginHost`, `LoginPort`, and the TLS
   options described below.
 - The login endpoint is in-process with the game listener and shares its token key ring,
@@ -91,22 +94,15 @@ EKU `serverAuth`, and a subject alternative name (SAN) containing the configured
 login host (DNS name or IP literal); a loopback-only server also includes `localhost`,
 `127.0.0.1` and `::1`. It is never a CA and has no wildcard name. Validity is
 `notBefore = generation time - 5 minutes` (clock-skew allowance) and
-`notAfter = generation time + 365 days` (at most 397 days), using the injected clock.
+`notAfter = generation time + 20 years`, using the injected clock. The pin, not the date,
+is the trust, so a small server must not lock its players out once a year.
 A supplied `Pinned` certificate must meet the same profile (key type/size, EKU, key usage,
 validity window, SAN matching the connect host) or startup validation fails.
 
-**Pinned renewal and rotation.** The server checks the certificate expiry at load and on
-reload, and logs a warning at 30 days and 7 days before `notAfter`. Auto-renewal would
-silently change the pinned fingerprint, so the server never rotates a `Pinned` certificate
-by itself: the owner generates or supplies a replacement through the explicit rotate
-command/file replacement before expiry, gives players the new fingerprint, and players
-reset the saved pin explicitly. The server refuses to start or serve a `Pinned` listener
-with an expired certificate and tells the operator to rotate; it never regenerates silently
-and never serves an expired certificate. A client refuses an expired or renewed pinned
-certificate until the owner's new fingerprint is entered explicitly (see
-[Client trust mode and pin entry](#client-trust-mode-and-pin-entry)). `Ca` replacement uses
-the normal certificate-file reload; clients need no change and an expired previous
-certificate is refused for new handshakes.
+**Pinned replacement.** The server never rotates a `Pinned` certificate by itself, because
+that would silently change the fingerprint. An owner who replaces it gives players the new
+fingerprint; a player who passes `--pin` with it replaces the saved one. An expired
+certificate is refused by both sides.
 
 **Explicit mode validation.**
 
@@ -177,6 +173,16 @@ mismatched pin to prove validation is not skipped.
 
 ### Client trust mode and pin entry
 
+**This computer needs no pin.** With no trust mode and no pin, a client connecting to a
+loopback address accepts the certificate the server presents and saves nothing: whoever
+could answer in its place already runs on that computer. The login and game traffic are
+still encrypted.
+
+**The game client.** `--pin <fingerprint>` is how a player enters a pin, `--trust-ca` selects
+`Ca` mode, `--login-port` changes the port and `--pin-store` the file. The server prints the
+ready client command with its fingerprint. The `PinEntry` callback described below is there
+for a login-screen field that does not exist yet.
+
 The client has an explicit trust record per canonical `host:loginport`:
 `{ Mode: Ca | Pinned, Pin: 64 lower-case hex digits only when Mode = Pinned }`. The mode is
 chosen explicitly by the client connection setting (`LoginTrustMode` in client options/launch
@@ -219,16 +225,14 @@ the server's certificate or accepted from a server message.
 
 ### Loopback trusted path
 
-The loopback trusted path exists only for local play (the embedded server and loopback
-transport): `LoopbackNetwork` in-process connections, or a UDP listener and client both
-explicitly bound to a loopback address on the same machine. It supplies local claims
-without TLS or a connect token. It cannot be selected by a non-loopback listener or by a
-remote client.
+The unencrypted loopback path exists only for single player: the client starts its own server
+with `--allow-loopback-trusted` and connects without a login. A client that connects to a
+server someone else started always logs in, even on the same computer.
 
 - Server option validation rejects enabling the trusted loopback path when any game or
   login listener binds a non-loopback address, and a non-loopback listener always requires
   TLS and tokens.
-- The client selects the trusted path only from its loopback connection factory; no wire
+- The client selects the trusted path only when single player sets it; no wire
   message, address string or option from a remote peer enables it.
 - A test starts a non-loopback listener with the loopback option and expects validation to
   fail; another test proves a loopback client cannot obtain trusted claims from a
@@ -328,7 +332,7 @@ redaction and fuzz the readers with random and truncated bytes.
 ```mermaid
 sequenceDiagram
     participant C as Client
-    participant L as Login endpoint, TLS 1.3
+    participant L as Login endpoint, TLS
     C->>L: TLS handshake (CA or pinned fingerprint)
     C->>L: LoginHello(version, contract hash, purpose)
     alt sign up or recover
@@ -723,8 +727,9 @@ so sequence allocation is part of the same critical section as the limits and ke
 
 ### Replay window
 
-Each receive direction keeps a 64-bit highest accepted sequence and a 512-bit received
-bitmap.
+Each receive direction keeps, for each channel, a 64-bit highest accepted sequence and a
+512-bit received bitmap. One shared window would drop a reliable record that a few hundred
+unreliable ones overtook, after LiteNetLib had already acknowledged it.
 
 1. Parse the envelope; reject short or over-limit frames before allocation or decryption.
 2. Reject `ulong.MaxValue` and any sequence outside the window:
@@ -809,13 +814,14 @@ is also the answer to network loss and address change.
 
 ## Denial of service and abuse limits
 
-- **Before a token is proven:** bound pending handshakes separately from accepted sessions
-  (`MaxPendingSecureHandshakes = 512`, per canonical source IP 8), reject new LiteNetLib
-  connection requests when the pending or active cap is reached, time out a silent handshake
-  in 5 seconds, cap token requests at 512 bytes and reject malformed lengths/versions before
-  decryption. Per-IP pending caps and login limits use the same canonical client address.
-  A full token history refuses new tokens. A bad token gets no reply, so the server never
-  amplifies traffic.
+- **Before a token is proven:** pending handshakes are limited separately from accepted
+  sessions (the lower of `MaxPendingSecureHandshakes = 512` and a quarter of `MaxSessions`,
+  at least one; 8 per canonical address) and do not take player slots. A connection that
+  sends a message larger than any handshake record is closed, and a silent one times out in
+  5 seconds. A bad token gets no reply. A player slot is checked again once the handshake
+  succeeds. LiteNetLib accepts the UDP connection before our token exchange, so we do not
+  verify the source address ourselves; these limits are what bounds a flood.
+- **Login connections:** at most 4 open at once from one address, within the total of 64.
 - **After a token is proven:** existing `MaxSessions`, per-channel send queues, inbound
   capacity and command rate limits apply. A session whose token is refused or whose address
   does not match is never handed to `SessionManager`.
@@ -851,9 +857,9 @@ Product code adds no wall-clock, unseeded random or id calls:
 
 | Threat | Impact | Mitigation | Residual risk |
 |---|---|---|---|
-| Password or code read on the game connection (today's path) | Account takeover | Login, sign-up, recovery, password change and delete use TLS 1.3 only; game handshake rejects account messages; no plaintext network mode; no password on UDP | Password remains in client memory while playing; local malware/keylogger out of scope |
-| Man-in-the-middle on the login connection | Credential theft, fake server | TLS 1.3 with explicit client trust record per `host:loginport` (`Ca` or `Pinned`); CA chain/hostname validation and leaf checks with fail-closed `Online` revocation; pinned SHA-256 leaf fingerprint compared constant-time with no CA fallback; cert validity/EKU/key-usage/key/SAN checks; reject before request bytes; no TOFU; pin store owner-only | Player ignores a changed pin; compromised CA trust store; owner gives wrong fingerprint; local client machine compromise |
-| TLS or protocol downgrade and old-client fallback | Credential theft, plaintext play, bypass | TLS 1.3 only on the login listener; no TLS 1.2 or plaintext option; client trust mode explicit with no fallback between CA and pinned; every login starts with `LoginHello` version/contract/purpose check; contract change removes account messages from the game path and requires a token on non-loopback UDP; old clients fail closed instead of falling back | A player running an old client cannot play until updated; a compromised server binary is out of scope |
+| Password or code read on the game connection (today's path) | Account takeover | Login, sign-up, recovery, password change and delete use TLS only; game handshake rejects account messages; no plaintext network mode; no password on UDP | Password remains in client memory while playing; local malware/keylogger out of scope |
+| Man-in-the-middle on the login connection | Credential theft, fake server | TLS with explicit client trust record per `host:loginport` (`Ca` or `Pinned`); CA chain/hostname validation and leaf checks with fail-closed `Online` revocation; pinned SHA-256 leaf fingerprint compared constant-time with no CA fallback; cert validity/EKU/key-usage/key/SAN checks; reject before request bytes; no TOFU; pin store owner-only | Player ignores a changed pin; compromised CA trust store; owner gives wrong fingerprint; local client machine compromise |
+| TLS or protocol downgrade and old-client fallback | Credential theft, plaintext play, bypass | TLS 1.2 or 1.3 only on the login listener, ECDHE with AEAD where the platform allows choosing; no plaintext option; client trust mode explicit with no fallback between CA and pinned; every login starts with `LoginHello` version/contract/purpose check; contract change removes account messages from the game path and requires a token on non-loopback UDP; old clients fail closed instead of falling back | A player running an old client cannot play until updated; a compromised server binary is out of scope |
 | TLS resumption, tickets or 0-RTT bypassing validation | Skipped pin check, replay of early data | `AllowTlsResume = false` on client and server `SslStream` options; no ticket cache; `SslStream` exposes no 0-RTT API and the protocol never accepts early data; full handshake and certificate callback verified per connection; tests attempt resumption and mismatched pin; client never sends request bytes early | Platform TLS implementation bugs |
 | Expired, renewed or unreachable-revocation certificate | Login outage, stale identity acceptance | Server checks expiry and refuses expired pinned certificate; explicit pinned rotation before expiry; client refuses expired/changed cert until explicit pin reset; CA `Online` revocation failure fails closed; every failure blocks before credentials | Clock misconfiguration; CA/OCSP outage blocks CA logins; owner misses renewal window |
 | Trust-on-first-use or pin-store tampering | First-connect MITM; pin replaced | No TOFU: a missing pin requires an out-of-band entered fingerprint matched to the presented leaf before storing; pin entry sends no request bytes; pin store is user-only, atomic and never updated by the server; mismatch blocks and asks for explicit reset; test tampered/missing store fails closed | An attacker with local write access to the player's profile can replace the pin; local machine compromise is out of scope |
@@ -866,7 +872,7 @@ Product code adds no wall-clock, unseeded random or id calls:
 | Shared IPv6 `/64` or CGNAT address | Address-bound token and per-IP limits shared by unrelated clients | Tokens single-use and short-lived; encrypted challenge; per-account limits; canonicalisation applied consistently | Clients behind one CGNAT or `/64` can observe shared address state or exhaust shared quotas; cannot be separated without a proxy/identity layer |
 | Game packet sniffing | Reading private state or chat | AES-256-GCM per direction with per-connection keys; fresh salts/nonces | Packet sizes, timing and LiteNetLib channel/ack metadata remain visible |
 | Game packet tampering or injection | Cheating, forged commands/snapshots | AEAD tag over payload and AAD (channel, sequence, type); rejected before decode; tampered channel fails tag | On-path attacker can drop or delay (availability), not forge accepted state |
-| Replay or reorder attack on game packets | Stale commands or snapshot replay | 64-bit per-direction sequence, 512-frame window, tag checked before window update, overflow-safe test; strict in-order handshake sequences | None beyond packet drop; implementation bugs covered by boundary/overflow tests |
+| Replay or reorder attack on game packets | Stale commands or snapshot replay | 64-bit per-direction sequence, 512-frame window per channel, tag checked before window update, overflow-safe test; strict in-order handshake sequences | None beyond packet drop; implementation bugs covered by boundary/overflow tests |
 | Concurrent send reuses nonce or exceeds limits | Plaintext recovery, forgery, key overuse | One shared per-direction send state/counter across all `ChannelKind` values (channel only in AAD); sequence reservation is atomic with per-direction frame/byte/age checks before encrypt; failed send burns sequence; close zeroes keys under the same guard; concurrent-send test across all channels asserts globally unique sequences/nonces | Implementation bug caught by review and test |
 | Cross-connection or nonce reuse | Plaintext recovery, forgery | Fresh client salt and server nonce per attempt; token single-use; per-token token-encryption key (token key only used via HKDF); separate handshake and packet HKDF labels; cached records mean no re-encryption under a used nonce | Random generator failure on platform; tests cover known vectors and restart paths |
 | Unauthenticated UDP flood or spoofed source | CPU/memory/session exhaustion, amplification | Token needed before a session; pending handshake cap/timeouts; per-canonical-IP pending cap; silent drops; no response larger than request; address binding + challenge | Volumetric bandwidth DDoS and on-path drops remain |
@@ -891,7 +897,7 @@ Every difference and its reason:
 | Packet nonce = four zero bytes + sequence; sequence numbers start at 0 per slot, server global at 2^63 | Same nonce layout; separate 64-bit counter per direction and per connection; no global sequence; atomic reservation before encrypt | Packet keys activate only after TokenResponse, so no pre-slot packets exist under packet keys |
 | Replay window guide of 256 entries | 512-frame window | Covers command/snapshot mix with higher rate and loss |
 | Token lifetime set by backend; standard has no explicit key age limit | Configured token lifetime (default 60 s); explicit 2^32-frame, 1 TiB and 24 h connection key limits, then reconnect | Bounds AES-GCM use and session key lifetime; reconnect is simpler than in-band rekey |
-| Backend is a separate HTTPS service and tokens are requested repeatedly by the client | Login endpoint runs inside `CryBits.Server` in the same process over TLS 1.3; reconnect logs in again with password | Engine ships one server program; no session-cookie service or extra database schema; one token key owner means no cross-service key sharing |
+| Backend is a separate HTTPS service and tokens are requested repeatedly by the client | Login endpoint runs inside `CryBits.Server` in the same process over TLS; reconnect logs in again with password | Engine ships one server program; no session-cookie service or extra database schema; one token key owner means no cross-service key sharing |
 | Token history keyed by HMAC, pending/consumed in memory/optional durable | History keyed by token id with pending/consumed/expired in memory; never evicts unexpired entries; full refuses; single owner per pending token | Matches standard principle; fresh in-process key on restart + expiry floor handle restarts without durable storage |
 | Client may have up to 32 server addresses and fail over | One game endpoint per token; no mid-session roaming; reconnect creates a new token | One server process target; keeps address binding and flow simple |
 | Whole datagram encrypted, including protocol headers | Only framed payloads encrypted; LiteNetLib headers/metadata are visible; AAD binds channel | Avoids fake reliability/header encryption and LiteNetLib internals; metadata is documented residual risk |
@@ -916,7 +922,7 @@ must be preserved, not rewritten weaker.
 | Secure transport | New folder `src/CryBits.Networking/Security/` | Token struct/codec/issuer/validator, token history, key ring (fresh on restart, operator rotation only), key schedule, per-token token encryption key, AesGcm envelope, replay window, token handshake with strict sequences/cached duplicates, `SecureSessionChannel` with one shared per-direction send state across all channels, atomic reservation and key zeroing; no new package |
 | UDP transport | `Udp/UdpTransportListener.cs`, `UdpTransportClient.cs`, `UdpHost.cs`, `UdpSession.cs`, `UdpTransportOptions.cs` | Token handshake gating, pending caps/timeouts, per-canonical-IP pending, wrapper; token option/credential on client connect; claims exposure; loopback trusted path only when bound loopback |
 | Transport contracts | `src/CryBits.Networking/Abstractions/ITransportClient.cs`, `ITransportListener.cs`, `ISessionChannel.cs`, `SendOptions.cs` | Add token credential to connect and claims to accepted secure session; loopback stays trusted and supplies local claims without TLS, local-only and refused for non-loopback listeners |
-| Login endpoint | New folder `src/CryBits.Server/Login/` | `SslStream` TLS 1.3 listener (`AllowTlsResume = false`), explicit certificate mode (`Ca`/`Pinned`) provider with generated certificate profile, expiry checks/rotation warnings, leaf checks and reload, TLS connection state machine with purpose gating, reuse `IAuthenticationService`, `IRegistrationService`, `IAccountRecoveryService`, token issuer and key ring, injected clock/random/key seams, canonical address helper |
+| Login endpoint | New folder `src/CryBits.Server/Login/` | `SslStream` TLS listener (`AllowTlsResume = false`), explicit certificate mode (`Ca`/`Pinned`) provider with generated certificate profile, expiry checks/rotation warnings, leaf checks and reload, TLS connection state machine with purpose gating, reuse `IAuthenticationService`, `IRegistrationService`, `IAccountRecoveryService`, token issuer and key ring, injected clock/random/key seams, canonical address helper |
 | Server options/composition | `src/CryBits.Server/Options/ServerNetworkOptions.cs`, `ServerOptions.cs`, `ServerOptionsValidator.cs`, `src/CryBits.Server/Composition/ServerCompositionExtensions.cs`, `ServerRuntime.cs`, `UdpServerTransportFactory.cs` | Login host/port, explicit TLS mode and cert paths, public login host for generated cert SAN, syntax-only validation of public game endpoint host/port, pending/token limits, no plaintext option, loopback-trust validation, start/stop login listener; validate non-loopback has TLS |
 | Client login and connect | `Client/Session/LiveClientSession.cs`, `SessionContracts.cs`, new client login connection, `Client/Connection/ClientConnectionFactories.cs` (`UdpClientConnectionFactory`), `ClientCompositionOptions.cs`, `LaunchOptions.cs`, `Client/Settings/ClientOptions.cs`, `ClientOptionsStore.cs` | Call TLS login endpoint with explicit trust record per canonical `host:loginport` (`LoginTrustMode` `Ca` or `Pinned`), `AllowTlsResume = false`, first-connect pin-entry flow before credentials for `Pinned`, explicit `Ca` without pin/chain validation, no CA/pin fallback, explicit mode transitions, pin store no TOFU, validation before request bytes, pass token and root keys to UDP connect; reconnect re-logs in; keep loopback local path only |
 | Recovery / account actions | `RecoveryHandshakeTests.cs`, `RegistrationHandshakeTests.cs`, `OnlineHandshakeTests.cs`, `LiveClientSession` account methods | Tests and client become TLS login-endpoint flows with `LoginPurpose`; recovery code single-use/expiry, session termination, admin auth/audit unchanged |
@@ -939,7 +945,7 @@ items (client recovery UI, mail transport seam, lost-response behavior) stay wit
 2. Transport integration: secure channel over UDP and loopback test wrapper; pending caps and
    single pending owner; `UdpTransportClient` token input; `UdpTransportListener` claims
    output; close/error codes.
-3. Server login endpoint: TLS 1.3 listener in `CryBits.Server/Login`, explicit `Ca`/`Pinned`
+3. Server login endpoint: TLS listener in `CryBits.Server/Login`, explicit `Ca`/`Pinned`
    certificate provider (profile/expiry/rotation/reload), purpose gating and account-action
    path, canonical address limits, login routing to existing account services, token
    issuance tied to post-auth account version, key ring; server options and lifecycle.
@@ -997,7 +1003,7 @@ Unit and golden (fixed inputs):
 
 Integration and attack:
 
-- TLS login: TLS 1.3 only (TLS 1.2 client refused), explicit `Ca`/`Pinned` validation, pin
+- TLS login: TLS 1.2 and 1.3 (older refused), explicit `Ca`/`Pinned` validation, pin
   mismatch fails before any request bytes reach the server, generated certificate profile
   (ECDSA P-256, validity, EKU, key usage, SAN, CA=false), owner-only permissions,
   failed-permissions/failed-reload behavior, expired pinned certificate refused, renewed
@@ -1058,8 +1064,6 @@ Integration and attack:
   LiteNetLib packet layer.
 - Confirm the explicit key-use limits and forced reconnect (24 h / `2^32` frames / 1 TiB).
 - Confirm address binding scope (IPv4 exact, IPv6 `/64`) and that version 1 has no roaming.
-- Confirm the certificate recommendation in the still-proposed
-  [ADR-086](../decisions/0086-secure-login-and-connect-tokens.md): explicit server and client
-  `Ca`/`Pinned` mode, both supported, generated pinned certificate when `Pinned` has none, no
-  trust on first use, strict expiry/revocation behavior. E05-03 planning adopts this
-  recommendation, but it is not recorded as owner-accepted yet.
+- The certificate choice is decided in
+  [ADR-086](../decisions/0086-secure-login-and-connect-tokens.md): `Ca` and `Pinned`, a
+  generated long-lived certificate when `Pinned` has none, no trust on first use.

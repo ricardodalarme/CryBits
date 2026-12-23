@@ -19,7 +19,7 @@ is in [Features](features.md). Last checked against the code on 2026-12-23.
 
 ## What stops a public game today
 
-- Traffic, including passwords, is not encrypted.
+- A player cannot type a server's fingerprint on the login screen; they start the client with `--pin`.
 - Players can attack each other everywhere.
 - Anyone can take loot from the ground.
 - There is no backup command and no item history.
