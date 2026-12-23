@@ -98,7 +98,7 @@ public sealed class MiningClient : IClientModule
             InputControl.E,
             input => new Mine(input.Target),
             when: input => input.TargetNpc == MiningContent.NodeDefinition)
-        .HandleEvent<Mined>((mined, events) => events.Log(mined.ToString()));
+        .HandleEvent<Mined>((mined, events) => events.Log(events.NameOf(mined.Ore)));
 }
 ```
 
@@ -125,6 +125,10 @@ own uses `RegisterComponents` and `CreateDescriptors` to build one graph from bo
 | `ServerBuilder` | `AddSystem<TSystem>`, with no argument, a factory for settings, or a factory that takes the zone's services |
 | `ClientBuilder` | `AddValue(name, Func<TComponent, TValue>)`, `BindCommand(action, InputControl, Func<InputContext, TCommand>, when)`, `HandleEvent<TEvent>(Action<TEvent, IClientEventSink>)` |
 | `GameModel` | `Components`, `Commands`, `Events`, `Definitions` (names and numbers), `ContractHash`, `Warnings`, `VisitComponents`, `LoadDefinitions`, `Server()`, `Client()` |
+
+A handler gets `IClientEventSink`: `Log`, `Text(key)` for the game's translated text and `NameOf(id)` for the
+name of any definition. The editor labels a module's fields with the standard `[DisplayName]`,
+`[Description]` and `[Range]` annotations, and shows what `IValidatedDefinition.Validate` reports.
 
 The interface and input layers only have names, so `ClientModel.Values`, `Bindings` and
 `EventHandlers` can be listed. A value reads from an `IComponentSource`, a binding sends to an
