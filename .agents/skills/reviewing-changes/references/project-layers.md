@@ -21,7 +21,7 @@ and the tests together. All names start with `CryBits.`.
 | `Rendering` | draw lists, camera, views; no backend | `Core`, `Content` |
 | `Client` | replica, prediction, MonoGame, input, Gum, client side of modules | `Core`, `Content`, `Contracts`, `Networking`, `Rendering` |
 | `Client.App` | the client program | `Client` |
-| `Editor` | Avalonia editor and its Skia backend | `Core`, `Content`, `Content.Pipeline`, `Rendering` |
+| `Editor` | Avalonia editor and its Skia backend | `Core`, `Content`, `Content.Pipeline`, `Contracts`, `Rendering` |
 | `Cli` | `crybits build`, `validate`, `mcp` | `Core`, `Content`, `Content.Pipeline`, `Contracts`, `Rendering`, `Client` |
 
 ## Third-party stacks
