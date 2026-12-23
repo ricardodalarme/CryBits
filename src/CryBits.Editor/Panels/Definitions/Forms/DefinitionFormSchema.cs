@@ -2,6 +2,7 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
+using System.ComponentModel;
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Reflection;
@@ -261,11 +262,25 @@ public sealed class DefinitionFormSchema
                 continue;
             }
 
+            var first = fields.Count;
             AddProperty(fields, definitionType, property, property.Name, prefix, category: null);
+            if (fields.Count == first + 1)
+            {
+                fields[first] = Annotated(fields[first], property);
+            }
         }
 
         return new DefinitionFormSchema(definitionType, fields);
     }
+
+    // The standard annotations are how a module labels a field without any editor code.
+    private static DefinitionFieldSpec Annotated(DefinitionFieldSpec field, PropertyInfo property) =>
+        field with
+        {
+            DisplayName = property.GetCustomAttribute<DisplayNameAttribute>()?.DisplayName ?? field.DisplayName,
+            Description = property.GetCustomAttribute<DescriptionAttribute>()?.Description ?? field.Description,
+            Attributes = [.. field.Attributes, .. property.GetCustomAttributes<RangeAttribute>()],
+        };
 
     private static string Prefix(Type definitionType)
     {

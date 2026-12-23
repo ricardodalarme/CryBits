@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.ComponentModel.DataAnnotations;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Contracts.Modules;
@@ -28,10 +30,16 @@ public readonly record struct MiningSkill(int Level, int Experience, int Cooldow
 [Definition("mygame.ore")]
 public sealed record OreDefinition : Definition<OreDefinition>, IValidatedDefinition
 {
+    // The annotations are the help and limits the editor shows.
+    [Description("Mining experience one swing gives.")]
+    [Range(1, 1_000_000)]
     public required int Experience { get; init; }
 
+    [Description("The mining level a player needs to mine it.")]
+    [Range(1, 1_000)]
     public int RequiredLevel { get; init; } = 1;
 
+    [Description("The item the ore stands for.")]
     public ContentId<ItemDefinition>? Drop { get; init; }
 
     public IEnumerable<string> Validate() =>
