@@ -62,7 +62,8 @@ public sealed class ServerConsole : BackgroundService
     {
         while (!stoppingToken.IsCancellationRequested)
         {
-            Task<string?> read = _input.ReadLineAsync();
+            // Console.In reads synchronously even through ReadLineAsync, which would hold up start and stop.
+            Task<string?> read = Task.Run(_input.ReadLine, CancellationToken.None);
             Task completed = await Task.WhenAny(read, Task.Delay(Timeout.Infinite, stoppingToken))
                 .ConfigureAwait(false);
             if (completed != read)

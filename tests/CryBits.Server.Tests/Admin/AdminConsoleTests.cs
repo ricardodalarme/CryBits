@@ -61,4 +61,38 @@ public sealed class AdminConsoleTests
         Assert.Equal("host", audit.Requester);
         Assert.Equal("succeeded", audit.Outcome);
     }
+
+    [Fact]
+    public async Task Stopping_does_not_wait_for_a_read_that_blocks_the_thread()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime());
+        using var input = new BlockingReader();
+        var console = new ServerConsole(admin, input, new StringWriter());
+
+        // Like the process console, this reader blocks the calling thread inside ReadLineAsync.
+        await Task.Run(() => console.StartAsync(ct), ct).WaitAsync(TimeSpan.FromSeconds(1), ct);
+        await console.StopAsync(ct).WaitAsync(TimeSpan.FromSeconds(1), ct);
+        await console.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(1), ct);
+    }
+
+    private sealed class BlockingReader : TextReader
+    {
+        private readonly ManualResetEventSlim _closed = new();
+
+        public override string? ReadLine()
+        {
+            _closed.Wait();
+            return null;
+        }
+
+        public override Task<string?> ReadLineAsync() => Task.FromResult(ReadLine());
+
+        protected override void Dispose(bool disposing)
+        {
+            // Releases the abandoned read; the event is left to the collector because that read still holds it.
+            _closed.Set();
+            base.Dispose(disposing);
+        }
+    }
 }
