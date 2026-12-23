@@ -1212,6 +1212,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
                 }
                 catch (Exception)
                 {
+                    _session.Fire(ClientSessionEvent.ConnectionLost, _clock());
                     return;
                 }
 
@@ -1371,21 +1372,21 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
                 break;
 
             case MessageIds.KeyframeResponse:
-            {
-                KeyframeResponseReadResult keyframe =
-                    KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(frame.Payload));
-
-                if (keyframe.Success && keyframe.Response.Payload.Length > 0)
                 {
-                    ApplySnapshot(keyframe.Response.Payload, keyframeResponse: true);
-                }
-                else
-                {
-                    _decodeFailures++;
-                }
+                    KeyframeResponseReadResult keyframe =
+                        KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(frame.Payload));
 
-                break;
-            }
+                    if (keyframe.Success && keyframe.Response.Payload.Length > 0)
+                    {
+                        ApplySnapshot(keyframe.Response.Payload, keyframeResponse: true);
+                    }
+                    else
+                    {
+                        _decodeFailures++;
+                    }
+
+                    break;
+                }
 
             case MessageIds.ChatMessage:
                 if (TryRead<ChatMessage>(frame, out ChatMessage chat))
