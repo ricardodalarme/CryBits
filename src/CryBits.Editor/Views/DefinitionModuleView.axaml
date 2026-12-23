@@ -36,6 +36,7 @@
                         <TabItem Header="Damage" />
                         <TabItem Header="Rarities" />
                         <TabItem Header="Weather" />
+                        <TabItem Header="Variables" />
                     </TabControl>
                     <ListBox
                         Grid.Row="2"

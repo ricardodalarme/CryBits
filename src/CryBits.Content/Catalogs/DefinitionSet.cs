@@ -78,6 +78,8 @@ public sealed record DefinitionSet
 
     /// <summary>The catalog of weathers.</summary>
     public DefinitionCatalog<WeatherDefinition> Weathers { get; init; } = DefinitionCatalog<WeatherDefinition>.Empty;
+    /// <summary>The catalog of named game variables and switches.</summary>
+    public DefinitionCatalog<VariableDefinition> Variables { get; init; } = DefinitionCatalog<VariableDefinition>.Empty;
 
     /// <summary>The catalog of one definition type, including the types modules add.</summary>
     /// <typeparam name="T">The definition type.</typeparam>
@@ -156,7 +158,8 @@ public sealed record DefinitionSet
         type == typeof(ItemCategoryDefinition) ||
         type == typeof(DamageTypeDefinition) ||
         type == typeof(RarityDefinition) ||
-        type == typeof(WeatherDefinition);
+        type == typeof(WeatherDefinition) ||
+        type == typeof(VariableDefinition);
 
     /// <summary>Whether an id exists; <see langword="null"/> when the set has no catalog of the type.</summary>
     internal bool? Knows(Type definitionType, Guid id)
@@ -176,6 +179,7 @@ public sealed record DefinitionSet
             : definitionType == typeof(DamageTypeDefinition) ? DamageTypes
             : definitionType == typeof(RarityDefinition) ? Rarities
             : definitionType == typeof(WeatherDefinition) ? Weathers
+            : definitionType == typeof(VariableDefinition) ? Variables
             : GetModuleCatalog(definitionType);
         return catalog?.Contains(id);
     }
@@ -195,7 +199,8 @@ public sealed record DefinitionSet
         ?? (object)ItemCategories as DefinitionCatalog<T>
         ?? (object)DamageTypes as DefinitionCatalog<T>
         ?? (object)Rarities as DefinitionCatalog<T>
-        ?? (object)Weathers as DefinitionCatalog<T>;
+        ?? (object)Weathers as DefinitionCatalog<T>
+        ?? (object)Variables as DefinitionCatalog<T>;
 
     /// <summary>A set whose catalogs are all empty.</summary>
     public static DefinitionSet Empty { get; } = new(

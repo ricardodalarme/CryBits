@@ -106,6 +106,9 @@ public readonly record struct DefinitionEditorKind
     /// <summary>A weather.</summary>
     public static readonly DefinitionEditorKind Weather =
         new("Weather", "weather", "weather", typeof(WeatherDefinition), DefinitionKind.Weather);
+    /// <summary>A named variable or switch.</summary>
+    public static readonly DefinitionEditorKind Variable =
+        new("Variables", "variable", "variable", typeof(VariableDefinition), DefinitionKind.Variable);
 
     /// <summary>The kind of a definition type a module adds.</summary>
     /// <param name="definitionType">The definition type the module registered.</param>
@@ -150,6 +153,7 @@ public readonly record struct DefinitionEditorKind
             DefinitionKind.DamageType => DamageType,
             DefinitionKind.Rarity => Rarity,
             DefinitionKind.Weather => Weather,
+            DefinitionKind.Variable => Variable,
             _ => null,
         };
 
@@ -200,6 +204,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DefinitionEditorKind.DamageType,
         DefinitionEditorKind.Rarity,
         DefinitionEditorKind.Weather,
+        DefinitionEditorKind.Variable,
     ];
 
     private readonly ObservableCollection<DefinitionListEntry> _definitions = [];
@@ -246,6 +251,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DamageTypeForm = new DefinitionForm(typeof(DamageTypeDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         RarityForm = new DefinitionForm(typeof(RarityDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         WeatherForm = new DefinitionForm(typeof(WeatherDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
+        VariableForm = new DefinitionForm(typeof(VariableDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         DialogueForm = new DialogueEditorForm();
         foreach (var form in GeneratedForms)
         {
@@ -388,6 +394,8 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
     /// <summary>The weather form.</summary>
     public DefinitionForm WeatherForm { get; }
+    /// <summary>The variable and switch form.</summary>
+    public DefinitionForm VariableForm { get; }
 
     /// <summary>The dialogue node and choice editor.</summary>
     public DialogueEditorForm DialogueForm { get; }
@@ -410,6 +418,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DefinitionKind.DamageType => DamageTypeForm,
         DefinitionKind.Rarity => RarityForm,
         DefinitionKind.Weather => WeatherForm,
+        DefinitionKind.Variable => VariableForm,
         DefinitionKind.Module => ModuleFormFor(_kind.DefinitionType),
         _ => null,
     };
@@ -425,7 +434,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         new[]
         {
             ClassForm, ItemForm, NpcForm, ShopForm, QuestForm, StatForm, VitalForm, EquipmentSlotForm,
-            ItemCategoryForm, DamageTypeForm, RarityForm, WeatherForm,
+            ItemCategoryForm, DamageTypeForm, RarityForm, WeatherForm, VariableForm,
         }.Concat(_moduleForms.Values);
 
     private DefinitionForm? ModuleFormFor(Type definitionType) =>
@@ -967,6 +976,10 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                 foreach (var definition in draft.Definitions.Weathers.Items)
                 {
                     AddEntry(DefinitionEditorKind.Weather, definition.Id.Value, definition.Name);
+            case DefinitionKind.Variable:
+                foreach (var definition in draft.Definitions.Variables.Items)
+                {
+                    AddEntry(DefinitionEditorKind.Variable, definition.Id.Value, definition.Name);
                 }
 
                 break;
@@ -1059,6 +1072,9 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             case DefinitionKind.Weather:
                 return _draft.Definitions.Weathers.TryGet(new ContentId<WeatherDefinition>(entry.Id), out var weather)
                     ? weather
+            case DefinitionKind.Variable:
+                return _draft.Definitions.Variables.TryGet(new ContentId<VariableDefinition>(entry.Id), out var variable)
+                    ? variable
                     : null;
             default:
                 return _draft.Definitions.Items.TryGet(new ContentId<ItemDefinition>(entry.Id), out var item)

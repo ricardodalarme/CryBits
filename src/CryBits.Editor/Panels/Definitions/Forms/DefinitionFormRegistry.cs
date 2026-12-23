@@ -31,6 +31,7 @@ public sealed class DefinitionFormRegistry
         registry.RegisterForm<NpcDefinition>(BuiltInSchemas.Npc());
         registry.RegisterForm<ShopDefinition>(BuiltInSchemas.Shop());
         registry.RegisterForm<QuestDefinition>(BuiltInSchemas.Quest());
+        registry.RegisterForm<VariableDefinition>(BuiltInSchemas.Variable());
         return registry;
     }
 
@@ -679,12 +680,12 @@ internal static class BuiltInSchemas
                     Minimum = 0,
                     DefaultValue = 5,
                 })
-            .Add(RuleLists.Conditions<ShopDefinition>(
+            .Custom(RuleLists.ConditionField<ShopDefinition>(
                 "EntryConditions", "Can be opened only when", "Access",
                 "Every condition must hold to open this shop.",
                 static shop => shop.EntryConditions,
                 static (shop, conditions) => shop with { EntryConditions = conditions }))
-            .Add(RuleLists.Conditions<ShopDefinition>(
+            .Custom(RuleLists.ConditionField<ShopDefinition>(
                 "BuyConditions", "Can buy only when", "Access",
                 "Every condition must hold to buy an item from this shop.",
                 static shop => shop.BuyConditions,
@@ -719,12 +720,12 @@ internal static class BuiltInSchemas
                 "A quest that must be handed in before this one can be accepted.",
                 static definition => definition.Requires,
                 static (definition, value) => definition with { Requires = value })
-            .Add(RuleLists.Conditions<QuestDefinition>(
+            .Custom(RuleLists.ConditionField<QuestDefinition>(
                 "StartConditions", "Can be started only when", "Requirements",
                 "Every condition must hold to accept this quest.",
                 static quest => quest.StartConditions,
                 static (quest, conditions) => quest with { StartConditions = conditions }))
-            .Add(RuleLists.Conditions<QuestDefinition>(
+            .Custom(RuleLists.ConditionField<QuestDefinition>(
                 "CompleteConditions", "Can be handed in only when", "Requirements",
                 "Every condition must hold to finish and hand in this quest.",
                 static quest => quest.CompleteConditions,
@@ -795,6 +796,76 @@ internal static class BuiltInSchemas
                     Minimum = 1,
                     DefaultValue = 1,
                 });
+        return builder.Build();
+    }
+
+    internal static DefinitionFormSchema Variable()
+    {
+        var builder = new DefinitionFormSchemaBuilder<VariableDefinition>();
+        builder
+            .Localized(
+                "Name", "Name", "General",
+                "Human-readable display name for this variable or switch.",
+                static definition => definition.Name,
+                static (definition, value) => definition with { Name = value ?? default },
+                "variable", "name", required: true)
+            .Localized(
+                "Description", "Description", "General",
+                "Optional note explaining what this variable tracks.",
+                static definition => definition.Description,
+                static (definition, value) => definition with { Description = value },
+                "variable", "description")
+            .Text(
+                "Key", "Key", "General",
+                "Stable lowercase key used in conditions, effects, and formulas (e.g. var.chest_opened or world.town_logs).",
+                static definition => definition.Key,
+                static (definition, value) => definition with { Key = value },
+                required: true)
+            .Text(
+                "Folder", "Folder", "General",
+                "Optional folder path to group related variables in the editor.",
+                static definition => definition.Folder ?? string.Empty,
+                static (definition, value) => definition with { Folder = string.IsNullOrWhiteSpace(value) ? null : value.Trim() })
+            .Enum(
+                "Kind", "Type", "Storage",
+                "Whether this variable stores a switch (on/off), a whole number, or short text.",
+                static definition => definition.Kind,
+                static (definition, value) => definition with { Kind = value })
+            .Enum(
+                "Scope", "Owner scope", "Storage",
+                "Who owns the variable's value (character, world, account, party, guild, map copy, or event).",
+                static definition => definition.Scope,
+                static (definition, value) => definition with { Scope = value })
+            .Enum(
+                "Lifetime", "Lifetime", "Storage",
+                "How long the value lasts before resetting to its default.",
+                static definition => definition.Lifetime,
+                static (definition, value) => definition with { Lifetime = value })
+            .Boolean(
+                "DefaultSwitch", "Default switch", "Defaults",
+                "Starting value when Type is Switch.",
+                static definition => definition.DefaultSwitch,
+                static (definition, value) => definition with { DefaultSwitch = value })
+            .Integer(
+                "DefaultNumber", "Default number", "Defaults",
+                "Starting value when Type is Number.",
+                static definition => (int)Math.Clamp(definition.DefaultNumber, int.MinValue, int.MaxValue),
+                static (definition, value) => definition with { DefaultNumber = value })
+            .Text(
+                "DefaultText", "Default text", "Defaults",
+                "Starting value when Type is Text.",
+                static definition => definition.DefaultText,
+                static (definition, value) => definition with { DefaultText = value ?? string.Empty })
+            .Boolean(
+                "ClientVisible", "Visible to player client", "Visibility",
+                "Off by default so internal flags never leak. Enable only when the UI should display this variable.",
+                static definition => definition.ClientVisible,
+                static (definition, value) => definition with { ClientVisible = value })
+            .Boolean(
+                "TrackLeaderboard", "Track leaderboard", "Visibility",
+                "Keep the highest values of this character number variable on a leaderboard.",
+                static definition => definition.TrackLeaderboard,
+                static (definition, value) => definition with { TrackLeaderboard = value });
         return builder.Build();
     }
 }

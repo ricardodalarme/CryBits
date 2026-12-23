@@ -195,6 +195,7 @@ internal static class ContentSectionWriters
         WriteDamageTypes(writer, definitions.DamageTypes);
         WriteRarities(writer, definitions.Rarities);
         WriteWeathers(writer, definitions.Weathers);
+        WriteVariables(writer, definitions.Variables);
 
         return writer.ToArray();
     }
@@ -350,6 +351,39 @@ internal static class ContentSectionWriters
             writer.WriteInt32(definition.LightningPerMinute);
             WriteOptionalGuid(writer, definition.Sound?.Value);
             WriteOptionalGuid(writer, definition.Thunder?.Value);
+    private static void WriteVariables(SectionWriter writer, DefinitionCatalog<VariableDefinition> variables)
+    {
+        writer.WriteUInt32(checked((uint)variables.Count));
+        foreach (var definition in variables.All)
+        {
+            WriteCommon(writer, definition.Id.Value, definition.Name, definition.Description);
+            writer.WriteString(definition.Key);
+            writer.WriteBool(definition.Folder is not null);
+            if (definition.Folder is { } folder)
+            {
+                writer.WriteString(folder);
+            }
+
+            writer.WriteByte((byte)definition.Kind);
+            writer.WriteByte((byte)definition.Scope);
+            writer.WriteByte((byte)definition.Lifetime);
+            writer.WriteBool(definition.DefaultSwitch);
+            writer.WriteUInt64(unchecked((ulong)definition.DefaultNumber));
+            writer.WriteString(definition.DefaultText);
+            writer.WriteBool(definition.MinValue.HasValue);
+            if (definition.MinValue.HasValue)
+            {
+                writer.WriteUInt64(unchecked((ulong)definition.MinValue.Value));
+            }
+
+            writer.WriteBool(definition.MaxValue.HasValue);
+            if (definition.MaxValue.HasValue)
+            {
+                writer.WriteUInt64(unchecked((ulong)definition.MaxValue.Value));
+            }
+
+            writer.WriteBool(definition.ClientVisible);
+            writer.WriteBool(definition.TrackLeaderboard);
         }
     }
 
