@@ -1,11 +1,9 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Maps;
-using CryBits.Content.Pipeline.Import;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Editor.Panels.Text;
-using CryBits.Editor.Rendering;
 using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
 
@@ -27,7 +25,6 @@ public sealed partial class MapEditorViewModel
     private string _newMapName = string.Empty;
     private int _newMapWidth = 40;
     private int _newMapHeight = 30;
-    private string _lastImportReport = string.Empty;
 
     /// <summary>
     /// Makes sure the game has the transparent tile that unpainted cells show, and returns it. The host
@@ -131,111 +128,6 @@ public sealed partial class MapEditorViewModel
         }
 
         return ApplySequence([new SetMapEdit(map.Definition.Id, null)]);
-    }
-
-    /// <summary>The readable report of the last Tiled map import, or the empty string.</summary>
-    public string LastImportReport
-    {
-        get => _lastImportReport;
-        private set
-        {
-            if (SetProperty(ref _lastImportReport, value ?? string.Empty))
-            {
-                OnPropertyChanged(nameof(HasImportReport));
-            }
-        }
-    }
-
-    /// <summary>Whether a Tiled map import report is available.</summary>
-    public bool HasImportReport => _lastImportReport.Length > 0;
-
-    /// <summary>Imports Tiled JSON text as a new map in the open draft and records the report.</summary>
-    /// <param name="json">The Tiled map JSON text.</param>
-    /// <param name="mapName">The display name of the new map.</param>
-    /// <param name="mapId">The identity to use, or <see langword="null"/> to allocate one.</param>
-    /// <param name="loadTileset">An optional external tileset loader.</param>
-    /// <returns>The prepared outcome, or <see langword="null"/> when the import was rejected.</returns>
-    public TiledMapImportOutcome? ImportTiledMap(
-        string json,
-        string mapName,
-        MapId? mapId = null,
-        Func<string, string?>? loadTileset = null)
-    {
-        ArgumentNullException.ThrowIfNull(json);
-
-        if (_session is null || !_session.TryGetDraftSnapshot(out var snapshot))
-        {
-            Status = "Open a workspace before importing a map.";
-            return null;
-        }
-
-        var images = _assetImages as EditorAssetImageSource ?? EditorAssetImageSource.Empty;
-        var displayName = string.IsNullOrWhiteSpace(mapName) ? "Imported map" : mapName.Trim();
-        var (name, text) = GameText.Write(_localization, default, displayName, "map", "name");
-        var id = mapId ?? new MapId(Guid.NewGuid());
-        var previous = _selectedMapId;
-        _selectedMapId = id;
-        try
-        {
-            var outcome = TiledMapImportService.Prepare(
-                snapshot,
-                images,
-                json,
-                id,
-                name,
-                zone: null,
-                loadTileset);
-            var edits = outcome.Edits;
-            if (text is not null)
-            {
-                edits = edits.Insert(0, text);
-            }
-
-            if (!ApplySequence(edits))
-            {
-                _selectedMapId = previous;
-                LastImportReport = string.Empty;
-                return null;
-            }
-
-            LastImportReport = outcome.Report.Summary;
-            Status = outcome.Report.HasSkipped
-                ? FormattableString.Invariant(
-                    $"Imported Tiled map with {outcome.Report.SkippedCount} skipped item(s).")
-                : "Imported Tiled map.";
-            return outcome;
-        }
-        catch (FormatException exception)
-        {
-            _selectedMapId = previous;
-            LastImportReport = string.Empty;
-            Status = exception.Message;
-            return null;
-        }
-    }
-
-    /// <summary>Imports a Tiled JSON map file as a new map in the open draft.</summary>
-    /// <param name="path">The Tiled map file path.</param>
-    /// <param name="mapName">The display name of the new map.</param>
-    /// <returns>The prepared outcome, or <see langword="null"/> when the import was rejected.</returns>
-    /// <exception cref="ArgumentException"><paramref name="path"/> is empty or whitespace.</exception>
-    public TiledMapImportOutcome? ImportTiledMapFile(string path, string mapName)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        try
-        {
-            var json = File.ReadAllText(path);
-            return ImportTiledMap(
-                json,
-                mapName,
-                loadTileset: TiledImportContext.CreateMapDirectoryLoader(path));
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            LastImportReport = string.Empty;
-            Status = FormattableString.Invariant($"The Tiled map could not be read: {exception.Message}");
-            return null;
-        }
     }
 
     private bool ValidSize(int width, int height)

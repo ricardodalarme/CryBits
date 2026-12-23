@@ -2,7 +2,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
-using Avalonia.Platform.Storage;
 using Avalonia.PropertyGrid.Controls;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Properties;
@@ -49,29 +48,5 @@ public sealed partial class MapModuleView : UserControl
 
         // Clicking the active tool must not leave its toggle button unchecked.
         toggle.IsChecked = true;
-    }
-
-    private async void OnImportTiledClick(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not MapEditorViewModel map || TopLevel.GetTopLevel(this)?.StorageProvider is not { } storage)
-        {
-            return;
-        }
-
-        var files = await storage.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = "Import Tiled map",
-            AllowMultiple = false,
-            FileTypeFilter =
-            [
-                new FilePickerFileType("Tiled map JSON") { Patterns = ["*.json", "*.tmj"] },
-            ],
-        });
-        if (files.Count == 0 || files[0].TryGetLocalPath() is not { } path)
-        {
-            return;
-        }
-
-        map.ImportTiledMapFile(path, System.IO.Path.GetFileNameWithoutExtension(path));
     }
 }

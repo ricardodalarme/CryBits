@@ -85,11 +85,6 @@
                             AutomationProperties.Name="Fit map"
                             Command="{Binding FitMapCommand}"
                             Margin="0,0,6,3" />
-                        <Button
-                            Content="Import Tiled…"
-                            AutomationProperties.Name="Import Tiled map"
-                            Click="OnImportTiledClick"
-                            Margin="0,0,6,3" />
                         <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,6,3">
                             <ToggleButton
                                 Content="Select"
@@ -357,17 +352,6 @@
                                                 Command="{Binding ApplyAttributeCommand}" />
                                             <TextBlock Text="{Binding AttributeEditorSummary}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
                                         </StackPanel>
-                                    </StackPanel>
-
-                                    <StackPanel Spacing="4" IsVisible="{Binding HasImportReport}">
-                                        <TextBlock Text="Tiled import report" FontWeight="SemiBold" FontSize="12" />
-                                        <TextBox
-                                            AutomationProperties.Name="Tiled import report"
-                                            Text="{Binding LastImportReport}"
-                                            IsReadOnly="True"
-                                            AcceptsReturn="True"
-                                            TextWrapping="Wrap"
-                                            MaxHeight="140" />
                                     </StackPanel>
 
                                     <StackPanel Spacing="4">
