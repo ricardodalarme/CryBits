@@ -1,3 +1,4 @@
+using CryBits.Networking.Udp;
 using CryBits.Server.Options;
 
 namespace CryBits.Server.Tests.Options;
@@ -88,6 +89,17 @@ public sealed class ServerOptionsValidatorTests
 
         Assert.False(result.Succeeded);
         Assert.Contains("SessionInboxCapacity", result.FailureMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_default_inbox_holds_more_than_a_stall_can_queue_before_the_link_times_out()
+    {
+        // A player walking sends a move and a snapshot acknowledgement every tick, and a stalled server
+        // receives what piled up in one burst.
+        var perSecond = 2 * new ServerOptions().TickRate;
+        var seconds = new UdpTransportOptions().DisconnectTimeout.TotalSeconds;
+
+        Assert.True(new ServerOptions().SessionInboxCapacity > 2 * perSecond * seconds);
     }
 
     [Fact]
