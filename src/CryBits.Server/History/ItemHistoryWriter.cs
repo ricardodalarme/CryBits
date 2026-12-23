@@ -1,4 +1,6 @@
+using System.Buffers.Binary;
 using System.Collections.Immutable;
+using System.Security.Cryptography;
 using CryBits.Core.History;
 using CryBits.Persistence.Models;
 using CryBits.Server.Persistence;
@@ -30,18 +32,6 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
     /// <summary>The default number of authoritative ticks across which tiny changes are joined.</summary>
     public const int DefaultCoalesceTicks = 30;
 
-    /// <summary>
-    /// The mask that maps a 64-bit trade identity onto the positive 63-bit ledger reference.
-    /// </summary>
-    /// <remarks>
-    /// The ledger stores its trade reference in a signed 64-bit column with a non-negative check, while
-    /// <see cref="CryBits.Simulation.Domain.Trade.TradeId"/> is an unsigned 64-bit counter seeded from a
-    /// hash. Clamping the high values to <c>long.MaxValue</c> made every such trade share one reference, so
-    /// undo-trade could hit several trades at once. Clearing the top bit is stable and keeps distinct trade
-    /// identities distinct, with zero reserved for entries that are not trades.
-    /// </remarks>
-    public const ulong ReferenceMask = long.MaxValue;
-
     private const int BatchSize = 1000;
 
     private readonly ServerItemHistoryJournal _journal;
@@ -52,6 +42,7 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
     private readonly Dictionary<(Guid Character, Guid Item), Guid> _latestTrace = [];
     private readonly Dictionary<TransferKey, Guid> _pendingTransfers = [];
     private readonly CancellationTokenSource _lifetime = new();
+    private readonly byte[] _run = RandomNumberGenerator.GetBytes(16);
     private Task? _loop;
     private bool _seeded;
 
@@ -279,18 +270,28 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
         rows.Add(row);
     }
 
-    /// <summary>Maps a trade identity onto its stable non-negative ledger reference.</summary>
+    /// <summary>Maps a trade identity of this run of the server onto its ledger reference.</summary>
     /// <param name="identity">The trade identity.</param>
     /// <returns>A positive reference, or zero when the fact is not a trade.</returns>
-    public static long TradeReferenceOf(ulong identity)
+    /// <remarks>
+    /// Trade identities are a deterministic count, so they repeat after every restart. The reference mixes in
+    /// a random value of this process, so undoing one trade never reaches a trade of another run.
+    /// </remarks>
+    public long TradeReferenceOf(ulong identity)
     {
         if (identity == 0)
         {
             return 0;
         }
 
-        var mapped = (long)(identity & ReferenceMask);
-        return mapped == 0 ? long.MaxValue : mapped;
+        Span<byte> input = stackalloc byte[24];
+        _run.CopyTo(input);
+        BinaryPrimitives.WriteUInt64LittleEndian(input[16..], identity);
+        Span<byte> hash = stackalloc byte[32];
+        SHA256.HashData(input, hash);
+
+        // The ledger column is signed and non-negative, and zero means "not a trade".
+        return Math.Max(1, BinaryPrimitives.ReadInt64LittleEndian(hash) & long.MaxValue);
     }
 
     private Guid ResolveMovedTraceLocked(
