@@ -26,6 +26,9 @@ Ship big, visible features and major refactors, not a stream of small tickets. F
 two people can play on a real server with the MonoGame and Gum client (free movement, fight,
 loot, shop, level up); then the editor and the module system.
 
+Choose by milestone, in the order of [references/milestones.md](references/milestones.md). A
+feature ticket describes the whole feature; split it over lanes, not into a smaller feature.
+
 Five lanes, each owning one area:
 
 | Lane | Owns |
