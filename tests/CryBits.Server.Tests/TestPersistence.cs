@@ -14,6 +14,9 @@ namespace CryBits.Server.Tests;
 
 internal sealed class FakeAccountRepository : IAccountRepository
 {
+    // The real repository compares the version and writes in one statement, so the fake must too.
+    private readonly Lock _gate = new();
+
     public Dictionary<Guid, AccountRecord> Accounts { get; } = [];
 
     public int UpdateCount { get; private set; }
@@ -24,39 +27,48 @@ internal sealed class FakeAccountRepository : IAccountRepository
         string usernameNormalized,
         CancellationToken cancellationToken = default)
     {
-        ObserveThread();
-        var account = Accounts.Values.FirstOrDefault(
-            candidate => string.Equals(candidate.UsernameNormalized, usernameNormalized, StringComparison.Ordinal));
-        return Task.FromResult(
-            account is null
-                ? Result<AccountRecord>.Fail(PersistenceErrors.NotFoundError("missing"))
-                : Result<AccountRecord>.Ok(account));
+        lock (_gate)
+        {
+            ObserveThread();
+            var account = Accounts.Values.FirstOrDefault(
+                candidate => string.Equals(candidate.UsernameNormalized, usernameNormalized, StringComparison.Ordinal));
+            return Task.FromResult(
+                account is null
+                    ? Result<AccountRecord>.Fail(PersistenceErrors.NotFoundError("missing"))
+                    : Result<AccountRecord>.Ok(account));
+        }
     }
 
     public Task<Result<AccountRecord>> GetAsync(Guid accountId, CancellationToken cancellationToken = default)
     {
-        ObserveThread();
-        return Task.FromResult(
-            Accounts.TryGetValue(accountId, out var account)
-                ? Result<AccountRecord>.Ok(account)
-                : Result<AccountRecord>.Fail(PersistenceErrors.NotFoundError("missing")));
+        lock (_gate)
+        {
+            ObserveThread();
+            return Task.FromResult(
+                Accounts.TryGetValue(accountId, out var account)
+                    ? Result<AccountRecord>.Ok(account)
+                    : Result<AccountRecord>.Fail(PersistenceErrors.NotFoundError("missing")));
+        }
     }
 
     public Task<Result<AccountRecord>> CreateAsync(AccountRecord account, CancellationToken cancellationToken = default)
     {
-        ObserveThread();
-        if (Accounts.Values.Any(
-                existing => string.Equals(
-                    existing.UsernameNormalized,
-                    account.UsernameNormalized,
-                    StringComparison.Ordinal)))
+        lock (_gate)
         {
-            return Task.FromResult(
-                Result<AccountRecord>.Fail(PersistenceErrors.DuplicateError("duplicate")));
-        }
+            ObserveThread();
+            if (Accounts.Values.Any(
+                    existing => string.Equals(
+                        existing.UsernameNormalized,
+                        account.UsernameNormalized,
+                        StringComparison.Ordinal)))
+            {
+                return Task.FromResult(
+                    Result<AccountRecord>.Fail(PersistenceErrors.DuplicateError("duplicate")));
+            }
 
-        Accounts[account.Id] = account;
-        return Task.FromResult(Result<AccountRecord>.Ok(account));
+            Accounts[account.Id] = account;
+            return Task.FromResult(Result<AccountRecord>.Ok(account));
+        }
     }
 
     public Task<Result<AccountRecord>> UpdateAsync(
@@ -64,30 +76,33 @@ internal sealed class FakeAccountRepository : IAccountRepository
         long expectedVersion,
         CancellationToken cancellationToken = default)
     {
-        ObserveThread();
-        UpdateCount++;
-        if (expectedVersion < 0 || account.Version != expectedVersion)
+        lock (_gate)
         {
-            return Task.FromResult(
-                Result<AccountRecord>.Fail(
-                    PersistenceErrors.InvalidStateError("The account version must equal the expected version.")));
-        }
+            ObserveThread();
+            UpdateCount++;
+            if (expectedVersion < 0 || account.Version != expectedVersion)
+            {
+                return Task.FromResult(
+                    Result<AccountRecord>.Fail(
+                        PersistenceErrors.InvalidStateError("The account version must equal the expected version.")));
+            }
 
-        if (!Accounts.TryGetValue(account.Id, out var stored))
-        {
-            return Task.FromResult(
-                Result<AccountRecord>.Fail(PersistenceErrors.NotFoundError("missing")));
-        }
+            if (!Accounts.TryGetValue(account.Id, out var stored))
+            {
+                return Task.FromResult(
+                    Result<AccountRecord>.Fail(PersistenceErrors.NotFoundError("missing")));
+            }
 
-        if (stored.Version != expectedVersion)
-        {
-            return Task.FromResult(
-                Result<AccountRecord>.Fail(PersistenceErrors.ConflictError("stale")));
-        }
+            if (stored.Version != expectedVersion)
+            {
+                return Task.FromResult(
+                    Result<AccountRecord>.Fail(PersistenceErrors.ConflictError("stale")));
+            }
 
-        var updated = account with { Version = expectedVersion + 1 };
-        Accounts[account.Id] = updated;
-        return Task.FromResult(Result<AccountRecord>.Ok(updated));
+            var updated = account with { Version = expectedVersion + 1 };
+            Accounts[account.Id] = updated;
+            return Task.FromResult(Result<AccountRecord>.Ok(updated));
+        }
     }
 
     public Task<Result> DeleteAsync(
@@ -95,30 +110,33 @@ internal sealed class FakeAccountRepository : IAccountRepository
         long expectedVersion,
         CancellationToken cancellationToken = default)
     {
-        ObserveThread();
-        if (!Accounts.TryGetValue(accountId, out var stored))
+        lock (_gate)
         {
-            return Task.FromResult(Result.Fail(PersistenceErrors.NotFoundError("missing")));
-        }
-
-        if (stored.Version != expectedVersion)
-        {
-            return Task.FromResult(Result.Fail(PersistenceErrors.ConflictError("stale")));
-        }
-
-        Accounts.Remove(accountId);
-        if (Characters is not null)
-        {
-            foreach (var character in Characters.Characters.Values
-                         .Where(candidate => candidate.AccountId == accountId)
-                         .Select(static candidate => candidate.Id)
-                         .ToArray())
+            ObserveThread();
+            if (!Accounts.TryGetValue(accountId, out var stored))
             {
-                Characters.Characters.Remove(character);
+                return Task.FromResult(Result.Fail(PersistenceErrors.NotFoundError("missing")));
             }
-        }
 
-        return Task.FromResult(Result.Ok());
+            if (stored.Version != expectedVersion)
+            {
+                return Task.FromResult(Result.Fail(PersistenceErrors.ConflictError("stale")));
+            }
+
+            Accounts.Remove(accountId);
+            if (Characters is not null)
+            {
+                foreach (var character in Characters.Characters.Values
+                             .Where(candidate => candidate.AccountId == accountId)
+                             .Select(static candidate => candidate.Id)
+                             .ToArray())
+                {
+                    Characters.Characters.Remove(character);
+                }
+            }
+
+            return Task.FromResult(Result.Ok());
+        }
     }
 
     public FakeCharacterRepository? Characters { get; set; }
