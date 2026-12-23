@@ -53,7 +53,8 @@ namespace CryBits.Simulation.Effects;
 /// </para>
 /// <para>
 /// Built-in handlers only write <see cref="CryBits.Contracts.Components.Position"/>,
-/// <see cref="CryBits.Contracts.Components.Vitals"/>, and <see cref="CryBits.Contracts.Components.InventoryState"/>;
+/// <see cref="CryBits.Contracts.Components.Vitals"/>, <see cref="CryBits.Contracts.Components.Combat"/>, and
+/// <see cref="CryBits.Contracts.Components.InventoryState"/>;
 /// module components come from the handler registry declarations.
 /// </para>
 /// </remarks>
@@ -64,11 +65,13 @@ namespace CryBits.Simulation.Effects;
         typeof(Vitals),
         typeof(InventoryState),
         typeof(Progression),
+        typeof(Combat),
     ],
     Writes = [
         typeof(Position),
         typeof(Vitals),
         typeof(InventoryState),
+        typeof(Combat),
     ],
     After = [typeof(InventorySystemType)],
     Before = [typeof(EquipmentSystemType)],

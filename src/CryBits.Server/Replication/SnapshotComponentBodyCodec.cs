@@ -87,7 +87,7 @@ public static class SnapshotComponentBodyCodec
     public const int CustomVitalsBodySize = CustomVitals.Capacity * 2 * sizeof(int);
 
     /// <summary>The size of a <c>Combat</c> body.</summary>
-    public const int CombatBodySize = sizeof(long) + sizeof(int);
+    public const int CombatBodySize = sizeof(long) + sizeof(int) + sizeof(long);
 
     /// <summary>The size of an <c>Aggro</c> body.</summary>
     public const int AggroBodySize = sizeof(int) + sizeof(long);
@@ -738,7 +738,7 @@ public static class SnapshotComponentBodyCodec
     /// <summary>Writes the body of a <c>Combat</c> component.</summary>
     /// <param name="writer">Destination buffer writer.</param>
     /// <param name="value">Combat state to encode.</param>
-    /// <remarks><c>i64 lastAttackTick, i32 cooldownTicks</c>. The target is a server handle.</remarks>
+    /// <remarks><c>i64 lastAttackTick, i32 cooldownTicks, i64 lastHitTick</c>. The target is a server handle.</remarks>
     public static void WriteCombat(IBufferWriter<byte> writer, in Combat value)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -746,6 +746,7 @@ public static class SnapshotComponentBodyCodec
         Span<byte> body = writer.GetSpan(CombatBodySize);
         BinaryPrimitives.WriteInt64LittleEndian(body, value.LastAttackTick);
         BinaryPrimitives.WriteInt32LittleEndian(body.Slice(sizeof(long)), value.CooldownTicks);
+        BinaryPrimitives.WriteInt64LittleEndian(body.Slice(sizeof(long) + sizeof(int)), value.LastHitTick);
         writer.Advance(CombatBodySize);
     }
 
@@ -764,7 +765,8 @@ public static class SnapshotComponentBodyCodec
         value = new Combat(
             EntityHandle.None,
             BinaryPrimitives.ReadInt64LittleEndian(body),
-            BinaryPrimitives.ReadInt32LittleEndian(body.Slice(sizeof(long))));
+            BinaryPrimitives.ReadInt32LittleEndian(body.Slice(sizeof(long))),
+            BinaryPrimitives.ReadInt64LittleEndian(body.Slice(sizeof(long) + sizeof(int))));
         return true;
     }
 

@@ -37,6 +37,8 @@ die, or raise the event named by `zeroEventKey`. It has separate regeneration ru
 and resting, and optional decay. Each rule sets a flat amount or a per-mille share of the maximum, and an
 interval in ticks.
 
+A character is in combat for five seconds after their last swing or the last damage they took.
+
 The sample game defines Stamina with resting and moving regeneration. The server runs the rules in
 `CustomVitalsSystem` after movement and combat, so the same tick number and content always produce the
 same pools. A pool that reaches zero can kill the character or emit the internal `VitalZeroEvent` for the

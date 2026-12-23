@@ -39,6 +39,7 @@ public sealed class EffectSystemTests
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.Equal(0, zone.World.Read<Vitals>(npc).Hp);
+        Assert.Equal(1, zone.World.Read<CryBits.Contracts.Components.Combat>(npc).LastHitTick);
         var damage = Assert.Single(zone.Events<DamageDealtEvent>().ToArray());
         Assert.Equal(player, damage.Attacker);
         Assert.Equal(npc, damage.Victim);

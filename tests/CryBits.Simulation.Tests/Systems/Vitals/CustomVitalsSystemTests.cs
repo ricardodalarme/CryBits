@@ -102,13 +102,39 @@ public sealed class CustomVitalsSystemTests
         var fighter = AddPlayer(zone, 2, current: 10);
         using (var write = zone.World.Write<Combat>(fighter))
         {
-            write.Value = write.Value with { Target = new EntityHandle(99, 1) };
+            write.Value = write.Value with { LastHitTick = 9 };
         }
 
         zone.RunPhase(SystemPhase.Simulation, 10);
 
         Assert.Equal(11, zone.World.Read<CustomVitals>(mover).Current(0));
         Assert.Equal(20, zone.World.Read<CustomVitals>(fighter).Current(0));
+    }
+
+    [Fact]
+    public void Combat_starts_with_a_swing_or_a_hit_and_ends_five_seconds_later()
+    {
+        var zone = InventoryTestKit.NewZone(Content(
+            resting: new VitalRegenRules(1, 0, 1),
+            combat: VitalRegenRules.None));
+        var attacker = AddPlayer(zone, 1, current: 10);
+        var target = zone.AddPlayer(2, new TilePosition(1, 2));
+        zone.World.Add(target, new CustomVitals().With(0, 10, 100));
+        var linger = CryBits.Simulation.Systems.Vitals.CustomVitalsSystem.CombatLingerSeconds * 30L;
+        zone.AddCommand(new CryBits.Contracts.Commands.AttackCommand(attacker, 1, target));
+
+        zone.RunPhase(SystemPhase.Simulation, 100);
+
+        Assert.Equal(10, zone.World.Read<CustomVitals>(attacker).Current(0));
+        Assert.Equal(10, zone.World.Read<CustomVitals>(target).Current(0));
+
+        zone.RunPhase(SystemPhase.Simulation, 100 + linger - 1);
+        Assert.Equal(10, zone.World.Read<CustomVitals>(attacker).Current(0));
+        Assert.Equal(10, zone.World.Read<CustomVitals>(target).Current(0));
+
+        zone.RunPhase(SystemPhase.Simulation, 100 + linger);
+        Assert.Equal(11, zone.World.Read<CustomVitals>(attacker).Current(0));
+        Assert.Equal(11, zone.World.Read<CustomVitals>(target).Current(0));
     }
 
     [Fact]

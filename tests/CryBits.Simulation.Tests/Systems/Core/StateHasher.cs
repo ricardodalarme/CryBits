@@ -69,6 +69,7 @@ internal static class StateHasher
                 UInt32(bytes, combat.Target.Generation);
                 Int64(bytes, combat.LastAttackTick);
                 Int32(bytes, combat.CooldownTicks);
+                Int64(bytes, combat.LastHitTick);
             }
 
             if (world.Has<Aggro>(handle))
