@@ -64,7 +64,7 @@ public sealed class ItemHistoryWriterTests
         var moved = rows.Value.Where(row => row.ItemId == Item && row.Kind == ItemHistoryKind.Moved).ToArray();
         Assert.Equal(2, moved.Length);
         Assert.All(moved, row => Assert.Equal(created.TraceId, row.TraceId));
-        Assert.All(moved, row => Assert.Equal(7, row.Reference));
+        Assert.All(moved, row => Assert.Equal(writer.TradeReferenceOf(7), row.Reference));
         Assert.Contains(moved, row => row.CharacterId == CharacterA.Value && row.After == 0 && row.OtherCharacterId == CharacterB.Value);
         Assert.Contains(moved, row => row.CharacterId == CharacterB.Value && row.After == 1 && row.OtherCharacterId == CharacterA.Value);
 
@@ -77,18 +77,19 @@ public sealed class ItemHistoryWriterTests
     }
 
     [Fact]
-    public void Two_large_trade_identities_keep_distinct_positive_references()
+    public void A_trade_reference_is_stable_in_one_run_and_differs_after_a_restart()
     {
-        // A seeded trade id can be above long.MaxValue; clamping merged them into one undo target.
-        long first = ItemHistoryWriter.TradeReferenceOf(ulong.MaxValue);
-        long second = ItemHistoryWriter.TradeReferenceOf(ulong.MaxValue - 1);
-        long straight = ItemHistoryWriter.TradeReferenceOf(7);
+        using var workspace = new Workspace();
+        var stores = EfPersistenceStoreFactory.FromOptions(workspace.Options);
+        var run = new ItemHistoryWriter(new ServerItemHistoryJournal(), stores);
+        var restarted = new ItemHistoryWriter(new ServerItemHistoryJournal(), stores);
 
-        Assert.True(first > 0);
-        Assert.True(second > 0);
-        Assert.NotEqual(first, second);
-        Assert.Equal(7, straight);
-        Assert.Equal(0, ItemHistoryWriter.TradeReferenceOf(0));
+        // The deterministic trade counter starts over, so the same identity comes back after a restart.
+        Assert.True(run.TradeReferenceOf(7) > 0);
+        Assert.Equal(run.TradeReferenceOf(7), run.TradeReferenceOf(7));
+        Assert.NotEqual(run.TradeReferenceOf(7), restarted.TradeReferenceOf(7));
+        Assert.NotEqual(run.TradeReferenceOf(ulong.MaxValue), run.TradeReferenceOf(ulong.MaxValue - 1));
+        Assert.Equal(0, run.TradeReferenceOf(0));
     }
 
     [Fact]
