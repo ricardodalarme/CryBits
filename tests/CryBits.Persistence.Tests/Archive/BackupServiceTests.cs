@@ -443,6 +443,14 @@ public sealed class BackupServiceTests
             Assert.Equal(14, stillChanged.Value.State.Level);
         }
 
+        using (var server = ServerDatabaseLock.TryAcquire(connection, PersistenceProvider.Sqlite))
+        {
+            var refused = await service.RestoreInPlaceAsync(
+                new RestoreInPlaceRequest { BackupPath = created.Value.Path, TargetDatabase = connection, Force = true },
+                TestContext.Current.CancellationToken);
+            Assert.Equal(BackupErrors.RestoreFailed, refused.Error.Code);
+        }
+
         clock.Now = clock.Now.AddMinutes(5);
         var applied = await service.RestoreInPlaceAsync(
             new RestoreInPlaceRequest

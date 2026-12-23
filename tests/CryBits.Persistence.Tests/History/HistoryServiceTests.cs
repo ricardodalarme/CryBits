@@ -226,6 +226,27 @@ public sealed class HistoryServiceTests
     }
 
     [Fact]
+    public async Task Repairs_are_refused_while_a_server_holds_the_database()
+    {
+        using var workspace = new Workspace();
+        var connection = workspace.Connection;
+        await MigrateAsync(connection);
+        var aria = TestData.Character(id: TestData.CharacterId, nameNormalized: "ARIA", nameDisplay: "Aria");
+        await SeedAsync(connection, aria);
+        var service = new HistoryService();
+
+        using (var server = ServerDatabaseLock.TryAcquire(connection, PersistenceProvider.Sqlite))
+        {
+            Assert.NotNull(server);
+            var refused = await service.GiveAsync(connection, PersistenceProvider.Sqlite, "Aria", Sword, 1, isMoney: false, "reviewer");
+            Assert.Equal(HistoryErrors.Conflict, refused.Error.Code);
+        }
+
+        var given = await service.GiveAsync(connection, PersistenceProvider.Sqlite, "Aria", Sword, 1, isMoney: false, "reviewer");
+        Assert.True(given.IsSuccess, given.IsFailure ? given.Error.Message : null);
+    }
+
+    [Fact]
     public async Task Prune_removes_only_the_selected_kind_before_the_cutoff()
     {
         using var workspace = new Workspace();

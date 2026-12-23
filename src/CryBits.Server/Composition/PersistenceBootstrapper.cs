@@ -1,7 +1,7 @@
+using CryBits.Core.Results;
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.Schema;
 using CryBits.Server.Options;
-using CryBits.Core.Results;
 using Microsoft.EntityFrameworkCore;
 
 namespace CryBits.Server.Composition;
@@ -16,6 +16,19 @@ namespace CryBits.Server.Composition;
 /// </remarks>
 public static class PersistenceBootstrapper
 {
+    /// <summary>Takes the database for a running server until the result is disposed.</summary>
+    /// <param name="options">The server options that name the database.</param>
+    /// <returns>The lock, or <see langword="null"/> when another server or a repair holds the database.</returns>
+    public static IDisposable? TryLockDatabase(ServerOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return ServerDatabaseLock.TryAcquire(
+            options.ResolveConnectionString(),
+            options.Persistence.Provider == ServerPersistenceProvider.Sqlite
+                ? PersistenceProvider.Sqlite
+                : PersistenceProvider.Postgres);
+    }
+
     /// <summary>Applies pending migrations.</summary>
     /// <param name="options">The server options.</param>
     /// <param name="cancellationToken">Cancels the migration.</param>
