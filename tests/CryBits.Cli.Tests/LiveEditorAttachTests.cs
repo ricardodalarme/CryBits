@@ -64,43 +64,49 @@ public sealed class LiveEditorAttachTests
                     PipeTransmissionMode.Byte,
                     PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
                 await server.WaitForConnectionAsync(cts.Token);
-                using var reader = new StreamReader(server, Encoding.UTF8, leaveOpen: true);
-                await using var writer = new StreamWriter(server, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
-
-                while (await reader.ReadLineAsync(cts.Token) is { } line)
+                try
                 {
-                    using JsonDocument doc = JsonDocument.Parse(line);
-                    string command = doc.RootElement.GetProperty("command").GetString()!;
-                    received.Add(command);
-                    if (command == "connect")
+                    using var reader = new StreamReader(server, Encoding.UTF8, leaveOpen: true);
+                    await using var writer = new StreamWriter(server, new UTF8Encoding(false), leaveOpen: true) { AutoFlush = true };
+
+                    while (await reader.ReadLineAsync(cts.Token) is { } line)
                     {
-                        Assert.Equal(token, doc.RootElement.GetProperty("token").GetString());
-                        await writer.WriteLineAsync(new JsonObject
+                        using JsonDocument doc = JsonDocument.Parse(line);
+                        string command = doc.RootElement.GetProperty("command").GetString()!;
+                        received.Add(command);
+                        if (command == "connect")
                         {
-                            ["ok"] = true,
-                            ["result"] = new JsonObject
+                            Assert.Equal(token, doc.RootElement.GetProperty("token").GetString());
+                            await writer.WriteLineAsync(new JsonObject
                             {
-                                ["state"] = new JsonObject { ["project"] = project, ["dirty"] = false },
-                                ["controls"] = new JsonArray(),
-                            },
-                        }.ToJsonString());
-                    }
-                    else if (command == "disconnect")
-                    {
-                        await writer.WriteLineAsync("{\"ok\":true,\"result\":{\"disconnected\":true}}");
-                        break;
-                    }
-                    else
-                    {
-                        await writer.WriteLineAsync(new JsonObject
+                                ["ok"] = true,
+                                ["result"] = new JsonObject
+                                {
+                                    ["state"] = new JsonObject { ["project"] = project, ["dirty"] = false },
+                                    ["controls"] = new JsonArray(),
+                                },
+                            }.ToJsonString());
+                        }
+                        else if (command == "disconnect")
                         {
-                            ["ok"] = true,
-                            ["result"] = new JsonObject
+                            break;
+                        }
+                        else
+                        {
+                            await writer.WriteLineAsync(new JsonObject
                             {
-                                ["state"] = new JsonObject { ["dirty"] = true },
-                            },
-                        }.ToJsonString());
+                                ["ok"] = true,
+                                ["result"] = new JsonObject
+                                {
+                                    ["state"] = new JsonObject { ["dirty"] = true },
+                                },
+                            }.ToJsonString());
+                        }
                     }
+                }
+                catch (IOException)
+                {
+                    // Client closed the pipe immediately after sending disconnect.
                 }
             }, cts.Token);
 

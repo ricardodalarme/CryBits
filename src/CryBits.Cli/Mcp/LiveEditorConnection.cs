@@ -185,7 +185,14 @@ public sealed class LiveEditorConnection : IEditorTransport
         }
 
         _reader.Dispose();
-        await _writer.DisposeAsync().ConfigureAwait(false);
+        try
+        {
+            await _writer.DisposeAsync().ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is IOException or ObjectDisposedException or InvalidOperationException)
+        {
+        }
+
         await _pipe.DisposeAsync().ConfigureAwait(false);
         _turn.Dispose();
     }
