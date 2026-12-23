@@ -297,6 +297,8 @@ public sealed class CharacterSpawner : ICharacterSpawner
 
     private void RestoreSavedSections(ZoneState zone, EntityHandle handle, CharacterSpawnRequest spawn)
     {
+        // The saved section is the truth for this character: values left from an earlier session go.
+        _variables?.ClearOwner(VariableScope.Character, spawn.CharacterId);
         foreach (var section in spawn.State.Sections)
         {
             if (string.Equals(section.Name, VariableStore.CharacterSectionName, StringComparison.Ordinal))

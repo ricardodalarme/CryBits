@@ -16,6 +16,7 @@ using CryBits.Simulation.Effects;
 using CryBits.Simulation.Systems.Chat;
 using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Simulation.Systems.Movement;
+using CryBits.Simulation.Variables;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using SimulationWorld = CryBits.Simulation.Ecs.World;
@@ -130,6 +131,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// <see langword="null"/> when the game's module systems need none.
     /// </param>
     /// <param name="itemHistory">The item and money history port, or <see langword="null"/> when history is off.</param>
+    /// <param name="variables">The world's variable store, or <see langword="null"/> for a fresh one.</param>
     /// <exception cref="ArgumentNullException"><paramref name="zones"/> or <paramref name="snapshotSink"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
     /// <paramref name="zones"/> is empty, names an empty identity, or declares a zone twice.
@@ -154,7 +156,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         Action<SimulationWorld>? registerComponents = null,
         ServerModel? modules = null,
         IServiceProvider? services = null,
-        IItemHistoryJournal? itemHistory = null)
+        IItemHistoryJournal? itemHistory = null,
+        VariableStore? variables = null)
     {
         ArgumentNullException.ThrowIfNull(zones);
         ArgumentNullException.ThrowIfNull(snapshotSink);
@@ -209,6 +212,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         }
 
         var parties = partyRegistry ?? new PartyRegistry(PartyRules.Default, partyStore);
+        var world = variables ?? new VariableStore();
         var definitions = new ServerZoneDefinition[ids.Count];
         var trades = new TradeRegistry[ids.Count];
 
@@ -234,7 +238,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
                 modules,
                 _services,
                 itemCustody,
-                itemHistory);
+                itemHistory,
+                world);
 
             return (
                 ServerZoneDefinition.Create(
@@ -396,6 +401,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// it the layout refuses construction instead of silently disabling custody.
     /// </param>
     /// <param name="itemHistory">The item and money history port, or <see langword="null"/> when history is off.</param>
+    /// <param name="variables">The world's variable store, or <see langword="null"/> for a fresh one.</param>
     /// <returns>The configured layout.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">A configured zone identity is not a non-empty GUID.</exception>
@@ -419,7 +425,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         ServerModel? modules = null,
         IServiceProvider? services = null,
         IItemCustodyJournal? itemCustody = null,
-        IItemHistoryJournal? itemHistory = null)
+        IItemHistoryJournal? itemHistory = null,
+        VariableStore? variables = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -473,7 +480,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
             registerComponents: registerComponents,
             modules: modules,
             services: services,
-            itemHistory: itemHistory);
+            itemHistory: itemHistory,
+            variables: variables);
     }
 
     /// <summary>Registers every engine component published by <see cref="Contracts.Modules.RpgShared"/> in one world.</summary>
@@ -528,7 +536,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         ServerModel? modules,
         IServiceProvider? services,
         IItemCustodyJournal? custody,
-        IItemHistoryJournal? history)
+        IItemHistoryJournal? history,
+        VariableStore variables)
     {
         IChatModerationQuery? moderation = services?.GetService(typeof(ModerationCache)) as IChatModerationQuery;
         var zoneServices = new ZoneServiceProvider(
@@ -542,7 +551,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
             new ServerChatRoutingQuery(parties, trades),
             new GroundItemOptions(groundItemDespawnTicks),
             snapshotOptions,
-            fallback: services);
+            fallback: services,
+            variables: variables);
 
         if (modules is null)
         {

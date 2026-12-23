@@ -337,6 +337,78 @@ public sealed class OnlineTwoPlayerTests
     }
 
     [Fact]
+    public async Task A_one_time_gift_stays_taken_after_a_relog_and_a_restart()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        DirectoryInfo folder = Directory.CreateTempSubdirectory("crybits-gift-");
+        var potion = new ContentId<ItemDefinition>(Guid.Parse("3f3fbc82-1cc1-57c1-8981-958a3893510d"));
+        try
+        {
+            await using (var server = await Server.StartAsync(folder, ct))
+            {
+                await using (LiveClientSession client = server.Client())
+                {
+                    await JoinAsync(client, "gift_player", "Alice", ct);
+                    ClientEventReader events = client.Runtime.Events.Subscribe();
+                    var (keeper, dialogue) = await TalkToShopkeeperAsync(client, events, ct);
+                    Assert.Equal(0b1111, dialogue.Detail);
+                    var before = Count(client, potion);
+                    await client.ChooseDialogueAsync(dialogue.Amount, 2, ct);
+                    await WaitUntilAsync(() => Count(client, potion) == before + 2, client.Pump, ct);
+                    AssertOk(await client.DisconnectAsync(ct));
+                }
+
+                await using LiveClientSession again = server.Client();
+                await LogInAndSelectAsync(again, "gift_player", ct);
+                ClientEventReader reread = again.Runtime.Events.Subscribe();
+                Assert.Equal(0b1011, (await TalkToShopkeeperAsync(again, reread, ct)).Dialogue.Detail);
+                AssertOk(await again.DisconnectAsync(ct));
+            }
+
+            await using var restarted = await Server.StartAsync(folder, ct);
+            await using LiveClientSession last = restarted.Client();
+            await LogInAndSelectAsync(last, "gift_player", ct);
+            ClientEventReader after = last.Runtime.Events.Subscribe();
+            Assert.Equal(0b1011, (await TalkToShopkeeperAsync(last, after, ct)).Dialogue.Detail);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    private static async Task LogInAndSelectAsync(LiveClientSession client, string account, CancellationToken ct)
+    {
+        AssertOk(await client.LoginAsync(account, "password-1", ct));
+        var character = Assert.Single((await client.ListCharactersAsync(ct)).Characters);
+        AssertOk(await client.SelectCharacterAsync(character.Id, ct));
+    }
+
+    private static async Task<(ReplicaEntity Keeper, ClientEvent Dialogue)> TalkToShopkeeperAsync(
+        LiveClientSession client,
+        ClientEventReader events,
+        CancellationToken ct)
+    {
+        await WaitUntilAsync(
+            () => client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out _)
+                && Nearest(client, EntityKind.Npc) is not null,
+            client.Pump,
+            ct);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(60));
+        ReplicaEntity keeper = Nearest(client, EntityKind.Npc)!;
+        while (Distance(Self(client), keeper) > 1500)
+        {
+            await StepAsync(client, keeper.Position.World, deadline.Token);
+            await Task.Delay(33, deadline.Token);
+            client.Pump();
+        }
+
+        await client.InteractAsync(keeper.Key, ct);
+        return (keeper, await NextAsync(client, events, ClientEventKind.DialogueShown, ct));
+    }
+
+    [Fact]
     public async Task A_player_talks_to_the_shopkeeper_buys_sells_and_is_refused_what_they_cannot_afford()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

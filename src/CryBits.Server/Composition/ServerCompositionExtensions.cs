@@ -23,6 +23,7 @@ using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Modules;
+using CryBits.Simulation.Variables;
 using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Simulation.Snapshots;
 using Microsoft.Extensions.Configuration;
@@ -343,6 +344,10 @@ public static class ServerCompositionExtensions
         // factory per configured zone. It replaces the empty layout, which stays available for a host or a
         // test that deliberately simulates nothing. The concrete registration is shared so the presence seam
         // below reports to the very party registry the zones' party systems use.
+        // One store for the world: every zone ticks on the same thread, and a character keeps its variables
+        // when it changes zones.
+        services.TryAddSingleton(static _ => new VariableStore());
+
         services.TryAddSingleton(provider =>
             ProductionServerZoneLayout.Create(
                 provider.GetRequiredService<IOptions<ServerOptions>>().Value,
@@ -356,7 +361,8 @@ public static class ServerCompositionExtensions
                 modules: provider.GetRequiredService<GameModel>().Server(),
                 services: provider,
                 itemCustody: provider.GetRequiredService<IItemCustodyJournal>(),
-                itemHistory: provider.GetRequiredService<IItemHistoryJournal>()));
+                itemHistory: provider.GetRequiredService<IItemHistoryJournal>(),
+                variables: provider.GetRequiredService<VariableStore>()));
         services.TryAddSingleton<IServerZoneLayout>(provider =>
             provider.GetRequiredService<ProductionServerZoneLayout>());
 
@@ -380,7 +386,8 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton<ICharacterSpawner>(provider =>
             new CharacterSpawner(
                 provider.GetRequiredService<PartyRegistry>(),
-                provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CharacterSpawner>>()));
+                provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CharacterSpawner>>(),
+                provider.GetRequiredService<VariableStore>()));
 
         services.TryAddSingleton<IGlobalDomainStep>(NoGlobalDomainStep.Instance);
 
