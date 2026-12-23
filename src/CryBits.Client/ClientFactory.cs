@@ -64,7 +64,7 @@ public sealed class ClientGraph : IAsyncDisposable
     /// <param name="options">The command line.</param>
     /// <param name="cancellationToken">Cancels starting a single-player server.</param>
     /// <returns>The graph.</returns>
-    public static async Task<ClientGraph> CreateAsync(LaunchOptions options, CancellationToken cancellationToken = default)
+    public static ClientGraph Create(LaunchOptions options, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -77,7 +77,7 @@ public sealed class ClientGraph : IAsyncDisposable
         LocalServer? local = null;
         if (options.SinglePlayer)
         {
-            local = await LocalServer.StartAsync(options, cancellationToken).ConfigureAwait(false);
+            local = LocalServer.Start(options, cancellationToken);
             composition = composition with
             {
                 Connection = composition.Connection with { Host = "127.0.0.1", Port = local.Port },

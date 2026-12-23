@@ -61,7 +61,11 @@ public sealed class LocalServer : IAsyncDisposable
     /// <param name="cancellationToken">Cancels the start.</param>
     /// <returns>The running server.</returns>
     /// <exception cref="InvalidOperationException">The server program cannot be found or did not start.</exception>
-    public static async Task<LocalServer> StartAsync(LaunchOptions options, CancellationToken cancellationToken = default)
+    /// <remarks>
+    /// The start is synchronous so the client program stays on its main thread, which MonoGame requires
+    /// before the window is created.
+    /// </remarks>
+    public static LocalServer Start(LaunchOptions options, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -95,12 +99,12 @@ public sealed class LocalServer : IAsyncDisposable
         var server = new LocalServer(process, port, database, program);
         try
         {
-            await server.WaitForReadyAsync(cancellationToken).ConfigureAwait(false);
+            server.WaitForReady(cancellationToken);
             return server;
         }
         catch
         {
-            await server.DisposeAsync().ConfigureAwait(false);
+            server.Dispose();
             throw;
         }
     }
@@ -111,7 +115,14 @@ public sealed class LocalServer : IAsyncDisposable
     public string Log(int lines) => string.Join('\n', _log.TakeLast(lines));
 
     /// <inheritdoc />
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
+    {
+        Dispose();
+        return ValueTask.CompletedTask;
+    }
+
+    /// <summary>Stops the server program and releases it.</summary>
+    public void Dispose()
     {
         if (_disposed)
         {
@@ -124,10 +135,10 @@ public sealed class LocalServer : IAsyncDisposable
             if (!_process.HasExited)
             {
                 _process.Kill(entireProcessTree: true);
-                await _process.WaitForExitAsync(CancellationToken.None).WaitAsync(TimeSpan.FromSeconds(5)).ConfigureAwait(false);
+                _process.WaitForExit(5000);
             }
         }
-        catch (Exception exception) when (exception is InvalidOperationException or TimeoutException or System.ComponentModel.Win32Exception)
+        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
         {
             // The server already stopped or cannot be stopped; the process is released below.
         }
@@ -204,11 +215,12 @@ public sealed class LocalServer : IAsyncDisposable
         return ((IPEndPoint)probe.LocalEndPoint!).Port;
     }
 
-    private async Task WaitForReadyAsync(CancellationToken cancellationToken)
+    private void WaitForReady(CancellationToken cancellationToken)
     {
         var waited = Stopwatch.StartNew();
         while (!_log.Any(static line => line.Contains("Application started", StringComparison.Ordinal)))
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (_process.HasExited)
             {
                 throw new InvalidOperationException(
@@ -220,7 +232,7 @@ public sealed class LocalServer : IAsyncDisposable
                 throw new InvalidOperationException("The server program did not start within 60 seconds:\n" + Log(30));
             }
 
-            await Task.Delay(100, cancellationToken).ConfigureAwait(false);
+            Thread.Sleep(100);
         }
     }
 
