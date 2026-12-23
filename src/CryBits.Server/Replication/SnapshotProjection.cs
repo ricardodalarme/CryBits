@@ -1,3 +1,4 @@
+using EquipmentSlot = CryBits.Content.Definitions.EquipmentSlot;
 using CryBits.Contracts.Events;
 using StatBlock = CryBits.Content.Definitions.StatBlock;
 using CryBits.Core.Collections;
@@ -213,7 +214,7 @@ public sealed class SnapshotProjection
                 continue;
             }
 
-            WriteOne(zone, handle, kind, componentId);
+            WriteOne(zone, handle, kind, componentId, isOwner);
         }
 
         return _writer.Mask == 0
@@ -232,7 +233,7 @@ public sealed class SnapshotProjection
         {
             if (Filter.IsReplicated(kind, componentId, isOwner))
             {
-                WriteOne(zone, handle, kind, componentId);
+                WriteOne(zone, handle, kind, componentId, isOwner);
             }
         }
     }
@@ -242,7 +243,8 @@ public sealed class SnapshotProjection
     /// <param name="handle">The entity handle.</param>
     /// <param name="kind">The wire kind of the entity.</param>
     /// <param name="componentId">The wire component id.</param>
-    private void WriteOne(ZoneState zone, EntityHandle handle, EntityKind kind, ushort componentId)
+    /// <param name="isOwner">Whether the observer owns the entity.</param>
+    private void WriteOne(ZoneState zone, EntityHandle handle, EntityKind kind, ushort componentId, bool isOwner)
     {
         switch (componentId)
         {
@@ -317,7 +319,8 @@ public sealed class SnapshotProjection
             case SnapshotComponentId.Equipment:
                 if (Has<EquipmentState>(zone, handle))
                 {
-                    _writer.WriteEquipment(zone.World.Read<EquipmentState>(handle));
+                    EquipmentState worn = zone.World.Read<EquipmentState>(handle);
+                    _writer.WriteEquipment(isOwner ? worn : VisibleEquipment(zone, worn));
                 }
 
                 break;
@@ -389,6 +392,26 @@ public sealed class SnapshotProjection
             default:
                 break;
         }
+    }
+
+    /// <summary>
+    /// What other players may know about someone's equipment: only the items that change the look.
+    /// Every other slot is sent empty.
+    /// </summary>
+    private static EquipmentState VisibleEquipment(ZoneState zone, EquipmentState worn)
+    {
+        EquipmentState visible = worn;
+        for (var index = 0; index < EquipmentState.Capacity; index++)
+        {
+            var slot = (EquipmentSlot)index;
+            ItemStack stack = worn.Get(slot);
+            if (!zone.Content.Definitions.Items.TryGet(stack.Item, out var item) || item.Appearance is null)
+            {
+                visible = visible.With(slot, default);
+            }
+        }
+
+        return visible;
     }
 
     /// <summary>
