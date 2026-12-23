@@ -3746,7 +3746,7 @@
           "Name": "InventoryWindow.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 352.0
+          "ValueAsFloat": 322.0
         },
         {
           "Name": "InventorySlots.Height",
@@ -3782,7 +3782,7 @@
           "Name": "ShopWindow.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 274.0
+          "ValueAsFloat": 232.0
         },
         {
           "Name": "ShopStock.Height",
@@ -10698,13 +10698,13 @@
           "Name": "InventoryFilter.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 12.0
+          "ValueAsFloat": 168.0
         },
         {
           "Name": "InventoryFilter.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 288.0
+          "ValueAsFloat": 8.0
         },
         {
           "Name": "InventoryFilter.XUnits",
@@ -10734,7 +10734,7 @@
           "Name": "InventoryFilter.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 276.0
+          "ValueAsFloat": 90.0
         },
         {
           "Name": "InventoryFilter.WidthUnits",
@@ -10782,13 +10782,13 @@
           "Name": "ShopFilter.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 12.0
+          "ValueAsFloat": 160.0
         },
         {
           "Name": "ShopFilter.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 200.0
+          "ValueAsFloat": 8.0
         },
         {
           "Name": "ShopFilter.XUnits",
@@ -10818,7 +10818,7 @@
           "Name": "ShopFilter.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 276.0
+          "ValueAsFloat": 90.0
         },
         {
           "Name": "ShopFilter.WidthUnits",
