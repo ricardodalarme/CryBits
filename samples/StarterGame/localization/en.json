@@ -204,6 +204,7 @@
     "ui.input.Quests": "Quests",
     "ui.input.Mute": "Mute",
     "ui.input.Pickup": "Pick Up",
+    "ui.input.DropItem": "Drop Item",
     "ui.login.signing_in": "Signing in...",
     "ui.login.no_characters": "Create your first character.",
     "ui.login.choose_character": "Choose a character first.",

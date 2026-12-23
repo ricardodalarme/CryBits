@@ -6,6 +6,13 @@ namespace CryBits.Client.Tests.Input;
 public sealed class InputActionMapTests
 {
     [Fact]
+    public void Default_bindings_include_dropping_an_item()
+    {
+        Assert.True(InputActionMap.Default.IsBound(InputAction.DropItem));
+        Assert.Equal(InputControl.Q, InputActionMap.Default[InputAction.DropItem][0].Control);
+    }
+
+    [Fact]
     public void Parse_ReadsActionsAndControlsInOrder()
     {
         InputActionMap map = InputActionMap.Parse(

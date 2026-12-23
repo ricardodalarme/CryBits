@@ -106,6 +106,9 @@ public enum InputAction : byte
 
     /// <summary>Press to pick up a ground item.</summary>
     Pickup = 31,
+
+    /// <summary>Press to drop one item from the selected inventory slot.</summary>
+    DropItem = 32,
 }
 
 /// <summary>Stable groupings of <see cref="InputAction"/> values.</summary>
@@ -145,6 +148,7 @@ public static class InputActions
         InputAction.Quests,
         InputAction.Mute,
         InputAction.Pickup,
+        InputAction.DropItem,
     ];
 
     /// <summary>The hotbar bindings in slot order; index zero is <see cref="InputAction.Hotbar1"/>.</summary>

@@ -116,6 +116,35 @@ public sealed class PlayFlowTests
         }
     }
 
+    [Fact]
+    public async Task Dropping_an_item_and_picking_it_up_conserve_it_between_two_players()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using var session = new PlaySession(new Repository(FindRoot()));
+        var tools = new PlayTools(session);
+        try
+        {
+            string started = await tools.StartGame(players: 2, cancellationToken: ct);
+            Assert.Contains("Alice", started, StringComparison.Ordinal);
+            Assert.Contains("Bruna", started, StringComparison.Ordinal);
+
+            string before = await tools.Observe("Alice");
+            Assert.Equal(3, CountItem(before, "Health potion"));
+            string dropped = await tools.DropItem("Alice", "Health potion", 1, ct);
+            Assert.Contains("dropped 1 Health potion", dropped, StringComparison.Ordinal);
+            Assert.Equal(2, CountItem(await tools.Observe("Alice"), "Health potion"));
+
+            string picked = await tools.PickUp("Bruna", cancellationToken: ct);
+            Assert.Contains("picked up", picked, StringComparison.Ordinal);
+            Assert.Equal(4, CountItem(await tools.Observe("Bruna"), "Health potion"));
+            Assert.Equal(2, CountItem(await tools.Observe("Alice"), "Health potion"));
+        }
+        finally
+        {
+            await session.StopAsync();
+        }
+    }
+
     private static async Task<string> WaitForObserveAsync(PlayTools tools, string player, string text, CancellationToken cancellationToken)
     {
         var started = Stopwatch.StartNew();

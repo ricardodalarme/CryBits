@@ -294,6 +294,29 @@ public sealed class PlayTools(PlaySession game)
         return game.With(() => $"{walked}, {(gone ? "picked up" : "the item is still there")}\n{Inventory(who)}");
     });
 
+    [McpServerTool(Name = "drop_item"), Description("Drop items from the inventory onto the ground. Default amount is 1.")]
+    public Task<string> DropItem(string player, string item, int amount = 1, CancellationToken cancellationToken = default) => Run(async () =>
+    {
+        Player who = game.Find(player);
+        int slot = game.With(() => game.Slot(who, item));
+        int before = game.With(() =>
+            who.Self?.Inventory is { } inventory && slot < inventory.Slots.Length
+                ? inventory[slot].Amount
+                : 0);
+        await game.SendAsync(() => who.Session.DropItemAsync(slot, amount, cancellationToken)).ConfigureAwait(false);
+        bool changed = await PlaySession.UntilAsync(
+            () => game.With(() => who.Self?.Inventory is not { } inventory
+                || slot >= inventory.Slots.Length
+                || inventory[slot].Amount < before),
+            2,
+            cancellationToken).ConfigureAwait(false);
+        return game.With(() => $"{(changed ? "dropped" : "the inventory did not change:")} {amount} {item}\n{Inventory(who)}\n{PlaySession.News(who)}");
+    });
+
+    [McpServerTool(Name = "drop"), Description("Alias of drop_item: drop items from the inventory onto the ground.")]
+    public Task<string> Drop(string player, string item, int amount = 1, CancellationToken cancellationToken = default) =>
+        DropItem(player, item, amount, cancellationToken);
+
     [McpServerTool(Name = "buy"), Description("Buy an item from the shop that sells it. When no shop is open, walks to the trader, talks and chooses the trade answer first.")]
     public Task<string> Buy(string player, string item, int amount = 1, CancellationToken cancellationToken = default) => Run(async () =>
     {

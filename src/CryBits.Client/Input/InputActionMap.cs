@@ -113,6 +113,7 @@ public sealed class InputActionMap
         Quests = J
         Mute = M
         Pickup = F
+        DropItem = Q
         """;
 
     /// <summary>Gets the controls bound to one action.</summary>
