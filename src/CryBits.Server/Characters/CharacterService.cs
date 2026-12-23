@@ -1,3 +1,4 @@
+using CryBits.Server.Admin;
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -25,6 +26,7 @@ public sealed class CharacterService : ICharacterService
     private readonly IPartyService _parties;
     private readonly TimeProvider _timeProvider;
     private readonly CharacterClaims _claims;
+    private readonly ModerationCache? _moderation;
 
     // One server owns the database, so counting and inserting under one lock keeps the cap.
     private readonly SemaphoreSlim _createGate = new(1, 1);
@@ -34,17 +36,20 @@ public sealed class CharacterService : ICharacterService
     /// <param name="parties">The party membership service.</param>
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
     /// <param name="claims">The registry of characters in use, shared with the sessions.</param>
+    /// <param name="moderation">The mute view told who owns each selected character, or <see langword="null"/>.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public CharacterService(
         IPersistenceStoreFactory storeFactory,
         IPartyService parties,
         TimeProvider? timeProvider = null,
-        CharacterClaims? claims = null)
+        CharacterClaims? claims = null,
+        ModerationCache? moderation = null)
     {
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
         _parties = parties ?? throw new ArgumentNullException(nameof(parties));
         _timeProvider = timeProvider ?? TimeProvider.System;
         _claims = claims ?? new CharacterClaims();
+        _moderation = moderation;
     }
 
     /// <inheritdoc />
@@ -237,6 +242,15 @@ public sealed class CharacterService : ICharacterService
         {
             return Result<CharacterSpawnRequest>.Fail(
                 CharacterErrors.PersistenceFailedError(party.Error));
+        }
+
+        if (_moderation is not null)
+        {
+            var account = await scope.Accounts.GetAsync(accountId, cancellationToken).ConfigureAwait(false);
+            _moderation.Track(
+                characterId,
+                accountId,
+                account.IsSuccess && (account.Value.Status & AccountStatusPolicy.Muted) != 0);
         }
 
         if (party.Value is not null)

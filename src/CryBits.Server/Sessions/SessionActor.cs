@@ -1275,6 +1275,12 @@ public sealed class SessionActor : IAsyncDisposable
                     return;
                 }
 
+                if (await CloseIfBannedAsync(authenticated.AccountId, Guid.Empty, cancellationToken)
+                        .ConfigureAwait(false))
+                {
+                    return;
+                }
+
                 await ApplyAsync(SessionTrigger.AuthenticationSucceeded, cancellationToken).ConfigureAwait(false);
                 if (State == SessionState.Closed)
                 {
@@ -1299,6 +1305,11 @@ public sealed class SessionActor : IAsyncDisposable
 
                 _characterId = selected.Spawn.CharacterId;
                 Volatile.Write(ref _character, CharacterStateMapper.ToSnapshot(selected.Spawn));
+                if (await CloseIfBannedAsync(AccountId, _characterId, cancellationToken).ConfigureAwait(false))
+                {
+                    return;
+                }
+
                 await ApplyAsync(SessionTrigger.CharacterSelected, cancellationToken).ConfigureAwait(false);
                 if (State == SessionState.Closed)
                 {
@@ -1642,6 +1653,26 @@ public sealed class SessionActor : IAsyncDisposable
             _machine.Apply(SessionTrigger.DrainCompleted, _clock.NowMilliseconds);
             await FinishCloseAsync(reason, CancellationToken.None).ConfigureAwait(false);
         }
+    }
+
+    private async ValueTask<bool> CloseIfBannedAsync(
+        Guid accountId,
+        Guid characterId,
+        CancellationToken cancellationToken)
+    {
+        if (!await _handshake!.IsBannedAsync(accountId, characterId, cancellationToken).ConfigureAwait(false))
+        {
+            return false;
+        }
+
+        await CloseLocalAsync(
+                SessionCloseReason.Banned,
+                sendProtocolError: false,
+                ProtocolErrorCode.None,
+                string.Empty,
+                cancellationToken)
+            .ConfigureAwait(false);
+        return true;
     }
 
     private bool TryPublishIdentity(Guid accountId, long credentialVersion, byte accessLevel = 0)

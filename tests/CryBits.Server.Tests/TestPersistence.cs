@@ -323,6 +323,9 @@ internal sealed class FakeBanRepository : IBanRepository
 {
     public List<BanRecord> Bans { get; } = [];
 
+    /// <summary>Runs after each lookup, so a test can store a ban right after a check answered.</summary>
+    public Action<BanKind>? AfterGet { get; set; }
+
     public Task<CryBits.Core.Results.Result<BanRecord>> GetAsync(
         BanKind kind,
         string target,
@@ -330,6 +333,7 @@ internal sealed class FakeBanRepository : IBanRepository
     {
         var found = Bans.FirstOrDefault(
             ban => ban.Kind == kind && string.Equals(ban.Target, Normalize(kind, target), StringComparison.Ordinal));
+        AfterGet?.Invoke(kind);
         return Task.FromResult(
             found is null
                 ? CryBits.Core.Results.Result<BanRecord>.Fail(PersistenceErrors.NotFoundError("missing"))

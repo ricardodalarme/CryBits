@@ -204,13 +204,13 @@ public sealed class AdminCommandsTests
     {
         var ct = TestContext.Current.CancellationToken;
         await using var harness = new OnlineServerHarness();
-        var moderation = new ModerationCache();
+        var moderation = harness.Moderation;
         var admin = CreateAdmin(harness, moderation);
         SessionActor actor = await harness.CompleteHandshakeAsync(ct);
 
         var muted = await admin.ExecuteAsync(new AdminCommand("mute", ["Alice"]), ct);
         Assert.True(muted.IsSuccess, muted.IsFailure ? muted.Error.Message : null);
-        Assert.True(moderation.IsMuted(actor.CharacterId));
+        Assert.True(moderation.IsMuted(harness.Account.Id));
         Assert.True(moderation.IsSilenced(new EntityKey(actor.CharacterId)));
 
         (int messages, int rejections) = RunChat(harness.Content, moderation, new EntityKey(actor.CharacterId));
@@ -219,11 +219,108 @@ public sealed class AdminCommandsTests
 
         var unmuted = await admin.ExecuteAsync(new AdminCommand("unmute", ["Alice"]), ct);
         Assert.True(unmuted.IsSuccess, unmuted.IsFailure ? unmuted.Error.Message : null);
-        Assert.False(moderation.IsMuted(actor.CharacterId));
+        Assert.False(moderation.IsMuted(harness.Account.Id));
 
         (messages, rejections) = RunChat(harness.Content, moderation, new EntityKey(actor.CharacterId));
         Assert.Equal(1, messages);
         Assert.Equal(0, rejections);
+    }
+
+    [Fact]
+    public async Task A_mute_belongs_to_the_account_and_survives_a_restart()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var harness = new OnlineServerHarness();
+        var admin = CreateAdmin(harness, harness.Moderation);
+        var second = TestData.Character("Alt", accountId: harness.Account.Id, characterId: Guid.CreateVersion7());
+        harness.CharactersRepository.Characters[second.Id] = second;
+
+        // By account name, with nobody online.
+        var muted = await admin.ExecuteAsync(new AdminCommand("mute", [harness.Username]), ct);
+        Assert.True(muted.IsSuccess, muted.IsFailure ? muted.Error.Message : null);
+        Assert.True(AccountStatusPolicy.IsActive(harness.Accounts.Accounts[harness.Account.Id].Status));
+
+        var restarted = new ModerationCache();
+        var characters = new CharacterService(harness.StoreFactory, harness.PartyService, moderation: restarted);
+        Assert.True((await characters.SelectAsync(harness.Account.Id, second.Id, 0, ct)).IsSuccess);
+        Assert.True(restarted.IsSilenced(new EntityKey(second.Id)));
+    }
+
+    [Theory]
+    [InlineData("kick", 1)]
+    [InlineData("mute", 1)]
+    [InlineData("ban", 2)]
+    [InlineData("reset-account", 2)]
+    public async Task A_command_against_a_higher_role_is_refused(string command, byte requester)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var harness = new OnlineServerHarness(withBans: true);
+        harness.Accounts.Accounts[harness.Account.Id] = harness.Account with { Access = 3 };
+        var admin = CreateAdmin(harness, harness.Moderation, recovery: new AccountRecoveryService(
+            harness.StoreFactory, harness.PasswordHasher, new NoSessions()));
+        SessionActor actor = await harness.CompleteHandshakeAsync(ct);
+        var target = command == "reset-account" ? harness.Username : "Alice";
+
+        var result = await admin.ExecuteAsync(
+            new AdminCommand(command, [target], "account:staff") { AccessLevel = requester, RequesterAccountId = Guid.CreateVersion7() },
+            ct);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(AdminErrors.Unauthorized, result.Error.Code);
+        Assert.Equal(SessionState.Active, actor.State);
+        Assert.False(harness.Moderation.IsMuted(harness.Account.Id));
+        Assert.Empty(((FakeBanRepository)harness.StoreFactory.Bans).Bans);
+    }
+
+    [Fact]
+    public async Task Ban_prefers_an_online_character_name_over_an_account_name()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var harness = new OnlineServerHarness(withBans: true);
+        var bystander = TestData.Account("bob", "unused", id: Guid.CreateVersion7());
+        harness.Accounts.Accounts[bystander.Id] = bystander;
+        harness.CharactersRepository.Characters[harness.Character.Id] =
+            TestData.Character("Bob", harness.Account.Id, harness.Character.Id) with { Version = 0 };
+        var admin = CreateAdmin(harness);
+        _ = await harness.CompleteHandshakeAsync(ct);
+
+        var banned = await admin.ExecuteAsync(new AdminCommand("ban", ["Bob"]), ct);
+
+        Assert.True(banned.IsSuccess, banned.IsFailure ? banned.Error.Message : null);
+        Assert.Equal(harness.Account.Id.ToString("D"), banned.Value.Values["target"]);
+    }
+
+    [Theory]
+    [InlineData(BanKind.Account)]
+    [InlineData(BanKind.Character)]
+    public async Task A_ban_stored_while_the_login_is_in_flight_still_closes_the_session(BanKind kind)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var harness = new OnlineServerHarness(withBans: true);
+        var bans = (FakeBanRepository)harness.StoreFactory.Bans;
+        // The last check before publication: the second for an account, the first for a character.
+        var remaining = kind == BanKind.Account ? 2 : 1;
+        bans.AfterGet = looked =>
+        {
+            if (looked == kind && --remaining == 0)
+            {
+                var id = kind == BanKind.Account ? harness.Account.Id : harness.Character.Id;
+                bans.Bans.Add(new BanRecord(Guid.CreateVersion7(), kind, id.ToString("D"), null, "host", DateTimeOffset.UnixEpoch));
+            }
+        };
+
+        OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(ct);
+        SessionActor actor = client.Actor;
+        try
+        {
+            _ = await harness.CompleteHandshakeOnAsync(client, ct);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+        }
+
+        await Wait.UntilAsync(() => actor.State == SessionState.Closed, "the banned session to close");
+        Assert.Equal(SessionCloseReason.Banned, actor.CloseReason);
     }
 
     [Fact]
@@ -689,14 +786,20 @@ public sealed class AdminCommandsTests
                 CryBits.Persistence.PersistenceErrors.InvalidStateError("audit store down")));
     }
 
+    private sealed class NoSessions : IAccountSessionTerminator
+    {
+        public int EndSessions(Guid accountId, long credentialVersion) => 0;
+    }
+
     private static AdminService CreateAdmin(
         OnlineServerHarness harness,
         ModerationCache? moderation = null,
-        IContentReloadSource? reloadSource = null) =>
+        IContentReloadSource? reloadSource = null,
+        AccountRecoveryService? recovery = null) =>
         new(
             harness.Manager,
             harness.World,
-            recovery: null,
+            recovery: recovery,
             authorization: new RoleAdminAuthorization(),
             store: harness.StoreFactory,
             bans: harness.Bans ?? new BanService(harness.StoreFactory),

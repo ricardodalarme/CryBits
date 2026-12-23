@@ -58,6 +58,16 @@ public interface ISessionHandshake
     /// <returns><see cref="SessionHandshakeOutcome.None"/> when accepted, or a rejection.</returns>
     SessionHandshakeOutcome AcknowledgeContent(long now);
 
+    /// <summary>
+    /// Whether an identity the session has just published is banned. A ban stored while the login or the
+    /// selection was in flight disconnects only the identities published by then, so the actor asks again.
+    /// </summary>
+    /// <param name="accountId">The published account.</param>
+    /// <param name="characterId">The published character, or <see cref="Guid.Empty"/> before selection.</param>
+    /// <param name="cancellationToken">Cancels the database call.</param>
+    /// <returns><see langword="true"/> when the session must close.</returns>
+    ValueTask<bool> IsBannedAsync(Guid accountId, Guid characterId, CancellationToken cancellationToken = default);
+
     /// <summary>Checks the handshake deadline against the server clock.</summary>
     /// <param name="now">The current server clock value.</param>
     /// <returns>A timeout rejection when expired, otherwise <see cref="SessionHandshakeOutcome.None"/>.</returns>
@@ -328,6 +338,15 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
                 "The message is not a client handshake message the server accepts."),
         };
     }
+
+    /// <inheritdoc />
+    public async ValueTask<bool> IsBannedAsync(
+        Guid accountId,
+        Guid characterId,
+        CancellationToken cancellationToken = default) =>
+        _bans is not null
+        && (await _bans.IsAccountBannedAsync(accountId, cancellationToken).ConfigureAwait(false)
+            || await _bans.IsCharacterBannedAsync(characterId, cancellationToken).ConfigureAwait(false));
 
     /// <inheritdoc />
     public void ReleaseClaim() => Interlocked.Exchange(ref _claim, null)?.Dispose();
