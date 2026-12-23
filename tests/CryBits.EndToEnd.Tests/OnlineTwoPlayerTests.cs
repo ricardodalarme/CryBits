@@ -246,6 +246,53 @@ public sealed class OnlineTwoPlayerTests
     }
 
     [Fact]
+    public async Task Two_players_trade_gold_for_potions_through_their_trade_windows()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using var server = await Server.StartAsync(ct);
+        await using LiveClientSession first = server.Client();
+        await using LiveClientSession second = server.Client();
+        await JoinAsync(first, "first_player", "Alice", ct);
+        await JoinAsync(second, "second_player", "Bruno", ct);
+        ClientScreens alice = Screens(first);
+        ClientScreens bruno = Screens(second);
+        int Frame()
+        {
+            var applied = first.Pump() + second.Pump();
+            alice.Update();
+            bruno.Update();
+            return applied;
+        }
+
+        var potion = new ContentId<ItemDefinition>(Guid.Parse("3f3fbc82-1cc1-57c1-8981-958a3893510d"));
+        var gold = new ContentId<ItemDefinition>(Guid.Parse("eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3"));
+        await WaitUntilAsync(
+            () => Sees(first, second) && Sees(second, first) && Count(first, gold) == 50 && Count(second, potion) == 3,
+            Frame,
+            ct);
+
+        Assert.True(alice.InviteToTrade(second.LocalPlayer.Key));
+        await WaitUntilAsync(() => bruno.TradeOpen && !alice.TradeWaiting, Frame, ct);
+        Assert.True(alice.OfferItem(SlotOf(first, gold), 20));
+        await WaitUntilAsync(() => bruno.TradePartnerOffers.Count == 1 && !alice.TradeWaiting, Frame, ct);
+        Assert.True(bruno.OfferItem(SlotOf(second, potion), 2));
+        await WaitUntilAsync(() => alice.TradePartnerOffers.Count == 1 && !bruno.TradeWaiting, Frame, ct);
+
+        Assert.True(alice.ConfirmTrade());
+        await WaitUntilAsync(() => bruno.TradePartnerConfirmed, Frame, ct);
+        Assert.True(bruno.ConfirmTrade());
+
+        await WaitUntilAsync(
+            () => Count(first, gold) == 30 && Count(first, potion) == 5
+                && Count(second, gold) == 70 && Count(second, potion) == 1,
+            Frame,
+            ct);
+        await WaitUntilAsync(() => alice.TradePartner.IsEmpty && bruno.TradePartner.IsEmpty, Frame, ct);
+        Assert.False(alice.TradeOpen);
+        Assert.False(bruno.TradeOpen);
+    }
+
+    [Fact]
     public async Task A_player_talks_to_the_shopkeeper_buys_sells_and_is_refused_what_they_cannot_afford()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
@@ -311,6 +358,13 @@ public sealed class OnlineTwoPlayerTests
 
         await NextAsync(client, events, ClientEventKind.ShopClosed, ct);
     }
+
+    private static ClientScreens Screens(LiveClientSession client) => new(
+        client,
+        client.Runtime,
+        client.Runtime.Synchronizer.World,
+        client.LocalPlayer,
+        () => ContentSnapshot.Empty);
 
     private static int SlotOf(LiveClientSession client, ContentId<ItemDefinition> item)
     {
