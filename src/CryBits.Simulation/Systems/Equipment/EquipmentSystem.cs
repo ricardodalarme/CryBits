@@ -9,6 +9,7 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Inventory;
 using InventorySystemType = CryBits.Simulation.Systems.Inventory.InventorySystem;
+using CombatComponent = CryBits.Contracts.Components.Combat;
 using ProgressionComponent = CryBits.Contracts.Components.Progression;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
@@ -61,6 +62,7 @@ namespace CryBits.Simulation.Systems.Equipment;
         typeof(PlayerProfile),
         typeof(ProgressionComponent),
         typeof(VitalsComponent),
+        typeof(CombatComponent),
     ],
     Writes = [typeof(InventoryState), typeof(EquipmentState), typeof(VitalsComponent)],
     After = [typeof(InventorySystemType)],
@@ -105,6 +107,12 @@ public sealed class EquipmentSystem : ISystem
         if (!TryGetActor(world, command.Actor, out var reason))
         {
             Reject(context, command.Actor, command.Sequence, reason);
+            return;
+        }
+
+        if (FightRules.InCombat(context.Content.Rules.FairPlay, world, context.Tick, command.Actor))
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InCombat);
             return;
         }
 
@@ -393,6 +401,12 @@ public sealed class EquipmentSystem : ISystem
         if (!TryGetActor(world, command.Actor, out var reason))
         {
             Reject(context, command.Actor, command.Sequence, reason);
+            return;
+        }
+
+        if (FightRules.InCombat(context.Content.Rules.FairPlay, world, context.Tick, command.Actor))
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InCombat);
             return;
         }
 

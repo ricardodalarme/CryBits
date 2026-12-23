@@ -32,4 +32,8 @@ safe place. Attacking a player also ends your own protection. Monsters ignore al
 
 Refused attacks say why. A player is told when they walk into danger and when they are safe again.
 
+While in combat, a player cannot trade, change equipment or log out cleanly. Closing the game or losing
+the connection leaves the character in the world until combat ends (and reconnecting before then returns
+to the same fight).
+
 Code that damages players (module effects and abilities) asks `FightRules.MayHurt` first.

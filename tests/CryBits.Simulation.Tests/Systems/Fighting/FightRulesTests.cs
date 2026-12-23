@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
 using CryBits.Contracts.Commands;
@@ -6,8 +7,13 @@ using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Core.Time;
+using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Equipment;
+using CryBits.Simulation.Tests.Domain;
 using CryBits.Simulation.Tests.Systems.Core;
+using CryBits.Simulation.Tests.Systems.Inventory;
 using Xunit;
 using CombatComponent = CryBits.Contracts.Components.Combat;
 
@@ -90,5 +96,53 @@ public sealed class FightRulesTests
         var victim = world.World.Read<CombatComponent>(bruna);
         Assert.Equal((1000L, 1000L), (attacker.FightTick, attacker.AggressionTick));
         Assert.Equal((1000L, 0L), (victim.FightTick, victim.AggressionTick));
+    }
+
+    [Fact]
+    public void Equip_and_unequip_are_refused_while_in_combat()
+    {
+        var content = InventoryTestKit.NewContent();
+        var zone = new InventoryZone(content, reservations: null);
+        var player = zone.AddPlayer(
+            1,
+            new TilePosition(2, 2),
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1)));
+
+        using (var write = zone.World.Write<CombatComponent>(player))
+        {
+            write.Value = write.Value with { FightTick = 100 };
+        }
+
+        // Still within CombatSeconds (10s = 300 ticks at 30 Hz).
+        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.RunPhase(SystemPhase.Simulation, 200);
+        var refused = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
+        Assert.Equal(CommandRejectionReason.InCombat, refused.Reason);
+        Assert.True(zone.World.Read<EquipmentState>(player).Get(EquipmentSlot.Weapon).IsEmpty);
+
+        // Once 300 ticks have elapsed since FightTick (tick 400), equip succeeds.
+        zone.AddCommand(new EquipCommand(player, 2, 0));
+        zone.RunPhase(SystemPhase.Simulation, 400);
+        Assert.Empty(zone.Events<CommandRejectedEvent>().ToArray());
+        Assert.Equal(InventoryTestKit.Sword, zone.World.Read<EquipmentState>(player).Get(EquipmentSlot.Weapon).Item);
+    }
+
+    [Fact]
+    public void Trade_invite_is_refused_while_either_player_is_in_combat()
+    {
+        var zone = new DomainZone(InventoryTestKit.NewContent());
+        var alice = zone.AddPlayer(1);
+        var bruna = zone.AddPlayer(2);
+
+        using (var write = zone.World.Write<CombatComponent>(alice))
+        {
+            write.Value = write.Value with { FightTick = 50 };
+        }
+
+        zone.AddCommand(new TradeInviteCommand(alice, 1, bruna));
+        zone.RunPhase(SystemPhase.GlobalDomain, 100);
+
+        var refused = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
+        Assert.Equal(CommandRejectionReason.InCombat, refused.Reason);
     }
 }

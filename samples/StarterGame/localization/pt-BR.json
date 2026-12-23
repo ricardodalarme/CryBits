@@ -483,6 +483,8 @@
     "ui.inventory.filter_all": "Todos",
     "ui.inventory.filter": "Filtro: {0}",
     "ui.shop.filtered": "Filtrado",
-    "ui.hud.stat_sources": "{0}: {1} (base {2}, fixo {3}, porcento {4}%)"
+    "ui.hud.stat_sources": "{0}: {1} (base {2}, fixo {3}, porcento {4}%)",
+    "ui.fight.in_combat": "Em combate ({0}s)",
+    "ui.fight.logout_blocked": "Em combate: aguarde {0}s antes de sair."
   }
 }

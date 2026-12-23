@@ -131,11 +131,26 @@ public sealed partial class ClientScreens
         b.Actions["client.create_character"] = CreateCharacter;
         b.Actions["client.delete_character"] = DeleteCharacter;
         b.Actions["client.play"] = () => Play();
-        b.Actions["client.logout"] = () => Run(async () =>
+        b.Actions["client.logout"] = () =>
         {
-            await _session.DisconnectAsync();
-            Open("Login");
-        });
+            if (InCombat)
+            {
+                var why = Format(
+                    "ui.fight.logout_blocked",
+                    "In combat: wait {0}s before logging out.",
+                    CombatSecondsLeft);
+                Log(why);
+                Announce(why);
+                return;
+            }
+
+            Run(async () =>
+            {
+                ClearCombat();
+                await _session.DisconnectAsync();
+                Open("Login");
+            });
+        };
         b.Lists["client.characters"] = () => [.. _characters.Select((c, index) => new ListEntry(
             Format(
                 "ui.characters.row",
