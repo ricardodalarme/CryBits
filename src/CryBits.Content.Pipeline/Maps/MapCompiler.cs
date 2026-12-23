@@ -250,6 +250,12 @@ internal static class MapCompiler
                 continue;
             }
 
+            if (TryParseCombinedFlags(text, out var combined))
+            {
+                flags[i] = combined;
+                continue;
+            }
+
             diagnostics.Error(
                 CompileDiagnosticCodes.UnknownEnum,
                 FormattableString.Invariant($"The tile flag '{text}' is not defined by the content model."),
@@ -259,6 +265,29 @@ internal static class MapCompiler
         }
 
         return ImmutableArray.Create(flags);
+    }
+
+    /// <summary>Parses a comma-separated list of tile flag names.</summary>
+    private static bool TryParseCombinedFlags(string text, out TileFlags flags)
+    {
+        flags = TileFlags.None;
+        if (!text.Contains(',', StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        foreach (var part in text.Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries))
+        {
+            if (!AuthoringValues.TryParseEnum<TileFlags>(part, out var single))
+            {
+                flags = TileFlags.None;
+                return false;
+            }
+
+            flags |= single;
+        }
+
+        return true;
     }
 
     private static CollisionMask MapCollision(

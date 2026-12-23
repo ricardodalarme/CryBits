@@ -342,7 +342,11 @@ internal static class ReferenceRules
 
         foreach (var asset in definition.AssetPalette)
         {
-            ValidateAsset(context, asset, source, "asset palette entry");
+            // An empty palette slot is the model's "nothing here" cell, not a broken reference.
+            if (!asset.IsEmpty)
+            {
+                ValidateAsset(context, asset, source, "asset palette entry");
+            }
         }
 
         if (definition.Environment.Music is { } music)
