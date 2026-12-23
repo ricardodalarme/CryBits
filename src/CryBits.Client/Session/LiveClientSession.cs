@@ -1173,14 +1173,13 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
     /// <inheritdoc />
     public async ValueTask DisposeAsync()
     {
-        await StopReceiveLoopAsync().ConfigureAwait(false);
-
         if (_connection is not null)
         {
-            await _connection.DisposeAsync().ConfigureAwait(false);
-            _connection = null;
+            await DisconnectAsync().ConfigureAwait(false);
         }
 
+        await StopReceiveLoopAsync().ConfigureAwait(false);
+        _connection = null;
         _receiveGate.Dispose();
     }
 

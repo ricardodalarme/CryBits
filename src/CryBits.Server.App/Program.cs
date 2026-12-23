@@ -6,7 +6,10 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 
 var migrate = args.Contains("--migrate", StringComparer.Ordinal);
-var arguments = args.Where(static argument => argument != "--migrate").ToArray();
+var exitOnEof = args.Contains("--exit-on-eof", StringComparer.Ordinal);
+var arguments = args
+    .Where(static argument => argument is not "--migrate" and not "--exit-on-eof")
+    .ToArray();
 var builder = WebApplication.CreateBuilder(arguments);
 builder.Configuration.AddCommandLine(arguments, new Dictionary<string, string>
 {
@@ -23,7 +26,11 @@ if (string.IsNullOrEmpty(builder.Configuration["urls"]))
 }
 
 builder.Services.AddCryBitsServer(builder.Configuration);
-builder.Services.AddHostedService<ServerConsole>();
+builder.Services.AddSingleton(new ServerConsoleOptions(exitOnEof));
+builder.Services.AddHostedService(provider => new ServerConsole(
+    provider.GetRequiredService<CryBits.Server.Admin.IAdminService>(),
+    provider.GetRequiredService<ServerConsoleOptions>(),
+    provider.GetRequiredService<IHostApplicationLifetime>()));
 builder.Services.AddHealthChecks().AddCheck<ServerHealthCheck>("server");
 
 // The host owns the graceful-shutdown budget; the server options feed it so one value governs both.
