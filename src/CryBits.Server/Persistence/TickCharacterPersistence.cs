@@ -986,7 +986,13 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         owner.RawTick = drop.Tick.Value;
         owner.ProjectionConsumed = false;
 
-        _droppedStacks[drop.GroundItem] = new DroppedStack(drop.Zone, drop.Owner, owner.CharacterId);
+        _droppedStacks[drop.GroundItem] = new DroppedStack(
+            drop.Zone,
+            drop.Owner,
+            owner.CharacterId,
+            drop.Item,
+            drop.Amount,
+            drop.MaxStack > 0 ? drop.MaxStack : int.MaxValue);
         return true;
     }
 
@@ -1195,11 +1201,13 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         return false;
     }
 
-    /// <summary>Forgets the ground stacks of a zone that is being torn down.</summary>
+    /// <summary>Returns the ground stacks of a zone that is being torn down to their owners.</summary>
     /// <param name="zone">The zone being torn down.</param>
     /// <remarks>
-    /// The ground entities are destroyed with the zone's world and ground items are not durable, so the
-    /// stacks are gone. Their droppers' records already exclude them.
+    /// The ground entities are destroyed with the zone's world, so a stack nobody picked up can no longer
+    /// be reached in the world. Instead of losing it, the stack is placed back in its dropper's durable
+    /// record and a disconnect-priority save is queued; the next login loads the item once in the
+    /// inventory. A stack whose owner cannot hold it is logged rather than silently dropped.
     /// </remarks>
     public void ForgetZoneGround(ZoneId zone)
     {
@@ -1210,14 +1218,156 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
         lock (_stateGate)
         {
-            foreach (var key in _droppedStacks.Where(stack => stack.Value.Zone.Equals(zone)).Select(stack => stack.Key).ToArray())
+            foreach (var key in _droppedStacks
+                         .Where(stack => stack.Value.Zone.Equals(zone))
+                         .Select(stack => stack.Key)
+                         .ToArray())
             {
-                ForgetDropLocked(key);
+                ReturnDropLocked(key);
             }
         }
     }
 
-    /// <summary>Forgets a ground stack that left the world without a pickup.</summary>
+    /// <summary>Returns every remaining ground stack to its owner before a shutdown flush.</summary>
+    /// <remarks>
+    /// A graceful stop clears the zone worlds after the sessions drain, so the ground entities vanish even
+    /// though the persistence boundary has not been sealed yet. Calling this before the flush turns every
+    /// unpicked stack back into its owner's durable inventory and saves it, so a stop neither loses nor
+    /// duplicates the item.
+    /// </remarks>
+    public void ReturnAllGround()
+    {
+        lock (_stateGate)
+        {
+            foreach (var key in _droppedStacks.Keys.ToArray())
+            {
+                ReturnDropLocked(key);
+            }
+        }
+    }
+
+    /// <summary>Returns one ground stack to its owner's durable record and queues the save.</summary>
+    private void ReturnDropLocked(EntityKey groundItem)
+    {
+        if (!_droppedStacks.Remove(groundItem, out var stack))
+        {
+            return;
+        }
+
+        if (!_entriesByCharacter.TryGetValue(stack.OwnerCharacterId, out var owner))
+        {
+            _logger.LogError(
+                "The ground stack {GroundItem} owned by character {CharacterId} had no custody entry on zone teardown; its {Amount} of item {Item} could not be returned.",
+                groundItem,
+                stack.OwnerCharacterId,
+                stack.Amount,
+                stack.Item);
+            return;
+        }
+
+        var returned = WithReturnedStack(owner.Raw, stack.Item, stack.Amount, stack.MaxStack);
+        if (returned is null)
+        {
+            _logger.LogError(
+                "The ground stack {GroundItem} owned by character {CharacterId} could not be returned because the inventory is full; its {Amount} of item {Item} was lost.",
+                groundItem,
+                stack.OwnerCharacterId,
+                stack.Amount,
+                stack.Item);
+            PruneEntryLocked(owner);
+            return;
+        }
+
+        owner.Raw = returned;
+        owner.RawTick = Math.Max(owner.RawTick, _tick.Value);
+        owner.ProjectionConsumed = false;
+        _queue.Discard(owner.CharacterId);
+        if (!TryEnqueueRecord(owner.Raw, CharacterSavePriority.Disconnect))
+        {
+            _logger.LogError(
+                "The returned ground stack of character {CharacterId} could not be queued for saving; it stays in memory only.",
+                owner.CharacterId);
+        }
+
+        PruneEntryLocked(owner);
+    }
+
+    /// <summary>Builds a record whose inventory holds a returned dropped stack.</summary>
+    private CharacterRecord? WithReturnedStack(
+        CharacterRecord record,
+        ContentId<ItemDefinition> item,
+        int amount,
+        int maxStack)
+    {
+        var slots = record.State.Inventory;
+        var next = new List<InventorySlotState>(slots.Length + 1);
+        next.AddRange(slots);
+        var remaining = amount;
+        var cap = maxStack > 0 ? maxStack : int.MaxValue;
+
+        for (var index = 0; index < next.Count && remaining > 0; index++)
+        {
+            var slot = next[index];
+            if (slot.IsEmpty || !slot.Item.Equals(item))
+            {
+                continue;
+            }
+
+            var room = cap == int.MaxValue ? remaining : Math.Max(0, cap - slot.Amount);
+            var take = Math.Min(room, remaining);
+            if (take > 0)
+            {
+                next[index] = slot with { Amount = slot.Amount + take };
+                remaining -= take;
+            }
+        }
+
+        var used = new bool[InventorySlotState.Capacity];
+        foreach (var slot in next)
+        {
+            if (slot.Slot >= 0 && slot.Slot < used.Length)
+            {
+                used[slot.Slot] = true;
+            }
+        }
+
+        for (var index = 0; index < used.Length && remaining > 0; index++)
+        {
+            if (used[index])
+            {
+                continue;
+            }
+
+            var take = Math.Min(remaining, cap);
+            next.Add(new InventorySlotState(index, item, take));
+            remaining -= take;
+        }
+
+        if (remaining > 0)
+        {
+            for (var index = 0; index < next.Count && remaining > 0; index++)
+            {
+                var slot = next[index];
+                if (slot.IsEmpty || !slot.Item.Equals(item))
+                {
+                    continue;
+                }
+
+                next[index] = slot with { Amount = slot.Amount + remaining };
+                remaining = 0;
+            }
+        }
+
+        if (remaining > 0)
+        {
+            return null;
+        }
+
+        var state = record.State with { Inventory = [.. next] };
+        return record.WithState(state, record.ContentRevision, _timeProvider.GetUtcNow(), record.LastSeenAt);
+    }
+
+    /// <summary>Forgets a ground stack that expired or was destroyed without a pickup.</summary>
     private void ForgetDropLocked(EntityKey groundItem)
     {
         if (_droppedStacks.Remove(groundItem, out var stack))
@@ -2115,7 +2265,13 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     }
 
     /// <summary>Where a player-dropped stack lies and who dropped it.</summary>
-    private readonly record struct DroppedStack(ZoneId Zone, EntityKey OwnerKey, Guid OwnerCharacterId);
+    private readonly record struct DroppedStack(
+        ZoneId Zone,
+        EntityKey OwnerKey,
+        Guid OwnerCharacterId,
+        ContentId<ItemDefinition> Item,
+        int Amount,
+        int MaxStack);
 
     /// <summary>The staged item custody operation kind.</summary>
     private enum CustodyKind

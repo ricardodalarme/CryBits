@@ -1064,8 +1064,13 @@ public sealed class ServerTickHost :
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns><see langword="true"/> when every pending snapshot was written.</returns>
     /// <remarks>This is the only step that awaits storage, and it runs on the host thread, never on the tick.</remarks>
-    public Task<bool> FlushPersistenceAsync(TimeSpan timeout, CancellationToken cancellationToken = default) =>
-        _persistence.FlushAsync(timeout, cancellationToken);
+    public Task<bool> FlushPersistenceAsync(TimeSpan timeout, CancellationToken cancellationToken = default)
+    {
+        // The zone worlds are cleared after the flush, so return every unpicked ground stack to its owner
+        // before the boundary seals; a stop then loses and duplicates nothing.
+        _persistence.ReturnAllGround();
+        return _persistence.FlushAsync(timeout, cancellationToken);
+    }
 
     /// <inheritdoc />
     public TickResult Execute(Tick tick)

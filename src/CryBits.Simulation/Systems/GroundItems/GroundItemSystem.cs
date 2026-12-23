@@ -175,7 +175,7 @@ public sealed class GroundItemSystem : ISystem
             return;
         }
 
-        if (!context.Content.Definitions.Items.TryGet(stack.Item, out _))
+        if (!context.Content.Definitions.Items.TryGet(stack.Item, out var definition))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
@@ -213,6 +213,7 @@ public sealed class GroundItemSystem : ISystem
                 OwnerEquipment = world.Has<EquipmentState>(command.Actor)
                     ? world.Read<EquipmentState>(command.Actor)
                     : null,
+                MaxStack = definition.MaxStack > 0 ? definition.MaxStack : int.MaxValue,
             };
 
             if (!_custody.TryRecordDrop(in drop))

@@ -62,6 +62,10 @@ public readonly record struct ItemDropCustody(
 {
     /// <summary>The owner's equipment at the drop, or <see langword="null"/> when it has none.</summary>
     public EquipmentState? OwnerEquipment { get; init; }
+
+    /// <summary>The item's authored maximum stack, or zero when the caller has no definition.</summary>
+    /// <remarks>Used to return a dropped stack to its owner without exceeding the stack cap.</remarks>
+    public int MaxStack { get; init; }
 }
 
 /// <summary>
