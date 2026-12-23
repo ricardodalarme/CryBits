@@ -21,6 +21,7 @@ registrar.RegisterInstance(typeof(HistoryGiveCommand), new HistoryGiveCommand(co
 registrar.RegisterInstance(typeof(HistoryTakeCommand), new HistoryTakeCommand(console));
 registrar.RegisterInstance(typeof(HistoryUndoTradeCommand), new HistoryUndoTradeCommand(console));
 registrar.RegisterInstance(typeof(HistoryPruneCommand), new HistoryPruneCommand(console));
+registrar.RegisterInstance(typeof(AgentRunCommand), new AgentRunCommand(console));
 
 var app = new CommandApp(registrar);
 app.Configure(config =>
@@ -56,6 +57,8 @@ app.Configure(config =>
     });
     config.AddCommand<CryBits.Cli.Mcp.McpCommand>("mcp")
         .WithDescription("Serve the play tools to an AI agent over stdio ");
+    config.AddCommand<AgentRunCommand>("agent-run")
+        .WithDescription("Run exploratory agent test missions with time and cost limits and produce a deduplicated report ");
 });
 
 return await app.RunAsync(args);
