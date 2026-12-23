@@ -48,6 +48,7 @@ public sealed class ClientRuntime : IReplicaChangeSink
     private PredictionQueue? _prediction;
     private ContentRevision _predictionRevision;
     private ulong _tick;
+    private ulong _serverTick;
 
     /// <summary>Creates a runtime façade.</summary>
     /// <param name="synchronizer">The replica pipeline to drive.</param>
@@ -88,6 +89,9 @@ public sealed class ClientRuntime : IReplicaChangeSink
     /// <summary>The durable key of the predicted entity, or <see cref="EntityKey.Empty"/>.</summary>
     public EntityKey LocalPlayerKey => Synchronizer.LocalPlayerKey;
 
+    /// <summary>The server tick of the newest snapshot, sent every tick whether anything moved or not.</summary>
+    public ulong ServerTick => _serverTick;
+
     /// <summary>Applies one decoded snapshot from the snapshot channel end to end.</summary>
     /// <param name="snapshot">The decoded snapshot.</param>
     /// <returns>What the replica pipeline did with the snapshot.</returns>
@@ -121,6 +125,7 @@ public sealed class ClientRuntime : IReplicaChangeSink
 
         if (result.Applied)
         {
+            _serverTick = result.ServerTick;
             _diagnostics?.RecordSnapshotApplied(result.Spawned, result.Updated, result.Despawned);
         }
         else if (result.Superseded)

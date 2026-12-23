@@ -18,22 +18,15 @@ internal sealed partial class WorldView
     // Players carry a small light, so nobody is lost in a black cave.
     private const int PlayerLightRadius = 5 * WorldUnits.PerTile / 2;
 
-    // How long the sky takes to change its mind.
-    private const float WeatherFadeSeconds = 4f;
-
     private readonly LightField _lightField = new();
     private readonly List<LightSource> _lights = [];
     private MapContent? _litMap;
     private ImmutableArray<LightSource> _tileLights = [];
 
-    private MapContent? _skyMap;
-    private WeatherDefinition? _weather;
-    private float _weatherAmount;
+    private readonly SkyState _sky = new();
     private bool _underRoof;
-    private double _skySeconds;
-    private long _flash = -1;
 
-    /// <summary>What a player chose about flashing and the amount of weather.</summary>
+    /// <summary>Whether lightning is a soft glow that does not flicker.</summary>
     public bool ReduceFlashing { get; set; }
 
     /// <summary>World ticks that had passed when the server's ticks started.</summary>
@@ -44,70 +37,37 @@ internal sealed partial class WorldView
 
     /// <summary>The minute of the game day, or <see langword="null"/> for a game without a clock.</summary>
     public int? MinuteOfDay => _content.Rules.Clock.Runs
-        ? _content.Rules.Clock.MinuteOfDay((ulong)(_skySeconds * TickRate), TickRate)
+        ? _content.Rules.Clock.MinuteOfDay((ulong)(_sky.Seconds * TickRate), TickRate)
         : null;
 
     /// <summary>Whether weather draws fewer particles.</summary>
     public bool LessWeather { get; set; }
 
     /// <summary>The weather around the player, or <see langword="null"/> under a roof or a clear sky.</summary>
-    public WeatherDefinition? Weather => _underRoof || _weatherAmount <= 0 ? null : _weather;
+    public WeatherDefinition? Weather => _underRoof || _sky.Amount <= 0 ? null : _sky.Weather;
 
     /// <summary>How much of <see cref="Weather"/> is there, from 0 to 1.</summary>
-    public float WeatherAmount => Weather is null ? 0 : _weatherAmount;
+    public float WeatherAmount => Weather is null ? 0 : _sky.Amount;
 
     /// <summary>Whether lightning struck since the last call, so thunder can follow.</summary>
-    public bool TakeThunder()
+    public bool TakeThunder() => _sky.TakeStrike() && Weather is not null;
+
+    /// <summary>Moves the sky on: the time, which weather falls, and how much of it.</summary>
+    /// <param name="seconds">Real seconds since the last frame.</param>
+    /// <param name="map">The map the player is on.</param>
+    /// <param name="serverTick">The tick of the newest snapshot, moving or not.</param>
+    public void UpdateSky(double seconds, MapContent map, ulong serverTick)
     {
-        if (Weather is not { LightningPerMinute: > 0 } weather)
-        {
-            return false;
-        }
-
-        var brightness = WeatherField.Lightning(weather.LightningPerMinute, _skySeconds, out var flash);
-        if (brightness <= 0 || flash == _flash)
-        {
-            return false;
-        }
-
-        _flash = flash;
-        return true;
-    }
-
-    /// <summary>Moves the sky on: which weather falls, and how much of it.</summary>
-    public void UpdateSky(double seconds, MapContent map)
-    {
-        // The sky follows the server's tick, smoothed by frame time, so two players see the same moment.
-        var server = (_newestTick + ClockOffset) / (double)TickRate;
-        _skySeconds = Math.Abs(_skySeconds + seconds - server) > 0.5 ? server : _skySeconds + seconds;
-
+        // The sky follows the server, so two players see the same moment.
+        _sky.Advance(seconds, serverTick + ClockOffset, TickRate);
         var environment = map.Definition.Environment;
-        WeatherDefinition? wanted = WeatherForecast.Falls(map.Definition.Id, environment, (ulong)(_skySeconds * TickRate))
+        WeatherDefinition? wanted = WeatherForecast.Falls(map.Definition.Id, environment, (ulong)(_sky.Seconds * TickRate))
             && environment.Weather is { } id
             && _content.Definitions.Weathers.TryGet(id, out var found)
                 ? found
                 : null;
         _underRoof = environment.Indoors || UnderRoof(map);
-
-        if (!ReferenceEquals(map, _skyMap))
-        {
-            // Arriving on a map finds its sky as it is.
-            _skyMap = map;
-            _weather = wanted;
-            _weatherAmount = wanted is null ? 0 : 1;
-            return;
-        }
-
-        var step = (float)(seconds / WeatherFadeSeconds);
-        if (wanted is not null)
-        {
-            _weather = wanted;
-            _weatherAmount = Math.Min(1, _weatherAmount + step);
-        }
-        else
-        {
-            _weatherAmount = Math.Max(0, _weatherAmount - step);
-        }
+        _sky.Turn(seconds, map, wanted);
     }
 
     private bool UnderRoof(MapContent map)
@@ -155,8 +115,8 @@ internal sealed partial class WorldView
         var flash = 0f;
         if (weather is not null)
         {
-            WeatherField.AddParticles(overlays, view, pixel, weather, _skySeconds, LessWeather ? amount / 3 : amount);
-            flash = WeatherField.Lightning(weather.LightningPerMinute, _skySeconds, out _) * amount;
+            WeatherField.AddParticles(overlays, view, pixel, weather, _sky.Seconds, LessWeather ? amount / 3 : amount);
+            flash = _sky.Flash;
         }
 
         // A roof keeps out the night as well as the rain. Weather dims what is left lit, and lightning
@@ -182,7 +142,7 @@ internal sealed partial class WorldView
         if (_content.Assets.TryGet(picture, out var descriptor))
         {
             WeatherField.AddFog(
-                overlays, view, pixel, picture, descriptor.Width, descriptor.Height, opacity, _skySeconds);
+                overlays, view, pixel, picture, descriptor.Width, descriptor.Height, opacity, _sky.Seconds);
         }
     }
 

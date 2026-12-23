@@ -177,7 +177,7 @@ internal sealed partial class CryBitsGame : Game
         {
             _world.ClockOffset = _graph.Session.ClockOffset;
             _world.TickRate = _graph.Session.TickRate;
-            _world.UpdateSky(gameTime.ElapsedGameTime.TotalSeconds, sky);
+            _world.UpdateSky(gameTime.ElapsedGameTime.TotalSeconds, sky, _graph.Runtime.ServerTick);
             _screens.TellTime(_world.MinuteOfDay);
         }
 

@@ -12,6 +12,10 @@ namespace CryBits.Rendering.Atmosphere;
 /// </summary>
 public static class WeatherField
 {
+    private const int MaxFlashesPerMinute = 30;
+
+    private const double FlashGapSeconds = 1.2;
+
     // The size of the view the particle count of a weather is written for, in art pixels.
     private const long ReferenceArea = 427L * 240L;
 
@@ -170,10 +174,11 @@ public static class WeatherField
             return 0f;
         }
 
-        // At most one flash per slot, at a different moment of each.
-        var slot = 60.0 / perMinute;
+        // At most one flash per slot, at a different moment of each, and never close to the next one:
+        // flashing several times a second can harm people.
+        var slot = 60.0 / Math.Min(perMinute, MaxFlashesPerMinute);
         var index = (long)(seconds / slot);
-        var at = (index + (Scramble((uint)index) % 1000 / 1000.0 * 0.7)) * slot;
+        var at = (index * slot) + (Scramble((uint)index) % 1000 / 1000.0 * (slot - FlashGapSeconds));
         var age = seconds - at;
         if (age < 0)
         {
