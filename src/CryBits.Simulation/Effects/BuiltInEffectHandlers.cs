@@ -1,5 +1,7 @@
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
+using CryBits.Core.Determinism;
 using CryBits.Core.Math;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Systems.Common;
@@ -278,4 +280,135 @@ internal sealed class RemoveStatusEffectHandler : IEffectHandler<RemoveStatusEff
 {
     /// <inheritdoc />
     public bool Apply(EffectContext context, RemoveStatusEffect effect) => false;
+}
+
+/// <summary>Changes a character or world variable.</summary>
+internal sealed class SetVariableEffectHandler : IEffectHandler<SetVariableEffect>
+{
+    /// <inheritdoc />
+    public bool Apply(EffectContext context, SetVariableEffect effect)
+    {
+        var owner = effect.Scope switch
+        {
+            VariableScope.World => Guid.Empty,
+            VariableScope.Character when context.World.Has<PlayerProfile>(context.Target) =>
+                context.World.Entities.Key(context.Target).Value,
+            _ => (Guid?)null,
+        };
+        if (context.Variables is not { } variables || owner is not { } ownerId)
+        {
+            return false;
+        }
+
+        return variables.ApplyOperation(
+            effect.Scope,
+            ownerId,
+            effect.Key,
+            effect.Operation,
+            effect.Value,
+            effect.MaxValue,
+            DeterministicRandom.Create(context.RandomSeed));
+    }
+}
+
+/// <summary>Refills hit points and magic points.</summary>
+internal sealed class FullRestoreEffectHandler : IEffectHandler<FullRestoreEffect>
+{
+    /// <inheritdoc />
+    public bool Apply(EffectContext context, FullRestoreEffect effect)
+    {
+        var world = context.World;
+        if (!world.Has<Vitals>(context.Target))
+        {
+            return false;
+        }
+
+        var vitals = world.Read<Vitals>(context.Target);
+        if (vitals.Hp < vitals.MaxHp || vitals.Mp < vitals.MaxMp)
+        {
+            using var write = world.Write<Vitals>(context.Target);
+            write.Value = vitals with { Hp = vitals.MaxHp, Mp = vitals.MaxMp };
+        }
+
+        return true;
+    }
+}
+
+/// <summary>Damages the target and heals the user by a share of the damage actually dealt.</summary>
+internal sealed class DrainEffectHandler : IEffectHandler<DrainEffect>
+{
+    /// <inheritdoc />
+    public bool Apply(EffectContext context, DrainEffect effect)
+    {
+        var world = context.World;
+        if (effect.Amount <= 0 || context.Source == context.Target || !world.Has<Vitals>(context.Target))
+        {
+            return false;
+        }
+
+        var before = world.Read<Vitals>(context.Target).Hp;
+        if (!new DamageEffectHandler().Apply(context, new DamageEffect(effect.Amount)))
+        {
+            return false;
+        }
+
+        var dealt = before - world.Read<Vitals>(context.Target).Hp;
+        var healed = (long)dealt * effect.HealPercent / 100;
+        if (healed <= 0 || context.Source.IsNone || !world.Has<Vitals>(context.Source))
+        {
+            return true;
+        }
+
+        var user = world.Read<Vitals>(context.Source);
+        using var write = world.Write<Vitals>(context.Source);
+        write.Value = user with { Hp = (int)Math.Min(user.MaxHp, user.Hp + healed) };
+        return true;
+    }
+}
+
+/// <summary>Brings a dead target back with a share of its hit points.</summary>
+internal sealed class ReviveEffectHandler : IEffectHandler<ReviveEffect>
+{
+    /// <inheritdoc />
+    public bool Apply(EffectContext context, ReviveEffect effect)
+    {
+        var world = context.World;
+        if (!world.Has<Vitals>(context.Target))
+        {
+            return false;
+        }
+
+        var vitals = world.Read<Vitals>(context.Target);
+        if (!vitals.IsDead || vitals.MaxHp <= 0)
+        {
+            return false;
+        }
+
+        var hp = Math.Max(1, (long)vitals.MaxHp * effect.HpPercent / 100);
+        using var write = world.Write<Vitals>(context.Target);
+        write.Value = vitals with { Hp = (int)Math.Min(vitals.MaxHp, hp) };
+        return true;
+    }
+}
+
+/// <summary>Grants unspent stat points.</summary>
+internal sealed class GiveStatPointsEffectHandler : IEffectHandler<GiveStatPointsEffect>
+{
+    /// <inheritdoc />
+    public bool Apply(EffectContext context, GiveStatPointsEffect effect)
+    {
+        var world = context.World;
+        if (effect.Amount <= 0 || !world.Has<Progression>(context.Target))
+        {
+            return false;
+        }
+
+        var progression = world.Read<Progression>(context.Target);
+        using var write = world.Write<Progression>(context.Target);
+        write.Value = progression with
+        {
+            StatPoints = (int)Math.Min(int.MaxValue, (long)progression.StatPoints + effect.Amount),
+        };
+        return true;
+    }
 }

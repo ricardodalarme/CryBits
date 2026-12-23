@@ -35,4 +35,19 @@ public static class EffectTypes
 
     /// <summary>Removes a named status from the target.</summary>
     public const string RemoveStatus = "remove_status";
+
+    /// <summary>Mutates a character or world variable or switch.</summary>
+    public const string SetVariable = "set_variable";
+
+    /// <summary>Restores the target's hit points and magic points to full.</summary>
+    public const string FullRestore = "full_restore";
+
+    /// <summary>Damages the target and heals the source for a percentage of the damage dealt.</summary>
+    public const string Drain = "drain";
+
+    /// <summary>Revives a dead target with a percentage of its maximum hit points.</summary>
+    public const string Revive = "revive";
+
+    /// <summary>Grants unspent stat points to the target.</summary>
+    public const string GiveStatPoints = "give_stat_points";
 }

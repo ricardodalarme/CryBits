@@ -795,6 +795,30 @@ internal static class ContentSectionWriters
                 writer.WriteString(remove.Status);
                 break;
 
+            case SetVariableEffect setVar:
+                writer.WriteString(setVar.Key);
+                writer.WriteByte((byte)setVar.Scope);
+                writer.WriteByte((byte)setVar.Operation);
+                writer.WriteUInt64(unchecked((ulong)setVar.Value));
+                writer.WriteUInt64(unchecked((ulong)setVar.MaxValue));
+                break;
+
+            case FullRestoreEffect:
+                break;
+
+            case DrainEffect drain:
+                writer.WriteInt32(drain.Amount);
+                writer.WriteInt32(drain.HealPercent);
+                break;
+
+            case ReviveEffect revive:
+                writer.WriteInt32(revive.HpPercent);
+                break;
+
+            case GiveStatPointsEffect statPoints:
+                writer.WriteInt32(statPoints.Amount);
+                break;
+
             default:
                 if (!registry.TryGetCodec(effect.GetType(), out var codec))
                 {
@@ -806,6 +830,17 @@ internal static class ContentSectionWriters
                 WriteEffectFields(writer, codec.WriteFields(effect));
                 break;
         }
+
+        writer.WriteByte((byte)effect.Target);
+        writer.WriteInt32(effect.AreaRadiusTiles);
+        writer.WriteInt32(effect.ChancePercent);
+        writer.WriteBool(effect.AmountFormula is not null);
+        if (effect.AmountFormula is { } formula)
+        {
+            writer.WriteString(formula);
+        }
+
+        writer.WriteString(ConditionJson.SerializeList(effect.Conditions));
     }
 
     private static void WriteEffectFields(SectionWriter writer, EffectFields fields)

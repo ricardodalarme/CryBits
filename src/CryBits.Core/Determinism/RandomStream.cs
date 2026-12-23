@@ -46,4 +46,7 @@ public static class RandomStream
 
     /// <summary>Content generation and editor-time procedural placement.</summary>
     public const uint Content = 9;
+
+    /// <summary>Effect chance rolls, formula randomness and random variable operations.</summary>
+    public const uint Effects = 10;
 }

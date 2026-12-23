@@ -5,6 +5,7 @@ using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Systems.Inventory;
+using CryBits.Simulation.Variables;
 
 namespace CryBits.Simulation.Effects;
 
@@ -77,9 +78,13 @@ public readonly ref struct EffectContext
         CryBits.Core.Ids.EntityHandle source,
         CryBits.Core.Ids.EntityHandle target,
         int depth,
-        IPartyQuery? parties = null)
+        IPartyQuery? parties,
+        VariableStore? variables = null,
+        ulong randomSeed = 0)
     {
         Parties = parties;
+        Variables = variables;
+        RandomSeed = randomSeed;
         World = world;
         Content = content;
         Tick = tick;
@@ -121,6 +126,12 @@ public readonly ref struct EffectContext
 
     /// <summary>The zero-based chain depth of this request.</summary>
     public int Depth { get; }
+
+    /// <summary>The variable store, or <see langword="null"/> when the zone has none.</summary>
+    public VariableStore? Variables { get; }
+
+    /// <summary>A seed from the zone's effect stream, different for every application.</summary>
+    public ulong RandomSeed { get; }
 
     /// <summary>Requests a follow-up effect on the same target, keeping the current source.</summary>
     /// <param name="target">The entity to receive the follow-up effect.</param>
