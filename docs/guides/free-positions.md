@@ -58,8 +58,7 @@ workspace edit accept the placement on its tile.
 
 `MapAreaSystem` loops over the entities that carry a position and tests only the map's authored areas in
 identifier order; a map with ten areas costs 2 000 rectangle tests for 200 players per tick, with no
-allocation. The 200-player load matrix (areas not authored in the benchmark map) measured 43.75 ms p99
-spread and 127 ms p99 clustered within the 150 ms and 500 ms budget ceilings.
+allocation. The 200-player load matrix (areas not authored in the benchmark map) measured 5.09 ms p99 spread and 15.55 ms p99 clustered within the 150 ms and 500 ms budget ceilings.
 
 ## Current limits
 
