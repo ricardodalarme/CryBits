@@ -2035,6 +2035,11 @@ public sealed class ServerTickHost :
 
         if (result.Success)
         {
+            if (result.AlreadySentThisTick)
+            {
+                return false;
+            }
+
             _metrics.KeyframeServed();
             var send = entry.Sender.SendKeyframeResponseAsync(result);
             if (!send.IsCompletedSuccessfully)

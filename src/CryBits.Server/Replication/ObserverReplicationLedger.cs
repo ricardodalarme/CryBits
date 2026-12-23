@@ -106,6 +106,7 @@ public sealed class ObserverReplicationLedger
     private bool _hasBaseline;
     private bool _resyncRequired;
     private uint _keyframeOutstanding;
+    private bool _keyframeOutstandingReliable;
     private long _keyframeOutstandingTick;
     private long _lastKeyframeResponseTick = -1;
     private long _lastKeyframeHandledTick = -1;
@@ -338,6 +339,24 @@ public sealed class ObserverReplicationLedger
         && _ackedSequence < _keyframeOutstanding
         && tick - _keyframeOutstandingTick < resendTicks;
 
+    /// <summary>
+    /// Returns whether a reliable keyframe for this zone is already on its way and was sent less than
+    /// <paramref name="resendTicks"/> ago.
+    /// </summary>
+    internal bool AwaitsReliableKeyframe(ObserverInterest observer, long tick, int resendTicks) =>
+        _keyframeOutstandingReliable && AwaitsKeyframe(observer, tick, resendTicks);
+
+    /// <summary>Returns the cached keyframe for <paramref name="zone"/>, or default when none exists.</summary>
+    internal CachedKeyframe CachedKeyframeFor(ZoneId zone) =>
+        _keyframeCache is { } entry && entry.Zone == zone ? entry : default;
+
+    /// <summary>Returns whether a keyframe response for <paramref name="zone"/> was sent inside the minimum interval.</summary>
+    internal bool IsWithinKeyframeInterval(ZoneId zone, long tick, int minimumIntervalTicks) =>
+        _keyframeCache is { } entry
+        && entry.Zone == zone
+        && minimumIntervalTicks > 0
+        && tick - _lastKeyframeResponseTick < minimumIntervalTicks;
+
     /// <summary>Allocates the sequence of the next snapshot.</summary>
     /// <returns>The sequence the next snapshot carries.</returns>
     internal uint AllocateSequence()
@@ -354,13 +373,15 @@ public sealed class ObserverReplicationLedger
     /// <param name="spawns">The spawned entity handles and aliases.</param>
     /// <param name="pending">The aliases whose deferred change must keep an older freshness.</param>
     /// <param name="despawns">The despawned aliases.</param>
+    /// <param name="reliableKeyframe">Whether a keyframe was sent on the reliable channel.</param>
     internal void Record(
         uint sequence,
         long tick,
         bool keyframe,
         (EntityHandle Handle, WireEntityId Alias)[] spawns,
         WireEntityId[] pending,
-        WireEntityId[] despawns)
+        WireEntityId[] despawns,
+        bool reliableKeyframe = false)
     {
         if (_count == _sent.Length)
         {
@@ -384,6 +405,10 @@ public sealed class ObserverReplicationLedger
         if (keyframe)
         {
             _keyframeOutstandingTick = tick;
+            if (reliableKeyframe)
+            {
+                _keyframeOutstandingReliable = true;
+            }
         }
 
         if (keyframe && _keyframeOutstanding == 0)
@@ -515,6 +540,7 @@ public sealed class ObserverReplicationLedger
         _hasBaseline = false;
         _resyncRequired = false;
         _keyframeOutstanding = 0;
+        _keyframeOutstandingReliable = false;
         _known.Clear();
         _possible.Clear();
         _freshness.Clear();
@@ -548,6 +574,7 @@ public sealed class ObserverReplicationLedger
             if (_keyframeOutstanding != 0 && entry.Sequence >= _keyframeOutstanding)
             {
                 _keyframeOutstanding = 0;
+                _keyframeOutstandingReliable = false;
             }
 
             return;
