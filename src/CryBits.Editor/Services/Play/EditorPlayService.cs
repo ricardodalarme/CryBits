@@ -201,6 +201,7 @@ public sealed class EditorPlayService : IEditorPlayService
             token.ThrowIfCancellationRequested();
 
             int port = (_options.AllocatePort ?? FreeUdpPort)();
+            string loginPort = (_options.AllocateLoginPort ?? FreeTcpPort)().ToString(CultureInfo.InvariantCulture);
             AddLine(FormattableString.Invariant($"[editor] Starting the server on 127.0.0.1:{port}…"));
             IPlayProcess server = Track(
                 _processes.Start(new PlayProcessSpec(
@@ -210,6 +211,8 @@ public sealed class EditorPlayService : IEditorPlayService
                         "--game", build.GameFolder,
                         "--listen", "127.0.0.1",
                         "--port", port.ToString(CultureInfo.InvariantCulture),
+                        "--login-host", "127.0.0.1",
+                        "--login-port", loginPort,
                         "--database", $"Data Source={Path.Combine(sessionFolder, "server.db")}",
                         "--urls", "http://127.0.0.1:0",
                     ],
@@ -233,6 +236,7 @@ public sealed class EditorPlayService : IEditorPlayService
                         clientProgram,
                         "--game", build.GameFolder,
                         "--server", FormattableString.Invariant($"127.0.0.1:{port}"),
+                        "--login-port", loginPort,
                         "--script", script,
                     ],
                     build.GameFolder)),
@@ -276,6 +280,7 @@ public sealed class EditorPlayService : IEditorPlayService
                         clientProgram,
                         "--game", build.GameFolder,
                         "--server", FormattableString.Invariant($"127.0.0.1:{port}"),
+                        "--login-port", loginPort,
                         "--user", _options.TestAccount,
                         "--password", _options.TestPassword,
                         "--character", _options.TestCharacter,
@@ -321,6 +326,13 @@ public sealed class EditorPlayService : IEditorPlayService
         AppDomain.CurrentDomain.ProcessExit -= OnProcessExit;
         AppDomain.CurrentDomain.UnhandledException -= OnUnhandledException;
         StopCore("Stopped", notify: false);
+    }
+
+    private static int FreeTcpPort()
+    {
+        using var probe = new TcpListener(IPAddress.Loopback, 0);
+        probe.Start();
+        return ((IPEndPoint)probe.LocalEndpoint).Port;
     }
 
     private static int FreeUdpPort()

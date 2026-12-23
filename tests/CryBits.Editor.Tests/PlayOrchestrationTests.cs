@@ -51,6 +51,9 @@ public sealed class PlayOrchestrationTests
             Assert.True(File.Exists(Path.Combine(gameFolder, "content.cbz")));
             Assert.Equal("7777", ArgumentAfter(server.Spec, "--port"));
             Assert.Equal("127.0.0.1:7777", ArgumentAfter(client.Spec, "--server"));
+            Assert.Equal("7778", ArgumentAfter(server.Spec, "--login-port"));
+            Assert.Equal("7778", ArgumentAfter(setup.Spec, "--login-port"));
+            Assert.Equal("7778", ArgumentAfter(client.Spec, "--login-port"));
             Assert.Equal("editor_test", ArgumentAfter(client.Spec, "--user"));
             Assert.Equal("EditorHero", ArgumentAfter(client.Spec, "--character"));
             string script = await File.ReadAllTextAsync(ArgumentAfter(setup.Spec, "--script"), ct);
@@ -285,6 +288,7 @@ public sealed class PlayOrchestrationTests
         ClientProgram = "client.dll",
         BuildPrograms = false,
         AllocatePort = () => 7777,
+        AllocateLoginPort = () => 7778,
         ServerStartTimeout = TimeSpan.FromSeconds(5),
         ClientSetupTimeout = TimeSpan.FromSeconds(5),
     };
