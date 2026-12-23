@@ -1401,6 +1401,98 @@ public sealed class TickCharacterPersistenceTests
     }
 
     [Fact]
+    public void A_dropped_stack_returns_to_the_owner_once_when_its_zone_is_torn_down()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BeginTick(new Tick(10));
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var originalTotal = TotalItems(snapshot.Inventory);
+        var afterDrop = snapshot.Inventory.WithAmount(3, 1);
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            ownerKey,
+            3,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+
+        // The zone is discarded (fault or stop): the unpicked stack returns to the owner once.
+        persistence.ForgetZoneGround(owner.State.Zone);
+        Assert.Equal(1, persistence.Pump(new Tick(20)).Enqueued);
+        var saved = Assert.Single(worker.Enqueued).Record;
+        Assert.Equal(originalTotal, saved.State.Inventory.Sum(slot => slot.Amount));
+
+        // A second teardown or stop has nothing left to return, so the stack is not duplicated.
+        persistence.ReturnAllGround();
+        Assert.Equal(0, persistence.Pump(new Tick(21)).Enqueued);
+        Assert.Single(worker.Enqueued);
+
+        // Reconnecting loads the returned stack in the owner's inventory exactly once.
+        var restartedWorker = new FakeWorker();
+        var restarted = NewPersistence(restartedWorker, metrics: null);
+        restarted.BeginTick(new Tick(30));
+        restarted.BindCharacter(ownerKey, saved);
+        Assert.True(restarted.TryEnqueue(PersistenceTestKit.Snapshot(tick: 30)));
+        Assert.Equal(1, restarted.Pump(new Tick(60)).Enqueued);
+        var reloaded = restartedWorker.Enqueued[0].Record;
+        Assert.Equal(originalTotal, reloaded.State.Inventory.Sum(slot => slot.Amount));
+    }
+
+    [Fact]
+    public void A_graceful_stop_returns_the_drop_after_the_drain_save()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BeginTick(new Tick(10));
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var originalTotal = TotalItems(snapshot.Inventory);
+        var afterDrop = snapshot.Inventory.WithAmount(3, 1);
+        var drop = new ItemDropCustody(
+            owner.State.Zone,
+            new EntityKey(Guid.CreateVersion7()),
+            ownerKey,
+            3,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.UnbindCharacter(ownerKey));
+
+        // The disconnect drain saves the simulated inventory (without the dropped stack).
+        Assert.True(persistence.RequestSave(SessionSnapshot(owner, ownerKey), CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(11)).Enqueued);
+        Assert.Equal(originalTotal - 1, worker.Enqueued[0].Record.State.Inventory.Sum(slot => slot.Amount));
+
+        // Before the flush the shutdown returns every ground stack and queues its save; the last write wins.
+        persistence.ReturnAllGround();
+        Assert.Equal(1, persistence.Pump(new Tick(12)).Enqueued);
+        var final = worker.Enqueued[^1].Record;
+        Assert.Equal(originalTotal, final.State.Inventory.Sum(slot => slot.Amount));
+    }
+
+    [Fact]
     public void A_stale_pre_drop_projection_does_not_bring_back_a_dropped_stack()
     {
         var worker = new FakeWorker();
@@ -1743,6 +1835,17 @@ public sealed class TickCharacterPersistenceTests
             ThirtyHertz,
             new TickPersistenceOptions { Capacity = 16, DebounceSeconds = 1 },
             metrics: metrics);
+
+    private static int TotalItems(InventoryState inventory)
+    {
+        var total = 0;
+        foreach (var slot in inventory.Slots)
+        {
+            total += slot.Amount;
+        }
+
+        return total;
+    }
 
     private sealed class FakeWorker : CryBits.Server.Persistence.ICharacterPersistenceWorker
     {
