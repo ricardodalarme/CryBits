@@ -138,9 +138,16 @@ public sealed class EffectSystem : ISystem
     /// <param name="enforceWrites">
     /// Whether the scheduler refuses a write to a component outside the declared access.
     /// </param>
+    /// <param name="name">Optional system name override.</param>
+    /// <param name="stage">Optional stage name override.</param>
+    /// <param name="afterNames">Optional system or stage names this system runs after.</param>
     /// <returns>The descriptor carrying the fixed engine access plus the handler declarations.</returns>
-    public SystemDescriptor CreateDescriptor(bool enforceWrites = false) =>
-        SystemDescriptor.FromInstance(this, null, null, enforceWrites)
+    public SystemDescriptor CreateDescriptor(
+        bool enforceWrites = false,
+        string? name = null,
+        string? stage = null,
+        IReadOnlyList<string>? afterNames = null) =>
+        SystemDescriptor.FromInstance(this, name, stage, enforceWrites, afterNames)
             .WithAdditionalAccess(_handlers.Reads, _handlers.Writes);
 
     /// <inheritdoc />

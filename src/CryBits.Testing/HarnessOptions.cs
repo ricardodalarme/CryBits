@@ -1,4 +1,5 @@
 using CryBits.Content.Catalogs;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Simulation.Domain.Party;
@@ -98,4 +99,10 @@ public sealed record HarnessOptions
 
     /// <summary>Gets the replication journal capacity in frames.</summary>
     public int JournalCapacity { get; init; } = 64;
+
+    /// <summary>
+    /// Gets the frozen game model to simulate, or <see langword="null"/> to use the default
+    /// <c>RpgShared</c> + <c>RpgServer</c> model.
+    /// </summary>
+    public GameModel? Model { get; init; }
 }

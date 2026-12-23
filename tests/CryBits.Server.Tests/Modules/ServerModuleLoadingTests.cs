@@ -59,7 +59,8 @@ public sealed class ServerModuleLoadingTests : IDisposable
         Assert.True(model.Components.Contains(typeof(OreNode)));
         Assert.True(model.Commands.Contains(typeof(Mine)));
         Assert.True(model.Events.Contains(typeof(Mined)));
-        Assert.Contains(model.Server().CreateDescriptors(), d => d.SystemType == typeof(MiningSystem));
+        Assert.True(model.Server().HasSystem<MiningSystem>());
+        Assert.True(model.Server().HasSystem<CryBits.Simulation.Systems.Movement.MovementSystem>());
         Assert.Equal(25, Assert.Single(definitions.Get<OreDefinition>().Items).Experience);
         Assert.Contains(
             model.Warnings,

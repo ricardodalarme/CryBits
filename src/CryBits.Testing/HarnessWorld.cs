@@ -10,28 +10,13 @@ using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Simulation.Effects;
+using CryBits.Simulation.Modules;
 using CryBits.Testing.Fakes;
 using CryBits.Testing.Hashing;
 using CryBits.Testing.Invariants;
 using CryBits.Testing.Scenarios;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
-using CryBits.Simulation.Systems.Ai;
-using CryBits.Simulation.Systems.Chat;
-using CryBits.Simulation.Systems.Combat;
-using CryBits.Simulation.Systems.Death;
-using CryBits.Simulation.Systems.Equipment;
-using CryBits.Simulation.Systems.GroundItems;
-using CryBits.Simulation.Systems.Hotbar;
-using CryBits.Simulation.Systems.Inventory;
-using CryBits.Simulation.Systems.Movement;
-using CryBits.Simulation.Systems.Progression;
-using CryBits.Simulation.Systems.Dialogues;
-using CryBits.Simulation.Systems.Quests;
-using CryBits.Simulation.Systems.Shops;
-using CryBits.Simulation.Systems.Spawning;
-using CryBits.Simulation.Systems.Vitals;
 using CryBits.Simulation.Zones;
 using System.Collections.Immutable;
 using System.Globalization;
@@ -87,7 +72,8 @@ public sealed class HarnessWorld
         Zone = options.Zone;
         _schemaHashes = HarnessSchemaHashes.Capture(options.Content);
 
-        var world = CreateWorld();
+        var server = (options.Model ?? RpgServer.CreateDefaultGame()).Server();
+        var world = server.CreateWorld();
         World = world;
         Spatial = new ZoneSpatialIndex();
         Journal = new ReplicationJournal(options.JournalCapacity);
@@ -101,7 +87,15 @@ public sealed class HarnessWorld
         _tradeRegistry = new TradeRegistry(TradeRules.Default, options.Zone, TradeJournal, options.TradeIdSeed);
         _snapshotSink = options.SnapshotSink ?? new RecordingCharacterSnapshotSink();
 
-        Graph = BuildGraph(options, world, Boundary, _partyRegistry, _tradeRegistry, _snapshotSink);
+        var zoneServices = new ZoneServiceProvider(
+            _tradeRegistry,
+            _partyRegistry,
+            _snapshotSink,
+            server.EffectHandlers,
+            groundItemOptions: new GroundItemOptions(options.GroundItemDespawnTicks),
+            snapshotOptions: options.SnapshotOptions);
+
+        Graph = server.CreateSystems(world, zoneServices, Boundary);
     }
 
     /// <summary>Gets the configuration of the world.</summary>
@@ -530,55 +524,6 @@ public sealed class HarnessWorld
         Boundary.Events.Emit(in fact);
         Boundary.Events.EndPhase();
     }
-
-    /// <summary>Builds the production system graph around a world.</summary>
-    private static SystemGraph BuildGraph(
-        HarnessOptions options,
-        World world,
-        BuffersPhaseBoundary boundary,
-        PartyRegistry parties,
-        TradeRegistry trades,
-        ICharacterSnapshotSink sink)
-    {
-        ISystem[] systems =
-        [
-            new MovementSystem(),
-            new MapAreaSystem(),
-            new CombatSystem(),
-            new AggroSystem(),
-            new NpcBrainSystem(),
-            new VitalsRegenSystem(),
-            new CustomVitalsSystem(),
-            new HotbarSystem(),
-            new InventorySystem(trades),
-            new EffectSystem(trades),
-            new EquipmentSystem(trades),
-            new ShopSystem(trades),
-            new DialogueSystem(trades),
-            new QuestSystem(parties),
-            new ChatSystem(),
-            new GroundItemSystem(trades, options.GroundItemDespawnTicks),
-            new NpcSpawnSystem(),
-            new NpcRespawnSystem(),
-            new LevelingSystem(),
-            new DeathSystem(parties),
-            new PartySystem(parties),
-            new TradeSystem(trades),
-            new CharacterSnapshotSystem(sink, parties, options.SnapshotOptions),
-        ];
-
-        var descriptors = new SystemDescriptor[systems.Length];
-
-        for (var index = 0; index < systems.Length; index++)
-        {
-            descriptors[index] = SystemDescriptor.FromInstance(systems[index]);
-        }
-
-        return SystemGraph.Build(world.Components, descriptors, boundary);
-    }
-
-    /// <summary>Creates a world with every published component registered.</summary>
-    private static World CreateWorld() => World.CreateEngine();
 
     /// <summary>Creates an idle movement component centred on a tile.</summary>
     private static MovementComponent IdleMovement(int speed) => new(0, MovementMode.Walk, speed, Moving: false);

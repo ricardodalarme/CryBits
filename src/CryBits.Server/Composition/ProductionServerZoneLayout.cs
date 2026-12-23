@@ -13,24 +13,11 @@ using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Effects;
-using CryBits.Simulation.Systems.Ai;
 using CryBits.Simulation.Systems.Chat;
-using CryBits.Simulation.Systems.Combat;
-using CryBits.Simulation.Systems.Death;
-using CryBits.Simulation.Systems.Equipment;
 using CryBits.Simulation.Systems.GroundItems;
-using CryBits.Simulation.Systems.Hotbar;
-using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Systems.Movement;
-using CryBits.Simulation.Systems.Progression;
-using CryBits.Simulation.Systems.Dialogues;
-using CryBits.Simulation.Systems.Quests;
-using CryBits.Simulation.Systems.Shops;
-using CryBits.Simulation.Systems.Spawning;
-using CryBits.Simulation.Systems.Vitals;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
-using MovementComponent = CryBits.Contracts.Components.Movement;
 using SimulationWorld = CryBits.Simulation.Ecs.World;
 
 namespace CryBits.Server.Composition;
@@ -530,7 +517,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
                 worldSeed);
         };
 
-    /// <summary>Builds the production system descriptors of one zone.</summary>
+    /// <summary>Builds the production system descriptors of one zone from the registered server model.</summary>
     private static SystemDescriptor[] BuildDescriptors(
         TradeRegistry trades,
         PartyRegistry parties,
@@ -543,49 +530,35 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         IItemCustodyJournal? custody,
         IItemHistoryJournal? history)
     {
-        var effectSystem = new EffectSystem(trades, effectHandlers ?? modules?.EffectHandlers);
         IChatModerationQuery? moderation = services?.GetService(typeof(ModerationCache)) as IChatModerationQuery;
-        ISystem[] systems =
-        [
-            new MovementSystem(),
-            new MapAreaSystem(),
-            new CombatSystem(),
-            new AggroSystem(),
-            new NpcBrainSystem(),
-            new VitalsRegenSystem(),
-            new CustomVitalsSystem(),
-            new HotbarSystem(),
-            new InventorySystem(trades, history),
-            effectSystem,
-            new EquipmentSystem(trades),
-            new ShopSystem(trades, history),
-            new DialogueSystem(trades, history),
-            new QuestSystem(parties),
-            new ChatSystem(moderation, new ServerChatRoutingQuery(parties, trades)),
-            new GroundItemSystem(trades, groundItemDespawnTicks, custody, history),
-            new NpcSpawnSystem(),
-            new LevelingSystem(),
-            new NpcRespawnSystem(),
-            new DeathSystem(parties),
-            new PartySystem(parties),
-            new TradeSystem(trades, history),
-            new CharacterSnapshotSystem(snapshotSink, parties, snapshotOptions),
-        ];
+        var zoneServices = new ZoneServiceProvider(
+            trades,
+            parties,
+            snapshotSink,
+            effectHandlers ?? modules?.EffectHandlers,
+            custody,
+            history,
+            moderation,
+            new ServerChatRoutingQuery(parties, trades),
+            new GroundItemOptions(groundItemDespawnTicks),
+            snapshotOptions,
+            fallback: services);
 
-        var descriptors = new List<SystemDescriptor>(systems.Length);
-        for (var index = 0; index < systems.Length; index++)
+        if (modules is null)
         {
-            descriptors.Add(systems[index] is EffectSystem effect
-                ? effect.CreateDescriptor(enforceWrites: true)
-                : SystemDescriptor.FromInstance(systems[index]));
+            return RpgServer.CreateDefaultGame().Server().CreateDescriptors(zoneServices);
         }
 
-        if (modules is not null)
+        if (modules.HasSystem<MovementSystem>())
         {
-            descriptors.AddRange(modules.CreateDescriptors(services));
+            return modules.CreateDescriptors(zoneServices);
         }
 
-        return [.. descriptors];
+        // Caller supplied a custom module model without RpgServer (e.g., an isolated test module):
+        // combine the built-in engine systems with the module's systems.
+        SystemDescriptor[] builtIn = RpgServer.CreateDefaultGame().Server().CreateDescriptors(zoneServices);
+        SystemDescriptor[] custom = modules.CreateDescriptors(zoneServices);
+        return [.. builtIn, .. custom];
     }
 
     /// <summary>Refuses a plan whose declarations the scheduler cannot order.</summary>

@@ -12,11 +12,17 @@ using CryBits.Core.Time;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Buffers;
 using CryBits.Contracts.Components;
+using CryBits.Simulation.Domain.Party;
+using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Snapshots;
+using CryBits.Simulation.Systems.Inventory;
+using CryBits.Simulation.Tests.Harness;
 using CryBits.Simulation.Tests.Motion;
 using CryBits.Simulation.Zones;
+using CryBits.Testing;
+using CryBits.Testing.Fakes;
 using CryBits.Testing.Hashing;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Progression;
@@ -630,5 +636,102 @@ public sealed class ServerModuleTests
         Assert.True(buffer.Rejections.IsEmpty);
         Assert.False(extended.Has<ProbeComponent>(entity));
         Assert.Equal(baselineHash, CanonicalStateHasher.Hash(extended));
+    }
+
+    [System(
+        Name = "test.after_inventory",
+        Phase = SystemPhase.Simulation,
+        RunsAfter = ["rpg.inventory"],
+        Writes = [typeof(ProbeComponent)])]
+    private sealed class AfterInventorySystem : ISystem
+    {
+        public void Execute(in SystemContext context)
+        {
+        }
+    }
+
+    private sealed class AfterInventoryServer : IServerModule
+    {
+        public void Configure(ServerBuilder server) => server.AddSystem<AfterInventorySystem>();
+    }
+
+    [Fact]
+    public void A_module_system_can_order_against_a_built_in_rpg_system_by_name()
+    {
+        GameModel model = new GameBuilder()
+            .Add<RpgShared>()
+            .Add<ProbeModule>()
+            .AddServer<RpgServer>()
+            .AddServer<AfterInventoryServer>()
+            .Build();
+
+        ServerModel server = model.Server();
+        World world = server.CreateWorld();
+        var services = new ZoneServiceProvider(
+            new TradeRegistry(TradeRules.Default, TestMapCatalog.ZoneId, new InMemoryTradeJournal()),
+            new PartyRegistry(PartyRules.Default, new InMemoryPartyStore()),
+            new RecordingCharacterSnapshotSink(),
+            server.EffectHandlers);
+
+        SystemGraph graph = server.CreateSystems(world, services);
+        int inventoryIndex = -1;
+        int moduleIndex = -1;
+        for (var i = 0; i < graph.Systems.Count; i++)
+        {
+            if (graph.Systems[i].SystemType == typeof(InventorySystem))
+            {
+                inventoryIndex = i;
+            }
+            else if (graph.Systems[i].SystemType == typeof(AfterInventorySystem))
+            {
+                moduleIndex = i;
+            }
+        }
+
+        Assert.True(inventoryIndex >= 0);
+        Assert.True(moduleIndex > inventoryIndex);
+    }
+
+    [Fact]
+    public void Shuffling_RpgServer_registration_order_keeps_system_order_and_state_hash()
+    {
+        var scenario = HarnessFixtures.Scenario();
+        HarnessWorld baselineWorld = scenario.CreateWorld();
+        Type[] baselineOrder = [.. baselineWorld.Graph.Systems.Select(s => s.SystemType)];
+        HarnessRunResult baseline = baselineWorld.Run(scenario.TickCount);
+
+        GameModel reversedModel = new GameBuilder()
+            .Add<RpgShared>()
+            .AddServer(new RpgServer(items => items.Reverse()))
+            .Build();
+        HarnessWorld reversedWorld = scenario.CreateWorld(baselineWorld.Options with { Model = reversedModel });
+        Type[] reversedOrder = [.. reversedWorld.Graph.Systems.Select(s => s.SystemType)];
+        HarnessRunResult reversed = reversedWorld.Run(scenario.TickCount);
+
+        GameModel shuffledModel = new GameBuilder()
+            .Add<RpgShared>()
+            .AddServer(new RpgServer(items =>
+            {
+                var copy = items.ToArray();
+                var rng = CryBits.Core.Determinism.DeterministicRandom.Create(0x5EED_E033UL);
+                for (var i = copy.Length - 1; i > 0; i--)
+                {
+                    int j = rng.NextInt32(i + 1);
+                    (copy[i], copy[j]) = (copy[j], copy[i]);
+                }
+
+                return copy;
+            }))
+            .Build();
+        HarnessWorld shuffledWorld = scenario.CreateWorld(baselineWorld.Options with { Model = shuffledModel });
+        Type[] shuffledOrder = [.. shuffledWorld.Graph.Systems.Select(s => s.SystemType)];
+        HarnessRunResult shuffled = shuffledWorld.Run(scenario.TickCount);
+
+        Assert.Equal(baselineOrder, reversedOrder);
+        Assert.Equal(baselineOrder, shuffledOrder);
+        Assert.Equal(baseline.FinalHash, reversed.FinalHash);
+        Assert.Equal(baseline.FinalHash, shuffled.FinalHash);
+        Assert.Equal(baseline.TickHashes, reversed.TickHashes);
+        Assert.Equal(baseline.TickHashes, shuffled.TickHashes);
     }
 }
