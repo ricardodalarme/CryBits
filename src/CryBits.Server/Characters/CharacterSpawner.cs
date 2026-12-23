@@ -200,12 +200,23 @@ public sealed class CharacterSpawner : ICharacterSpawner
         }
     }
 
-    private static CustomVitals BuildCustomVitals(ContentSnapshot content, CharacterSpawnRequest spawn)
+    private CustomVitals BuildCustomVitals(ContentSnapshot content, CharacterSpawnRequest spawn)
     {
         var saved = spawn.State.CustomVitals.IsDefaultOrEmpty
             ? null
             : CustomVitalsRules.ToLookup(
                 [.. spawn.State.CustomVitals.Select(static vital => (vital.Key, vital.Value))]);
+        foreach (var key in saved?.Keys ?? Enumerable.Empty<string>())
+        {
+            if (!CustomVitalsRules.TryIndex(content.Definitions, key, out _))
+            {
+                _logger.LogWarning(
+                    "The saved vital '{VitalKey}' of character {CharacterId} is no longer defined by the content and is ignored.",
+                    key,
+                    spawn.CharacterId);
+            }
+        }
+
         return CustomVitalsRules.CreateFromContent(content, saved);
     }
 
