@@ -323,7 +323,7 @@ internal sealed class SpawnZone
             new LevelingSystem(),
             new DeathSystem(),
             new NpcRespawnSystem(),
-            new NpcSpawnSystem(),
+            Spawner,
             new GroundItemSystem(despawnTicks: groundDespawnTicks),
             new ChatSystem(),
         ];
@@ -336,6 +336,9 @@ internal sealed class SpawnZone
 
         Graph = SystemGraph.Build(World.Components, descriptors, Boundary);
     }
+
+    /// <summary>The placement spawner of the fixture, for its due-placement counter.</summary>
+    internal NpcSpawnSystem Spawner { get; } = new();
 
     /// <summary>The pinned content snapshot.</summary>
     internal CryBits.Content.Catalogs.ContentSnapshot Content { get; }
