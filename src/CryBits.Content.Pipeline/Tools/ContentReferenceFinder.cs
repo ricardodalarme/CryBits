@@ -37,12 +37,42 @@ public sealed partial class ContentProject
 
         if (ContentKinds.TryParse(kind, out var definitionKind))
         {
-            var id = ParseTargetId(kind, target);
-            var targetType = DefinitionTypeOf(definitionKind);
-            foreach (var root in Roots(snapshot))
+            if (definitionKind == DefinitionKind.Stat
+                && (!Guid.TryParse(target, out var statId) || statId == Guid.Empty))
             {
-                Walk(root, root.Value, null, 0, value =>
-                    MatchesContentId(value, targetType, id), references);
+                if (string.IsNullOrWhiteSpace(target) || target.Length > StatDefinition.MaxCount * 32)
+                {
+                    throw new ContentToolException(
+                        "content.stat.invalid-key",
+                        "A stat target must be a UUID or a stat key such as 'luck'.");
+                }
+
+                var key = target.Trim();
+                foreach (var root in Roots(snapshot))
+                {
+                    Walk(root, root.Value, null, 0, value => MatchesStatKey(value, key), references);
+                }
+
+                foreach (var definition in snapshot.Definitions.Stats.Items)
+                {
+                    if (FormulaNames(definition.Formula, key))
+                    {
+                        references.Add(new ReferenceUsage(
+                            FormattableString.Invariant($"stat/{definition.Id.Value:D}.formula"),
+                            "stat",
+                            definition.Id.Value.ToString("D")));
+                    }
+                }
+            }
+            else
+            {
+                var id = ParseTargetId(kind, target);
+                var targetType = DefinitionTypeOf(definitionKind);
+                foreach (var root in Roots(snapshot))
+                {
+                    Walk(root, root.Value, null, 0, value =>
+                        MatchesContentId(value, targetType, id), references);
+                }
             }
         }
         else if (IsKind(kind, "map", "maps"))
@@ -118,18 +148,15 @@ public sealed partial class ContentProject
         return false;
     }
 
-    private static Type DefinitionTypeOf(DefinitionKind kind) =>
-        kind switch
-        {
-            DefinitionKind.Class => typeof(ClassDefinition),
-            DefinitionKind.Item => typeof(ItemDefinition),
-            DefinitionKind.Npc => typeof(NpcDefinition),
-            DefinitionKind.Shop => typeof(ShopDefinition),
-            DefinitionKind.Tileset => typeof(TilesetDefinition),
-            DefinitionKind.Dialogue => typeof(DialogueDefinition),
-            DefinitionKind.Quest => typeof(QuestDefinition),
-            _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a definition kind."),
-        };
+    private static Type DefinitionTypeOf(DefinitionKind kind) => DefinitionKinds.TypeOf(kind);
+
+    private static bool MatchesStatKey(object value, string key) =>
+        value is StatModifier modifier && string.Equals(modifier.StatKey, key, StringComparison.Ordinal);
+
+    private static bool FormulaNames(string? formula, string key) =>
+        formula is not null
+        && StatFormula.TryValidate(formula, out var identifiers, out _)
+        && identifiers.Contains(key);
 
     private static IEnumerable<RootDocument> Roots(ContentSnapshot snapshot)
     {
@@ -166,6 +193,36 @@ public sealed partial class ContentProject
         foreach (var definition in snapshot.Definitions.Get<QuestDefinition>().Items)
         {
             yield return new RootDocument("quest", definition.Id.Value, definition);
+        }
+
+        foreach (var definition in snapshot.Definitions.Stats.Items)
+        {
+            yield return new RootDocument("stat", definition.Id.Value, definition);
+        }
+
+        foreach (var definition in snapshot.Definitions.Vitals.Items)
+        {
+            yield return new RootDocument("vital", definition.Id.Value, definition);
+        }
+
+        foreach (var definition in snapshot.Definitions.EquipmentSlots.Items)
+        {
+            yield return new RootDocument("slot", definition.Id.Value, definition);
+        }
+
+        foreach (var definition in snapshot.Definitions.ItemCategories.Items)
+        {
+            yield return new RootDocument("category", definition.Id.Value, definition);
+        }
+
+        foreach (var definition in snapshot.Definitions.DamageTypes.Items)
+        {
+            yield return new RootDocument("damageType", definition.Id.Value, definition);
+        }
+
+        foreach (var definition in snapshot.Definitions.Rarities.Items)
+        {
+            yield return new RootDocument("rarity", definition.Id.Value, definition);
         }
 
         foreach (var map in snapshot.Maps.Items)

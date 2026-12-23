@@ -10,6 +10,7 @@ using Gum.GueDeriving;
 using Gum.Input;
 using Gum.Managers;
 using Gum.Wireframe;
+using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
@@ -594,9 +595,14 @@ public sealed partial class GumInterface
 
         if (found is { } tip)
         {
+            Color color = tip.Accent is { } tint
+                ? new Color(tint.R, tint.G, tint.B, tint.A)
+                : tip.Rarity == ItemRarity.Common
+                    ? new Color(255, 255, 255, 255)
+                    : ItemGrid.RarityColor(tip.Rarity);
             _tooltip.Show(
                 tip.Text,
-                tip.Rarity == ItemRarity.Common ? new Color(255, 255, 255, 255) : ItemGrid.RarityColor(tip.Rarity),
+                color,
                 (int)cursor.XRespectingGumZoomAndBounds(),
                 (int)cursor.YRespectingGumZoomAndBounds());
         }

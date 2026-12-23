@@ -236,10 +236,17 @@ public sealed class EquipmentSystem : ISystem
                 return false;
             }
 
-            if (context.Content.Definitions.EquipmentSlots.TryGet(customId, out var slotDefinition)
-                && level < slotDefinition.RequiredLevel)
+            if (context.Content.Definitions.EquipmentSlots.TryGet(customId, out var slotDefinition))
             {
-                return false;
+                if (slotDefinition is null
+                    || level < slotDefinition.RequiredLevel
+                    || !ItemCategoryRules.Fits(
+                        context.Content.Definitions,
+                        slotDefinition.Categories,
+                        definition.Category))
+                {
+                    return false;
+                }
             }
 
             for (var index = 0; index < copies; index++)

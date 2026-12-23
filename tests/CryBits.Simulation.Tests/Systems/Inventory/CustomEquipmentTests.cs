@@ -23,6 +23,12 @@ public sealed class CustomEquipmentTests
     private static readonly ContentId<ItemCategoryDefinition> RingCategory =
         new(Guid.Parse("90000000-0000-4000-8000-000000000002"));
 
+    private static readonly ContentId<ItemCategoryDefinition> WeaponCategory =
+        new(Guid.Parse("90000000-0000-4000-8000-000000000006"));
+
+    private static readonly ContentId<ItemCategoryDefinition> SwordCategory =
+        new(Guid.Parse("90000000-0000-4000-8000-000000000007"));
+
     private static readonly ContentId<ItemDefinition> Ring =
         new(Guid.Parse("90000000-0000-4000-8000-000000000003"));
 
@@ -32,15 +38,19 @@ public sealed class CustomEquipmentTests
     private static readonly ContentId<StatDefinition> Luck =
         new(Guid.Parse("90000000-0000-4000-8000-000000000005"));
 
-    private static ContentSnapshot Content(int requiredLevel = 0)
+    private static ContentSnapshot Content(
+        int requiredLevel = 0,
+        bool categoryTree = false,
+        bool itemInRingCategory = true)
     {
         var baseContent = InventoryTestKit.NewContent();
+        var slotCategory = categoryTree ? WeaponCategory : RingCategory;
         var ringSlot = new EquipmentSlotDefinition
         {
             Id = RingSlot,
             Key = "ring",
             Name = new LocalizationKey("slot.ring.name"),
-            Categories = [RingCategory],
+            Categories = [slotCategory],
             Copies = 2,
             Position = 60,
             RequiredLevel = requiredLevel,
@@ -50,6 +60,19 @@ public sealed class CustomEquipmentTests
             Id = RingCategory,
             Key = "ring",
             Name = new LocalizationKey("category.ring.name"),
+        };
+        var weapon = new ItemCategoryDefinition
+        {
+            Id = WeaponCategory,
+            Key = "weapon",
+            Name = new LocalizationKey("category.weapon.name"),
+        };
+        var sword = new ItemCategoryDefinition
+        {
+            Id = SwordCategory,
+            Key = "sword",
+            Name = new LocalizationKey("category.sword.name"),
+            Parent = WeaponCategory,
         };
         var luck = new StatDefinition
         {
@@ -69,6 +92,9 @@ public sealed class CustomEquipmentTests
             MaxStack = 1,
             Price = 10,
             EquipSlotId = RingSlot,
+            Category = categoryTree
+                ? itemInRingCategory ? SwordCategory : RingCategory
+                : itemInRingCategory ? RingCategory : WeaponCategory,
             StatModifiers = [new StatModifier("luck", 2)],
         };
         var second = ring with { Id = SecondRing, Name = new LocalizationKey("item.ring2.name") };
@@ -81,7 +107,8 @@ public sealed class CustomEquipmentTests
             with
             {
                 EquipmentSlots = new DefinitionCatalog<EquipmentSlotDefinition>([ringSlot]),
-                ItemCategories = new DefinitionCatalog<ItemCategoryDefinition>([category]),
+                ItemCategories = new DefinitionCatalog<ItemCategoryDefinition>(
+                    categoryTree ? [category, weapon, sword] : [category, weapon, sword]),
                 Stats = new DefinitionCatalog<StatDefinition>([luck]),
             };
         return new ContentSnapshot(
@@ -205,6 +232,37 @@ public sealed class CustomEquipmentTests
         Assert.Equal(new ItemStack(Ring, 1), equipment.Get(6));
         Assert.True(equipment.Get(7).IsEmpty);
         Assert.Contains(SecondRing, zone.World.Read<InventoryState>(player).Slots.ToArray().Select(static s => s.Item));
+    }
+
+    [Fact]
+    public void A_rule_for_weapon_covers_a_sword_item_in_the_slot()
+    {
+        var zone = InventoryTestKit.NewZone(Content(categoryTree: true));
+        var player = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            inventory: InventoryTestKit.Inventory((Ring, 1)));
+
+        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        Assert.Equal(new ItemStack(Ring, 1), zone.World.Read<EquipmentState>(player).Get(6));
+    }
+
+    [Fact]
+    public void An_item_category_that_does_not_fit_the_slot_is_rejected()
+    {
+        var zone = InventoryTestKit.NewZone(Content(categoryTree: true, itemInRingCategory: false));
+        var player = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            inventory: InventoryTestKit.Inventory((Ring, 1)));
+
+        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        Assert.True(zone.World.Read<EquipmentState>(player).Get(6).IsEmpty);
+        Assert.Equal(new ItemStack(Ring, 1), zone.World.Read<InventoryState>(player).GetSlot(0));
     }
 
     [Fact]

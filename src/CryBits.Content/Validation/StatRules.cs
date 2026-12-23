@@ -250,6 +250,14 @@ internal static class StatRules
                             $"The item category '{definition.Key}' names a parent category that does not exist."),
                         source);
                 }
+                else if (ItemCategoryRules.HasCycle(context.Definitions, definition.Id))
+                {
+                    context.Error(
+                        ValidationCodes.InvalidDefinition,
+                        FormattableString.Invariant(
+                            $"The item category '{definition.Key}' is part of a parent loop."),
+                        source);
+                }
             }
         }
     }
@@ -306,12 +314,23 @@ internal static class StatRules
         {
             var source = ValidationSources.Definition("item", definition.Id.Value);
             ValidateResistances(context, definition.Resistances, source);
-            if (definition.EquipSlotId is { } slot && !context.Definitions.EquipmentSlots.TryGet(slot, out _))
+            if (definition.EquipSlotId is { } slot)
             {
-                context.Error(
-                    ValidationCodes.InvalidDefinition,
-                    FormattableString.Invariant($"The item names an equipment slot that does not exist."),
-                    source);
+                if (!context.Definitions.EquipmentSlots.TryGet(slot, out var slotDefinition))
+                {
+                    context.Error(
+                        ValidationCodes.InvalidDefinition,
+                        FormattableString.Invariant($"The item names an equipment slot that does not exist."),
+                        source);
+                }
+                else if (slotDefinition is not null
+                    && !ItemCategoryRules.Fits(context.Definitions, slotDefinition.Categories, definition.Category))
+                {
+                    context.Error(
+                        ValidationCodes.InvalidDefinition,
+                        "The item category does not fit its equipment slot's categories.",
+                        source);
+                }
             }
 
             if (definition.Category is { } category && !context.Definitions.ItemCategories.TryGet(category, out _))

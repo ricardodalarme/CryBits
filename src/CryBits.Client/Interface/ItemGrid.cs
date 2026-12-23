@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using Gum;
 using Gum.DataTypes;
@@ -32,7 +33,8 @@ internal sealed record ItemGridStyle(
 /// <summary>What hovering a square shows.</summary>
 /// <param name="Text">The tooltip text.</param>
 /// <param name="Rarity">The colour of the tooltip title and the cell accent.</param>
-internal readonly record struct ItemGridTooltip(string Text, ItemRarity Rarity);
+/// <param name="Accent">The content-defined rarity colour, or <see langword="null"/> to use the built-in colour.</param>
+internal readonly record struct ItemGridTooltip(string Text, ItemRarity Rarity, LookTint? Accent = null);
 
 /// <summary>
 /// A reusable item grid: icons, stack counts, rarity, tooltip, selection and drag state.
@@ -142,9 +144,9 @@ internal sealed class ItemGrid
         for (var at = over; at is not null; at = at.Parent as GraphicalUiElement)
         {
             if (_squares.Find(s => ReferenceEquals(s.Button.Visual, at)) is
-                { Entry.Slot.Tooltip: { Length: > 0 } tip, Entry.Slot.Rarity: var rarity })
+                { Entry.Slot.Tooltip: { Length: > 0 } tip, Entry.Slot.Rarity: var rarity, Entry.Slot.Accent: var accent })
             {
-                return new ItemGridTooltip(tip, rarity);
+                return new ItemGridTooltip(tip, rarity, accent);
             }
         }
 
@@ -402,10 +404,10 @@ internal sealed class ItemGrid
         square.Icon.Visible = icon is not null && !slot.IsEmpty;
         square.Badge.Text = slot.Badge;
         square.Badge.Visible = slot.Badge.Length > 0;
-        square.Rarity.Visible = slot.Rarity != ItemRarity.Common;
-        if (slot.Rarity != ItemRarity.Common)
+        square.Rarity.Visible = slot.Accent is not null || slot.Rarity != ItemRarity.Common;
+        if (square.Rarity.Visible)
         {
-            square.Rarity.FillColor = RarityColor(slot.Rarity);
+            square.Rarity.FillColor = AccentColor(slot);
         }
 
         square.Selection.Visible = _model.SelectedIndex == index;
@@ -436,6 +438,13 @@ internal sealed class ItemGrid
             ? Gum.Converters.GeneralUnitType.PixelsFromMiddle
             : Gum.Converters.GeneralUnitType.PixelsFromLarge;
     }
+
+    /// <summary>The colour of a slot's accent, preferring the content-defined rarity colour.</summary>
+    /// <param name="slot">The slot.</param>
+    internal static Color AccentColor(ItemSlot slot) =>
+        slot.Accent is { } tint
+            ? new Color(tint.R, tint.G, tint.B, tint.A)
+            : RarityColor(slot.Rarity);
 
     /// <summary>The colour of a rarity, shared by the tooltip title and the cell accent.</summary>
     /// <param name="rarity">The rarity.</param>

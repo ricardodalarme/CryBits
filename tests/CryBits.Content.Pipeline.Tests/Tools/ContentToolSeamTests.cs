@@ -45,6 +45,65 @@ public sealed class ContentToolSeamTests : IDisposable
     }
 
     [Fact]
+    public void Find_uses_finds_new_definition_catalogs_and_stat_keys()
+    {
+        var project = ContentProject.Create(Path.Combine(_root, "new-uses"), ContentProjectTemplate.Starter);
+        project.SetLocalization("en", "stat.luck.name", "Luck");
+        project.SetLocalization("en", "stat.max_luck.name", "Maximum luck");
+        project.SetLocalization("en", "item.test_luck.name", "Lucky blade");
+        var stat = new JsonObject
+        {
+            ["id"] = "91000000-0000-4000-8000-000000000001",
+            ["key"] = "luck",
+            ["name"] = "stat.luck.name",
+            ["startingValue"] = 1,
+        };
+        var added = project.AddDefinition(DefinitionKind.Stat, stat);
+        Assert.True(added.Result.IsValid);
+        var derived = project.AddDefinition(
+            DefinitionKind.Stat,
+            new JsonObject
+            {
+                ["id"] = "91000000-0000-4000-8000-000000000002",
+                ["key"] = "max_luck",
+                ["name"] = "stat.max_luck.name",
+                ["formula"] = "luck * 2",
+            });
+        Assert.True(derived.Result.IsValid);
+        var item = project.AddDefinition(
+            DefinitionKind.Item,
+            new JsonObject
+            {
+                ["id"] = "91000000-0000-4000-8000-000000000003",
+                ["name"] = "item.test_luck.name",
+                ["icon"] = "0b6f6c1e-5a43-4f0e-9d0b-2f5c1a7e4b01",
+                ["kind"] = "equipment",
+                ["equipSlot"] = "weapon",
+                ["stackable"] = false,
+                ["maxStack"] = 1,
+                ["price"] = 10,
+                ["potionExperience"] = 0,
+                ["modifiers"] = new JsonArray(),
+                ["effects"] = new JsonArray(),
+                ["statModifiers"] = new JsonArray(new JsonObject
+                {
+                    ["stat"] = "luck",
+                    ["amount"] = 2,
+                }),
+            });
+        Assert.True(
+            item.Result.IsValid,
+            string.Join("; ", item.Result.Validation.Diagnostics.Select(static d => d.Message)));
+
+        var uses = project.FindUses("stat", "luck");
+        Assert.Contains(uses, static usage => usage.Source == "stat/91000000-0000-4000-8000-000000000002.formula");
+        Assert.Contains(
+            uses,
+            static usage => usage.Source == "item/91000000-0000-4000-8000-000000000003.statModifiers[0]");
+        Assert.Contains(uses, static usage => usage.Kind == "item");
+    }
+
+    [Fact]
     public void Empty_project_is_created_and_validated()
     {
         var project = ContentProject.Create(Path.Combine(_root, "empty"), ContentProjectTemplate.Empty);

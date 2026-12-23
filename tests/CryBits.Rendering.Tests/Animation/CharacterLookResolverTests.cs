@@ -31,6 +31,8 @@ public sealed class CharacterLookResolverTests
     private static readonly ContentId<LookDefinition> Look = new(Guid.Parse("00000000-0000-0000-0000-000000000202"));
     private static readonly ContentId<ItemDefinition> Sword = new(Guid.Parse("00000000-0000-0000-0000-000000000203"));
     private static readonly ContentId<ItemDefinition> Helmet = new(Guid.Parse("00000000-0000-0000-0000-000000000204"));
+    private static readonly ContentId<EquipmentSlotDefinition> RingSlot = new(Guid.Parse("00000000-0000-0000-0000-000000000205"));
+    private static readonly ContentId<ItemDefinition> Ring = new(Guid.Parse("00000000-0000-0000-0000-000000000206"));
 
     private static readonly AssetCatalog Assets = new(
     [
@@ -42,7 +44,7 @@ public sealed class CharacterLookResolverTests
         SceneFixture.Descriptor(SceneFixture.Fringe, 64, 32),
     ]);
 
-    private static readonly DefinitionSet Definitions = new(
+    private static readonly DefinitionSet Definitions = new DefinitionSet(
         new DefinitionCatalog<ClassDefinition>(
         [
             new ClassDefinition
@@ -120,10 +122,47 @@ public sealed class CharacterLookResolverTests
                     HideRoles = [LookLayerRole.Hair],
                 },
             },
+            new ItemDefinition
+            {
+                Id = Ring,
+                Name = new LocalizationKey("item.ring.test"),
+                Icon = WeaponSheet,
+                Kind = ItemKind.Equipment,
+                Stackable = false,
+                MaxStack = 1,
+                EquipSlotId = RingSlot,
+                Price = 1,
+                Appearance = new ItemAppearance
+                {
+                    AddLayers =
+                    [
+                        new LookLayer
+                        {
+                            Role = LookLayerRole.Extra,
+                            Sheet = WeaponSheet,
+                            Order = 40,
+                        },
+                    ],
+                },
+            },
         ]),
         new DefinitionCatalog<NpcDefinition>([]),
         new DefinitionCatalog<ShopDefinition>([]),
-        new DefinitionCatalog<TilesetDefinition>([]));
+        new DefinitionCatalog<TilesetDefinition>([]))
+        with
+        {
+            EquipmentSlots = new DefinitionCatalog<EquipmentSlotDefinition>(
+            [
+                new EquipmentSlotDefinition
+                {
+                    Id = RingSlot,
+                    Key = "ring",
+                    Name = new LocalizationKey("slot.ring.test"),
+                    Copies = 2,
+                    LookRole = LookLayerRole.Accessory,
+                },
+            ]),
+        };
 
     /// <summary>Layers follow their order and keep the authored tint and frame.</summary>
     [Fact]
@@ -193,6 +232,28 @@ public sealed class CharacterLookResolverTests
         Assert.Equal([LookLayerRole.Body, LookLayerRole.Clothes, LookLayerRole.Weapon], layers.Select(layer => layer.Role));
         Assert.DoesNotContain(layers, layer => layer.Role == LookLayerRole.Hair);
         Assert.Equal(30, layers[^1].Order);
+    }
+
+    /// <summary>A content slot gives its look role to an item layer that left the role as Extra.</summary>
+    [Fact]
+    public void ResolveLayers_uses_the_content_slot_look_role_for_an_extra_layer()
+    {
+        var slots = ImmutableArray.CreateBuilder<InventorySlotView>(7);
+        for (var index = 0; index < 7; index++)
+        {
+            slots.Add(InventorySlotView.Empty);
+        }
+
+        slots[6] = new InventorySlotView(Ring, 1);
+        ReplicaEntity entity = Player(
+            Direction.Down,
+            Look,
+            equipment: new InventoryView(slots.MoveToImmutable()));
+
+        ResolvedLookLayer[] layers = Resolve(entity);
+
+        ResolvedLookLayer ring = Assert.Single(layers, layer => layer.Order == 40);
+        Assert.Equal(LookLayerRole.Accessory, ring.Role);
     }
 
     /// <summary>Without a resolvable look the fallback sprite is one body layer for players and NPCs.</summary>

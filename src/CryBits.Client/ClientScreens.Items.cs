@@ -241,7 +241,9 @@ public sealed partial class ClientScreens
                         Format(
                             "ui.inventory.tooltip",
                             "{0}\nDrag to move, Shift-drag to split",
-                            hint))),
+                            hint)),
+                    RarityOf(item),
+                    Accent: RarityTintOf(item)),
                 item.EquipSlot is not null || item.EquipSlotId is not null ? () => EquipSlot(at) : null));
         }
 
@@ -278,7 +280,9 @@ public sealed partial class ClientScreens
                     : new ItemSlot(
                         worn.Icon,
                         string.Empty,
-                        Describe(worn, Local("ui.equipment.hint_take_off", "Click to take off"))),
+                        Describe(worn, Local("ui.equipment.hint_take_off", "Click to take off")),
+                        RarityOf(worn),
+                        Accent: RarityTintOf(worn)),
                 worn is null ? null : unequip));
         }
 
@@ -301,7 +305,9 @@ public sealed partial class ClientScreens
                             price,
                             Describe(
                                 item,
-                                Format("ui.shop.hint_buy", "Click to buy for {0} gold", price)))
+                                Format("ui.shop.hint_buy", "Click to buy for {0} gold", price)),
+                            RarityOf(item),
+                            Accent: RarityTintOf(item))
                         : new ItemSlot(null, price, Local("ui.item.unknown", "Unknown item"), IsEmpty: true));
             })]
             : [];
@@ -341,7 +347,9 @@ public sealed partial class ClientScreens
                         "{0}\nHotbar {1}\nPress {2} to use\nClick to clear",
                         Text(item.Name),
                         index + 1,
-                        badge))));
+                        badge),
+                    RarityOf(item),
+                    Accent: RarityTintOf(item))));
         }
 
         return rows;
@@ -385,6 +393,23 @@ public sealed partial class ClientScreens
     /// <summary>Selects the previous hotbar slot, wrapping around.</summary>
     public void PreviousHotbar() =>
         SelectedHotbar = (SelectedHotbar + HotbarView.Capacity - 1) % HotbarView.Capacity;
+
+    private ItemRarity RarityOf(ItemDefinition item) =>
+        item.Rarity is { } id && Content.Definitions.Rarities.TryGet(id, out var rarity) && rarity is not null
+            ? rarity.Key switch
+            {
+                "uncommon" => ItemRarity.Uncommon,
+                "rare" => ItemRarity.Rare,
+                "epic" => ItemRarity.Epic,
+                "legendary" => ItemRarity.Legendary,
+                _ => ItemRarity.Common,
+            }
+            : ItemRarity.Common;
+
+    private LookTint? RarityTintOf(ItemDefinition item) =>
+        item.Rarity is { } id && Content.Definitions.Rarities.TryGet(id, out var rarity) && rarity is not null
+            ? rarity.Color
+            : null;
 
     private string SlotName(EquipmentSlot place) =>
         Local("ui.equipment.slot." + place, place.ToString());

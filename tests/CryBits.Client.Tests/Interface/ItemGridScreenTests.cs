@@ -25,6 +25,17 @@ public sealed class ItemGridScreenTests
     private static readonly EntityKey Local = new(Guid.Parse("22222222-2222-2222-2222-222222222222"));
 
     [Fact]
+    public async Task A_content_rarity_colours_the_item_slot_and_tooltip()
+    {
+        await using ScreenFixture fixture = await ScreenFixture.StartAsync(
+            InventorySlots((0, ClientContentFixture.Sword.Value, 1)));
+
+        ItemSlot slot = fixture.Screens.Bindings.Lists[ClientScreens.InventoryGrid]()[0].Slot!;
+        Assert.Equal(ItemRarity.Rare, slot.Rarity);
+        Assert.Equal(new LookTint(110, 170, 255), slot.Accent);
+    }
+
+    [Fact]
     public async Task Dragging_inventory_item_to_another_slot_sends_a_move_and_waits()
     {
         await using ScreenFixture fixture = await ScreenFixture.StartAsync(
