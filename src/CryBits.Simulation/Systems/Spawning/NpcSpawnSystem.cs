@@ -21,12 +21,19 @@ namespace CryBits.Simulation.Systems.Spawning;
 /// <remarks>
 /// <para>
 /// The system runs in <see cref="SystemPhase.GlobalDomain"/> and walks the immutable map catalog in
-/// ascending map identity and placement order. Maps authored for another zone are skipped: one zone's
-/// graph must never materialize another zone's NPCs. A placement whose NPC already exists in the zone is
-/// skipped; existence is keyed by the spawn map and the map-local placement index, not by the NPC's
-/// current position, so a warped NPC does not get a duplicate. A placement whose tile is statically
-/// blocked or dynamically occupied is deferred to the next tick, so a spawn never stacks two collidable
-/// entities on one tile.
+/// ascending map identity and placement order when its content changes. Maps authored for another zone are
+/// skipped: one zone's graph must never materialize another zone's NPCs. A placement whose NPC already
+/// exists in the zone is skipped; existence is keyed by the spawn map and the map-local placement index,
+/// not by the NPC's current position, so a warped NPC does not get a duplicate. A placement whose tile is
+/// statically blocked or dynamically occupied is deferred to the next tick, so a spawn never stacks two
+/// collidable entities on one tile.
+/// </para>
+/// <para>
+/// The system keeps an index from placement to live entity, so a spawned placement is never searched for
+/// again and each tick only examines the placements that are due: the ones that never spawned, are waiting
+/// on a blocked tile, or lost their entity. The index is seeded once from any matching entity already in
+/// the zone and follows despawns and component removals recorded on the world's change set, so a destroyed
+/// or unbound NPC frees its placement again without scanning every entity of the zone.
 /// </para>
 /// <para>
 /// An initial spawn is a structural operation, but the entity needs eight components before any other
@@ -68,17 +75,82 @@ public sealed class NpcSpawnSystem : ISystem
 {
     private const int SpawnIndexStride = 65536;
 
+    private readonly List<PlacementEntry> _entries = [];
+    private readonly Dictionary<(MapId Map, int PlacementIndex), int> _slots = [];
+    private readonly Dictionary<EntityHandle, int> _owners = [];
+    private readonly SortedSet<int> _pending = [];
+    private readonly List<int> _due = [];
+
     private MapCatalogCollision? _collision;
     private ContentSnapshot? _collisionContent;
     private ZoneSpatialIndex? _collisionSpatial;
+    private ContentSnapshot? _preparedContent;
+    private World? _preparedWorld;
+
+    /// <summary>Gets the number of placements the last tick examined because they were due.</summary>
+    /// <remarks>
+    /// A placement is due when it has no live NPC bound to it, either because it never spawned or because
+    /// its tile is still blocked. A bound placement is skipped without searching the entity table, so the
+    /// count stays at zero once every due placement has spawned.
+    /// </remarks>
+    public int LastDuePlacementCount { get; private set; }
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
     {
         var world = context.World;
-        var collision = GetCollision(context);
-        var maps = context.Content.Maps.All;
+        Prepare(context, world);
+        ReleaseUnbound(world);
 
+        LastDuePlacementCount = 0;
+        if (_pending.Count == 0)
+        {
+            return;
+        }
+
+        var collision = GetCollision(context);
+        _due.Clear();
+        foreach (var index in _pending)
+        {
+            _due.Add(index);
+        }
+
+        _pending.Clear();
+        for (var index = 0; index < _due.Count; index++)
+        {
+            var entryIndex = _due[index];
+            var entry = _entries[entryIndex];
+            LastDuePlacementCount++;
+
+            if (collision.IsBlocked(entry.Map, entry.Tile, EntityHandle.None))
+            {
+                _pending.Add(entryIndex);
+                continue;
+            }
+
+            Spawn(context, world, entryIndex, entry);
+        }
+
+        _due.Clear();
+    }
+
+    /// <summary>Builds the placement table and seeds its index from matching live entities.</summary>
+    private void Prepare(in SystemContext context, World world)
+    {
+        if (ReferenceEquals(_preparedContent, context.Content) && ReferenceEquals(_preparedWorld, world))
+        {
+            return;
+        }
+
+        _preparedContent = context.Content;
+        _preparedWorld = world;
+        _entries.Clear();
+        _slots.Clear();
+        _owners.Clear();
+        _pending.Clear();
+        _due.Clear();
+
+        var maps = context.Content.Maps.All;
         for (var mapOrdinal = 0; mapOrdinal < maps.Length; mapOrdinal++)
         {
             var map = maps[mapOrdinal];
@@ -88,7 +160,6 @@ public sealed class NpcSpawnSystem : ISystem
             }
 
             var placements = map.Definition.Npcs;
-
             for (var placementIndex = 0; placementIndex < placements.Length; placementIndex++)
             {
                 var placement = placements[placementIndex];
@@ -97,100 +168,123 @@ public sealed class NpcSpawnSystem : ISystem
                     continue;
                 }
 
-                if (Exists(world, map.Definition.Id, placement.Npc, placementIndex))
-                {
-                    continue;
-                }
-
-                if (collision.IsBlocked(map.Definition.Id, placement.Position, EntityHandle.None))
-                {
-                    continue;
-                }
-
-                Spawn(context, world, map.Definition.Id, placement.Position, placementIndex, definition, mapOrdinal);
+                var entryIndex = _entries.Count;
+                _entries.Add(new PlacementEntry(
+                    map.Definition.Id,
+                    placement.Position,
+                    placementIndex,
+                    mapOrdinal,
+                    definition));
+                _slots[(map.Definition.Id, placementIndex)] = entryIndex;
+                _pending.Add(entryIndex);
             }
         }
-    }
 
-    /// <summary>Determines whether the placement already has a live NPC in the zone.</summary>
-    /// <remarks>
-    /// The check uses the spawn binding, not the current position: a warped NPC keeps
-    /// <see cref="SpawnComponent.SpawnMap"/> and its map-local index, so it still owns the slot.
-    /// </remarks>
-    private static bool Exists(
-        World world,
-        MapId map,
-        ContentId<NpcDefinition> definition,
-        int placementIndex)
-    {
         foreach (var handle in world.Query<NpcState, Position>())
         {
-            var npc = world.Read<NpcState>(handle);
-            if (npc.SpawnIndex != placementIndex || !npc.Definition.Equals(definition))
-            {
-                continue;
-            }
-
             if (!world.Has<SpawnComponent>(handle))
             {
                 continue;
             }
 
+            var npc = world.Read<NpcState>(handle);
             var spawn = world.Read<SpawnComponent>(handle);
             var spawnMap = spawn.SpawnMap.IsEmpty ? world.Read<Position>(handle).Map : spawn.SpawnMap;
-            if (spawnMap == map)
+            if (!_slots.TryGetValue((spawnMap, npc.SpawnIndex), out var entryIndex))
             {
-                return true;
+                continue;
             }
+
+            if (!npc.Definition.Equals(_entries[entryIndex].Definition.Id))
+            {
+                continue;
+            }
+
+            Bind(entryIndex, handle);
+        }
+    }
+
+    /// <summary>Releases placements whose indexed entity was destroyed or lost its NPC binding.</summary>
+    private void ReleaseUnbound(World world)
+    {
+        if (_owners.Count == 0)
+        {
+            return;
         }
 
-        return false;
+        var changes = world.Changes.StructuralChanges;
+        for (var index = 0; index < changes.Length; index++)
+        {
+            var change = changes[index];
+            if (change.Kind == StructuralChangeKind.Despawned
+                || (change.Kind == StructuralChangeKind.ComponentRemoved
+                    && (change.ComponentId == ComponentId.NpcState || change.ComponentId == ComponentId.Spawn)))
+            {
+                Release(change.Entity);
+            }
+        }
+    }
+
+    /// <summary>Records that a placement now owns a live entity.</summary>
+    private void Bind(int entryIndex, EntityHandle handle)
+    {
+        _owners[handle] = entryIndex;
+        _pending.Remove(entryIndex);
+    }
+
+    /// <summary>Releases the placement bound to an entity handle, if any.</summary>
+    private void Release(EntityHandle handle)
+    {
+        if (!_owners.Remove(handle, out var entryIndex))
+        {
+            return;
+        }
+
+        _pending.Add(entryIndex);
     }
 
     /// <summary>Creates the complete NPC at the placement tile and indexes it.</summary>
-    private static void Spawn(
+    private void Spawn(
         in SystemContext context,
         World world,
-        MapId map,
-        TilePosition tile,
-        int placementIndex,
-        NpcDefinition definition,
-        int mapOrdinal)
+        int entryIndex,
+        in PlacementEntry entry)
     {
         var key = DeterministicEntityKeys.ForNpcSlot(
             context.Tick.WorldSeed,
             context.Random.Zone,
             context.Tick.Tick,
-            (mapOrdinal * SpawnIndexStride) + placementIndex);
+            (entry.MapOrdinal * SpawnIndexStride) + entry.PlacementIndex);
 
         var handle = world.Create(key);
-        var position = new Position(map, tile.ToWorldCenter(), Direction.Down);
+        var position = new Position(entry.Map, entry.Tile.ToWorldCenter(), Direction.Down);
 
         world.Add(handle, position);
         world.Add(
             handle,
-            new MovementComponent(0, MovementMode.Walk, Math.Max(definition.MovementSpeed, 0), Moving: false));
+            new MovementComponent(0, MovementMode.Walk, Math.Max(entry.Definition.MovementSpeed, 0), Moving: false));
         world.Add(
             handle,
             new VitalsComponent(
-                definition.Vitals.Hp,
-                definition.Vitals.Mp,
-                definition.Vitals.MaxHp,
-                definition.Vitals.MaxMp));
-        world.Add(handle, new NpcState(definition.Id, EntityHandle.None, placementIndex, 0));
+                entry.Definition.Vitals.Hp,
+                entry.Definition.Vitals.Mp,
+                entry.Definition.Vitals.MaxHp,
+                entry.Definition.Vitals.MaxMp));
+        world.Add(handle, new NpcState(entry.Definition.Id, EntityHandle.None, entry.PlacementIndex, 0));
         world.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         world.Add(handle, new CombatComponent(EntityHandle.None, 0, context.Content.Rules.Combat.AttackCooldownTicks));
         world.Add(handle, PathFollow.Empty);
         world.Add(
             handle,
             new SpawnComponent(
-                definition.Id,
-                tile,
-                ResolveRespawnSeconds(context, map, placementIndex, definition),
+                entry.Definition.Id,
+                entry.Tile,
+                ResolveRespawnSeconds(context, entry.Map, entry.PlacementIndex, entry.Definition),
                 0,
-                map));
+                entry.Map));
 
         context.Spatial.Add(handle, position, collidable: false);
+        Bind(entryIndex, handle);
     }
 
     /// <summary>Resolves the effective respawn delay, letting a placement override the definition.</summary>
@@ -224,4 +318,12 @@ public sealed class NpcSpawnSystem : ISystem
 
         return _collision;
     }
+
+    /// <summary>One authored placement of the pinned content, in deterministic generation order.</summary>
+    private readonly record struct PlacementEntry(
+        MapId Map,
+        TilePosition Tile,
+        int PlacementIndex,
+        int MapOrdinal,
+        NpcDefinition Definition);
 }
