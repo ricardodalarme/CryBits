@@ -4,6 +4,7 @@ A small action RPG, built only from content: a village with a trader, the wilds 
 snakes and worse, and a cave with a one-eyed master at the end.
 
 ```bash
+dotnet build CryBits.slnx -c Debug
 dotnet run --project src/CryBits.Cli -- build samples/StarterGame --output artifacts/game
 ```
 
