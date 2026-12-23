@@ -75,24 +75,8 @@ public sealed class WindowTools(PlaySession game)
         bool picture,
         CancellationToken cancellationToken)
     {
-        (string? Error, string Text) seen = (null, string.Empty);
-        foreach (string step in steps.Length == 0 ? ["look"] : steps)
-        {
-            seen = await window.SendAsync(step, cancellationToken).ConfigureAwait(false);
-            if (seen.Error is not null)
-            {
-                break;
-            }
-        }
-
+        var seen = await window.UseAsync(steps, picture, cancellationToken).ConfigureAwait(false);
         var content = new List<ContentBlock>();
-        if (picture)
-        {
-            File.Delete(window.PicturePath);
-            var after = await window.SendAsync("screenshot " + window.PicturePath, cancellationToken).ConfigureAwait(false);
-            seen = (seen.Error ?? after.Error, after.Text);
-        }
-
         content.Add(new TextContentBlock { Text = (seen.Error is null ? string.Empty : $"FAILED: {seen.Error}\n") + seen.Text });
         if (picture && File.Exists(window.PicturePath))
         {

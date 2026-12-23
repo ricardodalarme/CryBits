@@ -766,7 +766,14 @@ internal sealed partial class CryBitsGame : Game
         GraphicsDevice.GetBackBufferData(pixels);
         using var texture = new Texture2D(GraphicsDevice, width, height);
         texture.SetData(pixels);
-        using FileStream file = File.Create(path);
-        texture.SaveAsPng(file, width, height);
+        try
+        {
+            using FileStream file = File.Create(path);
+            texture.SaveAsPng(file, width, height);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _captureFailure = $"The screenshot was not written: {exception.Message}";
+        }
     }
 }

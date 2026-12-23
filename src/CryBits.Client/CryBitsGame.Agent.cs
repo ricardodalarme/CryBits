@@ -1,8 +1,8 @@
-using System.Collections.Concurrent;
 using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
 using CryBits.Client.Interface;
+using CryBits.Client.Script;
 using CryBits.Content.Definitions;
 using CryBits.Rendering.Views;
 
@@ -20,7 +20,7 @@ internal sealed partial class CryBitsGame
 
     private const double SettleSeconds = 0.35;
 
-    private readonly ConcurrentQueue<string?> _requests = new();
+    private AgentInput? _agent;
     private bool _answering;
     private string? _rejected;
     private double _settled;
@@ -32,26 +32,20 @@ internal sealed partial class CryBitsGame
             return;
         }
 
-        var reader = new Thread(() =>
-        {
-            string? line;
-            do
-            {
-                line = Console.In.ReadLine();
-                _requests.Enqueue(line);
-            }
-            while (line is not null);
-        })
-        {
-            IsBackground = true,
-        };
-        reader.Start();
+        _agent = AgentInput.Start(Console.In);
     }
 
     private void ServeAgent(double seconds)
     {
-        if (!_options.Agent || _script is null)
+        if (_agent is null || _script is null)
         {
+            return;
+        }
+
+        // Checked before the running command: a long wait must not keep an abandoned window open.
+        if (_agent.Closed)
+        {
+            Exit();
             return;
         }
 
@@ -60,28 +54,22 @@ internal sealed partial class CryBitsGame
             _settled = _script.Idle ? _settled + seconds : 0;
             if (_settled >= SettleSeconds)
             {
-                Answer(_rejected ?? _script.Failure);
+                Answer(_rejected ?? _script.Failure ?? _captureFailure);
                 _answering = false;
             }
 
             return;
         }
 
-        if (!_requests.TryDequeue(out var request))
+        if (!_agent.TryTake(out var request))
         {
-            return;
-        }
-
-        // The pipe closed: whoever started the window is gone.
-        if (request is null)
-        {
-            Exit();
             return;
         }
 
         _answering = true;
         _settled = 0;
         _rejected = null;
+        _captureFailure = null;
         try
         {
             if (request != "look")

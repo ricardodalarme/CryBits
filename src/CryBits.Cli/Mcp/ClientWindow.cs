@@ -13,14 +13,19 @@ public sealed class ClientWindow : IDisposable
     // The longest command wait inside the client is 40 seconds; 'wait' and 'hold' say their own.
     private static readonly TimeSpan Patience = TimeSpan.FromSeconds(75);
 
-    private readonly Process _process;
+    private readonly TextWriter _commands;
+    private readonly SemaphoreSlim _turn = new(1, 1);
+    private Process? _process;
     private readonly Channel<string> _replies = Channel.CreateUnbounded<string>();
     private readonly ConcurrentQueue<string> _log = new();
 
-    private ClientWindow(Process process, string picture)
+    /// <summary>Talks to a window over its input; <see cref="Receive(string)"/> takes what it prints.</summary>
+    /// <param name="commands">The window's standard input.</param>
+    /// <param name="picturePath">Where the window is asked to write pictures.</param>
+    public ClientWindow(TextWriter commands, string picturePath)
     {
-        _process = process;
-        PicturePath = picture;
+        _commands = commands;
+        PicturePath = picturePath;
     }
 
     /// <summary>Where <c>screenshot</c> writes for this window.</summary>
@@ -50,9 +55,13 @@ public sealed class ClientWindow : IDisposable
         }
 
         Process process = Process.Start(start) ?? throw new InvalidOperationException("The client did not start.");
-        var window = new ClientWindow(process, Path.Combine(folder, $"window-{process.Id}.png")) { Player = player };
-        process.OutputDataReceived += window.Receive;
-        process.ErrorDataReceived += window.Receive;
+        var window = new ClientWindow(process.StandardInput, Path.Combine(folder, $"window-{process.Id}.png"))
+        {
+            Player = player,
+            _process = process,
+        };
+        process.OutputDataReceived += (_, line) => window.Receive(line.Data);
+        process.ErrorDataReceived += (_, line) => window.Receive(line.Data);
         process.Exited += (_, _) => window._replies.Writer.TryComplete();
         process.EnableRaisingEvents = true;
         process.BeginOutputReadLine();
@@ -60,18 +69,76 @@ public sealed class ClientWindow : IDisposable
         return window;
     }
 
-    /// <summary>Sends one command and waits until the window answers.</summary>
-    /// <param name="command">A script command, or <c>look</c>.</param>
+    /// <summary>Why a step from an agent is not sent to a window, or <see langword="null"/>.</summary>
+    /// <param name="step">The command line.</param>
+    public static string? Refusal(string step)
+    {
+        ArgumentNullException.ThrowIfNull(step);
+        if (step.AsSpan().IndexOfAny('\r', '\n') >= 0)
+        {
+            return "A step is one line; send several steps instead.";
+        }
+
+        // Pictures go where the tool says, and close_window ends a window.
+        string command = step.Trim().Split(' ')[0];
+        return command is "screenshot" or "quit" ? $"'{command}' is not a step of use_window." : null;
+    }
+
+    /// <summary>
+    /// Runs steps until one fails, then takes a picture. Calls on one window wait for each other.
+    /// </summary>
+    /// <param name="steps">Script commands; none only looks.</param>
+    /// <param name="picture">Whether to write <see cref="PicturePath"/>.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns>Why the command failed, or <see langword="null"/>, and what is on screen.</returns>
-    public async Task<(string? Error, string Text)> SendAsync(string command, CancellationToken cancellationToken)
+    /// <returns>Why a step failed, or <see langword="null"/>, and what is on screen.</returns>
+    /// <exception cref="InvalidOperationException">A step is refused, or the window closed.</exception>
+    public async Task<(string? Error, string Text)> UseAsync(
+        IReadOnlyList<string> steps,
+        bool picture,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(steps);
+        if (steps.Select(Refusal).FirstOrDefault(static refusal => refusal is not null) is { } refused)
+        {
+            throw new InvalidOperationException(refused);
+        }
+
+        await _turn.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            (string? Error, string Text) seen = (null, string.Empty);
+            foreach (string step in steps.Count == 0 ? ["look"] : steps)
+            {
+                seen = await SendAsync(step, cancellationToken).ConfigureAwait(false);
+                if (seen.Error is not null)
+                {
+                    break;
+                }
+            }
+
+            if (picture)
+            {
+                File.Delete(PicturePath);
+                var after = await SendAsync("screenshot " + PicturePath, cancellationToken).ConfigureAwait(false);
+                seen = (seen.Error ?? after.Error, after.Text);
+            }
+
+            return seen;
+        }
+        finally
+        {
+            _turn.Release();
+        }
+    }
+
+    private async Task<(string? Error, string Text)> SendAsync(string command, CancellationToken cancellationToken)
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(Patience);
         try
         {
-            await _process.StandardInput.WriteLineAsync(command.AsMemory(), deadline.Token).ConfigureAwait(false);
-            await _process.StandardInput.FlushAsync(deadline.Token).ConfigureAwait(false);
+            await _commands.WriteLineAsync(command.AsMemory(), deadline.Token).ConfigureAwait(false);
+            await _commands.FlushAsync(deadline.Token).ConfigureAwait(false);
             string line = await _replies.Reader.ReadAsync(deadline.Token).ConfigureAwait(false);
             JsonNode reply = JsonNode.Parse(line)!;
             return ((string?)reply["error"], (string)reply["text"]!);
@@ -91,6 +158,11 @@ public sealed class ClientWindow : IDisposable
     /// <inheritdoc />
     public void Dispose()
     {
+        if (_process is null)
+        {
+            return;
+        }
+
         try
         {
             if (!_process.HasExited)
@@ -110,13 +182,14 @@ public sealed class ClientWindow : IDisposable
         _process.Dispose();
     }
 
-    private void Receive(object sender, DataReceivedEventArgs line)
+    /// <summary>Takes one line the window printed.</summary>
+    /// <param name="line">The line, or <see langword="null"/> at the end of its output.</param>
+    public void Receive(string? line)
     {
-        if (line.Data is not { } text)
+        if (line is not { } text)
         {
             return;
         }
-
         if (text.StartsWith(ReplyMarker, StringComparison.Ordinal))
         {
             _replies.Writer.TryWrite(text[ReplyMarker.Length..]);

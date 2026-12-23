@@ -11,8 +11,10 @@ internal sealed partial class CryBitsGame : IScriptTarget
     private readonly ScriptPlayer? _script;
     private string? _scriptShot;
 
-    /// <summary>Why the script failed, or <see langword="null"/>.</summary>
-    public string? ScriptFailure => _script?.Failure;
+    private string? _captureFailure;
+
+    /// <summary>Why the script or a screenshot failed, or <see langword="null"/>.</summary>
+    public string? ScriptFailure => _script?.Failure ?? _captureFailure;
 
     private int InterfaceScale =>
         Display.InterfaceScale(GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height, _screens.Options.InterfaceScale);
