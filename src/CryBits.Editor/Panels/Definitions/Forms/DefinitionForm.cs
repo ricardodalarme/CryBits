@@ -1191,6 +1191,8 @@ public sealed class DefinitionForm : ViewModelBase
         }
 
         var builder = ImmutableArray.CreateBuilder<DefinitionFormIssue>();
+        builder.AddRange(ModuleReferences.Problems(_record).Select(static problem =>
+            new DefinitionFormIssue(DefinitionFormIssue.InvalidValue, problem)));
         foreach (var spec in _schema.Fields)
         {
             var value = spec.Getter(_record);

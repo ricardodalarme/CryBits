@@ -344,11 +344,6 @@ public sealed class ProjectFolder
                 }
 
                 moduleFiles[(type, id)] = relative;
-                foreach (var problem in ModuleDefinitionJson.Validate(definition))
-                {
-                    errors.Add($"{relative}: {problem}");
-                }
-
                 items.Add(definition);
             }
 

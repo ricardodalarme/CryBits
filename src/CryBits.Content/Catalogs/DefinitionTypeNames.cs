@@ -1,15 +1,17 @@
 using System.Collections.Concurrent;
 using System.Reflection;
 
-namespace CryBits.Content.Pipeline.Workspace.Documents;
+namespace CryBits.Content.Catalogs;
 
 /// <summary>The content names of definition types, including types modules add.</summary>
-internal static class DefinitionTypeNames
+public static class DefinitionTypeNames
 {
     private static readonly ConcurrentDictionary<Type, string> Cache = new();
 
     /// <summary>The content name of a definition type, such as <c>mygame.ore</c>.</summary>
-    internal static string Of(Type definitionType)
+    /// <param name="definitionType">The definition type.</param>
+    /// <returns>The name of its definition attribute, or else its type name.</returns>
+    public static string Of(Type definitionType)
     {
         ArgumentNullException.ThrowIfNull(definitionType);
         return Cache.GetOrAdd(definitionType, static type =>
