@@ -5,10 +5,13 @@ records the engine version, database schema, game fingerprint and a SHA-256 chec
 backup is read back and verified before it is kept. A password encrypts the whole package with AES-256-GCM
 over a PBKDF2-derived key.
 
+The commands below run the CLI from a checkout with `dotnet run --project src/CryBits.Cli -- <command> ...`.
+After building the CLI once, `artifacts/bin/CryBits.Cli/debug/crybits <command> ...` is the same tool.
+
 ## Take a backup
 
 ```bash
-crybits backup --game artifacts/game --database "Data Source=crybits.db" --to backups
+dotnet run --project src/CryBits.Cli -- backup --game artifacts/game --database "Data Source=crybits.db" --to backups
 ```
 
 - `--provider sqlite|postgres` picks the provider; it is inferred from the connection string when omitted.
@@ -54,13 +57,14 @@ and keeps the previous successful backup visible.
 
 ## Restore
 
-Warning: restoring replaces data. The command always prints what is lost first and changes nothing until
-`--force` is given.
+Warning: restoring replaces data. Stop the server before restoring over its live database or game folder;
+a running server holds the old records in memory and continues saving them over the restored copy. The
+command always prints what is lost first and changes nothing until `--force` is given.
 
 Restore into a new folder (a test server):
 
 ```bash
-crybits restore backups/backup-....cbbackup --to test-server
+dotnet run --project src/CryBits.Cli -- restore backups/backup-....cbbackup --to test-server
 ```
 
 The folder receives `database/crybits.db` (or `database/crybits.sql` for PostgreSQL) and `game/`.
@@ -68,7 +72,7 @@ The folder receives `database/crybits.db` (or `database/crybits.sql` for Postgre
 Restore over the live database:
 
 ```bash
-crybits restore backups/backup-....cbbackup --database "Data Source=crybits.db" --game artifacts/game
+dotnet run --project src/CryBits.Cli -- restore backups/backup-....cbbackup --database "Data Source=crybits.db" --game artifacts/game
 ```
 
 Without `--force` the command prints the warning and exits with code 2. With `--force` the SQLite database
@@ -79,8 +83,8 @@ files in the backup are copied over the target folder. For PostgreSQL the plain 
 Restore one character from an older moment:
 
 ```bash
-crybits restore backups/backup-....cbbackup --character Aria --database "Data Source=crybits.db"
-crybits restore backups/backup-....cbbackup --character Aria --database "Data Source=crybits.db" --force
+dotnet run --project src/CryBits.Cli -- restore backups/backup-....cbbackup --character Aria --database "Data Source=crybits.db"
+dotnet run --project src/CryBits.Cli -- restore backups/backup-....cbbackup --character Aria --database "Data Source=crybits.db" --force
 ```
 
 The first command compares the character in the backup with the current row (level, experience, played
