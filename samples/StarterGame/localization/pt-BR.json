@@ -204,6 +204,7 @@
     "ui.input.Quests": "Miss\u00f5es",
     "ui.input.Mute": "Silenciar",
     "ui.input.Pickup": "Pegar",
+    "ui.input.DropItem": "Soltar Item",
     "ui.login.signing_in": "Entrando...",
     "ui.login.no_characters": "Crie seu primeiro personagem.",
     "ui.login.choose_character": "Escolha um personagem primeiro.",

@@ -359,6 +359,12 @@ internal sealed partial class CryBitsGame : Game
         if (itemWindows)
         {
             ReadItemKeys(keyboard, pad, Pressed, PadPressed);
+            if (_inputState.WasPressed(InputAction.DropItem)
+                && _interface.ActiveGridName == ClientScreens.InventoryGrid
+                && _interface.SelectedCell >= 0)
+            {
+                _screens.DropItem(_interface.SelectedCell);
+            }
         }
 
         if (_inputState.WasPressed(InputAction.Menu) && !_interface.CancelGrid())

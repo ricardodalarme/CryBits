@@ -42,6 +42,14 @@ public sealed partial class LiveClientSession
     public Task<ClientCommandResult> PickUpAsync(EntityKey groundItem, CancellationToken cancellationToken = default) =>
         SendTargetAsync(groundItem, (actor, sequence, handle) => new PickupItemCommand(actor, sequence, handle), "pickup", cancellationToken);
 
+    /// <summary>Drops items from one inventory slot onto the ground.</summary>
+    /// <param name="slot">The zero-based inventory slot.</param>
+    /// <param name="amount">The positive number of items to drop.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the request was sent. The server answers with a drop event or a refusal.</returns>
+    public Task<ClientCommandResult> DropItemAsync(int slot, int amount = 1, CancellationToken cancellationToken = default) =>
+        SendAsync((actor, sequence) => new DropItemCommand(actor, sequence, slot, amount), "drop", cancellationToken);
+
     /// <summary>Uses the item of one inventory slot.</summary>
     public Task<ClientCommandResult> UseItemAsync(int slot, CancellationToken cancellationToken = default) =>
         SendAsync((actor, sequence) => new UseItemCommand(actor, sequence, slot), "item use", cancellationToken);

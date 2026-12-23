@@ -163,6 +163,20 @@ public sealed class PartyTradeScreenTests
     }
 
     [Fact]
+    public async Task Dropping_an_item_sends_the_drop_command()
+    {
+        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
+        ClientScreens screens = fixture.Screens;
+
+        Assert.True(screens.DropItem(0, 2));
+        FakeClientConnection.SentFrame frame = await fixture.SingleSentAsync(MessageIds.DropItem);
+        Assert.True(MessageRegistry.TryRead(MessageIds.DropItem, frame.Payload, out object? decoded));
+        var drop = Assert.IsType<DropItem>(decoded);
+        Assert.Equal(0, drop.InventorySlot);
+        Assert.Equal(2, drop.Amount);
+    }
+
+    [Fact]
     public async Task An_inviter_sees_the_invitation_sent_not_the_partner_inviting_them()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();

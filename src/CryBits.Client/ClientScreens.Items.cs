@@ -529,6 +529,26 @@ public sealed partial class ClientScreens
         return text.Append('\n').Append(hint).ToString();
     }
 
+    /// <summary>Drops items from one inventory slot onto the ground.</summary>
+    /// <param name="slot">The zero-based inventory slot.</param>
+    /// <param name="amount">How many items to drop; must be positive and no more than the stack.</param>
+    /// <returns><see langword="true"/> when the drop request was started.</returns>
+    public bool DropItem(int slot, int amount = 1)
+    {
+        if (amount <= 0
+            || Player?.Inventory is not { } inventory
+            || !TrySlot(inventory, slot, out InventorySlotView stack)
+            || stack.IsEmpty
+            || amount > stack.Amount)
+        {
+            return false;
+        }
+
+        return SendGrid(
+            [ItemGridKind.Inventory],
+            () => _session.DropItemAsync(slot, amount));
+    }
+
     /// <summary>Applies one drag-and-drop between grid cells.</summary>
     /// <param name="drop">The source and target cells.</param>
     /// <returns><see langword="true"/> when a request or local change was started.</returns>
