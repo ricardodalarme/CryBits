@@ -971,7 +971,11 @@ public sealed class OnlineTwoPlayerTests
                     ticks++;
                 }
 
-                Assert.True(Count(alice, lootItem) > lootBefore);
+                // The stack leaving the ground and the bag filling can arrive in different messages.
+                await WaitUntilAsync(
+                    () => Count(alice, lootItem) > lootBefore,
+                    () => alice.Pump() + bruno.Pump(),
+                    lootDeadline.Token);
             }
 
             // Walk back to the village so both characters log out together in a quiet zone.
