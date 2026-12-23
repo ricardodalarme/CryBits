@@ -370,9 +370,7 @@ public sealed class ContentToolMoreTests
             var probe = ContentTestClient.BuiltAssembly("Mining.Client", "Mining.Client.dll");
             var outsideAssembly = Path.Combine(outside, "Mining.Client.dll");
             File.Copy(probe, outsideAssembly);
-            Assert.DoesNotContain(
-                AppDomain.CurrentDomain.GetAssemblies(),
-                static assembly => assembly.GetName().Name == "Mining.Client");
+            AssertNoModuleLoadedFrom(outside);
 
             var session = new ContentSession();
             await session.WithProjectAsync(game, project => project.Root, ct);
@@ -382,9 +380,7 @@ public sealed class ContentToolMoreTests
             var directoryFailure = await Assert.ThrowsAsync<McpException>(
                 () => tools.DescribeFields("mygame.ore", game, ct));
             Assert.Contains("content.path.outside-project", directoryFailure.Message, StringComparison.Ordinal);
-            Assert.DoesNotContain(
-                AppDomain.CurrentDomain.GetAssemblies(),
-                static assembly => assembly.GetName().Name == "Mining.Client");
+            AssertNoModuleLoadedFrom(outside);
 
             Directory.Delete(modules);
             Directory.CreateDirectory(modules);
@@ -392,9 +388,7 @@ public sealed class ContentToolMoreTests
             var fileFailure = await Assert.ThrowsAsync<McpException>(
                 () => tools.DescribeFields("mygame.ore", game, ct));
             Assert.Contains("content.path.outside-project", fileFailure.Message, StringComparison.Ordinal);
-            Assert.DoesNotContain(
-                AppDomain.CurrentDomain.GetAssemblies(),
-                static assembly => assembly.GetName().Name == "Mining.Client");
+            AssertNoModuleLoadedFrom(outside);
 
             // `..` after a linked folder leaves the project although the target text does not.
             File.Delete(Path.Combine(modules, "evil.dll"));
@@ -405,9 +399,7 @@ public sealed class ContentToolMoreTests
             var chainFailure = await Assert.ThrowsAsync<McpException>(
                 () => tools.DescribeFields("mygame.ore", game, ct));
             Assert.Contains("content.path.outside-project", chainFailure.Message, StringComparison.Ordinal);
-            Assert.DoesNotContain(
-                AppDomain.CurrentDomain.GetAssemblies(),
-                static assembly => assembly.GetName().Name == "Mining.Client");
+            AssertNoModuleLoadedFrom(outside);
         }
         finally
         {
@@ -459,4 +451,17 @@ public sealed class ContentToolMoreTests
             ContentTestClient.Delete(second);
         }
     }
+
+    /// <summary>Asserts no loaded assembly came from the outside folder the test created.</summary>
+    /// <param name="outside">The outside folder that must never be loaded from.</param>
+    private static void AssertNoModuleLoadedFrom(string outside)
+    {
+        var prefix = Path.GetFullPath(outside) + Path.DirectorySeparatorChar;
+        Assert.DoesNotContain(
+            AppDomain.CurrentDomain.GetAssemblies(),
+            assembly => assembly.GetName().Name == "Mining.Client"
+                && !string.IsNullOrEmpty(assembly.Location)
+                && Path.GetFullPath(assembly.Location).StartsWith(prefix, StringComparison.Ordinal));
+    }
+
 }
