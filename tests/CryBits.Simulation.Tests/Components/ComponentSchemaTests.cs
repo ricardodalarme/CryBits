@@ -117,7 +117,7 @@ public sealed class ComponentSchemaTests
             (ComponentId.Position, nameof(Position), 28),
             (ComponentId.Movement, "Movement", 36),
             (ComponentId.Vitals, nameof(Vitals), 16),
-            (ComponentId.Appearance, nameof(Appearance), 24),
+            (ComponentId.Appearance, nameof(Appearance), 40),
             (ComponentId.PlayerProfile, nameof(PlayerProfile), 88),
             (ComponentId.NpcState, nameof(NpcState), 40),
             (ComponentId.PathFollow, nameof(PathFollow), 12),

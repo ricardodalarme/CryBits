@@ -610,12 +610,18 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             return Reject(ProtocolErrorCode.InvalidState, "Characters are created at character selection.");
         }
 
-        var request = _content.Snapshot is { } content
-            ? NewCharacter.For(content, create.ClassId, create.Name)
-            : null;
-        if (request is null)
+        CreateCharacterRequest? request = null;
+        var refusal = AccountError.UnknownClass;
+        if (_content.Snapshot is { } content)
         {
-            return await SendCharacterListAsync(AccountError.UnknownClass, cancellationToken).ConfigureAwait(false);
+            refusal = NewCharacter.TryCreate(content, create.ClassId, create.Name, create.LookId, out request);
+        }
+
+        if (refusal != AccountError.None || request is null)
+        {
+            return await SendCharacterListAsync(
+                refusal == AccountError.None ? AccountError.UnknownClass : refusal,
+                cancellationToken).ConfigureAwait(false);
         }
 
         var created = await _characters.CreateAsync(_accountId, request, cancellationToken).ConfigureAwait(false);

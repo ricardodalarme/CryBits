@@ -286,5 +286,6 @@ internal static class ProviderTestData
                     0,
                     0,
                     Done: true),
-            ]);
+            ],
+            lookId: Guid.Parse("bbbbbbbb-0000-0000-0000-000000000001"));
 }

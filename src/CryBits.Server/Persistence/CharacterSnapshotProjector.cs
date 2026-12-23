@@ -159,7 +159,8 @@ public static class CharacterSnapshotProjector
                 ProjectQuests(snapshot.Quests),
                 baseline.State.PartyId,
                 playedTicks ?? baseline.State.PlayedTicks,
-                updatedAt);
+                updatedAt,
+                baseline.State.LookId);
             return true;
         }
         catch (ArgumentException)

@@ -144,6 +144,29 @@ public sealed class CharacterServiceTests
     }
 
     [Fact]
+    public async Task Creates_a_character_with_the_chosen_look()
+    {
+        var repository = new FakeCharacterRepository();
+        var service = Service(repository, new FakePartyMembershipService());
+        var lookId = Guid.Parse("c1000000-0000-4000-8000-000000000001");
+        var request = new CreateCharacterRequest(
+            "Bob",
+            TestData.ClassId,
+            TestData.Zone,
+            TestData.Map,
+            new TilePosition(1, 2),
+            new WorldPosition(WorldUnits.PerTile, 2 * WorldUnits.PerTile),
+            Direction.Right,
+            TestData.Revision,
+            LookId: lookId);
+
+        var result = await service.CreateAsync(TestData.AccountId, request, TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(lookId, result.Value.State.LookId);
+    }
+
+    [Fact]
     public async Task Rejects_an_empty_character_name()
     {
         var service = Service(new FakeCharacterRepository(), new FakePartyMembershipService());

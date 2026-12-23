@@ -139,7 +139,8 @@ public sealed class CharacterService : ICharacterService
             ImmutableArray<QuestSlotState>.Empty,
             null,
             0,
-            now);
+            now,
+            request.LookId == Guid.Empty ? null : request.LookId);
 
         var record = new CharacterRecord(
             Guid.CreateVersion7(),

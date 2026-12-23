@@ -62,6 +62,31 @@ public sealed class CharacterSpawnerTests
     }
 
     [Fact]
+    public void Spawn_applies_the_saved_look_and_keeps_the_class_sprite_fallback()
+    {
+        var content = OnlineServerHarness.BuildContent();
+        ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
+        var record = TestData.Character("Alice", characterId: Guid.Parse("d2000000-0000-4000-8000-0000000000ab"));
+        record = record.WithState(
+            record.State with { LookId = OnlineServerHarness.SecondLookId },
+            record.ContentRevision,
+            record.UpdatedAt,
+            record.LastSeenAt);
+        var spawner = new CharacterSpawner();
+
+        var result = spawner.Spawn(zone, content, SpawnRequest(record));
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : string.Empty);
+        var appearance = zone.World.Read<Appearance>(result.Value);
+        Assert.Equal(
+            new CryBits.Core.Ids.ContentId<LookDefinition>(OnlineServerHarness.SecondLookId),
+            appearance.Look);
+        Assert.Equal(
+            content.Definitions.Classes.Get(TestData.ClassId).Sprite,
+            appearance.Sprite);
+    }
+
+    [Fact]
     public void Spawn_treats_a_static_blocked_tile_as_occupied()
     {
         var content = OnlineServerHarness.BuildContent([new TilePosition(4, 5)]);

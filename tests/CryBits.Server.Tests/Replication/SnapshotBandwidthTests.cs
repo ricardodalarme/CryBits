@@ -325,7 +325,7 @@ public sealed class SnapshotBandwidthTests
     {
         var harness = new ReplicationHarness(
             radiusChunks: 2,
-            budget: new SnapshotBandwidthPolicy(1380, 1380));
+            budget: new SnapshotBandwidthPolicy(1500, 1500));
         EntityHandle partyMember = ReplicationTestKit.NewPlayer(harness.Zone, 40, 40, "Ally");
         EntityHandle closerStringer = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
         harness.Sync();

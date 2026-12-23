@@ -79,7 +79,7 @@ public sealed class SnapshotBuilderTests
     }
 
     [Fact]
-    public void AnotherPlayersPrivateSheetIsNotReplicated()
+    public void AnotherPlayersWornEquipmentIsReplicatedButTheirPrivateSheetIsNot()
     {
         var harness = new ReplicationHarness();
         EntityHandle other = ReplicationTestKit.NewPlayer(harness.Zone, 10, 11, "Other");
@@ -91,8 +91,8 @@ public sealed class SnapshotBuilderTests
 
         ushort[] ids = EntryIds(spawn.Components.Span);
         Assert.Contains(SnapshotComponentId.PlayerProfile, ids);
+        Assert.Contains(SnapshotComponentId.Equipment, ids);
         Assert.DoesNotContain(SnapshotComponentId.Inventory, ids);
-        Assert.DoesNotContain(SnapshotComponentId.Equipment, ids);
         Assert.DoesNotContain(SnapshotComponentId.Hotbar, ids);
         Assert.DoesNotContain(SnapshotComponentId.Progression, ids);
     }
@@ -161,6 +161,48 @@ public sealed class SnapshotBuilderTests
         Assert.Equal(EntityKind.Npc, spawn.Kind);
         Assert.DoesNotContain(SnapshotComponentId.Appearance, EntryIds(spawn.Components.Span));
         Assert.True(decoded.Success);
+    }
+
+    [Fact]
+    public void Appearance_and_equipment_changes_replicate_once_to_other_observers()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle other = ReplicationTestKit.NewPlayer(harness.Zone, 10, 11, "Other");
+        SnapshotBuildResult first = harness.Tick();
+        harness.Ack(first.SnapshotSequence);
+        WireEntityId alias = harness.AliasOf(other);
+        var look = new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.LookDefinition>(
+            Guid.Parse("c1000000-0000-4000-8000-000000000002"));
+
+        SnapshotBuildResult changed = harness.Tick(zone =>
+        {
+            using (var write = zone.World.Write<Appearance>(other))
+            {
+                write.Value = write.Value with { Look = look };
+            }
+
+            using (var write = zone.World.Write<EquipmentState>(other))
+            {
+                write.Value = write.Value.With(
+                    EquipmentSlot.Weapon,
+                    new ItemStack(ReplicationTestKit.ItemId, 1));
+            }
+        });
+
+        EntityUpdateSnapshot update = ReplicationHarness.Decode(changed).Updates
+            .Single(record => record.Id == alias);
+        ushort[] ids = EntryIds(update.Components.Span);
+        Assert.Contains(SnapshotComponentId.Appearance, ids);
+        Assert.Contains(SnapshotComponentId.Equipment, ids);
+        Assert.True(SnapshotComponentBodyCodec.TryReadAppearance(
+            FindEntry(update.Components.Span, SnapshotComponentId.Appearance),
+            out Appearance appearance));
+        Assert.Equal(look, appearance.Look);
+
+        harness.Ack(changed.SnapshotSequence);
+        SnapshotBuildResult quiet = harness.Tick();
+
+        Assert.Equal(0, quiet.UpdateCount);
     }
 
     [Fact]

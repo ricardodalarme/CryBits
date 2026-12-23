@@ -130,7 +130,13 @@ public sealed class CharacterSpawner : ICharacterSpawner
 
         PlayerSpawnComponents components = spawn.Components;
         var movement = new Movement(0, components.Movement.Mode, 0, Moving: false);
-        var appearance = new Appearance(classDefinition.Sprite, Palette: 0, Gender: 0, Hair: 0, Body: 0);
+        var appearance = new Appearance(
+            classDefinition.Sprite,
+            Palette: 0,
+            Gender: 0,
+            Hair: 0,
+            Body: 0,
+            Look: new ContentId<LookDefinition>(spawn.State.LookId ?? Guid.Empty));
 
         EntityHandle handle = EntityHandle.None;
         var indexed = false;

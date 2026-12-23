@@ -19,13 +19,13 @@ namespace CryBits.Server.Replication;
 /// (ADR-050) because the simulation archetype does not carry one.
 /// </description></item>
 /// <item><description>
-/// <b>Public per kind</b>: <c>PlayerProfile</c> for a player, <c>NpcState</c> for an NPC (the ADR-050
-/// spawn mask requires it), and <c>GroundItem</c> for a ground stack.
+/// <b>Public per kind</b>: <c>PlayerProfile</c> for a player, <c>Equipment</c> for a player because worn
+/// items are visible on the avatar (ADR-080), <c>NpcState</c> for an NPC (the ADR-050 spawn mask
+/// requires it), and <c>GroundItem</c> for a ground stack.
 /// </description></item>
 /// <item><description>
-/// <b>Owner only</b>: <c>Inventory</c>, <c>Equipment</c>, <c>Hotbar</c>, <c>Progression</c>, and
-/// <c>QuestLog</c>. They describe the private sheet of the player that owns them, so another observer
-/// never receives them.
+/// <b>Owner only</b>: <c>Inventory</c>, <c>Hotbar</c>, <c>Progression</c>, and <c>QuestLog</c>. They
+/// describe the private sheet of the player that owns them, so another observer never receives them.
 /// </description></item>
 /// <item><description>
 /// <b>Never</b>: <c>Combat</c>, <c>Aggro</c>, <c>PathFollow</c>, <c>Spawn</c>, <c>ShopSession</c>,
@@ -61,6 +61,9 @@ public record ReplicationComponentFilter
             case SnapshotComponentId.PlayerProfile:
                 return kind == EntityKind.Player;
 
+            case SnapshotComponentId.Equipment:
+                return kind == EntityKind.Player;
+
             case SnapshotComponentId.NpcState:
                 return kind == EntityKind.Npc;
 
@@ -68,7 +71,6 @@ public record ReplicationComponentFilter
                 return kind == EntityKind.GroundItem;
 
             case SnapshotComponentId.Inventory:
-            case SnapshotComponentId.Equipment:
             case SnapshotComponentId.Hotbar:
             case SnapshotComponentId.Progression:
             case SnapshotComponentId.QuestLog:

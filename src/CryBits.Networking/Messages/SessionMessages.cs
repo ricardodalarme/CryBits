@@ -48,6 +48,7 @@ public enum AccountError : byte
     InvalidCurrentPassword = 21,
     EmailRecoveryUnavailable = 22,
     AccountNotFound = 23,
+    UnknownLook = 24,
 }
 
 /// <summary>First client message. <c>Contract</c> is filled by development builds so a mismatch can be named.</summary>
@@ -113,9 +114,9 @@ public readonly partial record struct RegisterResult(ushort ErrorCode, string Re
     public override string ToString() => $"{nameof(RegisterResult)}({nameof(ErrorCode)}={ErrorCode})";
 }
 
-/// <summary>Creates a character. An empty class takes the game's first.</summary>
+/// <summary>Creates a character. An empty class takes the game's first; an empty look takes the class's first offered look.</summary>
 [Message("net.create_character")]
-public readonly partial record struct CreateCharacter(string Name, Guid ClassId);
+public readonly partial record struct CreateCharacter(string Name, Guid ClassId, Guid LookId = default);
 
 /// <summary>Deletes a character.</summary>
 [Message("net.delete_character")]

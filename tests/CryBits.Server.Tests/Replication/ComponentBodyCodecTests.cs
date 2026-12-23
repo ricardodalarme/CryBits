@@ -67,14 +67,19 @@ public sealed class ComponentBodyCodecTests
     [Fact]
     public void Appearance_GoldenBytes()
     {
-        byte[] body = Write(w => SnapshotComponentBodyCodec.WriteAppearance(w, new Appearance(Sprite, 7, 1, 2, 3)));
+        var look = new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.LookDefinition>(
+            Guid.Parse("77777777-7777-7777-7777-777777777777"));
+        byte[] body = Write(w => SnapshotComponentBodyCodec.WriteAppearance(
+            w,
+            new Appearance(Sprite, 7, 1, 2, 3, look)));
 
-        Assert.Equal(23, body.Length);
+        Assert.Equal(39, body.Length);
         Assert.Equal(Sprite.Value.ToByteArray(), body.AsSpan(0, 16).ToArray());
         Assert.Equal(7, BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(16)));
         Assert.Equal(1, body[20]);
         Assert.Equal(2, body[21]);
         Assert.Equal(3, body[22]);
+        Assert.Equal(look.Value.ToByteArray(), body.AsSpan(23, 16).ToArray());
     }
 
     [Fact]
@@ -115,9 +120,27 @@ public sealed class ComponentBodyCodecTests
         Assert.Equal(new Vitals(1, 2, 3, 4), vitals);
 
         Assert.True(SnapshotComponentBodyCodec.TryReadAppearance(
-            Write(w => SnapshotComponentBodyCodec.WriteAppearance(w, new Appearance(Sprite, 7, 1, 2, 3))),
+            Write(w => SnapshotComponentBodyCodec.WriteAppearance(
+                w,
+                new Appearance(
+                    Sprite,
+                    7,
+                    1,
+                    2,
+                    3,
+                    new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.LookDefinition>(
+                        Guid.Parse("77777777-7777-7777-7777-777777777777"))))),
             out Appearance appearance));
-        Assert.Equal(new Appearance(Sprite, 7, 1, 2, 3), appearance);
+        Assert.Equal(
+            new Appearance(
+                Sprite,
+                7,
+                1,
+                2,
+                3,
+                new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.LookDefinition>(
+                    Guid.Parse("77777777-7777-7777-7777-777777777777"))),
+            appearance);
 
         Assert.True(SnapshotComponentBodyCodec.TryReadPlayerProfile(
             Write(w => SnapshotComponentBodyCodec.WritePlayerProfile(

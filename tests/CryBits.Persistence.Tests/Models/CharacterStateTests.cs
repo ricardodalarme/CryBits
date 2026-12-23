@@ -37,22 +37,26 @@ public sealed class CharacterStateTests
         Assert.Empty(state.Quests);
     }
 
-    /// <summary>The schema version is durable data, so a migration can distinguish v1 from v2.</summary>
+    /// <summary>The schema version is durable data, so a migration can distinguish v1, v2 and v3.</summary>
     [Fact]
     public void Schema_version_is_preserved_and_bounded()
     {
-        Assert.Equal(2, CharacterState.CurrentSchemaVersion);
+        Assert.Equal(3, CharacterState.CurrentSchemaVersion);
 
         var current = TestData.State();
-        Assert.Equal(2, current.SchemaVersion);
+        Assert.Equal(3, current.SchemaVersion);
         Assert.True(current.IsCurrentSchemaVersion);
 
         var legacy = TestData.State(schemaVersion: 1);
         Assert.Equal(1, legacy.SchemaVersion);
         Assert.False(legacy.IsCurrentSchemaVersion);
 
+        var legacyV2 = TestData.State(schemaVersion: 2);
+        Assert.Equal(2, legacyV2.SchemaVersion);
+        Assert.False(legacyV2.IsCurrentSchemaVersion);
+
         Assert.Throws<ArgumentOutOfRangeException>(() => TestData.State(schemaVersion: 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TestData.State(schemaVersion: 3));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TestData.State(schemaVersion: 4));
         Assert.Throws<ArgumentOutOfRangeException>(() => current with { SchemaVersion = 0 });
         Assert.Throws<ArgumentOutOfRangeException>(() => current with { SchemaVersion = CharacterState.CurrentSchemaVersion + 1 });
     }
@@ -286,6 +290,6 @@ public sealed class CharacterStateTests
         Assert.True(restored.Quests[0].Done);
         Assert.Contains("\"Facing\":\"Down\"", json, StringComparison.Ordinal);
         Assert.Contains("\"Slot\":\"Armor\"", json, StringComparison.Ordinal);
-        Assert.Contains("\"SchemaVersion\":2", json, StringComparison.Ordinal);
+        Assert.Contains("\"SchemaVersion\":3", json, StringComparison.Ordinal);
     }
 }

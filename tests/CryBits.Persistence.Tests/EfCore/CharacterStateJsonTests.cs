@@ -30,13 +30,31 @@ public sealed class CharacterStateJsonTests
     {
         var json = CharacterStateJson.Serialize(ProviderTestData.RichState());
 
-        Assert.Contains("\"schemaVersion\":2", json, StringComparison.Ordinal);
+        Assert.Contains("\"schemaVersion\":3", json, StringComparison.Ordinal);
         Assert.Contains("\"facing\":\"Down\"", json, StringComparison.Ordinal);
         Assert.Contains("\"slot\":\"Weapon\"", json, StringComparison.Ordinal);
         Assert.Contains("\"slot\":\"Accessory\"", json, StringComparison.Ordinal);
         Assert.Contains("\"quests\":", json, StringComparison.Ordinal);
         Assert.Contains("\"kills0\":2", json, StringComparison.Ordinal);
+        Assert.Contains("\"lookId\":\"bbbbbbbb-0000-0000-0000-000000000001\"", json, StringComparison.Ordinal);
         Assert.DoesNotContain("\"facing\":3", json, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Deserialize_MigratesALegacyVersion2DocumentWithNoLook()
+    {
+        var legacy = TestData.State(schemaVersion: 2, partyId: TestData.PartyId);
+        var json = CharacterStateJson.Serialize(legacy);
+
+        Assert.Contains("\"schemaVersion\":2", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"lookId\"", json, StringComparison.Ordinal);
+
+        var decoded = CharacterStateJson.TryDeserialize(json);
+
+        Assert.True(decoded.IsSuccess, Failure(decoded));
+        Assert.Equal(CharacterState.CurrentSchemaVersion, decoded.Value.SchemaVersion);
+        Assert.Null(decoded.Value.LookId);
+        Assert.True((legacy with { SchemaVersion = CharacterState.CurrentSchemaVersion }).ContentEquals(decoded.Value));
     }
 
     [Fact]
@@ -99,7 +117,7 @@ public sealed class CharacterStateJsonTests
     public void Deserialize_RejectsANewerSchemaVersion()
     {
         var json = CharacterStateJson.Serialize(ProviderTestData.RichState())
-            .Replace("\"schemaVersion\":2", "\"schemaVersion\":3", StringComparison.Ordinal);
+            .Replace("\"schemaVersion\":3", "\"schemaVersion\":4", StringComparison.Ordinal);
 
         var result = CharacterStateJson.TryDeserialize(json);
 
@@ -202,7 +220,7 @@ public sealed class CharacterStateJsonTests
             .SqlQueryRaw<string>("SELECT \"StateJson\" AS \"Value\" FROM \"characters\"")
             .SingleAsync();
 
-        Assert.Contains("\"schemaVersion\":2", stored, StringComparison.Ordinal);
+        Assert.Contains("\"schemaVersion\":3", stored, StringComparison.Ordinal);
         Assert.Contains("\"inventory\"", stored, StringComparison.Ordinal);
         Assert.Contains("\"equipment\"", stored, StringComparison.Ordinal);
         Assert.Contains("\"hotbar\"", stored, StringComparison.Ordinal);
