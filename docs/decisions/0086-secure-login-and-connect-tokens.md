@@ -1,6 +1,6 @@
 # ADR-086: Login uses TLS 1.3 and game traffic uses connect-token keys
 
-**Status:** accepted · 2026-12-22
+**Status:** proposed · 2026-12-22
 
 Login, sign-up, recovery and password actions run on a separate in-process TCP login
 endpoint over TLS 1.3. It issues a short-lived, single-use connect token bound to the
@@ -8,23 +8,28 @@ canonical client address. The game connection starts by presenting that token; b
 derive per-direction AES-256-GCM keys with HKDF-SHA256 from the token root keys, a fresh
 client salt and a fresh server nonce. `LoginResult` carries the token and both 32-byte root
 keys only inside TLS, with exact field order, bounded lengths and redacted `ToString`.
-Payloads are encrypted at the transport payload boundary with an atomically reserved counter
-nonce and a 512-frame replay window, then reconnect before key limits. Only .NET `AesGcm`
-and HKDF are used. The full design, byte layouts and threat table are in
+Payloads are encrypted at the transport payload boundary with one shared per-direction
+counter across all channels, an atomically reserved counter nonce and a 512-frame replay
+window, then reconnect before key limits. Only .NET `AesGcm` and HKDF are used. The full
+design, byte layouts and threat table are in
 [security.md](../architecture/security.md); it follows netcode 1.03 and records every
 difference.
 
-**Certificate decision.** The certificate mode is an explicit option, `Ca` or `Pinned`, and
-both are supported. A server with a domain uses a CA-issued certificate and normal OS
-validation plus leaf checks. A small server without one uses `Pinned`: it generates an
-ECDSA P-256 self-signed certificate with owner-only key permissions, prints its SHA-256
-fingerprint, and players enter that fingerprint once for that exact `host:loginport`. The
-client compares the leaf DER SHA-256 in constant time, rejects before sending request
-bytes, checks validity/EKU/key usage, disables or verifies away resumption/tickets/0-RTT,
-and never trusts a first certificate silently (no TOFU). When `Mode` is omitted, validation
-resolves `Ca` if a certificate is configured, otherwise `Pinned`; `Ca` never falls back to
-a generated certificate. This decision was confirmed by the owner in
-`.work/notes/owner-decisions.md`.
+**Certificate recommendation.** The certificate mode is an explicit option, `Ca` or
+`Pinned`, and both are supported. A server with a domain uses a CA-issued certificate and
+normal OS validation plus leaf checks with fail-closed `Online` revocation. A small server
+without one uses `Pinned`: it generates an ECDSA P-256 self-signed certificate with
+owner-only key permissions, a bounded validity period, serverAuth EKU, digitalSignature key
+usage and matching SAN, prints its SHA-256 fingerprint, and players enter that fingerprint
+once for that exact `host:loginport`. The client has an explicit trust record per
+`host:loginport`: `Pinned` compares the leaf DER SHA-256 in constant time, rejects before
+sending request bytes, checks validity/EKU/key usage/SAN, sets `AllowTlsResume = false`,
+and never trusts a first certificate silently (no TOFU); `Ca` validates chain/hostname and
+does not require a pin. Neither mode falls back to the other; mode changes and pin resets
+are explicit. When `Mode` is omitted, validation resolves `Ca` if a certificate is
+configured, otherwise `Pinned`; `Ca` never falls back to a generated certificate. This is
+the orchestrator recommendation adopted for E05-03 planning; ADR-086 remains proposed until
+the owner explicitly records acceptance.
 
 **Token key lifecycle.** The login endpoint and game listener share one process and one
 in-memory token key ring; there is no remote login service or shared key file. Every server

@@ -36,7 +36,7 @@ New decision: copy the shape of a recent file, take the next number, start as `p
 | 083 | [Live games can be updated](0083-live-games-can-be-updated.md) | accepted |
 | 084 | [AI agents use CryBits through one MCP server](0084-ai-agents-use-crybits-through-one-mcp-server.md) | accepted |
 | 085 | [The editor uses Nox, movable panels and a property grid](0085-the-editor-uses-nox.md) | accepted |
-| 086 | [Login uses TLS 1.3 and game traffic uses connect-token keys](0086-secure-login-and-connect-tokens.md) | accepted |
+| 086 | [Login uses TLS 1.3 and game traffic uses connect-token keys](0086-secure-login-and-connect-tokens.md) | proposed |
 
 ## Earlier decisions
 

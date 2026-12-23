@@ -27,7 +27,7 @@ without protection. Use localhost or a trusted LAN until E05-03 and E16 updates 
 | Sign up, log in, password recovery, password change, account delete | TLS login endpoint | These carry passwords or recovery secrets |
 | Character list, create and delete character, choose character | Secure game connection | Needs the logged-in account, no password |
 | Game commands, snapshots, chat, content transfer | Secure game connection | Must not be read, forged or replayed |
-| Admin console (`IAdminService`) | Local host seam | Not a network protocol; authorization and audit stay unchanged |
+| Admin console (`IAdminService`) and existing network admin messages (`AdminCommandRequest`/`AdminCommandResult`, ids 115/116) | Local host seam and authenticated secure game connection | Not changed by this design; authorization and audit stay unchanged; the login endpoint rejects admin messages by purpose |
 
 The login endpoint is a TCP listener inside the server program. It is separate from the UDP
 game listener because passwords belong on TLS and game traffic belongs on UDP. The game
@@ -68,8 +68,8 @@ The certificate mode is an explicit configuration value,
 `Server:Network:LoginTls:Mode`, an enum with exactly two values: `Ca` and `Pinned`. The
 mode is never guessed at run time from file presence; when the option is omitted, startup
 validation resolves it once and logs the resolved mode: `Ca` when certificate files are
-configured, otherwise `Pinned`. Both modes are supported; the owner accepted this decision
-in ADR-086.
+configured, otherwise `Pinned`. Both modes are supported; this is the recommendation in the
+still-proposed ADR-086, adopted for E05-03 planning pending owner acceptance.
 
 | Mode | When to use | Server | Client |
 |---|---|---|---|
@@ -85,6 +85,29 @@ gives that fingerprint to players out of band. The client stores it once per
 to generate, write or restrict the private key fails startup of the login listener; it
 never starts with a weak file permission or a new ephemeral certificate.
 
+**Generated certificate profile.** The generated certificate is a self-signed ECDSA P-256
+key with a SHA-256 signature, `BasicConstraints CA=false`, `KeyUsage digitalSignature`,
+EKU `serverAuth`, and a subject alternative name (SAN) containing the configured public
+login host (DNS name or IP literal); a loopback-only server also includes `localhost`,
+`127.0.0.1` and `::1`. It is never a CA and has no wildcard name. Validity is
+`notBefore = generation time - 5 minutes` (clock-skew allowance) and
+`notAfter = generation time + 365 days` (at most 397 days), using the injected clock.
+A supplied `Pinned` certificate must meet the same profile (key type/size, EKU, key usage,
+validity window, SAN matching the connect host) or startup validation fails.
+
+**Pinned renewal and rotation.** The server checks the certificate expiry at load and on
+reload, and logs a warning at 30 days and 7 days before `notAfter`. Auto-renewal would
+silently change the pinned fingerprint, so the server never rotates a `Pinned` certificate
+by itself: the owner generates or supplies a replacement through the explicit rotate
+command/file replacement before expiry, gives players the new fingerprint, and players
+reset the saved pin explicitly. The server refuses to start or serve a `Pinned` listener
+with an expired certificate and tells the operator to rotate; it never regenerates silently
+and never serves an expired certificate. A client refuses an expired or renewed pinned
+certificate until the owner's new fingerprint is entered explicitly (see
+[Client trust mode and pin entry](#client-trust-mode-and-pin-entry)). `Ca` replacement uses
+the normal certificate-file reload; clients need no change and an expired previous
+certificate is refused for new handshakes.
+
 **Explicit mode validation.**
 
 - `Mode = Ca` requires a certificate and private key; missing or unreadable files fail
@@ -98,10 +121,14 @@ never starts with a weak file permission or a new ephemeral certificate.
 **Certificate checks, both modes.** Before any application data is written or accepted,
 the client checks the leaf certificate is currently inside its `notBefore`/`notAfter`
 validity window, has the server authentication EKU (`1.3.6.1.5.5.7.3.1`), the
-`digitalSignature` key usage, and an allowed key: ECDSA P-256 (or P-384) or RSA at least
-2048 bits. In `Ca` mode it also validates the chain against the OS trust store and the
-hostname with `SslStream`'s normal validation (revocation mode Online where the platform
-supports it). In `Pinned` mode it ignores the OS trust store for this server and compares
+`digitalSignature` key usage, an allowed key: ECDSA P-256 (or P-384) or RSA at least
+2048 bits, and a SAN matching the canonical connect host (DNS name or IP literal). In
+`Ca` mode it also validates the chain against the OS trust store and the hostname with
+`SslStream`'s normal validation and uses `CertificateRevocationCheckMode = Online`.
+Revocation checking is fail-closed: if the revocation service cannot be reached (offline
+client, blocked OCSP/CRL, lookup timeout), the handshake is refused with a generic
+certificate error and no credentials are sent; an offline LAN uses `Pinned` mode instead.
+In `Pinned` mode it ignores the OS trust store and revocation for this server and compares
 the SHA-256 of the leaf DER bytes with the stored pin using constant-time comparison
 (`CryptographicOperations.FixedTimeEquals`).
 
@@ -121,18 +148,21 @@ callback. The client writes `LoginHello` and credentials only after the handshak
 and certificate validation passes; a mismatch aborts the connection and the client clears
 the password it buffered. No request bytes are sent to an unauthenticated server.
 
-**No trust on first use.** A client without a saved pin for the target `host:loginport`
-does not accept the first certificate it sees. It stops, shows the fingerprint it received
-and asks the player to enter the owner's out-of-band fingerprint. A player-entered value
-must match all 64 digits; cancellation closes the connection. This is what stops a
-first-connect man-in-the-middle from collecting a password.
+**No trust on first use.** In `Pinned` mode, a client without a saved pin for the target
+`host:loginport` does not accept the first certificate it sees. It stops, shows the
+fingerprint it received and asks the player to enter the owner's out-of-band fingerprint.
+A player-entered value must match all 64 digits against the presented leaf; cancellation
+stores nothing and closes the connection. This is what stops a first-connect
+man-in-the-middle from collecting a password.
 
-**Resumption, tickets and 0-RTT.** TLS resumption/session tickets and early data are
-disabled where the platform exposes controls (`AllowTlsResumption = false`, no ticket
-cache); where the platform does not expose them, every connection still runs the
-certificate validation callback and the client never writes request bytes until the full
-handshake completes. The login protocol never sends or accepts 0-RTT/early data. Tests
-attempt a resumed session and a mismatched pin to prove validation is not skipped.
+**Resumption, tickets and 0-RTT.** The verified .NET `SslStream` control surface is the
+`AllowTlsResume` property on both `SslClientAuthenticationOptions` and
+`SslServerAuthenticationOptions` (default `true`); the listener and client set
+`AllowTlsResume = false`, and no session-ticket cache is kept. `SslStream` exposes no
+early-data/0-RTT API, and the login protocol never sends or accepts 0-RTT data. Every
+connection still runs the certificate validation callback and the client never writes
+request bytes until the full handshake completes. Tests attempt a resumed session and a
+mismatched pin to prove validation is not skipped.
 
 **Rotation.**
 
@@ -144,6 +174,48 @@ attempt a resumed session and a mismatched pin to prove validation is not skippe
   The player sees "server identity changed", must get the new fingerprint from the owner,
   and explicitly reset the saved pin. The client never updates a pin automatically. Existing
   game sessions continue with their derived keys; new logins need the new pin.
+
+### Client trust mode and pin entry
+
+The client has an explicit trust record per canonical `host:loginport`:
+`{ Mode: Ca | Pinned, Pin: 64 lower-case hex digits only when Mode = Pinned }`. The mode is
+chosen explicitly by the client connection setting (`LoginTrustMode` in client options/launch
+options) or by the pin-entry flow before any credentials are read; it is never inferred from
+the server's certificate or accepted from a server message.
+
+- **Default for a new remote endpoint:** `Pinned` with no stored pin. The first connection
+  runs a pin-entry flow. The client performs a TLS handshake whose validation callback
+  captures the presented leaf DER and rejects it (no application data and no credentials
+  are sent). It shows the presented fingerprint and requires the player to enter the
+  64-hex-digit fingerprint they received from the owner out of band. Only an exact match
+  against the presented leaf stores the pin atomically for that exact `host:loginport`; the
+  client then starts a fresh TLS connection, validates the pin in the handshake callback,
+  and only then writes `LoginHello` and credentials. A wrong entry or cancel stores nothing
+  and closes. The observed certificate is never saved as trust on its own, so this is not
+  trust on first use.
+- **Explicit `Ca` mode:** the client may be configured with `Mode = Ca` for a
+  `host:loginport`. It then performs OS chain and hostname validation, the leaf profile
+  checks and the fail-closed online revocation check, and does not require, read or create
+  a pin. `Ca` mode is only selected explicitly by the user/configuration; a missing chain
+  or offline revocation check fails closed and never prompts for or falls back to a pin.
+- **Pin is authoritative:** in `Pinned` mode only the exact stored SHA-256 leaf fingerprint
+  is accepted. A pin mismatch, expired certificate or changed certificate fails before
+  request bytes; the client does not try CA validation as a fallback and never replaces the
+  pin from the server. In `Ca` mode a stored pin (if any) is not consulted and CA validation
+  is authoritative.
+- **Mode transitions are explicit:** switching `Pinned` to `Ca` requires an explicit user
+  action that clears the pin and records `Ca`; switching `Ca` to `Pinned` requires entering a
+  pin explicitly. A failed pinned check never offers CA fallback; a failed CA check never
+  offers pin fallback. Configuration that disagrees with the stored record fails closed and
+  asks for an explicit reset. Changing host or port is a different record and never inherits
+  the old trust.
+- **Tests:** first-connect `Pinned` (no record) rejects request bytes, accepts only the
+  owner-provided matching fingerprint, stores the pin, and succeeds on a fresh handshake;
+  first-connect `Ca` with an explicit `Ca` setting and trusted chain succeeds without a pin
+  and never creates one; no trust mode or failed validation fails closed; mode transitions
+  in both directions work only explicitly; pinned mismatch/expired/renewed certificate never
+  falls back to CA; a pin for another port is not used; tampered or missing pin store fails
+  closed.
 
 ### Loopback trusted path
 
@@ -164,7 +236,15 @@ remote client.
 
 ### Messages and sequence
 
-New messages, appended with unused message ids after `AccountActionResult = 114`:
+New messages use explicit, fixed message ids in the unused range after the existing admin
+messages: `LoginHello = 117`, `LoginResult = 118`, `AccountActionAuthenticate = 119`,
+`AccountActionAuthenticated = 120`. `LoginPurpose` is a field enum, not a message id. The
+existing `AccountActionResult = 114` and the network admin messages
+`AdminCommandRequest = 115` / `AdminCommandResult = 116` are not renumbered or moved. Those
+admin messages are sent by an authenticated client on the secure game connection and routed
+through the existing `IAdminService` authorization and audit; `IAdminService` remains a
+local host seam as well. The login endpoint rejects admin messages by purpose, and this
+design does not change admin authorization, audit or command behavior.
 
 - `LoginPurpose`: byte enum `SignIn = 0`, `AccountAction = 1`, `Recovery = 2`.
 - `LoginHello(ProtocolVersion Version, ContentHash ContractHash, string ClientVersion,
@@ -210,9 +290,14 @@ All fields use the existing generated `WireContract` encoding: little-endian int
 `Guid` as its 16 bytes (`ToByteArray` order), `string` as a `u16` UTF-8 byte length followed
 by UTF-8, and `ReadOnlyMemory<byte>` as a `u32` length followed by bytes. Field order is
 exactly the declaration order above. Every login message implements `IBoundedMessage` with
-limits in `MessageLimits`, checked on both write and read; a read over a limit fails before
-allocation of the oversized field. Protocol checks (version, contract hash, purpose,
-success/failure field consistency) are separate and run before credentials.
+limits in `MessageLimits`, checked on write (`ProtocolEncodeException`) and, on read, after
+the generic `WireContract.TryRead` checks the message; the generic `WireReader` still runs
+first and can allocate strings up to 4 KiB and byte blocks up to 1 MiB. E05-03 therefore
+adds a login-message pre-read bound check in the message read path: validate the fixed
+length prefixes and total frame against the table limits before `WireReader` allocates
+any string or byte block, so an over-limit login frame fails without allocating over-bound
+fields. Non-login messages keep the existing wire maxima. Protocol checks (version, contract
+hash, purpose, success/failure field consistency) are separate and run before credentials.
 
 | Message | Field order and encoding | Limit |
 |---|---|---|
@@ -268,10 +353,12 @@ sequenceDiagram
 `LoginResult` returns the token, both root keys and `GameHost`/`GamePort` from the server's
 configured public game endpoint. If sign-in fails, `ErrorCode` is non-zero and no token,
 root key or address is returned. Unknown account and wrong password keep one answer and
-equal work, as today. The configured `GameHost`/`GamePort` is validated at startup: non-empty
-host, port in range and reachable/announced consistently with the UDP listener; the value
-returned is exactly the configured public game endpoint (never derived from a request or a
-forwarded header).
+equal work, as today. Startup validation of the configured `GameHost`/`GamePort` checks
+syntax/configuration only: non-empty valid DNS name or IP literal (canonicalised), port
+1..65535, and that the value equals the configured public game endpoint (never derived from
+a request or a forwarded header). Reachability, firewalls and NAT port forwarding are
+operational concerns, not startup-verifiable; a test covers invalid host/port syntax while
+the deployment guide covers reachability.
 
 ### Login endpoint limits
 
@@ -375,20 +462,25 @@ travel over UDP.
   effective expiry is the earlier of its wall-clock expiry and the process deadline.
 - **Single use:** the game server keeps a token history keyed by `tokenId` with state
   `Pending`, `Consumed` or `Expired`. State transitions happen under the history lock and
-  are atomic. A first valid request creates a `Pending` entry bound to the UDP source
-  `IP:port` and 8-byte client salt; there is exactly one pending owner. A request from a
-  different endpoint or salt is ignored and never displaces or inspects the owner's pending
-  entry. A retransmit from the owner's same endpoint and salt receives the cached
-  `TokenChallenge` bytes verbatim (see [Handshake records](#handshake-records)); this never
-  encrypts new plaintext under an already-used key/nonce. Accepting a valid `TokenResponse`
-  atomically changes `Pending` to `Consumed` and has exactly one consumer: a concurrent or
-  later second response, from the owner or anyone else, is rejected and its handshake keys
-  are zeroed. A `Consumed` entry admits nothing. An expired pending entry is ignored.
-- **Pending squatting:** an unauthenticated attacker who replays the clear `TokenRequest`
-  from another port or with another salt cannot take the pending slot, trigger a new
-  challenge or learn whether the token is valid; the original owner's challenge remains
-  intact and only the first endpoint/salt pair can complete it. The attacker cannot make
-  the server encrypt another plaintext under a handshake key/nonce.
+  are atomic. The first valid request from the token's canonical bound address creates a
+  `Pending` entry bound to the UDP source `IP:port` and 8-byte client salt; there is exactly
+  one pending owner. Once `Pending` is established, a request from a different endpoint or
+  salt is ignored and never displaces or inspects the owner's pending entry. A retransmit
+  from the owner's same endpoint and salt receives the cached `TokenChallenge` bytes
+  verbatim (see [Handshake records](#handshake-records)); this never encrypts new
+  plaintext under an already-used key/nonce. Accepting a valid `TokenResponse` atomically
+  changes `Pending` to `Consumed` and has exactly one consumer: a concurrent or later second
+  response, from the owner or anyone else, is rejected and its handshake keys are zeroed.
+  A `Consumed` entry admits nothing. An expired pending entry is ignored.
+- **Pending squatting:** before a `Pending` entry exists, any source from the same canonical
+  bound address can race the legitimate client and, if its valid `TokenRequest` arrives
+  first, becomes the sole `Pending` owner for its source `IP:port` and salt. The legitimate
+  client's later request from a different port or salt is then ignored, so the attacker can
+  cause a bounded denial of service until the pending entry expires (at most the configured
+  token lifetime); the attacker cannot complete the handshake without the root keys, so it
+  is not a hijack, cannot trigger a new challenge, and cannot make the server encrypt new
+  plaintext under a used key/nonce. The attacker's pending entry is removed at token expiry
+  and a fresh login issues a new token.
 - **Token-history filling:** `IssueToken` refuses a new token when the history is full,
   when the per-account pending/unexpired cap (8) is reached, or when issuance quotas are
   exceeded. A full history never evicts an unexpired entry, so an authenticated account
@@ -487,18 +579,33 @@ for the first encrypted record in that direction (`TokenChallenge` for s2c, `Tok
 for c2s). The clear `TokenRequest` is not AEAD-protected and consumes no sequence. A sender
 uses a sequence once and increments only after the record is framed; a receiver expects
 exactly the next sequence per direction (strict in-order, no window) and increments only
-after the tag verifies. A duplicate, replayed or out-of-order record is rejected silently;
-a failed tag never advances the expected sequence. Handshake sequences never wrap: the
-handshake has a fixed record set, so any sequence beyond the expected one is a violation.
+after the tag verifies. A failed tag never advances the expected sequence. Handshake
+sequences never wrap: the handshake has a fixed record set, so any sequence beyond the
+expected one is a violation.
 
-**Retransmission safety.** LiteNetLib may retransmit reliable records byte-for-byte. Both
-sides cache the exact serialized record bytes they generated for each handshake record and
-a retransmit resends those exact bytes; a side never generates a second distinct plaintext
-under an already-used handshake key and nonce. The server's cached `TokenChallenge` is
-delivered verbatim to the owner's retransmitted `TokenRequest`. A client that receives the
-same cached `TokenChallenge` again resends its exact cached `TokenResponse` (if it already
-produced one) without consuming a new sequence; the server accepts the first valid
-`TokenResponse` atomically as the sole consumer and rejects duplicates.
+**Retransmission and replay rule.** LiteNetLib may retransmit reliable records
+byte-for-byte. Senders cache the exact serialized record bytes they generated for each
+handshake record and resend those exact bytes; a sender never generates a second distinct
+plaintext under an already-used handshake key and nonce. A receiver applies one coherent
+rule per direction:
+
+- A record with the expected next sequence is verified and, on valid tag, accepted once and
+  the expected sequence advances.
+- An already-accepted record whose bytes are byte-for-byte identical to the accepted cached
+  record is a transport retransmission: it is recognized without advancing the sequence and
+  without accepting any new state. The server acknowledges an exact duplicate
+  `TokenResponse` after consumption by ignoring it (the consumed entry stays consumed); a
+  client that receives an exact duplicate cached `TokenChallenge` resends its exact cached
+  `TokenResponse` if it already produced one, without generating new bytes or consuming a
+  new sequence.
+- Any other old/used sequence record, any different bytes at a used sequence (including new
+  plaintext encrypted under a reused key/nonce), and any future/out-of-order sequence are
+  rejected silently as replay; no state changes and handshake keys remain unchanged.
+
+The server's cached `TokenChallenge` is delivered verbatim to the owner's retransmitted
+`TokenRequest`. The server accepts the first valid `TokenResponse` atomically as the sole
+consumer; its exact cached duplicate is ignored and any different second response is
+rejected.
 
 1. **Client → server TokenRequest** (clear): token header, encrypted private part, 8-byte
    client salt. Retransmitted by the reliable transport. It contains no password and no
@@ -590,24 +697,29 @@ Overhead is 25 bytes per payload. Snapshot packet budgets must subtract it (E05-
 
 #### Sender counter and limits
 
-`SendAsync` can be called concurrently, so sequence allocation is part of the same critical
-section as the limits and key use:
+There is **one shared per-direction send state and counter** for the whole connection, used
+for every `ChannelKind` and channel queue. The channel is not part of the nonce or counter
+space: it travels only in the AAD. `SendAsync` can be called concurrently from any channel,
+so sequence allocation is part of the same critical section as the limits and key use:
 
-- A per-channel send state (guarded by a lock or atomic operations) reserves the next 64-bit
-  sequence and accounts the frame and byte budget before any encryption happens. No two
-  concurrent sends may reserve the same sequence or nonce.
-- The frame limit (`2^32` per direction per key), byte limit (`2^40` per direction per key)
-  and key-age limit (24 h, from the monotonic clock) are checked in that reservation step,
-  before encryption or enqueue. Reaching or exceeding one closes the session with
-  `ProtocolViolation` (or the key-rotation close reason) and refuses the send.
+- The one shared per-direction send state (guarded by a lock or atomic operations) reserves
+  the next 64-bit sequence and accounts the per-direction frame and byte budget before any
+  encryption happens. No two concurrent sends on any channel may reserve the same sequence
+  or nonce.
+- The frame limit (`2^32` per direction per key, summed over all channels), byte limit
+  (`2^40` per direction per key, summed over all channels) and key-age limit (24 h, from the
+  monotonic clock, per direction) are checked in that reservation step, before encryption or
+  enqueue. Reaching or exceeding one closes the session with `ProtocolViolation` (or the
+  key-rotation close reason) and refuses the send.
 - If encryption or enqueue fails after reservation, the reserved sequence is burned and
   never reused; the session is closed if it cannot be safely continued. Sequence values are
   never reused and `ulong.MaxValue` is never emitted.
 - On close, all derived keys are zeroed with `CryptographicOperations.ZeroMemory` under the
   same guard that prevents further sends, and the send/receive state is discarded.
-- A concurrent-send test starts many parallel `SendAsync` calls and proves every emitted
-  record has a distinct sequence and nonce, every record decrypts, counters advance exactly
-  once per record, and limits refuse at the exact boundary.
+- A concurrent-send test starts many parallel `SendAsync` calls across all channels and
+  proves every emitted record has a globally unique sequence and nonce per direction, every
+  record decrypts with the channel in its AAD, the shared counters advance exactly once per
+  record, and the per-direction frame/byte/age limits refuse at the exact boundary.
 
 ### Replay window
 
@@ -675,15 +787,17 @@ is also the answer to network loss and address change.
 - **Atomic publication against credential changes:** sign-in uses the account record
   returned after authentication, including any password rehash, and verifies
   `AccountStatusPolicy.IsActive(account.Status)` before issuing; the token carries that
-  post-authentication `AccountRecord.Version`. Both token issuance and token acceptance
-  coordinate with the existing per-account gate: acceptance publishes the session identity
-  only through `AccountSessionGate.TryEstablish(accountId, tokenCredentialVersion, publish)`
-  under the same lock that a credential change uses via `Terminate`. If a change committed a
-  newer version before acceptance, `TryEstablish` returns false and the connection is
-  refused. Issuance likewise refuses a version a credential change has already superseded.
-  A test races a password change against token acceptance and requires exactly one outcome:
-  either the old version is refused, or the session is published and immediately terminated
-  by the change; it must never survive with an old credential version.
+  post-authentication `AccountRecord.Version`. Issuance does not add a separate gate query;
+  it writes that version into the token. The authoritative race enforcement is at acceptance:
+  the game server publishes the session identity only through
+  `AccountSessionGate.TryEstablish(accountId, tokenCredentialVersion, publish)` under the
+  same lock that a credential change uses via `Terminate`. If a credential change committed a
+  newer version before acceptance (including one racing the login after authentication),
+  `TryEstablish` returns false and the connection is refused. No read-only gate query is
+  required in state version 1. A test races a password change against token acceptance and
+  requires exactly one outcome: either the old version is refused, or the session is
+  published and immediately terminated by the change; it must never survive with an old
+  credential version.
 - **Revoking tokens:** there is no per-token revocation list. Short lifetime, single use,
   credential-version checks, session termination on change, key rotation on restart and
   account disable cover revocation. An operator emergency is a server restart or an account
@@ -738,13 +852,14 @@ Product code adds no wall-clock, unseeded random or id calls:
 | Threat | Impact | Mitigation | Residual risk |
 |---|---|---|---|
 | Password or code read on the game connection (today's path) | Account takeover | Login, sign-up, recovery, password change and delete use TLS 1.3 only; game handshake rejects account messages; no plaintext network mode; no password on UDP | Password remains in client memory while playing; local malware/keylogger out of scope |
-| Man-in-the-middle on the login connection | Credential theft, fake server | TLS 1.3 with explicit `Ca`/`Pinned` mode; CA chain and hostname validation; pinned SHA-256 leaf fingerprint per `host:loginport` compared constant-time; cert validity/EKU/key-usage/key checks; reject before request bytes; no TOFU; pin store owner-only | Player ignores a changed pin; compromised CA trust store; owner gives wrong fingerprint; local client machine compromise |
-| TLS or protocol downgrade and old-client fallback | Credential theft, plaintext play, bypass | TLS 1.3 only on the login listener; no TLS 1.2 or plaintext option; every login starts with `LoginHello` version/contract/purpose check; contract change removes account messages from the game path and requires a token on non-loopback UDP; old clients fail closed instead of falling back | A player running an old client cannot play until updated; a compromised server binary is out of scope |
-| TLS resumption, tickets or 0-RTT bypassing validation | Skipped pin check, replay of early data | Resumption/tickets/0-RTT disabled where exposed; full handshake and certificate callback verified per connection; tests attempt resumption and mismatched pin; client never sends request bytes early | Platform TLS implementation bugs |
-| Trust-on-first-use or pin-store tampering | First-connect MITM; pin replaced | No TOFU: a missing pin requires an out-of-band entered fingerprint; pin store is user-only, atomic and never updated by the server; mismatch blocks and asks for explicit reset; test tampered/missing store fails closed | An attacker with local write access to the player's profile can replace the pin; local machine compromise is out of scope |
-| Connect token stolen or copied | Session hijack within token life | TLS in transit; 60 s expiry; single use; canonical address binding; encrypted server challenge; single pending owner bound to source endpoint + salt | Theft from client memory or an attacker on the same bound IPv4 `/32` or IPv6 `/64`; limited to 60 s and one use |
+| Man-in-the-middle on the login connection | Credential theft, fake server | TLS 1.3 with explicit client trust record per `host:loginport` (`Ca` or `Pinned`); CA chain/hostname validation and leaf checks with fail-closed `Online` revocation; pinned SHA-256 leaf fingerprint compared constant-time with no CA fallback; cert validity/EKU/key-usage/key/SAN checks; reject before request bytes; no TOFU; pin store owner-only | Player ignores a changed pin; compromised CA trust store; owner gives wrong fingerprint; local client machine compromise |
+| TLS or protocol downgrade and old-client fallback | Credential theft, plaintext play, bypass | TLS 1.3 only on the login listener; no TLS 1.2 or plaintext option; client trust mode explicit with no fallback between CA and pinned; every login starts with `LoginHello` version/contract/purpose check; contract change removes account messages from the game path and requires a token on non-loopback UDP; old clients fail closed instead of falling back | A player running an old client cannot play until updated; a compromised server binary is out of scope |
+| TLS resumption, tickets or 0-RTT bypassing validation | Skipped pin check, replay of early data | `AllowTlsResume = false` on client and server `SslStream` options; no ticket cache; `SslStream` exposes no 0-RTT API and the protocol never accepts early data; full handshake and certificate callback verified per connection; tests attempt resumption and mismatched pin; client never sends request bytes early | Platform TLS implementation bugs |
+| Expired, renewed or unreachable-revocation certificate | Login outage, stale identity acceptance | Server checks expiry and refuses expired pinned certificate; explicit pinned rotation before expiry; client refuses expired/changed cert until explicit pin reset; CA `Online` revocation failure fails closed; every failure blocks before credentials | Clock misconfiguration; CA/OCSP outage blocks CA logins; owner misses renewal window |
+| Trust-on-first-use or pin-store tampering | First-connect MITM; pin replaced | No TOFU: a missing pin requires an out-of-band entered fingerprint matched to the presented leaf before storing; pin entry sends no request bytes; pin store is user-only, atomic and never updated by the server; mismatch blocks and asks for explicit reset; test tampered/missing store fails closed | An attacker with local write access to the player's profile can replace the pin; local machine compromise is out of scope |
+| Connect token stolen or copied | Session hijack within token life | TLS in transit; configured token lifetime (default 60 s) expiry; single use; canonical address binding; encrypted server challenge; single pending owner bound to source endpoint + salt | Theft from client memory or an attacker on the same bound IPv4 `/32` or IPv6 `/64`; limited to configured lifetime and one use |
 | Replayed token or old token after restart | Re-entry as another player | Consumed history never reopens; pending admits only same endpoint+salt; restart generates a fresh key and keeps no previous key; restart floor; key zeroed on drop | Pending handshake retransmit window (seconds) on the same address and salt |
-| Pending-token squatting or challenge replay | Hijack, pending-slot exhaustion, nonce reuse | First valid request is the sole pending owner for source endpoint+salt; other ports/salts are ignored and never displace it; cached challenge bytes are reused verbatim, never new plaintext under a used key/nonce; TokenResponse consumption is atomic and single-consumer | An attacker on the same source address and port can race the owner; address sharing residual risk below |
+| Pending-token squatting or challenge replay | Bounded denial of service until token expiry; nonce reuse | First valid request from the canonical bound address becomes the sole pending owner for source endpoint+salt; after pending is established other ports/salts are ignored and never displace it; cached challenge bytes are reused verbatim, never new plaintext under a used key/nonce; TokenResponse consumption is atomic and single-consumer; attacker lacks root keys so cannot complete the handshake | Any source port on the same canonical address can win the pre-pending race and deny that token until expiry (at most configured lifetime); fresh login recovers; address sharing residual risk below |
 | Token forged by a client | Unauthorized login/session | AES-256-GCM with a per-token key derived from a server-only token key; keys derived from root keys the client cannot invent; standard HKDF only; exact token length/field validation | Server memory/key disclosure; implementation bug (tested and fuzzed) |
 | Token-history filling or issuance exhaustion | Denial of new logins/tokens for valid players | Per-account outstanding cap, per-account/per-address issuance quotas, history never evicts unexpired entries, full refuses instead of dropping others, entries expire within `MaxConnectTokenLifetime`, issuance pressure logged by category | An authenticated account can delay other new token issuance up to the token lifetime under shared quotas; shared-address NAT can spend a common address quota |
 | Clock rollback or expiry abuse | Extending token or session life | Expiry checked against injected wall clock clamped to monotonic high-water; rollback fails closed and can only shorten; pending/key/session deadlines use monotonic `IServerClock`; restart floor | Host clock jumps forward shorten availability; operator clock misconfiguration |
@@ -752,7 +867,7 @@ Product code adds no wall-clock, unseeded random or id calls:
 | Game packet sniffing | Reading private state or chat | AES-256-GCM per direction with per-connection keys; fresh salts/nonces | Packet sizes, timing and LiteNetLib channel/ack metadata remain visible |
 | Game packet tampering or injection | Cheating, forged commands/snapshots | AEAD tag over payload and AAD (channel, sequence, type); rejected before decode; tampered channel fails tag | On-path attacker can drop or delay (availability), not forge accepted state |
 | Replay or reorder attack on game packets | Stale commands or snapshot replay | 64-bit per-direction sequence, 512-frame window, tag checked before window update, overflow-safe test; strict in-order handshake sequences | None beyond packet drop; implementation bugs covered by boundary/overflow tests |
-| Concurrent send reuses nonce or exceeds limits | Plaintext recovery, forgery, key overuse | Sequence reservation is atomic with frame/byte/age checks before encrypt; failed send burns sequence; close zeroes keys under the same guard; concurrent-send test | Implementation bug caught by review and test |
+| Concurrent send reuses nonce or exceeds limits | Plaintext recovery, forgery, key overuse | One shared per-direction send state/counter across all `ChannelKind` values (channel only in AAD); sequence reservation is atomic with per-direction frame/byte/age checks before encrypt; failed send burns sequence; close zeroes keys under the same guard; concurrent-send test across all channels asserts globally unique sequences/nonces | Implementation bug caught by review and test |
 | Cross-connection or nonce reuse | Plaintext recovery, forgery | Fresh client salt and server nonce per attempt; token single-use; per-token token-encryption key (token key only used via HKDF); separate handshake and packet HKDF labels; cached records mean no re-encryption under a used nonce | Random generator failure on platform; tests cover known vectors and restart paths |
 | Unauthenticated UDP flood or spoofed source | CPU/memory/session exhaustion, amplification | Token needed before a session; pending handshake cap/timeouts; per-canonical-IP pending cap; silent drops; no response larger than request; address binding + challenge | Volumetric bandwidth DDoS and on-path drops remain |
 | TLS login flood or credential stuffing | CPU exhaustion, account lockout nuisance | Concurrent connection cap, handshake/request timeouts, per-canonical-IP connection limit, existing Argon2 concurrency and attempt limits, generic timing/answers, purpose gating | Distributed credential stuffing; rate limits can slow real users under attack |
@@ -775,7 +890,7 @@ Every difference and its reason:
 | Connection request packet carries token + client salt; server global sequence starts at 2^63 for pre-slot keep-alive/denied packets | Handshake records are reliable control payloads with separate HKDF handshake keys, strict in-order per-direction sequences and cached retransmit bytes; no pre-slot packet key sharing | Handshake keys have their own sequence and never overlap packet keys; repeated reliable records never reuse a key/nonce |
 | Packet nonce = four zero bytes + sequence; sequence numbers start at 0 per slot, server global at 2^63 | Same nonce layout; separate 64-bit counter per direction and per connection; no global sequence; atomic reservation before encrypt | Packet keys activate only after TokenResponse, so no pre-slot packets exist under packet keys |
 | Replay window guide of 256 entries | 512-frame window | Covers command/snapshot mix with higher rate and loss |
-| Token lifetime set by backend; standard has no explicit key age limit | 60 s token default; explicit 2^32-frame, 1 TiB and 24 h connection key limits, then reconnect | Bounds AES-GCM use and session key lifetime; reconnect is simpler than in-band rekey |
+| Token lifetime set by backend; standard has no explicit key age limit | Configured token lifetime (default 60 s); explicit 2^32-frame, 1 TiB and 24 h connection key limits, then reconnect | Bounds AES-GCM use and session key lifetime; reconnect is simpler than in-band rekey |
 | Backend is a separate HTTPS service and tokens are requested repeatedly by the client | Login endpoint runs inside `CryBits.Server` in the same process over TLS 1.3; reconnect logs in again with password | Engine ships one server program; no session-cookie service or extra database schema; one token key owner means no cross-service key sharing |
 | Token history keyed by HMAC, pending/consumed in memory/optional durable | History keyed by token id with pending/consumed/expired in memory; never evicts unexpired entries; full refuses; single owner per pending token | Matches standard principle; fresh in-process key on restart + expiry floor handle restarts without durable storage |
 | Client may have up to 32 server addresses and fail over | One game endpoint per token; no mid-session roaming; reconnect creates a new token | One server process target; keeps address binding and flow simple |
@@ -790,18 +905,20 @@ must be preserved, not rewritten weaker.
 
 | Area | Current touch point | Change |
 |---|---|---|
-| Login messages | `src/CryBits.Networking/Messages/SessionMessages.cs`, `MessageIds.cs`, `MessageRegistry.cs`, `MessageLimits.cs` | Add `LoginPurpose`, `LoginHello`, `LoginResult`, `AccountActionAuthenticate`, `AccountActionAuthenticated` with exact field order, bounds, `IBoundedMessage` limits, redacted `ToString`; move account/recovery messages to login endpoint use; keep ids stable and append new ids after 114 |
+| Login messages | `src/CryBits.Networking/Messages/SessionMessages.cs`, `MessageIds.cs`, `MessageRegistry.cs`, `MessageLimits.cs` | Add `LoginPurpose`, `LoginHello = 117`, `LoginResult = 118`, `AccountActionAuthenticate = 119`, `AccountActionAuthenticated = 120` with exact field order, bounds, `IBoundedMessage` limits, redacted `ToString`; keep existing ids stable including `AccountActionResult = 114`, `AdminCommandRequest = 115`, `AdminCommandResult = 116`; move account/recovery messages to login endpoint use |
+| Message read bounds | `src/CryBits.Networking/Messages/MessageRegistry.cs`, generated readers / `src/CryBits.Contracts/Modules/Wire/WireReader.cs` seam | Add a login-message pre-read length/bound validation before `WireReader` allocates string/byte fields (generic reader currently allocates up to 4 KiB/1 MiB before `IBoundedMessage` runs); over-limit login frames fail without over-bound allocation; non-login messages keep existing wire maxima |
+| Admin messages (existing, not moved) | `MessageIds.cs` 115/116, `AdminMessages.cs`, `Server/Sessions/SessionActor.cs`, `Server/Admin/AdminService.cs` | Leave network admin command messages and `IAdminService` host seam unchanged; admin commands stay on the authenticated secure game connection with existing authorization/audit; login endpoint rejects them by purpose |
 | Contract hash | `src/CryBits.Networking/Versioning/NetworkContract.cs` | Contract changes once; client/server and login endpoint check it in `LoginHello`/`ClientHello`; golden hash and message golden-byte tests updated; development mismatch naming stays |
 | Game handshake | `src/CryBits.Networking/Handshake/ServerHandshake.cs`, `ClientHandshake.cs`, states/actions/options | Remove `Authenticate` step and login/account messages. Token claims establish the account before `ClientHello`; after compatible `ClientHello`/`ServerHello` the server sends `AuthResult` and goes to character selection |
 | Server session pipeline | `src/CryBits.Server/Sessions/SessionHandshake.cs` | Remove `AcceptAuthenticate`, register, recovery, password/delete handlers; validate token claims' account status and credential version off-tick; publish through `AccountSessionGate.TryEstablish`; keep character list/create/delete/select |
 | Server session identity | `src/CryBits.Server/Sessions/SessionActor.cs`, `SessionManager.cs`, `SessionMessage.cs`, `src/CryBits.Server/Composition/ServerSessionActorFactory.cs` | Carry token claims instead of password auth result; keep existing `AccountSessionGate`/`IAccountSessionTerminator`; close on credential mismatch |
 | Session close reasons | `src/CryBits.Server/Sessions/SessionCloseReason.cs`, `src/CryBits.Networking/Abstractions/TransportCloseReason.cs`, `TransportErrorCode.cs` | Add explicit close/error codes for token rejected/expired, key limit, security change without leaking which check failed |
-| Secure transport | New folder `src/CryBits.Networking/Security/` | Token struct/codec/issuer/validator, token history, key ring (fresh on restart, operator rotation only), key schedule, per-token token encryption key, AesGcm envelope, replay window, token handshake with strict sequences/caching, `SecureSessionChannel` with atomic send reservation and key zeroing; no new package |
+| Secure transport | New folder `src/CryBits.Networking/Security/` | Token struct/codec/issuer/validator, token history, key ring (fresh on restart, operator rotation only), key schedule, per-token token encryption key, AesGcm envelope, replay window, token handshake with strict sequences/cached duplicates, `SecureSessionChannel` with one shared per-direction send state across all channels, atomic reservation and key zeroing; no new package |
 | UDP transport | `Udp/UdpTransportListener.cs`, `UdpTransportClient.cs`, `UdpHost.cs`, `UdpSession.cs`, `UdpTransportOptions.cs` | Token handshake gating, pending caps/timeouts, per-canonical-IP pending, wrapper; token option/credential on client connect; claims exposure; loopback trusted path only when bound loopback |
 | Transport contracts | `src/CryBits.Networking/Abstractions/ITransportClient.cs`, `ITransportListener.cs`, `ISessionChannel.cs`, `SendOptions.cs` | Add token credential to connect and claims to accepted secure session; loopback stays trusted and supplies local claims without TLS, local-only and refused for non-loopback listeners |
-| Login endpoint | New folder `src/CryBits.Server/Login/` | `SslStream` TLS 1.3 listener, explicit certificate mode (`Ca`/`Pinned`) provider with pin/leaf checks and reload, TLS connection state machine with purpose gating, reuse `IAuthenticationService`, `IRegistrationService`, `IAccountRecoveryService`, token issuer and key ring, injected clock/random/key seams, canonical address helper |
-| Server options/composition | `src/CryBits.Server/Options/ServerNetworkOptions.cs`, `ServerOptions.cs`, `ServerOptionsValidator.cs`, `src/CryBits.Server/Composition/ServerCompositionExtensions.cs`, `ServerRuntime.cs`, `UdpServerTransportFactory.cs` | Login host/port, explicit TLS mode and cert paths, validated public game endpoint, pending/token limits, no plaintext option, loopback-trust validation, start/stop login listener; validate non-loopback has TLS |
-| Client login and connect | `Client/Session/LiveClientSession.cs`, `SessionContracts.cs`, new client login connection, `Client/Connection/ClientConnectionFactories.cs` (`UdpClientConnectionFactory`), `ClientCompositionOptions.cs`, `LaunchOptions.cs` | Call TLS login endpoint, pin store keyed by canonical `host:loginport` with no TOFU, certificate validation before request bytes, pass token and root keys to UDP connect; reconnect re-logs in; keep loopback local path only |
+| Login endpoint | New folder `src/CryBits.Server/Login/` | `SslStream` TLS 1.3 listener (`AllowTlsResume = false`), explicit certificate mode (`Ca`/`Pinned`) provider with generated certificate profile, expiry checks/rotation warnings, leaf checks and reload, TLS connection state machine with purpose gating, reuse `IAuthenticationService`, `IRegistrationService`, `IAccountRecoveryService`, token issuer and key ring, injected clock/random/key seams, canonical address helper |
+| Server options/composition | `src/CryBits.Server/Options/ServerNetworkOptions.cs`, `ServerOptions.cs`, `ServerOptionsValidator.cs`, `src/CryBits.Server/Composition/ServerCompositionExtensions.cs`, `ServerRuntime.cs`, `UdpServerTransportFactory.cs` | Login host/port, explicit TLS mode and cert paths, public login host for generated cert SAN, syntax-only validation of public game endpoint host/port, pending/token limits, no plaintext option, loopback-trust validation, start/stop login listener; validate non-loopback has TLS |
+| Client login and connect | `Client/Session/LiveClientSession.cs`, `SessionContracts.cs`, new client login connection, `Client/Connection/ClientConnectionFactories.cs` (`UdpClientConnectionFactory`), `ClientCompositionOptions.cs`, `LaunchOptions.cs`, `Client/Settings/ClientOptions.cs`, `ClientOptionsStore.cs` | Call TLS login endpoint with explicit trust record per canonical `host:loginport` (`LoginTrustMode` `Ca` or `Pinned`), `AllowTlsResume = false`, first-connect pin-entry flow before credentials for `Pinned`, explicit `Ca` without pin/chain validation, no CA/pin fallback, explicit mode transitions, pin store no TOFU, validation before request bytes, pass token and root keys to UDP connect; reconnect re-logs in; keep loopback local path only |
 | Recovery / account actions | `RecoveryHandshakeTests.cs`, `RegistrationHandshakeTests.cs`, `OnlineHandshakeTests.cs`, `LiveClientSession` account methods | Tests and client become TLS login-endpoint flows with `LoginPurpose`; recovery code single-use/expiry, session termination, admin auth/audit unchanged |
 | Existing comments | `Networking/Framing/FrameHeader.cs` says TLS protects the header | Update when encryption lands; secure payload wrapper now protects payload header |
 | Snapshot budget | `src/CryBits.Networking/Snapshots/SnapshotFragmentOptions.cs` / E05-04 | Reserve 25 bytes of secure envelope plus LiteNetLib/frame headers when fitting one packet |
@@ -823,12 +940,13 @@ items (client recovery UI, mail transport seam, lost-response behavior) stay wit
    single pending owner; `UdpTransportClient` token input; `UdpTransportListener` claims
    output; close/error codes.
 3. Server login endpoint: TLS 1.3 listener in `CryBits.Server/Login`, explicit `Ca`/`Pinned`
-   certificate provider, purpose gating and account-action path, canonical address limits,
-   login routing to existing account services, token issuance tied to post-auth account
-   version, key ring; server options and lifecycle.
-4. Contract and handshake migration: add login messages and bounds, remove password step
-   from game handshake, move recovery/password/delete actions to TLS, update client login,
-   pin store and reconnect, update contract hash, preserve E16 behavior.
+   certificate provider (profile/expiry/rotation/reload), purpose gating and account-action
+   path, canonical address limits, login routing to existing account services, token
+   issuance tied to post-auth account version, key ring; server options and lifecycle.
+4. Contract and handshake migration: add login messages and bounds with pre-read validation,
+   remove password step from game handshake, move recovery/password/delete actions to TLS,
+   update client login explicit trust mode/pin-entry flow, pin store and reconnect, update
+   contract hash, preserve E16 behavior.
 5. Abuse, limits and review: login/pending/history limits, rate limits, fuzz readers,
    packet-capture test, token replay/expiry/address/restart/credential-version tests,
    password-change/token-acceptance race test, concurrent-send test, and a second security
@@ -850,32 +968,51 @@ Unit and golden (fixed inputs):
   differ; directions differ; changing salt or nonce changes keys; `clientSalt || serverNonce`
   order is checked against a fixed vector.
 - Handshake records: per-direction sequence starts at 0, strict in-order expected next,
-  duplicate/replay/out-of-order rejected, failed tag does not advance, cached challenge and
-  response bytes are identical on retransmit and never reuse a key/nonce for new plaintext.
+  failed tag does not advance, exact cached duplicate `TokenChallenge`/`TokenResponse` is
+  recognized as retransmission without advancing/accepting new state, duplicate challenge
+  resends identical response bytes, different bytes at a used sequence (including new
+  plaintext reusing a key/nonce) and future/out-of-order records are rejected silently.
 - Replay window: in-order, gaps, duplicates, old outside window, window boundary, jump by
   more than 512, near-zero and near-`ulong.MaxValue` overflow case, no advance on tag fail.
-- Sender reservation: parallel `SendAsync` calls get unique sequences/nonces, every record
-  decrypts, frame/byte/age limits refuse before encryption at the exact boundary, failed
-  send burns the sequence, close zeroes keys and stops sends.
-- Token history: pending owner same endpoint+salt retry gets exact cached challenge; another
-  endpoint/salt is ignored and cannot displace the owner; atomic single-consumer
-  TokenResponse; consumed rejected; expired rejected; full history refuses without eviction;
-  per-account outstanding cap refuses; restart floor rejects; clock rollback cannot extend.
+- Sender reservation: parallel `SendAsync` calls across all `ChannelKind` values share one
+  per-direction counter and get globally unique sequences/nonces, every record decrypts with
+  its channel in AAD, per-direction frame/byte/age limits refuse before encryption at the
+  exact boundary, failed send burns the sequence, close zeroes keys and stops sends.
+- Token history: pending owner same endpoint+salt retry gets exact cached challenge; an
+  attacker sharing the canonical address can win the pre-pending race before the legitimate
+  first request and causes bounded denial until expiry (not hijack; cannot complete without
+  root keys); once pending is established another endpoint/salt is ignored and cannot
+  displace the owner; atomic single-consumer TokenResponse; consumed rejected; expired
+  rejected; full history refuses without eviction; per-account outstanding cap refuses;
+  restart floor rejects; clock rollback cannot extend.
 - Canonical address: IPv4 exact, IPv4-mapped IPv6 becomes IPv4, IPv6 masked to `/64`,
   same canonical form feeds token binding and login/pending per-IP limits.
-- Login messages: golden bytes for `LoginHello`, `LoginResult` (success and failure),
-  `AccountActionAuthenticate`, `AccountActionAuthenticated`, `Register`, recovery messages;
-  bound boundaries for every field in the bounds table; over-limit read fails before
-  allocation; `ToString` redaction for tokens, root keys, passwords, recovery codes and
-  reset tokens; fuzz readers with random/truncated bytes; updated contract hash golden.
+- Login messages: golden bytes for `LoginHello = 117`, `LoginResult = 118`,
+  `AccountActionAuthenticate = 119`, `AccountActionAuthenticated = 120`, `Register`,
+  recovery messages; Admin 115/116 and `AccountActionResult = 114` unchanged; bound
+  boundaries for every field in the bounds table; over-limit login read fails before
+  over-bound allocation via the pre-read bound check; `ToString` redaction for tokens, root
+  keys, passwords, recovery codes and reset tokens; fuzz readers with random/truncated
+  bytes; updated contract hash golden.
 
 Integration and attack:
 
 - TLS login: TLS 1.3 only (TLS 1.2 client refused), explicit `Ca`/`Pinned` validation, pin
-  mismatch fails before any request bytes reach the server, self-signed generation with
-  owner-only permissions and failed-permissions/failed-reload behavior, rotation, limits and
-  generic errors, resumption attempt still validates certificate, loopback-trusted option
-  rejected for non-loopback listener, no password in captured logs/traces/exceptions.
+  mismatch fails before any request bytes reach the server, generated certificate profile
+  (ECDSA P-256, validity, EKU, key usage, SAN, CA=false), owner-only permissions,
+  failed-permissions/failed-reload behavior, expired pinned certificate refused, renewed
+  certificate rejected until explicit pin reset, rotation warning before expiry, CA
+  fail-closed when online revocation is unavailable/offline, limits and generic errors,
+  `AllowTlsResume = false` and resumption attempt still validates certificate, no 0-RTT,
+  loopback-trusted option rejected for non-loopback listener, no password in captured
+  logs/traces/exceptions.
+- Client trust mode: first-connect `Pinned` pin-entry flow sends no request bytes until
+  owner fingerprint matches and pin is stored, then fresh handshake succeeds; explicit `Ca`
+  login without a pin validates chain/hostname/revocation; CA and pinned never fall back to
+  each other; mode transitions both directions require explicit action; expired/renewed
+  pinned cert and pin mismatch fail closed; no trust mode configured fails closed; public
+  game endpoint invalid syntax/port fails startup validation while reachability is
+  operational.
 - Account flows: sign-in returns token and root keys; account-action connection changes
   password/deletes without issuing a token or consuming token quota; recovery/sign-up flows
   on purpose `Recovery`; wrong purpose rejected with `ProtocolError`.
@@ -893,9 +1030,10 @@ Integration and attack:
 - Abuse: pending handshake cap/timeouts, per-canonical-IP cap, history full, token-history
   filling bounded refusal, login concurrency caps and rate limits; fuzz token, handshake and
   secure-frame readers with random bytes.
-- Pin store: missing pin requires entered fingerprint (no TOFU), pin is authoritative per
-  exact `host:loginport`, tampered or wrong pin fails closed, server cannot update pin,
-  explicit reset required.
+- Pin store: missing pin requires entered fingerprint matched to presented leaf (no TOFU),
+  pin entry stores nothing on mismatch/cancel, pin is authoritative per exact
+  `host:loginport`, tampered or wrong pin fails closed, server cannot update pin, explicit
+  reset/mode transition required, CA mode never creates a pin.
 - Existing tests preserved: recovery code single-use/expiry, email generic result, admin
   authorization/audit, character claim/save recovery, sign-up modes and limits.
 
@@ -920,5 +1058,8 @@ Integration and attack:
   LiteNetLib packet layer.
 - Confirm the explicit key-use limits and forced reconnect (24 h / `2^32` frames / 1 TiB).
 - Confirm address binding scope (IPv4 exact, IPv6 `/64`) and that version 1 has no roaming.
-- Certificate mode is settled by ADR-086: explicit `Ca`/`Pinned`, both supported, generated
-  pinned certificate when `Pinned` has none, no trust on first use.
+- Confirm the certificate recommendation in the still-proposed
+  [ADR-086](../decisions/0086-secure-login-and-connect-tokens.md): explicit server and client
+  `Ca`/`Pinned` mode, both supported, generated pinned certificate when `Pinned` has none, no
+  trust on first use, strict expiry/revocation behavior. E05-03 planning adopts this
+  recommendation, but it is not recorded as owner-accepted yet.
