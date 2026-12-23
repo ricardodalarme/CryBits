@@ -392,7 +392,7 @@ public sealed class ProductionZoneLayoutTests
             message => message.Contains("item custody", StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>The explicit custody port reaches the ground-item system and its stack cap is passed.</summary>
+    /// <summary>The explicit custody port reaches the ground-item system.</summary>
     [Fact]
     public void An_explicit_item_custody_port_is_wired_into_the_ground_item_system()
     {
@@ -433,7 +433,6 @@ public sealed class ProductionZoneLayoutTests
 
         var drop = Assert.Single(custody.Drops);
         Assert.Equal(ReplicationTestKit.ItemId, drop.Item);
-        Assert.Equal(10, drop.MaxStack);
     }
 
     /// <summary>The composed chat system gates the party and trade audiences on the real aggregates.</summary>

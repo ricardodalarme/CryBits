@@ -267,7 +267,6 @@ public static class ServerCompositionExtensions
         // are registered as singletons so a drain step can be attached without re-composing the layout.
         services.TryAddSingleton<ITradeJournal>(provider => provider.GetRequiredService<TickCharacterPersistence>());
         services.TryAddSingleton<IItemCustodyJournal>(provider => provider.GetRequiredService<TickCharacterPersistence>());
-        services.TryAddSingleton<ILiveItemCustodyLoad>(provider => provider.GetRequiredService<TickCharacterPersistence>());
         services.TryAddSingleton(static _ => new BoundedPartyStore());
         services.TryAddSingleton<IPartyStore>(provider => provider.GetRequiredService<BoundedPartyStore>());
 

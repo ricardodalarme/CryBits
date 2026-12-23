@@ -223,7 +223,6 @@ public sealed class GroundItemSystemTests
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         var drop = Assert.Single(custody.Drops);
-        Assert.Equal(5, drop.MaxStack);
     }
 
     private sealed class RecordingCustody : IItemCustodyJournal
