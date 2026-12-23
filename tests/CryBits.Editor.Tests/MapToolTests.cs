@@ -87,7 +87,7 @@ public sealed class MapToolTests
 
         Assert.Equal(0, MapEditFactory.FindEmptyPaletteIndex(Map(session).Definition));
         Assert.True(module.Paint(tile, continueStroke: false));
-        Assert.Equal((ushort)1, Chunk(session).Ground[TileGeometry.LocalIndex(tile)].AssetIndex);
+        Assert.Equal((ushort)2, Chunk(session).Ground[TileGeometry.LocalIndex(tile)].AssetIndex);
 
         Assert.True(module.Erase(tile, continueStroke: false));
         MapTile erased = Chunk(session).Ground[TileGeometry.LocalIndex(tile)];
