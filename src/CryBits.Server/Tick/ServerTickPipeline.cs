@@ -162,10 +162,10 @@ public sealed class ServerTickPipeline : ITickStep
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<ServerTickPipeline>.Instance;
     }
 
-    /// <inheritdoc />
     /// <summary>World ticks that had passed when the server started.</summary>
     public ulong ClockOffset { get; init; }
 
+    /// <inheritdoc />
     public TickResult Execute(Tick tick)
     {
         // The persistence boundary debounces in authoritative ticks, so it must know the tick before the
