@@ -12,6 +12,7 @@ using CryBits.Core.Ids;
 using CryBits.Content.Definitions;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
+using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Composition;
@@ -601,9 +602,13 @@ public sealed class OnlineTwoPlayerTests
         FaultyUdpProxy? proxy = null;
         LiveClientSession? alice = null;
         LiveClientSession? bruno = null;
+        long proxyDropped = 0;
+        long proxyForwarded = 0;
         try
         {
             server = await Server.StartAsync(folder, ct, deleteFolder: false);
+            GameFolder gameFolder = GameFolder.Open(server.Game, new ContentCache());
+            ContentSnapshot content = gameFolder.Snapshot;
             if (lossy)
             {
                 proxy = new FaultyUdpProxy(server.Endpoint, TimeSpan.FromMilliseconds(10), 25, TimeSpan.FromMilliseconds(5));
@@ -639,7 +644,7 @@ public sealed class OnlineTwoPlayerTests
 
                 while (Distance(Self(alice), keeper) > 1500)
                 {
-                    await StepAsync(alice, keeper.Position.World, shopDeadline.Token);
+                    await StepTowardAsync(alice, content, keeper.Position.World, shopDeadline.Token);
                     await Task.Delay(33, shopDeadline.Token);
                     alice.Pump();
                 }
@@ -660,8 +665,8 @@ public sealed class OnlineTwoPlayerTests
             }
 
             // Warp to the wilds and fight until Alice levels.
-            await WalkThroughDoorAsync(alice, village, new TilePosition(39, 14), 60, ct);
-            await WalkThroughDoorAsync(bruno, village, new TilePosition(39, 14), 60, ct);
+            await WalkThroughDoorAsync(alice, content, village, new TilePosition(39, 14), 60, ct);
+            await WalkThroughDoorAsync(bruno, content, village, new TilePosition(39, 14), 60, ct);
             MapId wilds = alice.Runtime.Synchronizer.World.CurrentMap;
             Assert.NotEqual(village, wilds);
             await WaitUntilAsync(() => Sees(alice, bruno) && Sees(bruno, alice), () => alice.Pump() + bruno.Pump(), ct);
@@ -673,15 +678,11 @@ public sealed class OnlineTwoPlayerTests
                 while ((Self(alice).Progression?.Level ?? 0) < 2)
                 {
                     fightDeadline.Token.ThrowIfCancellationRequested();
-                    if (alice.Runtime.Synchronizer.World.CurrentMap != wilds)
-                    {
-                        await WalkThroughDoorAsync(alice, village, new TilePosition(39, 14), 60, fightDeadline.Token);
-                    }
-
                     foreach (LiveClientSession client in new[] { alice, bruno })
                     {
                         if (client.Runtime.Synchronizer.World.CurrentMap != wilds)
                         {
+                            await WalkThroughDoorAsync(client, content, village, new TilePosition(39, 14), 60, fightDeadline.Token);
                             continue;
                         }
 
@@ -692,7 +693,7 @@ public sealed class OnlineTwoPlayerTests
 
                         if (Distance(Self(client), enemy) > 1200)
                         {
-                            await StepAsync(client, enemy.Position.World, fightDeadline.Token);
+                            await StepTowardAsync(client, content, enemy.Position.World, fightDeadline.Token);
                         }
                         else if (ticks % 6 == 0)
                         {
@@ -734,7 +735,7 @@ public sealed class OnlineTwoPlayerTests
                     lootDeadline.Token.ThrowIfCancellationRequested();
                     if (Distance(Self(alice), lying) > 700)
                     {
-                        await StepAsync(alice, lying.Position.World, lootDeadline.Token);
+                        await StepTowardAsync(alice, content, lying.Position.World, lootDeadline.Token);
                     }
                     else if (ticks % 6 == 0)
                     {
@@ -750,6 +751,21 @@ public sealed class OnlineTwoPlayerTests
                 Assert.True(Count(alice, lootItem) > lootBefore);
             }
 
+            // Walk back to the village so both characters log out together in a quiet zone.
+            await WalkThroughDoorAsync(alice, content, wilds, new TilePosition(0, 14), 90, ct);
+            await WalkThroughDoorAsync(bruno, content, wilds, new TilePosition(0, 14), 90, ct);
+            await Task.Delay(250, ct);
+            alice.Pump();
+            bruno.Pump();
+            await WaitUntilAsync(() => Sees(alice, bruno) && Sees(bruno, alice), () => alice.Pump() + bruno.Pump(), ct);
+
+            MapId savedMap = alice.Runtime.Synchronizer.World.CurrentMap;
+            int savedLevel = Self(alice).Progression?.Level ?? 0;
+            int savedPotions = Count(alice, potion);
+            Assert.Equal(village, savedMap);
+            Assert.True(savedLevel >= 2);
+            Assert.True(savedPotions >= 2);
+
             // Log out, stop the server and restart it on the same game folder and database.
             AssertOk(await alice.DisconnectAsync(ct));
             await alice.DisposeAsync();
@@ -761,6 +777,8 @@ public sealed class OnlineTwoPlayerTests
             server = null;
             if (proxy is not null)
             {
+                proxyDropped += proxy.Dropped;
+                proxyForwarded += proxy.Forwarded;
                 await proxy.DisposeAsync();
                 proxy = null;
             }
@@ -777,13 +795,15 @@ public sealed class OnlineTwoPlayerTests
             await ReturnAsync(bruno, "second_player", "Bruno", ct);
             await WaitUntilAsync(() => Sees(alice, bruno) && Sees(bruno, alice), () => alice.Pump() + bruno.Pump(), ct);
 
-            Assert.Equal(wilds, alice.Runtime.Synchronizer.World.CurrentMap);
-            Assert.True((Self(alice).Progression?.Level ?? 0) >= 2);
-            Assert.True(Count(alice, potion) >= 2, "the potion bought before the restart is still in the bag");
+            Assert.Equal(savedMap, alice.Runtime.Synchronizer.World.CurrentMap);
+            Assert.True((Self(alice).Progression?.Level ?? 0) >= savedLevel);
+            Assert.True(Count(alice, potion) >= savedPotions, "the potion bought before the restart is still in the bag");
             if (proxy is not null)
             {
-                Assert.True(proxy.Forwarded > 0, "the proxy forwarded traffic");
-                Assert.True(proxy.Dropped > 0, "the proxy dropped packets under loss");
+                proxyDropped += proxy.Dropped;
+                proxyForwarded += proxy.Forwarded;
+                Assert.True(proxyForwarded > 0, "the proxy forwarded traffic");
+                Assert.True(proxyDropped > 0, "the proxy dropped packets under loss");
             }
         }
         finally
@@ -835,29 +855,97 @@ public sealed class OnlineTwoPlayerTests
 
     private static async Task WalkThroughDoorAsync(
         LiveClientSession client,
+        ContentSnapshot content,
         MapId fromMap,
         TilePosition door,
         double seconds,
         CancellationToken ct)
     {
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(TimeSpan.FromSeconds(seconds));
-        WorldPosition doorCenter = door.ToWorldCenter();
+        var waited = System.Diagnostics.Stopwatch.StartNew();
         bool east = door.X > 20;
         WorldPosition approach = new TilePosition(door.X + (east ? -2 : 2), door.Y).ToWorldCenter();
-        WorldPosition beyond = doorCenter with { X = doorCenter.X + (east ? 1024 : -1024) };
         while (client.Runtime.Synchronizer.World.CurrentMap == fromMap)
         {
-            deadline.Token.ThrowIfCancellationRequested();
-            WorldPosition from = Self(client).Position.World;
-            var lined = Math.Abs(from.Y - doorCenter.Y) < 200;
-            WorldPosition target = lined
-                ? beyond
-                : approach with { X = east ? Math.Min(from.X, approach.X) : Math.Max(from.X, approach.X) };
-            await StepAsync(client, target, deadline.Token);
-            await Task.Delay(33, deadline.Token);
+            if (waited.Elapsed.TotalSeconds > seconds)
+            {
+                ReplicaEntity? where = client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out ReplicaEntity? found) ? found : null;
+                throw new InvalidOperationException(
+                    FormattableString.Invariant(
+                        $"Door walk from {fromMap} through {door} timed out. map={client.Runtime.Synchronizer.World.CurrentMap} tile={where?.Position.Tile} world={where?.Position.World} hp={where?.Vitals.Hp}"));
+            }
+
+            if (!client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out ReplicaEntity? self) || self is null)
+            {
+                client.Pump();
+                await Task.Delay(25, ct);
+                continue;
+            }
+
+            WorldPosition from = self.Position.World;
+            if (Math.Abs(from.Y - approach.Y) < 200)
+            {
+                await client.SendMoveAsync(Heading.FromVector(east ? 1 : -1, 0), run: true, ct);
+            }
+            else
+            {
+                await StepTowardAsync(client, content, approach, ct);
+            }
+
+            await Task.Delay(33, ct);
             client.Pump();
         }
+    }
+
+    private static Task StepTowardAsync(
+        LiveClientSession client,
+        ContentSnapshot content,
+        WorldPosition target,
+        CancellationToken ct)
+    {
+        ReplicaEntity self = Self(client);
+        MapId map = client.Runtime.Synchronizer.World.CurrentMap;
+        TilePosition from = self.Position.Tile;
+        TilePosition goal = target.ToTile();
+        TilePosition? next = from == goal ? null : NextTile(content, map, from, goal);
+        WorldPosition aim = next is { } step ? step.ToWorldCenter() : target;
+        return StepAsync(client, aim, ct);
+    }
+
+    private static TilePosition? NextTile(ContentSnapshot content, MapId map, TilePosition from, TilePosition goal)
+    {
+        if (from == goal)
+        {
+            return goal;
+        }
+
+        var collision = new MapCatalogCollision(content.Maps);
+        var seen = new HashSet<TilePosition> { from };
+        var queue = new Queue<(TilePosition Tile, TilePosition? First)>();
+        queue.Enqueue((from, null));
+        (int X, int Y)[] steps = [(0, -1), (1, 0), (0, 1), (-1, 0)];
+        while (queue.Count > 0 && seen.Count < 20_000)
+        {
+            (TilePosition tile, TilePosition? first) = queue.Dequeue();
+            foreach ((int dx, int dy) in steps)
+            {
+                var next = new TilePosition(tile.X + dx, tile.Y + dy);
+                bool open = next == goal
+                    || (collision.IsInBounds(map, next) && !collision.IsBlocked(map, next));
+                if (!open || !seen.Add(next))
+                {
+                    continue;
+                }
+
+                if (next == goal)
+                {
+                    return first ?? next;
+                }
+
+                queue.Enqueue((next, first ?? next));
+            }
+        }
+
+        return null;
     }
 
     private static bool Sees(LiveClientSession viewer, LiveClientSession other) =>

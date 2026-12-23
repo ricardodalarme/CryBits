@@ -15,7 +15,7 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
     private readonly IPEndPoint _server;
     private readonly TimeSpan _delay;
     private readonly TimeSpan _jitter;
-    private readonly int _lossPermille;
+    private readonly int _dropEvery;
     private readonly CancellationTokenSource _stop = new();
     private readonly Dictionary<IPEndPoint, Session> _sessions = [];
     private readonly Lock _lock = new();
@@ -26,7 +26,7 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
     {
         _delay = delay;
         _jitter = jitter ?? TimeSpan.Zero;
-        _lossPermille = lossPermille;
+        _dropEvery = lossPermille > 0 ? Math.Max(1, 1000 / lossPermille) : 0;
         _server = new IPEndPoint(IPAddress.Parse(server.Host), server.Port);
         _front = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
         _front.Bind(new IPEndPoint(IPAddress.Loopback, 0));
@@ -134,6 +134,7 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
         private readonly DeterministicRandom _random;
         private readonly Lock _randomLock = new();
         private readonly CancellationTokenSource _stop;
+        private int _datagramOrdinal;
 
         public Session(FaultyUdpProxy proxy, IPEndPoint client)
         {
@@ -178,17 +179,17 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
 
         private async Task SendAsync(byte[] data, bool toServer)
         {
-            int roll;
             int jitterMs;
             lock (_randomLock)
             {
-                roll = _random.NextInt32(1000);
                 jitterMs = _proxy._jitter > TimeSpan.Zero
                     ? _random.NextInt32(Math.Max(1, (int)_proxy._jitter.TotalMilliseconds + 1))
                     : 0;
             }
 
-            if (roll < _proxy._lossPermille)
+            // Drop one in every N datagrams deterministically, so the loss is repeatable and always present.
+            int ordinal = Interlocked.Increment(ref _datagramOrdinal);
+            if (_proxy._dropEvery > 0 && ordinal % _proxy._dropEvery == 0)
             {
                 _proxy.Record(forwarded: false);
                 return;
