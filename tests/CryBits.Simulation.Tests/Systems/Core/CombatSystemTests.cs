@@ -64,6 +64,48 @@ public sealed class CombatSystemTests
         Assert.Equal(9, zone.Events<DamageDealtEvent>()[0].Amount);
     }
 
+    /// <summary>A damage formula can read character variables, world variables, and party size.</summary>
+    [Fact]
+    public void Damage_formula_reads_variables_and_party_size()
+    {
+        var parties = new CryBits.Simulation.Domain.Party.PartyRegistry(CryBits.Simulation.Domain.Party.PartyRules.Default);
+        var variables = new CryBits.Simulation.Variables.VariableStore();
+        var rules = CoreSystemTestKit.Rules(
+            movement: new MovementRules(1024, 1024, 3, 2),
+            combat: new CombatRules(10, 1, 0, 1500, 23, 1)
+            {
+                DamageFormula = "base + var.bonus + world.event_buff + party.size * 3",
+            },
+            vitals: new VitalsRules(0, 0, 0));
+        var content = CoreSystemTestKit.NewContent(rules);
+        var zone = new CoreZone(
+            content,
+            withSystems: false,
+            additional:
+            [
+                new CryBits.Simulation.Systems.Movement.MovementSystem(),
+                new CryBits.Simulation.Systems.Combat.CombatSystem(parties, variables),
+            ]);
+
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+        var ally = CoreSystemTestKit.AddPlayer(zone, 2, new TilePosition(1, 2));
+        var target = CoreSystemTestKit.AddNpc(zone, 3, new TilePosition(2, 1));
+
+        var attackerKey = zone.World.Entities.Key(attacker);
+        var allyKey = zone.World.Entities.Key(ally);
+        Assert.True(parties.TryInvite(new Tick(1), attackerKey, allyKey, out _));
+        Assert.True(parties.TryAccept(new Tick(2), attackerKey, allyKey, out _));
+
+        variables.SetNumber(CryBits.Content.Definitions.VariableScope.Character, attackerKey.Value, "bonus", 4);
+        variables.SetNumber(CryBits.Content.Definitions.VariableScope.World, Guid.Empty, "event_buff", 7);
+
+        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        // base(10) + var.bonus(4) + world.event_buff(7) + party.size(2) * 3 = 27
+        Assert.Equal(27, zone.Events<DamageDealtEvent>()[0].Amount);
+    }
+
     /// <summary>A certain critical roll applies the critical multiplier exactly.</summary>
     [Fact]
     public void Critical_hit_multiplies_damage()

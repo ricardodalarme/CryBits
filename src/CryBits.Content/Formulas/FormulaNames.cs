@@ -18,15 +18,12 @@ public static class FormulaNames
     }
 
     /// <summary>
-    /// The names in the damage formula that nothing answers. A hit is computed from the two fighters alone,
-    /// so it reads no variables and no party, only <c>base</c> and what each fighter is.
+    /// The names in the damage formula that nothing answers. Damage formulas can read <c>base</c>,
+    /// both fighters' stats/vitals/level, <c>party.size</c>, and character/world variables (<c>var.*</c>, <c>world.*</c>).
     /// </summary>
     /// <param name="formula">The parsed damage formula.</param>
-    public static IEnumerable<string> UnknownInDamage(Formula formula)
-    {
-        ArgumentNullException.ThrowIfNull(formula);
-        return formula.Identifiers.Where(name => name != "base" && (name == "party.size" || !BuiltIn.Contains(name)));
-    }
+    public static IEnumerable<string> UnknownInDamage(Formula formula) =>
+        Unknown(formula, "base");
 
     private static bool IsVariable(string name) =>
         name.StartsWith("var.", StringComparison.Ordinal) || name.StartsWith("world.", StringComparison.Ordinal);

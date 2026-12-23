@@ -14,6 +14,7 @@ using CryBits.Contracts.Movement.Free;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
+using CryBits.Simulation.Variables;
 using CombatComponent = CryBits.Contracts.Components.Combat;
 using ProgressionComponent = CryBits.Contracts.Components.Progression;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
@@ -78,6 +79,7 @@ public sealed class CombatSystem : ISystem
     private const uint NpcSequence = 1;
 
     private readonly IPartyQuery? _parties;
+    private readonly VariableStore? _variables;
     private MapCatalogCollision? _collision;
     private string? _formulaText;
     private Formula? _formula;
@@ -85,7 +87,12 @@ public sealed class CombatSystem : ISystem
 
     /// <summary>Initializes the combat system.</summary>
     /// <param name="parties">The parties, or <see langword="null"/> when the host has none.</param>
-    public CombatSystem(IPartyQuery? parties = null) => _parties = parties;
+    /// <param name="variables">The variable store for <c>var.*</c> and <c>world.*</c> in damage formulas, or <see langword="null"/>.</param>
+    public CombatSystem(IPartyQuery? parties = null, VariableStore? variables = null)
+    {
+        _parties = parties;
+        _variables = variables;
+    }
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -295,12 +302,36 @@ public sealed class CombatSystem : ISystem
             if (_formula is { } formula)
             {
                 var baseDamage = rules.BaseDamage;
+                var attackerKey = world.Entities.Key(attacker);
+                var variables = _variables;
                 return SimulationFormulaContext.Evaluate(
                     formula, world, context.Content, attacker, target, ref random,
+                    parties: _parties,
                     extraResolver: (ReadOnlySpan<char> name, out long value) =>
                     {
-                        value = baseDamage;
-                        return name.Equals("base", StringComparison.Ordinal);
+                        if (name.Equals("base", StringComparison.Ordinal))
+                        {
+                            value = baseDamage;
+                            return true;
+                        }
+
+                        if (variables is not null)
+                        {
+                            if (name.StartsWith("var.", StringComparison.Ordinal))
+                            {
+                                value = variables.GetCharacterNumber(attackerKey, name["var.".Length..].ToString());
+                                return true;
+                            }
+
+                            if (name.StartsWith("world.", StringComparison.Ordinal))
+                            {
+                                value = variables.GetWorldNumber(name["world.".Length..].ToString());
+                                return true;
+                            }
+                        }
+
+                        value = 0L;
+                        return false;
                     }).Value;
             }
         }
