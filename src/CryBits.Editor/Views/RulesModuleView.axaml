@@ -13,8 +13,8 @@
             <Grid ColumnDefinitions="140,260,*" Margin="0,6,0,0">
                 <TextBlock Text="Combat" Opacity="0.6" VerticalAlignment="Center" />
                 <StackPanel Grid.Column="1">
-                    <TextBlock Text="Damage formula (empty: use the numbers)" VerticalAlignment="Center" />
-                    <TextBlock Text="base, strength, level, target.endurance, random(1,6)" FontSize="11" Opacity="0.6" />
+                    <TextBlock Text="Damage formula (empty: use the numbers)" VerticalAlignment="Center" TextWrapping="Wrap" />
+                    <TextBlock Text="base, strength, level, target.endurance, random(1,6)" FontSize="11" Opacity="0.6" TextWrapping="Wrap" />
                 </StackPanel>
                 <TextBox
                     Grid.Column="2"
