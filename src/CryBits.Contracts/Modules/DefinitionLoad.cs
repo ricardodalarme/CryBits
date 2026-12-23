@@ -90,10 +90,7 @@ internal sealed class DefinitionLoad(string gameFolder, DefinitionSet content)
     {
         foreach (var (file, definition) in _loaded)
         {
-            if (definition is IValidatedDefinition validated)
-            {
-                _errors.AddRange(validated.Validate().Select(problem => $"{file}: {problem}"));
-            }
+            _errors.AddRange(ModuleReferences.Problems(definition).Select(problem => $"{file}: {problem}"));
 
             _errors.AddRange(ModuleReferences.FindMissing(definition, _set).Select(missing =>
                 $"{file}: field '{missing.Field}' refers to {missing.Target.Name} {missing.Id}, which does not exist."));
