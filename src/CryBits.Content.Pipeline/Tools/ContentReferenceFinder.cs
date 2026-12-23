@@ -225,6 +225,11 @@ public sealed partial class ContentProject
             yield return new RootDocument("rarity", definition.Id.Value, definition);
         }
 
+        foreach (var definition in snapshot.Definitions.Weathers.Items)
+        {
+            yield return new RootDocument("weather", definition.Id.Value, definition);
+        }
+
         foreach (var map in snapshot.Maps.Items)
         {
             yield return new RootDocument("map", map.Definition.Id.Value, map.Definition);

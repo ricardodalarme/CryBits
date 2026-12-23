@@ -42,7 +42,7 @@ internal static class MapTestData
             Zone = ZoneId,
             Name = new LocalizationKey("map.test.name"),
             Bounds = Bounds,
-            Environment = new MapEnvironment(AssetId, 3, WeatherKind.Rain, null),
+            Environment = new MapEnvironment(AssetId, 3, new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.WeatherDefinition>(Guid.Parse("5eaa0000-0000-4000-8000-000000000001")), null),
             AssetPalette = [AssetId, OtherAssetId],
             Chunks = ChunkIndex.Empty,
             Spawns = [new SpawnPoint(1, new TilePosition(-10, -10), Direction.Down, SpawnKind.Player)],

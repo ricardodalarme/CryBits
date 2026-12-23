@@ -182,8 +182,15 @@ public sealed class MonoGameRenderer
             return;
         }
 
-        _batch.Draw(texture, sprite.Destination, sprite.Source, sprite.Tint, sprite.Flip);
+        _batch.Draw(texture, sprite.Destination, sprite.Source, Premultiplied(sprite.Tint), sprite.Flip);
     }
+
+    // Draw lists carry straight alpha and the batch blends premultiplied colour.
+    private static Rgba Premultiplied(Rgba color) => new(
+        (byte)(color.R * color.A / 255),
+        (byte)(color.G * color.A / 255),
+        (byte)(color.B * color.A / 255),
+        color.A);
 
     private void DrawQuadCommand(DrawQuad quad)
     {
@@ -192,14 +199,7 @@ public sealed class MonoGameRenderer
             return;
         }
 
-        // Draw lists carry straight alpha and the batch blends premultiplied colour.
-        var color = quad.Color;
-        var premultiplied = new Rgba(
-            (byte)(color.R * color.A / 255),
-            (byte)(color.G * color.A / 255),
-            (byte)(color.B * color.A / 255),
-            color.A);
-        _batch.Draw(_textures.GetWhite(), quad.Destination, null, premultiplied, SpriteFlip.None);
+        _batch.Draw(_textures.GetWhite(), quad.Destination, null, Premultiplied(quad.Color), SpriteFlip.None);
     }
 
     private void DrawTextCommand(DrawText text)
@@ -240,7 +240,7 @@ public sealed class MonoGameRenderer
             texture.Width,
             texture.Height))
         {
-            _batch.Draw(texture, part.Destination, part.Source, part.Tint, part.Flip);
+            _batch.Draw(texture, part.Destination, part.Source, Premultiplied(part.Tint), part.Flip);
         }
     }
 

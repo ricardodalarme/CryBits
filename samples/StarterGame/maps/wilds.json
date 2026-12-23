@@ -10,7 +10,8 @@
   },
   "environment": {
     "darkness": 0,
-    "weather": "none"
+    "weather": "5eaa0000-0000-4000-8000-000000000004",
+    "weatherChance": 60
   },
   "assetPalette": [
     "00000000-0000-0000-0000-000000000000",

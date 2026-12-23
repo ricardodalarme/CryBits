@@ -10,7 +10,7 @@
   },
   "environment": {
     "darkness": 92,
-    "weather": "none"
+    "indoors": true
   },
   "assetPalette": [
     "00000000-0000-0000-0000-000000000000",

@@ -84,6 +84,7 @@ public sealed class DialogueQuestFolderTests : IDisposable
                     [.. snapshot.Definitions.Dialogues.Items, dialogue]),
                 Quests = new DefinitionCatalog<QuestDefinition>(
                     [.. snapshot.Definitions.Quests.Items, quest]),
+                Weathers = snapshot.Definitions.Weathers,
             });
 
         var written = folder.Save(draft);
@@ -155,6 +156,7 @@ public sealed class DialogueQuestFolderTests : IDisposable
                         .Where(candidate => candidate.Id != QuestId),
                     updatedQuest,
                 ]),
+                Weathers = savedFolder.Snapshot.Definitions.Weathers,
             });
 
         var rewritten = savedFolder.Save(updated);

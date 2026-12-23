@@ -66,6 +66,8 @@ public sealed partial class MapEditorViewModel
     public IReadOnlyList<MapAssetChoice> MusicChoices { get; private set; } = [];
 
     /// <summary>The images that can be drawn as fog.</summary>
+    public IReadOnlyList<MapAssetChoice> SoundChoices { get; private set; } = [];
+
     public IReadOnlyList<MapAssetChoice> FogChoices { get; private set; } = [];
 
     /// <summary>Creates a map and opens it.</summary>
@@ -151,8 +153,10 @@ public sealed partial class MapEditorViewModel
     private void LoadMapChoices(AssetCatalog assets)
     {
         MusicChoices = Choices(assets, static kind => kind == AssetKind.Music);
+        SoundChoices = Choices(assets, static kind => kind is AssetKind.Sound or AssetKind.Music);
         FogChoices = Choices(assets, static kind => kind == AssetKind.Texture);
         OnPropertyChanged(nameof(MusicChoices));
+        OnPropertyChanged(nameof(SoundChoices));
         OnPropertyChanged(nameof(FogChoices));
         NewMapCommand.RaiseCanExecuteChanged();
         DeleteMapCommand.RaiseCanExecuteChanged();

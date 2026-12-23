@@ -528,6 +528,9 @@ internal sealed class WorkspaceFiles
               ]
             }
           ],
+          "weathers": [
+            { "id": "5eaa0000-0000-4000-8000-000000000001", "name": "map.arena.name", "particles": 100, "length": 6, "fallSpeed": 200 }
+          ],
           "tilesets": [
             {
               "id": "{{CompilerTestWorkspace.TilesetId}}",
@@ -571,7 +574,7 @@ internal sealed class WorkspaceFiles
           "environment": {
             "music": "{{CompilerTestWorkspace.MusicAssetId}}",
             "darkness": 3,
-            "weather": "rain"
+            "weather": "5eaa0000-0000-4000-8000-000000000001"
           },
           "assetPalette": ["{{CompilerTestWorkspace.TilesetTextureAssetId}}"],
           "spawns": [

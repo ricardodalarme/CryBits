@@ -40,6 +40,7 @@ internal static class DefinitionMapper
     /// <param name="ItemCategories">The mapped item categories.</param>
     /// <param name="DamageTypes">The mapped damage types.</param>
     /// <param name="Rarities">The mapped rarities.</param>
+    /// <param name="Weathers">The mapped weathers.</param>
     internal readonly record struct Definitions(
         List<ClassDefinition> Classes,
         List<ItemDefinition> Items,
@@ -53,7 +54,8 @@ internal static class DefinitionMapper
         List<EquipmentSlotDefinition> EquipmentSlots,
         List<ItemCategoryDefinition> ItemCategories,
         List<DamageTypeDefinition> DamageTypes,
-        List<RarityDefinition> Rarities);
+        List<RarityDefinition> Rarities,
+        List<WeatherDefinition> Weathers);
 
     /// <summary>Maps one definition document.</summary>
     /// <param name="relativePath">The root-relative document path.</param>
@@ -169,6 +171,7 @@ internal static class DefinitionMapper
         var itemCategories = MapList(document.ItemCategories, relativePath, "itemCategories", diagnostics, MapItemCategory);
         var damageTypes = MapList(document.DamageTypes, relativePath, "damageTypes", diagnostics, MapDamageType);
         var rarities = MapList(document.Rarities, relativePath, "rarities", diagnostics, MapRarity);
+        var weathers = MapList(document.Weathers, relativePath, "weathers", diagnostics, MapWeather);
 
         return new Definitions(
             classes,
@@ -183,7 +186,8 @@ internal static class DefinitionMapper
             equipmentSlots,
             itemCategories,
             damageTypes,
-            rarities);
+            rarities,
+            weathers);
     }
 
     private static List<T> MapList<TDto, T>(
@@ -473,6 +477,45 @@ internal static class DefinitionMapper
             SortOrder = dto.SortOrder ?? 0,
             DropSound = dropSound is { } sound ? new AssetId(sound) : null,
             GroundLight = dto.GroundLight ?? 0,
+        };
+    }
+
+    private static WeatherDefinition? MapWeather(WeatherDto? dto, string source, CompileDiagnosticBag diagnostics)
+    {
+        if (dto is null)
+        {
+            throw new InvalidOperationException("A weather entry is null.");
+        }
+
+        var id = AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id");
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        AssetId? Asset(string? text, string field) =>
+            AuthoringValues.OptionalGuid(diagnostics, text, source, field) is { } value ? new AssetId(value) : null;
+
+        return new WeatherDefinition
+        {
+            Id = new ContentId<WeatherDefinition>(id),
+            Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
+            Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
+            Picture = Asset(dto.Picture, "picture"),
+            Color = MapColor(diagnostics, dto.Color, source),
+            Particles = dto.Particles ?? 0,
+            Width = dto.Width ?? 1,
+            Length = dto.Length ?? 1,
+            FallSpeed = dto.FallSpeed ?? 0,
+            Wind = dto.Wind ?? 0,
+            Sway = dto.Sway ?? 0,
+            Splashes = dto.Splashes ?? false,
+            Darkness = dto.Darkness ?? 0,
+            FogPicture = Asset(dto.FogPicture, "fogPicture"),
+            FogOpacity = dto.FogOpacity ?? 0,
+            LightningPerMinute = dto.LightningPerMinute ?? 0,
+            Sound = Asset(dto.Sound, "sound"),
+            Thunder = Asset(dto.Thunder, "thunder"),
         };
     }
 

@@ -1,5 +1,6 @@
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Localization;
+using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -148,11 +149,40 @@ internal static class MapMapper
             darkness = 0;
         }
 
+        var authored = dto?.Weather;
+        var weather = authored is null || string.Equals(authored, "none", StringComparison.OrdinalIgnoreCase)
+            ? null
+            : AuthoringValues.OptionalGuid(diagnostics, authored, source, "environment.weather");
+        var ambient = AuthoringValues.OptionalGuid(diagnostics, dto?.AmbientSound, source, "environment.ambientSound");
+        var step = AuthoringValues.OptionalGuid(diagnostics, dto?.StepSound, source, "environment.stepSound");
+
         return new MapEnvironment(
             music is { } musicValue ? new AssetId(musicValue) : null,
             darkness,
-            AuthoringValues.Enum<WeatherKind>(diagnostics, dto?.Weather ?? nameof(WeatherKind.None), source, "environment.weather"),
-            fog is { } fogValue ? new AssetId(fogValue) : null);
+            weather is { } sky ? new ContentId<WeatherDefinition>(sky) : null,
+            fog is { } fogValue ? new AssetId(fogValue) : null)
+        {
+            WeatherChance = Percent(diagnostics, dto?.WeatherChance ?? 100, source, "environment.weatherChance"),
+            FogOpacity = Percent(diagnostics, dto?.FogOpacity ?? CryBits.Content.Maps.MapEnvironment.DefaultFogOpacity, source, "environment.fogOpacity"),
+            Indoors = dto?.Indoors ?? false,
+            AmbientSound = ambient is { } ambientValue ? new AssetId(ambientValue) : null,
+            StepSound = step is { } stepValue ? new AssetId(stepValue) : null,
+        };
+    }
+
+    private static int Percent(CompileDiagnosticBag diagnostics, int value, string source, string field)
+    {
+        if (value is >= 0 and <= 100)
+        {
+            return value;
+        }
+
+        diagnostics.Error(
+            CompileDiagnosticCodes.InvalidValue,
+            FormattableString.Invariant($"{field} is out of range."),
+            source,
+            "Use a value from 0 to 100.");
+        return 100;
     }
 
     private static TileRect MapBounds(

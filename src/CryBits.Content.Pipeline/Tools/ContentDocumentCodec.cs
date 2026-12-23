@@ -33,6 +33,7 @@ internal static class ContentDocumentCodec
         [DefinitionKind.ItemCategory] = ("itemCategories", typeof(ItemCategoryDto)),
         [DefinitionKind.DamageType] = ("damageTypes", typeof(DamageTypeDto)),
         [DefinitionKind.Rarity] = ("rarities", typeof(RarityDto)),
+        [DefinitionKind.Weather] = ("weathers", typeof(WeatherDto)),
     };
 
     private static readonly Dictionary<Type, Dictionary<string, Type>> FieldCache = [];
@@ -94,6 +95,7 @@ internal static class ContentDocumentCodec
             DefinitionKind.ItemCategory => mapped.ItemCategories.Cast<object>().ToArray(),
             DefinitionKind.DamageType => mapped.DamageTypes.Cast<object>().ToArray(),
             DefinitionKind.Rarity => mapped.Rarities.Cast<object>().ToArray(),
+            DefinitionKind.Weather => mapped.Weathers.Cast<object>().ToArray(),
             _ => [],
         };
         return values.Length == 1

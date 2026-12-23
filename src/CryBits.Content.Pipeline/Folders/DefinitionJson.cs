@@ -86,6 +86,11 @@ internal static class DefinitionJson
             all.Add(("rarities", value.Id.Value), Write(value));
         }
 
+        foreach (var value in set.Weathers.Items)
+        {
+            all.Add(("weathers", value.Id.Value), Write(value));
+        }
+
         return all;
     }
 
@@ -112,6 +117,7 @@ internal static class DefinitionJson
             ItemCategoryDefinition value => Write(value),
             DamageTypeDefinition value => Write(value),
             RarityDefinition value => Write(value),
+            WeatherDefinition value => Write(value),
             _ => throw new ArgumentException(
                 FormattableString.Invariant($"The definition type '{definition.GetType().Name}' has no authoring JSON writer."),
                 nameof(definition)),
@@ -611,6 +617,27 @@ internal static class DefinitionJson
         json["sortOrder"] = value.SortOrder;
         Optional(json, "dropSound", value.DropSound?.Value.ToString("D"));
         json["groundLight"] = value.GroundLight;
+        return json;
+    }
+
+    private static JsonObject Write(WeatherDefinition value)
+    {
+        var json = Head(value.Id.Value, value.Name.Value, value.Description?.Value);
+        Optional(json, "picture", value.Picture?.Value.ToString("D"));
+        json["color"] = WriteColor(value.Color);
+        json["particles"] = value.Particles;
+        json["width"] = value.Width;
+        json["length"] = value.Length;
+        json["fallSpeed"] = value.FallSpeed;
+        json["wind"] = value.Wind;
+        json["sway"] = value.Sway;
+        json["splashes"] = value.Splashes;
+        json["darkness"] = value.Darkness;
+        Optional(json, "fogPicture", value.FogPicture?.Value.ToString("D"));
+        json["fogOpacity"] = value.FogOpacity;
+        json["lightningPerMinute"] = value.LightningPerMinute;
+        Optional(json, "sound", value.Sound?.Value.ToString("D"));
+        Optional(json, "thunder", value.Thunder?.Value.ToString("D"));
         return json;
     }
 

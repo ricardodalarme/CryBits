@@ -187,8 +187,7 @@ internal static class IdentityRules
                     source);
             }
 
-            ValidateEnum(context, definition.Environment.Weather, source, "weather");
-
+    
             foreach (var spawn in definition.Spawns)
             {
                 ValidateEnum(context, spawn.Kind, ValidationSources.Spawn(definition.Id, spawn.Id), "spawn kind");

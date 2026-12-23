@@ -49,6 +49,8 @@ public static class ContentSchema
         ["damagetypes"] = typeof(DamageTypeDefinition),
         ["rarity"] = typeof(RarityDefinition),
         ["rarities"] = typeof(RarityDefinition),
+        ["weather"] = typeof(WeatherDefinition),
+        ["weathers"] = typeof(WeatherDefinition),
         ["map"] = typeof(MapDefinition),
         ["maps"] = typeof(MapDefinition),
         ["rules"] = typeof(GameRules),

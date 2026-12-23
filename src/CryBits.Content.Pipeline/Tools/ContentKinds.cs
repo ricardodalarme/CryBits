@@ -20,6 +20,7 @@ public static class ContentKinds
         (DefinitionKind.ItemCategory, "category"),
         (DefinitionKind.DamageType, "damageType"),
         (DefinitionKind.Rarity, "rarity"),
+        (DefinitionKind.Weather, "weather"),
     ];
 
     /// <summary>The singular tool names of every built-in definition kind.</summary>

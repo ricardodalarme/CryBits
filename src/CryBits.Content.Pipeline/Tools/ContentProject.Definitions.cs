@@ -101,6 +101,11 @@ public sealed partial class ContentProject
             AddRows(rows, DefinitionKind.Rarity, snapshot.Definitions.Rarities.Items, snapshot);
         }
 
+        if (kind is null or DefinitionKind.Weather)
+        {
+            AddRows(rows, DefinitionKind.Weather, snapshot.Definitions.Weathers.Items, snapshot);
+        }
+
         rows.Sort(static (left, right) =>
         {
             var result = left.Kind.CompareTo(right.Kind);
@@ -272,6 +277,9 @@ public sealed partial class ContentProject
             case DefinitionKind.Rarity when definitions.Rarities.TryGet(new ContentId<RarityDefinition>(id), out var value):
                 definition = value;
                 return true;
+            case DefinitionKind.Weather when definitions.Weathers.TryGet(new ContentId<WeatherDefinition>(id), out var value):
+                definition = value;
+                return true;
             default:
                 return false;
         }
@@ -331,6 +339,7 @@ public sealed partial class ContentProject
             DefinitionKind.ItemCategory => new AddDefinitionEdit<ItemCategoryDefinition>((ItemCategoryDefinition)definition),
             DefinitionKind.DamageType => new AddDefinitionEdit<DamageTypeDefinition>((DamageTypeDefinition)definition),
             DefinitionKind.Rarity => new AddDefinitionEdit<RarityDefinition>((RarityDefinition)definition),
+            DefinitionKind.Weather => new AddDefinitionEdit<WeatherDefinition>((WeatherDefinition)definition),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a definition kind."),
         };
 
@@ -376,6 +385,9 @@ public sealed partial class ContentProject
             DefinitionKind.Rarity => new UpdateDefinitionEdit<RarityDefinition>(
                 new ContentId<RarityDefinition>(id),
                 (RarityDefinition)definition),
+            DefinitionKind.Weather => new UpdateDefinitionEdit<WeatherDefinition>(
+                new ContentId<WeatherDefinition>(id),
+                (WeatherDefinition)definition),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a definition kind."),
         };
 
@@ -395,6 +407,7 @@ public sealed partial class ContentProject
             DefinitionKind.ItemCategory => new RemoveDefinitionEdit<ItemCategoryDefinition>(new ContentId<ItemCategoryDefinition>(id)),
             DefinitionKind.DamageType => new RemoveDefinitionEdit<DamageTypeDefinition>(new ContentId<DamageTypeDefinition>(id)),
             DefinitionKind.Rarity => new RemoveDefinitionEdit<RarityDefinition>(new ContentId<RarityDefinition>(id)),
+            DefinitionKind.Weather => new RemoveDefinitionEdit<WeatherDefinition>(new ContentId<WeatherDefinition>(id)),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a definition kind."),
         };
 }

@@ -154,6 +154,7 @@ public sealed class ContentSnapshot
         definitions.ItemCategories.Count > 0 ||
         definitions.DamageTypes.Count > 0 ||
         definitions.Rarities.Count > 0 ||
+        definitions.Weathers.Count > 0 ||
         maps.Count > 0 ||
         assets.Count > 0 ||
         localization.Locales.Count > 0;

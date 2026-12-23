@@ -46,6 +46,8 @@ internal sealed class DefinitionDocumentDto
     public List<DamageTypeDto>? DamageTypes { get; set; }
 
     public List<RarityDto>? Rarities { get; set; }
+
+    public List<WeatherDto>? Weathers { get; set; }
 }
 
 internal sealed class ClassDto
@@ -242,6 +244,45 @@ internal sealed class RarityDto
     public string? DropSound { get; set; }
 
     public int? GroundLight { get; set; }
+}
+
+internal sealed class WeatherDto
+{
+    public string? Id { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? Description { get; set; }
+
+    public string? Picture { get; set; }
+
+    public ColorDto? Color { get; set; }
+
+    public int? Particles { get; set; }
+
+    public int? Width { get; set; }
+
+    public int? Length { get; set; }
+
+    public int? FallSpeed { get; set; }
+
+    public int? Wind { get; set; }
+
+    public int? Sway { get; set; }
+
+    public bool? Splashes { get; set; }
+
+    public int? Darkness { get; set; }
+
+    public string? FogPicture { get; set; }
+
+    public int? FogOpacity { get; set; }
+
+    public int? LightningPerMinute { get; set; }
+
+    public string? Sound { get; set; }
+
+    public string? Thunder { get; set; }
 }
 
 internal sealed class ColorDto
@@ -652,6 +693,16 @@ internal sealed class EnvironmentDto
     public string? Weather { get; set; }
 
     public string? FogTexture { get; set; }
+
+    public int? WeatherChance { get; set; }
+
+    public int? FogOpacity { get; set; }
+
+    public bool? Indoors { get; set; }
+
+    public string? AmbientSound { get; set; }
+
+    public string? StepSound { get; set; }
 }
 
 internal sealed class SpawnDto

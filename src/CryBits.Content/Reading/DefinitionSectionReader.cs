@@ -59,6 +59,7 @@ internal static class DefinitionSectionReader
         var itemCategories = ReadItemCategoryDefinitions(ref reader);
         var damageTypes = ReadDamageTypeDefinitions(ref reader);
         var rarities = ReadRarityDefinitions(ref reader);
+        var weathers = ReadWeatherDefinitions(ref reader);
 
         reader.EnsureEnd();
 
@@ -82,6 +83,7 @@ internal static class DefinitionSectionReader
                 ItemCategories = new DefinitionCatalog<ItemCategoryDefinition>(itemCategories),
                 DamageTypes = new DefinitionCatalog<DamageTypeDefinition>(damageTypes),
                 Rarities = new DefinitionCatalog<RarityDefinition>(rarities),
+                Weathers = new DefinitionCatalog<WeatherDefinition>(weathers),
             };
         }
         catch (ArgumentException exception)
@@ -1112,6 +1114,40 @@ internal static class DefinitionSectionReader
                 SortOrder = sortOrder,
                 DropSound = dropSound,
                 GroundLight = groundLight,
+            });
+        }
+
+        return builder.MoveToImmutable();
+    }
+
+    private static ImmutableArray<WeatherDefinition> ReadWeatherDefinitions(ref SectionPayloadReader reader)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 24);
+        var builder = ImmutableArray.CreateBuilder<WeatherDefinition>(checked((int)count));
+        for (var i = 0; i < count; i++)
+        {
+            var (id, name, description) = ReadCommon(ref reader);
+            builder.Add(new WeatherDefinition
+            {
+                Id = new ContentId<WeatherDefinition>(RequireIdentity(id, "weather")),
+                Name = name,
+                Description = description,
+                Picture = ReadOptionalAsset(ref reader),
+                Color = ReadTint(ref reader),
+                Particles = reader.ReadInt32(),
+                Width = reader.ReadInt32(),
+                Length = reader.ReadInt32(),
+                FallSpeed = reader.ReadInt32(),
+                Wind = reader.ReadInt32(),
+                Sway = reader.ReadInt32(),
+                Splashes = reader.ReadBool(),
+                Darkness = reader.ReadInt32(),
+                FogPicture = ReadOptionalAsset(ref reader),
+                FogOpacity = reader.ReadInt32(),
+                LightningPerMinute = reader.ReadInt32(),
+                Sound = ReadOptionalAsset(ref reader),
+                Thunder = ReadOptionalAsset(ref reader),
             });
         }
 

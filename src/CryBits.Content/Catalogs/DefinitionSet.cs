@@ -76,6 +76,9 @@ public sealed record DefinitionSet
     /// <summary>The catalog of item rarities.</summary>
     public DefinitionCatalog<RarityDefinition> Rarities { get; init; } = DefinitionCatalog<RarityDefinition>.Empty;
 
+    /// <summary>The catalog of weathers.</summary>
+    public DefinitionCatalog<WeatherDefinition> Weathers { get; init; } = DefinitionCatalog<WeatherDefinition>.Empty;
+
     /// <summary>The catalog of one definition type, including the types modules add.</summary>
     /// <typeparam name="T">The definition type.</typeparam>
     /// <returns>The catalog, empty when the content holds none of that type.</returns>
@@ -152,7 +155,8 @@ public sealed record DefinitionSet
         type == typeof(EquipmentSlotDefinition) ||
         type == typeof(ItemCategoryDefinition) ||
         type == typeof(DamageTypeDefinition) ||
-        type == typeof(RarityDefinition);
+        type == typeof(RarityDefinition) ||
+        type == typeof(WeatherDefinition);
 
     /// <summary>Whether an id exists; <see langword="null"/> when the set has no catalog of the type.</summary>
     internal bool? Knows(Type definitionType, Guid id)
@@ -171,6 +175,7 @@ public sealed record DefinitionSet
             : definitionType == typeof(ItemCategoryDefinition) ? ItemCategories
             : definitionType == typeof(DamageTypeDefinition) ? DamageTypes
             : definitionType == typeof(RarityDefinition) ? Rarities
+            : definitionType == typeof(WeatherDefinition) ? Weathers
             : GetModuleCatalog(definitionType);
         return catalog?.Contains(id);
     }
@@ -189,7 +194,8 @@ public sealed record DefinitionSet
         ?? (object)EquipmentSlots as DefinitionCatalog<T>
         ?? (object)ItemCategories as DefinitionCatalog<T>
         ?? (object)DamageTypes as DefinitionCatalog<T>
-        ?? (object)Rarities as DefinitionCatalog<T>;
+        ?? (object)Rarities as DefinitionCatalog<T>
+        ?? (object)Weathers as DefinitionCatalog<T>;
 
     /// <summary>A set whose catalogs are all empty.</summary>
     public static DefinitionSet Empty { get; } = new(
