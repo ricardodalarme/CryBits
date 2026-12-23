@@ -326,7 +326,8 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
             || last.OtherCharacterId != row.OtherCharacterId
             || last.GroundKey != row.GroundKey
             || last.Reference != row.Reference
-            || last.TraceId != row.TraceId)
+            || last.TraceId != row.TraceId
+            || (last.After > last.Before) != (row.After > row.Before))
         {
             return false;
         }

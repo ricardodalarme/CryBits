@@ -1,4 +1,11 @@
 using System.Collections.Immutable;
+using CryBits.Core.History;
+using CryBits.Persistence.EntityFrameworkCore;
+using CryBits.Persistence.History;
+using CryBits.Persistence.Models;
+using CryBits.Server.History;
+using CryBits.Server.Options;
+using CryBits.Simulation.Domain.History;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
@@ -587,6 +594,109 @@ public sealed class ProductionZoneLayoutTests
         // The movement the failed tick applied stayed in the discarded world, never in the rebuilt one.
         Assert.NotEqual(before, broken.World.Read<Movement>(player));
         Assert.Equal(0, harness.LiveZone.World.Entities.AliveCount);
+    }
+
+    /// <summary>
+    /// Money and its change: both sides offer the same item in a real trade, and undoing it restores both
+    /// balances.
+    /// </summary>
+    [Fact]
+    public async Task Undoing_a_live_trade_of_the_same_item_both_ways_restores_both_balances()
+    {
+        var folder = Directory.CreateTempSubdirectory("crybits-undo-").FullName;
+        try
+        {
+            var options = new ServerOptions
+            {
+                ConnectionString = $"Data Source={Path.Combine(folder, "server.db")};Pooling=False",
+                Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Sqlite },
+                Backup = new ServerBackupOptions { Enabled = false },
+            };
+            await PersistenceBootstrapper.ApplyMigrationsAsync(options, TestContext.Current.CancellationToken);
+
+            var item = ReplicationTestKit.ItemId;
+            var journal = new ServerItemHistoryJournal();
+            var layout = new ProductionServerZoneLayout([TestData.Zone], new RecordingSnapshotSink(), itemHistory: journal);
+            ContentSnapshot content = WalkableContent();
+            ZoneState zone = layout.Zones[0].Factory!(content);
+            ZoneTickPlan plan = ZoneTickPlan.Create(zone, layout.Zones[0].ScheduledSystems, new TickEventAccumulator());
+            EntityHandle a = AddPlayer(zone, content, 20, 20, AttackerKey);
+            EntityHandle b = AddPlayer(zone, content, 21, 20, VictimKey);
+            SetInventory(zone, a, item, 8);
+            SetInventory(zone, b, item, 8);
+
+            var clock = new TestClock(content);
+            plan.Boundary.Commands.Add(new TradeInviteCommand(a, 1, b));
+            clock.Run(plan, zone, 1);
+            plan.Boundary.Commands.Add(new TradeOfferCommand(a, 2, b, 0, 3));
+            plan.Boundary.Commands.Add(new TradeOfferCommand(b, 3, a, 0, 1));
+            clock.Run(plan, zone, 1);
+            plan.Boundary.Commands.Add(new TradeConfirmCommand(a, 4, b));
+            plan.Boundary.Commands.Add(new TradeConfirmCommand(b, 5, a));
+            clock.Run(plan, zone, 1);
+            Assert.Equal(6, ItemHistoryFacts.Total(zone.World.Read<InventoryState>(a), item));
+            Assert.Equal(10, ItemHistoryFacts.Total(zone.World.Read<InventoryState>(b), item));
+
+            await using (var store = EfPersistenceStore.CreateSqlite(options.ConnectionString))
+            {
+                await CreateCharacterAsync(store, AttackerKey.Value, "Aria", item, 6);
+                await CreateCharacterAsync(store, VictimKey.Value, "Bruna", item, 10);
+            }
+
+            var writer = new ItemHistoryWriter(journal, EfPersistenceStoreFactory.FromOptions(options));
+            await writer.DrainOnceAsync(TestContext.Current.CancellationToken);
+            long reference;
+            await using (var store = EfPersistenceStore.CreateSqlite(options.ConnectionString))
+            {
+                var rows = await store.History.ListAllAsync(null, null, TestContext.Current.CancellationToken);
+                reference = rows.Value.First(row => row.Reason == ItemHistoryReason.Trade).Reference;
+            }
+
+            var service = new HistoryService();
+            var undone = await service.UndoTradeAsync(
+                options.ConnectionString, PersistenceProvider.Sqlite, reference, apply: true, "reviewer", TestContext.Current.CancellationToken);
+            Assert.True(undone.IsSuccess, undone.IsFailure ? undone.Error.Message : null);
+
+            await using (var store = EfPersistenceStore.CreateSqlite(options.ConnectionString))
+            {
+                foreach (var id in new[] { AttackerKey.Value, VictimKey.Value })
+                {
+                    var record = (await store.Characters.GetAsync(id, TestContext.Current.CancellationToken)).Value;
+                    Assert.Equal(8, record.State.Inventory.Sum(slot => slot.Amount));
+                }
+            }
+        }
+        finally
+        {
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+            Directory.Delete(folder, recursive: true);
+        }
+    }
+
+    private static void SetInventory(ZoneState zone, EntityHandle handle, ContentId<ItemDefinition> item, int amount)
+    {
+        using var write = zone.World.Write<InventoryState>(handle);
+        write.Value = InventoryState.Empty.WithSlot(0, new ItemStack(item, amount));
+    }
+
+    private static async Task CreateCharacterAsync(
+        EfPersistenceStore store,
+        Guid id,
+        string name,
+        ContentId<ItemDefinition> item,
+        int amount)
+    {
+        var accountId = Guid.NewGuid();
+        var account = TestData.Account(name.ToLowerInvariant(), id: accountId);
+        Assert.True((await store.Accounts.CreateAsync(account, TestContext.Current.CancellationToken)).IsSuccess);
+        var character = TestData.Character(name, accountId, id);
+        character = character.WithState(
+            character.State with { Inventory = [new InventorySlotState(0, item, amount)] },
+            character.ContentRevision,
+            character.UpdatedAt,
+            character.LastSeenAt);
+        var created = await store.Characters.CreateAsync(character, TestContext.Current.CancellationToken);
+        Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
     }
 
     /// <summary>Runs the chat system for one command and returns the chat facts it emitted.</summary>

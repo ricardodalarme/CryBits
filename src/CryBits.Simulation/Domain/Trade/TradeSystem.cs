@@ -10,6 +10,7 @@ using CryBits.Simulation.Domain.History;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Simulation.Systems.Spawning;
+using ItemDefinition = CryBits.Content.Definitions.ItemDefinition;
 using TradeVitals = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Domain.Trade;
@@ -350,8 +351,6 @@ public sealed class TradeSystem : ISystem
             offersB,
             inventoryA,
             inventoryB,
-            plan.InventoryA,
-            plan.InventoryB,
             plan.Trade);
 
         if (_registry.IsStored(plan.Trade))
@@ -364,7 +363,10 @@ public sealed class TradeSystem : ISystem
         }
     }
 
-    /// <summary>Reports the traded stacks as moved for both sides, giving side first.</summary>
+    /// <summary>
+    /// Reports the traded stacks as moved for both sides, giving side first. Each row carries the balance
+    /// around that one offer, so a row says who gave and who received even when both offer the same item.
+    /// </summary>
     private void RecordTradeHistory(
         in SystemContext context,
         EntityKey participantA,
@@ -373,8 +375,6 @@ public sealed class TradeSystem : ISystem
         ReadOnlySpan<TradeOffer> offersB,
         in InventoryState beforeA,
         in InventoryState beforeB,
-        in InventoryState afterA,
-        in InventoryState afterB,
         TradeId trade)
     {
         if (_history is null)
@@ -385,14 +385,44 @@ public sealed class TradeSystem : ISystem
         for (var index = 0; index < offersA.Length; index++)
         {
             var offer = offersA[index];
-            RecordTradeStack(in context, participantA, participantB, offer, beforeA, afterA, beforeB, afterB, trade);
+            var shift = -Offered(offersA[..index], offer.Item);
+            RecordTradeStack(
+                in context,
+                participantA,
+                participantB,
+                offer,
+                ItemHistoryFacts.Total(beforeA, offer.Item) + shift,
+                ItemHistoryFacts.Total(beforeB, offer.Item) - shift,
+                trade);
         }
 
         for (var index = 0; index < offersB.Length; index++)
         {
             var offer = offersB[index];
-            RecordTradeStack(in context, participantB, participantA, offer, beforeB, afterB, beforeA, afterA, trade);
+            var shift = Offered(offersA, offer.Item) - Offered(offersB[..index], offer.Item);
+            RecordTradeStack(
+                in context,
+                participantB,
+                participantA,
+                offer,
+                ItemHistoryFacts.Total(beforeB, offer.Item) + shift,
+                ItemHistoryFacts.Total(beforeA, offer.Item) - shift,
+                trade);
         }
+    }
+
+    private static int Offered(ReadOnlySpan<TradeOffer> offers, ContentId<ItemDefinition> item)
+    {
+        var total = 0;
+        foreach (var offer in offers)
+        {
+            if (offer.Item.Equals(item))
+            {
+                total += offer.Amount;
+            }
+        }
+
+        return total;
     }
 
     private void RecordTradeStack(
@@ -400,10 +430,8 @@ public sealed class TradeSystem : ISystem
         EntityKey giver,
         EntityKey receiver,
         in TradeOffer offer,
-        in InventoryState giverBefore,
-        in InventoryState giverAfter,
-        in InventoryState receiverBefore,
-        in InventoryState receiverAfter,
+        int giverBefore,
+        int receiverBefore,
         TradeId trade)
     {
         ItemHistoryFacts.Record(
@@ -414,8 +442,8 @@ public sealed class TradeSystem : ISystem
             ItemHistoryReason.Trade,
             offer.Item,
             offer.Amount,
-            ItemHistoryFacts.Total(giverBefore, offer.Item),
-            ItemHistoryFacts.Total(giverAfter, offer.Item),
+            giverBefore,
+            giverBefore - offer.Amount,
             other: receiver,
             reference: trade.Value);
         ItemHistoryFacts.Record(
@@ -426,8 +454,8 @@ public sealed class TradeSystem : ISystem
             ItemHistoryReason.Trade,
             offer.Item,
             offer.Amount,
-            ItemHistoryFacts.Total(receiverBefore, offer.Item),
-            ItemHistoryFacts.Total(receiverAfter, offer.Item),
+            receiverBefore,
+            receiverBefore + offer.Amount,
             other: giver,
             reference: trade.Value);
     }
