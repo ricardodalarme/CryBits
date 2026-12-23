@@ -110,7 +110,8 @@ public sealed class EquipmentSystem : ISystem
             return;
         }
 
-        if (FightRules.InCombat(context.Content.Rules.FairPlay, world, context.Tick, command.Actor))
+        if (!context.Content.Rules.FairPlay.EquipInCombat
+            && FightRules.InCombat(world, context.Tick, command.Actor))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InCombat);
             return;
@@ -404,7 +405,8 @@ public sealed class EquipmentSystem : ISystem
             return;
         }
 
-        if (FightRules.InCombat(context.Content.Rules.FairPlay, world, context.Tick, command.Actor))
+        if (!context.Content.Rules.FairPlay.EquipInCombat
+            && FightRules.InCombat(world, context.Tick, command.Actor))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InCombat);
             return;

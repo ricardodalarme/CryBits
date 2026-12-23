@@ -133,7 +133,7 @@ public sealed partial class ClientScreens
         b.Actions["client.play"] = () => Play();
         b.Actions["client.logout"] = () =>
         {
-            if (InCombat)
+            if (InCombat && Content.Rules.FairPlay.LingerInCombat)
             {
                 var why = Format(
                     "ui.fight.logout_blocked",

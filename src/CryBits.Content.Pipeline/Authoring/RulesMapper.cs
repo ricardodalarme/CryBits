@@ -73,6 +73,16 @@ internal static class RulesMapper
                 DropOwnerSeconds = fair.DropOwnerSeconds ?? defaults.DropOwnerSeconds,
                 GroundSeconds = fair.GroundSeconds ?? defaults.GroundSeconds,
                 MaxGroundItems = fair.MaxGroundItems ?? defaults.MaxGroundItems,
+                PlayerCombatSeconds = fair.PlayerCombatSeconds ?? defaults.PlayerCombatSeconds,
+                LingerInCombat = fair.LingerInCombat ?? defaults.LingerInCombat,
+                TradeInCombat = fair.TradeInCombat ?? defaults.TradeInCombat,
+                EquipInCombat = fair.EquipInCombat ?? defaults.EquipInCombat,
+                UseItemsInCombat = fair.UseItemsInCombat ?? defaults.UseItemsInCombat,
+                TeleportInCombat = fair.TeleportInCombat ?? defaults.TeleportInCombat,
+                RegenInCombat = fair.RegenInCombat ?? defaults.RegenInCombat,
+                MaxLevelDifference = fair.MaxLevelDifference ?? defaults.MaxLevelDifference,
+                PlayerDamagePercent = fair.PlayerDamagePercent ?? defaults.PlayerDamagePercent,
+                ProtectWhileBusy = fair.ProtectWhileBusy ?? defaults.ProtectWhileBusy,
             };
 
             if (mapped.IsValid)
@@ -85,7 +95,7 @@ internal static class RulesMapper
                     CompileDiagnosticCodes.InvalidValue,
                     "The 'fairPlay' group has a value out of range.",
                     CompileSources.Entry(source, "fairPlay"),
-                    "Times are 0 to 86400 seconds (ground items at least 10), combat at most 3600, and 1 to 10000 ground items.");
+                    "Times are 0 to 86400 seconds (ground items at least 10), combat at most 3600, damage 0 to 1000 percent, and 1 to 10000 ground items.");
             }
         }
 

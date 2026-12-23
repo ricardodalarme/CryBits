@@ -517,6 +517,8 @@ public sealed class DeathSystem : ISystem
             using var write = world.Write<CombatComponent>(handle);
             write.Value = write.Value with
             {
+                FightUntilTick = 0,
+                AggressionTick = 0,
                 ProtectedUntilTick = FightRules.ProtectionEnd(context.Content.Rules.FairPlay, context.Tick),
             };
         }

@@ -785,6 +785,26 @@ internal sealed class FairPlayRulesDto
     public int? GroundSeconds { get; set; }
 
     public int? MaxGroundItems { get; set; }
+
+    public int? PlayerCombatSeconds { get; set; }
+
+    public bool? LingerInCombat { get; set; }
+
+    public bool? TradeInCombat { get; set; }
+
+    public bool? EquipInCombat { get; set; }
+
+    public bool? UseItemsInCombat { get; set; }
+
+    public bool? TeleportInCombat { get; set; }
+
+    public bool? RegenInCombat { get; set; }
+
+    public int? MaxLevelDifference { get; set; }
+
+    public int? PlayerDamagePercent { get; set; }
+
+    public bool? ProtectWhileBusy { get; set; }
 }
 
 internal sealed class MovementRulesDto

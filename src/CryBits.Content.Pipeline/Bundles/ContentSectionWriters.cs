@@ -405,6 +405,16 @@ internal static class ContentSectionWriters
         writer.WriteInt32(rules.FairPlay.DropOwnerSeconds);
         writer.WriteInt32(rules.FairPlay.GroundSeconds);
         writer.WriteInt32(rules.FairPlay.MaxGroundItems);
+        writer.WriteInt32(rules.FairPlay.PlayerCombatSeconds);
+        writer.WriteBool(rules.FairPlay.LingerInCombat);
+        writer.WriteBool(rules.FairPlay.TradeInCombat);
+        writer.WriteBool(rules.FairPlay.EquipInCombat);
+        writer.WriteBool(rules.FairPlay.UseItemsInCombat);
+        writer.WriteBool(rules.FairPlay.TeleportInCombat);
+        writer.WriteBool(rules.FairPlay.RegenInCombat);
+        writer.WriteInt32(rules.FairPlay.MaxLevelDifference);
+        writer.WriteInt32(rules.FairPlay.PlayerDamagePercent);
+        writer.WriteBool(rules.FairPlay.ProtectWhileBusy);
         return writer.ToArray();
     }
 

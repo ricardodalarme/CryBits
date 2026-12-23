@@ -21,7 +21,17 @@ A **Safe** map area does the same for one rectangle. The `fairPlay` group of `ru
 | `partyCanHurt` | false | Party members can hurt each other |
 | `protectedBelowLevel` | 0 | No player combat below this level; 0 is off |
 | `protectionSeconds` | 5 | Players cannot hit you after you log in, respawn or change zones |
-| `combatSeconds` | 10 | How long a hit keeps both sides in combat; 0 turns combat off |
+| `combatSeconds` | 10 | How long a hit to or from a monster keeps you in combat; 0 turns it off |
+| `playerCombatSeconds` | 10 | The same for hits between players |
+| `lingerInCombat` | true | Leaving in combat keeps the character in the world until the fight ends |
+| `tradeInCombat` | false | Allow trading in combat |
+| `equipInCombat` | false | Allow changing equipment in combat |
+| `useItemsInCombat` | true | Allow consumables in combat |
+| `teleportInCombat` | false | Allow items that teleport in combat |
+| `regenInCombat` | true | Pools keep regenerating in combat |
+| `maxLevelDifference` | 0 | Largest level gap for player combat; 0 allows any |
+| `playerDamagePercent` | 100 | Share of damage that players deal to each other |
+| `protectWhileBusy` | true | Players talking to an NPC or shopping cannot be hit |
 | `lootOwnerSeconds` | 30 | How long monster loot belongs to the killer (and their party); 0 is free for all |
 | `dropOwnerSeconds` | 0 | How long a player-dropped item belongs to the dropper; 0 is free for all |
 | `groundSeconds` | 300 | How long an item stays on the ground before it disappears |
@@ -32,8 +42,9 @@ safe place. Attacking a player also ends your own protection. Monsters ignore al
 
 Refused attacks say why. A player is told when they walk into danger and when they are safe again.
 
-While in combat, a player cannot trade, change equipment or log out cleanly. Closing the game or losing
-the connection leaves the character in the world until combat ends (and reconnecting before then returns
-to the same fight).
+What a fight holds back is chosen by the fields above. Healing a player who is fighting puts you in
+that fight, and death ends it. The HUD counts the fight down, or says "Danger zone" where players can
+attack you. With `lingerInCombat`, closing the game or losing the connection leaves the character in
+the world until combat ends, and reconnecting before then returns to the same fight.
 
 Code that damages players (module effects and abilities) asks `FightRules.MayHurt` first.

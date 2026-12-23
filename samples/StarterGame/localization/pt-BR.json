@@ -251,6 +251,7 @@
     "ui.refusal.in_combat": "Não durante um combate.",
     "ui.refusal.not_your_loot": "Isso ainda não é seu.",
     "ui.fight.danger": "Perigo: jogadores podem atacar você aqui",
+    "ui.fight.danger_zone": "Zona de perigo",
     "ui.fight.safe": "Área segura",
     "ui.refusal.reservation_conflict": "Esse espaço está reservado para uma troca.",
     "ui.refusal.on_cooldown": "Espere um momento antes de fazer isso de novo.",

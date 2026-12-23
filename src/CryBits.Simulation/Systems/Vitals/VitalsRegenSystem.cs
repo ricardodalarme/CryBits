@@ -1,6 +1,7 @@
 using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Common;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Systems.Vitals;
@@ -24,6 +25,7 @@ namespace CryBits.Simulation.Systems.Vitals;
 [System(
     Phase = SystemPhase.Simulation,
     Reads = [
+        typeof(CryBits.Contracts.Components.Combat),
         typeof(VitalsComponent),
         typeof(PlayerProfile),
         typeof(NpcState),
@@ -73,7 +75,9 @@ public sealed class VitalsRegenSystem : ISystem
             }
 
             var vitals = world.Read<VitalsComponent>(handle);
-            if (vitals.IsDead)
+            if (vitals.IsDead
+                || (!context.Content.Rules.FairPlay.RegenInCombat
+                    && FightRules.InCombat(world, context.Tick, handle)))
             {
                 continue;
             }

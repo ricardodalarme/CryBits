@@ -27,7 +27,7 @@ public sealed class CombatLingerTests
         var beforeTick = harness.Tick();
         using (var write = harness.Zone.World.Write<CombatComponent>(handle))
         {
-            write.Value = write.Value with { FightTick = beforeTick.Tick.Value };
+            write.Value = write.Value with { FightUntilTick = beforeTick.Tick.Value + 300 };
         }
 
         // Disconnect the session while in combat.
@@ -37,7 +37,7 @@ public sealed class CombatLingerTests
         // The character stays alive in the zone while combat is active.
         Assert.True(
             harness.Zone.World.Entities.IsAlive(handle),
-            $"Expected handle {handle} alive at tick {afterDisconnect.Tick.Value} (fightTick={beforeTick.Tick.Value}, combatSeconds={harness.Zone.Content.Rules.FairPlay.CombatSeconds})");
+            $"Expected handle {handle} alive at tick {afterDisconnect.Tick.Value} (fightFrom={beforeTick.Tick.Value}, combatSeconds={harness.Zone.Content.Rules.FairPlay.CombatSeconds})");
 
         // Advance past the 10-second combat window (300 ticks).
         for (int step = 0; step < 305; step++)
@@ -62,7 +62,7 @@ public sealed class CombatLingerTests
         var beforeTick = harness.Tick();
         using (var write = harness.Zone.World.Write<CombatComponent>(originalHandle))
         {
-            write.Value = write.Value with { FightTick = beforeTick.Tick.Value };
+            write.Value = write.Value with { FightUntilTick = beforeTick.Tick.Value + 300 };
         }
 
         // Drop the first connection while in combat.

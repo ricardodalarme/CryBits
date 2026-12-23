@@ -346,7 +346,7 @@ public static class CanonicalStateHasher
         hasher.Append(value.LastAttackTick);
         hasher.Append(value.CooldownTicks);
         hasher.Append(value.LastHitTick);
-        hasher.Append(value.FightTick);
+        hasher.Append(value.FightUntilTick);
         hasher.Append(value.AggressionTick);
         hasher.Append(value.ProtectedUntilTick);
     }

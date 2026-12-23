@@ -170,8 +170,9 @@ public sealed class TradeSystem : ISystem
             return;
         }
 
-        if (FightRules.InCombat(context.Content.Rules.FairPlay, context.World, context.Tick, command.Actor)
-            || FightRules.InCombat(context.Content.Rules.FairPlay, context.World, context.Tick, command.Target))
+        if (!context.Content.Rules.FairPlay.TradeInCombat
+            && (FightRules.InCombat(context.World, context.Tick, command.Actor)
+                || FightRules.InCombat(context.World, context.Tick, command.Target)))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InCombat, tick);
             return;
@@ -230,7 +231,8 @@ public sealed class TradeSystem : ISystem
             return;
         }
 
-        if (FightRules.InCombat(context.Content.Rules.FairPlay, context.World, context.Tick, command.Actor))
+        if (!context.Content.Rules.FairPlay.TradeInCombat
+            && FightRules.InCombat(context.World, context.Tick, command.Actor))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InCombat, tick);
             return;

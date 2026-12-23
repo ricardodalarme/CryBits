@@ -3635,6 +3635,54 @@
           "ValueAsString": "map.name"
         },
         {
+          "Name": "FightStatus.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "FightStatus.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 34.0
+        },
+        {
+          "Name": "FightStatus.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "FightStatus.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "FightStatus.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "FightStatus.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "FightStatus.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "FightStatus.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "player.combat_seconds"
+        },
+        {
           "Name": "Chat.Width",
           "Type": "float",
           "SetsValue": true,
@@ -11405,6 +11453,10 @@
     },
     {
       "Name": "MapName",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "FightStatus",
       "BaseType": "Controls/Label"
     },
     {

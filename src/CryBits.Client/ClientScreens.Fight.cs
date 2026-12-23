@@ -1,5 +1,6 @@
 using CryBits.Content.Maps;
 using CryBits.Client.Interface;
+using CryBits.Core.Ids;
 
 namespace CryBits.Client;
 
@@ -23,15 +24,16 @@ public sealed partial class ClientScreens
     }
 
     /// <summary>Marks the local player as in combat for the game's configured combat duration.</summary>
-    internal void RecordCombat()
+    internal void RecordCombat(EntityKey other)
     {
-        var seconds = Content.Rules.FairPlay.CombatSeconds;
+        var rules = Content.Rules.FairPlay;
+        var seconds = _world.TryGet(other, out var entity) && entity.Profile is not null ? rules.PlayerCombatSeconds : rules.CombatSeconds;
         if (seconds <= 0)
         {
             return;
         }
 
-        _combatUntilMs = Environment.TickCount64 + (seconds * 1000L);
+        _combatUntilMs = Math.Max(_combatUntilMs, Environment.TickCount64 + (seconds * 1000L));
         Bindings.Changed();
     }
 
@@ -52,7 +54,7 @@ public sealed partial class ClientScreens
         b.Flags["player.in_combat"] = () => InCombat;
         b.Values["player.combat_seconds"] = () => CombatSecondsLeft is > 0 and var left
             ? Format("ui.fight.in_combat", "In combat ({0}s)", left)
-            : string.Empty;
+            : _inDanger ? Local("ui.fight.danger_zone", "Danger zone") : string.Empty;
     }
 
     /// <summary>Announces a change between a dangerous and a safe place. A game without player combat shows nothing.</summary>

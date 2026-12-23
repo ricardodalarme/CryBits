@@ -212,7 +212,8 @@ public sealed class RpgServer : IServerModule
             static s => s.AddSystem(
                 services => new EffectSystem(
                     Require<TradeRegistry>(services),
-                    Optional<EffectHandlerRegistry>(services)),
+                    Optional<EffectHandlerRegistry>(services),
+                    parties: Require<PartyRegistry>(services)),
                 name: "rpg.effects"),
             static s => s.AddSystem(
                 services => new EquipmentSystem(Require<TradeRegistry>(services)),

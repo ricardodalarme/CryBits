@@ -57,6 +57,16 @@ internal static class RulesSectionReader
             DropOwnerSeconds = reader.ReadInt32(),
             GroundSeconds = reader.ReadInt32(),
             MaxGroundItems = reader.ReadInt32(),
+            PlayerCombatSeconds = reader.ReadInt32(),
+            LingerInCombat = reader.ReadBool(),
+            TradeInCombat = reader.ReadBool(),
+            EquipInCombat = reader.ReadBool(),
+            UseItemsInCombat = reader.ReadBool(),
+            TeleportInCombat = reader.ReadBool(),
+            RegenInCombat = reader.ReadBool(),
+            MaxLevelDifference = reader.ReadInt32(),
+            PlayerDamagePercent = reader.ReadInt32(),
+            ProtectWhileBusy = reader.ReadBool(),
         };
 
         reader.EnsureEnd();

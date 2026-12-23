@@ -39,7 +39,17 @@
     "lootOwnerSeconds": 30,
     "dropOwnerSeconds": 0,
     "groundSeconds": 300,
-    "maxGroundItems": 500
+    "maxGroundItems": 500,
+    "playerCombatSeconds": 10,
+    "lingerInCombat": true,
+    "tradeInCombat": false,
+    "equipInCombat": false,
+    "useItemsInCombat": true,
+    "teleportInCombat": false,
+    "regenInCombat": true,
+    "maxLevelDifference": 0,
+    "playerDamagePercent": 100,
+    "protectWhileBusy": true
   },
   "shops": {
     "buyMultiplierPerMille": 1000,

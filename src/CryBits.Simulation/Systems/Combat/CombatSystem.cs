@@ -51,6 +51,8 @@ namespace CryBits.Simulation.Systems.Combat;
         typeof(NpcState),
         typeof(PlayerProfile),
         typeof(EquipmentState),
+        typeof(DialogueSession),
+        typeof(ShopSession),
     ],
     Writes = [typeof(VitalsComponent), typeof(CombatComponent), typeof(Position)],
     After = [typeof(Movement.MovementSystem)],
@@ -303,7 +305,7 @@ public sealed class CombatSystem : ISystem
         var damageType = DamageTypeOf(context, world, attacker);
         var resistance = ResistanceOf(context, world, target, damageType);
         DamageMath.Apply((int)damage, resistance, out var damageAfter, out var healing);
-        damage = damageAfter;
+        damage = FightRules.ScaleDamage(context.Content.Rules.FairPlay, world, attacker, target, damageAfter);
 
         var vitals = world.Read<VitalsComponent>(target);
         var hitPoints = (long)vitals.Hp - damage + healing;

@@ -460,7 +460,7 @@ public sealed partial class ClientScreens
                 break;
             case ClientEventKind.Damage when raised.Subject == self:
                 SelectTarget(raised.Target);
-                RecordCombat();
+                RecordCombat(raised.Target);
                 Log(Format("ui.chat.hit_dealt", "You hit {0} for {1}.", NameOf(raised.Target), raised.Amount));
                 break;
             case ClientEventKind.Damage when raised.Target == self:
@@ -469,7 +469,7 @@ public sealed partial class ClientScreens
                     SelectTarget(raised.Subject);
                 }
 
-                RecordCombat();
+                RecordCombat(raised.Subject);
                 Log(Format("ui.chat.hit_taken", "{0} hits you for {1}.", NameOf(raised.Subject), raised.Amount));
                 break;
             case ClientEventKind.ShopOpened when raised.Subject == self:

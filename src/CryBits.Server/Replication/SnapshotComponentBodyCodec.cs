@@ -738,7 +738,7 @@ public static class SnapshotComponentBodyCodec
     /// <summary>Writes the body of a <c>Combat</c> component.</summary>
     /// <param name="writer">Destination buffer writer.</param>
     /// <param name="value">Combat state to encode.</param>
-    /// <remarks><c>i64 lastAttackTick, i32 cooldownTicks, i64 lastHitTick, i64 fightTick, i64 aggressionTick,
+    /// <remarks><c>i64 lastAttackTick, i32 cooldownTicks, i64 lastHitTick, i64 fightUntilTick, i64 aggressionTick,
     /// i64 protectedUntilTick</c>. The target is a server handle.</remarks>
     public static void WriteCombat(IBufferWriter<byte> writer, in Combat value)
     {
@@ -748,7 +748,7 @@ public static class SnapshotComponentBodyCodec
         BinaryPrimitives.WriteInt64LittleEndian(body, value.LastAttackTick);
         BinaryPrimitives.WriteInt32LittleEndian(body.Slice(sizeof(long)), value.CooldownTicks);
         BinaryPrimitives.WriteInt64LittleEndian(body.Slice(sizeof(long) + sizeof(int)), value.LastHitTick);
-        BinaryPrimitives.WriteInt64LittleEndian(body.Slice((2 * sizeof(long)) + sizeof(int)), value.FightTick);
+        BinaryPrimitives.WriteInt64LittleEndian(body.Slice((2 * sizeof(long)) + sizeof(int)), value.FightUntilTick);
         BinaryPrimitives.WriteInt64LittleEndian(body.Slice((3 * sizeof(long)) + sizeof(int)), value.AggressionTick);
         BinaryPrimitives.WriteInt64LittleEndian(body.Slice((4 * sizeof(long)) + sizeof(int)), value.ProtectedUntilTick);
         writer.Advance(CombatBodySize);

@@ -1057,7 +1057,7 @@ public sealed class ServerTickHost :
                 var left = write.Value;
                 write.Value = new Combat(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks)
                 {
-                    FightTick = left.FightTick,
+                    FightUntilTick = left.FightUntilTick,
                     AggressionTick = left.AggressionTick,
                     ProtectedUntilTick = tick.Value
                         + ((long)content.Rules.FairPlay.ProtectionSeconds * _options.TickRate),
@@ -2476,14 +2476,9 @@ public sealed class ServerTickHost :
             return true;
         }
 
-        var rules = zone.Content.Rules.FairPlay;
-        if (rules.CombatSeconds <= 0 || !zone.World.Has<Combat>(handle))
-        {
-            return false;
-        }
-
-        var since = zone.World.Read<Combat>(handle).FightTick;
-        return since != 0 && tick.Value - since < (long)rules.CombatSeconds * _options.TickRate;
+        return zone.Content.Rules.FairPlay.LingerInCombat
+            && zone.World.Has<Combat>(handle)
+            && zone.World.Read<Combat>(handle).FightUntilTick > tick.Value;
     }
 
     private void ReleaseAllSpawns()

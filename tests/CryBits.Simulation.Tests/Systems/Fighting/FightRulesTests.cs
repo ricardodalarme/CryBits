@@ -94,8 +94,43 @@ public sealed class FightRulesTests
 
         var attacker = world!.World.Read<CombatComponent>(alice);
         var victim = world.World.Read<CombatComponent>(bruna);
-        Assert.Equal((1000L, 1000L), (attacker.FightTick, attacker.AggressionTick));
-        Assert.Equal((1000L, 0L), (victim.FightTick, victim.AggressionTick));
+        Assert.Equal((1300L, 1000L), (attacker.FightUntilTick, attacker.AggressionTick));
+        Assert.Equal((1300L, 0L), (victim.FightUntilTick, victim.AggressionTick));
+    }
+
+    [Fact]
+    public void A_large_level_gap_protects_both_players() =>
+        Assert.Equal(
+            CommandRejectionReason.TargetProtected,
+            Attack(
+                Fighting with { FairPlay = Fighting.FairPlay with { MaxLevelDifference = 5 } },
+                arrange: (zone, _, bruna) =>
+                {
+                    using var write = zone.World.Write<Progression>(bruna);
+                    write.Value = write.Value with { Level = 20 };
+                }));
+
+    [Fact]
+    public void A_player_who_is_shopping_is_not_hit() =>
+        Assert.Equal(CommandRejectionReason.TargetProtected, Attack(Fighting, arrange: (zone, _, bruna) =>
+        {
+            zone.World.Add(bruna, new ShopSession(new(Guid.Parse("00000000-0000-0000-0000-000000000009")), true));
+        }));
+
+    [Fact]
+    public void Damage_between_players_takes_the_games_share()
+    {
+        var content = CoreSystemTestKit.NewContent(
+            Fighting with { FairPlay = Fighting.FairPlay with { PlayerDamagePercent = 0 } });
+        var zone = CoreSystemTestKit.NewZone(content);
+        var alice = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(2, 2));
+        var bruna = CoreSystemTestKit.AddPlayer(zone, 2, new TilePosition(2, 3));
+        var before = zone.World.Read<CryBits.Contracts.Components.Vitals>(bruna).Hp;
+
+        zone.AddCommand(new AttackCommand(alice, 1, bruna));
+        zone.RunPhase(SystemPhase.Simulation, 1000);
+
+        Assert.Equal(before, zone.World.Read<CryBits.Contracts.Components.Vitals>(bruna).Hp);
     }
 
     [Fact]
@@ -110,17 +145,17 @@ public sealed class FightRulesTests
 
         using (var write = zone.World.Write<CombatComponent>(player))
         {
-            write.Value = write.Value with { FightTick = 100 };
+            write.Value = write.Value with { FightUntilTick = 400 };
         }
 
-        // Still within CombatSeconds (10s = 300 ticks at 30 Hz).
+        // Still in the fight.
         zone.AddCommand(new EquipCommand(player, 1, 0));
         zone.RunPhase(SystemPhase.Simulation, 200);
         var refused = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
         Assert.Equal(CommandRejectionReason.InCombat, refused.Reason);
         Assert.True(zone.World.Read<EquipmentState>(player).Get(EquipmentSlot.Weapon).IsEmpty);
 
-        // Once 300 ticks have elapsed since FightTick (tick 400), equip succeeds.
+        // The fight ends on tick 400.
         zone.AddCommand(new EquipCommand(player, 2, 0));
         zone.RunPhase(SystemPhase.Simulation, 400);
         Assert.Empty(zone.Events<CommandRejectedEvent>().ToArray());
@@ -136,7 +171,7 @@ public sealed class FightRulesTests
 
         using (var write = zone.World.Write<CombatComponent>(alice))
         {
-            write.Value = write.Value with { FightTick = 50 };
+            write.Value = write.Value with { FightUntilTick = 350 };
         }
 
         zone.AddCommand(new TradeInviteCommand(alice, 1, bruna));
