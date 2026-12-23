@@ -21,13 +21,80 @@ public static class Walking
     /// <summary>How close counts as next to a character, in world units.</summary>
     public const int Beside = 1100;
 
+    /// <summary>How long to let another character clear a crowded tile before sharing its route, in seconds.</summary>
+    public const double OccupiedPauseSeconds = 0.5;
+
     private static readonly (int X, int Y)[] Steps = [(0, -1), (1, 0), (0, 1), (-1, 0)];
 
     /// <summary>The name of the map the player stands on.</summary>
     public static string MapName(ContentSnapshot content, MapId map) =>
         content.Maps.TryGet(map, out var found) ? content.Localization.Get(found.Definition.Name) : "unknown";
 
+    /// <summary>Finds the first tile on a shortest route to <paramref name="goal"/>.</summary>
+    /// <param name="content">The loaded game content.</param>
+    /// <param name="map">The map the route is planned on.</param>
+    /// <param name="from">The tile the walker stands on.</param>
+    /// <param name="goal">The goal tile.</param>
+    /// <param name="occupied">
+    /// Tiles that hold other characters or ground items and should be avoided, or <see langword="null"/> to
+    /// consider only the static walls of the map.
+    /// </param>
+    /// <returns>
+    /// The next tile of a shortest route, or <see langword="null"/> when the goal cannot be reached. The goal
+    /// tile itself may be occupied: the walker stops next to a character before stepping onto it.
+    /// </returns>
+    public static TilePosition? NextStep(
+        ContentSnapshot content,
+        MapId map,
+        TilePosition from,
+        TilePosition goal,
+        IReadOnlySet<TilePosition>? occupied = null)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (from == goal)
+        {
+            return goal;
+        }
+
+        var collision = new MapCatalogCollision(content.Maps);
+        var seen = new HashSet<TilePosition> { from };
+        var queue = new Queue<(TilePosition Tile, TilePosition? First)>();
+        queue.Enqueue((from, null));
+        while (queue.Count > 0 && seen.Count < 20_000)
+        {
+            (TilePosition tile, TilePosition? first) = queue.Dequeue();
+            foreach ((int x, int y) in Steps)
+            {
+                var next = new TilePosition(tile.X + x, tile.Y + y);
+                bool open = next == goal
+                    || (collision.IsInBounds(map, next)
+                        && !collision.IsBlocked(map, next)
+                        && (occupied is null || !occupied.Contains(next)));
+                if (!open || !seen.Add(next))
+                {
+                    continue;
+                }
+
+                if (next == goal)
+                {
+                    return first ?? next;
+                }
+
+                queue.Enqueue((next, first ?? next));
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>Walks until the player is within <paramref name="reach"/> world units of the goal.</summary>
+    /// <param name="game">The running game.</param>
+    /// <param name="player">The player to walk.</param>
+    /// <param name="goal">The current goal position, read while the game is paused.</param>
+    /// <param name="reach">How close to the goal counts as arrived, in world units.</param>
+    /// <param name="run">Whether to run instead of walk.</param>
+    /// <param name="seconds">How long the walk may take.</param>
+    /// <param name="cancellationToken">Cancels the walk.</param>
     /// <returns>A line saying how it ended.</returns>
     public static async Task<string> ToAsync(
         PlaySession game,
@@ -40,21 +107,41 @@ public static class Walking
     {
         var waited = Stopwatch.StartNew();
         var still = Stopwatch.StartNew();
+        var occupiedBlocked = new Stopwatch();
         WorldPosition last = default;
         MapId? started = null;
+        int deaths = game.With(() => player.Deaths);
         try
         {
             while (true)
             {
-                var (here, target, map, occupied) = game.With(() =>
+                var (here, target, map, occupied, died) = game.With(() =>
                 {
                     ReplicaEntity self = player.Self ?? throw new InvalidOperationException($"{player.Name} is not in the world.");
                     HashSet<TilePosition> others = player.World.Entities
-                        .Where(entity => entity.Kind != EntityKind.GroundItem && entity.Key != self.Key)
+                        .Where(entity => entity.Key != self.Key
+                            && entity.Kind is EntityKind.Player or EntityKind.Npc
+                            && (entity.Vitals.MaxHp <= 0 || entity.Vitals.Hp > 0))
                         .Select(static entity => entity.Position.World.ToTile())
                         .ToHashSet();
-                    return (self.Position.World, goal(), player.World.CurrentMap, others);
+                    return (self.Position.World, goal(), player.World.CurrentMap, others, player.Deaths != deaths);
                 });
+                if (died)
+                {
+                    return "died";
+                }
+
+                if (map.IsEmpty)
+                {
+                    if (waited.Elapsed.TotalSeconds > seconds)
+                    {
+                        return $"gave up after {seconds}s waiting for the map";
+                    }
+
+                    await Task.Delay(25, cancellationToken).ConfigureAwait(false);
+                    continue;
+                }
+
                 started ??= map;
                 if (map != started)
                 {
@@ -90,12 +177,35 @@ public static class Walking
                 WorldPosition aim = target;
                 if (tile != goalTile)
                 {
-                    if (NextStep(game.Snapshot, map, occupied, tile, goalTile) is not { } next)
+                    TilePosition? next = NextStep(game.Snapshot, map, tile, goalTile, occupied);
+                    if (next is null)
                     {
-                        return $"no path from {where}";
+                        next = NextStep(game.Snapshot, map, tile, goalTile);
+                        if (next is null)
+                        {
+                            return $"no path from {where}";
+                        }
+
+                        // Other characters stand on the only free tiles right now. Give them a moment to
+                        // step aside, then share the route instead of treating a moving body as a wall.
+                        if (!occupiedBlocked.IsRunning)
+                        {
+                            occupiedBlocked.Restart();
+                        }
+
+                        if (occupiedBlocked.Elapsed.TotalSeconds < OccupiedPauseSeconds)
+                        {
+                            await Task.Delay(50, cancellationToken).ConfigureAwait(false);
+                            continue;
+                        }
+                    }
+                    else
+                    {
+                        occupiedBlocked.Reset();
                     }
 
-                    aim = next == goalTile ? target : next.ToWorldCenter();
+                    TilePosition step = next.Value;
+                    aim = step == goalTile ? target : step.ToWorldCenter();
                 }
 
                 var heading = Heading.FromVector(aim.X - here.X, aim.Y - here.Y);
@@ -109,37 +219,11 @@ public static class Walking
             if (game.With(() => player.Self is not null))
             {
                 await game.SendAsync(() => player.Session.SendMoveAsync(Heading.None, run: false, CancellationToken.None)).ConfigureAwait(false);
-                await Task.Delay(150, CancellationToken.None).ConfigureAwait(false);
+                await PlaySession.UntilAsync(
+                    () => game.With(() => player.Self is not { Movement: { Moving: true } }),
+                    0.5,
+                    CancellationToken.None).ConfigureAwait(false);
             }
         }
-    }
-
-    private static TilePosition? NextStep(ContentSnapshot content, MapId map, HashSet<TilePosition> occupied, TilePosition from, TilePosition goal)
-    {
-        var collision = new MapCatalogCollision(content.Maps);
-        var seen = new HashSet<TilePosition> { from };
-        var queue = new Queue<(TilePosition Tile, TilePosition? First)>();
-        queue.Enqueue((from, null));
-        while (queue.Count > 0 && seen.Count < 20_000)
-        {
-            (TilePosition tile, TilePosition? first) = queue.Dequeue();
-            if (tile == goal)
-            {
-                return first;
-            }
-
-            foreach ((int x, int y) in Steps)
-            {
-                var next = new TilePosition(tile.X + x, tile.Y + y);
-                bool open = next == goal
-                    || (collision.IsInBounds(map, next) && !collision.IsBlocked(map, next) && !occupied.Contains(next));
-                if (open && seen.Add(next))
-                {
-                    queue.Enqueue((next, first ?? next));
-                }
-            }
-        }
-
-        return null;
     }
 }

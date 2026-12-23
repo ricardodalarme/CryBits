@@ -19,6 +19,11 @@ public sealed class PlayFlowTests
             string started = await tools.StartGame(players: 1, cancellationToken: ct);
             Assert.Contains("Alice", started, StringComparison.Ordinal);
 
+            // Equip the starting sword so the spider fights end in two swings instead of three.
+            string equipped = await tools.Equip("Alice", "Short sword", ct);
+            Assert.DoesNotContain("REJECTED", equipped, StringComparison.Ordinal);
+            Assert.Contains("equipped: [0] Short sword", await tools.Observe("Alice"), StringComparison.Ordinal);
+
             // Buying without an open shop walks to the trader, talks, chooses Trade and then buys.
             string bought = await tools.Buy("Alice", "Health potion", 1, ct);
             Assert.Contains("traded 1 Health potion for 15", bought, StringComparison.Ordinal);
@@ -60,7 +65,10 @@ public sealed class PlayFlowTests
                 if (seen.Contains("Forest spider 3/3", StringComparison.Ordinal))
                 {
                     ready = seen;
+                    break;
                 }
+
+                await HealAsync(tools, "Alice", seen, ct);
             }
 
             Assert.Contains("Forest spider 3/3", ready, StringComparison.Ordinal);
@@ -126,6 +134,44 @@ public sealed class PlayFlowTests
 
             await Task.Delay(100, cancellationToken);
         }
+    }
+
+    private static async Task HealAsync(PlayTools tools, string player, string observed, CancellationToken cancellationToken)
+    {
+        // Keep one potion for the later sell step.
+        for (var dose = 0; dose < 2 && Health(observed) < 100 && CountItem(observed, "Health potion") > 1; dose++)
+        {
+            int before = Health(observed);
+            string used = await tools.UseItem(player, "Health potion", cancellationToken);
+            Assert.DoesNotContain("REJECTED", used, StringComparison.Ordinal);
+            observed = await WaitForHealthAsync(tools, player, before, cancellationToken);
+        }
+    }
+
+    private static async Task<string> WaitForHealthAsync(PlayTools tools, string player, int before, CancellationToken cancellationToken)
+    {
+        var started = Stopwatch.StartNew();
+        while (true)
+        {
+            string observed = await tools.Observe(player);
+            if (Health(observed) > before)
+            {
+                return observed;
+            }
+
+            if (started.Elapsed > TimeSpan.FromSeconds(5))
+            {
+                Assert.Fail($"health did not rise above {before}:\n{observed}");
+            }
+
+            await Task.Delay(50, cancellationToken);
+        }
+    }
+
+    private static int Health(string observe)
+    {
+        Match match = Regex.Match(observe, @", hp (\d+)/");
+        return match.Success ? int.Parse(match.Groups[1].Value, CultureInfo.InvariantCulture) : 0;
     }
 
     private static int CountItem(string observe, string name)

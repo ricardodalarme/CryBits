@@ -57,6 +57,9 @@ public sealed class Player : IAsyncDisposable
     /// <summary>How many commands the server rejected for this player.</summary>
     public int Rejections { get; private set; }
 
+    /// <summary>How many times this player has died since joining, even when the respawn is already back.</summary>
+    public int Deaths { get; private set; }
+
     /// <summary>The replicated world, holding only what this player may see.</summary>
     public ReplicaWorld World => Session.Runtime.Synchronizer.World;
 
@@ -189,6 +192,9 @@ public sealed class Player : IAsyncDisposable
                 break;
             case ClientEventKind.CommandRejected:
                 Rejections++;
+                break;
+            case ClientEventKind.EntityDied:
+                Deaths++;
                 break;
         }
     }

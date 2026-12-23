@@ -74,9 +74,9 @@ public sealed class PlayTools(PlaySession game)
         var reach = Walking.OnSpot;
         if (target is not null)
         {
-            ReplicaEntity entity = game.With(() => game.Target(who, target));
+            ReplicaEntity entity = await LookUpTargetAsync(who, target, kind: null, cancellationToken).ConfigureAwait(false);
             reach = entity.Kind == EntityKind.GroundItem ? Walking.OnSpot : Walking.Beside;
-            goal = () => entity.Position.World;
+            goal = Follow(who, entity);
         }
         else
         {
@@ -92,7 +92,7 @@ public sealed class PlayTools(PlaySession game)
 
     [McpServerTool(Name = "say"), Description("Say something to nearby players.")]
     public Task<string> Say(string player, string text, CancellationToken cancellationToken = default) =>
-        Act(player, who => who.Session.SendChatAsync(text, cancellationToken), cancellationToken);
+        Act(player, who => who.Session.SendChatAsync(text, cancellationToken), cancellationToken, waitForEvent: true);
 
     /// <summary>Walks to an NPC and starts a conversation with it.</summary>
     /// <param name="player">The character name.</param>
@@ -106,21 +106,37 @@ public sealed class PlayTools(PlaySession game)
         CancellationToken cancellationToken = default) => Run(async () =>
     {
         Player who = game.Find(player);
-        ReplicaEntity npc = game.With(() => game.Target(who, target, EntityKind.Npc));
-        string walked = await Walking.ToAsync(game, who, () => npc.Position.World, Walking.Beside, run: false, 30, cancellationToken).ConfigureAwait(false);
+        var walked = "arrived";
+        var answered = false;
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            ReplicaEntity npc = await LookUpTargetAsync(who, target, EntityKind.Npc, cancellationToken).ConfigureAwait(false);
+            walked = await Walking.ToAsync(game, who, Follow(who, npc), Walking.Beside, run: false, 30, cancellationToken).ConfigureAwait(false);
+            if (walked != "arrived")
+            {
+                break;
+            }
+
+            int before = game.With(() => who.InteractionChanges);
+            int rejections = game.With(() => who.Rejections);
+            await game.SendAsync(() => who.Session.InteractAsync(npc.Key, cancellationToken)).ConfigureAwait(false);
+            answered = await PlaySession.UntilAsync(
+                () => game.With(() => who.InteractionChanges > before || who.Rejections > rejections),
+                3,
+                cancellationToken).ConfigureAwait(false);
+            if (answered && game.With(() => who.Rejections == rejections))
+            {
+                break;
+            }
+
+            // The NPC may have stepped away between the walk and the interaction tick; walk to it again.
+        }
+
         if (walked != "arrived")
         {
             return game.With(() => $"{walked}, could not reach {target}\n{game.Status(who)}\n{game.Dialogue(who)}\n{PlaySession.News(who)}");
         }
 
-        int before = game.With(() => who.InteractionChanges);
-        int rejections = game.With(() => who.Rejections);
-        await game.SendAsync(() => who.Session.InteractAsync(npc.Key, cancellationToken)).ConfigureAwait(false);
-        bool answered = await PlaySession.UntilAsync(
-            () => game.With(() => who.InteractionChanges > before || who.Rejections > rejections),
-            3,
-            cancellationToken).ConfigureAwait(false);
-        await Task.Delay(150, cancellationToken).ConfigureAwait(false);
         return game.With(() =>
         {
             bool shown = answered && (who.Screens.DialogueOpen || who.Screens.Shop is not null);
@@ -207,7 +223,6 @@ public sealed class PlayTools(PlaySession game)
             () => game.With(() => who.InteractionChanges > before || who.Rejections > rejections),
             3,
             cancellationToken).ConfigureAwait(false);
-        await Task.Delay(200, cancellationToken).ConfigureAwait(false);
         return game.With(() => $"{game.Dialogue(who)}\nquests:\n{game.Quests(who)}\n{game.Status(who)}\n{PlaySession.News(who)}");
     });
 
@@ -219,36 +234,52 @@ public sealed class PlayTools(PlaySession game)
         CancellationToken cancellationToken = default) => Run(async () =>
     {
         Player who = game.Find(player);
-        ReplicaEntity enemy = game.With(() => game.Target(who, target));
+        ReplicaEntity enemy = await LookUpTargetAsync(who, target, kind: null, cancellationToken).ConfigureAwait(false);
         var done = 0;
         var ended = "ran out of swings";
+        int deaths = game.With(() => who.Deaths);
+        int cooldownTicks = game.With(() => game.Snapshot.Rules.Combat.AttackCooldownTicks);
+        int swingDelay = Math.Max(50, (cooldownTicks * 1000 / 30) + 80);
         while (done < swings)
         {
-            if (game.With(() => enemy.Vitals.Hp <= 0 || !who.World.TryGet(enemy.Key, out _)))
-            {
-                ended = "target is dead or gone";
-                break;
-            }
-
-            if (game.With(() => who.Self is not { } self || self.Vitals.Hp <= 0))
+            if (game.With(() => who.Deaths != deaths || who.Self is not { } self || self.Vitals.Hp <= 0))
             {
                 ended = "you died";
                 break;
             }
 
-            string walked = await Walking.ToAsync(game, who, () => enemy.Position.World, Walking.Beside, run: false, 10, cancellationToken).ConfigureAwait(false);
+            ReplicaEntity? current = game.With(() => who.World.TryGet(enemy.Key, out ReplicaEntity? live) ? live : null);
+            if (current is null || current.Vitals.Hp <= 0)
+            {
+                ended = "target is dead or gone";
+                break;
+            }
+
+            enemy = current;
+            string walked = await Walking.ToAsync(game, who, Follow(who, enemy), Walking.Beside, run: false, 10, cancellationToken).ConfigureAwait(false);
             if (walked != "arrived")
             {
                 ended = walked;
                 break;
             }
 
+            if (game.With(() => who.Deaths != deaths))
+            {
+                ended = "you died";
+                break;
+            }
+
             await game.SendAsync(() => who.Session.AttackAsync(enemy.Key, cancellationToken)).ConfigureAwait(false);
             done++;
-            await Task.Delay(850, cancellationToken).ConfigureAwait(false);
+            await Task.Delay(swingDelay, cancellationToken).ConfigureAwait(false);
         }
 
-        await Task.Delay(300, cancellationToken).ConfigureAwait(false);
+        if (game.With(() => who.Deaths != deaths))
+        {
+            ended = "you died";
+        }
+
+        await Task.Delay(100, cancellationToken).ConfigureAwait(false);
         return game.With(() => $"{done} swings, {ended}\n{game.Status(who)}\n{PlaySession.News(who)}");
     });
 
@@ -256,8 +287,8 @@ public sealed class PlayTools(PlaySession game)
     public Task<string> PickUp(string player, string target = "", CancellationToken cancellationToken = default) => Run(async () =>
     {
         Player who = game.Find(player);
-        ReplicaEntity item = game.With(() => game.Target(who, target, EntityKind.GroundItem));
-        string walked = await Walking.ToAsync(game, who, () => item.Position.World, Walking.OnSpot, run: false, 20, cancellationToken).ConfigureAwait(false);
+        ReplicaEntity item = await LookUpTargetAsync(who, target, EntityKind.GroundItem, cancellationToken).ConfigureAwait(false);
+        string walked = await Walking.ToAsync(game, who, Follow(who, item), Walking.OnSpot, run: false, 20, cancellationToken).ConfigureAwait(false);
         await game.SendAsync(() => who.Session.PickUpAsync(item.Key, cancellationToken)).ConfigureAwait(false);
         bool gone = await PlaySession.UntilAsync(() => game.With(() => !who.World.TryGet(item.Key, out _)), 2, cancellationToken).ConfigureAwait(false);
         return game.With(() => $"{walked}, {(gone ? "picked up" : "the item is still there")}\n{Inventory(who)}");
@@ -271,7 +302,7 @@ public sealed class PlayTools(PlaySession game)
         ShopDefinition shop = game.With(() => game.ShopSelling(wanted));
         RequireOffer(shop, wanted, selling: false, item);
         await EnsureShopOpenAsync(who, shop, cancellationToken).ConfigureAwait(false);
-        return await Act(player, w => w.Session.BuyAsync(shop.Id, wanted.Id, amount, cancellationToken), cancellationToken).ConfigureAwait(false);
+        return await Act(player, w => w.Session.BuyAsync(shop.Id, wanted.Id, amount, cancellationToken), cancellationToken, waitForEvent: true).ConfigureAwait(false);
     });
 
     [McpServerTool(Name = "sell"), Description("Sell an item from the inventory to a shop. When no shop is open, walks to the trader, talks and chooses the trade answer first.")]
@@ -282,7 +313,7 @@ public sealed class PlayTools(PlaySession game)
         ShopDefinition shop = game.With(() => game.ShopSelling(wanted));
         RequireOffer(shop, wanted, selling: true, item);
         await EnsureShopOpenAsync(who, shop, cancellationToken).ConfigureAwait(false);
-        return await Act(player, w => w.Session.SellAsync(shop.Id, wanted.Id, amount, cancellationToken), cancellationToken).ConfigureAwait(false);
+        return await Act(player, w => w.Session.SellAsync(shop.Id, wanted.Id, amount, cancellationToken), cancellationToken, waitForEvent: true).ConfigureAwait(false);
     });
 
     [McpServerTool(Name = "use_item"), Description("Use an inventory item, such as a potion.")]
@@ -384,15 +415,55 @@ public sealed class PlayTools(PlaySession game)
     private Task<string> Act(
         string player,
         Func<Player, Task<CryBits.Client.Session.ClientCommandResult>> send,
-        CancellationToken cancellationToken) => Run(async () =>
+        CancellationToken cancellationToken,
+        bool waitForEvent = false) => Run(async () =>
     {
         Player who = game.Find(player);
+        int messages = game.With(() => who.Messages.Count);
+        int rejections = game.With(() => who.Rejections);
+        string before = game.With(() => State(who));
         await game.SendAsync(() => send(who)).ConfigureAwait(false);
-        await Task.Delay(400, cancellationToken).ConfigureAwait(false);
+        await PlaySession.UntilAsync(
+            () => game.With(() => who.Messages.Count > messages
+                || who.Rejections > rejections
+                || (!waitForEvent && State(who) != before)),
+            1.5,
+            cancellationToken).ConfigureAwait(false);
         return game.With(() => $"{game.Status(who)}\n{Inventory(who)}\n{PlaySession.News(who)}");
     });
 
+    private async Task<ReplicaEntity> LookUpTargetAsync(
+        Player who,
+        string target,
+        EntityKind? kind,
+        CancellationToken cancellationToken)
+    {
+        ReplicaEntity? found = null;
+        bool seen = await PlaySession.UntilAsync(
+            () =>
+            {
+                found = game.With(() => who.Self is null ? null : game.FindTarget(who, target, kind));
+                return found is not null;
+            },
+            2,
+            cancellationToken).ConfigureAwait(false);
+        return seen && found is not null
+            ? found
+            : game.With(() => game.Target(who, target, kind));
+    }
+
+    private static Func<WorldPosition> Follow(Player player, ReplicaEntity entity)
+    {
+        EntityKey key = entity.Key;
+        return () => player.World.TryGet(key, out ReplicaEntity? current) ? current.Position.World : entity.Position.World;
+    }
+
+    private string State(Player player) =>
+        $"{game.Status(player)}\n{Inventory(player)}\n{Equipped(player)}";
+
     private string Inventory(Player player) => "inventory: " + game.Slots(player.Self?.Inventory);
+
+    private string Equipped(Player player) => "equipped: " + game.Slots(player.Self?.Equipment);
 
     private static void RequireOffer(ShopDefinition shop, ItemDefinition item, bool selling, string name)
     {
@@ -420,7 +491,7 @@ public sealed class PlayTools(PlaySession game)
         }
 
         ReplicaEntity keeper = game.With(() => game.Shopkeeper(who, shop.Id));
-        string walked = await Walking.ToAsync(game, who, () => keeper.Position.World, Walking.Beside, run: false, 30, cancellationToken).ConfigureAwait(false);
+        string walked = await Walking.ToAsync(game, who, Follow(who, keeper), Walking.Beside, run: false, 30, cancellationToken).ConfigureAwait(false);
         if (walked != "arrived")
         {
             throw new InvalidOperationException($"{who.Name} could not reach the trader: {walked}.");
@@ -433,7 +504,6 @@ public sealed class PlayTools(PlaySession game)
             () => game.With(() => who.InteractionChanges > before || who.Rejections > rejections),
             3,
             cancellationToken).ConfigureAwait(false);
-        await Task.Delay(100, cancellationToken).ConfigureAwait(false);
 
         if (game.With(() => who.Screens.Shop is { } open && open == shop.Id))
         {
@@ -464,7 +534,6 @@ public sealed class PlayTools(PlaySession game)
             () => game.With(() => who.Screens.Shop is not null || who.InteractionChanges > shopBefore || who.Rejections > rejectBefore),
             3,
             cancellationToken).ConfigureAwait(false);
-        await Task.Delay(150, cancellationToken).ConfigureAwait(false);
 
         ContentId<ShopDefinition>? opened = game.With(() => who.Screens.Shop);
         if (opened is { } actual && actual == shop.Id)
