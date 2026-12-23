@@ -519,6 +519,11 @@ public sealed class DefinitionForm : ViewModelBase
             var row = rowIndex < existingRows.Count
                 ? existingRows[rowIndex]
                 : RecordAccess.CreateDefaultRow(rowTypeActual);
+            if (rowIndex >= existingRows.Count && row is LookDefinition newLook && newLook.Id.IsEmpty)
+            {
+                row = newLook with { Id = new ContentId<LookDefinition>(Guid.CreateVersion7()) };
+            }
+
             var gridRow = source.Rows[rowIndex];
             for (var columnIndex = 0; columnIndex < spec.ListColumns.Count; columnIndex++)
             {
@@ -734,6 +739,19 @@ public sealed class DefinitionForm : ViewModelBase
                     DefaultValue = false,
                 };
 
+            case DefinitionFieldKind.List:
+            {
+                var nested = column.NestedColumns.Select(BuildListColumn).ToArray();
+                return new PropertyGridListColumn
+                {
+                    Name = column.Name,
+                    DisplayName = column.DisplayName,
+                    ValueType = typeof(PropertyGridListValue),
+                    NestedColumns = nested,
+                    DefaultValue = new PropertyGridListValue([]),
+                };
+            }
+
             case DefinitionFieldKind.LongInteger:
                 return new PropertyGridListColumn
                 {
@@ -798,9 +816,31 @@ public sealed class DefinitionForm : ViewModelBase
             case DefinitionFieldKind.LocalizationText:
                 return GameText.Read(_localization, (LocalizationKey)(raw ?? LocalizationKey.Empty));
 
+            case DefinitionFieldKind.List when column.NestedColumns.Count > 0:
+                return ReadNestedList(column, raw);
+
             default:
                 return raw;
         }
+    }
+
+    private PropertyGridListValue ReadNestedList(DefinitionListColumn column, object? raw)
+    {
+        var rows = RecordAccess.ReadList(raw);
+        var result = new List<PropertyGridListRow>(rows.Count);
+        foreach (var row in rows)
+        {
+            var values = new object?[column.NestedColumns.Count];
+            for (var index = 0; index < column.NestedColumns.Count; index++)
+            {
+                var nested = column.NestedColumns[index];
+                values[index] = ToEditorValue(nested, nested.Read(row), row);
+            }
+
+            result.Add(new PropertyGridListRow(values));
+        }
+
+        return new PropertyGridListValue(result);
     }
 
     private object? FromEditorValue(
@@ -843,9 +883,48 @@ public sealed class DefinitionForm : ViewModelBase
                 return nextKey;
             }
 
+            case DefinitionFieldKind.List when column.NestedColumns.Count > 0:
+                return ApplyNestedList(column, row, editorValue as PropertyGridListValue, edits);
+
             default:
                 return RecordAccess.Coerce(editorValue, column.ValueType);
         }
+    }
+
+    private object ApplyNestedList(
+        DefinitionListColumn column,
+        object row,
+        PropertyGridListValue? value,
+        List<WorkspaceEdit> edits)
+    {
+        var elementType = column.ListRowType
+            ?? (column.ValueType.IsGenericType ? column.ValueType.GetGenericArguments()[0] : null)
+            ?? throw new InvalidOperationException(
+                FormattableString.Invariant($"The nested list column '{column.Name}' has no row type."));
+        IReadOnlyList<object> existingRows = RecordAccess.ReadList(column.Read(row));
+        var source = value ?? new PropertyGridListValue([]);
+        var rows = new List<object>(source.Rows.Count);
+        for (var rowIndex = 0; rowIndex < source.Rows.Count; rowIndex++)
+        {
+            var nestedRow = rowIndex < existingRows.Count
+                ? existingRows[rowIndex]
+                : RecordAccess.CreateDefaultRow(elementType);
+            var gridRow = source.Rows[rowIndex];
+            for (var columnIndex = 0; columnIndex < column.NestedColumns.Count; columnIndex++)
+            {
+                var specColumn = column.NestedColumns[columnIndex];
+                var editorValue = columnIndex < gridRow.Values.Length
+                    ? gridRow.Values[columnIndex]
+                    : null;
+                var raw = FromEditorValue(specColumn, nestedRow, editorValue, edits);
+                ValidateColumn(specColumn, raw, rowIndex + 1, column.DisplayName);
+                nestedRow = specColumn.Write(nestedRow, raw);
+            }
+
+            rows.Add(nestedRow);
+        }
+
+        return RecordAccess.CreateImmutableArray(elementType, rows);
     }
 
     private IReadOnlyList<ReferenceChoice> BuildReferenceChoiceList(DefinitionListColumn column) =>
@@ -1168,18 +1247,7 @@ public sealed class DefinitionForm : ViewModelBase
                 case DefinitionFieldKind.List:
                     foreach (var row in RecordAccess.ReadList(value))
                     {
-                        foreach (var column in spec.ListColumns)
-                        {
-                            var columnValue = column.Read(row);
-                            if (!column.Optional && column.Kind == DefinitionFieldKind.Reference &&
-                                IsEmptyIdentity(columnValue))
-                            {
-                                builder.Add(new DefinitionFormIssue(
-                                    DefinitionFormIssue.RequiredReference,
-                                    FormattableString.Invariant(
-                                        $"Choose an item on every {spec.DisplayName.ToLowerInvariant()} row.")));
-                            }
-                        }
+                        CheckListColumns(spec.ListColumns, row, spec.DisplayName);
                     }
 
                     break;
@@ -1187,6 +1255,35 @@ public sealed class DefinitionForm : ViewModelBase
         }
 
         SetIssues(builder.ToImmutable());
+
+        void CheckListColumns(
+            IReadOnlyList<DefinitionListColumn> columns,
+            object row,
+            string listDisplay)
+        {
+            foreach (var column in columns)
+            {
+                if (column.Kind == DefinitionFieldKind.List && column.NestedColumns.Count > 0)
+                {
+                    foreach (var nestedRow in RecordAccess.ReadList(column.Read(row)))
+                    {
+                        CheckListColumns(column.NestedColumns, nestedRow, listDisplay);
+                    }
+
+                    continue;
+                }
+
+                var columnValue = column.Read(row);
+                if (!column.Optional && column.Kind == DefinitionFieldKind.Reference &&
+                    IsEmptyIdentity(columnValue))
+                {
+                    builder.Add(new DefinitionFormIssue(
+                        DefinitionFormIssue.RequiredReference,
+                        FormattableString.Invariant(
+                            $"Choose an item on every {listDisplay.ToLowerInvariant()} row.")));
+                }
+            }
+        }
     }
 
     private void SetIssues(ImmutableArray<DefinitionFormIssue> issues)

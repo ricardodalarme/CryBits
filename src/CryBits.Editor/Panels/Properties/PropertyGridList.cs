@@ -32,6 +32,9 @@ public sealed record PropertyGridListColumn
 
     /// <summary>The minimum length a text cell accepts.</summary>
     public int? MinimumTextLength { get; init; }
+
+    /// <summary>The columns of a nested list cell, or <see langword="null"/> when the cell is not a list.</summary>
+    public IReadOnlyList<PropertyGridListColumn>? NestedColumns { get; init; }
 }
 
 /// <summary>One row of an editable property-grid list.</summary>

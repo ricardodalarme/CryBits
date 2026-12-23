@@ -258,6 +258,14 @@ internal static class ReferenceRules
                     $"The required class '{requiredClass.Value:D}' does not exist in the class catalog."),
                 source);
         }
+
+        if (definition.Appearance is { } appearance)
+        {
+            foreach (var layer in appearance.AddLayers)
+            {
+                ValidateLookLayerSheet(context, layer, source, "item appearance layer");
+            }
+        }
     }
 
     private static void ValidateNpc(ValidationContext context, NpcDefinition definition)
@@ -325,6 +333,37 @@ internal static class ReferenceRules
                         $"The starting item '{stack.Item.Value:D}' does not exist in the item catalog."),
                     source);
             }
+        }
+
+        foreach (var look in definition.Looks)
+        {
+            foreach (var layer in look.Layers)
+            {
+                ValidateLookLayerSheet(context, layer, source, "look layer");
+            }
+        }
+    }
+
+    private static void ValidateLookLayerSheet(
+        ValidationContext context,
+        LookLayer layer,
+        string source,
+        string reference)
+    {
+        if (!context.HasAsset(layer.Sheet))
+        {
+            ValidateAsset(context, layer.Sheet, source, reference);
+            return;
+        }
+
+        context.Assets.TryGet(layer.Sheet, out var descriptor);
+        if (descriptor?.Kind != CryBits.Content.Assets.AssetKind.SpriteSheet)
+        {
+            context.Error(
+                ValidationCodes.InvalidLook,
+                FormattableString.Invariant(
+                    $"The {reference} asset '{layer.Sheet.Value:D}' must be a sprite sheet."),
+                source);
         }
     }
 

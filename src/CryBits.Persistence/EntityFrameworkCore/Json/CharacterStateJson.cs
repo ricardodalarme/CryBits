@@ -72,7 +72,43 @@ public static class CharacterStateJson
             return JsonSerializer.Serialize(legacy, CharacterStateJsonContext.Default.CharacterStateDocumentV1);
         }
 
-        var document = new CharacterStateDocumentV2(
+        if (state.SchemaVersion == 2)
+        {
+            var legacyV2 = new CharacterStateDocumentV2(
+                state.SchemaVersion,
+                state.Zone.Value,
+                state.Map.Value,
+                state.Tile.X,
+                state.Tile.Y,
+                state.World.X,
+                state.World.Y,
+                state.Facing.ToString(),
+                state.ClassId.Value,
+                state.DisplayName,
+                state.Level,
+                state.Experience,
+                state.StatPoints,
+                ToStatDocument(state.AllocatedStats),
+                ToVitalsDocument(state.Vitals),
+                [.. state.Inventory.Select(slot => new InventorySlotDocument(slot.Slot, slot.Item.Value, slot.Amount))],
+                [.. state.Equipment.Select(slot => new EquipmentSlotDocument(slot.Slot.ToString(), slot.Item.Value))],
+                [.. state.Hotbar.Select(slot => new HotbarSlotDocument(slot.Slot, slot.Item.Value))],
+                [.. state.Quests.Select(slot => new QuestSlotDocument(
+                    slot.Slot,
+                    slot.Quest.Value,
+                    slot.Kills0,
+                    slot.Kills1,
+                    slot.Kills2,
+                    slot.Kills3,
+                    slot.Done))],
+                state.PartyId,
+                state.PlayedTicks,
+                state.LastSeenAt);
+
+            return JsonSerializer.Serialize(legacyV2, CharacterStateJsonContext.Default.CharacterStateDocumentV2);
+        }
+
+        var document = new CharacterStateDocumentV3(
             state.SchemaVersion,
             state.Zone.Value,
             state.Map.Value,
@@ -101,9 +137,10 @@ public static class CharacterStateJson
                 slot.Done))],
             state.PartyId,
             state.PlayedTicks,
-            state.LastSeenAt);
+            state.LastSeenAt,
+            state.LookId);
 
-        return JsonSerializer.Serialize(document, CharacterStateJsonContext.Default.CharacterStateDocumentV2);
+        return JsonSerializer.Serialize(document, CharacterStateJsonContext.Default.CharacterStateDocumentV3);
     }
 
     /// <summary>Reads a durable character document.</summary>
@@ -138,9 +175,12 @@ public static class CharacterStateJson
                     $"The stored character document schema version {schemaVersion} is not supported by this build (1..{CharacterState.CurrentSchemaVersion})."));
         }
 
-        return schemaVersion == 1
-            ? DeserializeV1(json)
-            : DeserializeV2(json);
+        return schemaVersion switch
+        {
+            1 => DeserializeV1(json),
+            2 => DeserializeV2(json),
+            _ => DeserializeV3(json),
+        };
     }
 
     /// <summary>Reads the schema version recorded by a stored document.</summary>
@@ -225,7 +265,8 @@ public static class CharacterStateJson
             [],
             document.PartyId,
             document.PlayedTicks,
-            document.LastSeenAt);
+            document.LastSeenAt,
+            null);
     }
 
     private static Result<CharacterState> DeserializeV2(string json)
@@ -236,6 +277,77 @@ public static class CharacterStateJson
             document = JsonSerializer.Deserialize(
                 json,
                 CharacterStateJsonContext.Default.CharacterStateDocumentV2);
+        }
+        catch (JsonException exception)
+        {
+            return InvalidJson(exception);
+        }
+
+        if (document is null)
+        {
+            return MissingDocument();
+        }
+
+        if (document.AllocatedStats is null)
+        {
+            return MissingDocumentPart("allocatedStats");
+        }
+
+        if (document.Vitals is null)
+        {
+            return MissingDocumentPart("vitals");
+        }
+
+        if (document.Quests is null)
+        {
+            return MissingDocumentPart("quests");
+        }
+
+        if (document.Quests.Any(static quest => quest is null))
+        {
+            return NullDocumentEntry(nameof(CharacterState.Quests));
+        }
+
+        if (!ValidateDocumentParts(document.Facing, document.AllocatedStats, document.Vitals, out var facing))
+        {
+            return Result<CharacterState>.Fail(
+                PersistenceErrors.InvalidStateError("The stored character document is invalid."));
+        }
+
+        return MapState(
+            CharacterState.CurrentSchemaVersion,
+            document.Zone,
+            document.Map,
+            document.TileX,
+            document.TileY,
+            document.WorldX,
+            document.WorldY,
+            facing,
+            document.ClassId,
+            document.DisplayName,
+            document.Level,
+            document.Experience,
+            document.StatPoints,
+            document.AllocatedStats,
+            document.Vitals,
+            document.Inventory,
+            document.Equipment,
+            document.Hotbar,
+            document.Quests,
+            document.PartyId,
+            document.PlayedTicks,
+            document.LastSeenAt,
+            null);
+    }
+
+    private static Result<CharacterState> DeserializeV3(string json)
+    {
+        CharacterStateDocumentV3? document;
+        try
+        {
+            document = JsonSerializer.Deserialize(
+                json,
+                CharacterStateJsonContext.Default.CharacterStateDocumentV3);
         }
         catch (JsonException exception)
         {
@@ -295,7 +407,8 @@ public static class CharacterStateJson
             document.Quests,
             document.PartyId,
             document.PlayedTicks,
-            document.LastSeenAt);
+            document.LastSeenAt,
+            document.LookId);
     }
 
     private static bool ValidateDocumentParts(
@@ -332,7 +445,8 @@ public static class CharacterStateJson
         QuestSlotDocument[]? questSlots,
         Guid? partyId,
         long playedTicks,
-        DateTimeOffset lastSeenAt)
+        DateTimeOffset lastSeenAt,
+        Guid? lookId)
     {
         var equipment = ImmutableArray.CreateBuilder<EquipmentSlotState>(equipmentSlots?.Length ?? 0);
         foreach (var slot in equipmentSlots ?? [])
@@ -420,7 +534,8 @@ public static class CharacterStateJson
                     quests.ToImmutable(),
                     partyId,
                     playedTicks,
-                    lastSeenAt));
+                    lastSeenAt,
+                    lookId));
         }
         catch (ArgumentException exception)
         {

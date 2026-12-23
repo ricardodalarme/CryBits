@@ -47,6 +47,20 @@ public sealed class ScreenFileTests
         Assert.NotEqual(0, bound);
     }
 
+    [Theory]
+    [MemberData(nameof(Screens))]
+    public void The_default_screens_type_every_unit_as_a_gum_unit(string screen)
+    {
+        using var file = JsonDocument.Parse(File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "ui", "Screens", screen + ".gusj")));
+
+        // Gum throws while showing a screen whose unit variable is typed as a plain number.
+        Assert.DoesNotContain(
+            file.RootElement.GetProperty("States")[0].GetProperty("Variables").EnumerateArray(),
+            variable => variable.GetProperty("Name").GetString()!.EndsWith("Units", StringComparison.Ordinal)
+                && variable.GetProperty("Type").GetString() == "int");
+    }
+
     [Fact]
     public void The_register_screen_has_an_invite_code_box()
     {

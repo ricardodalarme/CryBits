@@ -506,6 +506,11 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
 
     public string Password => "secret";
 
+    public static readonly Guid FirstLookId = Guid.Parse("c1000000-0000-4000-8000-000000000001");
+    public static readonly Guid SecondLookId = Guid.Parse("c1000000-0000-4000-8000-000000000002");
+    private static readonly AssetId OnlineSprite =
+        new(Guid.Parse("88888888-8888-8888-8888-888888888888"));
+
     public static ContentSnapshot BuildContent(IEnumerable<TilePosition>? blockedTiles = null)
     {
         var basic = ReplicationTestKit.NewContent();
@@ -513,13 +518,42 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         {
             Id = TestData.ClassId,
             Name = new LocalizationKey("class.online.test"),
-            Sprite = new AssetId(Guid.Parse("88888888-8888-8888-8888-888888888888")),
+            Sprite = OnlineSprite,
             AllowedGenders = Gender.Unisex,
             BaseStats = new StatBlock(2, 3, 4, 5, 6),
             BaseVitals = new ContentVitals(100, 30, 100, 30),
             StartMap = TestData.Map,
             StartPosition = new TilePosition(4, 5),
             StartDirection = Direction.Down,
+            Looks =
+            [
+                new LookDefinition
+                {
+                    Id = new ContentId<LookDefinition>(FirstLookId),
+                    Name = new LocalizationKey("look.online.first"),
+                    Layers =
+                    [
+                        new LookLayer { Role = LookLayerRole.Body, Sheet = OnlineSprite, Order = 0 },
+                    ],
+                },
+                new LookDefinition
+                {
+                    Id = new ContentId<LookDefinition>(SecondLookId),
+                    Name = new LocalizationKey("look.online.second"),
+                    Layers =
+                    [
+                        new LookLayer { Role = LookLayerRole.Body, Sheet = OnlineSprite, Order = 0 },
+                        new LookLayer
+                        {
+                            Role = LookLayerRole.Hair,
+                            Sheet = OnlineSprite,
+                            Order = 10,
+                            Tint = new LookTint(200, 120, 80),
+                            DirectionOrder = [-1, 10, 10, 10],
+                        },
+                    ],
+                },
+            ],
         };
         var definitions = new DefinitionSet(
             new DefinitionCatalog<ClassDefinition>([classDefinition]),

@@ -1,4 +1,5 @@
 using CryBits.Content.Assets;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -39,20 +40,26 @@ public sealed class SceneBuilder
 {
     private readonly MapSceneBuilder _maps;
     private readonly AssetCatalog _assets;
+    private readonly DefinitionSet? _definitions;
 
     /// <summary>Creates a scene builder.</summary>
     /// <param name="maps">The chunk cache to read static geometry from.</param>
     /// <param name="assets">The asset catalog used to resolve entity sprite dimensions.</param>
+    /// <param name="definitions">
+    /// The content definitions used to compose character looks and visible equipment, or
+    /// <see langword="null"/> to draw the replicated appearance sprite only.
+    /// </param>
     /// <exception cref="ArgumentNullException">
     /// <paramref name="maps"/> or <paramref name="assets"/> is <see langword="null"/>.
     /// </exception>
-    public SceneBuilder(MapSceneBuilder maps, AssetCatalog assets)
+    public SceneBuilder(MapSceneBuilder maps, AssetCatalog assets, DefinitionSet? definitions = null)
     {
         ArgumentNullException.ThrowIfNull(maps);
         ArgumentNullException.ThrowIfNull(assets);
 
         _maps = maps;
         _assets = assets;
+        _definitions = definitions;
     }
 
     /// <summary>Builds one frame.</summary>
@@ -221,10 +228,7 @@ public sealed class SceneBuilder
                 continue;
             }
 
-            if (!entity.Appearance.HasSprite
-                || !_assets.TryGet(entity.Appearance.Sprite, out AssetDescriptor? descriptor)
-                || descriptor.Width <= 0
-                || descriptor.Height <= 0)
+            if (!entity.Appearance.HasSprite)
             {
                 continue;
             }
@@ -237,32 +241,37 @@ public sealed class SceneBuilder
                 ? SceneLayers.GroundEntities
                 : SceneLayers.Characters;
 
-            RectF? source = CharacterAnimationPlayer.ResolveFrame(
+            ResolvedLookLayer[] layers = CharacterLookResolver.ResolveLayers(
                 entity,
-                descriptor,
+                _assets,
+                _definitions,
                 cue,
                 request.AnimationTick,
                 position,
                 worldUnitsPerPixel);
-            if (source is null && descriptor.Kind == AssetKind.SpriteSheet)
-            {
-                // A sheet whose frame cannot be resolved must not fall back to drawing the whole sheet
-                // as one oversized sprite.
-                continue;
-            }
-
-            var rect = new RectF(
-                position.X - _maps.ToWorldUnits(descriptor.PivotX),
-                position.Y - _maps.ToWorldUnits(descriptor.PivotY),
-                _maps.ToWorldUnits((int)(source?.Width ?? descriptor.Width)),
-                _maps.ToWorldUnits((int)(source?.Height ?? descriptor.Height)));
-
-            if (!Intersects(rect, visible))
+            if (layers.Length == 0)
             {
                 continue;
             }
 
-            draws.Add(new EntityDraw(layer, position.Y, entity.Key, entity.Appearance.Sprite, rect, source));
+            for (var index = 0; index < layers.Length; index++)
+            {
+                ResolvedLookLayer resolved = layers[index];
+                if (!Intersects(resolved.Destination, visible))
+                {
+                    continue;
+                }
+
+                draws.Add(new EntityDraw(
+                    layer,
+                    position.Y,
+                    entity.Key,
+                    resolved.Sheet,
+                    resolved.Destination,
+                    resolved.Source,
+                    resolved.Tint,
+                    index));
+            }
         }
 
         if (draws.Count == 0)
@@ -280,7 +289,13 @@ public sealed class SceneBuilder
             }
 
             comparison = left.YSort.CompareTo(right.YSort);
-            return comparison != 0 ? comparison : left.Key.CompareTo(right.Key);
+            if (comparison != 0)
+            {
+                return comparison;
+            }
+
+            comparison = left.Key.CompareTo(right.Key);
+            return comparison != 0 ? comparison : left.SubOrder.CompareTo(right.SubOrder);
         });
 
         foreach (EntityDraw draw in ordered)
@@ -291,7 +306,7 @@ public sealed class SceneBuilder
                 draw.Source,
                 draw.Layer,
                 draw.YSort,
-                Rgba.White,
+                draw.Tint,
                 SpriteFlip.None));
         }
     }
@@ -326,11 +341,15 @@ public sealed class SceneBuilder
     /// <param name="Asset">The sprite asset.</param>
     /// <param name="Destination">The destination rectangle in draw-list space.</param>
     /// <param name="Source">The frame of a character sheet, or the whole image.</param>
+    /// <param name="Tint">The colour multiplied into the layer.</param>
+    /// <param name="SubOrder">The layer order within one entity, breaking ties after the key.</param>
     private readonly record struct EntityDraw(
         int Layer,
         int YSort,
         EntityKey Key,
         AssetId Asset,
         RectF Destination,
-        RectF? Source);
+        RectF? Source,
+        Rgba Tint,
+        int SubOrder);
 }

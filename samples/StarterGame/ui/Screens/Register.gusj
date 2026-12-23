@@ -618,7 +618,7 @@
         },
         {
           "Name": "InviteCaption.XUnits",
-          "Type": "int",
+          "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
@@ -630,7 +630,7 @@
         },
         {
           "Name": "InviteCaption.YUnits",
-          "Type": "int",
+          "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 1
         },
@@ -666,7 +666,7 @@
         },
         {
           "Name": "Invite.XUnits",
-          "Type": "int",
+          "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
@@ -678,7 +678,7 @@
         },
         {
           "Name": "Invite.YUnits",
-          "Type": "int",
+          "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 1
         },
@@ -696,7 +696,7 @@
         },
         {
           "Name": "Invite.WidthUnits",
-          "Type": "int",
+          "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
@@ -708,7 +708,7 @@
         },
         {
           "Name": "Invite.HeightUnits",
-          "Type": "int",
+          "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },

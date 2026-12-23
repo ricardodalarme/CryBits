@@ -117,6 +117,45 @@ internal static class DefinitionJson
         json["startMap"] = value.StartMap.Value.ToString("D");
         json["startPosition"] = new JsonObject { ["x"] = value.StartPosition.X, ["y"] = value.StartPosition.Y };
         json["startDirection"] = Name(value.StartDirection);
+        if (!value.Looks.IsDefaultOrEmpty)
+        {
+            json["looks"] = Array(value.Looks, WriteLook);
+        }
+
+        return json;
+    }
+
+    private static JsonObject WriteLook(LookDefinition look)
+    {
+        var json = Head(look.Id.Value, look.Name.Value, look.Description?.Value);
+        json["layers"] = Array(look.Layers, WriteLookLayer);
+        return json;
+    }
+
+    private static JsonObject WriteLookLayer(LookLayer layer)
+    {
+        var json = new JsonObject
+        {
+            ["role"] = Name(layer.Role),
+            ["sheet"] = layer.Sheet.Value.ToString("D"),
+        };
+        if (layer.Tint is { } tint)
+        {
+            json["tint"] = new JsonObject
+            {
+                ["r"] = tint.R,
+                ["g"] = tint.G,
+                ["b"] = tint.B,
+                ["a"] = tint.A,
+            };
+        }
+
+        json["order"] = layer.Order;
+        if (!layer.DirectionOrder.IsDefaultOrEmpty)
+        {
+            json["directionOrder"] = Array(layer.DirectionOrder, static order => JsonValue.Create(order));
+        }
+
         return json;
     }
 
@@ -137,6 +176,15 @@ internal static class DefinitionJson
             ["amount"] = modifier.Amount,
         });
         json["effects"] = Array(value.Effects, effect => WriteEffect(effect, registry));
+        if (value.Appearance is { } appearance)
+        {
+            json["appearance"] = new JsonObject
+            {
+                ["addLayers"] = Array(appearance.AddLayers, WriteLookLayer),
+                ["hideRoles"] = Array(appearance.HideRoles, static role => JsonValue.Create(Name(role))),
+            };
+        }
+
         return json;
     }
 

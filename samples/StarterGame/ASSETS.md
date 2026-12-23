@@ -8,7 +8,7 @@ Every image and sound comes from the **Ninja Adventure Asset Pack** by Pixel-boy
 - Archive used: `Ninja Adventure - Asset Pack.zip`, SHA-256
   `ef3c0abcac9f3e124476a8d5ab0a525d69e59f6d2fdef5c621e8260f5c62d1eb`
 
-Only what the demo uses is copied, converted by `tools/convert_assets.py`. The tile sheets hold just
+Only what the demo uses is copied, converted by `tools/convert_assets.py`; the layered-look overlay sheets are derived from those files by `tools/derive_looks.py`. The tile sheets hold just
 the cells the maps place, over their ground colour. Character sheets are rearranged into the engine
 layout. Sounds are mono 22 kHz; the music is ADPCM.
 
@@ -39,6 +39,13 @@ python3 -I samples/StarterGame/tools/convert_assets.py "<unpacked pack folder>"
 | `assets/sprites/skull.png` | `Actor/Monster/Skull/SpriteSheet.png` |
 | `assets/sprites/snake.png` | `Actor/Monster/Snake/Snake.png` |
 | `assets/sprites/cyclops.png` | `Actor/Boss/DemonCyclop/Walk.png` |
+| `assets/sprites/look-hair-knight.png` | derived from `assets/sprites/knight.png`: head/hair pixels |
+| `assets/sprites/look-hair-ninja.png` | derived from `assets/sprites/ninja.png`: head/hair pixels |
+| `assets/sprites/look-hair-hunter.png` | derived from `assets/sprites/hunter.png`: head/hair pixels |
+| `assets/sprites/look-weapon-sword.png` | derived from `assets/icons/short-sword.png`: held-weapon frames |
+| `assets/sprites/look-weapon-katana.png` | derived from `assets/icons/katana.png`: held-weapon frames |
+| `assets/sprites/look-armor.png` | derived from `assets/sprites/hunter.png`: torso rows |
+| `assets/sprites/look-helmet.png` | derived from `assets/sprites/knight.png`: head rows |
 | `assets/icons/gold.png` | `Items/Object/MoneyBag.png` |
 | `assets/icons/health-potion.png` | `Items/Potion/LifePot.png` |
 | `assets/icons/greater-health-potion.png` | `Items/Potion/Medipack.png` |

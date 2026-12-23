@@ -383,6 +383,14 @@
     "ui.trade.invited": "{0} wants to trade. Offer items or confirm.",
     "ui.trade.invited_unknown": "A trade invitation arrived.",
     "ui.trade.offer_updated": "Trade offers changed.",
-    "ui.trade.partner_confirmed": "{0} confirmed. Confirm to trade."
+    "ui.trade.partner_confirmed": "{0} confirmed. Confirm to trade.",
+    "look.knight.steel.name": "Steel helm",
+    "look.knight.ember.name": "Ember helm",
+    "look.ninja.shadow.name": "Shadow wrap",
+    "look.ninja.jade.name": "Jade wrap",
+    "look.ranger.oak.name": "Oak hood",
+    "look.ranger.frost.name": "Frost hood",
+    "ui.characters.no_look": "Default look",
+    "ui.screen.characters.look": "Look"
   }
 }

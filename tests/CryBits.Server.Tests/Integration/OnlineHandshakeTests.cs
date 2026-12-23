@@ -1,5 +1,6 @@
 using CryBits.Networking.Versioning;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
@@ -80,6 +81,81 @@ public sealed class OnlineHandshakeTests
 
         Assert.Equal(0, harness.Queue.Count);
         Assert.Equal(0, harness.Host.ObserverCount);
+    }
+
+    [Fact]
+    public async Task Character_creation_round_trips_the_chosen_look_to_the_spawn()
+    {
+        await using var harness = new OnlineServerHarness();
+        OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(TestContext.Current.CancellationToken);
+        SessionActor actor = client.Actor;
+        CancellationToken ct = TestContext.Current.CancellationToken;
+
+        await harness.SendHandshakeAsync(
+            client.Channel,
+            MessageIds.ClientHello,
+            new ClientHello(
+                new ProtocolVersion(1, 0),
+                NetworkContract.Hash,
+                "crybits-test-client",
+                harness.Content.Revision.Value,
+                (ulong)ProtocolCapabilities.Snapshots),
+            ct);
+        _ = await harness.ReadControlAsync(client.Channel, ct);
+        await harness.SendHandshakeAsync(
+            client.Channel,
+            MessageIds.Authenticate,
+            new Authenticate(harness.Username, harness.Password, Guid.Parse("a0000000-0000-4000-8000-000000000001")),
+            ct);
+        _ = await harness.ReadControlAsync(client.Channel, ct);
+
+        await harness.SendHandshakeAsync(
+            client.Channel,
+            MessageIds.CreateCharacter,
+            new CreateCharacter(
+                "Bad Look",
+                TestData.ClassId.Value,
+                Guid.Parse("c1000000-0000-4000-8000-000000000099")),
+            ct);
+        var refused = await harness.ReadControlAsync(client.Channel, ct);
+        var refusedList = Assert.IsType<CharacterList>(refused.Payload);
+        Assert.Equal((ushort)AccountError.UnknownLook, refusedList.ErrorCode);
+
+        await harness.SendHandshakeAsync(
+            client.Channel,
+            MessageIds.CreateCharacter,
+            new CreateCharacter("Bob", TestData.ClassId.Value, OnlineServerHarness.SecondLookId),
+            ct);
+        var createdMessage = await harness.ReadControlAsync(client.Channel, ct);
+        var createdList = Assert.IsType<CharacterList>(createdMessage.Payload);
+        Assert.Equal((ushort)AccountError.None, createdList.ErrorCode);
+        CharacterSummary created = Assert.Single(createdList.Characters, summary => summary.Name == "Bob");
+        CharacterRecord stored = harness.CharactersRepository.Characters[created.CharacterId];
+        Assert.Equal(OnlineServerHarness.SecondLookId, stored.State.LookId);
+
+        await harness.SendHandshakeAsync(
+            client.Channel,
+            MessageIds.SelectCharacter,
+            new SelectCharacter(created.CharacterId),
+            ct);
+        var manifest = await harness.ReadControlAsync(client.Channel, ct);
+        var contentManifest = Assert.IsType<ContentManifest>(manifest.Payload);
+        await harness.SendHandshakeAsync(
+            client.Channel,
+            MessageIds.ZoneReady,
+            new ZoneReady(TestData.Zone.Value, contentManifest.ContentRevision),
+            ct);
+        await Wait.UntilAsync(
+            () => actor.State is SessionState.EnteringZone or SessionState.Active or SessionState.Closed
+                || (actor.State == SessionState.EnteringZone && harness.SpawnRequests.Count > 0),
+            "the created character to request a spawn");
+        harness.Tick();
+        await Wait.UntilAsync(() => actor.State == SessionState.Active, "the created character to spawn");
+
+        Appearance appearance = harness.Zone.World.Read<Appearance>(actor.SpawnHandle);
+        Assert.Equal(
+            new ContentId<LookDefinition>(OnlineServerHarness.SecondLookId),
+            appearance.Look);
     }
 
     [Fact]

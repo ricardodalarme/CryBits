@@ -138,6 +138,61 @@ internal sealed record CharacterStateDocumentV2(
     long PlayedTicks,
     DateTimeOffset LastSeenAt);
 
+/// <summary>
+/// The version 3 durable character document, adding the chosen look identity.
+/// </summary>
+/// <remarks>
+/// A version 1 or version 2 document migrates to version 3 with no look, keeping the class fallback
+/// sprite for saves made before looks existed.
+/// </remarks>
+/// <param name="SchemaVersion">The durable document schema version.</param>
+/// <param name="Zone">The zone identity.</param>
+/// <param name="Map">The map identity.</param>
+/// <param name="TileX">The tile X coordinate.</param>
+/// <param name="TileY">The tile Y coordinate.</param>
+/// <param name="WorldX">The world X position in sub-tile units.</param>
+/// <param name="WorldY">The world Y position in sub-tile units.</param>
+/// <param name="Facing">The stable <see cref="Core.Math.Direction"/> name.</param>
+/// <param name="ClassId">The class identity.</param>
+/// <param name="DisplayName">The character display name.</param>
+/// <param name="Level">The character level.</param>
+/// <param name="Experience">The accumulated experience.</param>
+/// <param name="StatPoints">The unspent attribute points.</param>
+/// <param name="AllocatedStats">The spent attribute points.</param>
+/// <param name="Vitals">The current and maximum hit and magic points.</param>
+/// <param name="Inventory">The inventory slots.</param>
+/// <param name="Equipment">The equipment slots.</param>
+/// <param name="Hotbar">The hotbar bindings.</param>
+/// <param name="Quests">The accepted and finished quest slots.</param>
+/// <param name="PartyId">The durable party, or <see langword="null"/>.</param>
+/// <param name="PlayedTicks">The total played time in authoritative ticks.</param>
+/// <param name="LastSeenAt">The authoritative last-seen timestamp.</param>
+/// <param name="LookId">The chosen look identity, or <see langword="null"/> for the class fallback sprite.</param>
+internal sealed record CharacterStateDocumentV3(
+    int SchemaVersion,
+    Guid Zone,
+    Guid Map,
+    int TileX,
+    int TileY,
+    int WorldX,
+    int WorldY,
+    string Facing,
+    Guid ClassId,
+    string DisplayName,
+    int Level,
+    long Experience,
+    int StatPoints,
+    StatDocument AllocatedStats,
+    VitalsDocument Vitals,
+    InventorySlotDocument[] Inventory,
+    EquipmentSlotDocument[] Equipment,
+    HotbarSlotDocument[] Hotbar,
+    QuestSlotDocument[] Quests,
+    Guid? PartyId,
+    long PlayedTicks,
+    DateTimeOffset LastSeenAt,
+    Guid? LookId);
+
 /// <summary>The storage shape of one equipment slot.</summary>
 /// <param name="Slot">The stable <see cref="Content.Definitions.EquipmentSlot"/> name.</param>
 /// <param name="Item">The equipped item identity, or the empty identity.</param>

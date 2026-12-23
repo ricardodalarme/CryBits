@@ -36,7 +36,7 @@ internal static class DefinitionSectionReader
     {
         var registry = effects ?? EffectRegistry.BuiltIn;
         var reader = new SectionPayloadReader(payload);
-        reader.ReadHeader(DefinitionsMagic, "definitions", 4);
+        reader.ReadHeader(DefinitionsMagic, "definitions", 5);
 
         var classes = ReadClasses(ref reader);
         var items = ReadItems(ref reader, registry);
@@ -108,6 +108,7 @@ internal static class DefinitionSectionReader
             var startMap = new MapId(reader.ReadGuid());
             var startPosition = new TilePosition(reader.ReadInt32(), reader.ReadInt32());
             var startDirection = ReadDirection(ref reader);
+            var looks = ReadLooks(ref reader);
 
             builder.Add(
                 new ClassDefinition
@@ -124,10 +125,124 @@ internal static class DefinitionSectionReader
                     StartMap = startMap,
                     StartPosition = startPosition,
                     StartDirection = startDirection,
+                    Looks = looks,
                 });
         }
 
         return builder.MoveToImmutable();
+    }
+
+    private static ImmutableArray<LookDefinition> ReadLooks(ref SectionPayloadReader reader)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 16);
+        var builder = ImmutableArray.CreateBuilder<LookDefinition>(checked((int)count));
+
+        for (var i = 0; i < count; i++)
+        {
+            var (id, name, description) = ReadCommon(ref reader);
+            var layers = ReadLookLayers(ref reader);
+            builder.Add(
+                new LookDefinition
+                {
+                    Id = new ContentId<LookDefinition>(RequireIdentity(id, "look")),
+                    Name = name,
+                    Description = description,
+                    Layers = layers,
+                });
+        }
+
+        return builder.MoveToImmutable();
+    }
+
+    private static ImmutableArray<LookLayer> ReadLookLayers(ref SectionPayloadReader reader)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 16);
+        var builder = ImmutableArray.CreateBuilder<LookLayer>(checked((int)count));
+
+        for (var i = 0; i < count; i++)
+        {
+            var rawRole = reader.ReadByte();
+            if (!Enum.IsDefined((LookLayerRole)rawRole))
+            {
+                throw new SectionDecodeException(
+                    FormattableString.Invariant($"The look layer role {rawRole} is not defined."),
+                    reader.Offset);
+            }
+
+            var sheet = new AssetId(reader.ReadGuid());
+            LookTint? tint = null;
+            if (reader.ReadBool())
+            {
+                tint = new LookTint(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte());
+            }
+
+            var order = reader.ReadInt32();
+            var directionCount = reader.ReadUInt32();
+            if (directionCount is not (0 or 4))
+            {
+                throw new SectionDecodeException(
+                    FormattableString.Invariant(
+                        $"A look layer direction order must hold 0 or 4 entries, but it holds {directionCount}."),
+                    reader.Offset);
+            }
+
+            var directionOrder = ImmutableArray<int>.Empty;
+            if (directionCount == 4)
+            {
+                var orders = ImmutableArray.CreateBuilder<int>(4);
+                for (var direction = 0; direction < 4; direction++)
+                {
+                    orders.Add(reader.ReadInt32());
+                }
+
+                directionOrder = orders.MoveToImmutable();
+            }
+
+            builder.Add(
+                new LookLayer
+                {
+                    Role = (LookLayerRole)rawRole,
+                    Sheet = sheet,
+                    Tint = tint,
+                    Order = order,
+                    DirectionOrder = directionOrder,
+                });
+        }
+
+        return builder.MoveToImmutable();
+    }
+
+    private static ItemAppearance? ReadItemAppearance(ref SectionPayloadReader reader)
+    {
+        if (!reader.ReadBool())
+        {
+            return null;
+        }
+
+        var addLayers = ReadLookLayers(ref reader);
+        var hideCount = reader.ReadUInt32();
+        reader.EnsureCount(hideCount, 1);
+        var hideRoles = ImmutableArray.CreateBuilder<LookLayerRole>(checked((int)hideCount));
+        for (var i = 0; i < hideCount; i++)
+        {
+            var rawRole = reader.ReadByte();
+            if (!Enum.IsDefined((LookLayerRole)rawRole))
+            {
+                throw new SectionDecodeException(
+                    FormattableString.Invariant($"The hidden look layer role {rawRole} is not defined."),
+                    reader.Offset);
+            }
+
+            hideRoles.Add((LookLayerRole)rawRole);
+        }
+
+        return new ItemAppearance
+        {
+            AddLayers = addLayers,
+            HideRoles = hideRoles.MoveToImmutable(),
+        };
     }
 
     private static ImmutableArray<ItemDefinition> ReadItems(ref SectionPayloadReader reader, EffectRegistry registry)
@@ -184,6 +299,8 @@ internal static class DefinitionSectionReader
                 effects.Add(ReadEffect(ref reader, registry));
             }
 
+            var appearance = ReadItemAppearance(ref reader);
+
             builder.Add(
                 new ItemDefinition
                 {
@@ -200,6 +317,7 @@ internal static class DefinitionSectionReader
                     PotionExperience = potionExperience,
                     Modifiers = modifiers.MoveToImmutable(),
                     Effects = effects.MoveToImmutable(),
+                    Appearance = appearance,
                 });
         }
 

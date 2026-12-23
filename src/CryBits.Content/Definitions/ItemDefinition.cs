@@ -78,4 +78,10 @@ public sealed record ItemDefinition : Definition<ItemDefinition>
         get => _effects;
         init => _effects = ContentArrays.Normalize(value);
     }
+
+    /// <summary>
+    /// The look layers the item adds or hides while equipped, or <see langword="null"/> when wearing
+    /// it does not change a character's look.
+    /// </summary>
+    public ItemAppearance? Appearance { get; init; }
 }

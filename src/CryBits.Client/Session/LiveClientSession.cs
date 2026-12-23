@@ -574,7 +574,23 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
         string name,
         Guid classId,
         CancellationToken cancellationToken = default) =>
-        ChangeCharactersAsync(MessageIds.CreateCharacter, new CreateCharacter(name, classId), cancellationToken);
+        CreateCharacterAsync(name, classId, Guid.Empty, cancellationToken);
+
+    /// <summary>Creates a character of one class with a look the class offers.</summary>
+    /// <param name="name">The character name.</param>
+    /// <param name="classId">The class definition, or <see cref="Guid.Empty"/> for the game's default.</param>
+    /// <param name="lookId">The look definition, or <see cref="Guid.Empty"/> for the class's first offered look.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>Success, or why the server refused.</returns>
+    public Task<ClientCommandResult> CreateCharacterAsync(
+        string name,
+        Guid classId,
+        Guid lookId,
+        CancellationToken cancellationToken = default) =>
+        ChangeCharactersAsync(
+            MessageIds.CreateCharacter,
+            new CreateCharacter(name, classId, lookId),
+            cancellationToken);
 
     /// <inheritdoc />
     public Task<ClientCommandResult> DeleteCharacterAsync(
@@ -646,6 +662,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
         AccountError.TooManyAttempts => "Too many attempts. Wait a minute and try again.",
         AccountError.TooManyCharacters => "This account has no free character slot.",
         AccountError.UnknownClass => "The game has no such class.",
+        AccountError.UnknownLook => "The game does not offer that look for this class.",
         AccountError.CharacterNotFound => "That character no longer exists.",
         AccountError.CharacterInUse => "That character is playing right now.",
         AccountError.InvalidRecoveryCode => "That recovery code is not valid.",

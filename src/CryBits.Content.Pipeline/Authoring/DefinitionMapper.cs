@@ -190,6 +190,155 @@ internal static class DefinitionMapper
             StartMap = new MapId(AuthoringValues.RequiredGuid(diagnostics, dto.StartMap, source, "startMap")),
             StartPosition = MapPosition(diagnostics, dto.StartPosition, source, "startPosition"),
             StartDirection = AuthoringValues.Enum<Direction>(diagnostics, dto.StartDirection, source, "startDirection"),
+            Looks = MapLooks(diagnostics, dto.Looks, source),
+        };
+    }
+
+    private static System.Collections.Immutable.ImmutableArray<LookDefinition> MapLooks(
+        CompileDiagnosticBag diagnostics,
+        List<LookDto>? dtos,
+        string source)
+    {
+        if (dtos is null || dtos.Count == 0)
+        {
+            return [];
+        }
+
+        var looks = new List<LookDefinition>(dtos.Count);
+        for (var i = 0; i < dtos.Count; i++)
+        {
+            var lookSource = CompileSources.Entry(source, FormattableString.Invariant($"looks[{i}]"));
+            var dto = dtos[i];
+            var id = AuthoringValues.RequiredGuid(diagnostics, dto?.Id, lookSource, "id");
+            if (id == Guid.Empty)
+            {
+                continue;
+            }
+
+            looks.Add(new LookDefinition
+            {
+                Id = new ContentId<LookDefinition>(id),
+                Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto?.Name, lookSource, "name")),
+                Description = ToKey(AuthoringValues.OptionalText(dto?.Description)),
+                Layers = MapLookLayers(diagnostics, dto?.Layers, lookSource, "layers"),
+            });
+        }
+
+        return [.. looks];
+    }
+
+    private static System.Collections.Immutable.ImmutableArray<LookLayer> MapLookLayers(
+        CompileDiagnosticBag diagnostics,
+        List<LookLayerDto>? dtos,
+        string source,
+        string field)
+    {
+        if (dtos is null || dtos.Count == 0)
+        {
+            return [];
+        }
+
+        var layers = new List<LookLayer>(dtos.Count);
+        for (var i = 0; i < dtos.Count; i++)
+        {
+            var layerSource = CompileSources.Entry(source, FormattableString.Invariant($"{field}[{i}]"));
+            var dto = dtos[i];
+            var directionOrder = System.Collections.Immutable.ImmutableArray<int>.Empty;
+            if (dto?.DirectionOrder is { } orders)
+            {
+                if (orders.Count != 4)
+                {
+                    diagnostics.Error(
+                        CompileDiagnosticCodes.InvalidValue,
+                        FormattableString.Invariant(
+                            $"The field 'directionOrder' must list four orders (up, right, down, left), but it lists {orders.Count}."),
+                        layerSource,
+                        "Write one order for each cardinal direction, or omit the field.");
+                }
+                else
+                {
+                    directionOrder = [.. orders];
+                }
+            }
+
+            layers.Add(new LookLayer
+            {
+                Role = AuthoringValues.Enum<LookLayerRole>(diagnostics, dto?.Role, layerSource, "role"),
+                Sheet = new AssetId(AuthoringValues.RequiredGuid(diagnostics, dto?.Sheet, layerSource, "sheet")),
+                Tint = MapTint(diagnostics, dto?.Tint, layerSource),
+                Order = dto?.Order ?? 0,
+                DirectionOrder = directionOrder,
+            });
+        }
+
+        return [.. layers];
+    }
+
+    private static LookTint? MapTint(
+        CompileDiagnosticBag diagnostics,
+        LookTintDto? dto,
+        string source)
+    {
+        if (dto is null)
+        {
+            return null;
+        }
+
+        return new LookTint(
+            MapColorChannel(diagnostics, dto.R, source, "tint.r"),
+            MapColorChannel(diagnostics, dto.G, source, "tint.g"),
+            MapColorChannel(diagnostics, dto.B, source, "tint.b"),
+            dto.A is null ? (byte)255 : MapColorChannel(diagnostics, dto.A, source, "tint.a"));
+    }
+
+    private static byte MapColorChannel(
+        CompileDiagnosticBag diagnostics,
+        int? value,
+        string source,
+        string field)
+    {
+        var channel = AuthoringValues.Int(diagnostics, value, source, field);
+        if (channel is < 0 or > 255)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                FormattableString.Invariant($"The colour channel '{field}' must be between 0 and 255, but it is {channel}."),
+                source,
+                "Use a value from 0 through 255.");
+            return 0;
+        }
+
+        return (byte)channel;
+    }
+
+    private static ItemAppearance? MapItemAppearance(
+        CompileDiagnosticBag diagnostics,
+        ItemAppearanceDto? dto,
+        string source)
+    {
+        if (dto is null)
+        {
+            return null;
+        }
+
+        var appearanceSource = CompileSources.Entry(source, "appearance");
+        var hideRoles = new List<LookLayerRole>();
+        for (var i = 0; i < (dto.HideRoles?.Count ?? 0); i++)
+        {
+            var roleSource = CompileSources.Entry(
+                appearanceSource,
+                FormattableString.Invariant($"hideRoles[{i}]"));
+            hideRoles.Add(AuthoringValues.Enum<LookLayerRole>(
+                diagnostics,
+                dto.HideRoles![i],
+                roleSource,
+                "role"));
+        }
+
+        return new ItemAppearance
+        {
+            AddLayers = MapLookLayers(diagnostics, dto.AddLayers, appearanceSource, "addLayers"),
+            HideRoles = [.. hideRoles],
         };
     }
 
@@ -242,6 +391,7 @@ internal static class DefinitionMapper
             PotionExperience = dto.PotionExperience ?? 0,
             Modifiers = MapModifiers(diagnostics, dto.Modifiers, source),
             Effects = MapEffects(diagnostics, dto.Effects, source, effects),
+            Appearance = MapItemAppearance(diagnostics, dto.Appearance, source),
         };
     }
 

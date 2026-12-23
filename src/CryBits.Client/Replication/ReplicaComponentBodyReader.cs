@@ -33,7 +33,7 @@ namespace CryBits.Client.Replication;
 /// <item><description><c>Movement</c> (3): <c>u8 heading, u8 pace, u8 moving</c>.</description></item>
 /// <item><description><c>Vitals</c> (16): <c>i32 hp, i32 mp, i32 maxHp, i32 maxMp</c>.</description></item>
 /// <item><description>
-/// <c>Appearance</c> (23): <c>16-byte asset id, i32 palette, u8 gender, u8 hair, u8 body</c>.
+/// <c>Appearance</c> (39): <c>16-byte asset id, i32 palette, u8 gender, u8 hair, u8 body, 16-byte look id</c>.
 /// </description></item>
 /// <item><description>
 /// <c>Inventory</c> (<c>2 + n * 21</c>): <c>u16 slotCount</c>, then per slot <c>u8 present</c> followed,
@@ -66,7 +66,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
     private const int PositionBodySize = 17;
     private const int MovementBodySize = 3;
     private const int VitalsBodySize = 16;
-    private const int AppearanceBodySize = 23;
+    private const int AppearanceBodySize = 39;
     private const int InventoryHeaderSize = 2;
     private const int InventorySlotSize = 1 + 16 + sizeof(int);
     private const int GuidSize = 16;
@@ -305,7 +305,8 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
             BinaryPrimitives.ReadInt32LittleEndian(body[GuidSize..]),
             body[GuidSize + sizeof(int)],
             body[GuidSize + sizeof(int) + 1],
-            body[GuidSize + sizeof(int) + 2]);
+            body[GuidSize + sizeof(int) + 2],
+            new ContentId<LookDefinition>(new Guid(body[(AppearanceBodySize - GuidSize)..])));
 
         return true;
     }

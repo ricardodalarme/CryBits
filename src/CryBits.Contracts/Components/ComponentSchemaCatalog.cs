@@ -36,7 +36,7 @@ public static class ComponentSchemaCatalog
             ComponentFlags.Replicated | ComponentFlags.Persistent),
         Register<Appearance>(
             ComponentId.Appearance,
-            24,
+            40,
             ComponentFlags.Replicated | ComponentFlags.Persistent),
         Register<PlayerProfile>(
             ComponentId.PlayerProfile,

@@ -44,7 +44,7 @@ internal static class ContentSectionWriters
 
         var writer = new SectionWriter(4096);
         writer.WriteUInt32(DefinitionsMagic);
-        writer.WriteUInt16(4);
+        writer.WriteUInt16(5);
         writer.WriteUInt16(0);
 
         writer.WriteUInt32(checked((uint)definitions.Classes.Count));
@@ -67,6 +67,7 @@ internal static class ContentSectionWriters
             writer.WriteInt32(definition.StartPosition.X);
             writer.WriteInt32(definition.StartPosition.Y);
             writer.WriteByte((byte)definition.StartDirection);
+            WriteLooks(writer, definition.Looks);
         }
 
         writer.WriteUInt32(checked((uint)definitions.Items.Count));
@@ -93,6 +94,8 @@ internal static class ContentSectionWriters
             {
                 WriteEffect(writer, effect, registry);
             }
+
+            WriteItemAppearance(writer, definition.Appearance);
         }
 
         writer.WriteUInt32(checked((uint)definitions.Npcs.Count));
@@ -536,6 +539,57 @@ internal static class ContentSectionWriters
                 default:
                     throw new InvalidOperationException(
                         FormattableString.Invariant($"The effect field kind '{field.Value.Kind}' has no writer."));
+            }
+        }
+    }
+
+    private static void WriteLooks(SectionWriter writer, ImmutableArray<LookDefinition> looks)
+    {
+        writer.WriteUInt32(checked((uint)looks.Length));
+        foreach (var look in looks)
+        {
+            WriteCommon(writer, look.Id.Value, look.Name, look.Description);
+            WriteLookLayers(writer, look.Layers);
+        }
+    }
+
+    private static void WriteItemAppearance(SectionWriter writer, ItemAppearance? appearance)
+    {
+        writer.WriteBool(appearance is not null);
+        if (appearance is null)
+        {
+            return;
+        }
+
+        WriteLookLayers(writer, appearance.AddLayers);
+        writer.WriteUInt32(checked((uint)appearance.HideRoles.Length));
+        foreach (var role in appearance.HideRoles)
+        {
+            writer.WriteByte((byte)role);
+        }
+    }
+
+    private static void WriteLookLayers(SectionWriter writer, ImmutableArray<LookLayer> layers)
+    {
+        writer.WriteUInt32(checked((uint)layers.Length));
+        foreach (var layer in layers)
+        {
+            writer.WriteByte((byte)layer.Role);
+            writer.WriteGuid(layer.Sheet.Value);
+            writer.WriteBool(layer.Tint is not null);
+            if (layer.Tint is { } tint)
+            {
+                writer.WriteByte(tint.R);
+                writer.WriteByte(tint.G);
+                writer.WriteByte(tint.B);
+                writer.WriteByte(tint.A);
+            }
+
+            writer.WriteInt32(layer.Order);
+            writer.WriteUInt32(checked((uint)layer.DirectionOrder.Length));
+            foreach (var order in layer.DirectionOrder)
+            {
+                writer.WriteInt32(order);
             }
         }
     }

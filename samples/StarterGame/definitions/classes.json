@@ -38,7 +38,47 @@
         "x": 19,
         "y": 16
       },
-      "startDirection": "down"
+      "startDirection": "down",
+      "looks": [
+        {
+          "id": "b1000000-0000-4000-8000-000000000001",
+          "name": "look.knight.steel.name",
+          "layers": [
+            {
+              "role": "body",
+              "sheet": "e389ad38-38f3-5197-9896-185e9a7e2175",
+              "order": 0
+            },
+            {
+              "role": "hair",
+              "sheet": "a1000000-0000-4000-8000-000000000001",
+              "order": 10
+            }
+          ]
+        },
+        {
+          "id": "b1000000-0000-4000-8000-000000000002",
+          "name": "look.knight.ember.name",
+          "layers": [
+            {
+              "role": "body",
+              "sheet": "e389ad38-38f3-5197-9896-185e9a7e2175",
+              "order": 0
+            },
+            {
+              "role": "hair",
+              "sheet": "a1000000-0000-4000-8000-000000000001",
+              "order": 10,
+              "tint": {
+                "r": 255,
+                "g": 140,
+                "b": 90,
+                "a": 255
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "5b1c0d7e-2f4a-4d0b-9b7a-3c2d1e0f9a11",
@@ -78,7 +118,47 @@
         "x": 19,
         "y": 16
       },
-      "startDirection": "down"
+      "startDirection": "down",
+      "looks": [
+        {
+          "id": "b1000000-0000-4000-8000-000000000003",
+          "name": "look.ninja.shadow.name",
+          "layers": [
+            {
+              "role": "body",
+              "sheet": "683abd5e-5fe2-5b6e-80bc-ae9ee2daa741",
+              "order": 0
+            },
+            {
+              "role": "hair",
+              "sheet": "a1000000-0000-4000-8000-000000000002",
+              "order": 10
+            }
+          ]
+        },
+        {
+          "id": "b1000000-0000-4000-8000-000000000004",
+          "name": "look.ninja.jade.name",
+          "layers": [
+            {
+              "role": "body",
+              "sheet": "683abd5e-5fe2-5b6e-80bc-ae9ee2daa741",
+              "order": 0
+            },
+            {
+              "role": "hair",
+              "sheet": "a1000000-0000-4000-8000-000000000002",
+              "order": 10,
+              "tint": {
+                "r": 120,
+                "g": 220,
+                "b": 160,
+                "a": 255
+              }
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "9e7d6c5b-4a39-4f28-8d17-06f5e4d3c2b1",
@@ -118,7 +198,47 @@
         "x": 19,
         "y": 16
       },
-      "startDirection": "down"
+      "startDirection": "down",
+      "looks": [
+        {
+          "id": "b1000000-0000-4000-8000-000000000005",
+          "name": "look.ranger.oak.name",
+          "layers": [
+            {
+              "role": "body",
+              "sheet": "44ffa9bf-9bd2-5d46-9e56-1b3960011869",
+              "order": 0
+            },
+            {
+              "role": "hair",
+              "sheet": "a1000000-0000-4000-8000-000000000003",
+              "order": 10
+            }
+          ]
+        },
+        {
+          "id": "b1000000-0000-4000-8000-000000000006",
+          "name": "look.ranger.frost.name",
+          "layers": [
+            {
+              "role": "body",
+              "sheet": "44ffa9bf-9bd2-5d46-9e56-1b3960011869",
+              "order": 0
+            },
+            {
+              "role": "hair",
+              "sheet": "a1000000-0000-4000-8000-000000000003",
+              "order": 10,
+              "tint": {
+                "r": 170,
+                "g": 210,
+                "b": 255,
+                "a": 255
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

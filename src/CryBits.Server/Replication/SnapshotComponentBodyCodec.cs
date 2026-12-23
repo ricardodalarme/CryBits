@@ -57,7 +57,7 @@ public static class SnapshotComponentBodyCodec
     public const int VitalsBodySize = 16;
 
     /// <summary>The size of an <c>Appearance</c> body.</summary>
-    public const int AppearanceBodySize = 23;
+    public const int AppearanceBodySize = 39;
 
     /// <summary>The size of one <c>Inventory</c> or <c>EquipmentState</c> slot.</summary>
     public const int ItemSlotSize = 1 + GuidSize + sizeof(int);
@@ -221,7 +221,7 @@ public static class SnapshotComponentBodyCodec
     /// <summary>Writes the body of an <c>Appearance</c> component.</summary>
     /// <param name="writer">Destination buffer writer.</param>
     /// <param name="value">Appearance to encode.</param>
-    /// <remarks><c>16-byte sprite asset, i32 palette, u8 gender, u8 hair, u8 body</c>.</remarks>
+    /// <remarks><c>16-byte sprite asset, i32 palette, u8 gender, u8 hair, u8 body, 16-byte look id</c>.</remarks>
     public static void WriteAppearance(IBufferWriter<byte> writer, in Appearance value)
     {
         ArgumentNullException.ThrowIfNull(writer);
@@ -236,6 +236,11 @@ public static class SnapshotComponentBodyCodec
         body[GuidSize + sizeof(int)] = value.Gender;
         body[GuidSize + sizeof(int) + 1] = value.Hair;
         body[GuidSize + sizeof(int) + 2] = value.Body;
+        if (!value.Look.Value.TryWriteBytes(body.Slice(AppearanceBodySize - GuidSize)))
+        {
+            throw new ArgumentException("The look identity could not be encoded.", nameof(value));
+        }
+
         writer.Advance(AppearanceBodySize);
     }
 
@@ -256,7 +261,9 @@ public static class SnapshotComponentBodyCodec
             BinaryPrimitives.ReadInt32LittleEndian(body.Slice(GuidSize)),
             body[GuidSize + sizeof(int)],
             body[GuidSize + sizeof(int) + 1],
-            body[GuidSize + sizeof(int) + 2]);
+            body[GuidSize + sizeof(int) + 2],
+            new ContentId<CryBits.Content.Definitions.LookDefinition>(
+                new Guid(body.Slice(AppearanceBodySize - GuidSize))));
         return true;
     }
 

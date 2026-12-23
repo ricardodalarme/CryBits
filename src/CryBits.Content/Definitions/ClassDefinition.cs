@@ -11,6 +11,7 @@ public sealed record ClassDefinition : Definition<ClassDefinition>
 {
     private readonly AssetId? _femaleSprite;
     private readonly ImmutableArray<ItemStackDefinition> _startingItems = [];
+    private readonly ImmutableArray<LookDefinition> _looks = [];
 
     /// <summary>The asset used to render the male avatar, and the default avatar for both genders.</summary>
     public required AssetId Sprite { get; init; }
@@ -60,4 +61,36 @@ public sealed record ClassDefinition : Definition<ClassDefinition>
 
     /// <summary>The direction a new character of this class faces on spawn.</summary>
     public required Direction StartDirection { get; init; }
+
+    /// <summary>
+    /// The looks this class offers to a new character, in authored order.
+    /// </summary>
+    /// <remarks>
+    /// An empty list keeps the legacy single-sprite avatar from <see cref="Sprite"/>. When a look is
+    /// offered, <see cref="Sprite"/> remains the fallback for saves and clients that cannot resolve it.
+    /// </remarks>
+    public ImmutableArray<LookDefinition> Looks
+    {
+        get => _looks;
+        init => _looks = ContentArrays.Normalize(value);
+    }
+
+    /// <summary>Finds an offered look by identity.</summary>
+    /// <param name="id">The look identity.</param>
+    /// <param name="look">The matching look, or <see langword="null"/> when this class does not offer it.</param>
+    /// <returns><see langword="true"/> when the class offers the look.</returns>
+    public bool TryGetLook(Guid id, out LookDefinition? look)
+    {
+        foreach (var candidate in Looks)
+        {
+            if (candidate.Id.Value == id)
+            {
+                look = candidate;
+                return true;
+            }
+        }
+
+        look = null;
+        return false;
+    }
 }
