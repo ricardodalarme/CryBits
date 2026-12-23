@@ -469,7 +469,14 @@ public sealed class EditorToolTests
 
             string copy = Path.Combine(target, relative);
             Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
-            File.Copy(file, copy);
+            try
+            {
+                File.Copy(file, copy);
+            }
+            catch (FileNotFoundException)
+            {
+                // Another test's content build probes folder identity with a short-lived marker file.
+            }
         }
 
         return target;
