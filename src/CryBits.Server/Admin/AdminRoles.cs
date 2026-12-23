@@ -56,6 +56,9 @@ public enum AdminPermission
 
     /// <summary>Issue an account password reset token.</summary>
     ResetAccount = 256,
+
+    /// <summary>Pause, step and seed a development server.</summary>
+    Development = 512,
 }
 
 /// <summary>Maps roles to permissions and commanding names to the permission they require.</summary>
@@ -73,7 +76,8 @@ public static class AdminPermissions
         | AdminPermission.Ban
         | AdminPermission.SaveAll
         | AdminPermission.ReloadContent
-        | AdminPermission.ResetAccount;
+        | AdminPermission.ResetAccount
+        | AdminPermission.Development;
 
     /// <summary>Resolves the role from a durable account access value.</summary>
     /// <param name="access">The durable account access value.</param>
@@ -122,6 +126,7 @@ public static class AdminPermissions
             "save-all" => AdminPermission.SaveAll,
             "reload-content" => AdminPermission.ReloadContent,
             "reset-account" => AdminPermission.ResetAccount,
+            "pause" or "resume" or "step" or "seed" => AdminPermission.Development,
             _ => AdminPermission.None,
         };
 }

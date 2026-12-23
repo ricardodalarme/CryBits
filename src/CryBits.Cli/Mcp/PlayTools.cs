@@ -18,12 +18,19 @@ public sealed class PlayTools(PlaySession game)
 {
     private static readonly string[] Names = ["Alice", "Bruna", "Carla", "Dario"];
 
-    [McpServerTool(Name = "start_game"), Description("Build the sample game, start a real server with an empty database and join players. Replaces a running game. Takes up to a minute after code changes.")]
+    [McpServerTool(Name = "start_game"), Description("Build the sample game, start a real development server with an empty database, join players, and optionally pause it. Replaces a running game. Takes up to a minute after code changes.")]
     public Task<string> StartGame(
         [Description("How many players to join, 0 to 4")] int players = 2,
+        [Description("Deterministic world seed, 0 or above")] long seed = 1,
+        [Description("Pause the tick loop after the players join")] bool paused = false,
         CancellationToken cancellationToken = default) => Run(async () =>
     {
-        await game.StartAsync(cancellationToken).ConfigureAwait(false);
+        if (seed < 0)
+        {
+            throw new InvalidOperationException("The seed must be zero or above.");
+        }
+
+        await game.StartAsync((ulong)seed, cancellationToken).ConfigureAwait(false);
         var joined = new List<string>();
         foreach (string name in Names.Take(Math.Clamp(players, 0, Names.Length)))
         {
@@ -31,8 +38,78 @@ public sealed class PlayTools(PlaySession game)
             joined.Add(game.With(() => game.Status(player)));
         }
 
-        return $"server on 127.0.0.1:{game.Server.Port}\n{string.Join('\n', joined)}";
+        string pauseLine = paused
+            ? "\n" + await game.PauseAsync(cancellationToken).ConfigureAwait(false)
+            : string.Empty;
+        return $"server on 127.0.0.1:{game.Server.Port} seed {game.Seed}{pauseLine}\n{string.Join('\n', joined)}";
     });
+
+    /// <summary>Pauses the development tick loop.</summary>
+    /// <returns>The server's pause confirmation.</returns>
+    [McpServerTool(Name = "pause"), Description("Pause the development server tick loop. Development servers only; a normal server refuses pause and step.")]
+    public Task<string> Pause(CancellationToken cancellationToken = default) => Run(async () =>
+        await game.PauseAsync(cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Resumes the development tick loop.</summary>
+    /// <returns>The server's resume confirmation.</returns>
+    [McpServerTool(Name = "resume"), Description("Resume the paused development server tick loop.")]
+    public Task<string> Resume(CancellationToken cancellationToken = default) => Run(async () =>
+        await game.ResumeAsync(cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Runs a number of ticks on the development server.</summary>
+    /// <param name="ticks">The positive number of ticks to run.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>The last tick that completed.</returns>
+    [McpServerTool(Name = "step_ticks"), Description("Run exactly this many ticks on the development server, pausing first if needed. A normal server refuses pause and step.")]
+    public Task<string> StepTicks(
+        [Description("How many ticks to run, 1 or more")] int ticks = 1,
+        CancellationToken cancellationToken = default) => Run(async () =>
+    {
+        if (ticks <= 0)
+        {
+            throw new InvalidOperationException("The number of ticks must be one or more.");
+        }
+
+        long tick = await game.StepTicksAsync(ticks, cancellationToken).ConfigureAwait(false);
+        return FormattableString.Invariant($"stepped {ticks} tick(s), now at tick {tick}");
+    });
+
+    /// <summary>Alias of <see cref="StepTicks"/>.</summary>
+    /// <param name="ticks">The positive number of ticks to run.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>The last tick that completed.</returns>
+    [McpServerTool(Name = "step"), Description("Alias of step_ticks: run exactly this many ticks on the development server.")]
+    public Task<string> Step(
+        [Description("How many ticks to run, 1 or more")] int ticks = 1,
+        CancellationToken cancellationToken = default) =>
+        StepTicks(ticks, cancellationToken);
+
+    /// <summary>Sets the deterministic world seed of the development game.</summary>
+    /// <param name="seed">The deterministic world seed, zero or above.</param>
+    /// <param name="cancellationToken">Cancels the restart.</param>
+    /// <returns>The restart summary.</returns>
+    [McpServerTool(Name = "set_seed"), Description("Set the deterministic world seed. Restarts the development server with it and rejoins the players. A normal server refuses development controls.")]
+    public Task<string> SetSeed(
+        [Description("Deterministic world seed, 0 or above")] long seed,
+        CancellationToken cancellationToken = default) => Run(async () =>
+    {
+        if (seed < 0)
+        {
+            throw new InvalidOperationException("The seed must be zero or above.");
+        }
+
+        return await game.SetSeedAsync((ulong)seed, cancellationToken).ConfigureAwait(false);
+    });
+
+    /// <summary>Alias of <see cref="SetSeed"/>.</summary>
+    /// <param name="seed">The deterministic world seed, zero or above.</param>
+    /// <param name="cancellationToken">Cancels the restart.</param>
+    /// <returns>The restart summary.</returns>
+    [McpServerTool(Name = "seed"), Description("Alias of set_seed: set the deterministic world seed and restart the development server.")]
+    public Task<string> Seed(
+        [Description("Deterministic world seed, 0 or above")] long seed,
+        CancellationToken cancellationToken = default) =>
+        SetSeed(seed, cancellationToken);
 
     [McpServerTool(Name = "add_player"), Description("Create an account and character and join the running game.")]
     public Task<string> AddPlayer(
@@ -353,6 +430,123 @@ public sealed class PlayTools(PlaySession game)
             ? Act(player, who => who.Session.AllocateStatAsync(kind, cancellationToken), cancellationToken)
             : throw new InvalidOperationException("Unknown attribute."));
 
+    /// <summary>Invites another nearby player to trade.</summary>
+    /// <param name="player">The player inviting.</param>
+    /// <param name="target">The other player's character name or #id.</param>
+    /// <param name="cancellationToken">Cancels the walk or the command.</param>
+    /// <returns>The trade window state and messages.</returns>
+    [McpServerTool(Name = "trade_invite"), Description("Walk next to another player and invite them to trade. The trade opens for both players to offer items and confirm.")]
+    public Task<string> TradeInvite(
+        string player,
+        [Description("The other player's character name or #id")] string target,
+        CancellationToken cancellationToken = default) => Run(async () =>
+    {
+        Player who = game.Find(player);
+        ReplicaEntity partner = await WaitForPlayerAsync(who, target, cancellationToken).ConfigureAwait(false);
+        string walked = await Walking.ToAsync(game, who, Follow(who, partner), Walking.Beside, run: false, 20, cancellationToken).ConfigureAwait(false);
+        if (walked != "arrived")
+        {
+            throw new InvalidOperationException($"{who.Name} could not reach {target}: {walked}.");
+        }
+
+        partner = await WaitForPlayerAsync(who, target, cancellationToken).ConfigureAwait(false);
+        int rejections = game.With(() => who.Rejections);
+        await game.SendAsync(() => who.Session.TradeInviteAsync(partner.Key, cancellationToken)).ConfigureAwait(false);
+        await PlaySession.UntilAsync(
+            () => game.With(() => who.Screens.TradeOpen || who.Rejections > rejections),
+            3,
+            cancellationToken).ConfigureAwait(false);
+        return game.With(() => $"{game.Trade(who)}\n{game.Status(who)}\n{PlaySession.News(who)}");
+    });
+
+    /// <summary>Offers an item stack in the open trade.</summary>
+    /// <param name="player">The player offering.</param>
+    /// <param name="item">Part of the inventory item's name.</param>
+    /// <param name="amount">How many to offer; defaults to one.</param>
+    /// <param name="cancellationToken">Cancels the command.</param>
+    /// <returns>The trade offers and inventory.</returns>
+    [McpServerTool(Name = "trade_offer"), Description("Offer an item stack from the inventory in the open player trade. Default amount is 1.")]
+    public Task<string> TradeOffer(
+        string player,
+        string item,
+        int amount = 1,
+        CancellationToken cancellationToken = default) => Run(async () =>
+    {
+        Player who = game.Find(player);
+        EntityKey partner = game.With(() => who.Screens.TradePartner);
+        if (partner.IsEmpty)
+        {
+            throw new InvalidOperationException($"{who.Name} has no open trade. Use trade_invite first.");
+        }
+
+        int slot = game.With(() => game.Slot(who, item));
+        int before = game.With(() => who.Screens.TradeOffers.Count);
+        int rejections = game.With(() => who.Rejections);
+        await game.SendAsync(() => who.Session.TradeOfferAsync(partner, slot, amount, cancellationToken)).ConfigureAwait(false);
+        await PlaySession.UntilAsync(
+            () => game.With(() => who.Screens.TradeOffers.Count > before || who.Rejections > rejections),
+            3,
+            cancellationToken).ConfigureAwait(false);
+        return game.With(() => $"{game.Trade(who)}\n{Inventory(who)}\n{PlaySession.News(who)}");
+    });
+
+    /// <summary>Confirms the local player's side of the open trade.</summary>
+    /// <param name="player">The player confirming.</param>
+    /// <param name="cancellationToken">Cancels the command.</param>
+    /// <returns>The trade state, inventory and messages.</returns>
+    [McpServerTool(Name = "trade_confirm"), Description("Confirm your side of the open player trade. Both sides confirming commits the swap.")]
+    public Task<string> TradeConfirm(
+        string player,
+        CancellationToken cancellationToken = default) => Run(async () =>
+    {
+        Player who = game.Find(player);
+        EntityKey partner = game.With(() => who.Screens.TradePartner);
+        if (partner.IsEmpty)
+        {
+            throw new InvalidOperationException($"{who.Name} has no open trade. Use trade_invite first.");
+        }
+
+        int version = game.With(() => who.Screens.TradeVersion);
+        int rejections = game.With(() => who.Rejections);
+        await game.SendAsync(() => who.Session.TradeConfirmAsync(partner, version, cancellationToken)).ConfigureAwait(false);
+        await PlaySession.UntilAsync(
+            () => game.With(() =>
+                who.Rejections > rejections ||
+                !who.Screens.TradeOpen ||
+                who.Screens.TradeOwnConfirmed ||
+                who.Screens.TradePartnerConfirmed),
+            3,
+            cancellationToken).ConfigureAwait(false);
+        return game.With(() => $"{game.Trade(who)}\n{Inventory(who)}\n{PlaySession.News(who)}");
+    });
+
+    /// <summary>Cancels the open player trade.</summary>
+    /// <param name="player">The player cancelling.</param>
+    /// <param name="cancellationToken">Cancels the command.</param>
+    /// <returns>The trade state and messages.</returns>
+    [McpServerTool(Name = "trade_cancel"), Description("Cancel the open player trade, releasing both sides' reservations.")]
+    public Task<string> TradeCancel(
+        string player,
+        CancellationToken cancellationToken = default) => Run(async () =>
+    {
+        Player who = game.Find(player);
+        EntityKey partner = game.With(() => who.Screens.TradePartner);
+        if (partner.IsEmpty)
+        {
+            throw new InvalidOperationException($"{who.Name} has no open trade to cancel.");
+        }
+
+        int rejections = game.With(() => who.Rejections);
+        await game.SendAsync(() => who.Session.TradeCancelAsync(partner, cancellationToken)).ConfigureAwait(false);
+        await PlaySession.UntilAsync(
+            () => game.With(() =>
+                who.Rejections > rejections ||
+                (!who.Screens.TradeOpen && who.Screens.TradePartner.IsEmpty)),
+            3,
+            cancellationToken).ConfigureAwait(false);
+        return game.With(() => $"{game.Trade(who)}\n{PlaySession.News(who)}");
+    });
+
     [McpServerTool(Name = "wait_for"), Description("Wait until a new message or the player's observation contains a text, instead of guessing a time.")]
     public Task<string> WaitFor(
         string player,
@@ -433,6 +627,25 @@ public sealed class PlayTools(PlaySession game)
             cancellationToken).ConfigureAwait(false);
         return game.With(() => $"{game.Status(who)}\n{Inventory(who)}\n{PlaySession.News(who)}");
     });
+
+    private async Task<ReplicaEntity> WaitForPlayerAsync(
+        Player who,
+        string target,
+        CancellationToken cancellationToken)
+    {
+        ReplicaEntity? found = null;
+        bool seen = await PlaySession.UntilAsync(
+            () =>
+            {
+                found = game.With(() => game.FindTarget(who, target, EntityKind.Player));
+                return found is not null;
+            },
+            3,
+            cancellationToken).ConfigureAwait(false);
+        return seen && found is not null
+            ? found
+            : throw new InvalidOperationException($"{who.Name} sees no player '{target}'. Nearby players can be moved to first.");
+    }
 
     private async Task<ReplicaEntity> LookUpTargetAsync(
         Player who,

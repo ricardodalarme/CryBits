@@ -15,6 +15,7 @@ using CryBits.Server.Characters;
 using CryBits.Server.Observability;
 using CryBits.Server.Persistence;
 using CryBits.Server.Sessions;
+using CryBits.Server.Ticking;
 using CryBits.Server.World;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -118,6 +119,9 @@ public static class AdminErrors
     /// <summary>Content cannot be reloaded because no reload source is configured.</summary>
     public const string ReloadUnavailable = "admin.reload_unavailable";
 
+    /// <summary>The command is allowed only on a development server.</summary>
+    public const string DevelopmentOnly = "admin.development_only";
+
     /// <summary>Creates an unknown-command failure.</summary>
     /// <param name="name">The attempted command.</param>
     public static Error UnknownCommandError(string name) =>
@@ -139,6 +143,11 @@ public static class AdminErrors
     /// <summary>Creates an unavailable-dependency failure.</summary>
     /// <param name="message">The detail.</param>
     public static Error UnavailableError(string message) => new(Unavailable, message);
+
+    /// <summary>Creates a development-only refusal.</summary>
+    /// <param name="message">The detail.</param>
+    /// <returns>The error.</returns>
+    public static Error DevelopmentOnlyError(string message) => new(DevelopmentOnly, message);
 
     /// <summary>Creates a persistence failure.</summary>
     /// <param name="message">The detail.</param>
@@ -240,6 +249,8 @@ public sealed class AdminService : IAdminService
     private readonly IContentReloadSource? _reloadSource;
     private readonly ServerTelemetry? _telemetry;
     private readonly TimeProvider _timeProvider;
+    private readonly ITickControl? _tickControl;
+    private readonly bool _development;
 
     /// <summary>Creates the service.</summary>
     /// <param name="sessions">The session manager.</param>
@@ -257,6 +268,8 @@ public sealed class AdminService : IAdminService
     /// <param name="reloadSource">The content reload loader, or <see langword="null"/> when reload is unavailable.</param>
     /// <param name="telemetry">The optional OpenTelemetry-compatible telemetry, or <see langword="null"/> when off.</param>
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
+    /// <param name="tickControl">The development tick control, or <see langword="null"/> when unavailable.</param>
+    /// <param name="development">Whether development-only commands are allowed.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public AdminService(
         ISessionManager sessions,
@@ -273,7 +286,9 @@ public sealed class AdminService : IAdminService
         ContentReadinessState? contentState = null,
         IContentReloadSource? reloadSource = null,
         ServerTelemetry? telemetry = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        ITickControl? tickControl = null,
+        bool development = false)
     {
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
         _world = world ?? throw new ArgumentNullException(nameof(world));
@@ -290,6 +305,8 @@ public sealed class AdminService : IAdminService
         _reloadSource = reloadSource;
         _telemetry = telemetry;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _tickControl = tickControl;
+        _development = development;
     }
 
     /// <inheritdoc />
@@ -449,6 +466,12 @@ public sealed class AdminService : IAdminService
                 return await SaveAllAsync(cancellationToken).ConfigureAwait(false);
             case "reload-content":
                 return await ReloadContentAsync(cancellationToken).ConfigureAwait(false);
+            case "pause":
+                return await PauseAsync(cancellationToken).ConfigureAwait(false);
+            case "resume":
+                return Resume();
+            case "step":
+                return await StepAsync(command, cancellationToken).ConfigureAwait(false);
             default:
                 return Result<AdminCommandResult>.Fail(AdminErrors.UnknownCommandError(command.Name));
         }
@@ -1001,6 +1024,89 @@ public sealed class AdminService : IAdminService
         };
         return Result<AdminCommandResult>.Ok(
             new AdminCommandResult($"Announced to {sent} session(s).", values));
+    }
+
+    private Result<AdminCommandResult>? RequireDevelopment()
+    {
+        if (!_development)
+        {
+            return Result<AdminCommandResult>.Fail(
+                AdminErrors.DevelopmentOnlyError("Pausing and stepping are only available on a development server."));
+        }
+
+        if (_tickControl is null)
+        {
+            return Result<AdminCommandResult>.Fail(
+                AdminErrors.UnavailableError("The development tick control is not available."));
+        }
+
+        return null;
+    }
+
+    private async Task<Result<AdminCommandResult>> PauseAsync(CancellationToken cancellationToken)
+    {
+        if (RequireDevelopment() is { } refused)
+        {
+            return refused;
+        }
+
+        await _tickControl!.PauseAsync(cancellationToken).ConfigureAwait(false);
+        return Result<AdminCommandResult>.Ok(
+            new AdminCommandResult(
+                "Development server paused.",
+                new Dictionary<string, string>
+                {
+                    ["tick"] = _tickControl.LastTick.Value.ToString(CultureInfo.InvariantCulture),
+                }));
+    }
+
+    private Result<AdminCommandResult> Resume()
+    {
+        if (RequireDevelopment() is { } refused)
+        {
+            return refused;
+        }
+
+        _tickControl!.Resume();
+        return Result<AdminCommandResult>.Ok(
+            new AdminCommandResult(
+                "Development server resumed.",
+                new Dictionary<string, string>
+                {
+                    ["tick"] = _tickControl.LastTick.Value.ToString(CultureInfo.InvariantCulture),
+                }));
+    }
+
+    private async Task<Result<AdminCommandResult>> StepAsync(
+        AdminCommand command,
+        CancellationToken cancellationToken)
+    {
+        if (RequireDevelopment() is { } refused)
+        {
+            return refused;
+        }
+
+        if (command.Arguments.Count != 1 ||
+            !int.TryParse(
+                command.Arguments[0],
+                NumberStyles.Integer,
+                CultureInfo.InvariantCulture,
+                out var ticks) ||
+            ticks <= 0)
+        {
+            return Result<AdminCommandResult>.Fail(
+                AdminErrors.InvalidArgumentsError("Give the positive number of ticks to step: step <ticks>."));
+        }
+
+        var last = await _tickControl!.StepAsync(ticks, cancellationToken).ConfigureAwait(false);
+        return Result<AdminCommandResult>.Ok(
+            new AdminCommandResult(
+                "Development server stepped.",
+                new Dictionary<string, string>
+                {
+                    ["ticks"] = ticks.ToString(CultureInfo.InvariantCulture),
+                    ["tick"] = last.Value.ToString(CultureInfo.InvariantCulture),
+                }));
     }
 
     private async Task<Result<AdminCommandResult>> SaveAllAsync(CancellationToken cancellationToken)

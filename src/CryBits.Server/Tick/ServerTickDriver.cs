@@ -56,13 +56,20 @@ public interface ITickHealth
 /// running flag belongs to the listener and the session loops (ADR-055).
 /// </para>
 /// </remarks>
-public sealed class ServerTickDriver : ITickHealth, IAsyncDisposable
+public sealed class ServerTickDriver : ITickHealth, ITickControl, IAsyncDisposable
 {
     private readonly ITickStep _step;
     private readonly IMonotonicClock _clock;
     private readonly FixedTickScheduler _scheduler;
     private readonly TickMetrics? _metrics;
     private readonly ILogger<ServerTickDriver> _logger;
+    private readonly Lock _controlGate = new();
+    private readonly SemaphoreSlim _stepGate = new(1, 1);
+    private TaskCompletionSource<bool> _controlChanged = NewSignal();
+    private TaskCompletionSource<bool>? _pauseAck;
+    private TaskCompletionSource<Tick>? _stepCompletion;
+    private bool _paused;
+    private int _pendingSteps;
     private int _faulted;
     private long _faultedTicks;
     private long _lastTick;
@@ -116,11 +123,151 @@ public sealed class ServerTickDriver : ITickHealth, IAsyncDisposable
     public long FaultedTickCount => Interlocked.Read(ref _faultedTicks);
 
     /// <inheritdoc />
+    public bool IsPaused
+    {
+        get
+        {
+            lock (_controlGate)
+            {
+                return _paused;
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task PauseAsync(CancellationToken cancellationToken = default)
+    {
+        Task ack;
+        lock (_controlGate)
+        {
+            if (_paused && _pauseAck is null)
+            {
+                return;
+            }
+
+            _paused = true;
+            _pauseAck ??= NewSignal();
+            ack = _pauseAck.Task;
+        }
+
+        SignalControl();
+        await ack.WaitAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <inheritdoc />
+    public void Resume()
+    {
+        TaskCompletionSource<bool>? pauseAck;
+        TaskCompletionSource<Tick>? stepDone;
+        Tick last;
+        lock (_controlGate)
+        {
+            if (!_paused)
+            {
+                return;
+            }
+
+            _paused = false;
+            pauseAck = _pauseAck;
+            _pauseAck = null;
+            _pendingSteps = 0;
+            stepDone = _stepCompletion;
+            _stepCompletion = null;
+            last = new Tick(Volatile.Read(ref _lastTick));
+        }
+
+        pauseAck?.TrySetResult(true);
+        stepDone?.TrySetResult(last);
+        SignalControl();
+    }
+
+    /// <inheritdoc />
+    public async Task<Tick> StepAsync(int ticks, CancellationToken cancellationToken = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(ticks);
+        await _stepGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            await PauseAsync(cancellationToken).ConfigureAwait(false);
+            TaskCompletionSource<Tick> completion;
+            lock (_controlGate)
+            {
+                completion = new TaskCompletionSource<Tick>(TaskCreationOptions.RunContinuationsAsynchronously);
+                _stepCompletion = completion;
+                _pendingSteps += ticks;
+            }
+
+            SignalControl();
+            try
+            {
+                return await completion.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                lock (_controlGate)
+                {
+                    if (ReferenceEquals(_stepCompletion, completion))
+                    {
+                        _stepCompletion = null;
+                        _pendingSteps = 0;
+                    }
+                }
+
+                throw;
+            }
+        }
+        finally
+        {
+            _stepGate.Release();
+        }
+    }
+
+    /// <inheritdoc />
     public async Task RunAsync(CancellationToken cancellationToken)
     {
+        var wasPaused = false;
         while (!cancellationToken.IsCancellationRequested)
         {
+            bool paused;
+            int pending;
+            Task control;
+            lock (_controlGate)
+            {
+                paused = _paused;
+                pending = _pendingSteps;
+                control = _controlChanged.Task;
+            }
+
+            if (paused)
+            {
+                wasPaused = true;
+                if (pending > 0)
+                {
+                    ExecuteOne();
+                    CompleteStep();
+                    continue;
+                }
+
+                CompletePauseAck();
+                try
+                {
+                    await control.WaitAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
+                }
+
+                continue;
+            }
+
             var now = _clock.NowMicroseconds;
+            if (wasPaused)
+            {
+                wasPaused = false;
+                _scheduler.Rebase(now);
+            }
+
             var due = _scheduler.TakeDue(now, out var lagTicks);
 
             if (lagTicks > 0)
@@ -142,15 +289,24 @@ public sealed class ServerTickDriver : ITickHealth, IAsyncDisposable
                 if (waitMicroseconds > 0)
                 {
                     var wait = TimeSpan.FromMicroseconds(waitMicroseconds);
+                    Task waitTask = _clock.WaitAsync(wait, CancellationToken.None);
+                    Task completed = await Task.WhenAny(waitTask, control).ConfigureAwait(false);
+                    if (completed == waitTask)
+                    {
+                        try
+                        {
+                            await waitTask.ConfigureAwait(false);
+                        }
+                        catch (OperationCanceledException)
+                        {
+                            return;
+                        }
+                    }
+                }
 
-                    try
-                    {
-                        await _clock.WaitAsync(wait, cancellationToken).ConfigureAwait(false);
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        return;
-                    }
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    return;
                 }
 
                 continue;
@@ -163,13 +319,77 @@ public sealed class ServerTickDriver : ITickHealth, IAsyncDisposable
                     return;
                 }
 
+                bool stop;
+                lock (_controlGate)
+                {
+                    stop = _paused;
+                }
+
+                if (stop)
+                {
+                    break;
+                }
+
                 ExecuteOne();
             }
         }
     }
 
     /// <inheritdoc />
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    public ValueTask DisposeAsync()
+    {
+        _stepGate.Dispose();
+        return ValueTask.CompletedTask;
+    }
+
+    private static TaskCompletionSource<bool> NewSignal() =>
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private void SignalControl()
+    {
+        TaskCompletionSource<bool> previous;
+        lock (_controlGate)
+        {
+            previous = _controlChanged;
+            _controlChanged = NewSignal();
+        }
+
+        previous.TrySetResult(true);
+    }
+
+    private void CompletePauseAck()
+    {
+        TaskCompletionSource<bool>? ack;
+        lock (_controlGate)
+        {
+            ack = _pauseAck;
+            _pauseAck = null;
+        }
+
+        ack?.TrySetResult(true);
+    }
+
+    private void CompleteStep()
+    {
+        TaskCompletionSource<Tick>? done = null;
+        Tick last = default;
+        lock (_controlGate)
+        {
+            if (_pendingSteps > 0)
+            {
+                _pendingSteps--;
+            }
+
+            if (_pendingSteps == 0 && _stepCompletion is { } completion)
+            {
+                done = completion;
+                _stepCompletion = null;
+                last = new Tick(Volatile.Read(ref _lastTick));
+            }
+        }
+
+        done?.TrySetResult(last);
+    }
 
     /// <summary>Runs exactly one tick and records its metrics.</summary>
     private void ExecuteOne()
