@@ -3,6 +3,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Controls.Templates;
+using Avalonia.Input;
 using Avalonia.Layout;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -75,7 +76,14 @@ public sealed class ReferencePickerControl : UserControl
 
         _button.Click += (_, _) => Open();
         _clear.Click += (_, _) => Commit(ReferenceChoice.None);
-        _search.TextChanged += (_, _) => ApplyFilter();
+        _search.TextChanged += (_, _) =>
+        {
+            // Narrowing the list is not choosing.
+            _updating = true;
+            ApplyFilter();
+            _updating = false;
+        };
+        _search.KeyDown += OnSearchKey;
         _list.SelectionChanged += (_, _) =>
         {
             if (_updating || _list.SelectedItem is not ReferenceChoice selected)
@@ -133,6 +141,33 @@ public sealed class ReferencePickerControl : UserControl
         {
             _updating = false;
         }
+    }
+
+    // The keys stay in the search box: arrows move the highlight, Enter chooses, Escape gives up.
+    private void OnSearchKey(object? sender, KeyEventArgs e)
+    {
+        switch (e.Key)
+        {
+            case Key.Down or Key.Up when _list.ItemCount > 0:
+                _updating = true;
+                _list.SelectedIndex = Math.Clamp(
+                    _list.SelectedIndex + (e.Key == Key.Down ? 1 : -1), 0, _list.ItemCount - 1);
+                _updating = false;
+                _list.ScrollIntoView(_list.SelectedIndex);
+                break;
+            case Key.Enter when (_list.SelectedItem ?? _list.Items.FirstOrDefault()) is ReferenceChoice choice:
+                Commit(choice);
+                _button.Focus();
+                break;
+            case Key.Escape:
+                _popup.IsOpen = false;
+                _button.Focus();
+                break;
+            default:
+                return;
+        }
+
+        e.Handled = true;
     }
 
     private void Open()

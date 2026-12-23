@@ -113,6 +113,54 @@ public sealed class EditorAgentTests
     });
 
     [Fact]
+    public Task A_reference_is_chosen_with_the_keyboard_alone() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        string folder = StarterGameCopy.CreateWithMiningModule();
+        try
+        {
+            var dialogs = new EditorAgentDialogs();
+            using var provider = EditorComposition.Build(
+                new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
+                dialogs);
+            ShellViewModel shell = provider.GetRequiredService<ShellViewModel>();
+            ShellWindow window = provider.GetRequiredService<ShellWindow>();
+            window.Show();
+            AvaloniaTestHost.Pump();
+            var agent = new EditorAgent(window, shell, dialogs);
+            CancellationToken ct = TestContext.Current.CancellationToken;
+            await agent.OpenAsync(folder, ct);
+            await agent.ChooseAsync("Modules", "Definitions", ct);
+            await agent.ClickAsync("Ore", ct);
+            await agent.ClickAsync("Copper ore", ct);
+            await agent.ClickAsync("Required Level", ct);
+
+            await agent.PressAsync("Tab", ct: ct);
+            EditorSnapshot open = await agent.PressAsync("Enter", ct: ct);
+            Assert.Contains(open.Controls, static c => c.Name == "Drop choices");
+            await agent.PressAsync("Down", ct: ct);
+            await agent.PressAsync("Down", ct: ct);
+            EditorSnapshot chosen = await agent.PressAsync("Enter", ct: ct);
+
+            Assert.True(chosen.State.Dirty);
+            Assert.DoesNotContain(chosen.Controls, static c => c.Name == "Drop choices");
+            Assert.True(chosen.Controls.Single(static c => c.Name == "Clear Drop").Enabled);
+
+            window.Close();
+            AvaloniaTestHost.Pump();
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+        }
+    });
+
+    [Fact]
     public Task An_agent_waits_for_text_that_appears_after_an_action() => AvaloniaTestHost.RunAsync(async () =>
     {
         string folder = StarterGameCopy.Create();
