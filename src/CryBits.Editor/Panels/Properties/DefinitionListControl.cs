@@ -79,6 +79,12 @@ public sealed class DefinitionListControl : UserControl
 
     private Control BuildRow(int index, PropertyGridListRow row)
     {
+        // Rows whose fields depend on their kind are labelled cards; plain rows stay one grid line.
+        if (_columns.Any(static column => column.VisibleFor is not null))
+        {
+            return BuildCard(index, row);
+        }
+
         var grid = new Grid
         {
             ColumnSpacing = 4,
@@ -94,6 +100,53 @@ public sealed class DefinitionListControl : UserControl
             grid.Children.Add(cell);
         }
 
+        var actions = BuildActions(index);
+        Grid.SetColumn(actions, _columns.Count);
+        grid.Children.Add(actions);
+        return grid;
+    }
+
+    private Control BuildCard(int index, PropertyGridListRow row)
+    {
+        var fields = new WrapPanel { Orientation = Orientation.Horizontal };
+        var kind = row.Values.Length > 0 ? row.Values[0] : null;
+        for (var columnIndex = 0; columnIndex < _columns.Count; columnIndex++)
+        {
+            var column = _columns[columnIndex];
+            if (column.VisibleFor is { } visible && !visible(kind))
+            {
+                continue;
+            }
+
+            var value = columnIndex < row.Values.Length ? row.Values[columnIndex] : column.DefaultValue;
+            var cell = new StackPanel
+            {
+                Spacing = 2,
+                Margin = new Thickness(0, 0, 8, 6),
+                Children =
+                {
+                    new TextBlock { Text = column.DisplayName, FontSize = 11 },
+                    BuildCell(index, columnIndex, column, value),
+                },
+            };
+            cell.Width = column.NestedColumns is null ? 170 : double.NaN;
+            fields.Children.Add(cell);
+        }
+
+        var actions = BuildActions(index);
+        actions.HorizontalAlignment = HorizontalAlignment.Right;
+        return new Border
+        {
+            BorderThickness = new Thickness(1),
+            BorderBrush = Avalonia.Media.Brushes.Gray,
+            CornerRadius = new CornerRadius(4),
+            Padding = new Thickness(6),
+            Child = new StackPanel { Children = { actions, fields } },
+        };
+    }
+
+    private StackPanel BuildActions(int index)
+    {
         var actions = new StackPanel
         {
             Orientation = Orientation.Horizontal,
@@ -128,10 +181,7 @@ public sealed class DefinitionListControl : UserControl
         AutomationProperties.SetName(remove, removeName);
         remove.Click += (_, _) => RemoveRow(index);
         actions.Children.Add(remove);
-
-        Grid.SetColumn(actions, _columns.Count);
-        grid.Children.Add(actions);
-        return grid;
+        return actions;
     }
 
     private Control BuildCell(int rowIndex, int columnIndex, PropertyGridListColumn column, object? value)

@@ -38,6 +38,9 @@ public enum DefinitionFieldKind
 
     /// <summary>An immutable list of rows.</summary>
     List = 8,
+
+    /// <summary>A value a list row keeps without showing it.</summary>
+    Carried = 100,
 }
 
 /// <summary>What catalog a reference field points at.</summary>
@@ -109,6 +112,9 @@ public sealed record DefinitionListColumn
 
     /// <summary>The value a new row starts with.</summary>
     public object? DefaultValue { get; init; }
+
+    /// <summary>Whether the column shows for a row, judged by the value of the row's first column.</summary>
+    public Func<object?, bool>? VisibleFor { get; init; }
 
     /// <summary>The nested row type of a nested list column.</summary>
     public Type? ListRowType { get; init; }

@@ -160,6 +160,61 @@ public sealed class DialogueQuestEditorTests : IDisposable
     }
 
     [Fact]
+    public async Task DialogueRules_AreEditedSavedAndKeptAcrossLaterEdits()
+    {
+        var folder = ProjectFolder.Open(_game);
+        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder));
+        using var module = new DefinitionEditorViewModel();
+        module.AttachSession(session);
+        module.SelectedKind = DefinitionEditorKind.Dialogue;
+        module.StartNew();
+        var form = module.DialogueForm;
+        var itemId = folder.Snapshot.Definitions.Items.Items[0].Id;
+        var start = form.Nodes.Single();
+        start.Text = "Who goes there?";
+        start.AddChoiceCommand.Execute(null);
+        var choice = start.Choices.Single();
+        choice.Text = "A friend with a key.";
+        var item = choice.ConditionColumns.Single(column => column.Name == "Item")
+            .Choices!.Single(entry => entry.Id == itemId.Value.ToString("D"));
+
+        choice.Conditions = Row(choice.ConditionColumns, ("Kind", "HasItem"), ("Item", item), ("Value", 2L));
+        choice.Effects = Row(
+            choice.EffectColumns,
+            ("Kind", "SetVariable"),
+            ("Name", "gate_open"),
+            ("Amount", 1L),
+            ("Chance", 100));
+        choice.Text = "A friend.";
+        form.Commit();
+
+        var result = await session.SaveAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(EditorSaveOutcome.Saved, result.Outcome);
+        var saved = ProjectFolder.Open(_game).Snapshot.Definitions.Get<DialogueDefinition>()
+            .Get(new ContentId<DialogueDefinition>(form.Id)).Nodes[0].Choices[0];
+        Assert.Equal(new HasItemCondition(itemId, 2), Assert.Single(saved.Conditions));
+        var effect = Assert.IsType<SetVariableEffect>(Assert.Single(saved.Effects));
+        Assert.Equal(("gate_open", 1L), (effect.Key, effect.Value));
+    }
+
+    private static PropertyGridListValue Row(
+        IReadOnlyList<PropertyGridListColumn> columns,
+        params (string Column, object Value)[] values)
+    {
+        var cells = columns.Select(static column => column.DefaultValue).ToArray();
+        foreach (var (name, value) in values)
+        {
+            var index = columns.Select(static column => column.Name).ToList().IndexOf(name);
+            // Enum cells are picked from the column's own options by name.
+            cells[index] = columns[index].Options is { } options
+                ? options.Single(option => option.ToString() == (string)value)
+                : value;
+        }
+
+        return new PropertyGridListValue([new PropertyGridListRow(cells)]);
+    }
+
+    [Fact]
     public async Task DialogueEditor_WarnsAboutBrokenChoicesNoEndAndCombinedQuests()
     {
         var ct = TestContext.Current.CancellationToken;

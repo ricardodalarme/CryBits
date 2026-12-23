@@ -37,6 +37,17 @@ public sealed class DialogueEditorForm : ViewModelBase
     private ImmutableArray<DefinitionFormIssue> _issues = [];
     private static readonly ImmutableArray<QuestState> States = [.. Enum.GetValues<QuestState>()];
 
+    // Converts rule rows to grid values the same way the generated forms do.
+    private readonly DefinitionForm _rules = new(typeof(ItemDefinition));
+    private static readonly DefinitionListColumn ConditionList = RuleLists.Conditions("Conditions", "Only when");
+    private static readonly DefinitionListColumn EffectList = RuleLists.Effects("Effects", "Then");
+
+    /// <summary>The columns of a condition list.</summary>
+    public IReadOnlyList<PropertyGridListColumn> ConditionColumns { get; private set; } = [];
+
+    /// <summary>The columns of an effect list.</summary>
+    public IReadOnlyList<PropertyGridListColumn> EffectColumns { get; private set; } = [];
+
     /// <summary>Creates the dialogue form.</summary>
     public DialogueEditorForm()
     {
@@ -311,6 +322,8 @@ public sealed class DialogueEditorForm : ViewModelBase
                     OpensShop = choiceRow.OpensShop,
                     StartsQuest = QuestOf(choiceRow.StartsQuest),
                     FinishesQuest = QuestOf(choiceRow.FinishesQuest),
+                    Conditions = ConditionsOf(choiceRow.Conditions),
+                    Effects = EffectsOf(choiceRow.Effects),
                 });
             }
 
@@ -319,6 +332,7 @@ public sealed class DialogueEditorForm : ViewModelBase
                 Key = nodeRow.Key ?? string.Empty,
                 Text = nodeText,
                 When = ConditionOf(nodeRow.ConditionQuest, nodeRow.ConditionState, nodeRow.ConditionMinLevel),
+                Conditions = ConditionsOf(nodeRow.Conditions),
                 Choices = choices.ToImmutable(),
             });
         }
@@ -456,6 +470,7 @@ public sealed class DialogueEditorForm : ViewModelBase
             ConditionQuest = QuestChoiceFor(node.When.Quest),
             ConditionState = node.When.Is,
             ConditionMinLevel = node.When.MinLevel,
+            Conditions = ConditionValue(node.Conditions),
         };
         foreach (var choice in node.Choices)
         {
@@ -466,6 +481,8 @@ public sealed class DialogueEditorForm : ViewModelBase
                 ConditionQuest = QuestChoiceFor(choice.When.Quest),
                 ConditionState = choice.When.Is,
                 ConditionMinLevel = choice.When.MinLevel,
+                Conditions = ConditionValue(choice.Conditions),
+                Effects = EffectValue(choice.Effects),
                 Next = NextChoiceFor(choice.Next),
                 OpensShop = choice.OpensShop,
                 StartsQuest = QuestChoiceFor(choice.StartsQuest),
@@ -555,6 +572,9 @@ public sealed class DialogueEditorForm : ViewModelBase
     {
         _draft = draft;
         _localization = draft?.Localization ?? LocalizationSet.Empty;
+        _rules.Sync(draft, null, sameId: true);
+        ConditionColumns = ConditionList.NestedColumns.Select(_rules.GridColumn).ToArray();
+        EffectColumns = EffectList.NestedColumns.Select(_rules.GridColumn).ToArray();
     }
 
     private void UpdateDraftFromSession()
@@ -639,6 +659,21 @@ public sealed class DialogueEditorForm : ViewModelBase
 
         return key;
     }
+
+    private PropertyGridListValue ConditionValue(ImmutableArray<Condition> conditions) =>
+        (PropertyGridListValue)_rules.GridValue(
+            ConditionList with { Getter = _ => ConditionRow.From(conditions) }, conditions)!;
+
+    private PropertyGridListValue EffectValue(ImmutableArray<Effect> effects) =>
+        (PropertyGridListValue)_rules.GridValue(EffectList with { Getter = _ => EffectRow.From(effects) }, effects)!;
+
+    private ImmutableArray<Condition> ConditionsOf(PropertyGridListValue value) =>
+        ConditionRow.Build((ImmutableArray<ConditionRow>)_rules.ModelValue(
+            ConditionList with { Getter = static _ => ImmutableArray<ConditionRow>.Empty }, value, value)!);
+
+    private ImmutableArray<Effect> EffectsOf(PropertyGridListValue value) =>
+        EffectRow.Build((ImmutableArray<EffectRow>)_rules.ModelValue(
+            EffectList with { Getter = static _ => ImmutableArray<EffectRow>.Empty }, value, value)!);
 
     private DialogueCondition ConditionOf(ReferenceChoice quest, QuestState state, int minLevel) =>
         new(QuestOf(quest), state, minLevel);
@@ -740,6 +775,7 @@ public sealed class DialogueNodeRow : ViewModelBase
     private readonly DialogueEditorForm _form;
     private string _key = string.Empty;
     private string _text = string.Empty;
+    private PropertyGridListValue _conditions = new([]);
     private ReferenceChoice _conditionQuest = ReferenceChoice.None;
     private QuestState _conditionState;
     private int _conditionMinLevel;
@@ -806,6 +842,22 @@ public sealed class DialogueNodeRow : ViewModelBase
     /// <summary>Adds a choice to the node.</summary>
     public RelayCommand AddChoiceCommand { get; }
 
+    /// <summary>What else must hold for a conversation to start here.</summary>
+    public PropertyGridListValue Conditions
+    {
+        get => _conditions;
+        set
+        {
+            if (SetProperty(ref _conditions, value ?? new PropertyGridListValue([])))
+            {
+                _form.Commit();
+            }
+        }
+    }
+
+    /// <summary>The columns of the conditions list.</summary>
+    public IReadOnlyList<PropertyGridListColumn> ConditionColumns => _form.ConditionColumns;
+
     /// <summary>Removes the node.</summary>
     public RelayCommand RemoveCommand { get; }
 
@@ -815,7 +867,11 @@ public sealed class DialogueNodeRow : ViewModelBase
         OnPropertyChanged(nameof(NextOptions));
     }
 
-    internal void NotifyQuestChoices() => OnPropertyChanged(nameof(QuestChoices));
+    internal void NotifyQuestChoices()
+    {
+        OnPropertyChanged(nameof(QuestChoices));
+        OnPropertyChanged(nameof(ConditionColumns));
+    }
 }
 
 /// <summary>One answer a player may give on a dialogue node.</summary>
@@ -823,6 +879,8 @@ public sealed class DialogueChoiceRow : ViewModelBase
 {
     private readonly DialogueEditorForm _form;
     private string _text = string.Empty;
+    private PropertyGridListValue _conditions = new([]);
+    private PropertyGridListValue _effects = new([]);
     private ReferenceChoice _conditionQuest = ReferenceChoice.None;
     private QuestState _conditionState;
     private int _conditionMinLevel;
@@ -906,6 +964,38 @@ public sealed class DialogueChoiceRow : ViewModelBase
     /// <summary>The selectable quest states.</summary>
     public IReadOnlyList<QuestState> QuestStates => _form.QuestStates;
 
+    /// <summary>What else must hold for the answer to be offered.</summary>
+    public PropertyGridListValue Conditions
+    {
+        get => _conditions;
+        set
+        {
+            if (SetProperty(ref _conditions, value ?? new PropertyGridListValue([])))
+            {
+                _form.Commit();
+            }
+        }
+    }
+
+    /// <summary>What happens when the answer is chosen.</summary>
+    public PropertyGridListValue Effects
+    {
+        get => _effects;
+        set
+        {
+            if (SetProperty(ref _effects, value ?? new PropertyGridListValue([])))
+            {
+                _form.Commit();
+            }
+        }
+    }
+
+    /// <summary>The columns of the conditions list.</summary>
+    public IReadOnlyList<PropertyGridListColumn> ConditionColumns => _form.ConditionColumns;
+
+    /// <summary>The columns of the effects list.</summary>
+    public IReadOnlyList<PropertyGridListColumn> EffectColumns => _form.EffectColumns;
+
     /// <summary>Removes the choice.</summary>
     public RelayCommand RemoveCommand { get; }
 
@@ -915,5 +1005,10 @@ public sealed class DialogueChoiceRow : ViewModelBase
         OnPropertyChanged(nameof(NextOptions));
     }
 
-    internal void NotifyQuestChoices() => OnPropertyChanged(nameof(QuestChoices));
+    internal void NotifyQuestChoices()
+    {
+        OnPropertyChanged(nameof(QuestChoices));
+        OnPropertyChanged(nameof(ConditionColumns));
+        OnPropertyChanged(nameof(EffectColumns));
+    }
 }

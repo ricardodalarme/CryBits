@@ -3,6 +3,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:def="using:CryBits.Editor.Panels.Definitions"
+    xmlns:props="using:CryBits.Editor.Panels.Properties"
     xmlns:pg="clr-namespace:Avalonia.PropertyGrid.Controls;assembly=Avalonia.PropertyGrid"
     x:DataType="def:DefinitionEditorViewModel">
     <Grid Margin="16" RowDefinitions="Auto,*" RowSpacing="12">
@@ -153,6 +154,11 @@
                                                     Text="{Binding ConditionMinLevel, Mode=TwoWay}" />
                                             </Grid>
 
+                                            <props:RuleListView
+                                                Title="Start condition"
+                                                Columns="{Binding ConditionColumns}"
+                                                Value="{Binding Conditions}" />
+
                                             <TextBlock Text="Choices" FontWeight="SemiBold" FontSize="12" />
                                             <ItemsControl ItemsSource="{Binding Choices}">
                                                 <ItemsControl.ItemTemplate>
@@ -220,6 +226,14 @@
                                                                         AutomationProperties.Name="Choice condition min level"
                                                                         Text="{Binding ConditionMinLevel, Mode=TwoWay}" />
                                                                 </Grid>
+                                                                <props:RuleListView
+                                                                    Title="Choice condition"
+                                                                    Columns="{Binding ConditionColumns}"
+                                                                    Value="{Binding Conditions}" />
+                                                                <props:RuleListView
+                                                                    Title="Choice effect"
+                                                                    Columns="{Binding EffectColumns}"
+                                                                    Value="{Binding Effects}" />
                                                             </StackPanel>
                                                         </Border>
                                                     </DataTemplate>

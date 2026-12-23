@@ -367,7 +367,14 @@ internal static class BuiltInSchemas
                     Kind = DefinitionFieldKind.Integer,
                     Optional = false,
                 })
-            .Custom(ItemEffectField.Create())
+            .Custom(RuleLists.EffectField<ItemDefinition>(
+                "Effects", "When used", "Use", "What happens when the item is consumed.",
+                static item => item.Effects,
+                static (item, effects) => item with { Effects = effects }))
+            .Custom(RuleLists.ConditionField<ItemDefinition>(
+                "UseConditions", "Can be used only when", "Use", "Every condition must hold to consume the item.",
+                static item => item.UseConditions,
+                static (item, conditions) => item with { UseConditions = conditions }))
             .Boolean(
                 "Appearance",
                 "Changes look when equipped",

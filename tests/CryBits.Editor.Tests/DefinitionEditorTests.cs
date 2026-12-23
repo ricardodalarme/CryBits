@@ -90,19 +90,22 @@ public sealed class DefinitionEditorTests
 
         DefinitionForm form = module.ItemForm;
         var listed = Assert.IsType<PropertyGridListValue>(form.GetValue("Effects"));
-        Assert.Equal(2, listed.Rows.Count);
+        Assert.Equal(4, listed.Rows.Count);
+        var amount = form.Field("Effects").ListColumns!.Select(static column => column.Name).ToList().IndexOf("Amount");
         var rows = listed.Rows.Select(static row => new PropertyGridListRow([.. row.Values])).ToArray();
-        rows[0].Values[1] = 12;
+        rows[0].Values[amount] = 12L;
+        // Moving a module effect keeps it: its authored value travels with the row.
+        (rows[2], rows[3]) = (rows[3], rows[2]);
         form.SetValue("Effects", new PropertyGridListValue(rows));
 
         Assert.True(session.TryGetDraftSnapshot(out var draft));
         Assert.True(draft!.Definitions.Items.TryGet(EditorTestData.ItemId, out var built));
         Assert.Equal(
             [
-                new ChangeVitalEffect(VitalKind.Hp, 12),
+                new HealEffect(12),
                 new PreservedEffect(2),
-                new ChangeVitalEffect(VitalKind.Mp, 4),
                 new PreservedEffect(7),
+                new ChangeVitalEffect(VitalKind.Mp, 4),
             ],
             built.Effects);
     }
