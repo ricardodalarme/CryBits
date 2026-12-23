@@ -249,7 +249,11 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
 
         foreach (string file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
         {
-            File.Copy(file, Path.Combine(target, Path.GetRelativePath(source, file)), overwrite: true);
+            // A running single-player server holds its lock file open.
+            if (!file.EndsWith(".server-lock", StringComparison.OrdinalIgnoreCase))
+            {
+                File.Copy(file, Path.Combine(target, Path.GetRelativePath(source, file)), overwrite: true);
+            }
         }
     }
 }

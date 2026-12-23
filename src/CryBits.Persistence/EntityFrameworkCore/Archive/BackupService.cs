@@ -103,7 +103,7 @@ public sealed class BackupService
             {
                 var gameWork = Path.Combine(work, "game");
                 Directory.CreateDirectory(gameWork);
-                var gameFiles = CollectGameFiles(gameFolder, exclusions);
+                var gameFiles = CollectGameFiles(gameFolder, exclusions, DatabaseFile(request.Database, request.Provider));
                 foreach (var (relative, full) in gameFiles)
                 {
                     var destination = Path.Combine(gameWork, relative.Replace('/', Path.DirectorySeparatorChar));
@@ -349,7 +349,8 @@ public sealed class BackupService
             foreach (var file in Directory.EnumerateFiles(staging, "*", SearchOption.AllDirectories))
             {
                 var relative = Path.GetRelativePath(staging, file).Replace('\\', '/');
-                if (relative.Equals(BackupFormat.ManifestEntry, StringComparison.Ordinal))
+                if (relative.Equals(BackupFormat.ManifestEntry, StringComparison.Ordinal)
+                    || IsDatabaseFile(relative, database: null))
                 {
                     continue;
                 }
@@ -504,12 +505,20 @@ public sealed class BackupService
                 var gameTarget = Path.GetFullPath(request.TargetGameFolder);
                 Directory.CreateDirectory(gameTarget);
                 var gameStaging = Path.Combine(staging, "game");
+                var restoredDatabase = DatabaseFile(request.TargetDatabase, request.Provider);
                 if (Directory.Exists(gameStaging))
                 {
                     foreach (var file in Directory.EnumerateFiles(gameStaging, "*", SearchOption.AllDirectories))
                     {
                         var relative = Path.GetRelativePath(gameStaging, file);
                         var destination = Path.Combine(gameTarget, relative);
+
+                        // A backup may hold a raw copy of the database; it must not replace the restored one.
+                        if (IsDatabaseFile(destination, restoredDatabase))
+                        {
+                            continue;
+                        }
+
                         Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
                         File.Copy(file, destination, overwrite: true);
                         gameFiles++;
@@ -707,8 +716,12 @@ public sealed class BackupService
     /// <summary>Computes the fingerprint of a game folder from its relative file list and content hashes.</summary>
     /// <param name="folder">The game folder.</param>
     /// <param name="excludedFolders">Folders inside it to ignore, such as a backup destination.</param>
+    /// <param name="databaseFile">The SQLite database file to ignore when it lies inside the folder.</param>
     /// <returns>The lowercase hex fingerprint, or an empty string when the folder is absent or empty.</returns>
-    public static string FingerprintGameFolder(string folder, IReadOnlyCollection<string>? excludedFolders = null)
+    public static string FingerprintGameFolder(
+        string folder,
+        IReadOnlyCollection<string>? excludedFolders = null,
+        string? databaseFile = null)
     {
         if (string.IsNullOrWhiteSpace(folder) || !Directory.Exists(folder))
         {
@@ -716,7 +729,10 @@ public sealed class BackupService
         }
 
         var excluded = (excludedFolders ?? []).Select(Path.GetFullPath).ToArray();
-        var gameFiles = CollectGameFiles(Path.GetFullPath(folder), excluded);
+        var gameFiles = CollectGameFiles(
+            Path.GetFullPath(folder),
+            excluded,
+            databaseFile is null ? null : Path.GetFullPath(databaseFile));
         if (gameFiles.Length == 0)
         {
             return string.Empty;
@@ -1548,9 +1564,37 @@ public sealed class BackupService
         }
     }
 
+    /// <summary>The database file of a SQLite connection, or <see langword="null"/> for any other database.</summary>
+    private static string? DatabaseFile(string connectionString, PersistenceProvider provider) =>
+        provider == PersistenceProvider.Sqlite && SqliteDataSource(connectionString) is { IsSuccess: true } source
+            ? source.Value
+            : null;
+
+    /// <summary>
+    /// Whether a file is a server lock, or the database or one of its companions. The database is saved by its
+    /// own consistent dump, and a lock is held open by the running server.
+    /// </summary>
+    private static bool IsDatabaseFile(string path, string? database)
+    {
+        if (path.EndsWith(ServerDatabaseLock.FileSuffix, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (database is null || !path.StartsWith(database, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var rest = path[database.Length..];
+        return rest is "" or "-wal" or "-shm" or "-journal"
+            || rest.StartsWith(".before-restore-", StringComparison.OrdinalIgnoreCase);
+    }
+
     private static ImmutableArray<(string Relative, string Full)> CollectGameFiles(
         string root,
-        IReadOnlyCollection<string> excludedFolders)
+        IReadOnlyCollection<string> excludedFolders,
+        string? database)
     {
         var files = new List<(string Relative, string Full)>();
         var excluded = excludedFolders
@@ -1558,14 +1602,15 @@ public sealed class BackupService
             .Select(folder => Path.TrimEndingDirectorySeparator(folder))
             .ToArray();
 
-        Walk(root, root, files, excluded);
+        Walk(root, root, files, excluded, database);
         return [.. files.OrderBy(file => file.Relative, StringComparer.Ordinal)];
 
         static void Walk(
             string root,
             string current,
             List<(string Relative, string Full)> files,
-            string[] excluded)
+            string[] excluded,
+            string? database)
         {
             foreach (var directory in Directory.EnumerateDirectories(current))
             {
@@ -1581,13 +1626,13 @@ public sealed class BackupService
                     continue;
                 }
 
-                Walk(root, directory, files, excluded);
+                Walk(root, directory, files, excluded, database);
             }
 
             foreach (var file in Directory.EnumerateFiles(current))
             {
                 var full = Path.GetFullPath(file);
-                if (IsExcluded(full, excluded))
+                if (IsExcluded(full, excluded) || IsDatabaseFile(full, database))
                 {
                     continue;
                 }

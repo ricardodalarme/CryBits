@@ -11,6 +11,9 @@ namespace CryBits.Persistence.EntityFrameworkCore;
 /// </remarks>
 public sealed class ServerDatabaseLock : IDisposable
 {
+    /// <summary>The ending of the lock file's name, which tools that copy a folder skip.</summary>
+    public const string FileSuffix = ".server-lock";
+
     private readonly FileStream? _file;
 
     private ServerDatabaseLock(FileStream? file) => _file = file;
@@ -32,7 +35,7 @@ public sealed class ServerDatabaseLock : IDisposable
             return new ServerDatabaseLock(null);
         }
 
-        var path = Path.GetFullPath(database) + ".server-lock";
+        var path = Path.GetFullPath(database) + FileSuffix;
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         try
         {
