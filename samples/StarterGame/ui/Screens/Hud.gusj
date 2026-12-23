@@ -10509,184 +10509,94 @@
           "ValueAsString": "rpg.undo_custom_stats"
         },
         {
-          "Name": "StaminaBar.Parent",
+          "Name": "VitalBars.Parent",
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "Vitals"
         },
         {
-          "Name": "StaminaBar.X",
+          "Name": "VitalBars.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 12
+          "ValueAsFloat": 12.0
         },
         {
-          "Name": "StaminaBar.Y",
+          "Name": "VitalBars.Y",
           "Type": "float",
           "SetsValue": true,
           "ValueAsFloat": 108.0
         },
         {
-          "Name": "StaminaBar.XUnits",
+          "Name": "VitalBars.XUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
-          "Name": "StaminaBar.XOrigin",
+          "Name": "VitalBars.XOrigin",
           "Type": "HorizontalAlignment",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
-          "Name": "StaminaBar.YUnits",
+          "Name": "VitalBars.YUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 1
         },
         {
-          "Name": "StaminaBar.YOrigin",
+          "Name": "VitalBars.YOrigin",
           "Type": "VerticalAlignment",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
-          "Name": "StaminaBar.Width",
+          "Name": "VitalBars.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 276
+          "ValueAsFloat": 276.0
         },
         {
-          "Name": "StaminaBar.WidthUnits",
+          "Name": "VitalBars.WidthUnits",
           "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
-          "Name": "StaminaBar.Height",
+          "Name": "VitalBars.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 22
+          "ValueAsFloat": 0.0
         },
         {
-          "Name": "StaminaBar.HeightUnits",
+          "Name": "VitalBars.HeightUnits",
           "Type": "DimensionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 0
+          "ValueAsInt": 4
         },
         {
-          "Name": "StaminaBar.ValueName",
-          "Type": "string",
+          "Name": "VitalBars.ChildrenLayout",
+          "Type": "ChildrenLayout",
           "SetsValue": true,
-          "ValueAsString": "vital.stamina.percent"
+          "ValueAsInt": 2
         },
         {
-          "Name": "StaminaBar.VisibleName",
-          "Type": "string",
+          "Name": "VitalBars.WrapsChildren",
+          "Type": "bool",
           "SetsValue": true,
-          "ValueAsString": "vital.stamina.visible"
+          "ValueAsBool": true
         },
         {
-          "Name": "StaminaBar.IndicatorInstance.Red",
-          "Type": "int",
-          "SetsValue": true,
-          "ValueAsInt": 90
-        },
-        {
-          "Name": "StaminaBar.IndicatorInstance.Green",
-          "Type": "int",
-          "SetsValue": true,
-          "ValueAsInt": 200
-        },
-        {
-          "Name": "StaminaBar.IndicatorInstance.Blue",
-          "Type": "int",
-          "SetsValue": true,
-          "ValueAsInt": 120
-        },
-        {
-          "Name": "StaminaText.Parent",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "Vitals"
-        },
-        {
-          "Name": "StaminaText.X",
+          "Name": "VitalBars.StackSpacing",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 20
+          "ValueAsFloat": 2.0
         },
         {
-          "Name": "StaminaText.Y",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 110.0
-        },
-        {
-          "Name": "StaminaText.XUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "StaminaText.XOrigin",
-          "Type": "HorizontalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "StaminaText.YUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 1
-        },
-        {
-          "Name": "StaminaText.YOrigin",
-          "Type": "VerticalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "StaminaText.Width",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 260
-        },
-        {
-          "Name": "StaminaText.WidthUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "StaminaText.Height",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 20
-        },
-        {
-          "Name": "StaminaText.HeightUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "StaminaText.ValueName",
+          "Name": "VitalBars.ListName",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "vital.stamina.value"
-        },
-        {
-          "Name": "StaminaText.VisibleName",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "vital.stamina.visible"
-        },
-        {
-          "Name": "StaminaText.Text",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": ""
+          "ValueAsString": "player.vitals"
         },
         {
           "Name": "InventoryFilter.Parent",
@@ -11989,12 +11899,8 @@
       "BaseType": "Controls/ButtonStandard"
     },
     {
-      "Name": "StaminaBar",
-      "BaseType": "Controls/ProgressBar"
-    },
-    {
-      "Name": "StaminaText",
-      "BaseType": "Controls/Label"
+      "Name": "VitalBars",
+      "BaseType": "Container"
     },
     {
       "Name": "InventoryFilter",

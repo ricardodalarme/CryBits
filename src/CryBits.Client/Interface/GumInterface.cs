@@ -844,9 +844,16 @@ public sealed partial class GumInterface
             waiting);
         _grids.Add(grid);
 
+        var bars = new List<(GraphicalUiElement Visual, ProgressBar Bar, Label Text)>();
         _refresh.Add(() =>
         {
             IReadOnlyList<ListEntry> entries = _bindings.Lists[list]();
+            if (bars.Count > 0 || entries.Any(entry => entry.Bar is not null))
+            {
+                ShowBars(container, bars, entries);
+                return;
+            }
+
             if (entries.Any(entry => entry.Slot is not null))
             {
                 foreach (var (button, _) in buttons)
@@ -899,6 +906,51 @@ public sealed partial class GumInterface
             }
         });
     }
+
+    /// <summary>Shows each row as the game's progress bar with its text over it.</summary>
+    private void ShowBars(
+        GraphicalUiElement container,
+        List<(GraphicalUiElement Visual, ProgressBar Bar, Label Text)> bars,
+        IReadOnlyList<ListEntry> entries)
+    {
+        while (bars.Count < entries.Count)
+        {
+            GraphicalUiElement visual = Template("Controls/ProgressBar");
+            GraphicalUiElement text = Template("Controls/Label");
+            visual.WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+            visual.Height = 20;
+            visual.HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute;
+            text.X = 8;
+            text.Y = 1;
+            visual.Children.Add(text);
+            container.Children.Add(visual);
+            bars.Add((
+                visual,
+                (ProgressBar)((InteractiveGue)visual).FormsControlAsObject!,
+                (Label)((InteractiveGue)text).FormsControlAsObject!));
+        }
+
+        for (var index = 0; index < bars.Count; index++)
+        {
+            var (visual, bar, text) = bars[index];
+            visual.Visible = index < entries.Count;
+            // One bar fills the list; more are paired so a game with several stays compact.
+            visual.Width = entries.Count > 1 ? (container.AbsoluteWidth - container.StackSpacing) / 2 : container.AbsoluteWidth;
+            if (index < entries.Count && entries[index].Bar is { } fill)
+            {
+                text.Text = entries[index].Text;
+                bar.Value = fill.Percent;
+                GraphicalUiElement? indicator = visual.GetGraphicalUiElementByName("IndicatorInstance");
+                indicator?.SetProperty("Red", (int)fill.Color.R);
+                indicator?.SetProperty("Green", (int)fill.Color.G);
+                indicator?.SetProperty("Blue", (int)fill.Color.B);
+            }
+        }
+    }
+
+    private GraphicalUiElement Template(string component) =>
+        _project.Components.FirstOrDefault(candidate => candidate.Name == component)?.ToGraphicalUiElement()
+        ?? throw new InvalidDataException($"The interface needs the component '{component}' for bar lists.");
 
     private static ItemGridStyle ReadGridStyle(ScreenSave screen, InstanceSave instance)
     {

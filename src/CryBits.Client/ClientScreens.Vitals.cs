@@ -1,6 +1,7 @@
 using CryBits.Client.Interface;
 using System.Globalization;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Components;
 
 namespace CryBits.Client;
 
@@ -30,6 +31,23 @@ public sealed partial class ClientScreens
         "rpg.shop_filter_prev" => () => CycleCategoryFilter(ItemGridKind.Shop, -1),
         _ => null,
     };
+
+    private IReadOnlyList<ListEntry> VitalRows()
+    {
+        var all = Content.Definitions.Vitals.All;
+        var count = Math.Min(all.Length, CustomVitals.Capacity);
+        var rows = new List<ListEntry>(count);
+        for (var index = 0; index < count; index++)
+        {
+            var key = all[index].Key;
+            rows.Add(new ListEntry(
+                VitalText(key),
+                static () => { },
+                Bar: new ListBar(VitalPercent(key), all[index].Color)));
+        }
+
+        return rows;
+    }
 
     private string VitalText(string key)
     {
@@ -62,7 +80,7 @@ public sealed partial class ClientScreens
     private bool TryVital(string key, out VitalDefinition? definition, out int index)
     {
         var all = Content.Definitions.Vitals.All;
-        var count = Math.Min(all.Length, 14);
+        var count = Math.Min(all.Length, CustomVitals.Capacity);
         for (var candidate = 0; candidate < count; candidate++)
         {
             if (string.Equals(all[candidate].Key, key, StringComparison.Ordinal))

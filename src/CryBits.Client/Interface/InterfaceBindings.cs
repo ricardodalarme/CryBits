@@ -43,7 +43,18 @@ public enum ItemGridKind : byte
 /// <param name="Activate">What clicking, or confirming with keyboard or gamepad, does.</param>
 /// <param name="Slot">When set, the row is shown as a square of an item grid.</param>
 /// <param name="Equip">What the equip key or button does, or <see langword="null"/> when the row cannot be equipped.</param>
-public sealed record ListEntry(string Text, Action Activate, ItemSlot? Slot = null, Action? Equip = null);
+/// <param name="Bar">When set, the row is shown as a progress bar with the text over it.</param>
+public sealed record ListEntry(
+    string Text,
+    Action Activate,
+    ItemSlot? Slot = null,
+    Action? Equip = null,
+    ListBar? Bar = null);
+
+/// <summary>The fill and colour of a list row shown as a progress bar.</summary>
+/// <param name="Percent">How full the bar is, from 0 to 100.</param>
+/// <param name="Color">The fill colour.</param>
+public readonly record struct ListBar(double Percent, LookTint Color);
 
 /// <summary>One square of an item grid.</summary>
 /// <param name="Icon">The item picture, or <see langword="null"/> for a square without an icon.</param>

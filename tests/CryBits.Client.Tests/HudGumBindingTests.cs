@@ -1,5 +1,8 @@
 using System.Text.Json;
 using CryBits.Client;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
 using CryBits.Client.Replication;
 using CryBits.Client.Session;
 using CryBits.Client.Settings;
@@ -49,6 +52,45 @@ public sealed class HudGumBindingTests
         Assert.Contains("key_bindings", bound["KeyBindingsButton.ActionName"], StringComparison.Ordinal);
 
         Assert.Equal("hud.help", bound["Help.ValueName"]);
+    }
+
+    [Fact]
+    public void The_hud_lists_a_bar_for_every_vital_of_the_game()
+    {
+        ContentSnapshot basic = ClientContentFixture.ItemSnapshot();
+        VitalDefinition[] vitals = [.. new[] { "stamina", "hunger" }.Select((key, index) => new VitalDefinition
+        {
+            Id = new ContentId<VitalDefinition>(Guid.Parse($"93000000-0000-4000-8000-00000000000{index + 1}")),
+            Key = key,
+            Name = new LocalizationKey($"vital.{key}.name"),
+            Maximum = 100,
+            StartingAmount = 100,
+        })];
+        var content = new ContentSnapshot(
+            basic.Revision,
+            basic.SchemaVersion,
+            basic.Definitions with { Vitals = new DefinitionCatalog<VitalDefinition>(vitals) },
+            basic.Maps,
+            basic.Assets,
+            basic.Rules,
+            basic.Localization);
+        var world = new ReplicaWorld();
+        var screens = new ClientScreens(
+            HostTestKit.Session(HostTestKit.OnlineOptions()),
+            new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty)),
+            world,
+            new ClientUiLocalPlayer { Key = Local, Name = "Hero" },
+            () => content,
+            new ClientOptionsStore(Path.Combine(
+                Directory.CreateTempSubdirectory("crybits-hud-vitals-").FullName,
+                "user-options.txt")));
+        using JsonDocument document = JsonDocument.Parse(File.ReadAllText(
+            Path.Combine(AppContext.BaseDirectory, "ui", "Screens", "Hud.gusj")));
+
+        var rows = screens.Bindings.Lists[Variables(document)["VitalBars.ListName"]]();
+
+        Assert.Equal(2, rows.Count);
+        Assert.All(rows, row => Assert.NotNull(row.Bar));
     }
 
     [Fact]
