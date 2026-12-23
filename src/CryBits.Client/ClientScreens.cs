@@ -111,6 +111,7 @@ public sealed partial class ClientScreens
     public void Update()
     {
         ApplyCompletions();
+        LeaveIfDisconnected();
 
         if (_running.IsCompleted)
         {
@@ -136,6 +137,20 @@ public sealed partial class ClientScreens
         UpdateGridWaiting();
         UpdatePartyWaiting();
         UpdateTradeWaiting();
+    }
+
+    // Without this the world just freezes on screen when the server closes the session.
+    private void LeaveIfDisconnected()
+    {
+        if (Screen == "Hud" && !_session.IsActive && _running.IsCompleted && _pending is null)
+        {
+            Run(async () =>
+            {
+                await _session.DisconnectAsync();
+                Open("Login");
+                Status = Local("ui.connection.lost", "You were disconnected from the server. Log in again.");
+            });
+        }
     }
 
     /// <summary>Signs in and moves to the character screen.</summary>
@@ -282,29 +297,29 @@ public sealed partial class ClientScreens
                 RecordTradeUpdate(raised);
                 break;
             case ClientEventKind.CommandRejected:
-            {
-                _dialogueWaiting = false;
-                var reason = (CommandRejectionReason)raised.Detail;
-                if (RefusalText(reason) is { } why)
                 {
-                    RefuseWaiting(why);
-                    RefusePartyWaiting(why);
-                    RefuseTradeWaiting(why);
-                    Log(why);
-                }
-                else
-                {
-                    string refused = Local("ui.refusal.default", "The server refused that.");
-                    if (RefuseWaiting(refused)
-                        | RefusePartyWaiting(refused)
-                        | RefuseTradeWaiting(refused))
+                    _dialogueWaiting = false;
+                    var reason = (CommandRejectionReason)raised.Detail;
+                    if (RefusalText(reason) is { } why)
                     {
-                        Log(refused);
+                        RefuseWaiting(why);
+                        RefusePartyWaiting(why);
+                        RefuseTradeWaiting(why);
+                        Log(why);
                     }
-                }
+                    else
+                    {
+                        string refused = Local("ui.refusal.default", "The server refused that.");
+                        if (RefuseWaiting(refused)
+                            | RefusePartyWaiting(refused)
+                            | RefuseTradeWaiting(refused))
+                        {
+                            Log(refused);
+                        }
+                    }
 
-                break;
-            }
+                    break;
+                }
             case ClientEventKind.Experience when raised.Subject == self:
                 Log(Format("ui.chat.experience", "You gain {0} experience.", raised.Amount));
                 break;

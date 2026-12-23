@@ -293,6 +293,38 @@ public sealed class OnlineTwoPlayerTests
     }
 
     [Fact]
+    public async Task A_player_the_server_drops_is_sent_back_to_the_login_screen()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        Server server = await Server.StartAsync(ct);
+        await using LiveClientSession client = server.Client();
+        await using (LiveClientSession setup = server.Client())
+        {
+            await JoinAsync(setup, "dropped", "Alice", ct);
+            AssertOk(await setup.DisconnectAsync(ct));
+        }
+
+        ClientScreens screens = Screens(client);
+        screens.LogIn("dropped", "password-1");
+        await PumpUntilAsync(screens, () => screens.Screen == "Characters", ct);
+        screens.Play("Alice");
+        await PumpUntilAsync(screens, () => screens.Screen == "Hud", ct);
+
+        await server.DisposeAsync();
+
+        await WaitUntilAsync(
+            () => screens.Screen == "Login",
+            () =>
+            {
+                var applied = client.Pump();
+                screens.Update();
+                return applied;
+            },
+            ct);
+        Assert.Contains("disconnected", screens.Status, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task A_player_talks_to_the_shopkeeper_buys_sells_and_is_refused_what_they_cannot_afford()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
