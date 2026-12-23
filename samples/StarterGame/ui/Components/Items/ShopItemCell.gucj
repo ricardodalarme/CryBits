@@ -9,7 +9,7 @@
           "Name": "Background.Blue",
           "Type": "int",
           "SetsValue": true,
-          "ValueAsInt": 177
+          "ValueAsInt": 52
         },
         {
           "Name": "Background.ExposeChildrenEvents",
@@ -21,7 +21,7 @@
           "Name": "Background.Green",
           "Type": "int",
           "SetsValue": true,
-          "ValueAsInt": 159
+          "ValueAsInt": 38
         },
         {
           "Name": "Background.Height",
@@ -39,7 +39,7 @@
           "Name": "Background.Red",
           "Type": "int",
           "SetsValue": true,
-          "ValueAsInt": 6
+          "ValueAsInt": 34
         },
         {
           "Name": "Background.SourceFile",
@@ -431,14 +431,6 @@
       ],
       "VariableLists": [
         {
-          "Name": "Background.VariableReferences",
-          "Type": "string",
-          "Category": "References",
-          "StringValues": [
-            "Color = Components/Styles.Primary.FillColor"
-          ]
-        },
-        {
           "Name": "FocusedIndicator.VariableReferences",
           "Type": "string",
           "Category": "References",
@@ -476,19 +468,19 @@
               "Name": "Background.Blue",
               "Type": "int",
               "SetsValue": true,
-              "ValueAsInt": 177
+              "ValueAsInt": 52
             },
             {
               "Name": "Background.Green",
               "Type": "int",
               "SetsValue": true,
-              "ValueAsInt": 159
+              "ValueAsInt": 38
             },
             {
               "Name": "Background.Red",
               "Type": "int",
               "SetsValue": true,
-              "ValueAsInt": 6
+              "ValueAsInt": 34
             },
             {
               "Name": "FocusedIndicator.Visible",
@@ -516,14 +508,6 @@
             }
           ],
           "VariableLists": [
-            {
-              "Name": "Background.VariableReferences",
-              "Type": "string",
-              "Category": "References",
-              "StringValues": [
-                "Color = Components/Styles.Primary.FillColor"
-              ]
-            },
             {
               "Name": "TextInstance.VariableReferences",
               "Type": "string",
@@ -541,19 +525,19 @@
               "Name": "Background.Blue",
               "Type": "int",
               "SetsValue": true,
-              "ValueAsInt": 80
+              "ValueAsInt": 36
             },
             {
               "Name": "Background.Green",
               "Type": "int",
               "SetsValue": true,
-              "ValueAsInt": 70
+              "ValueAsInt": 30
             },
             {
               "Name": "Background.Red",
               "Type": "int",
               "SetsValue": true,
-              "ValueAsInt": 70
+              "ValueAsInt": 30
             },
             {
               "Name": "FocusedIndicator.Visible",
@@ -581,14 +565,6 @@
             }
           ],
           "VariableLists": [
-            {
-              "Name": "Background.VariableReferences",
-              "Type": "string",
-              "Category": "References",
-              "StringValues": [
-                "Color = Components/Styles.DarkGray.FillColor"
-              ]
-            },
             {
               "Name": "TextInstance.VariableReferences",
               "Type": "string",
@@ -606,19 +582,19 @@
               "Name": "Background.Blue",
               "Type": "int",
               "SetsValue": true,
-              "ValueAsInt": 193
+              "ValueAsInt": 120
             },
             {
               "Name": "Background.Green",
               "Type": "int",
               "SetsValue": true,
-              "ValueAsInt": 180
+              "ValueAsInt": 84
             },
             {
               "Name": "Background.Red",
               "Type": "int",
               "SetsValue": true,
-              "ValueAsInt": 74
+              "ValueAsInt": 72
             },
             {
               "Name": "FocusedIndicator.Visible",
@@ -646,14 +622,6 @@
             }
           ],
           "VariableLists": [
-            {
-              "Name": "Background.VariableReferences",
-              "Type": "string",
-              "Category": "References",
-              "StringValues": [
-                "Color = Components/Styles.PrimaryLight.FillColor"
-              ]
-            },
             {
               "Name": "TextInstance.VariableReferences",
               "Type": "string",
@@ -671,19 +639,19 @@
               "Name": "Background.Blue",
               "Type": "int",
               "SetsValue": true,
-              "ValueAsInt": 137
+              "ValueAsInt": 36
             },
             {
               "Name": "Background.Green",
               "Type": "int",
               "SetsValue": true,
-              "ValueAsInt": 120
+              "ValueAsInt": 25
             },
             {
               "Name": "Background.Red",
               "Type": "int",
               "SetsValue": true,
-              "ValueAsInt": 4
+              "ValueAsInt": 22
             },
             {
               "Name": "FocusedIndicator.Visible",
@@ -712,14 +680,6 @@
           ],
           "VariableLists": [
             {
-              "Name": "Background.VariableReferences",
-              "Type": "string",
-              "Category": "References",
-              "StringValues": [
-                "Color = Components/Styles.PrimaryDark.FillColor"
-              ]
-            },
-            {
               "Name": "TextInstance.VariableReferences",
               "Type": "string",
               "Category": "References",
@@ -736,19 +696,19 @@
               "Name": "Background.Blue",
               "Type": "int",
               "SetsValue": true,
-              "ValueAsInt": 193
+              "ValueAsInt": 120
             },
             {
               "Name": "Background.Green",
               "Type": "int",
               "SetsValue": true,
-              "ValueAsInt": 180
+              "ValueAsInt": 84
             },
             {
               "Name": "Background.Red",
               "Type": "int",
               "SetsValue": true,
-              "ValueAsInt": 74
+              "ValueAsInt": 72
             },
             {
               "Name": "FocusedIndicator.Visible",
@@ -776,14 +736,6 @@
             }
           ],
           "VariableLists": [
-            {
-              "Name": "Background.VariableReferences",
-              "Type": "string",
-              "Category": "References",
-              "StringValues": [
-                "Color = Components/Styles.PrimaryLight.FillColor"
-              ]
-            },
             {
               "Name": "TextInstance.VariableReferences",
               "Type": "string",
@@ -801,19 +753,19 @@
               "Name": "Background.Blue",
               "Type": "int",
               "SetsValue": true,
-              "ValueAsInt": 177
+              "ValueAsInt": 52
             },
             {
               "Name": "Background.Green",
               "Type": "int",
               "SetsValue": true,
-              "ValueAsInt": 159
+              "ValueAsInt": 38
             },
             {
               "Name": "Background.Red",
               "Type": "int",
               "SetsValue": true,
-              "ValueAsInt": 6
+              "ValueAsInt": 34
             },
             {
               "Name": "FocusedIndicator.Visible",
@@ -841,14 +793,6 @@
             }
           ],
           "VariableLists": [
-            {
-              "Name": "Background.VariableReferences",
-              "Type": "string",
-              "Category": "References",
-              "StringValues": [
-                "Color = Components/Styles.Primary.FillColor"
-              ]
-            },
             {
               "Name": "TextInstance.VariableReferences",
               "Type": "string",
@@ -866,19 +810,19 @@
               "Name": "Background.Blue",
               "Type": "int",
               "SetsValue": true,
-              "ValueAsInt": 80
+              "ValueAsInt": 36
             },
             {
               "Name": "Background.Green",
               "Type": "int",
               "SetsValue": true,
-              "ValueAsInt": 70
+              "ValueAsInt": 30
             },
             {
               "Name": "Background.Red",
               "Type": "int",
               "SetsValue": true,
-              "ValueAsInt": 70
+              "ValueAsInt": 30
             },
             {
               "Name": "FocusedIndicator.Visible",
@@ -906,14 +850,6 @@
             }
           ],
           "VariableLists": [
-            {
-              "Name": "Background.VariableReferences",
-              "Type": "string",
-              "Category": "References",
-              "StringValues": [
-                "Color = Components/Styles.DarkGray.FillColor"
-              ]
-            },
             {
               "Name": "TextInstance.VariableReferences",
               "Type": "string",
