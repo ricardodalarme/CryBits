@@ -683,7 +683,12 @@ public sealed partial class ClientScreens
     // A square for one traded stack; an item the client does not know stays a text row.
     private ItemSlot? TradeSlot(ContentId<ItemDefinition> item, string badge, string tooltip) =>
         Content.Definitions.Items.TryGet(item, out var definition)
-            ? new ItemSlot(definition.Icon, badge, tooltip)
+            ? new ItemSlot(
+                definition.Icon,
+                badge,
+                tooltip,
+                RarityOf(definition),
+                Accent: RarityTintOf(definition))
             : null;
 
     private void BindTrade(InterfaceBindings b)

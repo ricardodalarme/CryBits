@@ -180,9 +180,24 @@ public static class CharacterLookResolver
                     layers.RemoveAll(candidate => candidate.Layer.Role == hidden);
                 }
 
+                EquipmentSlotDefinition? slotDefinition = null;
+                if (slot >= EquipmentSlotCatalog.BuiltInCapacity
+                    && EquipmentSlotCatalog.TryGet(
+                        definitions,
+                        slot - EquipmentSlotCatalog.BuiltInCapacity,
+                        out var foundSlot,
+                        out _))
+                {
+                    slotDefinition = foundSlot;
+                }
+
                 foreach (LookLayer layer in appearance.AddLayers)
                 {
-                    layers.Add(new LayerSource(layer, layers.Count));
+                    var resolvedLayer = slotDefinition is { } slotInfo
+                        && layer.Role == LookLayerRole.Extra
+                        ? layer with { Role = slotInfo.LookRole }
+                        : layer;
+                    layers.Add(new LayerSource(resolvedLayer, layers.Count));
                 }
             }
         }

@@ -26,6 +26,7 @@ internal static class ClientContentFixture
     public static readonly ContentId<NpcDefinition> Spider = new(Guid.Parse("e4444444-4444-4444-8444-444444444444"));
     public static readonly ContentId<DialogueDefinition> MerchantDialogue = new(Guid.Parse("f1111111-1111-4111-8111-111111111111"));
     public static readonly ContentId<QuestDefinition> SpiderQuest = new(Guid.Parse("f2222222-2222-4222-8222-222222222222"));
+    public static readonly ContentId<RarityDefinition> RareRarity = new(Guid.Parse("f3333333-3333-4333-8333-333333333333"));
 
     public static ContentSnapshot Snapshot() =>
         new(
@@ -94,6 +95,7 @@ internal static class ClientContentFixture
                         MaxStack = 1,
                         Price = 60,
                         Modifiers = [new AttributeModifier(AttributeKind.Strength, 4)],
+                        Rarity = RareRarity,
                     },
                 ]),
                 DefinitionCatalog<NpcDefinition>.Empty,
@@ -106,7 +108,20 @@ internal static class ClientContentFixture
                         Items = [new ShopItem(Potion, 15, 7), new ShopItem(Sword, 60, 30)],
                     },
                 ]),
-                DefinitionCatalog<TilesetDefinition>.Empty),
+                DefinitionCatalog<TilesetDefinition>.Empty)
+            with
+            {
+                Rarities = new DefinitionCatalog<RarityDefinition>(
+                [
+                    new RarityDefinition
+                    {
+                        Id = RareRarity,
+                        Key = "rare",
+                        Name = new LocalizationKey("rarity.rare.name"),
+                        Color = new LookTint(110, 170, 255),
+                    },
+                ]),
+            },
             new MapCatalog([SceneFixture.Map(Map)]),
             AssetCatalog.Empty,
             GameRules.Default,
@@ -123,6 +138,7 @@ internal static class ClientContentFixture
                         .Add(new LocalizationKey("item.gold.name"), "Gold")
                         .Add(new LocalizationKey("item.potion.name"), "Potion")
                         .Add(new LocalizationKey("item.sword.name"), "Sword")
+                        .Add(new LocalizationKey("rarity.rare.name"), "Rare")
                         .Add(new LocalizationKey("shop.fixture.name"), "General Store")
                         .Add(new LocalizationKey("npc.merchant.name"), "Bruno")
                         .Add(new LocalizationKey("npc.villager.name"), "Lia")

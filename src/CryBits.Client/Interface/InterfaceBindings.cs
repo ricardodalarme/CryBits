@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
 namespace CryBits.Client.Interface;
@@ -49,13 +50,15 @@ public sealed record ListEntry(string Text, Action Activate, ItemSlot? Slot = nu
 /// <param name="Badge">A short text in the corner, such as a stack count or a price.</param>
 /// <param name="Tooltip">What hovering shows, or empty.</param>
 /// <param name="Rarity">How rare the item is, used for the tooltip colour and cell accent.</param>
+/// <param name="Accent">The colour of the content-defined rarity, or <see langword="null"/> to use the built-in rarity colour.</param>
 /// <param name="IsEmpty">Whether the square is an empty slot that cannot be dragged.</param>
 public sealed record ItemSlot(
     AssetId? Icon,
     string Badge = "",
     string Tooltip = "",
     ItemRarity Rarity = ItemRarity.Common,
-    bool IsEmpty = false);
+    bool IsEmpty = false,
+    LookTint? Accent = null);
 
 /// <summary>An item dropped from one grid cell onto another grid cell.</summary>
 /// <param name="SourceGrid">The list name of the grid the drag started in.</param>
