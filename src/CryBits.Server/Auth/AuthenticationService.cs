@@ -234,7 +234,8 @@ public sealed class AuthenticationService : IAuthenticationService
 /// The provider-defined account status policy.
 /// </summary>
 /// <remarks>
-/// Status zero is an active account. Every other provider status (disabled, suspended, banned) refuses
+/// Status zero is an active account, and <see cref="Muted"/> is a chat mute that still permits a login.
+/// Every other provider status (disabled, suspended, banned) refuses
 /// the session before a character can be selected. The numeric values are deployment data, not protocol
 /// codes.
 /// </remarks>
@@ -243,8 +244,11 @@ public static class AccountStatusPolicy
     /// <summary>The active status value.</summary>
     public const short Active = 0;
 
+    /// <summary>The status flag of an account whose chat is muted.</summary>
+    public const short Muted = 0x100;
+
     /// <summary>Returns whether the status permits a login.</summary>
     /// <param name="status">The provider-defined status.</param>
-    /// <returns><see langword="true"/> only for <see cref="Active"/>.</returns>
-    public static bool IsActive(short status) => status == Active;
+    /// <returns><see langword="true"/> for <see cref="Active"/>, muted or not.</returns>
+    public static bool IsActive(short status) => (status & ~Muted) == Active;
 }

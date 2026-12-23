@@ -277,7 +277,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         PartyService = new PartyService(StoreFactory);
         Authentication = authentication ?? new AuthenticationService(StoreFactory, hasher, bans: Bans);
         Claims = new CharacterClaims(id => Persistence!.HasPendingSave(id), TimeSpan.FromSeconds(1));
-        Characters = characters ?? new CharacterService(StoreFactory, PartyService, claims: Claims);
+        Characters = characters ?? new CharacterService(StoreFactory, PartyService, claims: Claims, moderation: Moderation);
         Spawner = spawnerFactory?.Invoke(Parties) ?? new CharacterSpawner(Parties);
         Worker = new RepositoryWriteWorker(CharactersRepository);
         Persistence = new TickCharacterPersistence(
@@ -443,6 +443,9 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
 
     /// <summary>The persistent ban service when the harness enforces bans.</summary>
     public IBanService? Bans { get; }
+
+    /// <summary>The mute view selection reports to.</summary>
+    public ModerationCache Moderation { get; } = new();
 
     /// <summary>The tick-boundary administrative teleport queue the mounted host consumes.</summary>
     public AdminTeleportQueue AdminTeleports { get; } = new();

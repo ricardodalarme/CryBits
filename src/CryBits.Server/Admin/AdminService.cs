@@ -8,6 +8,7 @@ using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Collections;
 using CryBits.Core.Results;
 using CryBits.Networking.Messages;
+using CryBits.Persistence;
 using CryBits.Persistence.Models;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
@@ -437,9 +438,9 @@ public sealed class AdminService : IAdminService
             case "unban":
                 return await UnbanAsync(command, cancellationToken).ConfigureAwait(false);
             case "mute":
-                return Mute(command, muted: true);
+                return await MuteAsync(command, muted: true, cancellationToken).ConfigureAwait(false);
             case "unmute":
-                return Mute(command, muted: false);
+                return await MuteAsync(command, muted: false, cancellationToken).ConfigureAwait(false);
             case "teleport":
                 return Teleport(command);
             case "announce":
@@ -470,6 +471,12 @@ public sealed class AdminService : IAdminService
         }
 
         var username = command.Arguments[0].Trim();
+        if (await FindAccountAsync(username, cancellationToken).ConfigureAwait(false) is { } account
+            && CheckRank(command, account.Id, AdminPermissions.RoleFor(account.Access)) is { IsFailure: true } refused)
+        {
+            return Result<AdminCommandResult>.Fail(refused.Error);
+        }
+
         var issued = await _recovery
             .IssueAdminResetTokenAsync(username, cancellationToken)
             .ConfigureAwait(false);
@@ -506,6 +513,15 @@ public sealed class AdminService : IAdminService
         var reason = command.Arguments.Count > 1 ? string.Join(' ', command.Arguments.Skip(1)).Trim() : string.Empty;
         var accountId = FindOnlineAccountId(target);
         var disconnected = 0;
+
+        foreach (var actor in _sessions.Sessions)
+        {
+            if (MatchesKick(actor, target, accountId)
+                && CheckRank(command, actor.AccountId, AdminPermissions.RoleFor(actor.AccessLevel)) is { IsFailure: true } refused)
+            {
+                return Result<AdminCommandResult>.Fail(refused.Error);
+            }
+        }
 
         foreach (var actor in _sessions.Sessions)
         {
@@ -564,6 +580,12 @@ public sealed class AdminService : IAdminService
         if (resolved.IsFailure)
         {
             return Result<AdminCommandResult>.Fail(resolved.Error);
+        }
+
+        var ranked = await CheckRankAsync(command, resolved.Value, cancellationToken).ConfigureAwait(false);
+        if (ranked.IsFailure)
+        {
+            return Result<AdminCommandResult>.Fail(ranked.Error);
         }
 
         var reason = command.Arguments.Count > 1
@@ -634,7 +656,10 @@ public sealed class AdminService : IAdminService
                 values));
     }
 
-    private Result<AdminCommandResult> Mute(AdminCommand command, bool muted)
+    private async Task<Result<AdminCommandResult>> MuteAsync(
+        AdminCommand command,
+        bool muted,
+        CancellationToken cancellationToken)
     {
         if (command.Arguments.Count != 1 || string.IsNullOrWhiteSpace(command.Arguments[0]))
         {
@@ -648,56 +673,151 @@ public sealed class AdminService : IAdminService
                 AdminErrors.UnavailableError("Moderation state is not configured."));
         }
 
+        // An online character name first, as for kick; otherwise an account name, so a mute can be lifted
+        // or applied while the player is away.
         var target = command.Arguments[0].Trim();
-        var accountId = FindOnlineAccountId(target);
-        var affected = new HashSet<Guid>();
-
-        foreach (var actor in _sessions.Sessions)
-        {
-            if (!MatchesPlayer(actor, target, accountId) || actor.CharacterId == Guid.Empty)
-            {
-                continue;
-            }
-
-            if (muted)
-            {
-                _moderation.Mute(actor.CharacterId);
-                affected.Add(actor.CharacterId);
-            }
-            else if (_moderation.Unmute(actor.CharacterId))
-            {
-                affected.Add(actor.CharacterId);
-            }
-        }
-
-        if (affected.Count == 0 && !muted && Guid.TryParse(target, out var directCharacter))
-        {
-            if (_moderation.Unmute(directCharacter))
-            {
-                affected.Add(directCharacter);
-            }
-        }
-
-        if (affected.Count == 0)
+        var accountId = FindOnlineAccountId(target)
+            ?? (await FindAccountAsync(target, cancellationToken).ConfigureAwait(false))?.Id;
+        if (accountId is not { } id)
         {
             return Result<AdminCommandResult>.Fail(
-                AdminErrors.NotFoundError(
-                    muted
-                        ? $"No online player matches '{target}'."
-                        : $"No muted online player matches '{target}'."));
+                AdminErrors.NotFoundError($"No online player or account matches '{target}'."));
+        }
+
+        var ranked = await CheckRankAsync(command, new BanTarget(BanKind.Account, id.ToString("D")), cancellationToken)
+            .ConfigureAwait(false);
+        if (ranked.IsFailure)
+        {
+            return Result<AdminCommandResult>.Fail(ranked.Error);
+        }
+
+        var wasMuted = _moderation.IsMuted(id);
+        if (_store is not null)
+        {
+            await using var scope = await _store.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
+            var account = await scope.Accounts.GetAsync(id, cancellationToken).ConfigureAwait(false);
+            if (account.IsFailure)
+            {
+                return Result<AdminCommandResult>.Fail(
+                    AdminErrors.PersistenceFailedError($"The account could not be read: {account.Error.Code}."));
+            }
+
+            wasMuted |= (account.Value.Status & AccountStatusPolicy.Muted) != 0;
+            var status = muted
+                ? (short)(account.Value.Status | AccountStatusPolicy.Muted)
+                : (short)(account.Value.Status & ~AccountStatusPolicy.Muted);
+            if (status != account.Value.Status)
+            {
+                var stored = await scope.Accounts
+                    .UpdateAsync(
+                        account.Value with { Status = status, UpdatedAt = _timeProvider.GetUtcNow() },
+                        account.Value.Version,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+                if (stored.IsFailure)
+                {
+                    return Result<AdminCommandResult>.Fail(
+                        AdminErrors.PersistenceFailedError($"The mute could not be stored: {stored.Error.Code}."));
+                }
+            }
+        }
+
+        if (muted)
+        {
+            _moderation.Mute(id);
+        }
+        else
+        {
+            _moderation.Unmute(id);
+            if (!wasMuted)
+            {
+                return Result<AdminCommandResult>.Fail(AdminErrors.NotFoundError($"'{target}' is not muted."));
+            }
         }
 
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["target"] = target,
-            ["characters"] = affected.Count.ToString(CultureInfo.InvariantCulture),
+            ["account"] = id.ToString("D"),
             ["muted"] = muted.ToString(CultureInfo.InvariantCulture),
         };
         return Result<AdminCommandResult>.Ok(
-            new AdminCommandResult(
-                (muted ? "Muted " : "Unmuted ") + affected.Count.ToString(CultureInfo.InvariantCulture) + " character(s).",
-                values));
+            new AdminCommandResult((muted ? "Muted " : "Unmuted ") + $"the account of '{target}'.", values));
     }
+
+    /// <summary>Refuses a command against someone of an equal or higher role than the requester.</summary>
+    private Result CheckRank(AdminCommand command, Guid targetAccountId, AdminRole targetRole)
+    {
+        var role = AdminPermissions.RoleFor(command.AccessLevel);
+        return IsHost(command.RequestedBy)
+            || role == AdminRole.Owner
+            || targetAccountId == command.RequesterAccountId
+            || role > targetRole
+            ? Result.Ok()
+            : Result.Fail(new Error(
+                AdminErrors.Unauthorized,
+                $"The requester is not allowed to run '{command.Name}' on a player of an equal or higher role."));
+    }
+
+    /// <summary>Checks rank against everyone a ban or mute target covers, online or stored.</summary>
+    private async Task<Result> CheckRankAsync(
+        AdminCommand command,
+        BanTarget target,
+        CancellationToken cancellationToken)
+    {
+        if (IsHost(command.RequestedBy))
+        {
+            return Result.Ok();
+        }
+
+        foreach (var actor in _sessions.Sessions)
+        {
+            if (!Covers(target, actor))
+            {
+                continue;
+            }
+
+            var online = CheckRank(command, actor.AccountId, AdminPermissions.RoleFor(actor.AccessLevel));
+            if (online.IsFailure)
+            {
+                return online;
+            }
+        }
+
+        if (_store is null || target.Kind == BanKind.Address)
+        {
+            return Result.Ok();
+        }
+
+        await using var scope = await _store.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
+        var accountId = ParseTargetId(target.Key);
+        if (target.Kind == BanKind.Character)
+        {
+            var character = await scope.Characters.GetAsync(accountId, cancellationToken).ConfigureAwait(false);
+            if (character.IsFailure)
+            {
+                return character.Error.Code == PersistenceErrors.NotFound ? Result.Ok() : Result.Fail(character.Error);
+            }
+
+            accountId = character.Value.AccountId;
+        }
+
+        var account = await scope.Accounts.GetAsync(accountId, cancellationToken).ConfigureAwait(false);
+        if (account.IsFailure)
+        {
+            return account.Error.Code == PersistenceErrors.NotFound ? Result.Ok() : Result.Fail(account.Error);
+        }
+
+        return CheckRank(command, accountId, AdminPermissions.RoleFor(account.Value.Access));
+    }
+
+    private static bool Covers(BanTarget target, SessionActor actor) => target.Kind switch
+    {
+        BanKind.Account => actor.AccountId == ParseTargetId(target.Key),
+        BanKind.Character => actor.CharacterId == ParseTargetId(target.Key),
+        BanKind.Address => string.Equals(actor.RemoteAddress, target.Key, StringComparison.OrdinalIgnoreCase),
+        _ => false,
+    };
 
     private Result<AdminCommandResult> Teleport(AdminCommand command)
     {
@@ -754,6 +874,15 @@ public sealed class AdminService : IAdminService
         var target = command.Arguments[0].Trim();
         var accountId = FindOnlineAccountId(target);
         var queued = 0;
+
+        foreach (var actor in _sessions.Sessions)
+        {
+            if (MatchesPlayer(actor, target, accountId)
+                && CheckRank(command, actor.AccountId, AdminPermissions.RoleFor(actor.AccessLevel)) is { IsFailure: true } refused)
+            {
+                return Result<AdminCommandResult>.Fail(refused.Error);
+            }
+        }
 
         foreach (var actor in _sessions.Sessions)
         {
@@ -1066,7 +1195,13 @@ public sealed class AdminService : IAdminService
                 AdminErrors.NotFoundError($"No character matches '{value}'."));
         }
 
-        // Account resolution: username, existing account identity, or online character name.
+        // Unprefixed, an online character name wins, as for kick: it is the name players see. "account:"
+        // names an account only.
+        if (forcedKind is null && FindOnlineAccountId(value) is { } online)
+        {
+            return Result<BanTarget>.Ok(new BanTarget(BanKind.Account, online.ToString("D")));
+        }
+
         if (forcedKind is null or BanKind.Account)
         {
             if (forcedKind == BanKind.Account && Guid.TryParse(value, out var explicitId) && explicitId != Guid.Empty)
@@ -1078,12 +1213,6 @@ public sealed class AdminService : IAdminService
             if (account is not null)
             {
                 return Result<BanTarget>.Ok(new BanTarget(BanKind.Account, account.Id.ToString("D")));
-            }
-
-            var online = FindOnlineAccountId(value);
-            if (online is { } onlineAccount && onlineAccount != Guid.Empty)
-            {
-                return Result<BanTarget>.Ok(new BanTarget(BanKind.Account, onlineAccount.ToString("D")));
             }
 
             if (Guid.TryParse(value, out var guid) && guid != Guid.Empty)
