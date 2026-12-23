@@ -57,6 +57,29 @@ internal static class AuthoringJson
             return null;
         }
 
+        return Read(bytes, relativePath, typeInfo, diagnostics);
+    }
+
+    /// <summary>Reads and deserializes one document from bytes.</summary>
+    /// <typeparam name="T">The document DTO type.</typeparam>
+    /// <param name="bytes">The document bytes.</param>
+    /// <param name="relativePath">The root-relative path used in diagnostics.</param>
+    /// <param name="typeInfo">The source-generated type metadata.</param>
+    /// <param name="diagnostics">The compile diagnostic bag.</param>
+    /// <returns>The document, or <see langword="null"/> when it cannot be read.</returns>
+    internal static T? Read<T>(
+        byte[] bytes,
+        string relativePath,
+        JsonTypeInfo<T> typeInfo,
+        CompileDiagnosticBag diagnostics)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(bytes);
+        ArgumentNullException.ThrowIfNull(relativePath);
+        ArgumentNullException.ThrowIfNull(typeInfo);
+        ArgumentNullException.ThrowIfNull(diagnostics);
+
+        var source = CompileSources.Document(relativePath);
         if (!HasValidSyntax(bytes, source, diagnostics))
         {
             return null;
