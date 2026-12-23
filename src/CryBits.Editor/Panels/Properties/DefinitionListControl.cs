@@ -199,21 +199,21 @@ public sealed class DefinitionListControl : UserControl
 
         if (column.ValueType == typeof(int) || column.ValueType == typeof(long))
         {
-            var numeric = new NumericUpDown
+            var numeric = new WholeNumberField { HorizontalAlignment = HorizontalAlignment.Stretch };
+            if (column.ValueType == typeof(long))
             {
-                FormatString = "0",
-                ParsingNumberStyle = NumberStyles.Integer,
-                Increment = 1,
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-            };
+                numeric.Minimum = long.MinValue;
+                numeric.Maximum = long.MaxValue;
+            }
+
             if (column.Minimum is { } minimum)
             {
-                numeric.Minimum = (decimal)minimum;
+                numeric.Minimum = Math.Max(numeric.Minimum, (decimal)Math.Clamp(minimum, -1e28, 1e28));
             }
 
             if (column.Maximum is { } maximum)
             {
-                numeric.Maximum = (decimal)maximum;
+                numeric.Maximum = Math.Min(numeric.Maximum, (decimal)Math.Clamp(maximum, -1e28, 1e28));
             }
 
             numeric.Value = value is null
@@ -234,7 +234,7 @@ public sealed class DefinitionListControl : UserControl
 
             void CommitNumber()
             {
-                if (_updating || numeric.Value is not { } number)
+                if (_updating || numeric.IsRejected || numeric.Value is not { } number)
                 {
                     return;
                 }

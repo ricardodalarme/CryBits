@@ -225,7 +225,7 @@ public sealed class MapPropertiesGridTests : IDisposable
         Assert.Equal(WeatherKind.Rain, module.Map!.Definition.Environment.Weather);
         Assert.Equal(WeatherKind.None, original.Environment.Weather);
 
-        var light = Assert.IsType<NumericUpDown>(CellFor(grid!, "Ambient light"));
+        var light = Assert.IsAssignableFrom<NumericUpDown>(CellFor(grid!, "Ambient light"));
         light.Value = 40;
         light.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent) { OldFocusedElement = light });
         AvaloniaTestHost.Pump();
@@ -273,9 +273,9 @@ public sealed class MapPropertiesGridTests : IDisposable
         AvaloniaTestHost.Pump();
         Assert.Equal(WeatherKind.None, module.Map!.Definition.Environment.Weather);
         Assert.Equal(0, Assert.IsType<ComboBox>(CellFor(grid!, "Weather")).SelectedIndex);
-        Assert.Equal(0, Assert.IsType<NumericUpDown>(CellFor(grid!, "Ambient light")).Value);
+        Assert.Equal(0, Assert.IsAssignableFrom<NumericUpDown>(CellFor(grid!, "Ambient light")).Value);
 
-        var width = Assert.IsType<NumericUpDown>(CellFor(grid!, "Width"));
+        var width = Assert.IsAssignableFrom<NumericUpDown>(CellFor(grid!, "Width"));
         width.Value = 0;
         width.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent) { OldFocusedElement = width });
         AvaloniaTestHost.Pump();

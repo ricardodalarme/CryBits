@@ -72,7 +72,7 @@ public sealed class DefinitionFormsTests
         session.Undo();
         AvaloniaTestHost.Pump();
 
-        var price = Assert.IsType<NumericUpDown>(CellFor(grid, "Price"));
+        var price = Assert.IsAssignableFrom<NumericUpDown>(CellFor(grid, "Price"));
         price.Value = 12;
         price.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent) { OldFocusedElement = price });
         AvaloniaTestHost.Pump();
@@ -80,10 +80,10 @@ public sealed class DefinitionFormsTests
         Assert.Equal(12, draft!.Definitions.Items.Get(EditorTestData.ItemId).Price);
         session.Undo();
         AvaloniaTestHost.Pump();
-        Assert.Equal(5, Assert.IsType<NumericUpDown>(CellFor(grid, "Price")).Value);
+        Assert.Equal(5, Assert.IsAssignableFrom<NumericUpDown>(CellFor(grid, "Price")).Value);
 
         // A value below the field's minimum does not change the record and shows a field error.
-        var stack = Assert.IsType<NumericUpDown>(CellFor(grid, "Max stack"));
+        var stack = Assert.IsAssignableFrom<NumericUpDown>(CellFor(grid, "Max stack"));
         stack.Value = 0;
         stack.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent) { OldFocusedElement = stack });
         AvaloniaTestHost.Pump();

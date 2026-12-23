@@ -29,18 +29,18 @@ public sealed class CommitIntegerCellEditFactory : AbstractCellEditFactory
             return null;
         }
 
-        var control = new NumericUpDown
+        var control = new WholeNumberField { VerticalAlignment = VerticalAlignment.Center };
+        if (context.Property.PropertyType == typeof(long))
         {
-            FormatString = "0",
-            ParsingNumberStyle = NumberStyles.Integer,
-            Increment = 1,
-            VerticalAlignment = VerticalAlignment.Center,
-        };
+            control.Minimum = long.MinValue;
+            control.Maximum = long.MaxValue;
+        }
 
         if (context.Property.GetCustomAttribute<RangeAttribute>() is { } range)
         {
-            control.Minimum = Convert.ToDecimal(range.Minimum, CultureInfo.InvariantCulture);
-            control.Maximum = Convert.ToDecimal(range.Maximum, CultureInfo.InvariantCulture);
+            // Narrow only: a limit beyond the number's own type would let a value through that cannot be stored.
+            control.Minimum = Math.Max(control.Minimum, Limit(range.Minimum));
+            control.Maximum = Math.Min(control.Maximum, Limit(range.Maximum));
         }
 
         control.Value = decimal.TryParse(
@@ -65,7 +65,7 @@ public sealed class CommitIntegerCellEditFactory : AbstractCellEditFactory
 
         void Commit()
         {
-            if (control.Value is not { } decimalValue)
+            if (control.IsRejected || control.Value is not { } decimalValue)
             {
                 return;
             }
@@ -93,6 +93,11 @@ public sealed class CommitIntegerCellEditFactory : AbstractCellEditFactory
         AutomationProperties.SetName(control, context.Property.DisplayName);
         return control;
     }
+
+    private static decimal Limit(object limit) => (decimal)Math.Clamp(
+        Convert.ToDouble(limit, CultureInfo.InvariantCulture),
+        -1e28,
+        1e28);
 
     /// <inheritdoc />
     public override bool HandlePropertyChanged(PropertyCellContext context)

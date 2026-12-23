@@ -1,5 +1,8 @@
 using System.Text;
+using Avalonia.Automation;
+using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.VisualTree;
 using CryBits.Editor.Agent;
 using CryBits.Editor.Composition;
 using CryBits.Editor.Services;
@@ -153,6 +156,52 @@ public sealed class EditorAgentTests
             Directory.Delete(folder, recursive: true);
         }
     });
+
+    [Theory]
+    [InlineData("Items", "Health potion", "Price", "3000000000")]
+    [InlineData("Items", "Health potion", "Price", "-5")]
+    [InlineData("Items", "Health potion", "Price", "99999999999999999999999999999")]
+    public Task A_number_that_does_not_fit_is_refused_with_a_message(string kind, string name, string field, string typed) =>
+        AvaloniaTestHost.RunAsync(async () =>
+        {
+            string folder = StarterGameCopy.Create();
+            try
+            {
+                var dialogs = new EditorAgentDialogs();
+                using var provider = EditorComposition.Build(
+                    new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
+                    dialogs);
+                ShellViewModel shell = provider.GetRequiredService<ShellViewModel>();
+                ShellWindow window = provider.GetRequiredService<ShellWindow>();
+                window.Show();
+                AvaloniaTestHost.Pump();
+                var agent = new EditorAgent(window, shell, dialogs);
+                CancellationToken ct = TestContext.Current.CancellationToken;
+                await agent.OpenAsync(folder, ct);
+                await agent.ChooseAsync("Modules", "Definitions", ct);
+                await agent.ClickAsync(kind, ct);
+                await agent.ClickAsync(name, ct);
+
+                EditorSnapshot after = await agent.TypeAsync(typed, field, commit: true, ct);
+
+                Assert.False(after.State.Dirty);
+                NumericUpDown number = window.GetVisualDescendants().OfType<NumericUpDown>()
+                    .Single(control => AutomationProperties.GetName(control) == field);
+                Assert.Equal(typed, number.Text);
+                Assert.StartsWith(
+                    "Not saved. Enter a whole number",
+                    Assert.Single(DataValidationErrors.GetErrors(number)!.Cast<object>()).ToString(),
+                    StringComparison.Ordinal);
+                Assert.StartsWith($"{field}: Not saved.", shell.StatusMessage, StringComparison.Ordinal);
+
+                window.Close();
+                AvaloniaTestHost.Pump();
+            }
+            finally
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        });
 
     [Fact]
     public Task A_reference_is_chosen_with_the_keyboard_alone() => AvaloniaTestHost.RunAsync(async () =>

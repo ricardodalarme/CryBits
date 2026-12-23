@@ -224,7 +224,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     public string StatusMessage
     {
         get => _statusMessage;
-        private set => SetProperty(ref _statusMessage, value);
+        internal set => SetProperty(ref _statusMessage, value);
     }
 
     /// <summary>The last document the author navigated to.</summary>
