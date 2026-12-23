@@ -17,7 +17,7 @@ public static class MiningContent
 }
 
 /// <summary>A character's mining skill, and the tick from which they may mine again.</summary>
-[Component("mygame.mining")]
+[Component("mygame.mining", Saved = true)]
 public readonly record struct MiningSkill(int Level, int Experience, long ReadyAt = 0);
 
 /// <summary>A kind of ore, one file each under <c>definitions/mygame.ore/</c>.</summary>

@@ -167,6 +167,8 @@ public sealed class CharacterSpawner : ICharacterSpawner
                     CharacterErrors.MissingStateError("player components"));
             }
 
+            RestoreSavedSections(zone, handle, spawn);
+
             zone.Spatial.Add(handle, position, collidable: false);
             indexed = true;
 
@@ -190,6 +192,21 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 zone.Id);
             return Result<EntityHandle>.Fail(
                 CharacterErrors.MissingStateError("player world registration"));
+        }
+    }
+
+    private void RestoreSavedSections(ZoneState zone, EntityHandle handle, CharacterSpawnRequest spawn)
+    {
+        foreach (var section in spawn.State.Sections)
+        {
+            if (!zone.World.Components.TryRestoreSaved(zone.World, handle, section.Name, section.Data)
+                && zone.World.Components.HasSaved(section.Name))
+            {
+                _logger.LogWarning(
+                    "The saved section {Section} of character {CharacterId} could not be read as its component; the character starts without it and the section is kept.",
+                    section.Name,
+                    spawn.CharacterId);
+            }
         }
     }
 

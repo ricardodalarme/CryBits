@@ -30,13 +30,14 @@ public sealed class CharacterStateJsonTests
     {
         var json = CharacterStateJson.Serialize(ProviderTestData.RichState());
 
-        Assert.Contains("\"schemaVersion\":3", json, StringComparison.Ordinal);
+        Assert.Contains("\"schemaVersion\":4", json, StringComparison.Ordinal);
         Assert.Contains("\"facing\":\"Down\"", json, StringComparison.Ordinal);
         Assert.Contains("\"slot\":\"Weapon\"", json, StringComparison.Ordinal);
         Assert.Contains("\"slot\":\"Accessory\"", json, StringComparison.Ordinal);
         Assert.Contains("\"quests\":", json, StringComparison.Ordinal);
         Assert.Contains("\"kills0\":2", json, StringComparison.Ordinal);
         Assert.Contains("\"lookId\":\"bbbbbbbb-0000-0000-0000-000000000001\"", json, StringComparison.Ordinal);
+        Assert.Contains("\"sections\":", json, StringComparison.Ordinal);
         Assert.DoesNotContain("\"facing\":3", json, StringComparison.Ordinal);
     }
 
@@ -111,6 +112,72 @@ public sealed class CharacterStateJsonTests
     }
 
     [Fact]
+    public void Deserialize_MigratesALegacyVersion3DocumentWithNoModuleSections()
+    {
+        var legacy = TestData.State(schemaVersion: 3, partyId: TestData.PartyId, lookId: TestData.PartyId);
+        var json = CharacterStateJson.Serialize(legacy);
+
+        Assert.Contains("\"schemaVersion\":3", json, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"sections\"", json, StringComparison.Ordinal);
+
+        var decoded = CharacterStateJson.TryDeserialize(json);
+
+        Assert.True(decoded.IsSuccess, Failure(decoded));
+        Assert.Equal(CharacterState.CurrentSchemaVersion, decoded.Value.SchemaVersion);
+        Assert.Equal(TestData.PartyId, decoded.Value.LookId);
+        Assert.Empty(decoded.Value.Sections);
+        Assert.True((legacy with { SchemaVersion = CharacterState.CurrentSchemaVersion }).ContentEquals(decoded.Value));
+    }
+
+    [Fact]
+    public void Serialize_RefusesToDropModuleSectionsFromALegacyDocument()
+    {
+        var state = TestData.State(schemaVersion: 3) with
+        {
+            Sections = [new ModuleSaveSection("mygame.mining", 1, "{\"level\":3}")],
+        };
+
+        Assert.Throws<InvalidOperationException>(() => CharacterStateJson.Serialize(state));
+    }
+
+    [Fact]
+    public void RoundTrip_PreservesKnownAndUnknownModuleSections()
+    {
+        var state = TestData.State() with
+        {
+            Sections =
+            [
+                new ModuleSaveSection("mygame.mining", 1, "{\"level\":3,\"experience\":25}"),
+                new ModuleSaveSection("mygame.removed", 2, "{\"kept\":true}"),
+            ],
+        };
+
+        var json = CharacterStateJson.Serialize(state);
+        var decoded = CharacterStateJson.TryDeserialize(json);
+
+        Assert.True(decoded.IsSuccess, Failure(decoded));
+        Assert.True(state.ContentEquals(decoded.Value));
+        Assert.Equal(2, decoded.Value.Sections.Length);
+        Assert.Equal("mygame.mining", decoded.Value.Sections[0].Name);
+        Assert.Equal("{\"level\":3,\"experience\":25}", decoded.Value.Sections[0].Data);
+        Assert.Equal("mygame.removed", decoded.Value.Sections[1].Name);
+        Assert.Equal(2, decoded.Value.Sections[1].Version);
+    }
+
+    [Fact]
+    public void Deserialize_RejectsAVersion4DocumentWithoutSections()
+    {
+        var root = JsonNode.Parse(CharacterStateJson.Serialize(ProviderTestData.RichState()))!.AsObject();
+        Assert.True(root.Remove("sections"));
+
+        var result = CharacterStateJson.TryDeserialize(root.ToJsonString());
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(PersistenceErrors.InvalidState, result.Error.Code);
+        Assert.Contains("sections", result.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Deserialize_RejectsAVersion2DocumentWithoutQuests()
     {
         var root = JsonNode.Parse(CharacterStateJson.Serialize(ProviderTestData.RichState()))!.AsObject();
@@ -127,7 +194,7 @@ public sealed class CharacterStateJsonTests
     public void Deserialize_RejectsANewerSchemaVersion()
     {
         var json = CharacterStateJson.Serialize(ProviderTestData.RichState())
-            .Replace("\"schemaVersion\":3", "\"schemaVersion\":4", StringComparison.Ordinal);
+            .Replace("\"schemaVersion\":4", "\"schemaVersion\":5", StringComparison.Ordinal);
 
         var result = CharacterStateJson.TryDeserialize(json);
 
@@ -230,7 +297,7 @@ public sealed class CharacterStateJsonTests
             .SqlQueryRaw<string>("SELECT \"StateJson\" AS \"Value\" FROM \"characters\"")
             .SingleAsync();
 
-        Assert.Contains("\"schemaVersion\":3", stored, StringComparison.Ordinal);
+        Assert.Contains("\"schemaVersion\":4", stored, StringComparison.Ordinal);
         Assert.Contains("\"inventory\"", stored, StringComparison.Ordinal);
         Assert.Contains("\"equipment\"", stored, StringComparison.Ordinal);
         Assert.Contains("\"hotbar\"", stored, StringComparison.Ordinal);

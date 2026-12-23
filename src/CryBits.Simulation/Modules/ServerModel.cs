@@ -35,7 +35,7 @@ public sealed class ServerModel
     public void RegisterComponents(World world)
     {
         ArgumentNullException.ThrowIfNull(world);
-        Game.VisitComponents(new Registrar(world.Components));
+        Game.VisitComponents(new Registrar(world.Components, Game.SavedComponents));
     }
 
     /// <summary>
@@ -76,10 +76,24 @@ public sealed class ServerModel
         }
     }
 
-    private sealed class Registrar(ComponentRegistry registry) : IComponentVisitor
+    private sealed class Registrar(ComponentRegistry registry, System.Collections.Immutable.ImmutableArray<ushort> saved)
+        : IComponentVisitor
     {
         public void Component<T>(string name, ushort number)
-            where T : unmanaged => registry.Register<T>(number);
+            where T : unmanaged => registry.Register<T>(number, IsSaved(number) ? name : null);
+
+        private bool IsSaved(ushort number)
+        {
+            for (var index = 0; index < saved.Length; index++)
+            {
+                if (saved[index] == number)
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
     }
 }
 

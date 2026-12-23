@@ -32,8 +32,8 @@ public static class CharacterStateJson
     /// <returns>The compact JSON text stored by the provider.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="state"/> is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">
-    /// A legacy document carries data its version cannot represent: quest entries in version 1, or a
-    /// look before version 3.
+    /// A legacy document carries data its version cannot represent: quest entries in version 1, a look
+    /// before version 3, or module sections before version 4.
     /// </exception>
     public static string Serialize(CharacterState state)
     {
@@ -43,6 +43,12 @@ public static class CharacterStateJson
         {
             throw new InvalidOperationException(
                 "A character document older than schema version 3 cannot store a look.");
+        }
+
+        if (state.SchemaVersion < 4 && !state.Sections.IsEmpty)
+        {
+            throw new InvalidOperationException(
+                "A character document older than schema version 4 cannot store module sections.");
         }
 
         if (state.SchemaVersion == 1)
@@ -115,7 +121,44 @@ public static class CharacterStateJson
             return JsonSerializer.Serialize(legacyV2, CharacterStateJsonContext.Default.CharacterStateDocumentV2);
         }
 
-        var document = new CharacterStateDocumentV3(
+        if (state.SchemaVersion == 3)
+        {
+            var legacyV3 = new CharacterStateDocumentV3(
+                state.SchemaVersion,
+                state.Zone.Value,
+                state.Map.Value,
+                state.Tile.X,
+                state.Tile.Y,
+                state.World.X,
+                state.World.Y,
+                state.Facing.ToString(),
+                state.ClassId.Value,
+                state.DisplayName,
+                state.Level,
+                state.Experience,
+                state.StatPoints,
+                ToStatDocument(state.AllocatedStats),
+                ToVitalsDocument(state.Vitals),
+                [.. state.Inventory.Select(slot => new InventorySlotDocument(slot.Slot, slot.Item.Value, slot.Amount))],
+                [.. state.Equipment.Select(slot => new EquipmentSlotDocument(slot.Slot.ToString(), slot.Item.Value))],
+                [.. state.Hotbar.Select(slot => new HotbarSlotDocument(slot.Slot, slot.Item.Value))],
+                [.. state.Quests.Select(slot => new QuestSlotDocument(
+                    slot.Slot,
+                    slot.Quest.Value,
+                    slot.Kills0,
+                    slot.Kills1,
+                    slot.Kills2,
+                    slot.Kills3,
+                    slot.Done))],
+                state.PartyId,
+                state.PlayedTicks,
+                state.LastSeenAt,
+                state.LookId);
+
+            return JsonSerializer.Serialize(legacyV3, CharacterStateJsonContext.Default.CharacterStateDocumentV3);
+        }
+
+        var document = new CharacterStateDocumentV4(
             state.SchemaVersion,
             state.Zone.Value,
             state.Map.Value,
@@ -145,9 +188,13 @@ public static class CharacterStateJson
             state.PartyId,
             state.PlayedTicks,
             state.LastSeenAt,
-            state.LookId);
+            state.LookId,
+            [.. state.Sections.Select(section => new ModuleSectionDocument(
+                section.Name,
+                section.Version,
+                section.Data))]);
 
-        return JsonSerializer.Serialize(document, CharacterStateJsonContext.Default.CharacterStateDocumentV3);
+        return JsonSerializer.Serialize(document, CharacterStateJsonContext.Default.CharacterStateDocumentV4);
     }
 
     /// <summary>Reads a durable character document.</summary>
@@ -157,8 +204,10 @@ public static class CharacterStateJson
     /// an unknown enum name, or carries a schema version this build cannot read.
     /// </returns>
     /// <remarks>
-    /// A version 1 document is migrated to the current schema version with an empty quest log, so a
-    /// character saved before quests existed loads without losing any state.
+    /// A version 1 document is migrated to the current schema version with an empty quest log, a version
+    /// 2 document with an empty quest log kept, and a version 3 document with no look, so a character
+    /// saved before a feature existed loads without losing any state. Every document migrates to version
+    /// 4 with empty module sections.
     /// </remarks>
     public static Result<CharacterState> TryDeserialize(string json)
     {
@@ -186,7 +235,8 @@ public static class CharacterStateJson
         {
             1 => DeserializeV1(json),
             2 => DeserializeV2(json),
-            _ => DeserializeV3(json),
+            3 => DeserializeV3(json),
+            _ => DeserializeV4(json),
         };
     }
 
@@ -273,6 +323,7 @@ public static class CharacterStateJson
             document.PartyId,
             document.PlayedTicks,
             document.LastSeenAt,
+            null,
             null);
     }
 
@@ -344,6 +395,7 @@ public static class CharacterStateJson
             document.PartyId,
             document.PlayedTicks,
             document.LastSeenAt,
+            null,
             null);
     }
 
@@ -393,7 +445,7 @@ public static class CharacterStateJson
         }
 
         return MapState(
-            document.SchemaVersion,
+            CharacterState.CurrentSchemaVersion,
             document.Zone,
             document.Map,
             document.TileX,
@@ -415,7 +467,90 @@ public static class CharacterStateJson
             document.PartyId,
             document.PlayedTicks,
             document.LastSeenAt,
-            document.LookId);
+            document.LookId,
+            null);
+    }
+
+    private static Result<CharacterState> DeserializeV4(string json)
+    {
+        CharacterStateDocumentV4? document;
+        try
+        {
+            document = JsonSerializer.Deserialize(
+                json,
+                CharacterStateJsonContext.Default.CharacterStateDocumentV4);
+        }
+        catch (JsonException exception)
+        {
+            return InvalidJson(exception);
+        }
+
+        if (document is null)
+        {
+            return MissingDocument();
+        }
+
+        if (document.AllocatedStats is null)
+        {
+            return MissingDocumentPart("allocatedStats");
+        }
+
+        if (document.Vitals is null)
+        {
+            return MissingDocumentPart("vitals");
+        }
+
+        if (document.Quests is null)
+        {
+            return MissingDocumentPart("quests");
+        }
+
+        if (document.Quests.Any(static quest => quest is null))
+        {
+            return NullDocumentEntry(nameof(CharacterState.Quests));
+        }
+
+        if (document.Sections is null)
+        {
+            return MissingDocumentPart("sections");
+        }
+
+        if (document.Sections.Any(static section => section is null))
+        {
+            return NullDocumentEntry(nameof(CharacterState.Sections));
+        }
+
+        if (!ValidateDocumentParts(document.Facing, document.AllocatedStats, document.Vitals, out var facing))
+        {
+            return Result<CharacterState>.Fail(
+                PersistenceErrors.InvalidStateError("The stored character document is invalid."));
+        }
+
+        return MapState(
+            CharacterState.CurrentSchemaVersion,
+            document.Zone,
+            document.Map,
+            document.TileX,
+            document.TileY,
+            document.WorldX,
+            document.WorldY,
+            facing,
+            document.ClassId,
+            document.DisplayName,
+            document.Level,
+            document.Experience,
+            document.StatPoints,
+            document.AllocatedStats,
+            document.Vitals,
+            document.Inventory,
+            document.Equipment,
+            document.Hotbar,
+            document.Quests,
+            document.PartyId,
+            document.PlayedTicks,
+            document.LastSeenAt,
+            document.LookId,
+            document.Sections);
     }
 
     private static bool ValidateDocumentParts(
@@ -453,7 +588,8 @@ public static class CharacterStateJson
         Guid? partyId,
         long playedTicks,
         DateTimeOffset lastSeenAt,
-        Guid? lookId)
+        Guid? lookId,
+        ModuleSectionDocument[]? sections)
     {
         var equipment = ImmutableArray.CreateBuilder<EquipmentSlotState>(equipmentSlots?.Length ?? 0);
         foreach (var slot in equipmentSlots ?? [])
@@ -509,6 +645,12 @@ public static class CharacterStateJson
                 slot.Done));
         }
 
+        var moduleSections = ImmutableArray.CreateBuilder<ModuleSaveSection>(sections?.Length ?? 0);
+        foreach (var section in sections ?? [])
+        {
+            moduleSections.Add(new ModuleSaveSection(section.Name, section.Version, section.Data));
+        }
+
         try
         {
             return Result<CharacterState>.Ok(
@@ -542,7 +684,8 @@ public static class CharacterStateJson
                     partyId,
                     playedTicks,
                     lastSeenAt,
-                    lookId));
+                    lookId,
+                    moduleSections.ToImmutable()));
         }
         catch (ArgumentException exception)
         {

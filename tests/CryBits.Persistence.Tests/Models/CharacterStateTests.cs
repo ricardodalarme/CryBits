@@ -37,14 +37,14 @@ public sealed class CharacterStateTests
         Assert.Empty(state.Quests);
     }
 
-    /// <summary>The schema version is durable data, so a migration can distinguish v1, v2 and v3.</summary>
+    /// <summary>The schema version is durable data, so a migration can distinguish v1, v2, v3 and v4.</summary>
     [Fact]
     public void Schema_version_is_preserved_and_bounded()
     {
-        Assert.Equal(3, CharacterState.CurrentSchemaVersion);
+        Assert.Equal(4, CharacterState.CurrentSchemaVersion);
 
         var current = TestData.State();
-        Assert.Equal(3, current.SchemaVersion);
+        Assert.Equal(4, current.SchemaVersion);
         Assert.True(current.IsCurrentSchemaVersion);
 
         var legacy = TestData.State(schemaVersion: 1);
@@ -55,8 +55,12 @@ public sealed class CharacterStateTests
         Assert.Equal(2, legacyV2.SchemaVersion);
         Assert.False(legacyV2.IsCurrentSchemaVersion);
 
+        var legacyV3 = TestData.State(schemaVersion: 3);
+        Assert.Equal(3, legacyV3.SchemaVersion);
+        Assert.False(legacyV3.IsCurrentSchemaVersion);
+
         Assert.Throws<ArgumentOutOfRangeException>(() => TestData.State(schemaVersion: 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TestData.State(schemaVersion: 4));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TestData.State(schemaVersion: 5));
         Assert.Throws<ArgumentOutOfRangeException>(() => current with { SchemaVersion = 0 });
         Assert.Throws<ArgumentOutOfRangeException>(() => current with { SchemaVersion = CharacterState.CurrentSchemaVersion + 1 });
     }
@@ -84,6 +88,31 @@ public sealed class CharacterStateTests
         Assert.Empty(state.Hotbar);
         Assert.False(state.Quests.IsDefault);
         Assert.Empty(state.Quests);
+    }
+
+    /// <summary>Module sections are unique, versioned, and normalized to name order.</summary>
+    [Fact]
+    public void Module_sections_are_validated_and_sorted()
+    {
+        var state = TestData.State(sections:
+        [
+            new ModuleSaveSection("mygame.zeta", 2, "{}"),
+            new ModuleSaveSection("mygame.alpha", 1, "{\"level\":1}"),
+        ]);
+
+        Assert.Equal(2, state.Sections.Length);
+        Assert.Equal("mygame.alpha", state.Sections[0].Name);
+        Assert.Equal("mygame.zeta", state.Sections[1].Name);
+        Assert.Equal(2, state.Sections[1].Version);
+
+        Assert.Throws<ArgumentException>(() => TestData.State(sections:
+        [
+            new ModuleSaveSection("mygame.alpha", 1, "{}"),
+            new ModuleSaveSection("mygame.alpha", 1, "{}"),
+        ]));
+        Assert.Throws<ArgumentException>(() => new ModuleSaveSection(" ", 1, "{}"));
+        Assert.Throws<ArgumentOutOfRangeException>(() => new ModuleSaveSection("mygame.alpha", 0, "{}"));
+        Assert.Throws<ArgumentNullException>(() => new ModuleSaveSection("mygame.alpha", 1, null!));
     }
 
     /// <summary>Quest slots are bounded, non-negative, unique, and drop empty identities.</summary>
@@ -290,6 +319,6 @@ public sealed class CharacterStateTests
         Assert.True(restored.Quests[0].Done);
         Assert.Contains("\"Facing\":\"Down\"", json, StringComparison.Ordinal);
         Assert.Contains("\"Slot\":\"Armor\"", json, StringComparison.Ordinal);
-        Assert.Contains("\"SchemaVersion\":3", json, StringComparison.Ordinal);
+        Assert.Contains("\"SchemaVersion\":4", json, StringComparison.Ordinal);
     }
 }

@@ -51,6 +51,10 @@ namespace CryBits.Persistence.Models;
 /// <param name="PlayedTicks">The total played time in authoritative ticks.</param>
 /// <param name="LastSeenAt">The authoritative timestamp of the last save.</param>
 /// <param name="LookId">The chosen look definition identity, or <see langword="null"/> for the class fallback sprite.</param>
+/// <param name="Sections">
+/// The named, versioned module sections of the character, or a default array when the character has no
+/// saved module data.
+/// </param>
 public sealed record CharacterState(
     int SchemaVersion,
     ZoneId Zone,
@@ -72,10 +76,11 @@ public sealed record CharacterState(
     Guid? PartyId,
     long PlayedTicks,
     DateTimeOffset LastSeenAt,
-    Guid? LookId = null)
+    Guid? LookId = null,
+    ImmutableArray<ModuleSaveSection> Sections = default)
 {
     /// <summary>The document schema version this build writes.</summary>
-    public const int CurrentSchemaVersion = 3;
+    public const int CurrentSchemaVersion = 4;
 
     /// <summary>The maximum display-name length accepted by the durable document.</summary>
     public const int MaxDisplayNameLength = 64;
@@ -95,6 +100,7 @@ public sealed record CharacterState(
     private readonly ImmutableArray<QuestSlotState> _quests = NormalizeQuests(Quests);
     private readonly Guid? _partyId = ModelValidation.OptionalId(PartyId, nameof(PartyId));
     private readonly Guid? _lookId = ModelValidation.OptionalId(LookId, nameof(LookId));
+    private readonly ImmutableArray<ModuleSaveSection> _sections = NormalizeSections(Sections);
     private readonly long _playedTicks = ValidateNonNegative(PlayedTicks, nameof(PlayedTicks));
 
     /// <summary>The durable document schema version.</summary>
@@ -229,6 +235,16 @@ public sealed record CharacterState(
         init => _lookId = ModelValidation.OptionalId(value, nameof(LookId));
     }
 
+    /// <summary>The named, versioned module sections of the character.</summary>
+    /// <exception cref="ArgumentException">
+    /// A section has a blank name, an unsupported version, or a duplicate name.
+    /// </exception>
+    public ImmutableArray<ModuleSaveSection> Sections
+    {
+        get => _sections;
+        init => _sections = NormalizeSections(value);
+    }
+
     /// <summary>The total played time in authoritative ticks.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
     public long PlayedTicks
@@ -271,7 +287,26 @@ public sealed record CharacterState(
         && PartyId == other.PartyId
         && PlayedTicks == other.PlayedTicks
         && LastSeenAt == other.LastSeenAt
-        && LookId == other.LookId;
+        && LookId == other.LookId
+        && SectionsEqual(Sections, other.Sections);
+
+    private static bool SectionsEqual(ImmutableArray<ModuleSaveSection> left, ImmutableArray<ModuleSaveSection> right)
+    {
+        if (left.Length != right.Length)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < left.Length; index++)
+        {
+            if (!left[index].Equals(right[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     private static ZoneId RequireZone(ZoneId value) =>
         value.IsEmpty
@@ -454,5 +489,34 @@ public sealed record CharacterState(
         }
 
         return slots;
+    }
+
+    private static ImmutableArray<ModuleSaveSection> NormalizeSections(ImmutableArray<ModuleSaveSection> value)
+    {
+        var sections = value.IsDefault ? ImmutableArray<ModuleSaveSection>.Empty : value;
+        if (sections.IsEmpty)
+        {
+            return ImmutableArray<ModuleSaveSection>.Empty;
+        }
+
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var sorted = sections.ToArray();
+        Array.Sort(sorted, static (left, right) => string.CompareOrdinal(left.Name, right.Name));
+        foreach (var section in sorted)
+        {
+            if (section is null)
+            {
+                throw new ArgumentException("A module save section cannot be null.", nameof(Sections));
+            }
+
+            if (!seen.Add(section.Name))
+            {
+                throw new ArgumentException(
+                    $"The module save section '{section.Name}' appears more than once.",
+                    nameof(Sections));
+            }
+        }
+
+        return [.. sorted];
     }
 }

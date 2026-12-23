@@ -2,9 +2,11 @@ using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
+using System.Collections.Immutable;
 using System.Diagnostics;
 
 namespace CryBits.Simulation.Snapshots;
@@ -20,9 +22,9 @@ namespace CryBits.Simulation.Snapshots;
 /// against, so a persistence worker can reject a row written by an incompatible catalog or code shape.
 /// </para>
 /// <para>
-/// The value is a <see langword="readonly"/> struct with no managed references, arrays, or lazily resolved
-/// state. Enqueuing it copies the value into the sink's own storage, which lets a persistence worker write
-/// it off-thread without touching the world.
+/// The value carries its fixed engine components as plain values and the module save sections as an
+/// immutable array of immutable records. Enqueuing it copies the values into the sink's own storage,
+/// which lets a persistence worker write it off-thread without touching the world.
 /// </para>
 /// <para>
 /// The snapshot schema version is separate from <see cref="ContentSchemaVersion"/>: the latter identifies
@@ -58,6 +60,10 @@ public readonly struct CharacterSnapshot
     /// <param name="party">The party the character belongs to, or <see cref="PartyId.Empty"/>.</param>
     /// <param name="hasPendingTransfer">Whether the character has a pending zone transfer.</param>
     /// <param name="transfer">The pending transfer, or a default value when none is pending.</param>
+    /// <param name="sections">
+    /// The saved module sections of the character, or a default array when the character has no saved
+    /// module components.
+    /// </param>
     public CharacterSnapshot(
         EntityKey key,
         EntityHandle handle,
@@ -77,7 +83,8 @@ public readonly struct CharacterSnapshot
         QuestLog quests,
         PartyId party,
         bool hasPendingTransfer,
-        ZoneTransfer transfer)
+        ZoneTransfer transfer,
+        ImmutableArray<ModuleSaveSection> sections = default)
     {
         Key = key;
         Handle = handle;
@@ -98,6 +105,7 @@ public readonly struct CharacterSnapshot
         Party = party;
         HasPendingTransfer = hasPendingTransfer;
         Transfer = transfer;
+        Sections = sections.IsDefault ? ImmutableArray<ModuleSaveSection>.Empty : sections;
     }
 
     /// <summary>Gets the durable identity of the character.</summary>
@@ -156,6 +164,9 @@ public readonly struct CharacterSnapshot
 
     /// <summary>Gets the pending zone transfer, or a default value when none is pending.</summary>
     public ZoneTransfer Transfer { get; }
+
+    /// <summary>Gets the saved module sections captured for the character, in component id order.</summary>
+    public ImmutableArray<ModuleSaveSection> Sections { get; }
 }
 
 /// <summary>
@@ -709,7 +720,27 @@ public sealed class CharacterSnapshotSystem : ISystem
         || !previous.Quests.Equals(current.Quests)
         || !previous.Party.Equals(current.Party)
         || previous.HasPendingTransfer != current.HasPendingTransfer
-        || !previous.Transfer.Equals(current.Transfer);
+        || !previous.Transfer.Equals(current.Transfer)
+        || !SameSections(previous.Sections, current.Sections);
+
+    /// <summary>Compares the saved module sections in order.</summary>
+    private static bool SameSections(ImmutableArray<ModuleSaveSection> left, ImmutableArray<ModuleSaveSection> right)
+    {
+        if (left.Length != right.Length)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < left.Length; index++)
+        {
+            if (!left[index].Equals(right[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>Computes the bit set of required components the entity does not own.</summary>
     private static RequiredComponents MissingComponents(World world, EntityHandle handle)
@@ -772,6 +803,7 @@ public sealed class CharacterSnapshotSystem : ISystem
         var party = _partyQuery is not null && _partyQuery.TryGetParty(key, out var view)
             ? view.Id
             : PartyId.Empty;
+        var sections = world.Components.CaptureSaved(world, handle);
 
         return new CharacterSnapshot(
             key,
@@ -792,7 +824,8 @@ public sealed class CharacterSnapshotSystem : ISystem
             world.Read<QuestLog>(handle),
             party,
             hasTransfer && transfer.HasTarget,
-            transfer);
+            transfer,
+            sections);
     }
 
     /// <summary>Reports every missing required component through the diagnostics port and the trace channel.</summary>
