@@ -310,6 +310,31 @@ public sealed class CombatSystemTests
         Assert.Equal(20, zone.World.Read<VitalsComponent>(behind).Hp);
     }
 
+    /// <summary>A sword swing hits two enemies in front and none behind or to the side behind.</summary>
+    [Fact]
+    public void Sword_swing_hits_two_in_front_and_none_behind()
+    {
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(2, 2));
+        var front = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 3));
+        var frontSide = CoreSystemTestKit.AddNpc(zone, 3, new TilePosition(3, 3));
+        var behind = CoreSystemTestKit.AddNpc(zone, 4, new TilePosition(2, 1));
+        var behindSide = CoreSystemTestKit.AddNpc(zone, 5, new TilePosition(3, 1));
+
+        zone.AddCommand(new AttackCommand(attacker, 1, EntityHandle.None));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        Assert.True(zone.World.Read<VitalsComponent>(front).Hp < 20);
+        Assert.True(zone.World.Read<VitalsComponent>(frontSide).Hp < 20);
+        Assert.Equal(20, zone.World.Read<VitalsComponent>(behind).Hp);
+        Assert.Equal(20, zone.World.Read<VitalsComponent>(behindSide).Hp);
+
+        var damage = zone.Events<DamageDealtEvent>().ToArray();
+        Assert.Equal(2, damage.Length);
+        Assert.Contains(damage, hit => hit.Victim == front);
+        Assert.Contains(damage, hit => hit.Victim == frontSide);
+    }
+
     /// <summary>A wall between attacker and target stops both an aimed hit and a swing.</summary>
     [Fact]
     public void A_wall_blocks_the_attack()
