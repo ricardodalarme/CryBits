@@ -528,7 +528,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         ClientEventKind.Damage => $"{Who(happened.Subject)} hit {Who(happened.Target)} for {happened.Amount}{(happened.Detail != 0 ? " (critical)" : "")}",
         ClientEventKind.EntityDied => $"{Who(happened.Subject)} died (killer: {Who(happened.Target)})",
         ClientEventKind.LevelUp => $"{Who(happened.Subject)} reached level {happened.Amount}",
-        ClientEventKind.Shop => $"shop: {Who(happened.Subject)} traded {happened.Amount} {ItemName(happened.Item)} for {happened.Price}",
+        ClientEventKind.Shop => $"shop: {Who(happened.Subject)} {(happened.Detail != 0 ? "bought" : "sold")} {happened.Amount} {ItemName(happened.Item)} for {happened.Price}",
         ClientEventKind.CommandRejected => $"REJECTED by server: {(CryBits.Client.Events.CommandRejectionReason)happened.Detail}",
         // A keyframe spawns everything again, so only the first sight of an item is news.
         ClientEventKind.EntitySpawned when player.World.TryGet(happened.Subject, out ReplicaEntity? seen) && seen.GroundItem is not null

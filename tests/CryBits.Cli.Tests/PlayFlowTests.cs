@@ -26,7 +26,7 @@ public sealed class PlayFlowTests
 
             // Buying without an open shop walks to the trader, talks, chooses Trade and then buys.
             string bought = await tools.Buy("Alice", "Health potion", 1, ct);
-            Assert.Contains("traded 1 Health potion for 15", bought, StringComparison.Ordinal);
+            Assert.Contains("bought 1 Health potion for 15", bought, StringComparison.Ordinal);
             string afterBuy = await tools.Observe("Alice");
             Assert.Contains("shop: Bruno's goods", afterBuy, StringComparison.Ordinal);
             Assert.Equal(4, CountItem(afterBuy, "Health potion"));
@@ -101,11 +101,11 @@ public sealed class PlayFlowTests
 
             int beforeSell = CountItem(await tools.Observe("Alice"), "Health potion");
             string sold = await tools.Sell("Alice", "Health potion", 1, ct);
-            Assert.Contains("traded 1 Health potion for 7", sold, StringComparison.Ordinal);
+            Assert.Contains("sold 1 Health potion for 7", sold, StringComparison.Ordinal);
             Assert.Equal(beforeSell - 1, CountItem(await tools.Observe("Alice"), "Health potion"));
 
             string finalBuy = await tools.Buy("Alice", "Health potion", 1, ct);
-            Assert.Contains("traded 1 Health potion for 15", finalBuy, StringComparison.Ordinal);
+            Assert.Contains("bought 1 Health potion for 15", finalBuy, StringComparison.Ordinal);
             string finalSeen = await tools.Observe("Alice");
             Assert.Equal(beforeSell, CountItem(finalSeen, "Health potion"));
             Assert.Contains("Spider patrol [done]", finalSeen, StringComparison.Ordinal);

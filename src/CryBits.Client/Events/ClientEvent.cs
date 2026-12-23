@@ -226,14 +226,16 @@ public readonly record struct ClientEvent(
     /// <param name="item">The item that changed hands.</param>
     /// <param name="amount">The number of items.</param>
     /// <param name="totalPrice">The total price paid or received.</param>
+    /// <param name="bought">Whether the local entity bought (true) or sold (false); carried in Detail.</param>
     /// <returns>The event.</returns>
     public static ClientEvent Shop(
         ulong serverTick,
         EntityKey entity,
         ContentId<ItemDefinition> item,
         int amount,
-        int totalPrice) =>
-        new(ClientEventKind.Shop, serverTick, entity, EntityKey.Empty, amount, totalPrice, 0, default, item, null);
+        int totalPrice,
+        bool bought = true) =>
+        new(ClientEventKind.Shop, serverTick, entity, EntityKey.Empty, amount, totalPrice, bought ? 1 : 0, default, item, null);
 
     /// <summary>Creates a party event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>

@@ -1621,7 +1621,8 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
                             KeyFor(purchase.Entity),
                             new ContentId<ItemDefinition>(purchase.Item),
                             purchase.Amount,
-                            purchase.TotalPrice));
+                            purchase.TotalPrice,
+                            bought: true));
                     _eventCount++;
                 }
 
@@ -1636,7 +1637,8 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
                             KeyFor(sale.Entity),
                             new ContentId<ItemDefinition>(sale.Item),
                             sale.Amount,
-                            sale.TotalPrice));
+                            sale.TotalPrice,
+                            bought: false));
                     _eventCount++;
                 }
 
