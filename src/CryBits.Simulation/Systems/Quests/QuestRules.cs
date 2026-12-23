@@ -58,6 +58,21 @@ public static class QuestRules
         return (int)Math.Min(total, int.MaxValue);
     }
 
+    // Handing in takes every item objective, so two objectives for one item need their sum.
+    private static long Needed(QuestDefinition quest, ContentId<ItemDefinition> item)
+    {
+        long total = 0;
+        foreach (var objective in quest.Objectives)
+        {
+            if (objective.Item == item)
+            {
+                total += objective.Count;
+            }
+        }
+
+        return total;
+    }
+
     private static int Level(World world, EntityHandle actor) =>
         world.Has<ProgressionComponent>(actor) ? world.Read<ProgressionComponent>(actor).Level : 0;
 
@@ -67,7 +82,8 @@ public static class QuestRules
         {
             var objective = quest.Objectives[index];
             var have = objective.Item is { } item ? Carried(world, actor, item) : entry.Kills(index);
-            if (have < objective.Count)
+            var need = objective.Item is { } asked ? Needed(quest, asked) : objective.Count;
+            if (have < need)
             {
                 return false;
             }

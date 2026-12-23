@@ -132,7 +132,7 @@ public sealed class ComponentSchemaTests
             (ComponentId.ShopSession, nameof(ShopSession), 20),
             (ComponentId.GroundItem, nameof(GroundItem), 32),
             (ComponentId.DialogueSession, nameof(DialogueSession), 28),
-            (ComponentId.QuestLog, nameof(QuestLog), 1152),
+            (ComponentId.QuestLog, nameof(QuestLog), 4608),
         ];
 
         var schemas = ComponentSchemaCatalog.All;

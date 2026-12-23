@@ -73,7 +73,7 @@ public readonly record struct QuestEntry(
 public readonly struct QuestLog : IEquatable<QuestLog>
 {
     /// <summary>The most quests a character can have accepted, finished ones included.</summary>
-    public const int Capacity = 32;
+    public const int Capacity = 128;
 
     /// <summary>The most objectives one quest can track.</summary>
     public const int MaxObjectives = 4;

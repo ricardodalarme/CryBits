@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
@@ -141,6 +142,54 @@ public sealed class QuestSystemTests
         Assert.Equal(
             QuestState.Done,
             QuestRules.State(zone.World, zone.Content, player, DialogueQuestTestKit.KillQuest));
+    }
+
+    /// <summary>Two objectives for one item ask for their sum, so a ready quest can always be handed in.</summary>
+    [Fact]
+    public void Two_objectives_for_one_item_need_their_sum()
+    {
+        var content = DialogueQuestTestKit.NewContent();
+        var quests = content.Definitions.Get<QuestDefinition>();
+        Assert.True(quests.TryGet(DialogueQuestTestKit.ItemQuest, out var quest));
+        content = content.WithDefinitions(content.Definitions.With(new DefinitionCatalog<QuestDefinition>(
+        [
+            quest with
+            {
+                Objectives =
+                [
+                    new QuestObjective(null, DialogueQuestTestKit.Pelt, 2),
+                    new QuestObjective(null, DialogueQuestTestKit.Pelt, 1),
+                ],
+            },
+        ])));
+        var zone = new DialogueQuestZone(content);
+        var short1 = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            inventory: DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 2)));
+        var enough = zone.AddPlayer(
+            2,
+            new TilePosition(3, 1),
+            inventory: DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 3)));
+        zone.AcceptQuest(short1, DialogueQuestTestKit.ItemQuest);
+        zone.AcceptQuest(enough, DialogueQuestTestKit.ItemQuest);
+
+        Assert.Equal(QuestState.Active, QuestRules.State(zone.World, zone.Content, short1, DialogueQuestTestKit.ItemQuest));
+        Assert.Equal(QuestState.Ready, QuestRules.State(zone.World, zone.Content, enough, DialogueQuestTestKit.ItemQuest));
+    }
+
+    /// <summary>Finished quests stay in the log, so it must hold many more than a game has running at once.</summary>
+    [Fact]
+    public void The_log_has_room_after_thirty_two_finished_quests()
+    {
+        var log = default(QuestLog);
+        for (var slot = 0; slot < 32; slot++)
+        {
+            var quest = new ContentId<QuestDefinition>(Guid.Parse($"40000000-0000-4000-8000-{slot + 1:D12}"));
+            log = log.With(slot, new QuestEntry(quest, 0, 0, 0, 0, Done: true));
+        }
+
+        Assert.True(log.IndexOf(default) >= 0);
     }
 
     /// <summary>Handing in takes the items, pays the reward and experience, and marks the quest done once.</summary>

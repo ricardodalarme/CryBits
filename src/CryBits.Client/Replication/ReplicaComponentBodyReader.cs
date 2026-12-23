@@ -40,7 +40,7 @@ namespace CryBits.Client.Replication;
 /// when present, by <c>16-byte item id, i32 amount</c>.
 /// </description></item>
 /// <item><description>
-/// <c>QuestLog</c> (<c>2 + 32 * 33 = 1058</c>): <c>u16 slotCount</c>, then per slot <c>16-byte quest id,
+/// <c>QuestLog</c> (<c>2 + 128 * 33 = 4226</c>): <c>u16 slotCount</c>, then per slot <c>16-byte quest id,
 /// i32 kills0, i32 kills1, i32 kills2, i32 kills3, u8 done</c>. The slot count must be 32.
 /// </description></item>
 /// <item><description>
@@ -71,7 +71,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
     private const int InventorySlotSize = 1 + 16 + sizeof(int);
     private const int GuidSize = 16;
     private const int QuestLogHeaderSize = sizeof(ushort);
-    private const int QuestLogCapacity = 32;
+    private const int QuestLogCapacity = QuestLogView.Capacity;
     private const int QuestLogSlotSize = GuidSize + (4 * sizeof(int)) + 1;
     private const int QuestLogBodySize = QuestLogHeaderSize + (QuestLogCapacity * QuestLogSlotSize);
     private const int HotbarHeaderSize = sizeof(ushort);

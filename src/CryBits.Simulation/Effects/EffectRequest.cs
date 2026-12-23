@@ -15,8 +15,19 @@ namespace CryBits.Simulation.Effects;
 /// <param name="Target">The entity that receives the effect.</param>
 /// <param name="Effect">The content effect to apply.</param>
 /// <param name="Depth">The zero-based chain depth; a root request starts at zero.</param>
+/// <param name="Consumed">The item spent on this request, given back when its consumption applies nothing.</param>
 public readonly record struct EffectRequest(
     EntityHandle Source,
     EntityHandle Target,
     Effect Effect,
-    int Depth = 0);
+    int Depth = 0,
+    ConsumedItem Consumed = default);
+
+/// <summary>
+/// The item a consumption spent on an effect request. When none of one consumption's requests applies, the
+/// <see cref="EffectSystem"/> gives the item back and rejects the command.
+/// </summary>
+/// <param name="Item">The item spent, or empty when there is nothing to give back.</param>
+/// <param name="Slot">The inventory slot it came from.</param>
+/// <param name="Sequence">The command's sequence number.</param>
+public readonly record struct ConsumedItem(ContentId<ItemDefinition> Item, int Slot, uint Sequence);

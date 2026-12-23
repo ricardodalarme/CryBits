@@ -181,7 +181,10 @@ public sealed partial class ClientScreens
                 target = Local("ui.quest.unknown_objective", "Unknown objective");
             }
 
-            bool met = current >= objective.Count;
+            // Two objectives for one item need their sum, as the server counts them.
+            bool met = current >= (objective.Item is null
+                ? objective.Count
+                : quest.Objectives.Where(o => o.Item == objective.Item).Sum(o => (long)o.Count));
             allMet &= met;
             objectives.Add(new QuestObjectiveLine(
                 Format(

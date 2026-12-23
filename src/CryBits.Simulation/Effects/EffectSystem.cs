@@ -1,7 +1,10 @@
 using System.Text;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Core.Collections;
+using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Equipment;
@@ -81,6 +84,8 @@ public sealed class EffectSystem : ISystem
     private readonly IInventoryReservationQuery? _reservations;
     private readonly EffectHandlerRegistry _handlers;
     private readonly EffectDispatch _dispatch;
+    private readonly List<(EntityHandle Actor, ConsumedItem Consumed)> _spent = [];
+    private readonly HashSet<(EntityHandle Actor, ConsumedItem Consumed)> _applied = [];
 
     /// <summary>Initializes the effect system.</summary>
     /// <param name="reservations">
@@ -149,13 +154,74 @@ public sealed class EffectSystem : ISystem
             }
         }
 
+        // Follow-ups are appended behind the roots and carry no consumed item.
+        _spent.Clear();
+        _applied.Clear();
         for (var index = 0; index < _dispatch.Count; index++)
         {
-            ApplyRequest(context, _dispatch[index]);
+            var request = _dispatch[index];
+            var applied = ApplyRequest(context, request);
+            if (request.Consumed.Item.IsEmpty)
+            {
+                continue;
+            }
+
+            var use = (request.Source, request.Consumed);
+            if (!_spent.Contains(use))
+            {
+                _spent.Add(use);
+            }
+
+            if (applied)
+            {
+                _applied.Add(use);
+            }
+        }
+
+        foreach (var (actor, consumed) in _spent)
+        {
+            if (!_applied.Contains((actor, consumed)))
+            {
+                GiveBack(context, actor, consumed);
+            }
         }
     }
 
-    private void ApplyRequest(in SystemContext context, in EffectRequest request)
+    private void GiveBack(in SystemContext context, EntityHandle actor, in ConsumedItem consumed)
+    {
+        var world = context.World;
+        if (!world.Entities.IsAlive(actor) || !world.Has<InventoryState>(actor))
+        {
+            return;
+        }
+
+        // Back into the slot it came from; elsewhere only if an earlier effect this tick filled that slot.
+        var inventory = world.Read<InventoryState>(actor);
+        var stack = inventory.GetSlot(consumed.Slot);
+        InventoryState updated;
+        if (stack.IsEmpty || stack.Item == consumed.Item)
+        {
+            updated = inventory.WithSlot(
+                consumed.Slot,
+                new ItemStack(consumed.Item, stack.IsEmpty ? 1 : stack.Amount + 1));
+        }
+        else if (InventoryOperations.TryAdd(
+                     context.Content, inventory, consumed.Item, 1, _reservations, world.Entities.Key(actor), out updated)
+                 != InventoryFailure.None)
+        {
+            return;
+        }
+
+        using (var write = world.Write<InventoryState>(actor))
+        {
+            write.Value = updated;
+        }
+
+        context.Events?.Emit(new CommandRejectedEvent(
+            actor, consumed.Sequence, CommandRejectionReason.InvalidState, context.Tick.Tick));
+    }
+
+    private bool ApplyRequest(in SystemContext context, in EffectRequest request)
     {
         var world = context.World;
 
@@ -164,19 +230,19 @@ public sealed class EffectSystem : ISystem
             || !world.Entities.IsAlive(request.Target)
             || (world.Has<Vitals>(request.Target) && world.Read<Vitals>(request.Target).IsDead))
         {
-            return;
+            return false;
         }
 
         if (!request.Source.IsNone
             && (!world.Entities.IsAlive(request.Source)
                 || (world.Has<Vitals>(request.Source) && world.Read<Vitals>(request.Source).IsDead)))
         {
-            return;
+            return false;
         }
 
         if (!_handlers.TryGet(request.Effect.GetType(), out var handler))
         {
-            return;
+            return false;
         }
 
         // EffectAppliedEvent stores the discriminator inline in FixedString64. The registry refuses a
@@ -184,7 +250,7 @@ public sealed class EffectSystem : ISystem
         // rejected instead of being silently truncated.
         if (Encoding.UTF8.GetByteCount(request.Effect.Type) > FixedString64.Capacity)
         {
-            return;
+            return false;
         }
 
         var effectContext = new EffectContext(
@@ -201,7 +267,7 @@ public sealed class EffectSystem : ISystem
 
         if (!handler.Apply(effectContext, request.Effect))
         {
-            return;
+            return false;
         }
 
         context.Events?.Emit(
@@ -212,6 +278,7 @@ public sealed class EffectSystem : ISystem
                 AmountOf(request.Effect),
                 request.Depth,
                 context.Tick.Tick));
+        return true;
     }
 
     private static long AmountOf(Effect effect) => effect switch
