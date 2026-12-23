@@ -68,6 +68,16 @@ public sealed class NpcBrainSystem : ISystem
     private int _searches;
     private long _tick;
 
+    /// <summary>Rejects a heading count the 64-bit chase slot mask cannot represent.</summary>
+    static NpcBrainSystem()
+    {
+        if (Heading.Count > System.Numerics.BitOperations.Log2(ulong.MaxValue) + 1)
+        {
+            throw new InvalidOperationException(
+                "The chase slot mask stores one bit per heading and requires Heading.Count <= 64.");
+        }
+    }
+
     /// <summary>Gets the number of path searches the last tick ran.</summary>
     public int LastSearchCount => _searches;
 
@@ -275,6 +285,7 @@ public sealed class NpcBrainSystem : ISystem
         return FreeMovementKernel.Fits(walls, goal, CharacterBody.Box);
     }
 
+    // The mask has one bit per heading slot; Heading.Count is 64, matching the ulong width.
     private static bool IsSlotUsed(ulong used, int slot) => (used & (1UL << slot)) != 0;
 
     private static int MinUsedSlotDistance(ulong used, int slot)
