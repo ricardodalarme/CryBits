@@ -460,6 +460,9 @@ public sealed class ServerIngress : ICommandIngressStep
         }
     }
 
+    /// <summary>The most movement inputs one message may repeat.</summary>
+    private const int MaxMovementFrames = 4;
+
     /// <summary>Parses one unreliable movement bundle and queues each fresh input.</summary>
     /// <param name="command">The queued movement payload.</param>
     /// <param name="actor">The session that sent the bundle.</param>
@@ -474,9 +477,24 @@ public sealed class ServerIngress : ICommandIngressStep
     {
         ReadOnlySequence<byte> remaining = new(command.Payload);
         CommandOutcome aggregate = CommandOutcome.Ignored;
+        var frames = 0;
 
         while (remaining.Length > 0)
         {
+            // A repeated input costs no rate budget, so the number one message may carry is bounded.
+            if (++frames > MaxMovementFrames)
+            {
+                _metrics?.DecodeFailed();
+                return Reject(
+                    actor.Id,
+                    EntityHandle.None,
+                    0,
+                    CommandRejectionReason.InvalidMessage,
+                    tick,
+                    decoded: false,
+                    protocolCode: ProtocolErrorCode.BadFrame);
+            }
+
             FrameReadResult frame = FrameCodec.ReadFirst(remaining, out long consumed);
             if (!frame.Success)
             {

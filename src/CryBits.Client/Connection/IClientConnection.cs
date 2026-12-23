@@ -252,7 +252,7 @@ public sealed class TransportClientConnection : IClientConnection
 
         return _channel.SendAsync(
             framedPayload,
-            new SendOptions(channel, DeliveryMode.ReliableOrdered),
+            new SendOptions(channel, channel == ChannelKind.Movement ? DeliveryMode.UnreliableSequenced : DeliveryMode.ReliableOrdered),
             ct);
     }
 
