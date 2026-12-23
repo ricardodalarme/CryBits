@@ -17,7 +17,22 @@
           "amount": 4
         }
       ],
-      "effects": []
+      "effects": [],
+      "appearance": {
+        "addLayers": [
+          {
+            "role": "weapon",
+            "sheet": "a1000000-0000-4000-8000-000000000004",
+            "order": 100,
+            "directionOrder": [
+              -1,
+              100,
+              100,
+              100
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "370b1b46-ed73-540c-a441-50fc42345aa1",
@@ -40,7 +55,22 @@
           "amount": 2
         }
       ],
-      "effects": []
+      "effects": [],
+      "appearance": {
+        "addLayers": [
+          {
+            "role": "weapon",
+            "sheet": "a1000000-0000-4000-8000-000000000005",
+            "order": 100,
+            "directionOrder": [
+              -1,
+              100,
+              100,
+              100
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "8952676e-bfd0-52b4-b492-ee14bbba8823",
@@ -63,7 +93,28 @@
           "amount": 2
         }
       ],
-      "effects": []
+      "effects": [],
+      "appearance": {
+        "addLayers": [
+          {
+            "role": "weapon",
+            "sheet": "a1000000-0000-4000-8000-000000000004",
+            "order": 100,
+            "directionOrder": [
+              -1,
+              100,
+              100,
+              100
+            ],
+            "tint": {
+              "r": 180,
+              "g": 140,
+              "b": 90,
+              "a": 255
+            }
+          }
+        ]
+      }
     },
     {
       "id": "64492d42-68c4-54ae-8dcf-341458fdc461",
@@ -147,7 +198,22 @@
           "amount": 5
         }
       ],
-      "effects": []
+      "effects": [],
+      "appearance": {
+        "addLayers": [
+          {
+            "role": "armor",
+            "sheet": "a1000000-0000-4000-8000-000000000006",
+            "order": 20,
+            "tint": {
+              "r": 210,
+              "g": 170,
+              "b": 130,
+              "a": 255
+            }
+          }
+        ]
+      }
     },
     {
       "id": "865bd6bf-6fec-5b72-858d-fddb024f3b8e",
@@ -166,7 +232,22 @@
           "amount": 11
         }
       ],
-      "effects": []
+      "effects": [],
+      "appearance": {
+        "addLayers": [
+          {
+            "role": "armor",
+            "sheet": "a1000000-0000-4000-8000-000000000006",
+            "order": 20,
+            "tint": {
+              "r": 190,
+              "g": 200,
+              "b": 215,
+              "a": 255
+            }
+          }
+        ]
+      }
     },
     {
       "id": "d06bf496-4ac8-573d-9ff6-e8b71eee1afc",
@@ -185,7 +266,19 @@
           "amount": 4
         }
       ],
-      "effects": []
+      "effects": [],
+      "appearance": {
+        "hideRoles": [
+          "hair"
+        ],
+        "addLayers": [
+          {
+            "role": "helmet",
+            "sheet": "a1000000-0000-4000-8000-000000000007",
+            "order": 30
+          }
+        ]
+      }
     },
     {
       "id": "e74dccda-2a29-553f-baeb-8edf5829c9ea",

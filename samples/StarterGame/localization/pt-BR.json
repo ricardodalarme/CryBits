@@ -383,6 +383,14 @@
     "ui.trade.invited": "{0} quer trocar. Ofereça itens ou confirme.",
     "ui.trade.invited_unknown": "Um convite de troca chegou.",
     "ui.trade.offer_updated": "As ofertas da troca mudaram.",
-    "ui.trade.partner_confirmed": "{0} confirmou. Confirme para trocar."
+    "ui.trade.partner_confirmed": "{0} confirmou. Confirme para trocar.",
+    "look.knight.steel.name": "Elmo de aço",
+    "look.knight.ember.name": "Elmo brasa",
+    "look.ninja.shadow.name": "Faixa sombria",
+    "look.ninja.jade.name": "Faixa jade",
+    "look.ranger.oak.name": "Capuz de carvalho",
+    "look.ranger.frost.name": "Capuz de geada",
+    "ui.characters.no_look": "Aparência padrão",
+    "ui.screen.characters.look": "Aparência"
   }
 }

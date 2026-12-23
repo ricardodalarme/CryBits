@@ -61,6 +61,50 @@ internal sealed class ClassDto
     public PositionDto? StartPosition { get; set; }
 
     public string? StartDirection { get; set; }
+
+    public List<LookDto>? Looks { get; set; }
+}
+
+internal sealed class LookDto
+{
+    public string? Id { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? Description { get; set; }
+
+    public List<LookLayerDto>? Layers { get; set; }
+}
+
+internal sealed class LookLayerDto
+{
+    public string? Role { get; set; }
+
+    public string? Sheet { get; set; }
+
+    public LookTintDto? Tint { get; set; }
+
+    public int? Order { get; set; }
+
+    public List<int>? DirectionOrder { get; set; }
+}
+
+internal sealed class LookTintDto
+{
+    public int? R { get; set; }
+
+    public int? G { get; set; }
+
+    public int? B { get; set; }
+
+    public int? A { get; set; }
+}
+
+internal sealed class ItemAppearanceDto
+{
+    public List<LookLayerDto>? AddLayers { get; set; }
+
+    public List<string>? HideRoles { get; set; }
 }
 
 internal sealed class ItemDto
@@ -93,6 +137,8 @@ internal sealed class ItemDto
     public JsonElement? PotionEffects { get; set; }
 
     public List<JsonElement>? Effects { get; set; }
+
+    public ItemAppearanceDto? Appearance { get; set; }
 }
 
 internal sealed class NpcDto

@@ -33,6 +33,9 @@ public static class ValidationCodes
     /// <summary>An autotile rule has an empty or duplicate name, or the wrong number of tiles.</summary>
     public const string InvalidAutotile = "content.identity.invalid-autotile";
 
+    /// <summary>A look has no layers, repeats an identity, or a layer does not declare its sheet.</summary>
+    public const string InvalidLook = "content.identity.invalid-look";
+
     /// <summary>An autotile rule references a tile index the tileset does not define.</summary>
     public const string MissingAutotileTile = "content.reference.missing-autotile-tile";
 

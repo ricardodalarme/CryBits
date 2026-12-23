@@ -43,6 +43,7 @@ internal static class IdentityRules
             }
 
             ValidateEnum(context, definition.StartDirection, source, "start direction");
+            ValidateLooks(context, definition, source);
         }
 
         foreach (var definition in context.Definitions.Items.All)
@@ -59,6 +60,19 @@ internal static class IdentityRules
             foreach (var modifier in definition.Modifiers)
             {
                 ValidateEnum(context, modifier.Kind, source, "attribute modifier");
+            }
+
+            if (definition.Appearance is { } appearance)
+            {
+                foreach (var layer in appearance.AddLayers)
+                {
+                    ValidateEnum(context, layer.Role, source, "item appearance layer role");
+                }
+
+                foreach (var role in appearance.HideRoles)
+                {
+                    ValidateEnum(context, role, source, "item appearance hidden role");
+                }
             }
 
             if (definition.Price < 0)
@@ -289,6 +303,52 @@ internal static class IdentityRules
                     ValidationCodes.DuplicateId,
                     FormattableString.Invariant($"Two {kind} definitions share the identity '{definition.Id.Value:D}'."),
                     Source(kind, definition.Id));
+            }
+        }
+    }
+
+    /// <summary>Validates the look choices a class offers.</summary>
+    private static void ValidateLooks(ValidationContext context, ClassDefinition definition, string source)
+    {
+        var ids = new HashSet<Guid>();
+        foreach (var look in definition.Looks)
+        {
+            if (look is null)
+            {
+                context.Error(ValidationCodes.InvalidLook, "A class cannot offer a null look.", source);
+                continue;
+            }
+
+            if (!ids.Add(look.Id.Value))
+            {
+                context.Error(
+                    ValidationCodes.InvalidLook,
+                    FormattableString.Invariant(
+                        $"The look identity '{look.Id.Value:D}' is offered more than once by the class."),
+                    source);
+            }
+
+            if (look.Layers.IsEmpty)
+            {
+                context.Error(
+                    ValidationCodes.InvalidLook,
+                    FormattableString.Invariant(
+                        $"The look '{look.Id.Value:D}' has no layers, so it would draw nothing."),
+                    source);
+            }
+
+            if (look.Name.IsEmpty)
+            {
+                context.Error(
+                    ValidationCodes.MissingName,
+                    FormattableString.Invariant(
+                        $"The look '{look.Id.Value:D}' must reference a non-empty name key."),
+                    source);
+            }
+
+            foreach (var layer in look.Layers)
+            {
+                ValidateEnum(context, layer.Role, source, "look layer role");
             }
         }
     }

@@ -2649,6 +2649,1371 @@
           }
         ]
       }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000001",
+      "kind": "spriteSheet",
+      "path": "sprites/look-hair-knight.png",
+      "pivotX": 8,
+      "pivotY": 10,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        }
+      ],
+      "sheet": {
+        "directions": 4,
+        "animations": [
+          {
+            "name": "idle",
+            "frames": [
+              0,
+              3,
+              6,
+              9
+            ],
+            "loop": true,
+            "frameTicks": 10
+          },
+          {
+            "name": "walk",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 6
+          },
+          {
+            "name": "run",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 4
+          },
+          {
+            "name": "attack",
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 4
+          },
+          {
+            "name": "cast",
+            "frames": [
+              0,
+              2,
+              3,
+              5,
+              6,
+              8,
+              9,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 6
+          },
+          {
+            "name": "hurt",
+            "frames": [
+              1,
+              4,
+              7,
+              10
+            ],
+            "loop": false,
+            "frameTicks": 8
+          },
+          {
+            "name": "death",
+            "frames": [
+              2,
+              5,
+              8,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 30
+          }
+        ]
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000002",
+      "kind": "spriteSheet",
+      "path": "sprites/look-hair-ninja.png",
+      "pivotX": 8,
+      "pivotY": 10,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        }
+      ],
+      "sheet": {
+        "directions": 4,
+        "animations": [
+          {
+            "name": "idle",
+            "frames": [
+              0,
+              3,
+              6,
+              9
+            ],
+            "loop": true,
+            "frameTicks": 10
+          },
+          {
+            "name": "walk",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 6
+          },
+          {
+            "name": "run",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 4
+          },
+          {
+            "name": "attack",
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 4
+          },
+          {
+            "name": "cast",
+            "frames": [
+              0,
+              2,
+              3,
+              5,
+              6,
+              8,
+              9,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 6
+          },
+          {
+            "name": "hurt",
+            "frames": [
+              1,
+              4,
+              7,
+              10
+            ],
+            "loop": false,
+            "frameTicks": 8
+          },
+          {
+            "name": "death",
+            "frames": [
+              2,
+              5,
+              8,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 30
+          }
+        ]
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000003",
+      "kind": "spriteSheet",
+      "path": "sprites/look-hair-hunter.png",
+      "pivotX": 8,
+      "pivotY": 10,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        }
+      ],
+      "sheet": {
+        "directions": 4,
+        "animations": [
+          {
+            "name": "idle",
+            "frames": [
+              0,
+              3,
+              6,
+              9
+            ],
+            "loop": true,
+            "frameTicks": 10
+          },
+          {
+            "name": "walk",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 6
+          },
+          {
+            "name": "run",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 4
+          },
+          {
+            "name": "attack",
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 4
+          },
+          {
+            "name": "cast",
+            "frames": [
+              0,
+              2,
+              3,
+              5,
+              6,
+              8,
+              9,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 6
+          },
+          {
+            "name": "hurt",
+            "frames": [
+              1,
+              4,
+              7,
+              10
+            ],
+            "loop": false,
+            "frameTicks": 8
+          },
+          {
+            "name": "death",
+            "frames": [
+              2,
+              5,
+              8,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 30
+          }
+        ]
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000004",
+      "kind": "spriteSheet",
+      "path": "sprites/look-weapon-sword.png",
+      "pivotX": 8,
+      "pivotY": 10,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        }
+      ],
+      "sheet": {
+        "directions": 4,
+        "animations": [
+          {
+            "name": "idle",
+            "frames": [
+              0,
+              3,
+              6,
+              9
+            ],
+            "loop": true,
+            "frameTicks": 10
+          },
+          {
+            "name": "walk",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 6
+          },
+          {
+            "name": "run",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 4
+          },
+          {
+            "name": "attack",
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 4
+          },
+          {
+            "name": "cast",
+            "frames": [
+              0,
+              2,
+              3,
+              5,
+              6,
+              8,
+              9,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 6
+          },
+          {
+            "name": "hurt",
+            "frames": [
+              1,
+              4,
+              7,
+              10
+            ],
+            "loop": false,
+            "frameTicks": 8
+          },
+          {
+            "name": "death",
+            "frames": [
+              2,
+              5,
+              8,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 30
+          }
+        ]
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000005",
+      "kind": "spriteSheet",
+      "path": "sprites/look-weapon-katana.png",
+      "pivotX": 8,
+      "pivotY": 10,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        }
+      ],
+      "sheet": {
+        "directions": 4,
+        "animations": [
+          {
+            "name": "idle",
+            "frames": [
+              0,
+              3,
+              6,
+              9
+            ],
+            "loop": true,
+            "frameTicks": 10
+          },
+          {
+            "name": "walk",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 6
+          },
+          {
+            "name": "run",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 4
+          },
+          {
+            "name": "attack",
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 4
+          },
+          {
+            "name": "cast",
+            "frames": [
+              0,
+              2,
+              3,
+              5,
+              6,
+              8,
+              9,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 6
+          },
+          {
+            "name": "hurt",
+            "frames": [
+              1,
+              4,
+              7,
+              10
+            ],
+            "loop": false,
+            "frameTicks": 8
+          },
+          {
+            "name": "death",
+            "frames": [
+              2,
+              5,
+              8,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 30
+          }
+        ]
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000006",
+      "kind": "spriteSheet",
+      "path": "sprites/look-armor.png",
+      "pivotX": 8,
+      "pivotY": 10,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        }
+      ],
+      "sheet": {
+        "directions": 4,
+        "animations": [
+          {
+            "name": "idle",
+            "frames": [
+              0,
+              3,
+              6,
+              9
+            ],
+            "loop": true,
+            "frameTicks": 10
+          },
+          {
+            "name": "walk",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 6
+          },
+          {
+            "name": "run",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 4
+          },
+          {
+            "name": "attack",
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 4
+          },
+          {
+            "name": "cast",
+            "frames": [
+              0,
+              2,
+              3,
+              5,
+              6,
+              8,
+              9,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 6
+          },
+          {
+            "name": "hurt",
+            "frames": [
+              1,
+              4,
+              7,
+              10
+            ],
+            "loop": false,
+            "frameTicks": 8
+          },
+          {
+            "name": "death",
+            "frames": [
+              2,
+              5,
+              8,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 30
+          }
+        ]
+      }
+    },
+    {
+      "id": "a1000000-0000-4000-8000-000000000007",
+      "kind": "spriteSheet",
+      "path": "sprites/look-helmet.png",
+      "pivotX": 8,
+      "pivotY": 10,
+      "frames": [
+        {
+          "x": 0,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 16,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 32,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 0,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 16,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        },
+        {
+          "x": 32,
+          "y": 48,
+          "width": 16,
+          "height": 16,
+          "durationTicks": 6
+        }
+      ],
+      "sheet": {
+        "directions": 4,
+        "animations": [
+          {
+            "name": "idle",
+            "frames": [
+              0,
+              3,
+              6,
+              9
+            ],
+            "loop": true,
+            "frameTicks": 10
+          },
+          {
+            "name": "walk",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 6
+          },
+          {
+            "name": "run",
+            "frames": [
+              1,
+              2,
+              4,
+              5,
+              7,
+              8,
+              10,
+              11
+            ],
+            "loop": true,
+            "frameTicks": 4
+          },
+          {
+            "name": "attack",
+            "frames": [
+              0,
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8,
+              9,
+              10,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 4
+          },
+          {
+            "name": "cast",
+            "frames": [
+              0,
+              2,
+              3,
+              5,
+              6,
+              8,
+              9,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 6
+          },
+          {
+            "name": "hurt",
+            "frames": [
+              1,
+              4,
+              7,
+              10
+            ],
+            "loop": false,
+            "frameTicks": 8
+          },
+          {
+            "name": "death",
+            "frames": [
+              2,
+              5,
+              8,
+              11
+            ],
+            "loop": false,
+            "frameTicks": 30
+          }
+        ]
+      }
     }
   ]
 }

@@ -158,7 +158,8 @@ public sealed class CompilerDiagnosticsTests
     [Theory]
     [InlineData(0)]
     [InlineData(2)]
-    [InlineData(5)]
+    [InlineData(4)]
+    [InlineData(6)]
     public void Compile_rejects_an_unimplemented_schema_version(int value)
     {
         using var workspace = CompilerTestWorkspace.Create();
