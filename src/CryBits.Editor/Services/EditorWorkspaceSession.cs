@@ -127,7 +127,7 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
     }
 
     /// <inheritdoc />
-    public void ApplyAll(IReadOnlyList<WorkspaceEdit> edits)
+    public void ApplyAll(IReadOnlyList<WorkspaceEdit> edits, bool coalesceWithPrevious = false)
     {
         ArgumentNullException.ThrowIfNull(edits);
         ThrowIfDisposed();
@@ -135,7 +135,12 @@ public sealed class EditorWorkspaceSession : IEditorWorkspaceSession
         _gate.Wait();
         try
         {
-            var group = ++_nextGroupId;
+            var group = coalesceWithPrevious &&
+                _openGroupId != 0 &&
+                _commands.Count > 0 &&
+                _commands[^1].GroupId == _openGroupId
+                    ? _openGroupId
+                    : ++_nextGroupId;
             var count = _commands.Count;
             try
             {

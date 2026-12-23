@@ -63,7 +63,9 @@ public static class TiledMapImportService
         var result = TiledMapImporter.Import(json, context);
         var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>();
         edits.Add(new SetMapEdit(mapId, result.Map.Definition with { Chunks = ChunkIndex.Empty }));
-        foreach (var chunk in result.Map.Chunks.Values)
+        foreach (var chunk in result.Map.Chunks.Values
+                     .OrderBy(static chunk => chunk.Coord.X)
+                     .ThenBy(static chunk => chunk.Coord.Y))
         {
             edits.Add(new AddChunkEdit(mapId, chunk));
         }

@@ -94,6 +94,107 @@ public sealed class AutotilePaintingTests
     }
 
     [Fact]
+    public void Autotile_paint_stroke_is_one_undo_group()
+    {
+        using var session = Session(out _, AutotileLayout.Sixteen, 16);
+        using var module = Module(session);
+
+        Assert.True(module.Paint(new TilePosition(2, 2), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(3, 2), continueStroke: true));
+        Assert.True(module.Paint(new TilePosition(2, 3), continueStroke: true));
+        AssertTile(session, 2, 2, 64, 32); // east + south -> slot 6
+
+        session.Undo();
+
+        Assert.Equal(default, Ground(session, new TilePosition(2, 2)));
+        Assert.Equal(default, Ground(session, new TilePosition(3, 2)));
+        Assert.Equal(default, Ground(session, new TilePosition(2, 3)));
+    }
+
+    [Fact]
+    public void Autotile_erase_stroke_is_one_undo_group()
+    {
+        using var session = Session(out _, AutotileLayout.Sixteen, 16);
+        using var module = Module(session);
+        Assert.True(module.Paint(new TilePosition(2, 2), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(3, 2), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(2, 3), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(3, 3), continueStroke: false));
+
+        Assert.True(module.Erase(new TilePosition(3, 3), continueStroke: false));
+        Assert.True(module.Erase(new TilePosition(2, 3), continueStroke: true));
+        Assert.Equal(default, Ground(session, new TilePosition(3, 3)));
+        Assert.Equal(default, Ground(session, new TilePosition(2, 3)));
+
+        session.Undo();
+
+        AssertTile(session, 3, 3, 32, 64);
+        AssertTile(session, 2, 3, 96, 0);
+        AssertTile(session, 3, 2, 0, 96);
+    }
+
+    [Fact]
+    public void Painting_a_plain_tile_over_water_re_evaluates_the_water_neighbours()
+    {
+        using var session = Session(out _, AutotileLayout.Sixteen, 16);
+        using var module = Module(session);
+        Assert.True(module.Paint(new TilePosition(2, 2), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(3, 2), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(2, 3), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(3, 3), continueStroke: false));
+
+        var plainIndex = -1;
+        for (var i = 0; i < module.Palette.Count; i++)
+        {
+            if (module.Palette[i].Autotile is null)
+            {
+                plainIndex = i;
+                break;
+            }
+        }
+
+        Assert.True(plainIndex >= 0);
+        module.SelectedPaletteIndex = plainIndex;
+        Assert.True(module.Paint(new TilePosition(3, 2), continueStroke: false));
+
+        MapTile plain = Ground(session, new TilePosition(3, 2));
+        Assert.Equal(TileFlags.None, plain.Flags);
+        AssertTile(session, 2, 2, 0, 32); // south only -> slot 4
+        AssertTile(session, 3, 3, 0, 64); // west only -> slot 8
+    }
+
+    [Fact]
+    public void Painting_a_second_autotile_over_water_re_evaluates_the_water_neighbours()
+    {
+        using var session = Session(out _, AutotileLayout.Sixteen, 16, includeSecondAutotile: true);
+        using var module = Module(session);
+        Assert.True(module.Paint(new TilePosition(2, 2), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(3, 2), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(2, 3), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(3, 3), continueStroke: false));
+
+        var grassIndex = -1;
+        for (var i = 0; i < module.Palette.Count; i++)
+        {
+            if (module.Palette[i].Autotile is { Name: "grass" })
+            {
+                grassIndex = i;
+                break;
+            }
+        }
+
+        Assert.True(grassIndex >= 0);
+        module.SelectedPaletteIndex = grassIndex;
+        Assert.True(module.Paint(new TilePosition(3, 2), continueStroke: false));
+
+        AssertTile(session, 2, 2, 0, 32); // south only -> slot 4
+        AssertTile(session, 3, 3, 0, 64); // west only -> slot 8
+        MapTile grass = Ground(session, new TilePosition(3, 2));
+        Assert.Equal(TileFlags.Autotile, grass.Flags);
+        Assert.Equal((0, 128), (grass.SourceX, grass.SourceY)); // grass slot 0, tile index 16
+    }
+
+    [Fact]
     public void Blob47_diagonal_alone_does_not_create_a_corner()
     {
         using var session = Session(out _, AutotileLayout.Blob47, 47);
@@ -235,18 +336,23 @@ public sealed class AutotilePaintingTests
     private static EditorWorkspaceSession Session(
         out FakeContentStore gateway,
         AutotileLayout layout,
-        int tileCount)
+        int tileCount,
+        bool includeSecondAutotile = false)
     {
         gateway = new FakeContentStore();
-        return new EditorWorkspaceSession(Base(layout, tileCount), gateway);
+        return new EditorWorkspaceSession(Base(layout, tileCount, includeSecondAutotile), gateway);
     }
 
-    private static ContentSnapshot Base(AutotileLayout layout, int tileCount)
+    private static ContentSnapshot Base(
+        AutotileLayout layout,
+        int tileCount,
+        bool includeSecondAutotile = false)
     {
-        var tiles = ImmutableArray.CreateBuilder<TilesetTile>(tileCount);
-        for (var index = 0; index < tileCount; index++)
+        var columns = layout == AutotileLayout.Blob47 ? 8 : 4;
+        var totalTiles = includeSecondAutotile ? tileCount * 2 : tileCount;
+        var tiles = ImmutableArray.CreateBuilder<TilesetTile>(totalTiles);
+        for (var index = 0; index < totalTiles; index++)
         {
-            var columns = layout == AutotileLayout.Blob47 ? 8 : 4;
             tiles.Add(new TilesetTile(
                 index,
                 index % columns * 32,
@@ -257,12 +363,25 @@ public sealed class AutotilePaintingTests
                 TileFlags.None));
         }
 
-        var autotile = new AutotileDefinition
+        var autotiles = new List<AutotileDefinition>
         {
-            Name = "water",
-            Layout = layout,
-            Tiles = [.. Enumerable.Range(0, tileCount)],
+            new()
+            {
+                Name = "water",
+                Layout = layout,
+                Tiles = [.. Enumerable.Range(0, tileCount)],
+            },
         };
+        if (includeSecondAutotile)
+        {
+            autotiles.Add(new AutotileDefinition
+            {
+                Name = "grass",
+                Layout = AutotileLayout.Sixteen,
+                Tiles = [.. Enumerable.Range(tileCount, tileCount)],
+            });
+        }
+
         var tileset = new TilesetDefinition
         {
             Id = WaterTilesetId,
@@ -271,7 +390,7 @@ public sealed class AutotilePaintingTests
             TileWidth = 32,
             TileHeight = 32,
             Tiles = tiles.MoveToImmutable(),
-            Autotiles = [autotile],
+            Autotiles = [.. autotiles],
         };
         var definition = new MapDefinition
         {

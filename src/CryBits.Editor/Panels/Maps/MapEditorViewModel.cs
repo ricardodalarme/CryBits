@@ -1014,7 +1014,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
 
         if (ResolveAutotile(entry) is { } autotile)
         {
-            return PaintAutotile(tile, entry, autotile);
+            return PaintAutotile(tile, entry, autotile, continueStroke);
         }
 
         var definition = _map.Definition;
@@ -1025,14 +1025,26 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
             _activeLayer,
             new MapTile(checked((ushort)slot), checked((ushort)PaintSourceX), checked((ushort)PaintSourceY), PaintFlags));
 
-        // The first tile of a tileset also lists its image in the map.
-        return entry.Index >= 0
+        var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>(10);
+        if (entry.Index < 0)
+        {
+            // The first tile of a tileset also lists its image in the map.
+            edits.Add(new SetMapEdit(
+                definition.Id,
+                definition with { AssetPalette = definition.AssetPalette.Add(entry.Asset) }));
+        }
+
+        AddOverwrittenAutotileEdits(
+            edits,
+            definition,
+            tile,
+            FindAutotileForTile(definition, tile),
+            newCells: null);
+        edits.Add(paint);
+
+        return edits.Count == 1
             ? Apply(paint, continueStroke)
-            : ApplySequence(
-            [
-                new SetMapEdit(definition.Id, definition with { AssetPalette = definition.AssetPalette.Add(entry.Asset) }),
-                paint,
-            ]);
+            : ApplySequence(edits.ToImmutable(), continueStroke);
     }
 
     /// <summary>Resolves the autotile rule a palette entry paints, or <see langword="null"/> for a plain tile.</summary>
@@ -1074,7 +1086,8 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
     private bool PaintAutotile(
         TilePosition tile,
         MapPaletteEntry entry,
-        (TilesetDefinition Tileset, AutotileDefinition Autotile) rule)
+        (TilesetDefinition Tileset, AutotileDefinition Autotile) rule,
+        bool continueStroke)
     {
         if (_map is null)
         {
@@ -1123,54 +1136,90 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
             }
         }
 
+        var oldRule = FindAutotileForTile(definition, tile);
+        var sameRule = oldRule is { } existing &&
+            existing.Slot == slot &&
+            existing.Tileset.Id == tileset.Id &&
+            existing.Autotile == autotile;
+        if (!sameRule)
+        {
+            AddOverwrittenAutotileEdits(edits, definition, tile, oldRule, affected);
+        }
+
         AddAutotileEdits(edits, definition, affected, slot, autotile, patternTiles, IsMember);
-        return ApplySequence(edits.ToImmutable());
+        return ApplySequence(edits.ToImmutable(), continueStroke);
     }
 
-    /// <summary>Re-evaluates the autotile cells around an erased cell so their edges stay correct.</summary>
-    private bool TryEraseAutotileNeighbours(
+    /// <summary>
+    /// Re-evaluates the cells of an autotile rule that loses a cell to another tile or autotile, so the
+    /// remaining edges stay correct.
+    /// </summary>
+    private void AddOverwrittenAutotileEdits(
+        ImmutableArray<WorkspaceEdit>.Builder edits,
+        MapDefinition definition,
         TilePosition tile,
-        WorkspaceEdit eraseEdit,
-        ImmutableArray<WorkspaceEdit>.Builder edits)
+        (TilesetDefinition Tileset, AutotileDefinition Autotile, int Slot)? oldRule,
+        IReadOnlyCollection<TilePosition>? newCells)
     {
-        if (_map is null)
+        if (oldRule is not { } rule)
         {
-            return false;
+            return;
         }
 
-        var definition = _map.Definition;
-        if (FindAutotileForTile(definition, tile) is not { } rule)
+        var (tileset, autotile, oldSlot) = rule;
+        if (!TryBuildPattern(tileset, autotile, out var oldPatternTiles, out var oldPatternCells))
         {
-            return false;
+            return;
         }
 
-        var (tileset, autotile, slot) = rule;
-        if (!TryBuildPattern(tileset, autotile, out var patternTiles, out var patternCells))
+        var replaced = new HashSet<TilePosition> { tile };
+        if (newCells is not null)
         {
-            return false;
-        }
-
-        bool IsMember(TilePosition position) =>
-            position != tile && IsAutotileMember(definition, position, slot, patternCells);
-
-        var affected = new List<TilePosition>(8);
-        foreach ((int dx, int dy) in NeighborOffsets)
-        {
-            var neighbour = new TilePosition(tile.X + dx, tile.Y + dy);
-            if (definition.Contains(neighbour) && IsMember(neighbour))
+            foreach (TilePosition cell in newCells)
             {
-                affected.Add(neighbour);
+                replaced.Add(cell);
+            }
+        }
+
+        bool WasOldMember(TilePosition position) =>
+            !replaced.Contains(position) &&
+            IsAutotileMember(definition, position, oldSlot, oldPatternCells);
+
+        var changed = new HashSet<TilePosition> { tile };
+        if (newCells is not null)
+        {
+            foreach (TilePosition cell in newCells)
+            {
+                if (cell != tile && IsAutotileMember(definition, cell, oldSlot, oldPatternCells))
+                {
+                    changed.Add(cell);
+                }
+            }
+        }
+
+        var affected = new HashSet<TilePosition>();
+        foreach (TilePosition cell in changed)
+        {
+            foreach ((int dx, int dy) in NeighborOffsets)
+            {
+                var neighbour = new TilePosition(cell.X + dx, cell.Y + dy);
+                if (definition.Contains(neighbour) && WasOldMember(neighbour))
+                {
+                    affected.Add(neighbour);
+                }
             }
         }
 
         if (affected.Count == 0)
         {
-            return false;
+            return;
         }
 
-        edits.Add(eraseEdit);
-        AddAutotileEdits(edits, definition, affected, slot, autotile, patternTiles, IsMember);
-        return true;
+        var ordered = affected
+            .OrderBy(static position => position.Y)
+            .ThenBy(static position => position.X)
+            .ToList();
+        AddAutotileEdits(edits, definition, ordered, oldSlot, autotile, oldPatternTiles, WasOldMember);
     }
 
     private void AddAutotileEdits(
@@ -1340,13 +1389,18 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         // Without an empty palette slot, the unauthored cell is palette 0, cell 0,0.
         var edit = MapEditFactory.Erase(_map.Definition, tile, _activeLayer)
             ?? MapEditFactory.Paint(_map.Definition.Id, tile, _activeLayer, MapEditFactory.EmptyTile);
-        var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>(9);
-        if (TryEraseAutotileNeighbours(tile, edit, edits))
-        {
-            return ApplySequence(edits.ToImmutable());
-        }
-
-        return Apply(edit, continueStroke);
+        var definition = _map.Definition;
+        var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>(10);
+        edits.Add(edit);
+        AddOverwrittenAutotileEdits(
+            edits,
+            definition,
+            tile,
+            FindAutotileForTile(definition, tile),
+            newCells: null);
+        return edits.Count > 1
+            ? ApplySequence(edits.ToImmutable(), continueStroke)
+            : Apply(edit, continueStroke);
     }
 
     private bool ToggleCollisionInternal(TilePosition tile)
@@ -1565,8 +1619,11 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
 
     /// <summary>Stages a multi-document operation as one undo step, or nothing when a step is rejected.</summary>
     /// <param name="edits">The edits to apply in order.</param>
+    /// <param name="coalesceWithPrevious">
+    /// Whether the operation continues an open stroke group.
+    /// </param>
     /// <returns><see langword="true"/> when every step was staged.</returns>
-    public bool ApplySequence(ImmutableArray<WorkspaceEdit> edits)
+    public bool ApplySequence(ImmutableArray<WorkspaceEdit> edits, bool coalesceWithPrevious = false)
     {
         if (edits.IsDefaultOrEmpty)
         {
@@ -1581,7 +1638,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
 
         try
         {
-            _session.ApplyAll(edits);
+            _session.ApplyAll(edits, coalesceWithPrevious);
             Status = "Edit staged.";
             return true;
         }

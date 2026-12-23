@@ -44,9 +44,12 @@ public sealed record AutotileDefinition
     {
         if (!HasValidTileCount())
         {
+            var reason = AutotileRules.IsDefined(Layout)
+                ? FormattableString.Invariant(
+                    $"does not define {AutotileRules.TileCount(Layout)} tiles for its {Layout} layout")
+                : FormattableString.Invariant($"uses the undefined {Layout} layout");
             throw new InvalidOperationException(
-                FormattableString.Invariant(
-                    $"The autotile '{Name}' does not define {AutotileRules.TileCount(Layout)} tiles for its {Layout} layout."));
+                FormattableString.Invariant($"The autotile '{Name}' {reason}."));
         }
 
         return Tiles[AutotileRules.PatternIndex(Layout, rawMask)];
