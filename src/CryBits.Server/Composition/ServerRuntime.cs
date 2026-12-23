@@ -637,9 +637,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
 
     private TransportAddress ResolvePublicGameEndpoint(TransportAddress listenerAddress)
     {
-        string host = string.IsNullOrWhiteSpace(_options.Network.PublicGameHost)
-            ? _options.Network.ListenHost
-            : _options.Network.PublicGameHost.Trim();
+        string host = _options.Network.EffectivePublicGameHost;
         int port = _options.Network.PublicGamePort != 0
             ? _options.Network.PublicGamePort
             : listenerAddress.Port;

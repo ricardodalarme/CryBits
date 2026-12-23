@@ -28,8 +28,8 @@ public sealed class LoginCertificateProfileTests
         Assert.NotNull(certificate.GetECDsaPublicKey());
         Assert.Equal(256, certificate.GetECDsaPublicKey()!.KeySize);
         Assert.InRange(certificate.NotBefore.ToUniversalTime(), Now.AddMinutes(-6), Now.AddMinutes(-4));
-        Assert.InRange(certificate.NotAfter.ToUniversalTime(), Now.AddDays(364), Now.AddDays(366));
-        Assert.Equal(Now.AddDays(365), certificate.NotAfter.ToUniversalTime());
+        // The pin is the trust: an expiry would stop the server and make every player pin again.
+        Assert.Equal(Now.AddYears(20), certificate.NotAfter.ToUniversalTime());
         var san = new X509SubjectAlternativeNameExtension(
             certificate.Extensions.OfType<X509Extension>().First(extension => extension.Oid?.Value == "2.5.29.17").RawData,
             critical: false);
@@ -49,7 +49,7 @@ public sealed class LoginCertificateProfileTests
         using X509Certificate2 certificate = LoginCertificateProfile.GenerateSelfSigned("game.example.org", Now, false);
 
         Assert.Contains("SAN", LoginCertificateProfile.Validate(certificate, "other.example.org", Now, requireNotCa: true)!);
-        Assert.Contains("validity", LoginCertificateProfile.Validate(certificate, "game.example.org", Now.AddDays(366), true)!);
+        Assert.Contains("validity", LoginCertificateProfile.Validate(certificate, "game.example.org", Now.AddYears(21), true)!);
         Assert.Contains("validity", LoginCertificateProfile.Validate(certificate, "game.example.org", Now.AddMinutes(-6), true)!);
 
         using ECDsa key = ECDsa.Create(ECCurve.NamedCurves.nistP256);

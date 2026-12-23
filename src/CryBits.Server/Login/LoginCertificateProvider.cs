@@ -71,7 +71,7 @@ public static class LoginCertificateProvider
         }
         else
         {
-            certificate = LoadOrGeneratePinned(tls, publicHost, gameIsLoopback && IsLoopbackHost(network.LoginHost), now);
+            certificate = LoadOrGeneratePinned(tls, publicHost, gameIsLoopback && IsLoopbackHost(network.EffectiveLoginHost), now);
         }
 
         try
@@ -128,7 +128,12 @@ public static class LoginCertificateProvider
             return network.LoginTls.PublicLoginHost.Trim();
         }
 
-        string host = network.LoginHost.Trim();
+        if (!string.IsNullOrWhiteSpace(network.PublicHost))
+        {
+            return network.PublicHost.Trim();
+        }
+
+        string host = network.EffectiveLoginHost;
         if (host is "0.0.0.0" or "::" or "::0" or "*" or "+")
         {
             return null;

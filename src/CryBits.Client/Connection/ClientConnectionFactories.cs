@@ -12,7 +12,7 @@ namespace CryBits.Client.Connection;
 /// <remarks>
 /// A new <see cref="UdpTransportClient"/> is created per connection attempt so a failed attempt never
 /// leaves a half-open channel behind. A session presents a connect token over the encrypted token
-/// handshake; the explicit local loopback trusted path is the only unauthenticated option.
+/// handshake; only a single-player client uses the unauthenticated loopback path.
 /// </remarks>
 public sealed class UdpClientConnectionFactory : IClientConnectionFactory, IClientLoginFactory
 {
@@ -34,7 +34,7 @@ public sealed class UdpClientConnectionFactory : IClientConnectionFactory, IClie
 
     /// <summary>Whether this configuration selects the explicit local loopback trusted path.</summary>
     public bool UsesTrustedLoopback =>
-        _options.TrustMode is null && UdpTransportListener.IsLoopbackHost(_options.Host);
+        _options.TrustedLoopback && UdpTransportListener.IsLoopbackHost(_options.Host);
 
     /// <inheritdoc />
     public IClientLogin CreateLogin(ContentHash contractHash, string clientVersion) =>
@@ -47,7 +47,7 @@ public sealed class UdpClientConnectionFactory : IClientConnectionFactory, IClie
         {
             throw new TransportException(new TransportError(
                 TransportErrorCode.Unsupported,
-                "A remote or explicitly trusted connection requires a connect token from the TLS login endpoint."));
+                "An online connection requires a connect token from the TLS login endpoint."));
         }
 
         var client = new UdpTransportClient(TrustedOptions());

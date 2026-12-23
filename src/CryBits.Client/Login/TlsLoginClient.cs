@@ -8,6 +8,7 @@ using CryBits.Client;
 using CryBits.Core.Hashing;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Security;
+using CryBits.Networking.Udp;
 
 namespace CryBits.Client.Login;
 
@@ -324,10 +325,21 @@ public sealed class TlsLoginClient : IClientLogin
         CancellationToken ct)
     {
         LoginTrustMode mode = _options.TrustMode ?? LoginTrustMode.Pinned;
+        bool given = !string.IsNullOrWhiteSpace(_options.Pin);
+
+        // A server on this computer needs no pin: whoever could answer in its place already runs here.
+        if (_options.TrustMode is null && !given && UdpTransportListener.IsLoopbackHost(targetHost))
+        {
+            return await ConnectValidatedAsync(targetHost, port, mode: null, pin: null, action, ct).ConfigureAwait(false);
+        }
+
         bool hasRecord = _store.TryGet(endpointKey, out LoginTrustRecord record);
         string? pin = null;
 
-        if (hasRecord)
+        // A pin the owner gave replaces the saved one: it is how a player follows a new certificate.
+        bool replaces = mode == LoginTrustMode.Pinned && given
+            && !(hasRecord && LoginTrustStore.NormalizeEnteredPin(_options.Pin) == record.Pin);
+        if (hasRecord && !replaces)
         {
             if (record.Mode != mode)
             {
@@ -361,7 +373,7 @@ public sealed class TlsLoginClient : IClientLogin
             {
                 throw new LoginEndpointException(
                     LoginEndpointErrorCode.TrustRequired,
-                    $"No trust record exists for {endpointKey}. The server presented SHA-256 fingerprint {observed.Fingerprint}. Ask the server owner for the fingerprint and enter it explicitly.")
+                    $"No trust record exists for {endpointKey}. The server presented SHA-256 fingerprint {observed.Fingerprint}. Ask the server owner for the fingerprint and start the client with --pin <fingerprint>.")
                 {
                     Fingerprint = observed.Fingerprint,
                     Endpoint = endpointKey,
@@ -449,7 +461,7 @@ public sealed class TlsLoginClient : IClientLogin
     private async Task<T> ConnectValidatedAsync<T>(
         string targetHost,
         int port,
-        LoginTrustMode mode,
+        LoginTrustMode? mode,
         string? pin,
         Func<Stream, Task<T>> action,
         CancellationToken ct)
@@ -474,12 +486,17 @@ public sealed class TlsLoginClient : IClientLogin
                     }
 
                     presented = certificate.GetRawCertData();
+                    if (mode is not { } trust)
+                    {
+                        return true;
+                    }
+
                     X509Certificate2? owned = null;
                     X509Certificate2 typed = certificate as X509Certificate2
                         ?? (owned = new X509Certificate2(certificate));
                     try
                     {
-                        failure = ValidateCertificate(typed, presented, targetHost, mode, pin, errors);
+                        failure = ValidateCertificate(typed, presented, targetHost, trust, pin, errors);
                         return failure is null;
                     }
                     finally
@@ -487,7 +504,7 @@ public sealed class TlsLoginClient : IClientLogin
                         owned?.Dispose();
                     }
                 });
-            await ssl.AuthenticateAsClientAsync(CreateClientOptions(targetHost, mode, pin), timeout.Token).ConfigureAwait(false);
+            await ssl.AuthenticateAsClientAsync(CreateClientOptions(targetHost, mode ?? LoginTrustMode.Pinned, pin), timeout.Token).ConfigureAwait(false);
             if (!LoginTlsProtocol.IsAcceptable(ssl.SslProtocol))
             {
                 throw new AuthenticationException("The login connection did not negotiate the required TLS protocol.");
@@ -556,7 +573,7 @@ public sealed class TlsLoginClient : IClientLogin
         {
             if (pin is null || !LoginTrustStore.FingerprintMatches(der, pin))
             {
-                return "The presented certificate does not match the saved pin.";
+                return "The server's certificate does not match the saved fingerprint. If the server owner changed it, start the client with --pin and the new fingerprint.";
             }
 
             return null;

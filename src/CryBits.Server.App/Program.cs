@@ -20,6 +20,7 @@ builder.Configuration.AddCommandLine(arguments, new Dictionary<string, string>
     ["--development"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.Development)}",
     ["--seed"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.ZoneWorldSeed)}",
     ["--record"] = $"{ServerOptions.SectionName}:{nameof(ServerOptions.Record)}",
+    ["--public-host"] = $"{ServerOptions.SectionName}:Network:PublicHost",
     ["--login-host"] = $"{ServerOptions.SectionName}:Network:LoginHost",
     ["--login-port"] = $"{ServerOptions.SectionName}:Network:LoginPort",
     ["--public-game-host"] = $"{ServerOptions.SectionName}:Network:PublicGameHost",

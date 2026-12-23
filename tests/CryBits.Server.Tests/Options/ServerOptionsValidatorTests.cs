@@ -1,4 +1,5 @@
 using CryBits.Networking.Udp;
+using CryBits.Server.Login;
 using CryBits.Server.Options;
 
 namespace CryBits.Server.Tests.Options;
@@ -16,6 +17,22 @@ public sealed class ServerOptionsValidatorTests
         var result = _validator.Validate(null, options);
 
         Assert.True(result.Succeeded, result.FailureMessage);
+    }
+
+    [Fact]
+    public void A_public_server_needs_only_the_public_host_and_binds_login_where_the_game_listens()
+    {
+        ServerNetworkOptions network = new() { ListenHost = "0.0.0.0", PublicHost = "game.example.org" };
+
+        var result = _validator.Validate(null, Valid() with { Network = network });
+
+        Assert.True(result.Succeeded, result.FailureMessage);
+        Assert.Equal("0.0.0.0", network.EffectiveLoginHost);
+        Assert.Equal("game.example.org", network.EffectivePublicGameHost);
+        Assert.Equal("game.example.org", LoginCertificateProvider.ResolvePublicLoginHost(network));
+
+        var unnamed = _validator.Validate(null, Valid() with { Network = network with { PublicHost = "" } });
+        Assert.Contains("--public-host", unnamed.FailureMessage, StringComparison.Ordinal);
     }
 
     [Theory]

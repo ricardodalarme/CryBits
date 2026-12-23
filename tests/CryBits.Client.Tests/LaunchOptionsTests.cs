@@ -24,6 +24,18 @@ public sealed class LaunchOptionsTests
     }
 
     [Fact]
+    public void A_remote_server_is_given_with_its_pin_and_login_port()
+    {
+        LaunchOptions options = LaunchOptions.Parse(
+            ["--server", "game.example.org:9000", "--login-port", "9001", "--pin", "ab12", "--trust-ca"]);
+
+        Assert.Equal("game.example.org", options.Host);
+        Assert.Equal(9001, options.LoginPort);
+        Assert.Equal("ab12", options.Pin);
+        Assert.True(options.CertificateAuthority);
+    }
+
+    [Fact]
     public void An_unknown_option_still_fails_with_the_usage()
     {
         ArgumentException error = Assert.Throws<ArgumentException>(() => LaunchOptions.Parse(["--nope", "1"]));

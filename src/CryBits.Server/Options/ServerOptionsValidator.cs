@@ -119,11 +119,6 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
             failures.Add($"{nameof(ServerNetworkOptions.ListenPort)} must be between 0 and 65535.");
         }
 
-        if (string.IsNullOrWhiteSpace(network.LoginHost))
-        {
-            failures.Add($"{nameof(ServerNetworkOptions.LoginHost)} must not be blank.");
-        }
-
         if (network.LoginPort is < 0 or > 65_535)
         {
             failures.Add($"{nameof(ServerNetworkOptions.LoginPort)} must be between 0 and 65535.");
@@ -214,7 +209,7 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
         if (network.AllowLoopbackTrusted)
         {
             if (!LoginCertificateProvider.IsLoopbackHost(network.ListenHost)
-                || (network.LoginTls.Enabled && !LoginCertificateProvider.IsLoopbackHost(network.LoginHost)))
+                || (network.LoginTls.Enabled && !LoginCertificateProvider.IsLoopbackHost(network.EffectiveLoginHost)))
             {
                 failures.Add(
                     "AllowLoopbackTrusted requires both the game and login listeners to bind loopback addresses.");
@@ -224,19 +219,17 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
         if (network.LoginTls.Enabled && LoginCertificateProvider.ResolvePublicLoginHost(network) is null)
         {
             failures.Add(
-                $"{nameof(ServerLoginTlsOptions.PublicLoginHost)} is required when the login listener binds a wildcard address.");
+                "PublicHost is required when the login listener binds a wildcard address: add --public-host <the name or address players type>.");
         }
     }
 
     private static void ValidatePublicEndpoints(List<string> failures, ServerNetworkOptions network)
     {
-        string gameHost = string.IsNullOrWhiteSpace(network.PublicGameHost)
-            ? network.ListenHost
-            : network.PublicGameHost.Trim();
+        string gameHost = network.EffectivePublicGameHost;
         if (string.IsNullOrWhiteSpace(gameHost) || IsWildcardHost(gameHost))
         {
             failures.Add(
-                $"{nameof(ServerNetworkOptions.PublicGameHost)} is required when the game listener binds a wildcard address.");
+                "PublicHost is required when the game listener binds a wildcard address: add --public-host <the name or address players type>.");
         }
         else if (!IsValidHostSyntax(gameHost) || gameHost.Contains(':', StringComparison.Ordinal) && !gameHost.Contains("::", StringComparison.Ordinal) && !gameHost.StartsWith('['))
         {
