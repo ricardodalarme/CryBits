@@ -81,6 +81,7 @@ public sealed class VariableStore
 
     private readonly Dictionary<string, VariableValue> _world = new(StringComparer.Ordinal);
     private readonly Dictionary<(VariableScope Scope, Guid OwnerId), Dictionary<string, VariableValue>> _scoped = [];
+    private readonly Dictionary<Guid, string> _unreadable = [];
     private readonly List<VariableChange> _changes = [];
 
     /// <summary>Changes recorded since the last <see cref="DrainChanges"/> call.</summary>
@@ -334,6 +335,12 @@ public sealed class VariableStore
     /// </summary>
     public ModuleSaveSection? CaptureCharacterSection(EntityKey character)
     {
+        // A section that was not understood is saved back as it was, so a later version can still read it.
+        if (_unreadable.TryGetValue(character.Value, out var kept))
+        {
+            return new ModuleSaveSection(CharacterSectionName, ModuleSaveSection.FirstVersion, kept);
+        }
+
         if (!_scoped.TryGetValue((VariableScope.Character, character.Value), out var map) || map.Count == 0)
         {
             return null;
@@ -346,11 +353,16 @@ public sealed class VariableStore
     /// <summary>
     /// Restores a character's variables from a saved <see cref="ModuleSaveSection"/> payload.
     /// </summary>
+    /// <remarks>
+    /// Returns <see langword="false"/> when any of it could not be read. What could be read is restored, and
+    /// the owner keeps saving the payload unchanged until <see cref="ClearOwner"/>.
+    /// </remarks>
     public bool TryRestoreCharacterSection(EntityKey character, string json)
     {
-        if (!TryDeserializeMap(json, out var entries))
+        var whole = TryDeserializeMap(json, out var entries);
+        if (!whole)
         {
-            return false;
+            _unreadable[character.Value] = json;
         }
 
         var map = GetOrCreateScoped(VariableScope.Character, character.Value);
@@ -365,7 +377,7 @@ public sealed class VariableStore
             map[key] = value;
         }
 
-        return true;
+        return whole;
     }
 
     /// <summary>Serializes all world variables in sorted key order for durable storage.</summary>
@@ -399,6 +411,10 @@ public sealed class VariableStore
         if (scope != VariableScope.World)
         {
             _scoped.Remove((scope, ownerId));
+            if (scope == VariableScope.Character)
+            {
+                _unreadable.Remove(ownerId);
+            }
         }
     }
 
@@ -545,15 +561,18 @@ public sealed class VariableStore
                 return false;
             }
 
+            var whole = true;
             foreach (var prop in doc.RootElement.EnumerateObject())
             {
                 if (!VariableDefinition.IsValidKey(prop.Name) || prop.Value.ValueKind != JsonValueKind.Object)
                 {
+                    whole = false;
                     continue;
                 }
 
                 if (!prop.Value.TryGetProperty("k", out var kindEl) || !prop.Value.TryGetProperty("v", out var valEl))
                 {
+                    whole = false;
                     continue;
                 }
 
@@ -573,9 +592,13 @@ public sealed class VariableStore
                 {
                     entries.Add((prop.Name, parsed.Value));
                 }
+                else
+                {
+                    whole = false;
+                }
             }
 
-            return true;
+            return whole;
         }
         catch (JsonException)
         {
