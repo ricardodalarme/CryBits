@@ -131,8 +131,8 @@ public sealed class OreNodeSpawnSystem : ISystem
 /// <summary>The mining rules of the sample module: starts players at level 1 and answers mine commands.</summary>
 [System(
     Name = "mygame.mining",
-    Reads = [typeof(MiningSkill), typeof(OreNode), typeof(Position), typeof(PlayerProfile), typeof(Vitals)],
-    Writes = [typeof(MiningSkill)])]
+    Reads = [typeof(MiningSkill), typeof(OreNode), typeof(Position), typeof(PlayerProfile), typeof(Vitals), typeof(InventoryState)],
+    Writes = [typeof(MiningSkill), typeof(InventoryState)])]
 [Handles(typeof(Mine))]
 public sealed class MiningSystem(MiningOptions options) : ISystem
 {
@@ -153,6 +153,7 @@ public sealed class MiningSystem(MiningOptions options) : ISystem
             if (!world.Has<MiningSkill>(player))
             {
                 world.Add(player, new MiningSkill(1, 0));
+                GiveHammer(context, player);
             }
         }
 
@@ -212,6 +213,40 @@ public sealed class MiningSystem(MiningOptions options) : ISystem
             context.Events?.Emit(new ToPlayer<Mined>(
                 sent.Actor,
                 new Mined(skill.Value.Level, skill.Value.Experience, ore.Experience, oreId)));
+        }
+    }
+
+    // Puts the sample's knockback hammer in the first free slot of a player who has none, so there is
+    // something to try the effect with.
+    private static void GiveHammer(in SystemContext context, EntityHandle player)
+    {
+        var world = context.World;
+        if (!world.Has<InventoryState>(player)
+            || !context.Content.Definitions.Items.TryGet(MiningContent.KnockbackHammer, out _))
+        {
+            return;
+        }
+
+        var inventory = world.Read<InventoryState>(player);
+        var free = -1;
+        for (var slot = 0; slot < InventoryState.Capacity; slot++)
+        {
+            var stack = inventory.GetSlot(slot);
+            if (stack.Item == MiningContent.KnockbackHammer)
+            {
+                return;
+            }
+
+            if (free < 0 && stack.IsEmpty)
+            {
+                free = slot;
+            }
+        }
+
+        if (free >= 0)
+        {
+            using var write = world.Write<InventoryState>(player);
+            write.Value = inventory.WithSlot(free, new ItemStack(MiningContent.KnockbackHammer, 1));
         }
     }
 

@@ -273,7 +273,7 @@ public sealed partial class ShellViewModel
             var folder = new ProjectFolderStore(await Task.Run(() => load(path), ct).ConfigureAwait(true));
             _folder = folder;
             _images.Open(folder.Folder.Path);
-            Attach(new EditorWorkspaceSession(folder.Folder.Snapshot, folder));
+            Attach(new EditorWorkspaceSession(folder.Folder.Snapshot, folder, folder.Folder.Effects));
             WorkspaceTitle = folder.Folder.Path;
             RecentProjects = Services.RecentProjects.Add(_options.RecentProjectsFile, RecentProjects, folder.Folder.Path);
             StatusMessage = "Project opened.";

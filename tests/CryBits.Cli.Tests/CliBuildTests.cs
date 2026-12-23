@@ -8,6 +8,11 @@ public sealed class CliBuildTests
 {
     private static readonly ContentRevision Revision = new(Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001"));
 
+    // Any real assemblies that hold no module: the build loads module DLLs to learn their effects.
+    private static string FirstAssembly => typeof(ContentRevision).Assembly.Location;
+
+    private static string SecondAssembly => typeof(ContentBuildService).Assembly.Location;
+
     [Fact]
     public void Validate_and_build_are_deterministic()
     {
@@ -57,7 +62,7 @@ public sealed class CliBuildTests
         var modules = Directory.CreateTempSubdirectory("crybits-cli-module-source-").FullName;
         try
         {
-            File.WriteAllText(Path.Combine(modules, "Example.Module.dll"), "assembly");
+            File.Copy(FirstAssembly, Path.Combine(modules, "Example.Module.dll"));
             var definitions = Directory.CreateDirectory(Path.Combine(modules, "definitions", "mygame.ore")).FullName;
             File.WriteAllText(Path.Combine(definitions, "copper.json"), "{}");
 
@@ -70,8 +75,8 @@ public sealed class CliBuildTests
 
             Assert.True(outcome.Success);
             Assert.Equal(
-                "assembly",
-                File.ReadAllText(Path.Combine(output, "modules", "Example.Module.dll")));
+                File.ReadAllBytes(FirstAssembly),
+                File.ReadAllBytes(Path.Combine(output, "modules", "Example.Module.dll")));
             Assert.Equal(
                 "{}",
                 File.ReadAllText(Path.Combine(output, "definitions", "mygame.ore", "copper.json")));
@@ -91,8 +96,8 @@ public sealed class CliBuildTests
         var modules = Directory.CreateTempSubdirectory("crybits-cli-module-source-").FullName;
         try
         {
-            File.WriteAllText(Path.Combine(modules, "Example.Module.dll"), "assembly");
-            File.WriteAllText(Path.Combine(modules, "Stale.dll"), "old");
+            File.Copy(FirstAssembly, Path.Combine(modules, "Example.Module.dll"));
+            File.Copy(SecondAssembly, Path.Combine(modules, "Stale.dll"));
             var definitions = Directory.CreateDirectory(Path.Combine(modules, "definitions", "mygame.ore")).FullName;
             File.WriteAllText(Path.Combine(definitions, "stale.json"), "{}");
             var service = new ContentBuildService();
@@ -100,7 +105,7 @@ public sealed class CliBuildTests
 
             File.Delete(Path.Combine(modules, "Stale.dll"));
             File.Delete(Path.Combine(definitions, "stale.json"));
-            File.WriteAllText(Path.Combine(modules, "Example.Module.dll"), "assembly 2");
+            File.Copy(SecondAssembly, Path.Combine(modules, "Example.Module.dll"), overwrite: true);
             File.WriteAllText(Path.Combine(definitions, "copper.json"), "{}");
             File.WriteAllText(Path.Combine(definitions, "notes.txt"), "ignored");
             var nested = Directory.CreateDirectory(Path.Combine(definitions, "nested")).FullName;
@@ -112,7 +117,9 @@ public sealed class CliBuildTests
             Assert.False(File.Exists(Path.Combine(output, "modules", "Stale.dll")));
             Assert.False(File.Exists(Path.Combine(output, "definitions", "mygame.ore", "stale.json")));
             Assert.False(File.Exists(Path.Combine(output, "definitions", "mygame.ore", "notes.txt")));
-            Assert.Equal("assembly 2", File.ReadAllText(Path.Combine(output, "modules", "Example.Module.dll")));
+            Assert.Equal(
+                File.ReadAllBytes(SecondAssembly),
+                File.ReadAllBytes(Path.Combine(output, "modules", "Example.Module.dll")));
             Assert.True(File.Exists(Path.Combine(output, "definitions", "mygame.ore", "copper.json")));
             Assert.True(File.Exists(Path.Combine(output, "definitions", "mygame.ore", "nested", "iron.json")));
         }
@@ -135,7 +142,7 @@ public sealed class CliBuildTests
             File.WriteAllText(Path.Combine(mine, "mine.json"), "mine");
             var theirs = Directory.CreateDirectory(Path.Combine(output, "modules")).FullName;
             File.WriteAllText(Path.Combine(theirs, "Hand.Placed.dll"), "mine");
-            File.WriteAllText(Path.Combine(modules, "Example.Module.dll"), "assembly");
+            File.Copy(FirstAssembly, Path.Combine(modules, "Example.Module.dll"));
 
             var outcome = new ContentBuildService().Build(
                 workspace.AuthoringRoot,

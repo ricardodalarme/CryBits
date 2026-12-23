@@ -160,8 +160,7 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton(provider =>
         {
             var game = provider.GetRequiredService<IOptions<ServerOptions>>().Value.Game;
-            var effects = provider.GetService<EffectRegistry>() ?? EffectRegistry.BuiltIn;
-            return ServerGameState.Load(game, effects);
+            return ServerGameState.Load(game);
         });
         services.TryAddSingleton(provider => provider.GetRequiredService<ServerGameState>().Readiness);
         services.TryAddSingleton(provider => provider.GetRequiredService<ServerGameState>().Model);
@@ -226,7 +225,6 @@ public static class ServerCompositionExtensions
             return new GameContentReloadSource(
                 options.Game,
                 provider.GetRequiredService<GameModel>(),
-                provider.GetService<EffectRegistry>(),
                 provider.GetService<Microsoft.Extensions.Logging.ILogger<GameContentReloadSource>>());
         });
         services.TryAddSingleton<IAdminService>(provider =>

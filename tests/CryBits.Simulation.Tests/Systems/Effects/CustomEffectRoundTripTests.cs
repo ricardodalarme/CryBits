@@ -42,7 +42,7 @@ public sealed class CustomEffectRoundTripTests
     [Fact]
     public void Sample_module_knockback_item_round_trips_json_bundle_validation_and_system()
     {
-        var registry = MiningEffects.Register(EffectRegistry.BuiltIn);
+        var registry = new GameBuilder().Add<RpgShared>().Add<MiningShared>().Build().Effects;
         var sampleRoot = Path.Combine(AppContext.BaseDirectory, "content");
         var sampleItems = JsonNode.Parse(
             File.ReadAllText(Path.Combine(sampleRoot, "definitions", "items.json")))!["items"]!.AsArray();
@@ -63,7 +63,7 @@ public sealed class CustomEffectRoundTripTests
             var assets = JsonNode.Parse(files.Authoring["assets.json"])!.AsObject();
             assets["assets"]!.AsArray().Add(new JsonObject
             {
-                ["id"] = "b1f3a2c4-5d6e-4f70-8a91-0b2c3d4e5f61",
+                ["id"] = "3732bc89-e2cd-5f79-813c-d848c966c29f",
                 ["kind"] = "texture",
                 ["path"] = "textures/icon.png",
             });

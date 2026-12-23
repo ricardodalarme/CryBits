@@ -1,5 +1,4 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Results;
 using CryBits.Simulation.Effects;
@@ -27,23 +26,19 @@ public sealed class GameContentReloadSource : IContentReloadSource
 {
     private readonly string? _gameFolder;
     private readonly GameModel? _model;
-    private readonly EffectRegistry? _effects;
     private readonly ILogger<GameContentReloadSource>? _logger;
 
     /// <summary>Creates the reload source.</summary>
     /// <param name="gameFolder">The configured game folder, or blank when no game is served.</param>
     /// <param name="model">The frozen module model, or <see langword="null"/> for the engine alone.</param>
-    /// <param name="effects">The effect registry, or <see langword="null"/> for built-ins.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for none.</param>
     public GameContentReloadSource(
         string? gameFolder,
         GameModel? model = null,
-        EffectRegistry? effects = null,
         ILogger<GameContentReloadSource>? logger = null)
     {
         _gameFolder = gameFolder;
         _model = model;
-        _effects = effects;
         _logger = logger;
     }
 
@@ -61,7 +56,7 @@ public sealed class GameContentReloadSource : IContentReloadSource
 
         try
         {
-            ContentSnapshot snapshot = GameContent.Load(_gameFolder, _effects ?? EffectRegistry.BuiltIn);
+            ContentSnapshot snapshot = GameContent.Load(_gameFolder, _model?.Effects);
             if (_model is not null)
             {
                 DefinitionSet definitions = _model.LoadDefinitions(_gameFolder, snapshot.Definitions);

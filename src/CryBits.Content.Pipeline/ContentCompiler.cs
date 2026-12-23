@@ -40,6 +40,10 @@ namespace CryBits.Content.Pipeline;
 /// The effect registry that recognizes authored discriminators and serializes custom effects, or
 /// <see langword="null"/> for <see cref="EffectRegistry.BuiltIn"/>.
 /// </param>
+/// <param name="Overlays">
+/// Folders whose <c>definitions/*.json</c> and <c>localization/*.json</c> documents are compiled together with
+/// the authoring root's, such as the content a module brings, or <see langword="null"/> for none.
+/// </param>
 public sealed record ContentCompileRequest(
     string AuthoringRoot,
     string AssetRoot,
@@ -47,7 +51,8 @@ public sealed record ContentCompileRequest(
     ContentSchemaVersion SchemaVersion,
     bool Strict = true,
     string? OutputPath = null,
-    EffectRegistry? Effects = null);
+    EffectRegistry? Effects = null,
+    IReadOnlyList<string>? Overlays = null);
 
 /// <summary>The outcome of one deterministic content compile.</summary>
 /// <param name="Success">Whether the bundle was emitted.</param>
@@ -110,7 +115,8 @@ public static class ContentCompiler
                 request.AuthoringRoot,
                 request.AssetRoot,
                 diagnostics,
-                request.Effects ?? EffectRegistry.BuiltIn);
+                request.Effects ?? EffectRegistry.BuiltIn,
+                request.Overlays);
             if (authoring is null)
             {
                 return Failure(request, schemaHash, diagnostics);

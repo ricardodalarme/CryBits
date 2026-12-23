@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
@@ -75,19 +76,31 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
         }
 
         ct.ThrowIfCancellationRequested();
+        EffectRegistry effects;
+        try
+        {
+            effects = ModuleFolder.LoadEffects(request.ProjectFolder);
+        }
+        catch (ModuleException exception)
+        {
+            return new PlayBuildResult(false, gameFolder, [exception.Message]);
+        }
+
         ContentCompileResult result = ContentCompiler.Compile(new ContentCompileRequest(
             authoringRoot,
             Path.Combine(authoringRoot, "assets"),
             ContentRevision.New(),
             ContentSchemaVersion.Current,
             Strict: true,
-            Path.Combine(gameFolder, "content.cbz")));
+            Path.Combine(gameFolder, "content.cbz"),
+            effects));
         if (!result.Success)
         {
             string[] problems = [.. result.Diagnostics.Select(Describe)];
             return new PlayBuildResult(false, gameFolder, problems.Length == 0 ? ["The game did not compile."] : problems);
         }
 
+        CopyModules(request.ProjectFolder, gameFolder);
         return new PlayBuildResult(true, gameFolder, []);
     }
 
@@ -100,7 +113,7 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
         try
         {
             CopyDirectory(request.ProjectFolder, preparedRoot);
-            ProjectFolder folder = ProjectFolder.Open(preparedRoot);
+            ProjectFolder folder = ProjectFolder.Open(preparedRoot, ModuleFolder.LoadEffects(request.ProjectFolder));
             if (!folder.Snapshot.Maps.TryGet(startMap, out MapContent? map))
             {
                 string missing = FormattableString.Invariant(
@@ -109,7 +122,7 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
             }
 
             var store = new ProjectFolderStore(folder);
-            using var session = new EditorWorkspaceSession(folder.Snapshot, store);
+            using var session = new EditorWorkspaceSession(folder.Snapshot, store, folder.Effects);
             (TilePosition position, Direction facing) = ChooseStart(map);
             foreach (ClassDefinition definition in folder.Snapshot.Definitions.Classes.All)
             {
@@ -134,9 +147,32 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
         catch (Exception exception) when (exception is ProjectFolderException
             or IOException
             or UnauthorizedAccessException
-            or ArgumentException)
+            or ArgumentException
+            or ModuleException)
         {
             return (false, null, exception.Message);
+        }
+    }
+
+    /// <summary>Gives the Play game the project's module assemblies and module definitions.</summary>
+    private static void CopyModules(string projectFolder, string gameFolder)
+    {
+        var modules = Path.Combine(projectFolder, ModuleFolder.Name);
+        if (!Directory.Exists(modules) || Directory.GetFiles(modules, "*.dll") is not { Length: > 0 } assemblies)
+        {
+            return;
+        }
+
+        var target = Directory.CreateDirectory(Path.Combine(gameFolder, ModuleFolder.Name)).FullName;
+        foreach (var file in assemblies)
+        {
+            File.Copy(file, Path.Combine(target, Path.GetFileName(file)), overwrite: true);
+        }
+
+        var definitions = Path.Combine(projectFolder, "definitions");
+        foreach (var folder in Directory.Exists(definitions) ? Directory.GetDirectories(definitions) : [])
+        {
+            CopyDirectory(folder, Path.Combine(gameFolder, "definitions", Path.GetFileName(folder)));
         }
     }
 

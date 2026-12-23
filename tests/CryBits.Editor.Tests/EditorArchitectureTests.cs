@@ -24,7 +24,6 @@ public sealed class EditorArchitectureTests
             "CryBits.Server",
             "CryBits.Networking",
             "CryBits.Simulation",
-            "CryBits.Contracts",
             "CryBits.Testing",
             "CryBits.Persistence",
             "CryBits.Client",

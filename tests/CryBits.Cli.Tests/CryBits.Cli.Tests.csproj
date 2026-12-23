@@ -14,6 +14,8 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/CryBits.Cli/CryBits.Cli.csproj" />
+    <ProjectReference Include="../../samples/StarterGame/modules/MiningModule/Mining.Shared/Mining.Shared.csproj" />
+    <ProjectReference Include="../../samples/StarterGame/modules/MiningModule/Mining.Server/Mining.Server.csproj" />
   </ItemGroup>
 
   <ItemGroup>
