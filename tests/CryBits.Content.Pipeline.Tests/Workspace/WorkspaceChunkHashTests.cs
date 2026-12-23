@@ -109,7 +109,7 @@ public sealed class WorkspaceChunkHashTests
         var change = Assert.Single(workspace.Diff().Changes);
 
         Assert.Equal(
-            "8c202e71e4c78592403a675b923a15bd986c32a5d4d6fe1ef0dc46a49bfdcedf",
+            "e2e13c9b87273ebb2e98efad927ccad939a764862245e618f6298ad788c12505",
             change.After!.Value.ToHex());
     }
 

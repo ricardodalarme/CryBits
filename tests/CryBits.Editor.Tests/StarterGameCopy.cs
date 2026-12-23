@@ -11,7 +11,8 @@ internal static class StarterGameCopy
         {
             var relative = Path.GetRelativePath(source, file);
             if (relative.Equals("modules", StringComparison.Ordinal)
-                || relative.StartsWith("modules" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
+                || relative.StartsWith("modules" + Path.DirectorySeparatorChar, StringComparison.Ordinal)
+                || Path.GetFileName(file).StartsWith(".crybits-probe-", StringComparison.Ordinal))
             {
                 continue;
             }

@@ -104,6 +104,8 @@ public sealed partial class ContentProject
         if (kind is null or DefinitionKind.Weather)
         {
             AddRows(rows, DefinitionKind.Weather, snapshot.Definitions.Weathers.Items, snapshot);
+        }
+
         if (kind is null or DefinitionKind.Variable)
         {
             AddRows(rows, DefinitionKind.Variable, snapshot.Definitions.Variables.Items, snapshot);
@@ -281,6 +283,8 @@ public sealed partial class ContentProject
                 definition = value;
                 return true;
             case DefinitionKind.Weather when definitions.Weathers.TryGet(new ContentId<WeatherDefinition>(id), out var value):
+                definition = value;
+                return true;
             case DefinitionKind.Variable when definitions.Variables.TryGet(new ContentId<VariableDefinition>(id), out var value):
                 definition = value;
                 return true;

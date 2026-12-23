@@ -351,6 +351,9 @@ internal static class ContentSectionWriters
             writer.WriteInt32(definition.LightningPerMinute);
             WriteOptionalGuid(writer, definition.Sound?.Value);
             WriteOptionalGuid(writer, definition.Thunder?.Value);
+        }
+    }
+
     private static void WriteVariables(SectionWriter writer, DefinitionCatalog<VariableDefinition> variables)
     {
         writer.WriteUInt32(checked((uint)variables.Count));

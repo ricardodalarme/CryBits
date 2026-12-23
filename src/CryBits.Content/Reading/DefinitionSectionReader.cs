@@ -1172,6 +1172,12 @@ internal static class DefinitionSectionReader
                 LightningPerMinute = reader.ReadInt32(),
                 Sound = ReadOptionalAsset(ref reader),
                 Thunder = ReadOptionalAsset(ref reader),
+            });
+        }
+
+        return builder.MoveToImmutable();
+    }
+
     private static ImmutableArray<VariableDefinition> ReadVariableDefinitions(ref SectionPayloadReader reader)
     {
         var count = reader.ReadUInt32();

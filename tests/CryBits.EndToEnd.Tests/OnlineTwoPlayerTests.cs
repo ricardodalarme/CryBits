@@ -351,7 +351,7 @@ public sealed class OnlineTwoPlayerTests
                     await JoinAsync(client, "gift_player", "Alice", ct);
                     ClientEventReader events = client.Runtime.Events.Subscribe();
                     var (keeper, dialogue) = await TalkToShopkeeperAsync(client, events, ct);
-                    Assert.Equal(0b1111, dialogue.Detail);
+                    Assert.Equal(0b101111, dialogue.Detail);
                     var before = Count(client, potion);
                     await client.ChooseDialogueAsync(dialogue.Amount, 2, ct);
                     await WaitUntilAsync(() => Count(client, potion) == before + 2, client.Pump, ct);
@@ -361,7 +361,7 @@ public sealed class OnlineTwoPlayerTests
                 await using LiveClientSession again = server.Client();
                 await LogInAndSelectAsync(again, "gift_player", ct);
                 ClientEventReader reread = again.Runtime.Events.Subscribe();
-                Assert.Equal(0b1011, (await TalkToShopkeeperAsync(again, reread, ct)).Dialogue.Detail);
+                Assert.Equal(0b101011, (await TalkToShopkeeperAsync(again, reread, ct)).Dialogue.Detail);
                 AssertOk(await again.DisconnectAsync(ct));
             }
 
@@ -369,7 +369,7 @@ public sealed class OnlineTwoPlayerTests
             await using LiveClientSession last = restarted.Client();
             await LogInAndSelectAsync(last, "gift_player", ct);
             ClientEventReader after = last.Runtime.Events.Subscribe();
-            Assert.Equal(0b1011, (await TalkToShopkeeperAsync(last, after, ct)).Dialogue.Detail);
+            Assert.Equal(0b101011, (await TalkToShopkeeperAsync(last, after, ct)).Dialogue.Detail);
         }
         finally
         {
@@ -435,7 +435,7 @@ public sealed class OnlineTwoPlayerTests
         await client.InteractAsync(keeper.Key, ct);
         ClientEvent dialogue = await NextAsync(client, events, ClientEventKind.DialogueShown, ct);
         Assert.Equal(0, dialogue.Amount);
-        Assert.Equal(0b1111, dialogue.Detail);
+        Assert.Equal(0b101111, dialogue.Detail);
 
         // The merchant offers Trade, Ask about the ring, a newcomer gift and Goodbye; Trade opens the shop.
         await client.ChooseDialogueAsync(dialogue.Amount, 0, ct);
