@@ -21,7 +21,6 @@ public sealed class CommandValidationTests
     private static readonly EntityHandle GroundItem = new(5, 1);
     private static readonly ContentId<ShopDefinition> Shop = new(Guid.Parse("018f0000-0000-7000-8000-000000000001"));
     private static readonly ContentId<ItemDefinition> Item = new(Guid.Parse("018f0000-0000-7000-8000-000000000002"));
-    private static readonly MapId Map = new(Guid.Parse("018f0000-0000-7000-8000-000000000003"));
     private static readonly FixedString256 Message = FixedString256.From("hello");
     private static readonly FixedString64 TargetName = FixedString64.From("alice");
 
@@ -42,7 +41,6 @@ public sealed class CommandValidationTests
         new(nameof(ShopBuyCommand), (actor, sequence) => new ShopBuyCommand(actor, sequence, Shop, Item, 1)),
         new(nameof(ShopSellCommand), (actor, sequence) => new ShopSellCommand(actor, sequence, Shop, Item, 1)),
         new(nameof(ChatCommand), (actor, sequence) => new ChatCommand(actor, sequence, ChatChannel.Local, Message, TargetName)),
-        new(nameof(WarpCommand), (actor, sequence) => new WarpCommand(actor, sequence, Map, TilePosition.Zero)),
         new(nameof(PartyInviteCommand), (actor, sequence) => new PartyInviteCommand(actor, sequence, Target)),
         new(nameof(PartyAcceptCommand), (actor, sequence) => new PartyAcceptCommand(actor, sequence, Target)),
         new(nameof(PartyLeaveCommand), (actor, sequence) => new PartyLeaveCommand(actor, sequence)),
@@ -263,16 +261,6 @@ public sealed class CommandValidationTests
                 () => new ShopSellCommand(Actor, 1, Shop, ContentId<ItemDefinition>.Empty, 1)).Reason);
     }
 
-    /// <summary>A warp always has a destination map.</summary>
-    [Fact]
-    public void Warp_rejects_an_empty_map()
-    {
-        Assert.Equal(
-            CommandRejectionReason.OutOfRange,
-            Assert.Throws<CommandValidationException>(
-                () => new WarpCommand(Actor, 1, MapId.Empty, TilePosition.Zero)).Reason);
-    }
-
     /// <summary>A chat command needs a defined channel and a message with visible text.</summary>
     [Fact]
     public void Chat_rejects_an_undefined_channel_and_empty_text()
@@ -318,10 +306,6 @@ public sealed class CommandValidationTests
     [Fact]
     public void Commands_preserve_their_payload()
     {
-        var warp = new WarpCommand(Actor, 7, Map, new TilePosition(12, -3));
-        Assert.Equal(Map, warp.Map);
-        Assert.Equal(new TilePosition(12, -3), warp.Position);
-
         var chat = new ChatCommand(Actor, 8, ChatChannel.Private, Message, TargetName);
         Assert.Equal(ChatChannel.Private, chat.Channel);
         Assert.Equal(Message, chat.Message);

@@ -43,9 +43,6 @@ public enum GameplayCommandKind : byte
     /// <summary>Send chat (<c>ChatCommand</c>).</summary>
     Chat = 10,
 
-    /// <summary>Warp to a map tile (<c>WarpCommand</c>).</summary>
-    Warp = 11,
-
     /// <summary>Invite a party member (<c>PartyInviteCommand</c>).</summary>
     PartyInvite = 12,
 

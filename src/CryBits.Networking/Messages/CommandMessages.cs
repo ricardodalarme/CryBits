@@ -52,10 +52,6 @@ public readonly partial record struct Chat(uint Actor, uint Sequence, ChatChanne
     string? IBoundedMessage.Violation() => MessageLimits.Text(Message, 256) ?? MessageLimits.Text(TargetName, 64);
 }
 
-/// <summary>Warp to a tile.</summary>
-[Message("rpg.warp")]
-public readonly partial record struct Warp(uint Actor, uint Sequence, Guid Map, int X, int Y);
-
 /// <summary>Invite to the party.</summary>
 [Message("rpg.party_invite")]
 public readonly partial record struct PartyInvite(uint Actor, uint Sequence, uint Target);

@@ -132,7 +132,6 @@ public sealed class GeneratedCommandMessageDecoder
             GameplayCommandKind.ShopBuy => ValidateShopBuy(decoded, expectedActor, out command, out error),
             GameplayCommandKind.ShopSell => ValidateShopSell(decoded, expectedActor, out command, out error),
             GameplayCommandKind.Chat => ValidateChat(decoded, expectedActor, out command, out error),
-            GameplayCommandKind.Warp => ValidateWarp(decoded, expectedActor, out command, out error),
             GameplayCommandKind.PartyInvite => ValidateTargetCommand(decoded, kind, expectedActor, out command, out error),
             GameplayCommandKind.PartyAccept => ValidateTargetCommand(decoded, kind, expectedActor, out command, out error),
             GameplayCommandKind.PartyLeave => ValidatePartyLeave(decoded, expectedActor, out command, out error),
@@ -421,35 +420,6 @@ public sealed class GeneratedCommandMessageDecoder
         }
 
         return Succeed(GameplayCommandKind.Chat, chat.Actor, chat.Sequence, chat, out command, out error);
-    }
-
-    private static bool ValidateWarp(
-        object? decoded,
-        uint expectedActor,
-        out DecodedGameplayCommand command,
-        out GameplayCommandDecodeError error)
-    {
-        if (decoded is not Warp warp)
-        {
-            return WrongPayload(out command, out error);
-        }
-
-        if (!ValidateIdentity(warp.Actor, warp.Sequence, expectedActor, out error))
-        {
-            command = default;
-            return false;
-        }
-
-        if (warp.Map == Guid.Empty)
-        {
-            return Fail(
-                GameplayCommandDecodeErrorCode.OutOfRange,
-                "A warp command needs a non-empty map identity.",
-                out command,
-                out error);
-        }
-
-        return Succeed(GameplayCommandKind.Warp, warp.Actor, warp.Sequence, warp, out command, out error);
     }
 
     private static bool ValidatePartyLeave(

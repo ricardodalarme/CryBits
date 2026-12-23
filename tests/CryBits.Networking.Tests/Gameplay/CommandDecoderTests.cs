@@ -149,17 +149,6 @@ public sealed class CommandDecoderTests
     }
 
     [Fact]
-    public void EmptyWarpMap_IsOutOfRange()
-    {
-        byte[] payload = GameplayTestData.Encode(
-            MessageIds.Warp,
-            new Warp(GameplayTestData.Actor, 1, Guid.Empty, 0, 0));
-
-        Assert.False(Decoder.TryDecode(MessageIds.Warp, payload, GameplayTestData.Actor, out _, out var error));
-        Assert.Equal(GameplayCommandDecodeErrorCode.OutOfRange, error.Code);
-    }
-
-    [Fact]
     public void NoneTargetAlias_IsOutOfRange()
     {
         byte[] payload = GameplayTestData.Encode(

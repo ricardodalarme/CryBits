@@ -27,7 +27,7 @@ public static class MessageIds
     public const ushort ShopBuy = 19;
     public const ushort ShopSell = 20;
     public const ushort Chat = 21;
-    public const ushort Warp = 22;
+    // 22 was a client warp request; retired without reuse.
     public const ushort PartyInvite = 23;
     public const ushort PartyAccept = 24;
     public const ushort PartyLeave = 25;

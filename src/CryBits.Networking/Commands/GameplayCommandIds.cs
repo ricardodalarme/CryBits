@@ -10,7 +10,8 @@ namespace CryBits.Networking.Commands;
 /// schema change that renumbers a command fails to compile here instead of
 /// silently moving a wire identity. Ranges are append-only:
 /// <c>11..29</c>, <c>46..47</c>, <c>50..51</c>, and <c>54</c> commands, <c>30..45</c>,
-/// <c>48..49</c>, and <c>52..56</c> events, <c>9..10</c> keyframes.
+/// <c>48..49</c>, and <c>52..56</c> events, <c>9..10</c> keyframes. Id <c>22</c> is
+/// retired and never reused.
 /// </remarks>
 public static class GameplayCommandIds
 {
@@ -37,7 +38,6 @@ public static class GameplayCommandIds
         GameplayCommandKind.ShopBuy => MessageIds.ShopBuy,
         GameplayCommandKind.ShopSell => MessageIds.ShopSell,
         GameplayCommandKind.Chat => MessageIds.Chat,
-        GameplayCommandKind.Warp => MessageIds.Warp,
         GameplayCommandKind.PartyInvite => MessageIds.PartyInvite,
         GameplayCommandKind.PartyAccept => MessageIds.PartyAccept,
         GameplayCommandKind.PartyLeave => MessageIds.PartyLeave,
@@ -98,9 +98,6 @@ public static class GameplayCommandIds
                 return true;
             case MessageIds.Chat:
                 kind = GameplayCommandKind.Chat;
-                return true;
-            case MessageIds.Warp:
-                kind = GameplayCommandKind.Warp;
                 return true;
             case MessageIds.PartyInvite:
                 kind = GameplayCommandKind.PartyInvite;
