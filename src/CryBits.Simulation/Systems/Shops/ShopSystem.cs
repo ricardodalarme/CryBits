@@ -441,22 +441,6 @@ public sealed class ShopSystem : ISystem
             return;
         }
 
-        if (!shop.BuyConditions.IsDefaultOrEmpty)
-        {
-            var condCtx = new ConditionContext(
-                world,
-                context.Content,
-                command.Actor,
-                variables: _variables,
-                parties: _parties,
-                random: ConditionRandom.For(context, command.Actor, command.Sequence));
-            if (!ConditionEvaluator.EvaluateAll(in condCtx, shop.BuyConditions).Passed)
-            {
-                Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
-                return;
-            }
-        }
-
         if (!TryFindItem(shop, command.Item, out var entry) || entry.SellPrice <= 0)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);

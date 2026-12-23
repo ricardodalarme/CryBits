@@ -139,6 +139,12 @@ public sealed class SharedConditionGateTests
         zone.AddCommand(new ShopBuyCommand(player, 2, ShopId, GoodsItemId, 1));
         zone.RunPhase(SystemPhase.Simulation, 2);
         Assert.Equal(1, QuestRules.Carried(zone.World, player, GoodsItemId));
+
+        // Clear var.vip -> BuyConditions fails, but selling MUST still succeed.
+        variables.SetSwitch(VariableScope.Character, zone.World.Entities.Key(player).Value, "vip", false);
+        zone.AddCommand(new ShopSellCommand(player, 3, ShopId, GoodsItemId, 1));
+        zone.RunPhase(SystemPhase.Simulation, 3);
+        Assert.Equal(0, QuestRules.Carried(zone.World, player, GoodsItemId));
     }
 
     /// <summary>Quest start and complete conditions gate quest availability and readiness.</summary>

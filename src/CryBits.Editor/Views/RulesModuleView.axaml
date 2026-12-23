@@ -54,10 +54,11 @@
                                         Margin="0,0,4,4"
                                         Padding="6,2"
                                         FontSize="12"
-                                        Content="{Binding Name}"
                                         ToolTip.Tip="{Binding Description}"
                                         AutomationProperties.Name="{Binding Name}"
-                                        Click="OnCompletionClick" />
+                                        Click="OnCompletionClick">
+                                        <TextBlock Text="{Binding Name}" />
+                                    </Button>
                                 </DataTemplate>
                             </ItemsControl.ItemTemplate>
                         </ItemsControl>

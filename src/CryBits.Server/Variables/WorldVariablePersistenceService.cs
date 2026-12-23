@@ -23,6 +23,7 @@ public sealed class WorldVariablePersistenceService : IHostedService, IAsyncDisp
     private CancellationTokenSource? _cts;
     private Task? _loop;
     private long _persistedRevision;
+    private bool _corruptStatePreserved;
 
     /// <summary>Creates the world variable persistence service.</summary>
     public WorldVariablePersistenceService(
@@ -74,6 +75,11 @@ public sealed class WorldVariablePersistenceService : IHostedService, IAsyncDisp
     /// <summary>Flushes world variables to persistence if any changed since the last flush.</summary>
     public async Task FlushIfDirtyAsync(CancellationToken cancellationToken = default)
     {
+        if (_corruptStatePreserved)
+        {
+            return;
+        }
+
         var (revision, json) = _variables.CaptureWorldSnapshot();
         if (revision == _persistedRevision)
         {
@@ -104,7 +110,10 @@ public sealed class WorldVariablePersistenceService : IHostedService, IAsyncDisp
 
         if (!_variables.TryImportWorldJson(record.StateJson))
         {
-            _logger.LogWarning("Could not restore world variables from persisted state version {Version}.", record.Version);
+            _corruptStatePreserved = true;
+            _logger.LogError(
+                "Could not restore world variables from persisted state version {Version}; preserving existing database row without overwriting.",
+                record.Version);
         }
     }
 
