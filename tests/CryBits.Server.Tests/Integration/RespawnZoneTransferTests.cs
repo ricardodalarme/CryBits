@@ -252,7 +252,8 @@ public sealed class RespawnZoneTransferTests
             write.Value = write.Value with { Hp = 0 };
         }
 
-        for (var tick = 0; tick < 8; tick++)
+        // The corpse stays for the respawn delay, then travels.
+        for (var tick = 0; tick < (DeathSystem.PlayerRespawnDelaySeconds * 30) + 8; tick++)
         {
             harness.Tick();
         }
