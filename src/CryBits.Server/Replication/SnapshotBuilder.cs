@@ -444,9 +444,11 @@ public sealed class SnapshotBuilder
 
         if (!keyframe)
         {
-            // The known set is the client's acknowledged live set. An alias that no longer resolves to
-            // the same handle left the interest set, was destroyed, or was retired and reissued.
-            foreach (var pair in ledger.KnownBinding)
+            // The possible set is the acknowledged live set plus aliases spawned by unacknowledged
+            // snapshots the client may already hold. An alias that no longer resolves to the same handle
+            // left the interest set, was destroyed, or was retired and reissued; a client that never
+            // received the spawn ignores the despawn, and one that did is never left with a ghost.
+            foreach (var pair in ledger.PossibleBinding)
             {
                 if (observer.Aliases.TryResolve(pair.Key, out EntityHandle resolved) && resolved == pair.Value)
                 {

@@ -49,9 +49,17 @@ internal readonly record struct CachedKeyframe(
 /// reconstructible, which is why the builder recomputes from the journal on every tick.
 /// </para>
 /// <para>
-/// The client's known alias set advances only when a snapshot is acknowledged. A spawn the client never
-/// received is re-spawned by the next delta instead of being assumed known, and a despawn is emitted
-/// only for an alias the client provably holds.
+/// The client's known alias set advances only when a snapshot is acknowledged. An acknowledgement names
+/// the newest snapshot the client applied; the earlier unacknowledged snapshots in the ring may have been
+/// lost, so only the acknowledged snapshot is applied to the known set and its freshness. Its content is
+/// sufficient because every snapshot encodes against the acknowledged baseline. A spawn the client never
+/// received is re-spawned by the next delta instead of being assumed known.
+/// </para>
+/// <para>
+/// A despawn is emitted for every alias the client provably or possibly holds: the acknowledged known
+/// set plus aliases spawned by unacknowledged snapshots. The extra despawns are harmless for a client
+/// that missed the spawn and close the ghost left by one that received it, including an interest churn
+/// or respawn that reuses a durable key under a new alias within a round trip.
 /// </para>
 /// <para>
 /// <b>Freshness</b> is the second half of the ack contract. Bandwidth deferral can omit one entity's
@@ -81,6 +89,7 @@ public sealed class ObserverReplicationLedger
 
     private readonly SentSnapshot?[] _sent = new SentSnapshot?[MaxUnacknowledgedSnapshots];
     private readonly Dictionary<WireEntityId, EntityHandle> _known = [];
+    private readonly Dictionary<WireEntityId, EntityHandle> _possible = [];
     private readonly Dictionary<WireEntityId, long> _freshness = [];
     private readonly List<WireEntityId> _freshnessScratch = [];
     private readonly List<(WireEntityId Alias, long Tick)> _pendingScratch = [];
@@ -108,6 +117,17 @@ public sealed class ObserverReplicationLedger
 
     /// <summary>The mutable known set, for the builder's own bookkeeping.</summary>
     internal Dictionary<WireEntityId, EntityHandle> KnownBinding => _known;
+
+    /// <summary>
+    /// The aliases the client may hold: the acknowledged known set plus aliases spawned by snapshots
+    /// the client has not acknowledged yet.
+    /// </summary>
+    /// <remarks>
+    /// A spawn the client received from an unacknowledged snapshot cannot be forgotten until a snapshot
+    /// carrying its despawn is acknowledged, or the client would keep a ghost the server never despawns.
+    /// Every alias in the acknowledged known set is always present here.
+    /// </remarks>
+    internal IReadOnlyDictionary<WireEntityId, EntityHandle> PossibleBinding => _possible;
 
     /// <summary>The next snapshot sequence this observer will use.</summary>
     public uint NextSequence => _nextSequence;
@@ -191,32 +211,78 @@ public sealed class ObserverReplicationLedger
             return true;
         }
 
-        var advanced = false;
-        while (_count > 0)
-        {
-            SentSnapshot entry = _sent[_start] ?? throw new InvalidOperationException("A sent snapshot slot is empty.");
-            if (entry.Sequence > acked)
-            {
-                break;
-            }
-
-            Apply(in entry);
-            _ackedSequence = entry.Sequence;
-            _baselineTick = entry.Tick;
-            _hasBaseline = true;
-            advanced = true;
-            Pop();
-        }
-
-        if (!advanced)
+        int index = IndexOfSequence(acked);
+        if (index < 0)
         {
             // The acknowledged sequence left the ring before it was acknowledged, so the known set can
             // no longer be reconstructed: only a keyframe can restore the client.
             _resyncRequired = true;
             _hasBaseline = false;
+            return true;
         }
 
+        SentSnapshot acknowledged = _sent[(_start + index) % _sent.Length]
+            ?? throw new InvalidOperationException("A sent snapshot slot is empty.");
+
+        // Only the snapshot the client acknowledged is provably received. The snapshots before it in the
+        // ring may have been lost: their applicable content is already repeated by the acknowledged
+        // snapshot (every snapshot encodes against the acknowledged baseline), while applying their
+        // deferral decisions would mark changes the client never received as delivered.
+        Apply(in acknowledged);
+        _ackedSequence = acknowledged.Sequence;
+        _baselineTick = acknowledged.Tick;
+        _hasBaseline = true;
+
+        for (var pop = 0; pop <= index; pop++)
+        {
+            Pop();
+        }
+
+        RebuildPossible();
         return RequiresKeyframe(observer);
+    }
+
+    /// <summary>Returns the ring offset of one sent snapshot sequence, or -1 when it is absent.</summary>
+    /// <param name="sequence">The snapshot sequence to locate.</param>
+    /// <returns>The offset from the oldest retained entry, or -1.</returns>
+    private int IndexOfSequence(uint sequence)
+    {
+        for (var offset = 0; offset < _count; offset++)
+        {
+            SentSnapshot entry = _sent[(_start + offset) % _sent.Length]
+                ?? throw new InvalidOperationException("A sent snapshot slot is empty.");
+            if (entry.Sequence == sequence)
+            {
+                return offset;
+            }
+
+            if (entry.Sequence > sequence)
+            {
+                break;
+            }
+        }
+
+        return -1;
+    }
+
+    /// <summary>Rebuilds the possible client binding set from the acknowledged state and unacknowledged ring.</summary>
+    private void RebuildPossible()
+    {
+        _possible.Clear();
+        foreach (var pair in _known)
+        {
+            _possible[pair.Key] = pair.Value;
+        }
+
+        for (var offset = 0; offset < _count; offset++)
+        {
+            SentSnapshot entry = _sent[(_start + offset) % _sent.Length]
+                ?? throw new InvalidOperationException("A sent snapshot slot is empty.");
+            for (var index = 0; index < entry.Spawns.Length; index++)
+            {
+                _possible[entry.Spawns[index].Alias] = entry.Spawns[index].Handle;
+            }
+        }
     }
 
     /// <summary>Returns whether the next snapshot must be a keyframe.</summary>
@@ -278,6 +344,11 @@ public sealed class ObserverReplicationLedger
         if (keyframe && _keyframeOutstanding == 0)
         {
             _keyframeOutstanding = sequence;
+        }
+
+        for (var index = 0; index < spawns.Length; index++)
+        {
+            _possible[spawns[index].Alias] = spawns[index].Handle;
         }
 
         if (sequence > _newestSent)
@@ -400,6 +471,7 @@ public sealed class ObserverReplicationLedger
         _resyncRequired = false;
         _keyframeOutstanding = 0;
         _known.Clear();
+        _possible.Clear();
         _freshness.Clear();
         _freshnessScratch.Clear();
         _pendingScratch.Clear();

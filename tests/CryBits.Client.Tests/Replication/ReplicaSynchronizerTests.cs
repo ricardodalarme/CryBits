@@ -251,5 +251,29 @@ public sealed class ReplicaSynchronizerTests
         Assert.Equal(0u, sync.BaselineSequence);
     }
 
+
+    [Fact]
+    public void Apply_TracksTheMapNamedByTheSnapshot()
+    {
+        var world = new ReplicaWorld();
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone);
+        var firstMap = new CryBits.Core.Ids.MapId(Guid.Parse("11111111-1111-4111-8111-111111111111"));
+        var secondMap = new CryBits.Core.Ids.MapId(Guid.Parse("22222222-2222-4222-8222-222222222222"));
+
+        Assert.True(sync.Apply(Decode(SnapshotFactory.Encode(
+            1,
+            keyframe: true,
+            map: firstMap,
+            spawns: [SnapshotFactory.PlayerSpawn(7, SnapshotFactory.NewKey(0x01), 1, 1)]))).Applied);
+        Assert.Equal(firstMap, world.CurrentMap);
+
+        Assert.True(sync.Apply(Decode(SnapshotFactory.Encode(
+            2,
+            baselineSequence: 1,
+            map: secondMap,
+            updates: [SnapshotFactory.Update(7, ReplicaComponentMask.Vitals(10, 1, 100, 40))]))).Applied);
+        Assert.Equal(secondMap, world.CurrentMap);
+    }
+
     private static SnapshotReadResult Decode(byte[] payload) => SnapshotFactory.Decode(payload);
 }
