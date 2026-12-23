@@ -50,6 +50,10 @@ public interface IItemCustodyJournal
 /// <param name="Amount">The dropped amount.</param>
 /// <param name="Tick">The authoritative tick of the drop.</param>
 /// <param name="OwnerInventory">The owner's inventory after the removal.</param>
+/// <remarks>
+/// <see cref="MaxStack"/> must be positive; a zero or negative cap is rejected by the custody journal
+/// rather than accepted as an uncapped stack.
+/// </remarks>
 public readonly record struct ItemDropCustody(
     ZoneId Zone,
     EntityKey GroundItem,
@@ -64,8 +68,9 @@ public readonly record struct ItemDropCustody(
     public EquipmentState? OwnerEquipment { get; init; }
 
     /// <summary>
-    /// The item's stack cap at the drop, or zero when the caller supplies none. The durable overlay uses it
-    /// so a returned or escrowed stack is never merged past the authored cap.
+    /// The item's positive stack cap at the drop. The durable overlay uses it so a returned or escrowed
+    /// stack is never merged past the authored cap; zero or a negative value is refused instead of
+    /// treating the stack as uncapped.
     /// </summary>
     public int MaxStack { get; init; }
 }

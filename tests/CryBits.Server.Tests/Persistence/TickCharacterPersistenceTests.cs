@@ -1075,6 +1075,257 @@ public sealed class TickCharacterPersistenceTests
     }
 
     [Fact]
+    public void An_unbound_escrow_owner_keeps_drained_played_time_for_pickup_and_reload()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        var pickerKey = new EntityKey(Guid.CreateVersion7());
+        var picker = TestData.Character(name: "Picker", characterId: Guid.CreateVersion7());
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BindCharacter(pickerKey, picker);
+        persistence.BeginTick(new Tick(10));
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var afterDrop = snapshot.Inventory.WithAmount(3, 1);
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            ownerKey,
+            3,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: afterDrop)));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+
+        Assert.True(persistence.UnbindCharacter(ownerKey));
+        Assert.True(persistence.RequestSave(SessionSnapshot(owner, ownerKey), CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(45)).Enqueued);
+        var drain = worker.Enqueued[1].Record;
+        Assert.Equal(owner.State.PlayedTicks + 40, drain.State.PlayedTicks);
+
+        // A load that started before the pickup must still see the drained total through its changed branch.
+        var ticket = persistence.BeginLoad(owner.Id);
+        var pickedInventory = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+            0,
+            new CryBits.Contracts.Components.ItemStack(item, 1));
+        var pickup = new CryBits.Simulation.Systems.GroundItems.ItemPickupCustody(
+            owner.State.Zone,
+            groundKey,
+            pickerKey,
+            new Tick(50),
+            pickedInventory);
+        Assert.True(persistence.TryRecordPickup(in pickup));
+
+        var pair = Assert.Single(worker.Trades);
+        Assert.Equal(drain.State.PlayedTicks, pair.First.State.PlayedTicks);
+        var loaded = persistence.CompleteLoad(in ticket, drain);
+        Assert.Equal(drain.State.PlayedTicks, loaded.State.PlayedTicks);
+    }
+
+    [Fact]
+    public void A_second_drain_while_owning_a_stack_does_not_duplicate_it()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BeginTick(new Tick(10));
+
+        var item = owner.State.Inventory[0].Item;
+        var afterDrop = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+            0,
+            new CryBits.Contracts.Components.ItemStack(item, 2));
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            ownerKey,
+            0,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.UnbindCharacter(ownerKey));
+
+        var session = SessionSnapshot(owner, ownerKey);
+        Assert.True(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+        Assert.Equal(3, worker.Enqueued[0].Record.State.Inventory.Sum(slot => slot.Amount));
+
+        // The projection is consumed but the entry owns the dropped stack, so the raw baseline is kept
+        // instead of the selection-time snapshot that still contains the stack.
+        Assert.True(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(45)).Enqueued);
+        Assert.Equal(3, worker.Enqueued[1].Record.State.Inventory.Sum(slot => slot.Amount));
+        Assert.True(worker.Enqueued[1].Record.State.PlayedTicks >= worker.Enqueued[0].Record.State.PlayedTicks);
+    }
+
+    [Fact]
+    public void An_offline_expired_ground_stack_stays_removed_after_load()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BeginTick(new Tick(10));
+
+        var item = owner.State.Inventory[0].Item;
+        var afterDrop = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+            0,
+            new CryBits.Contracts.Components.ItemStack(item, 2));
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            ownerKey,
+            0,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: afterDrop)));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+        var durable = worker.Enqueued[0].Record;
+        Assert.Equal(3, durable.State.Inventory.Sum(slot => slot.Amount));
+
+        Assert.True(persistence.UnbindCharacter(ownerKey));
+        persistence.DiscardGround(owner.State.Zone, groundKey);
+
+        var ticket = persistence.BeginLoad(owner.Id);
+        var reloaded = persistence.CompleteLoad(in ticket, durable);
+        Assert.Equal(2, reloaded.State.Inventory.Sum(slot => slot.Amount));
+
+        // The removal marker is retained until a durable save carries it, so a second load still
+        // subtracts the expired stack instead of resurrecting it from the older row.
+        var again = persistence.BeginLoad(owner.Id);
+        Assert.Equal(2, persistence.CompleteLoad(in again, durable).State.Inventory.Sum(slot => slot.Amount));
+    }
+
+    [Fact]
+    public void A_changed_load_keeps_its_live_state_when_released_stacks_do_not_fit()
+    {
+        var worker = new FakeWorker();
+        var logger = new RecordingLogger<TickCharacterPersistence>();
+        var persistence = new TickCharacterPersistence(
+            worker,
+            ThirtyHertz,
+            new TickPersistenceOptions { Capacity = 16, DebounceSeconds = 1 },
+            logger: logger);
+        var record = PersistenceTestKit.Record();
+        var item = new ContentId<CryBits.Content.Definitions.ItemDefinition>(Guid.CreateVersion7());
+        var baseInventory = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+            0,
+            new CryBits.Contracts.Components.ItemStack(item, 1));
+        var slots = System.Collections.Immutable.ImmutableArray.CreateBuilder<InventorySlotState>();
+        slots.Add(new InventorySlotState(0, item, 2));
+        for (var slot = 1; slot < CryBits.Contracts.Components.InventoryState.Capacity; slot++)
+        {
+            var filler = new ContentId<CryBits.Content.Definitions.ItemDefinition>(Guid.CreateVersion7());
+            baseInventory = baseInventory.WithSlot(
+                slot,
+                new CryBits.Contracts.Components.ItemStack(filler, 1));
+            slots.Add(new InventorySlotState(slot, filler, 1));
+        }
+
+        var owner = PersistenceTestKit.WithRecordState(
+            record,
+            record.State with { Inventory = slots.ToImmutable() });
+        var ownerKey = PersistenceTestKit.Key;
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BeginTick(new Tick(10));
+
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            owner.State.Zone,
+            groundKey,
+            ownerKey,
+            0,
+            item,
+            1,
+            new Tick(10),
+            baseInventory)
+        {
+            MaxStack = 1,
+        };
+        Assert.True(persistence.TryRecordDrop(in drop));
+        persistence.ReleaseZoneEscrows(owner.State.Zone);
+        var ticket = persistence.BeginLoad(owner.Id);
+
+        // A rebind-free change (unbinding) invalidates the ticket so CompleteLoad takes the changed branch.
+        Assert.True(persistence.UnbindCharacter(ownerKey));
+        var loaded = persistence.CompleteLoad(in ticket, owner);
+
+        Assert.Equal(owner.State.PlayedTicks + 10, loaded.State.PlayedTicks);
+        Assert.Equal(1, loaded.State.Inventory.Single(slot => slot.Slot == 0).Amount);
+        Assert.Contains(logger.Messages, message => message.Contains("remain owed", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_staged_drop_owner_is_not_pruned_by_a_drain_before_commit()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        var ownerKey = PersistenceTestKit.Key;
+        persistence.BindCharacter(ownerKey, owner);
+        persistence.BeginTick(new Tick(10));
+        var zone = owner.State.Zone;
+
+        var snapshot = PersistenceTestKit.Snapshot(tick: 10);
+        var item = snapshot.Inventory.GetSlot(3).Item;
+        var afterDrop = snapshot.Inventory.WithAmount(3, 1);
+        var groundKey = new EntityKey(Guid.CreateVersion7());
+        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+            zone,
+            groundKey,
+            ownerKey,
+            3,
+            item,
+            1,
+            new Tick(10),
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
+
+        persistence.BeginZoneEffects(zone);
+        Assert.True(persistence.TryRecordDrop(in drop));
+        persistence.PrepareZoneEffects();
+
+        // The owner disconnects and drains before the zone tick commits; the staged drop still pins its
+        // entry or the commit would be refused and abort the zone tick.
+        Assert.True(persistence.UnbindCharacter(ownerKey));
+        Assert.True(persistence.RequestSave(SessionSnapshot(owner, ownerKey), CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+
+        persistence.CommitZoneEffects();
+
+        Assert.True(persistence.RequestSave(SessionSnapshot(owner, ownerKey), CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(45)).Enqueued);
+        Assert.Equal(2, worker.Enqueued[1].Record.State.Inventory.Sum(slot => slot.Amount));
+    }
+
+    [Fact]
     public void A_drain_save_consumes_the_retained_projection_for_an_unbound_character()
     {
         var worker = new FakeWorker();
