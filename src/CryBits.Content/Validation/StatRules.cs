@@ -205,6 +205,26 @@ internal static class StatRules
                     source);
             }
 
+            if (definition.RequiredStatKey is { } requiredKey
+                && !BuiltInStats.IsBuiltIn(requiredKey)
+                && !HasStatKey(context.Definitions, requiredKey))
+            {
+                context.Error(
+                    ValidationCodes.InvalidDefinition,
+                    FormattableString.Invariant(
+                        $"The equipment slot '{definition.Key}' requires the stat '{requiredKey}', which is not a stat key."),
+                    source);
+            }
+
+            if (definition.RequiredStatValue < 0)
+            {
+                context.Error(
+                    ValidationCodes.InvalidDefinition,
+                    FormattableString.Invariant(
+                        $"The equipment slot '{definition.Key}' has a negative required stat value."),
+                    source);
+            }
+
             foreach (var category in definition.Categories)
             {
                 if (!context.Definitions.ItemCategories.TryGet(category, out _))
@@ -296,10 +316,9 @@ internal static class StatRules
     {
         foreach (var definition in context.Definitions.Classes.All)
         {
-            ValidateResistances(
-                context,
-                definition.Resistances,
-                ValidationSources.Definition("class", definition.Id.Value));
+            var source = ValidationSources.Definition("class", definition.Id.Value);
+            ValidateResistances(context, definition.Resistances, source);
+            ValidateModifiers(context, definition.StatModifiers, source);
         }
 
         foreach (var definition in context.Definitions.Npcs.All)
@@ -368,6 +387,25 @@ internal static class StatRules
                             $"The item names the stat '{modifier.StatKey}', which is not a stat key."),
                         source);
                 }
+            }
+        }
+    }
+
+    private static void ValidateModifiers(
+        ValidationContext context,
+        System.Collections.Immutable.ImmutableArray<StatModifier> modifiers,
+        string source)
+    {
+        foreach (var modifier in modifiers)
+        {
+            if (!BuiltInStats.IsBuiltIn(modifier.StatKey)
+                && !HasStatKey(context.Definitions, modifier.StatKey))
+            {
+                context.Error(
+                    ValidationCodes.InvalidDefinition,
+                    FormattableString.Invariant(
+                        $"A modifier names the stat '{modifier.StatKey}', which is not a stat key."),
+                    source);
             }
         }
     }

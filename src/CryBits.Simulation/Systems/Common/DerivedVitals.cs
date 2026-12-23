@@ -46,6 +46,7 @@ public static class DerivedVitals
     /// <param name="progression">The experience, level, and allocated attributes.</param>
     /// <param name="equipment">The equipment whose modifiers join the derivation.</param>
     /// <param name="attributes">The effective attributes, or a zero block when the class is missing.</param>
+    /// <param name="extraChanges">Changes from status effects, passives and variables, or <see langword="null"/> for none.</param>
     /// <returns>
     /// <see langword="true"/> when the class exists and the attributes were derived; <see langword="false"/>
     /// when the class is missing, in which case no derived value is available.
@@ -59,7 +60,8 @@ public static class DerivedVitals
         in PlayerProfile profile,
         in ProgressionComponent progression,
         in EquipmentState equipment,
-        out StatBlock attributes)
+        out StatBlock attributes,
+        IReadOnlyList<StatChange>? extraChanges = null)
     {
         if (!content.Definitions.Classes.TryGet(profile.Class, out var definition))
         {
@@ -67,7 +69,7 @@ public static class DerivedVitals
             return false;
         }
 
-        attributes = ResolveAttributes(content, definition, progression, equipment);
+        attributes = ResolveAttributes(content, definition, progression, equipment, extraChanges);
         return true;
     }
 
@@ -104,7 +106,7 @@ public static class DerivedVitals
             return false;
         }
 
-        var attributes = ResolveAttributes(content, definition, progression, equipment);
+        var attributes = ResolveAttributes(content, definition, progression, equipment, extraChanges: null);
         var maxHp = Math.Max(
             0,
             SaturatingAdd(
@@ -131,17 +133,48 @@ public static class DerivedVitals
     /// <param name="content">The pinned content snapshot that owns the stat and item catalogs.</param>
     /// <param name="progression">The progression carrying the allocated points.</param>
     /// <param name="equipment">The equipment whose stat modifiers join the derivation.</param>
-    /// <returns>The effective values by catalog index; derived stats keep their starting value.</returns>
+    /// <param name="profile">The player profile that names the class, or <see langword="null"/> for no class attributes.</param>
+    /// <param name="extraChanges">Changes from status effects, passives and variables, or <see langword="null"/> for none.</param>
+    /// <returns>The effective values by catalog index, with derived stats evaluated from their formulas.</returns>
     public static StatValues ResolveCustomStats(
         ContentSnapshot content,
         in ProgressionComponent progression,
-        in EquipmentState equipment)
+        in EquipmentState equipment,
+        PlayerProfile? profile = null,
+        IReadOnlyList<StatChange>? extraChanges = null)
     {
         var stats = content.Definitions.Stats;
         if (stats.Count == 0)
         {
             return StatValues.Zero;
         }
+
+        ClassDefinition? characterClass = null;
+        if (profile is { } characterProfile)
+        {
+            content.Definitions.Classes.TryGet(characterProfile.Class, out characterClass);
+        }
+
+        var changes = new List<StatChange>();
+        StatPipeline.AddClassChanges(changes, characterClass, progression.Level);
+        StatPipeline.AddEquipmentChanges(changes, content, equipment, progression.Level);
+        if (extraChanges is not null)
+        {
+            changes.AddRange(extraChanges);
+        }
+
+        var attributes = characterClass is not null
+            ? ResolveAttributes(content, characterClass, progression, equipment, extraChanges)
+            : StatBlock.Zero;
+        var values = new Dictionary<string, int>(StringComparer.Ordinal)
+        {
+            ["strength"] = attributes.Strength,
+            ["endurance"] = attributes.Endurance,
+            ["intelligence"] = attributes.Intelligence,
+            ["agility"] = attributes.Agility,
+            ["will"] = attributes.Will,
+            ["level"] = progression.Level,
+        };
 
         var result = StatValues.Zero;
         var all = stats.All;
@@ -151,103 +184,97 @@ public static class DerivedVitals
             var definition = all[index];
             if (definition.IsDerived)
             {
-                result = result.With(index, Math.Clamp(definition.StartingValue, definition.Minimum, definition.Maximum));
                 continue;
             }
 
-            var value = SaturatingAdd(definition.StartingValue, progression.CustomStats.Get(index));
-            value = SaturatingAdd(value, EquipmentStatBonus(content, equipment, definition.Key));
-            result = result.With(index, Math.Clamp(value, definition.Minimum, definition.Maximum));
+            var baseValue = SaturatingAdd(definition.StartingValue, progression.CustomStats.Get(index));
+            var resolved = StatPipeline.Resolve(
+                definition.Key,
+                baseValue,
+                changes,
+                definition.Minimum,
+                definition.Maximum);
+            result = result.With(index, resolved.Value);
+            values[definition.Key] = resolved.Value;
+        }
+
+        var resolvedDerived = new bool[count];
+        for (var pass = 0; pass <= count; pass++)
+        {
+            var progress = false;
+            for (var index = 0; index < count; index++)
+            {
+                var definition = all[index];
+                if (!definition.IsDerived || resolvedDerived[index] || definition.Formula is not { } formula)
+                {
+                    continue;
+                }
+
+                if (StatFormula.TryEvaluate(formula, values, out var value))
+                {
+                    var clamped = Math.Clamp(value, definition.Minimum, definition.Maximum);
+                    result = result.With(index, clamped);
+                    values[definition.Key] = clamped;
+                    resolvedDerived[index] = true;
+                    progress = true;
+                }
+            }
+
+            if (!progress)
+            {
+                break;
+            }
+        }
+
+        for (var index = 0; index < count; index++)
+        {
+            var definition = all[index];
+            if (definition.IsDerived && !resolvedDerived[index])
+            {
+                var fallback = Math.Clamp(definition.StartingValue, definition.Minimum, definition.Maximum);
+                result = result.With(index, fallback);
+                values[definition.Key] = fallback;
+            }
         }
 
         return result;
     }
 
-    private static int EquipmentStatBonus(
-        ContentSnapshot content,
-        in EquipmentState equipment,
-        string key)
-    {
-        var total = 0;
-        var slots = equipment.Slots;
-        for (var slot = 0; slot < slots.Length; slot++)
-        {
-            var stack = slots[slot];
-            if (stack.IsEmpty || !content.Definitions.Items.TryGet(stack.Item, out var item))
-            {
-                continue;
-            }
-
-            var modifiers = item.StatModifiers;
-            for (var index = 0; index < modifiers.Length; index++)
-            {
-                if (string.Equals(modifiers[index].StatKey, key, StringComparison.Ordinal))
-                {
-                    total = SaturatingAdd(total, modifiers[index].Amount);
-                }
-            }
-        }
-
-        return total;
-    }
-
-    /// <summary>Combines class base, allocated, and equipment modifiers into one attribute block.</summary>
+    /// <summary>Combines class base, allocated, and every modifier into one attribute block.</summary>
     private static StatBlock ResolveAttributes(
         ContentSnapshot content,
         ClassDefinition definition,
         in ProgressionComponent progression,
-        in EquipmentState equipment) =>
-        new(
-            Effective(definition.BaseStats.Strength, progression.Strength, content, equipment, AttributeKind.Strength),
-            Effective(definition.BaseStats.Endurance, progression.Endurance, content, equipment, AttributeKind.Endurance),
-            Effective(definition.BaseStats.Intelligence, progression.Intelligence, content, equipment, AttributeKind.Intelligence),
-            Effective(definition.BaseStats.Agility, progression.Agility, content, equipment, AttributeKind.Agility),
-            Effective(definition.BaseStats.Will, progression.Will, content, equipment, AttributeKind.Will));
-
-    /// <summary>Adds one attribute's class base, allocated points, and equipment modifiers.</summary>
-    private static int Effective(
-        int baseValue,
-        int allocated,
-        ContentSnapshot content,
         in EquipmentState equipment,
-        AttributeKind kind) =>
-        SaturatingAdd(
-            SaturatingAdd(baseValue, allocated),
-            EquipmentBonus(content, equipment, kind));
-
-    /// <summary>Sums the flat modifiers of one attribute across every equipped item.</summary>
-    /// <param name="content">The pinned content snapshot that resolves the equipped item definitions.</param>
-    /// <param name="equipment">The equipment to inspect.</param>
-    /// <param name="kind">The attribute to sum.</param>
-    /// <returns>The saturated sum, which may be negative.</returns>
-    private static int EquipmentBonus(
-        ContentSnapshot content,
-        in EquipmentState equipment,
-        AttributeKind kind)
+        IReadOnlyList<StatChange>? extraChanges)
     {
-        var total = 0;
-        var slots = equipment.Slots;
-
-        for (var slot = 0; slot < slots.Length; slot++)
+        var changes = new List<StatChange>();
+        StatPipeline.AddClassChanges(changes, definition, progression.Level);
+        StatPipeline.AddEquipmentChanges(changes, content, equipment, progression.Level);
+        if (extraChanges is not null)
         {
-            var stack = slots[slot];
-            if (stack.IsEmpty || !content.Definitions.Items.TryGet(stack.Item, out var item))
-            {
-                continue;
-            }
-
-            var modifiers = item.Modifiers;
-            for (var index = 0; index < modifiers.Length; index++)
-            {
-                if (modifiers[index].Kind == kind)
-                {
-                    total = SaturatingAdd(total, modifiers[index].Amount);
-                }
-            }
+            changes.AddRange(extraChanges);
         }
 
-        return total;
+        return new StatBlock(
+            AttributeValue(definition.BaseStats.Strength, progression.Strength, changes, AttributeKind.Strength),
+            AttributeValue(definition.BaseStats.Endurance, progression.Endurance, changes, AttributeKind.Endurance),
+            AttributeValue(definition.BaseStats.Intelligence, progression.Intelligence, changes, AttributeKind.Intelligence),
+            AttributeValue(definition.BaseStats.Agility, progression.Agility, changes, AttributeKind.Agility),
+            AttributeValue(definition.BaseStats.Will, progression.Will, changes, AttributeKind.Will));
     }
+
+    private static int AttributeValue(
+        int baseValue,
+        int allocated,
+        List<StatChange> changes,
+        AttributeKind kind) =>
+        StatPipeline.Resolve(
+            StatPipeline.AttributeKey(kind),
+            SaturatingAdd(baseValue, allocated),
+            changes,
+            int.MinValue,
+            int.MaxValue).Value;
 
     /// <summary>Adds two integers, saturating at the <see cref="int"/> bounds.</summary>
     /// <param name="left">The first value.</param>
@@ -269,7 +296,7 @@ public static class DerivedVitals
     /// <param name="value">The value to multiply.</param>
     /// <param name="factor">The non-negative factor.</param>
     /// <returns>The saturated product.</returns>
-    private static int SaturatingMultiply(int value, int factor)
+    internal static int SaturatingMultiply(int value, int factor)
     {
         var product = (long)value * factor;
 

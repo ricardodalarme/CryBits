@@ -254,6 +254,75 @@ internal sealed record CharacterStateDocumentV4(
     NamedStatDocument[]? Stats,
     CustomEquipmentSlotDocument[]? CustomEquipment);
 
+/// <summary>
+/// The version 5 durable character document, adding the game's content-defined vital pools.
+/// </summary>
+/// <remarks>
+/// A version 1 to 4 document migrates to version 5 with no custom vital values; the spawner starts each
+/// defined vital at its content starting amount. A saved key the loaded content no longer defines is
+/// preserved in the durable document and ignored at spawn.
+/// </remarks>
+/// <param name="SchemaVersion">The durable document schema version.</param>
+/// <param name="Zone">The zone identity.</param>
+/// <param name="Map">The map identity.</param>
+/// <param name="TileX">The tile X coordinate.</param>
+/// <param name="TileY">The tile Y coordinate.</param>
+/// <param name="WorldX">The world X position in sub-tile units.</param>
+/// <param name="WorldY">The world Y position in sub-tile units.</param>
+/// <param name="Facing">The stable <see cref="Core.Math.Direction"/> name.</param>
+/// <param name="ClassId">The class identity.</param>
+/// <param name="DisplayName">The character display name.</param>
+/// <param name="Level">The character level.</param>
+/// <param name="Experience">The accumulated experience.</param>
+/// <param name="StatPoints">The unspent attribute points.</param>
+/// <param name="AllocatedStats">The spent attribute points.</param>
+/// <param name="Vitals">The current and maximum hit and magic points.</param>
+/// <param name="Inventory">The inventory slots.</param>
+/// <param name="Equipment">The equipment slots.</param>
+/// <param name="Hotbar">The hotbar bindings.</param>
+/// <param name="Quests">The accepted and finished quest slots.</param>
+/// <param name="PartyId">The durable party, or <see langword="null"/>.</param>
+/// <param name="PlayedTicks">The total played time in authoritative ticks.</param>
+/// <param name="LastSeenAt">The authoritative last-seen timestamp.</param>
+/// <param name="LookId">The chosen look identity, or <see langword="null"/> for the class fallback sprite.</param>
+/// <param name="Sections">The named module save sections.</param>
+/// <param name="Stats">The allocated values of content-defined stats, by key.</param>
+/// <param name="CustomEquipment">The occupied content-defined equipment slots.</param>
+/// <param name="CustomVitals">The current values of content-defined vital pools, by key.</param>
+internal sealed record CharacterStateDocumentV5(
+    int SchemaVersion,
+    Guid Zone,
+    Guid Map,
+    int TileX,
+    int TileY,
+    int WorldX,
+    int WorldY,
+    string Facing,
+    Guid ClassId,
+    string DisplayName,
+    int Level,
+    long Experience,
+    int StatPoints,
+    StatDocument AllocatedStats,
+    VitalsDocument Vitals,
+    InventorySlotDocument[] Inventory,
+    EquipmentSlotDocument[] Equipment,
+    HotbarSlotDocument[] Hotbar,
+    QuestSlotDocument[] Quests,
+    Guid? PartyId,
+    long PlayedTicks,
+    DateTimeOffset LastSeenAt,
+    Guid? LookId,
+    ModuleSectionDocument[] Sections,
+    NamedStatDocument[]? Stats,
+    CustomEquipmentSlotDocument[]? CustomEquipment,
+    NamedVitalDocument[]? CustomVitals);
+
+/// <summary>The storage shape of one content-defined vital value.</summary>
+/// <param name="Key">The stable vital key.</param>
+/// <param name="Value">The current value of the pool.</param>
+internal sealed record NamedVitalDocument(string Key, int Value);
+
 /// <summary>The storage shape of one content-defined equipment slot.</summary>
 /// <param name="SlotKey">The stable slot key.</param>
 /// <param name="Copy">The zero-based copy index.</param>

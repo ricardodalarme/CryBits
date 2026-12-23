@@ -45,7 +45,7 @@ internal static class ContentSectionWriters
 
         var writer = new SectionWriter(4096);
         writer.WriteUInt32(DefinitionsMagic);
-        writer.WriteUInt16(6);
+        writer.WriteUInt16(7);
         writer.WriteUInt16(0);
 
         writer.WriteUInt32(checked((uint)definitions.Classes.Count));
@@ -70,6 +70,8 @@ internal static class ContentSectionWriters
             writer.WriteByte((byte)definition.StartDirection);
             WriteLooks(writer, definition.Looks);
             WriteResistances(writer, definition.Resistances);
+            WriteModifiers(writer, definition.Modifiers);
+            WriteStatModifiers(writer, definition.StatModifiers);
         }
 
         writer.WriteUInt32(checked((uint)definitions.Items.Count));
@@ -84,12 +86,7 @@ internal static class ContentSectionWriters
             WriteOptionalGuid(writer, definition.RequiredClass?.Value);
             writer.WriteInt32(definition.Price);
             writer.WriteUInt64(checked((ulong)definition.PotionExperience));
-            writer.WriteUInt32(checked((uint)definition.Modifiers.Length));
-            foreach (var modifier in definition.Modifiers)
-            {
-                writer.WriteByte((byte)modifier.Kind);
-                writer.WriteInt32(modifier.Amount);
-            }
+            WriteModifiers(writer, definition.Modifiers);
 
             writer.WriteUInt32(checked((uint)definition.Effects.Length));
             foreach (var effect in definition.Effects)
@@ -271,6 +268,13 @@ internal static class ContentSectionWriters
             writer.WriteInt32(definition.Copies);
             writer.WriteByte((byte)definition.LookRole);
             writer.WriteInt32(definition.RequiredLevel);
+            writer.WriteBool(definition.RequiredStatKey is not null);
+            if (definition.RequiredStatKey is { } requiredStatKey)
+            {
+                writer.WriteString(requiredStatKey);
+            }
+
+            writer.WriteInt32(definition.RequiredStatValue);
             writer.WriteInt32(definition.SortOrder);
         }
     }
@@ -325,6 +329,17 @@ internal static class ContentSectionWriters
         writer.WriteByte(tint.A);
     }
 
+    private static void WriteModifiers(SectionWriter writer, ImmutableArray<AttributeModifier> modifiers)
+    {
+        writer.WriteUInt32(checked((uint)modifiers.Length));
+        foreach (var modifier in modifiers)
+        {
+            writer.WriteByte((byte)modifier.Kind);
+            writer.WriteInt32(modifier.Amount);
+            writer.WriteByte(ModifierFlags(modifier.Percent, modifier.PerLevel));
+        }
+    }
+
     private static void WriteStatModifiers(SectionWriter writer, ImmutableArray<StatModifier> modifiers)
     {
         writer.WriteUInt32(checked((uint)modifiers.Length));
@@ -332,8 +347,12 @@ internal static class ContentSectionWriters
         {
             writer.WriteString(modifier.StatKey);
             writer.WriteInt32(modifier.Amount);
+            writer.WriteByte(ModifierFlags(modifier.Percent, modifier.PerLevel));
         }
     }
+
+    private static byte ModifierFlags(bool percent, bool perLevel) =>
+        (byte)((percent ? 1 : 0) | (perLevel ? 2 : 0));
 
     private static void WriteResistances(SectionWriter writer, ImmutableArray<DamageResistance> resistances)
     {
@@ -475,7 +494,7 @@ internal static class ContentSectionWriters
 
         var writer = new SectionWriter(4096);
         writer.WriteUInt32(MapsMagic);
-        writer.WriteUInt16(2);
+        writer.WriteUInt16(3);
         writer.WriteUInt16(0);
         writer.WriteUInt32(checked((uint)ordered.Count));
 
@@ -534,6 +553,37 @@ internal static class ContentSectionWriters
                 writer.WriteInt32(warp.Target.Position.X);
                 writer.WriteInt32(warp.Target.Position.Y);
                 writer.WriteByte((byte)warp.Target.Facing);
+            }
+
+            writer.WriteUInt32(checked((uint)definition.Areas.Length));
+            foreach (var area in definition.Areas)
+            {
+                writer.WriteInt32(area.Id);
+                writer.WriteByte((byte)area.Kind);
+                writer.WriteInt32(area.Rect.X);
+                writer.WriteInt32(area.Rect.Y);
+                writer.WriteInt32(area.Rect.Width);
+                writer.WriteInt32(area.Rect.Height);
+                writer.WriteBool(area.Name is not null);
+                if (area.Name is { } areaName)
+                {
+                    writer.WriteString(areaName);
+                }
+
+                writer.WriteBool(area.Trigger is not null);
+                if (area.Trigger is { } trigger)
+                {
+                    writer.WriteString(trigger);
+                }
+
+                writer.WriteBool(area.Warp is not null);
+                if (area.Warp is { } warp)
+                {
+                    writer.WriteGuid(warp.Map.Value);
+                    writer.WriteInt32(warp.Position.X);
+                    writer.WriteInt32(warp.Position.Y);
+                    writer.WriteByte((byte)warp.Facing);
+                }
             }
 
             writer.WriteInt32(definition.Revision);

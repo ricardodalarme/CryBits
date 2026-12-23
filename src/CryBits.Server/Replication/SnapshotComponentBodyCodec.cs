@@ -83,6 +83,9 @@ public static class SnapshotComponentBodyCodec
     /// <summary>The size of a <c>Progression</c> body.</summary>
     public const int ProgressionBodySize = sizeof(long) + (7 * sizeof(int)) + (StatValues.Capacity * sizeof(int));
 
+    /// <summary>The size of a <c>CustomVitals</c> body.</summary>
+    public const int CustomVitalsBodySize = CustomVitals.Capacity * 2 * sizeof(int);
+
     /// <summary>The size of a <c>Combat</c> body.</summary>
     public const int CombatBodySize = sizeof(long) + sizeof(int);
 
@@ -215,6 +218,53 @@ public static class SnapshotComponentBodyCodec
             BinaryPrimitives.ReadInt32LittleEndian(body.Slice(sizeof(int))),
             BinaryPrimitives.ReadInt32LittleEndian(body.Slice(2 * sizeof(int))),
             BinaryPrimitives.ReadInt32LittleEndian(body.Slice(3 * sizeof(int))));
+        return true;
+    }
+
+    /// <summary>Writes the body of a <c>CustomVitals</c> component.</summary>
+    /// <param name="writer">Destination buffer writer.</param>
+    /// <param name="value">Content-defined vital pools to encode.</param>
+    /// <remarks>For each of the 14 pools, <c>i32 current, i32 maximum</c>, in catalog order.</remarks>
+    public static void WriteCustomVitals(IBufferWriter<byte> writer, in CustomVitals value)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+
+        Span<byte> body = writer.GetSpan(CustomVitalsBodySize);
+        for (var index = 0; index < CustomVitals.Capacity; index++)
+        {
+            BinaryPrimitives.WriteInt32LittleEndian(
+                body.Slice(index * 2 * sizeof(int)),
+                value.Current(index));
+            BinaryPrimitives.WriteInt32LittleEndian(
+                body.Slice((index * 2 * sizeof(int)) + sizeof(int)),
+                value.Maximum(index));
+        }
+
+        writer.Advance(CustomVitalsBodySize);
+    }
+
+    /// <summary>Reads the body of a <c>CustomVitals</c> component.</summary>
+    /// <param name="body">Encoded body.</param>
+    /// <param name="value">Decoded content-defined vital pools.</param>
+    /// <returns><see langword="true"/> when the body has the declared shape.</returns>
+    public static bool TryReadCustomVitals(ReadOnlySpan<byte> body, out CustomVitals value)
+    {
+        if (body.Length != CustomVitalsBodySize)
+        {
+            value = default;
+            return false;
+        }
+
+        var pools = default(CustomVitals);
+        for (var index = 0; index < CustomVitals.Capacity; index++)
+        {
+            var current = BinaryPrimitives.ReadInt32LittleEndian(body.Slice(index * 2 * sizeof(int)));
+            var maximum = BinaryPrimitives.ReadInt32LittleEndian(
+                body.Slice((index * 2 * sizeof(int)) + sizeof(int)));
+            pools = pools.With(index, current, maximum);
+        }
+
+        value = pools;
         return true;
     }
 

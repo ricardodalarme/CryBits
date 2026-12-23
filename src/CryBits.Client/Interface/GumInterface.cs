@@ -761,14 +761,13 @@ public sealed partial class GumInterface
 
         if (Read("ValueName") is { } value)
         {
-            if (_bindings.Percents.TryGetValue(value, out var percent))
+            if (_bindings.TryGetPercent(value, out var percent))
             {
                 ProgressBar bar = Control<ProgressBar>(instance.Name);
                 _refresh.AddPercent(percent, next => bar.Value = next);
             }
-            else
+            else if (_bindings.TryGetValue(value, out var text))
             {
-                Func<string> text = _bindings.Values[value];
                 GraphicalUiElement element = Element(instance.Name);
                 if (element is InteractiveGue { FormsControlAsObject: Button button })
                 {
@@ -786,9 +785,8 @@ public sealed partial class GumInterface
             }
         }
 
-        if (Read("ActionName") is { } action)
+        if (Read("ActionName") is { } action && _bindings.TryGetAction(action, out var run))
         {
-            Action run = _bindings.Actions[action];
             Control<Button>(instance.Name).Click += (_, _) =>
             {
                 Clicked?.Invoke();
@@ -797,10 +795,9 @@ public sealed partial class GumInterface
             };
         }
 
-        if (Read("VisibleName") is { } flag)
+        if (Read("VisibleName") is { } flag && _bindings.TryGetFlag(flag, out var visible))
         {
             GraphicalUiElement element = Element(instance.Name);
-            Func<bool> visible = _bindings.Flags[flag];
             _refresh.AddVisible(visible, next => element.Visible = next);
         }
 

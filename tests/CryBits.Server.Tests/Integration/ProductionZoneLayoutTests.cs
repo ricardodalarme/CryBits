@@ -976,6 +976,8 @@ public sealed class ProductionZoneLayoutTests
         ComponentId.GroundItem,
         ComponentId.DialogueSession,
         ComponentId.QuestLog,
+        ComponentId.CustomVitals,
+        ComponentId.MapAreaContact,
     ];
 
     /// <summary>Creates a player with every component the production systems read.</summary>

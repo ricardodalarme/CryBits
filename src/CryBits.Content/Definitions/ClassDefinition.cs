@@ -13,6 +13,8 @@ public sealed record ClassDefinition : Definition<ClassDefinition>
     private readonly ImmutableArray<ItemStackDefinition> _startingItems = [];
     private readonly ImmutableArray<LookDefinition> _looks = [];
     private readonly ImmutableArray<DamageResistance> _resistances = [];
+    private readonly ImmutableArray<AttributeModifier> _modifiers = [];
+    private readonly ImmutableArray<StatModifier> _statModifiers = [];
 
     /// <summary>The asset used to render the male avatar, and the default avatar for both genders.</summary>
     public required AssetId Sprite { get; init; }
@@ -52,6 +54,20 @@ public sealed record ClassDefinition : Definition<ClassDefinition>
     {
         get => _resistances;
         init => _resistances = ContentArrays.Normalize(value);
+    }
+
+    /// <summary>The class's own flat and percent changes to the primary attributes.</summary>
+    public ImmutableArray<AttributeModifier> Modifiers
+    {
+        get => _modifiers;
+        init => _modifiers = ContentArrays.Normalize(value);
+    }
+
+    /// <summary>The class's own flat and percent changes to content-defined stats.</summary>
+    public ImmutableArray<StatModifier> StatModifiers
+    {
+        get => _statModifiers;
+        init => _statModifiers = ContentArrays.Normalize(value);
     }
 
     /// <summary>The items a new character of this class receives.</summary>

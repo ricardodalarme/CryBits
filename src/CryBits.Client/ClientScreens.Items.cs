@@ -31,6 +31,8 @@ public sealed partial class ClientScreens
     private static readonly string[] EmptyPlaces = ["Wpn", "Armor", "Helm", "Shld", "Boot", "Acc"];
     private readonly Dictionary<ItemGridKind, GridState> _gridStates = [];
     private readonly Dictionary<string, int> _pendingCustomStats = new(StringComparer.Ordinal);
+    private CryBits.Core.Ids.ContentId<ItemCategoryDefinition>? _inventoryCategoryFilter;
+    private CryBits.Core.Ids.ContentId<ItemCategoryDefinition>? _shopCategoryFilter;
     private int _pendingHotbarIndex = -1;
     private HotbarSlotView _pendingHotbar;
 
@@ -93,14 +95,23 @@ public sealed partial class ClientScreens
                     : definition.StartingValue;
                 var pending = _pendingCustomStats.GetValueOrDefault(definition.Key);
                 value += pending;
-                var gear = EquipmentStatBonus(definition.Key);
-                var spent = value - definition.StartingValue - gear;
+                var totals = ModifierTotals(definition.Key, progression.Level);
+                var withoutSpend = ApplyPercent(
+                    ClampStat(definition.StartingValue + totals.Flat, definition.Minimum, definition.Maximum),
+                    totals.Percent,
+                    definition.Minimum,
+                    definition.Maximum);
+                var spent = value - withoutSpend;
                 sources = Format(
                     "ui.character.stat_sources",
-                    "base {0}, spent {1}, gear {2}",
+                    "base {0}, spent {1}, flat {2}, percent {3}%, gear {4}, class {5}, level {6}",
                     definition.StartingValue,
                     spent,
-                    gear);
+                    totals.Flat,
+                    PercentText(totals.Percent),
+                    totals.GearFlat,
+                    totals.ClassFlat,
+                    totals.LevelFlat);
                 var key = definition.Key;
                 var canSpend = definition.Spendable
                     && !definition.IsDerived
@@ -177,32 +188,147 @@ public sealed partial class ClientScreens
         }
     }
 
-    private int EquipmentStatBonus(string key)
+    private (int Flat, int Percent, int GearFlat, int ClassFlat, int LevelFlat) ModifierTotals(
+        string key,
+        int level)
     {
-        var total = 0;
-        if (Player?.Equipment is not { } equipment)
-        {
-            return total;
-        }
+        var flat = 0;
+        var percent = 0;
+        var gearFlat = 0;
+        var classFlat = 0;
+        var levelFlat = 0;
+        var levels = Math.Max(0, level - 1);
 
-        for (var index = 0; index < equipment.Slots.Length; index++)
+        if (Player?.Profile is { } profile
+            && Content.Definitions.Classes.TryGet(profile.Class, out var characterClass)
+            && characterClass is not null)
         {
-            var slot = equipment[index];
-            if (slot.IsEmpty || !Content.Definitions.Items.TryGet(slot.Item, out var item))
+            foreach (var modifier in characterClass.Modifiers)
             {
-                continue;
+                if (!string.Equals(AttributeKey(modifier.Kind), key, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                var amount = modifier.PerLevel ? modifier.Amount * levels : modifier.Amount;
+                if (modifier.Percent)
+                {
+                    percent += amount;
+                }
+                else
+                {
+                    flat += amount;
+                    classFlat += modifier.PerLevel ? 0 : amount;
+                    levelFlat += modifier.PerLevel ? amount : 0;
+                }
             }
 
-            foreach (var modifier in item.StatModifiers)
+            foreach (var modifier in characterClass.StatModifiers)
             {
-                if (string.Equals(modifier.StatKey, key, StringComparison.Ordinal))
+                if (!string.Equals(modifier.StatKey, key, StringComparison.Ordinal))
                 {
-                    total += modifier.Amount;
+                    continue;
+                }
+
+                var amount = modifier.PerLevel ? modifier.Amount * levels : modifier.Amount;
+                if (modifier.Percent)
+                {
+                    percent += amount;
+                }
+                else
+                {
+                    flat += amount;
+                    classFlat += modifier.PerLevel ? 0 : amount;
+                    levelFlat += modifier.PerLevel ? amount : 0;
                 }
             }
         }
 
-        return total;
+        if (Player?.Equipment is { } equipment)
+        {
+            for (var index = 0; index < equipment.Slots.Length; index++)
+            {
+                var slot = equipment[index];
+                if (slot.IsEmpty || !Content.Definitions.Items.TryGet(slot.Item, out var item))
+                {
+                    continue;
+                }
+
+                foreach (var modifier in item.Modifiers)
+                {
+                    if (!string.Equals(AttributeKey(modifier.Kind), key, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    var amount = modifier.PerLevel ? modifier.Amount * levels : modifier.Amount;
+                    if (modifier.Percent)
+                    {
+                        percent += amount;
+                    }
+                    else
+                    {
+                        flat += amount;
+                        gearFlat += amount;
+                    }
+                }
+
+                foreach (var modifier in item.StatModifiers)
+                {
+                    if (!string.Equals(modifier.StatKey, key, StringComparison.Ordinal))
+                    {
+                        continue;
+                    }
+
+                    var amount = modifier.PerLevel ? modifier.Amount * levels : modifier.Amount;
+                    if (modifier.Percent)
+                    {
+                        percent += amount;
+                    }
+                    else
+                    {
+                        flat += amount;
+                        gearFlat += amount;
+                    }
+                }
+            }
+        }
+
+        return (flat, percent, gearFlat, classFlat, levelFlat);
+    }
+
+    private static string AttributeKey(AttributeKind kind) => kind switch
+    {
+        AttributeKind.Strength => "strength",
+        AttributeKind.Endurance => "endurance",
+        AttributeKind.Intelligence => "intelligence",
+        AttributeKind.Agility => "agility",
+        AttributeKind.Will => "will",
+        _ => kind.ToString().ToLowerInvariant(),
+    };
+
+    private static int ApplyPercent(int value, int perMille, int minimum, int maximum)
+    {
+        if (perMille == 0 || value == 0)
+        {
+            return ClampStat(value, minimum, maximum);
+        }
+
+        var scaled = (long)value * (1000L + perMille) / 1000;
+        var clamped = Math.Clamp(scaled, int.MinValue, int.MaxValue);
+        return ClampStat((int)clamped, minimum, maximum);
+    }
+
+    private static int ClampStat(int value, int minimum, int maximum) =>
+        value < minimum ? minimum : value > maximum ? maximum : value;
+
+    private static string PercentText(int perMille)
+    {
+        var whole = perMille / 10;
+        var fraction = Math.Abs(perMille % 10);
+        return fraction == 0
+            ? whole.ToString(CultureInfo.InvariantCulture)
+            : string.Create(CultureInfo.InvariantCulture, $"{whole}.{fraction}");
     }
 
     private IReadOnlyList<ListEntry> InventoryRows()
@@ -218,7 +344,9 @@ public sealed partial class ClientScreens
         {
             InventorySlotView slot = inventory[index];
             var at = index;
-            if (slot.IsEmpty || !Content.Definitions.Items.TryGet(slot.Item, out var item))
+            if (slot.IsEmpty
+                || !Content.Definitions.Items.TryGet(slot.Item, out var item)
+                || !FitsSelectedCategory(ItemGridKind.Inventory, item))
             {
                 rows.Add(new ListEntry(string.Empty, () => { }, new ItemSlot(null, IsEmpty: true)));
                 continue;
@@ -295,6 +423,14 @@ public sealed partial class ClientScreens
             {
                 var price = stock.BuyPrice.ToString(CultureInfo.InvariantCulture);
                 var known = Content.Definitions.Items.TryGet(stock.Item, out var item);
+                if (known && !FitsSelectedCategory(ItemGridKind.Shop, item!))
+                {
+                    return new ListEntry(
+                        Format("ui.shop.row", "{0}  -  {1} gold", ItemName(stock.Item), price),
+                        () => { },
+                        new ItemSlot(null, price, Local("ui.shop.filtered", "Filtered out"), IsEmpty: true));
+                }
+
                 var at = stock;
                 return new ListEntry(
                     Format("ui.shop.row", "{0}  -  {1} gold", ItemName(stock.Item), price),

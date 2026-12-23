@@ -164,7 +164,8 @@ public static class CharacterSnapshotProjector
                 baseline.State.LookId,
                 ProjectSections(baseline.State.Sections, snapshot.Sections),
                 ProjectStats(baseline.State.Stats, snapshot.Stats),
-                ProjectCustomEquipment(baseline.State.CustomEquipment, snapshot.CustomEquipment));
+                ProjectCustomEquipment(baseline.State.CustomEquipment, snapshot.CustomEquipment),
+                ProjectCustomVitals(baseline.State.CustomVitals, snapshot.CustomVitals));
             return true;
         }
         catch (ArgumentException)
@@ -220,6 +221,50 @@ public static class CharacterSnapshotProjector
         var keys = merged.Keys.ToArray();
         Array.Sort(keys, StringComparer.Ordinal);
         var builder = ImmutableArray.CreateBuilder<CustomEquipmentSlotState>(keys.Length);
+        foreach (var key in keys)
+        {
+            builder.Add(merged[key]);
+        }
+
+        return builder.ToImmutable();
+    }
+
+    /// <summary>Merges the captured content-defined vital pools over the durable ones by vital key.</summary>
+    /// <param name="durable">The vitals the loaded record carried.</param>
+    /// <param name="captured">The vitals the simulation captured this tick.</param>
+    /// <returns>The merged vitals in key order, keeping a key the loaded content no longer defines.</returns>
+    internal static ImmutableArray<CustomVitalState> ProjectCustomVitals(
+        ImmutableArray<CustomVitalState> durable,
+        ImmutableArray<CryBits.Contracts.Modules.VitalSaveValue> captured)
+    {
+        if (durable.IsEmpty && captured.IsEmpty)
+        {
+            return ImmutableArray<CustomVitalState>.Empty;
+        }
+
+        var capturedKeys = new HashSet<string>(StringComparer.Ordinal);
+        for (var index = 0; index < captured.Length; index++)
+        {
+            capturedKeys.Add(captured[index].Key);
+        }
+
+        var merged = new Dictionary<string, CustomVitalState>(StringComparer.Ordinal);
+        for (var index = 0; index < durable.Length; index++)
+        {
+            if (!capturedKeys.Contains(durable[index].Key))
+            {
+                merged[durable[index].Key] = durable[index];
+            }
+        }
+
+        for (var index = 0; index < captured.Length; index++)
+        {
+            merged[captured[index].Key] = new CustomVitalState(captured[index].Key, captured[index].Value);
+        }
+
+        var keys = merged.Keys.ToArray();
+        Array.Sort(keys, StringComparer.Ordinal);
+        var builder = ImmutableArray.CreateBuilder<CustomVitalState>(keys.Length);
         foreach (var key in keys)
         {
             builder.Add(merged[key]);

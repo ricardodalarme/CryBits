@@ -520,6 +520,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         world.Components.Register<GroundItem>(ComponentId.GroundItem);
         world.Components.Register<DialogueSession>(ComponentId.DialogueSession);
         world.Components.Register<QuestLog>(ComponentId.QuestLog);
+        world.Components.Register<CustomVitals>(ComponentId.CustomVitals);
+        world.Components.Register<MapAreaContact>(ComponentId.MapAreaContact);
     }
 
     /// <summary>Creates the zone factory of one definition.</summary>
@@ -567,10 +569,12 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         ISystem[] systems =
         [
             new MovementSystem(),
+            new MapAreaSystem(),
             new CombatSystem(),
             new AggroSystem(),
             new NpcBrainSystem(),
             new VitalsRegenSystem(),
+            new CustomVitalsSystem(),
             new HotbarSystem(),
             new InventorySystem(trades, history),
             effectSystem,

@@ -30,6 +30,8 @@ public sealed class RpgShared : IGameModule
             .AddComponent<ShopSession>("rpg.shop_session", ComponentId.ShopSession)
             .AddComponent<GroundItem>("rpg.ground_item", ComponentId.GroundItem)
             .AddComponent<DialogueSession>("rpg.dialogue_session", ComponentId.DialogueSession)
-            .AddComponent<QuestLog>("rpg.quest_log", ComponentId.QuestLog);
+            .AddComponent<QuestLog>("rpg.quest_log", ComponentId.QuestLog)
+            .AddComponent<CustomVitals>("rpg.custom_vitals", ComponentId.CustomVitals)
+            .AddComponent<MapAreaContact>("rpg.map_area_contact", ComponentId.MapAreaContact);
     }
 }

@@ -739,6 +739,9 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
     /// <inheritdoc />
     public void SelectTile(int screenX, int screenY) => SelectTile(Viewport.ScreenToTile(screenX, screenY));
 
+    /// <summary>The rectangular warp, event and safe areas of the open map.</summary>
+    public IReadOnlyList<MapArea> Areas => _map?.Definition.Areas ?? [];
+
     /// <summary>Whether a placed object snaps to the tile grid; on by default.</summary>
     public bool SnapToGrid
     {
@@ -868,6 +871,41 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         }
 
         return Apply(MapEditFactory.SetAttribute(_map.Definition.Id, tile, attribute), coalesce: false);
+    }
+
+    /// <summary>Adds a rectangular warp, event or safe area.</summary>
+    /// <param name="area">The area to add.</param>
+    /// <returns><see langword="true"/> when the area was staged.</returns>
+    public bool AddArea(MapArea area)
+    {
+        ArgumentNullException.ThrowIfNull(area);
+        if (_map is null)
+        {
+            Status = "Open a workspace before editing.";
+            return false;
+        }
+
+        if (_map.Definition.Areas.Any(existing => existing.Id == area.Id))
+        {
+            Status = FormattableString.Invariant($"A map area with identifier {area.Id} already exists.");
+            return false;
+        }
+
+        return Apply(new AddMapAreaEdit(_map.Definition.Id, area), coalesce: false);
+    }
+
+    /// <summary>Removes a rectangular area by its map-local identifier.</summary>
+    /// <param name="areaId">The area identifier.</param>
+    /// <returns><see langword="true"/> when the area was removed.</returns>
+    public bool RemoveArea(int areaId)
+    {
+        if (_map is null || !_map.Definition.Areas.Any(area => area.Id == areaId))
+        {
+            Status = "No map area with that identifier exists.";
+            return false;
+        }
+
+        return Apply(new RemoveMapAreaEdit(_map.Definition.Id, areaId), coalesce: false);
     }
 
     /// <summary>Adds a named spawn and its tile mirror.</summary>
@@ -1737,6 +1775,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         ApplyAttributeCommand.RaiseCanExecuteChanged();
         ScanDiagnostics();
         OnPropertyChanged(nameof(Map));
+        OnPropertyChanged(nameof(Areas));
         OnPropertyChanged(nameof(MapSummary));
         OnPropertyChanged(nameof(EnvironmentSummary));
         LoadMapChoices(snapshot.Assets);
@@ -1902,6 +1941,21 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
                     }
                 }
             }
+        }
+
+        foreach (var area in map.Definition.Areas)
+        {
+            var color = area.Kind switch
+            {
+                MapAreaKind.Warp => new Rgba(70, 140, 255, 70),
+                MapAreaKind.Event => new Rgba(255, 170, 40, 70),
+                _ => new Rgba(80, 220, 120, 70),
+            };
+            yield return new DrawQuad(
+                RectF.FromWorld(area.Rect.X, area.Rect.Y, area.Rect.Width, area.Rect.Height),
+                color,
+                SceneLayers.Overlays,
+                area.Rect.Y);
         }
 
         foreach (var warp in map.Definition.Warps)

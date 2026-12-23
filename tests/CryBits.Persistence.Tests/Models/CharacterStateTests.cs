@@ -41,10 +41,10 @@ public sealed class CharacterStateTests
     [Fact]
     public void Schema_version_is_preserved_and_bounded()
     {
-        Assert.Equal(4, CharacterState.CurrentSchemaVersion);
+        Assert.Equal(5, CharacterState.CurrentSchemaVersion);
 
         var current = TestData.State();
-        Assert.Equal(4, current.SchemaVersion);
+        Assert.Equal(5, current.SchemaVersion);
         Assert.True(current.IsCurrentSchemaVersion);
 
         var legacy = TestData.State(schemaVersion: 1);
@@ -60,7 +60,7 @@ public sealed class CharacterStateTests
         Assert.False(legacyV3.IsCurrentSchemaVersion);
 
         Assert.Throws<ArgumentOutOfRangeException>(() => TestData.State(schemaVersion: 0));
-        Assert.Throws<ArgumentOutOfRangeException>(() => TestData.State(schemaVersion: 5));
+        Assert.Throws<ArgumentOutOfRangeException>(() => TestData.State(schemaVersion: 6));
         Assert.Throws<ArgumentOutOfRangeException>(() => current with { SchemaVersion = 0 });
         Assert.Throws<ArgumentOutOfRangeException>(() => current with { SchemaVersion = CharacterState.CurrentSchemaVersion + 1 });
     }
@@ -319,6 +319,6 @@ public sealed class CharacterStateTests
         Assert.True(restored.Quests[0].Done);
         Assert.Contains("\"Facing\":\"Down\"", json, StringComparison.Ordinal);
         Assert.Contains("\"Slot\":\"Armor\"", json, StringComparison.Ordinal);
-        Assert.Contains("\"SchemaVersion\":4", json, StringComparison.Ordinal);
+        Assert.Contains("\"SchemaVersion\":5", json, StringComparison.Ordinal);
     }
 }

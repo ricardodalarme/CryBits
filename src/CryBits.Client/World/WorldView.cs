@@ -161,6 +161,16 @@ internal sealed partial class WorldView : IDisposable
                 && _content.Definitions.Items.TryGet(ground.Item, out var item))
             {
                 WorldPosition at = Placement(entity);
+                var lightRadius = RarityFeedback.GroundLightRadius(_content.Definitions, item);
+                if (lightRadius > 0 && RarityFeedback.GroundLightColor(_content.Definitions, item) is { } light)
+                {
+                    overlays.Add(new DrawQuad(
+                        new RectF(at.X - lightRadius, at.Y - lightRadius, lightRadius * 2, lightRadius * 2),
+                        light,
+                        SceneLayers.GroundEntities,
+                        at.Y - 1));
+                }
+
                 overlays.Add(new DrawSprite(
                     item.Icon,
                     new RectF(at.X - 384, at.Y - 384, 768, 768),

@@ -176,6 +176,8 @@ internal static class ReplicationTestKit
         world.Components.Register<GroundItem>(ComponentId.GroundItem);
         world.Components.Register<DialogueSession>(ComponentId.DialogueSession);
         world.Components.Register<QuestLog>(ComponentId.QuestLog);
+        world.Components.Register<CustomVitals>(ComponentId.CustomVitals);
+        world.Components.Register<MapAreaContact>(ComponentId.MapAreaContact);
     }
 
     /// <summary>Builds an authoritative placement on a tile.</summary>

@@ -93,10 +93,16 @@ public sealed record StatDefinition : Definition<StatDefinition>
     }
 }
 
-/// <summary>A flat change to one content-defined stat, referenced by its stable key.</summary>
+/// <summary>A flat or percent change to one content-defined stat, referenced by its stable key.</summary>
 /// <param name="StatKey">The stable stat key, such as <c>luck</c>.</param>
-/// <param name="Amount">The signed change applied to the stat.</param>
-public readonly record struct StatModifier(string StatKey, int Amount);
+/// <param name="Amount">The signed change; a percent change is in parts per thousand of the flat value.</param>
+/// <param name="Percent">Whether <paramref name="Amount"/> is a percent change in per mille rather than a flat amount.</param>
+/// <param name="PerLevel">Whether the change applies once per level above 1.</param>
+public readonly record struct StatModifier(
+    string StatKey,
+    int Amount,
+    bool Percent = false,
+    bool PerLevel = false);
 
 /// <summary>
 /// The keys and display names of the engine's own five primary attributes.

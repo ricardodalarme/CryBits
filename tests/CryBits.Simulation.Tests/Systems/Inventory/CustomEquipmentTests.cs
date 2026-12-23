@@ -42,7 +42,9 @@ public sealed class CustomEquipmentTests
     private static ContentSnapshot Content(
         int requiredLevel = 0,
         bool categoryTree = false,
-        bool itemInRingCategory = true)
+        bool itemInRingCategory = true,
+        string? requiredStatKey = null,
+        int requiredStatValue = 0)
     {
         var baseContent = InventoryTestKit.NewContent();
         var slotCategory = categoryTree ? WeaponCategory : RingCategory;
@@ -55,6 +57,8 @@ public sealed class CustomEquipmentTests
             Copies = 2,
             Position = 60,
             RequiredLevel = requiredLevel,
+            RequiredStatKey = requiredStatKey,
+            RequiredStatValue = requiredStatValue,
         };
         var category = new ItemCategoryDefinition
         {
@@ -195,6 +199,35 @@ public sealed class CustomEquipmentTests
         zone.AddCommand(new EquipCommand(high, 2, 0));
         zone.RunPhase(SystemPhase.Simulation, 2);
         Assert.Equal(new ItemStack(Ring, 1), zone.World.Read<EquipmentState>(high).Get(6));
+    }
+
+    [Fact]
+    public void A_slot_condition_beyond_level_checks_the_effective_stat()
+    {
+        var content = Content(requiredStatKey: "luck", requiredStatValue: 2);
+        var zone = InventoryTestKit.NewZone(content);
+        var low = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            inventory: InventoryTestKit.Inventory((Ring, 1)));
+        zone.AddCommand(new EquipCommand(low, 1, 0));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+        Assert.True(zone.World.Read<EquipmentState>(low).Get(6).IsEmpty);
+
+        var ready = zone.AddPlayer(
+            2,
+            new TilePosition(2, 2),
+            inventory: InventoryTestKit.Inventory((Ring, 1)));
+        using (var write = zone.World.Write<Progression>(ready))
+        {
+            write.Value = write.Value with { StatPoints = 1 };
+        }
+
+        zone.AddCommand(new AllocateStatCommand(ready, 1, "luck"));
+        zone.RunPhase(SystemPhase.PostSimulation, 2);
+        zone.AddCommand(new EquipCommand(ready, 2, 0));
+        zone.RunPhase(SystemPhase.Simulation, 3);
+        Assert.Equal(new ItemStack(Ring, 1), zone.World.Read<EquipmentState>(ready).Get(6));
     }
 
     [Fact]

@@ -60,6 +60,7 @@ internal static class MapMapper
             Spawns = MapSpawns(diagnostics, document.Spawns, source),
             Npcs = MapNpcs(diagnostics, document.Npcs, source),
             Warps = MapWarps(diagnostics, document.Warps, source),
+            Areas = MapAreas(diagnostics, document.Areas, source),
             Revision = AuthoringValues.Int(diagnostics, document.Revision, source, "revision"),
         };
 
@@ -230,6 +231,60 @@ internal static class MapMapper
         }
 
         return [.. warps];
+    }
+
+    private static ImmutableArray<MapArea> MapAreas(
+        CompileDiagnosticBag diagnostics,
+        List<AreaDto>? dtos,
+        string source)
+    {
+        if (dtos is null || dtos.Count == 0)
+        {
+            return [];
+        }
+
+        var builder = ImmutableArray.CreateBuilder<MapArea>(dtos.Count);
+        for (var i = 0; i < dtos.Count; i++)
+        {
+            var areaSource = CompileSources.Entry(source, FormattableString.Invariant($"areas[{i}]"));
+            var dto = dtos[i];
+            var id = AuthoringValues.Int(diagnostics, dto?.Id, areaSource, "id");
+            var kind = AuthoringValues.Enum<MapAreaKind>(diagnostics, dto?.Kind, areaSource, "kind");
+            var rect = new WorldRect(
+                AuthoringValues.Int(diagnostics, dto?.Rect?.X, areaSource, "rect.x"),
+                AuthoringValues.Int(diagnostics, dto?.Rect?.Y, areaSource, "rect.y"),
+                AuthoringValues.Int(diagnostics, dto?.Rect?.Width, areaSource, "rect.width"),
+                AuthoringValues.Int(diagnostics, dto?.Rect?.Height, areaSource, "rect.height"));
+            if (id < 1 || rect.IsEmpty)
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    FormattableString.Invariant(
+                        $"The area {i} needs identifier 1 or greater and a positive world rectangle."),
+                    areaSource,
+                    "Give the area a positive id and a positive width and height.");
+                continue;
+            }
+
+            WarpTarget? warp = null;
+            if (dto?.Warp is { } target)
+            {
+                warp = new WarpTarget(
+                    new MapId(AuthoringValues.RequiredGuid(diagnostics, target.Map, areaSource, "warp.map")),
+                    MapPosition(diagnostics, target.Position, areaSource, "warp.position"),
+                    AuthoringValues.Enum<Direction>(diagnostics, target.Facing, areaSource, "warp.facing"));
+            }
+
+            builder.Add(new MapArea(
+                id,
+                kind,
+                rect,
+                AuthoringValues.OptionalText(dto?.Name),
+                AuthoringValues.OptionalText(dto?.Trigger),
+                warp));
+        }
+
+        return builder.ToImmutable();
     }
 
     /// <summary>Maps an authored tile position.</summary>

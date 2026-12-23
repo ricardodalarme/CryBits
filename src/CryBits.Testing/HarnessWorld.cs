@@ -543,10 +543,12 @@ public sealed class HarnessWorld
         ISystem[] systems =
         [
             new MovementSystem(),
+            new MapAreaSystem(),
             new CombatSystem(),
             new AggroSystem(),
             new NpcBrainSystem(),
             new VitalsRegenSystem(),
+            new CustomVitalsSystem(),
             new HotbarSystem(),
             new InventorySystem(trades),
             new EffectSystem(trades),
@@ -599,6 +601,8 @@ public sealed class HarnessWorld
         world.Components.Register<GroundItem>(ComponentId.GroundItem);
         world.Components.Register<DialogueSession>(ComponentId.DialogueSession);
         world.Components.Register<QuestLog>(ComponentId.QuestLog);
+        world.Components.Register<CustomVitals>(ComponentId.CustomVitals);
+        world.Components.Register<MapAreaContact>(ComponentId.MapAreaContact);
 
         return world;
     }

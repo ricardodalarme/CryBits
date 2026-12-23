@@ -51,7 +51,7 @@ internal static class MapSectionReader
     internal static MapCatalog Read(ReadOnlySpan<byte> payload)
     {
         var reader = new SectionPayloadReader(payload);
-        reader.ReadHeader(MapsMagic, "maps", 2);
+        reader.ReadHeader(MapsMagic, "maps", 3);
 
         var count = reader.ReadUInt32();
         reader.EnsureCount(count, 48);
@@ -150,6 +150,35 @@ internal static class MapSectionReader
             warps.Add(new WarpEdge(from, new WarpTarget(targetMap, targetPosition, facing)));
         }
 
+        var areaCount = reader.ReadUInt32();
+        reader.EnsureCount(areaCount, 30);
+        var areas = ImmutableArray.CreateBuilder<MapArea>(checked((int)areaCount));
+        for (var i = 0; i < areaCount; i++)
+        {
+            var areaId = reader.ReadInt32();
+            var areaKind = (MapAreaKind)reader.ReadByte();
+            if (!Enum.IsDefined(areaKind))
+            {
+                throw new SectionDecodeException(
+                    FormattableString.Invariant($"The map area kind value {(byte)areaKind} is not defined."),
+                    reader.Offset);
+            }
+
+            var rect = new WorldRect(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
+            var areaName = reader.ReadBool() ? reader.ReadString() : null;
+            var trigger = reader.ReadBool() ? reader.ReadString() : null;
+            WarpTarget? areaWarp = null;
+            if (reader.ReadBool())
+            {
+                areaWarp = new WarpTarget(
+                    new MapId(RequireIdentity(reader.ReadGuid(), "area warp map")),
+                    new TilePosition(reader.ReadInt32(), reader.ReadInt32()),
+                    ReadDirection(ref reader, "area warp facing"));
+            }
+
+            areas.Add(new MapArea(areaId, areaKind, rect, areaName, trigger, areaWarp));
+        }
+
         var revision = reader.ReadInt32();
 
         var chunkCount = reader.ReadUInt32();
@@ -188,6 +217,7 @@ internal static class MapSectionReader
             Spawns = spawns.MoveToImmutable(),
             Npcs = npcs.MoveToImmutable(),
             Warps = warps.MoveToImmutable(),
+            Areas = areas.MoveToImmutable(),
             Revision = revision,
         };
 

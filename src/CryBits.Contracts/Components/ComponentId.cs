@@ -72,4 +72,10 @@ public static class ComponentId
 
     /// <summary>Identifies <c>QuestLog</c>: the quests a character accepted.</summary>
     public const ushort QuestLog = 19;
+
+    /// <summary>Identifies <c>CustomVitals</c>: the game's content-defined vital pools.</summary>
+    public const ushort CustomVitals = 20;
+
+    /// <summary>Identifies <c>MapAreaContact</c>: the rectangular map area an entity is inside.</summary>
+    public const ushort MapAreaContact = 21;
 }

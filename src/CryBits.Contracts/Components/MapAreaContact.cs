@@ -1,0 +1,7 @@
+namespace CryBits.Contracts.Components;
+
+/// <summary>
+/// The rectangular map area an entity is currently inside, or zero when it is in none.
+/// </summary>
+/// <param name="AreaId">The map-local identifier of the area, or zero for none.</param>
+public readonly record struct MapAreaContact(int AreaId);

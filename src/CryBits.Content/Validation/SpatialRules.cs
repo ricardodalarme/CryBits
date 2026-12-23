@@ -97,6 +97,7 @@ internal static class SpatialRules
         ValidateSpawns(context, map);
         ValidateNpcPlacements(context, map);
         ValidateWarps(context, map);
+        ValidateAreas(context, map);
         ValidateAttributes(context, map);
         ValidateMirrors(context, map);
     }
@@ -239,6 +240,66 @@ internal static class SpatialRules
                     FormattableString.Invariant(
                         $"The warp destination tile {warp.Target.Position} is blocked on the target map."),
                     source);
+            }
+        }
+    }
+
+    private static void ValidateAreas(ValidationContext context, MapContent map)
+    {
+        var definition = map.Definition;
+        var ids = new HashSet<int>();
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var area in definition.Areas)
+        {
+            var source = ValidationSources.Map(definition.Id);
+            if (!ids.Add(area.Id))
+            {
+                context.Error(
+                    ValidationCodes.InvalidDefinition,
+                    FormattableString.Invariant($"The map area identifier {area.Id} is used more than once."),
+                    source);
+            }
+
+            if (area.Name is { } name && !names.Add(name))
+            {
+                context.Error(
+                    ValidationCodes.InvalidDefinition,
+                    FormattableString.Invariant($"The map area name '{name}' is used more than once."),
+                    source);
+            }
+
+            if (area.Kind == MapAreaKind.Event && area.Trigger is null)
+            {
+                context.Error(
+                    ValidationCodes.InvalidDefinition,
+                    FormattableString.Invariant($"The event area {area.Id} needs a trigger name."),
+                    source);
+            }
+
+            if (area.Kind == MapAreaKind.Warp)
+            {
+                if (area.Warp is not { } warp || warp.Map.IsEmpty)
+                {
+                    context.Error(
+                        ValidationCodes.InvalidDefinition,
+                        FormattableString.Invariant($"The warp area {area.Id} needs a non-empty target map."),
+                        source);
+                    continue;
+                }
+
+                if (!context.TryGetMap(warp.Map, out var target) || target.Definition.Bounds.IsEmpty)
+                {
+                    continue;
+                }
+
+                if (!target.Definition.Bounds.Contains(warp.Position))
+                {
+                    context.Error(
+                        ValidationCodes.OutOfBounds,
+                        FormattableString.Invariant(
+                            $"The warp area {area.Id} targets tile {warp.Position}, which is outside the target map bounds."),
+                        source);
+                }
             }
         }
     }

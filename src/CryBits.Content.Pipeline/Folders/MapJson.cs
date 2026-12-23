@@ -43,7 +43,7 @@ internal static class MapJson
             environment["fogTexture"] = fog.Value.ToString("D");
         }
 
-        return new JsonObject
+        var head = new JsonObject
         {
             ["id"] = map.Id.Value.ToString("D"),
             ["zone"] = map.Zone.Value.ToString("D"),
@@ -80,6 +80,12 @@ internal static class MapJson
             })]),
             ["revision"] = map.Revision,
         };
+        if (!map.Areas.IsEmpty)
+        {
+            head["areas"] = new JsonArray([.. map.Areas.Select(Area)]);
+        }
+
+        return head;
     }
 
     private static JsonNode Spawn(SpawnPoint spawn) => new JsonObject
@@ -89,6 +95,38 @@ internal static class MapJson
         ["facing"] = Name(spawn.Facing),
         ["kind"] = Name(spawn.Kind),
     };
+
+    private static JsonNode Area(MapArea area)
+    {
+        var json = new JsonObject
+        {
+            ["id"] = area.Id,
+            ["kind"] = Name(area.Kind),
+            ["rect"] = new JsonObject
+            {
+                ["x"] = area.Rect.X,
+                ["y"] = area.Rect.Y,
+                ["width"] = area.Rect.Width,
+                ["height"] = area.Rect.Height,
+            },
+        };
+        if (area.Name is { } name)
+        {
+            json["name"] = name;
+        }
+
+        if (area.Trigger is { } trigger)
+        {
+            json["trigger"] = trigger;
+        }
+
+        if (area.Warp is { } warp)
+        {
+            json["warp"] = Target(warp);
+        }
+
+        return json;
+    }
 
     private static JsonObject Position(TilePosition position) => new() { ["x"] = position.X, ["y"] = position.Y };
 

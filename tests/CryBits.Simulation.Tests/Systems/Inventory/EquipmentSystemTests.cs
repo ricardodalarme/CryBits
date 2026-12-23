@@ -216,6 +216,24 @@ public sealed class EquipmentSystemTests
         Assert.Equal(new VitalsComponent(94, 50, 94, 53), zone.World.Read<VitalsComponent>(player));
     }
 
+    /// <summary>A growing maximum does not heal the current pool.</summary>
+    [Fact]
+    public void Equip_growing_the_maximum_does_not_heal_the_current_pool()
+    {
+        var zone = Zone();
+        var player = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            hp: 50,
+            mp: 50,
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1)));
+
+        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        Assert.Equal(new VitalsComponent(50, 50, 107, 53), zone.World.Read<VitalsComponent>(player));
+    }
+
     /// <summary>Unequipping returns the worn item to the first free slot.</summary>
     [Fact]
     public void Unequip_moves_the_item_to_the_first_free_slot()

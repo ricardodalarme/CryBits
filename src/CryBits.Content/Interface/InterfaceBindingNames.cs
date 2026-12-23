@@ -49,6 +49,7 @@ public static class InterfaceBindingNames
         "hud.shop_title",
         "hud.target_title",
         "hud.trade_button",
+        "inventory.filter",
         "inventory.status",
         "keybindings.page",
         "keybindings.status",
@@ -121,6 +122,7 @@ public static class InterfaceBindingNames
         "settings.status",
         "settings.title",
         "settings.volume",
+        "shop.filter",
         "shop.status",
         "target.health",
         "target.health_percent",
@@ -261,12 +263,37 @@ public static class InterfaceBindingNames
     /// <returns><see langword="true"/> when the built-in vocabulary knows it for that variable.</returns>
     public static bool Knows(string variable, string name) => variable switch
     {
-        "ValueName" => Values.Contains(name, StringComparer.Ordinal) || Percents.Contains(name, StringComparer.Ordinal),
-        "ActionName" => Actions.Contains(name, StringComparer.Ordinal),
-        "VisibleName" => VisibleFlags.Contains(name, StringComparer.Ordinal),
+        "ValueName" => Values.Contains(name, StringComparer.Ordinal) || Percents.Contains(name, StringComparer.Ordinal)
+            || IsDynamicName(name, "value") || IsDynamicName(name, "percent"),
+        "ActionName" => Actions.Contains(name, StringComparer.Ordinal) || IsDynamicAction(name),
+        "VisibleName" => VisibleFlags.Contains(name, StringComparer.Ordinal) || IsDynamicName(name, "visible"),
         "ListName" => Lists.Contains(name, StringComparer.Ordinal),
         _ => false,
     };
+
+    /// <summary>Returns whether a name is a content-defined vital binding such as <c>vital.stamina.percent</c>.</summary>
+    /// <param name="name">The name used by the screen.</param>
+    /// <param name="suffix">The binding suffix, such as <c>value</c>, <c>percent</c> or <c>visible</c>.</param>
+    /// <returns><see langword="true"/> when the name has the shape <c>vital.&lt;key&gt;.&lt;suffix&gt;</c>.</returns>
+    internal static bool IsDynamicName(string name, string suffix)
+    {
+        const string Prefix = "vital.";
+        if (!name.StartsWith(Prefix, StringComparison.Ordinal)
+            || !name.EndsWith("." + suffix, StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        var key = name[Prefix.Length..^(suffix.Length + 1)];
+        return key.Length is > 0 and <= 32 && key.All(static c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '_');
+    }
+
+    /// <summary>Returns whether a name is a content-defined filter action such as <c>rpg.filter_next</c>.</summary>
+    /// <param name="name">The name used by the screen.</param>
+    /// <returns><see langword="true"/> when the name is a dynamic action this client knows.</returns>
+    internal static bool IsDynamicAction(string name) =>
+        name is "rpg.inventory_filter_next" or "rpg.inventory_filter_prev"
+            or "rpg.shop_filter_next" or "rpg.shop_filter_prev";
 
     /// <summary>Writes the exported vocabulary as deterministic JSON for documentation and tools.</summary>
     /// <returns>The JSON text.</returns>
