@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using CryBits.Content.Catalogs;
@@ -56,7 +57,7 @@ public readonly ref struct ConditionContext
         Target = target;
         Variables = variables;
         Parties = parties;
-        Random = random;
+        Random = random is { } generator ? new StrongBox<DeterministicRandom>(generator) : null;
     }
 
     /// <summary>The simulation world.</summary>
@@ -77,8 +78,11 @@ public readonly ref struct ConditionContext
     /// <summary>Optional party query for party-size conditions.</summary>
     public IPartyQuery? Parties { get; }
 
-    /// <summary>Optional seeded random generator for chance and formula conditions.</summary>
-    public DeterministicRandom? Random { get; }
+    /// <summary>
+    /// The seeded generator of this check, shared by every condition in it so each roll advances it, or
+    /// <see langword="null"/> when the caller has none; a chance below 100 then never passes.
+    /// </summary>
+    public StrongBox<DeterministicRandom>? Random { get; }
 }
 
 /// <summary>Evaluates one concrete <see cref="Condition"/> record type.</summary>
@@ -165,8 +169,7 @@ public sealed class ConditionHandlerRegistry
         var extra = ctx.Variables is not null && ctx.World.Entities.IsAlive(ctx.Actor)
             ? ctx.Variables.CreateFormulaResolver(ctx.World.Entities.Key(ctx.Actor))
             : null;
-        var val = SimulationFormulaContext.Evaluate(
-            formula, ctx.World, ctx.Content, ctx.Actor, ctx.Target, ctx.Parties, ctx.Random, extra).Value;
+        var val = Evaluate(in ctx, formula, extra);
         return Condition.Compare(val, c.Operator, c.Value);
     }
 
@@ -295,13 +298,7 @@ public sealed class ConditionHandlerRegistry
             return true;
         }
 
-        if (ctx.Random is { } rng)
-        {
-            var roll = (int)(rng.NextUInt64() % 100UL);
-            return roll < c.Percent;
-        }
-
-        return c.Percent >= 50;
+        return ctx.Random is { } random && random.Value.NextInt32(100) < c.Percent;
     }
 
     private static bool EvaluateFormula(in ConditionContext ctx, FormulaCondition c)
@@ -314,9 +311,15 @@ public sealed class ConditionHandlerRegistry
         var extra = ctx.Variables is not null && ctx.World.Entities.IsAlive(ctx.Actor)
             ? ctx.Variables.CreateFormulaResolver(ctx.World.Entities.Key(ctx.Actor))
             : null;
-        return SimulationFormulaContext.Evaluate(
-            formula, ctx.World, ctx.Content, ctx.Actor, ctx.Target, ctx.Parties, ctx.Random, extra).Value != 0L;
+        return Evaluate(in ctx, formula, extra) != 0L;
     }
+
+    private static long Evaluate(in ConditionContext ctx, Formula formula, FormulaValueResolver? extra) =>
+        ctx.Random is { } random
+            ? SimulationFormulaContext.Evaluate(
+                formula, ctx.World, ctx.Content, ctx.Actor, ctx.Target, ref random.Value, ctx.Parties, extra).Value
+            : SimulationFormulaContext.Evaluate(
+                formula, ctx.World, ctx.Content, ctx.Actor, ctx.Target, ctx.Parties, null, extra).Value;
 }
 
 /// <summary>

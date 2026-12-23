@@ -1,3 +1,4 @@
+using CryBits.Core.Determinism;
 using CryBits.Core.History;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
@@ -191,7 +192,11 @@ public sealed class DialogueSystem : ISystem
         if (command.Node != session.Node
             || (uint)session.Node >= (uint)dialogue.Nodes.Length
             || (uint)command.Choice >= (uint)dialogue.Nodes[session.Node].Choices.Length
-            || !ChoiceHolds(context, actor, dialogue.Nodes[session.Node].Choices[command.Choice]))
+            || !ChoiceHolds(
+                context,
+                actor,
+                dialogue.Nodes[session.Node].Choices[command.Choice],
+                ChoiceSeed(session.Roll, command.Choice)))
         {
             Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
@@ -238,9 +243,13 @@ public sealed class DialogueSystem : ISystem
 
         if (!choice.Effects.IsDefaultOrEmpty && context.Commands is { } commandBuffer)
         {
+            var action = new EffectAction(
+                command.Sequence,
+                ConditionGate.Volatile(choice.Conditions),
+                ChoiceSeed(session.Roll, command.Choice));
             for (var effectIndex = 0; effectIndex < choice.Effects.Length; effectIndex++)
             {
-                commandBuffer.Add(new EffectRequest(actor, actor, choice.Effects[effectIndex]));
+                commandBuffer.Add(new EffectRequest(actor, actor, choice.Effects[effectIndex], Action: action));
             }
         }
 
@@ -275,16 +284,17 @@ public sealed class DialogueSystem : ISystem
     {
         var world = context.World;
         var choices = dialogue.Nodes[node].Choices;
+        var roll = (uint)ConditionRandom.Seed(context, actor, (uint)node);
         var offered = 0;
         for (var index = 0; index < choices.Length; index++)
         {
-            if (ChoiceHolds(context, actor, choices[index]))
+            if (ChoiceHolds(context, actor, choices[index], ChoiceSeed(roll, index)))
             {
                 offered |= 1 << index;
             }
         }
 
-        var session = new DialogueSession(npc, dialogue.Id, node);
+        var session = new DialogueSession(npc, dialogue.Id, node, roll);
         if (world.Read<DialogueSession>(actor) != session)
         {
             using var write = world.Write<DialogueSession>(actor);
@@ -497,7 +507,9 @@ public sealed class DialogueSystem : ISystem
         return ConditionEvaluator.EvaluateAll(in condCtx, node.Conditions).Passed;
     }
 
-    private bool ChoiceHolds(in SystemContext context, EntityHandle actor, DialogueChoice choice)
+    private static ulong ChoiceSeed(uint roll, int choice) => ((ulong)roll << 32) | (uint)choice;
+
+    private bool ChoiceHolds(in SystemContext context, EntityHandle actor, DialogueChoice choice, ulong seed)
     {
         if (!QuestRules.Holds(context.World, context.Content, actor, choice.When))
         {
@@ -514,7 +526,8 @@ public sealed class DialogueSystem : ISystem
             context.Content,
             actor,
             variables: _variables,
-            parties: _parties);
+            parties: _parties,
+            random: DeterministicRandom.Create(seed));
         return ConditionEvaluator.EvaluateAll(in condCtx, choice.Conditions).Passed;
     }
 

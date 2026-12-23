@@ -51,7 +51,7 @@ namespace CryBits.Simulation.Domain.Trade;
 /// and uses no randomness.
 /// </para>
 /// </remarks>
-public sealed class TradeRegistry : IInventoryReservationQuery
+public sealed class TradeRegistry : ISlotHolds
 {
     /// <summary>The number of offers one participant may make in one session.</summary>
     public const int MaxOffersPerSide = 8;
@@ -163,6 +163,14 @@ public sealed class TradeRegistry : IInventoryReservationQuery
     public bool IsTrading(EntityKey owner) =>
         TryFindSession(owner, out var index) && IsUnfinished(_sessions[index].State);
 
+    private readonly HashSet<(EntityKey Owner, int Slot)> _held = [];
+
+    /// <inheritdoc />
+    public void Hold(EntityKey owner, int inventorySlot) => _held.Add((owner, inventorySlot));
+
+    /// <inheritdoc />
+    public void ReleaseHeld() => _held.Clear();
+
     /// <inheritdoc />
     /// <remarks>
     /// The query scans active sessions in slot order and answers <see langword="true"/> only for a slot named
@@ -171,6 +179,11 @@ public sealed class TradeRegistry : IInventoryReservationQuery
     /// </remarks>
     public bool IsSlotReserved(EntityKey owner, int inventorySlot)
     {
+        if (_held.Count > 0 && _held.Contains((owner, inventorySlot)))
+        {
+            return true;
+        }
+
         if (owner.IsEmpty || (uint)inventorySlot >= InventoryState.Capacity)
         {
             return false;

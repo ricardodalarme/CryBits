@@ -323,15 +323,32 @@ public sealed class InventorySystem : ISystem
 
         var commands = context.Commands;
         var effects = definition.Effects;
-        if (commands is not null)
+        var experience = definition.PotionExperience;
+        if (commands is not null && !effects.IsDefaultOrEmpty)
         {
+            // Effects that move items can be refused as a whole, so the experience waits for them.
+            if (experience > 0 && effects.Any(static effect => effect is GiveItemEffect or TakeItemEffect))
+            {
+                effects = effects.Add(new GiveExperienceEffect(experience));
+                experience = 0;
+            }
+
             // An item that also pays experience did something, so it is spent whatever its effects do.
-            var spent = definition.PotionExperience > 0
+            var spent = experience > 0
                 ? default
                 : new Effects.ConsumedItem(stack.Item, command.InventorySlot, command.Sequence);
+            if (!spent.Item.IsEmpty && updatedInventory.GetSlot(command.InventorySlot).IsEmpty)
+            {
+                (_reservations as ISlotHolds)?.Hold(owner, command.InventorySlot);
+            }
+
+            var action = new Effects.EffectAction(
+                command.Sequence,
+                ConditionGate.Volatile(definition.UseConditions),
+                ConditionRandom.Seed(context, command.Actor, command.Sequence));
             for (var index = 0; index < effects.Length; index++)
             {
-                commands.Add(new Effects.EffectRequest(command.Actor, command.Actor, effects[index], 0, spent));
+                commands.Add(new Effects.EffectRequest(command.Actor, command.Actor, effects[index], 0, spent, action));
             }
         }
 
@@ -344,9 +361,9 @@ public sealed class InventorySystem : ISystem
         var tick = context.Tick.Tick;
         events.Emit(new ItemUsedEvent(command.Actor, command.InventorySlot, tick));
 
-        if (definition.PotionExperience > 0)
+        if (experience > 0)
         {
-            events.Emit(new ExperienceAwardedEvent(command.Actor, definition.PotionExperience, tick));
+            events.Emit(new ExperienceAwardedEvent(command.Actor, experience, tick));
         }
     }
 

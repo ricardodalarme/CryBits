@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
@@ -16,12 +17,24 @@ namespace CryBits.Simulation.Effects;
 /// <param name="Effect">The content effect to apply.</param>
 /// <param name="Depth">The zero-based chain depth; a root request starts at zero.</param>
 /// <param name="Consumed">The item spent on this request, given back when its consumption applies nothing.</param>
+/// <param name="Action">The action this request is one part of, or <see langword="null"/> on its own.</param>
 public readonly record struct EffectRequest(
     EntityHandle Source,
     EntityHandle Target,
     Effect Effect,
     int Depth = 0,
-    ConsumedItem Consumed = default);
+    ConsumedItem Consumed = default,
+    EffectAction? Action = null);
+
+/// <summary>
+/// One thing a player did that carries several effects, such as using an item or choosing an answer. The
+/// requests that share an instance are appended together and apply together or not at all: when one cannot
+/// move its items, none applies.
+/// </summary>
+/// <param name="Sequence">The command sequence a refusal answers.</param>
+/// <param name="Gate">Conditions the actor must still meet when the effects apply.</param>
+/// <param name="GateSeed">The seed that makes chance conditions in the gate roll as they did before.</param>
+public sealed record EffectAction(uint Sequence, ImmutableArray<Condition> Gate, ulong GateSeed);
 
 /// <summary>
 /// The item a consumption spent on an effect request. When none of one consumption's requests applies, the

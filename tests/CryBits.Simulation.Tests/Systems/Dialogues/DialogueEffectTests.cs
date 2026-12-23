@@ -1,0 +1,128 @@
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Tests.Systems.Inventory;
+using Xunit;
+
+namespace CryBits.Simulation.Tests.Systems.Dialogues;
+
+/// <summary>The effects of one choice happen together or not at all.</summary>
+public sealed class DialogueEffectTests
+{
+    private static readonly DialogueChoice Gift = new()
+    {
+        Text = new LocalizationKey("dialogue.gift"),
+        Conditions = [new VariableCondition("gift_taken", VariableScope.World, ComparisonOperator.Equal, 0)],
+        Effects =
+        [
+            new GiveItemEffect(DialogueQuestTestKit.Blade, 1),
+            new SetVariableEffect("gift_taken", VariableScope.World),
+        ],
+    };
+
+    [Fact]
+    public void A_choice_that_cannot_take_its_price_gives_nothing()
+    {
+        var trade = new DialogueChoice
+        {
+            Text = new LocalizationKey("dialogue.trade"),
+            Effects =
+            [
+                new TakeItemEffect(DialogueQuestTestKit.Pelt, 5),
+                new GiveItemEffect(DialogueQuestTestKit.Blade, 1),
+            ],
+        };
+        var zone = new DialogueQuestZone(DialogueQuestTestKit.NewContent([trade]));
+        var player = Talk(zone, 1);
+
+        Choose(zone, player, sequence: 9);
+
+        Assert.Equal(InventoryState.Empty, zone.World.Read<InventoryState>(player));
+        Assert.Equal(9u, Assert.Single(zone.Events<CommandRejectedEvent>().ToArray()).Sequence);
+    }
+
+    [Fact]
+    public void A_gift_that_does_not_fit_stays_offered()
+    {
+        var zone = new DialogueQuestZone(DialogueQuestTestKit.NewContent([Gift]));
+        var full = InventoryState.Empty;
+        for (var slot = 0; slot < full.Slots.Length; slot++)
+        {
+            full = full.WithSlot(slot, new ItemStack(DialogueQuestTestKit.Filler, 1));
+        }
+
+        var player = Talk(zone, 1, full);
+
+        Choose(zone, player, sequence: 9);
+
+        Assert.Equal(0, zone.Variables.GetWorldNumber("gift_taken"));
+        Assert.Equal(
+            CommandRejectionReason.InventoryFull,
+            Assert.Single(zone.Events<CommandRejectedEvent>().ToArray()).Reason);
+    }
+
+    [Fact]
+    public void A_world_flag_reward_is_given_once_when_two_players_choose_in_one_tick()
+    {
+        var zone = new DialogueQuestZone(DialogueQuestTestKit.NewContent([Gift]));
+        var first = Talk(zone, 1);
+        var second = Talk(zone, 3);
+
+        zone.AddCommand(new DialogueChooseCommand(first, 1, DialogueQuestTestKit.GreetNode, 0));
+        zone.AddCommand(new DialogueChooseCommand(second, 2, DialogueQuestTestKit.GreetNode, 0));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        var given = new[] { first, second }.Count(
+            player => !zone.World.Read<InventoryState>(player).GetSlot(0).IsEmpty);
+        Assert.Equal(1, given);
+    }
+
+    [Fact]
+    public void A_chance_choice_is_offered_to_some_and_not_others_and_can_be_answered()
+    {
+        var lucky = new DialogueChoice
+        {
+            Text = new LocalizationKey("dialogue.lucky"),
+            Conditions = [new ChanceCondition(49)],
+            Effects = [new GiveItemEffect(DialogueQuestTestKit.Blade, 1)],
+        };
+        var zone = new DialogueQuestZone(DialogueQuestTestKit.NewContent([lucky]));
+        var offered = 0;
+        const int Players = 40;
+        for (var index = 0; index < Players; index++)
+        {
+            var player = Talk(zone, (index * 2) + 1);
+            var shown = Assert.Single(zone.Events<DialogueShownEvent>().ToArray());
+            if (shown.Choices == 0)
+            {
+                continue;
+            }
+
+            offered++;
+            Choose(zone, player, sequence: 1);
+            Assert.False(zone.World.Read<InventoryState>(player).GetSlot(0).IsEmpty);
+        }
+
+        Assert.InRange(offered, 8, 32);
+    }
+
+    private static EntityHandle Talk(DialogueQuestZone zone, int key, InventoryState? inventory = null)
+    {
+        var player = zone.AddPlayer(key, new TilePosition(1, 1), inventory);
+        var npc = zone.AddNpc(key + 1, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
+        zone.AddCommand(new InteractCommand(player, 1, npc));
+        zone.RunPhase(SystemPhase.Simulation, key);
+        return player;
+    }
+
+    private static void Choose(DialogueQuestZone zone, EntityHandle player, uint sequence)
+    {
+        zone.AddCommand(new DialogueChooseCommand(player, sequence, DialogueQuestTestKit.GreetNode, 0));
+        zone.RunPhase(SystemPhase.Simulation, 100);
+    }
+}
