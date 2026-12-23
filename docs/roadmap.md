@@ -1,72 +1,48 @@
 # Roadmap
 
-Status is measured by what a player or game maker can do, not by which code exists.
-Last checked against the code on 2026-12-22.
+What a player or game maker can do decides the status, not which code exists. The full list
+is in [Features](features.md). Last checked against the code on 2026-12-23.
 
-- **Works**: usable from start to finish.
-- **Parts**: code and tests exist, but nobody can use it yet.
-- **None**: not started.
+## What works today
 
-## For players
+- **Play:** sign up, create a character, walk freely, fight, gain levels, loot, equip, shop,
+  talk, follow quests, chat, join a party, trade and change maps.
+- **Make:** edit maps with autotiles, items, NPCs, classes, shops, dialogue, quests, rules and
+  languages, and press Play. Change the game's windows with Gum.
+- **Extend:** add commands, components, effects and content with a C# module.
+- **Run:** one zone per map that restarts after a fault, safe trades and saves, staff commands,
+  health and measurements.
+- **Agents:** make, play and check a game through `crybits mcp`.
 
-| Feature | Status | What is missing |
-|---|---|---|
-| Log in, create a character, enter the world | Parts | Handshake and spawn are on an unmerged branch |
-| See the map | Parts | The client never creates a renderer; the window moves to MonoGame |
-| Create an account | None | Only offline mode creates one |
-| Create a character | Parts | Client screen only; nothing on the server |
-| Walk with prediction | Parts | Steps one tile at a time; changing to free movement |
-| See characters animate, with their own look | None | Frames are stored but never played |
-| Visual effects and particles | None | |
-| Music, light, weather, day and night | Parts | Stored on maps, never used |
-| Fight | Parts | NPCs never attack; map PvP rule missing |
-| Gain experience and levels | Parts | Kills give no experience; no command to spend points |
-| Loot, inventory, equipment | Parts | No command to move items or bind the hotbar |
-| Shops | Parts | Nothing opens a shop |
-| Warps between maps | Parts | Transfer between zones is not connected |
-| Chat, party, trade | Parts | Not reachable from a running client; party and trade chat are rejected |
-| Reconnect and keep progress | Parts | Needs the online flow above |
-| NPCs with patrols, skills and boss phases | None | Four fixed behaviours |
-| Spells, status effects | None | |
-| Quests, map events, dialogue | None | |
-| Crafting and gathering | None | |
-| Guilds, bank, friends, mail, auction house | None | |
+## What stops a public game today
 
-## For game makers
-
-| Feature | Status | What is missing |
-|---|---|---|
-| Edit items, NPCs, classes, shops | Parts | Works on a game folder; not every field can be edited |
-| Edit maps and tilesets | Parts | Same |
-| Change a map's music, light and weather | None | Shown as text only |
-| Change the game's screens and windows | None | Built-in layout only; moving to Gum |
-| Choose the tile size | None | Fixed at 32 pixels |
-| Create animations and effects | None | |
-| Add a feature without forking | None | Module API |
-| Press Play in the editor | None | |
-| Let an AI agent build and test the game | None | Editor control works in a prototype |
-| Write a small script | None | Compile check works in a prototype |
-| Download and run without the .NET SDK | None | |
-| Export a game for players | None | |
-| Update a game that people already play | None | |
-| Template and a finished demo game | None | |
-| NuGet packages | None | |
+- Traffic, including passwords, is not encrypted.
+- Players can attack each other everywhere.
+- Anyone can take loot from the ground.
+- There is no backup command and no item history.
+- Crowds are too slow: see the table in [Server](architecture/server.md).
 
 ## Order
 
 ```mermaid
 flowchart LR
-    a["1. Stabilise<br/>branch, CI, open lanes"] --> b["2. Playable slice<br/>free movement, two players,<br/>one small world"]
-    b --> c["3. Modules<br/>port existing features"]
-    c --> d["4. RPG depth<br/>spells, effects, events, quests"]
-    d --> e["5. For everyone<br/>scripts, download, template, guides"]
+    m3["M3 Playable slice"] --> m4["M4 Modules"] --> m5["M5 Safe online"]
+    m5 --> m6["M6 Any RPG"]
+    m6 --> m7["M7 Living world"] --> m8["M8 Community"]
+    m6 --> m9["M9 For game makers"]
+    m8 --> m10["M10 Demo and 1.0"]
+    m9 --> m10
 ```
 
-**The slice is done when** two people on two computers sign up, create characters, see
-each other walk freely with animations, fight an NPC, gain experience, pick up loot,
-visit a shop, change maps, log out, return and find everything as they left it.
+| Milestone | Done when |
+|---|---|
+| M3 Playable slice | Two people on two computers meet, fight, trade, log out and return |
+| M4 Modules | Adding a feature changes no engine file |
+| M5 Safe online | A small public server runs encrypted, backed up and fair |
+| M6 Any RPG | A maker builds own stats, items, spells, events and quests without code |
+| M7 Living world | A town lives by the clock and a party beats a boss in its own dungeon |
+| M8 Community | Guilds, a market and staff tools keep a game running for months |
+| M9 For game makers | Someone without .NET makes, tests and gives away a game |
+| M10 Demo and 1.0 | New players finish the demo without a blocking problem |
 
-**Modules are done when** spells exist as a module and adding them changed no engine
-file.
-
-No new feature area starts before the slice is done.
+In M6, custom stats and items with their own data come first, because they change saved data.
