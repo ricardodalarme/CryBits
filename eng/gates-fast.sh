@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Landing gate: build everything, test only what the change since <base> can affect.
-# The full gate (eng/gates-full.sh) runs behind it.
+# For a lane while it is being built: build everything, test only what the change since <base> can
+# affect. Landing (eng/lane-finish.sh) always runs the full gate.
 set -euo pipefail
 
 base="${1:?usage: gates-fast.sh <base-ref>}"

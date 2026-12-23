@@ -35,7 +35,6 @@ cat > "$repo/eng/gates.sh" <<'STUB'
 echo "stub gates ok"
 STUB
 chmod +x "$repo/eng/gates.sh"
-cp "$repo/eng/gates.sh" "$repo/eng/gates-fast.sh"
 
 git -C "$repo" init -q -b main
 git -C "$repo" config user.email test@example.com
@@ -180,6 +179,21 @@ commit "$lanes/batch2" batch2.txt
 (cd "$lanes/batch2" && ./eng/lane-finish.sh batch1 batch2 >/dev/null 2>&1) || fail "lane-finish refused a batch"
 [[ -f "$repo/batch1.txt" && -f "$repo/batch2.txt" ]] || fail "batch did not land"
 [[ ! -d "$lanes/batch1" && ! -d "$lanes/batch2" ]] || fail "batch lanes were not cleaned up"
+
+# 6c. --keep lands the work and leaves every lane open on the new tip.
+new_lane keep1
+new_lane keep2
+commit "$lanes/keep1" keep1.txt
+commit "$lanes/keep2" keep2.txt
+(cd "$repo" && ./eng/lane-finish.sh --keep keep1 keep2 >/dev/null 2>&1) || fail "lane-finish refused --keep"
+[[ -f "$repo/keep1.txt" && -f "$repo/keep2.txt" ]] || fail "kept lanes did not land"
+for lane in keep1 keep2; do
+  [[ "$(sha "feat/$lane")" == "$(sha "$integration")" ]] || fail "$lane is not on the new tip"
+done
+for lane in keep1 keep2; do
+  commit "$lanes/$lane" "$lane-more.txt"
+  accept "$lane"
+done
 
 # 7. lane-status counts against the integration branch.
 new_lane statuslane
