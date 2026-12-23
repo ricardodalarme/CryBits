@@ -1,8 +1,10 @@
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Logging;
 using Avalonia.VisualTree;
 using CryBits.Editor.Composition;
+using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
@@ -84,7 +86,7 @@ public sealed partial class NoxThemeTests
     public Task EveryModule_RendersAtTheTargetSizeWithoutBindingErrors(int width, int height) => AvaloniaTestHost.RunAsync(async () =>
     {
         var ct = TestContext.Current.CancellationToken;
-        var baseSnapshot = EditorTestData.MapBase();
+        var baseSnapshot = EditorTestData.DefinitionBase();
         using var session = new EditorWorkspaceSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
         using var provider = EditorComposition.Build(EditorTestData.Options());
         var shell = provider.GetRequiredService<ShellViewModel>();
@@ -92,6 +94,7 @@ public sealed partial class NoxThemeTests
         window.Width = width;
         window.Height = height;
         window.Show();
+        AvaloniaTestHost.Pump();
         await shell.ShowAsync(session, "theme test", ct);
         AvaloniaTestHost.Pump();
 
@@ -104,7 +107,14 @@ public sealed partial class NoxThemeTests
                 AvaloniaTestHost.Pump();
                 Assert.True(window.ClientSize.Width <= width + 1);
                 Assert.True(window.ClientSize.Height <= height + 1);
-                _ = window.CaptureRenderedFrame();
+                var frame = window.CaptureRenderedFrame();
+                if (Environment.GetEnvironmentVariable("CRYBITS_SCREENSHOTS") is { Length: > 0 } folder)
+                {
+                    Directory.CreateDirectory(folder);
+                    frame?.Save(
+                        Path.Combine(folder, FormattableString.Invariant($"{module.Id}-{width}x{height}.png")),
+                        new Avalonia.Media.Imaging.PngBitmapEncoderOptions());
+                }
             }
         }
         finally
@@ -117,6 +127,89 @@ public sealed partial class NoxThemeTests
         window.Close();
         AvaloniaTestHost.Pump();
     });
+
+    [Theory]
+    [InlineData(1440, 900)]
+    [InlineData(1920, 1080)]
+    public Task DefinitionModule_ShowsEveryKindAndFullPropertyLabels(int width, int height) => AvaloniaTestHost.Run(() =>
+    {
+        var baseSnapshot = EditorTestData.DefinitionBase();
+        using var session = new EditorWorkspaceSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
+        using var module = new DefinitionEditorViewModel();
+        module.AttachSession(session);
+        module.SelectedKind = DefinitionEditorKind.Item;
+        var view = new DefinitionModuleView { DataContext = module };
+        var window = new Window { Content = view, Width = width, Height = height };
+        window.Show();
+        AvaloniaTestHost.Pump();
+
+        var tabs = view.GetVisualDescendants().OfType<TabControl>()
+            .Single(control => string.Equals(
+                Avalonia.Automation.AutomationProperties.GetName(control),
+                "Definition kinds",
+                StringComparison.Ordinal));
+        Assert.Equal(12, tabs.ItemCount);
+        var tabsOrigin = tabs.TranslatePoint(default, view)!.Value;
+        foreach (var tab in tabs.Items.OfType<TabItem>())
+        {
+            Assert.True(tab.IsEffectivelyVisible, FormattableString.Invariant($"The {tab.Header} tab is hidden."));
+            Assert.True(tab.Bounds.Width > 0 && tab.Bounds.Height > 0, FormattableString.Invariant($"The {tab.Header} tab has no size."));
+            var origin = tab.TranslatePoint(default, view)!.Value;
+            Assert.True(origin.X >= tabsOrigin.X - 0.5,
+                FormattableString.Invariant($"The {tab.Header} tab starts off the left edge at {origin.X}."));
+            Assert.True(origin.Y >= tabsOrigin.Y - 0.5,
+                FormattableString.Invariant($"The {tab.Header} tab starts above the top edge at {origin.Y}."));
+            Assert.True(origin.X + tab.Bounds.Width <= tabsOrigin.X + tabs.Bounds.Width + 0.5,
+                FormattableString.Invariant(
+                    $"The {tab.Header} tab is cut off on the right: ends at {origin.X + tab.Bounds.Width}, the tab strip ends at {tabsOrigin.X + tabs.Bounds.Width}."));
+            Assert.True(origin.Y + tab.Bounds.Height <= tabsOrigin.Y + tabs.Bounds.Height + 0.5,
+                FormattableString.Invariant(
+                    $"The {tab.Header} tab is cut off at the bottom: ends at {origin.Y + tab.Bounds.Height}, the tab strip ends at {tabsOrigin.Y + tabs.Bounds.Height}."));
+            var header = tab.GetVisualDescendants().OfType<TextBlock>()
+                .First(block => string.Equals(DisplayText(block), tab.Header?.ToString(), StringComparison.Ordinal));
+            Assert.True(header.Bounds.Width + 0.5 >= header.DesiredSize.Width,
+                FormattableString.Invariant($"The {tab.Header} tab header text is clipped."));
+        }
+
+        var grid = view.GetVisualDescendants().OfType<Avalonia.PropertyGrid.Controls.PropertyGrid>()
+            .Single(control => string.Equals(
+                Avalonia.Automation.AutomationProperties.GetName(control),
+                "Definition form",
+                StringComparison.Ordinal));
+
+        string[] longLabels = ["Changes look when equipped", "Attribute bonuses", "Potion experience"];
+        foreach (var label in longLabels)
+        {
+            var block = grid.GetVisualDescendants().OfType<TextBlock>()
+                .FirstOrDefault(candidate => string.Equals(DisplayText(candidate), label, StringComparison.Ordinal));
+            Assert.True(block is not null, FormattableString.Invariant($"The '{label}' label was not found."));
+            Assert.True(block!.IsEffectivelyVisible, FormattableString.Invariant($"The '{label}' label is hidden."));
+            var probe = new TextBlock
+            {
+                Text = label,
+                FontFamily = block.FontFamily,
+                FontSize = block.FontSize,
+                FontWeight = block.FontWeight,
+                FontStyle = block.FontStyle,
+            };
+            probe.Measure(Size.Infinity);
+            Assert.True(
+                block.Bounds.Width + 0.5 >= probe.DesiredSize.Width,
+                FormattableString.Invariant(
+                    $"The '{label}' label is clipped: {block.Bounds.Width} wide, needs {probe.DesiredSize.Width}."));
+            var origin = block.TranslatePoint(default, view)!.Value;
+            Assert.True(origin.X + block.Bounds.Width <= view.Bounds.Width + 0.5,
+                FormattableString.Invariant($"The '{label}' label is off the right edge."));
+        }
+
+        window.Close();
+        AvaloniaTestHost.Pump();
+    });
+
+    private static string DisplayText(TextBlock block) =>
+        !string.IsNullOrEmpty(block.Text)
+            ? block.Text
+            : string.Concat(block.Inlines?.OfType<Avalonia.Controls.Documents.Run>().Select(static run => run.Text) ?? []);
 
     private static string RepositoryRoot()
     {
