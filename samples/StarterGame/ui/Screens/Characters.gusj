@@ -1227,6 +1227,90 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "client.looks"
+        },
+        {
+          "Name": "AccountButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "AccountButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 80.0
+        },
+        {
+          "Name": "AccountButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 464.0
+        },
+        {
+          "Name": "AccountButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "AccountButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "AccountButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "AccountButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "AccountButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 140.0
+        },
+        {
+          "Name": "AccountButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "AccountButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "AccountButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "AccountButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "AccountButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "client.show_account"
+        },
+        {
+          "Name": "AccountButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.characters.account"
         }
       ]
     }
@@ -1294,6 +1378,10 @@
     },
     {
       "Name": "LogoutButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "AccountButton",
       "BaseType": "Controls/ButtonStandard"
     }
   ]

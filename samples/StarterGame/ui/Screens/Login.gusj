@@ -56,7 +56,7 @@
           "Name": "Box.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 300.0
+          "ValueAsFloat": 340.0
         },
         {
           "Name": "Box.HeightUnits",
@@ -638,7 +638,7 @@
           "Name": "Status.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 240.0
+          "ValueAsFloat": 270.0
         },
         {
           "Name": "Status.XUnits",
@@ -747,6 +747,90 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "screen.login.register"
+        },
+        {
+          "Name": "RecoverButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "RecoverButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "RecoverButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 230.0
+        },
+        {
+          "Name": "RecoverButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "RecoverButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "RecoverButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "RecoverButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "RecoverButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 300.0
+        },
+        {
+          "Name": "RecoverButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "RecoverButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "RecoverButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "RecoverButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "RecoverButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "client.show_recover"
+        },
+        {
+          "Name": "RecoverButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.login.recover"
         }
       ]
     }
@@ -791,6 +875,10 @@
     {
       "Name": "Status",
       "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "RecoverButton",
+      "BaseType": "Controls/ButtonStandard"
     }
   ]
 }

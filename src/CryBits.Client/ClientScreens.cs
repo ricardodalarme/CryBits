@@ -60,7 +60,7 @@ public sealed partial class ClientScreens
     /// <summary>The names screen files can use.</summary>
     public InterfaceBindings Bindings { get; }
 
-    /// <summary>The screen to show: <c>Login</c>, <c>Register</c>, <c>Characters</c> or <c>Hud</c>.</summary>
+    /// <summary>The screen to show: <c>Login</c>, <c>Register</c>, <c>Recover</c>, <c>Characters</c>, <c>Account</c> or <c>Hud</c>.</summary>
     public string Screen { get; private set; } = "Login";
 
     /// <summary>The message of the menu screens.</summary>
@@ -71,6 +71,17 @@ public sealed partial class ClientScreens
 
     /// <summary>The password typed a second time on the register screen.</summary>
     public Func<string> ConfirmPassword { get; set; } = () => string.Empty;
+
+    /// <summary>The values typed on the recover screen: user name, recovery code (blank for email), new password, repeated password.</summary>
+    public Func<(string User, string Code, string Password, string Again)> RecoveryInputs { get; set; } =
+        () => (string.Empty, string.Empty, string.Empty, string.Empty);
+
+    /// <summary>The values typed on the account screen: current password, new password, repeated password.</summary>
+    public Func<(string Current, string New, string Again)> ChangePasswordInputs { get; set; } =
+        () => (string.Empty, string.Empty, string.Empty);
+
+    /// <summary>The password typed to delete the signed-in account.</summary>
+    public Func<string> DeleteAccountPassword { get; set; } = () => string.Empty;
 
     /// <summary>The name typed for a new character.</summary>
     public Func<string> NewCharacterName { get; set; } = () => string.Empty;

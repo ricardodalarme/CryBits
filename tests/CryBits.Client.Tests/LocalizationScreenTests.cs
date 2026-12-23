@@ -175,7 +175,7 @@ public sealed class LocalizationScreenTests
             new ClientUiLocalPlayer { Name = "Hero" },
             () => content);
 
-        foreach (string screen in new[] { "Login", "Register", "Characters", "Hud" })
+        foreach (string screen in new[] { "Login", "Register", "Recover", "Characters", "Account", "Hud" })
         {
             using JsonDocument document = JsonDocument.Parse(File.ReadAllText(
                 Path.Combine(SampleRoot(), "ui", "Screens", screen + ".gusj")));
