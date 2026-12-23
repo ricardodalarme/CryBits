@@ -219,7 +219,8 @@ public sealed class ProjectFolder
         var maps = ChangedMaps(draft.Maps);
 
         var changed = documents.Keys.Concat(maps.Keys).Concat(removedModuleFiles)
-            .Where(file => !Matches(file))
+            // Removing a file that is already gone changes nothing, so it is no conflict.
+            .Where(file => !Matches(file) && !(removedModuleFiles.Contains(file) && !File.Exists(Full(file))))
             .Distinct(StringComparer.Ordinal)
             .Order(StringComparer.Ordinal)
             .ToArray();
@@ -402,7 +403,8 @@ public sealed class ProjectFolder
                     continue;
                 }
 
-                if (ModuleFile(type, id) is { } file)
+                var file = ModuleFile(type, id);
+                if (file is not null && File.Exists(Full(file)))
                 {
                     var document = Load(documents, file);
                     document.IgnoreNameCase = true;
@@ -410,7 +412,7 @@ public sealed class ProjectFolder
                     continue;
                 }
 
-                var created = NewModuleFile(name, id, documents, removed);
+                var created = file ?? NewModuleFile(name, id, documents, removed);
                 var newDocument = new Document(null, new JsonObject());
                 newDocument.Merge(new JsonObject(), afterJson, newDocument.Root, []);
                 documents[created] = newDocument;
@@ -435,18 +437,42 @@ public sealed class ProjectFolder
         return definitions;
     }
 
+    /// <summary>
+    /// The file a module definition was read from, following a rename made outside the editor. A file
+    /// deleted outside keeps its old name, so an edit writes it again and a removal has nothing to do.
+    /// </summary>
     private string? ModuleFile(Type type, Guid id)
     {
-        if (!_moduleFiles.TryGetValue((type, id), out var file))
+        if (!_moduleFiles.TryGetValue((type, id), out var file) || File.Exists(Full(file)))
         {
-            return null;
+            return file;
         }
 
         // Writing a second file with the same id would stop the project from opening.
-        return File.Exists(Full(file))
-            ? file
-            : throw new ProjectFolderException(
-                $"{file} was removed or renamed outside the editor. Open the project again.");
+        if (Files($"definitions/{DefinitionTypeNames.Of(type)}").FirstOrDefault(found => Holds(found, id)) is { } renamed)
+        {
+            _moduleFiles[(type, id)] = renamed;
+            return renamed;
+        }
+
+        return file;
+    }
+
+    private bool Holds(string file, Guid id)
+    {
+        try
+        {
+            return Parse(file).Any(property =>
+                string.Equals(property.Key, "id", StringComparison.OrdinalIgnoreCase)
+                && property.Value is JsonValue value
+                && value.TryGetValue(out string? text)
+                && Guid.TryParse(text, out var found)
+                && found == id);
+        }
+        catch (ProjectFolderException)
+        {
+            return false;
+        }
     }
 
     private string NewModuleFile(
