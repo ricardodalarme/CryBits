@@ -47,6 +47,7 @@ public static class InterfaceBindingNames
         "hud.settings_mute",
         "hud.settings_scale",
         "hud.shop_title",
+        "hud.target_title",
         "hud.trade_button",
         "inventory.status",
         "keybindings.page",
@@ -121,6 +122,10 @@ public static class InterfaceBindingNames
         "settings.title",
         "settings.volume",
         "shop.status",
+        "target.health",
+        "target.health_percent",
+        "target.level",
+        "target.name",
         "trade.bag_title",
         "trade.nearby_title",
         "trade.status",
@@ -136,7 +141,8 @@ public static class InterfaceBindingNames
     [
         "player.experience_percent",
         "player.health_percent",
-        "player.mana_percent"
+        "player.mana_percent",
+        "target.health_percent"
     ];
 
     /// <summary>The built-in VisibleName flag names.</summary>
@@ -152,6 +158,7 @@ public static class InterfaceBindingNames
         "player.can_spend",
         "quest.tracker.visible",
         "shop.waiting",
+        "target.visible",
         "trade.waiting",
         "window.character",
         "window.equipment",

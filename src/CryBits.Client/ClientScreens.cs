@@ -180,6 +180,7 @@ public sealed partial class ClientScreens
         long snapshots = _session.SnapshotCount;
         var eventsRead = false;
         ApplyCompletions();
+        ValidateTarget();
         LeaveIfDisconnected();
 
         if (_running.IsCompleted)
@@ -386,9 +387,11 @@ public sealed partial class ClientScreens
                         raised.Message ?? string.Empty));
                 break;
             case ClientEventKind.Damage when raised.Subject == self:
+                SelectTarget(raised.Target);
                 Log(Format("ui.chat.hit_dealt", "You hit {0} for {1}.", NameOf(raised.Target), raised.Amount));
                 break;
             case ClientEventKind.Damage when raised.Target == self:
+                SelectTarget(raised.Subject);
                 Log(Format("ui.chat.hit_taken", "{0} hits you for {1}.", NameOf(raised.Subject), raised.Amount));
                 break;
             case ClientEventKind.ShopOpened when raised.Subject == self:
@@ -452,12 +455,17 @@ public sealed partial class ClientScreens
                 CloseDialogue();
                 ClearPendingHotbar();
                 ResetTradeOnZoneChange();
+                ClearTarget();
                 break;
             case ClientEventKind.EntityDied when raised.Subject == self:
+                ClearTarget();
                 Log(Local("ui.chat.defeated", "You were defeated."));
                 Announce(Local(
                     "ui.notice.defeated",
                     "You were defeated!\nYou wake up back at the start."), 5);
+                break;
+            case ClientEventKind.EntityDied when raised.Subject == _targetKey:
+                ClearTarget();
                 break;
         }
     }
@@ -537,6 +545,7 @@ public sealed partial class ClientScreens
         BindMenus(bindings);
         BindLabels(bindings);
         BindPlayer(bindings);
+        BindTarget(bindings);
         BindDialogue(bindings);
         BindQuests(bindings);
         BindWindows(bindings);
@@ -606,6 +615,7 @@ public sealed partial class ClientScreens
         b.Values["hud.quest_log_title"] = () => Local("ui.hud.quest_log_title", "Quest log");
         b.Values["hud.party_button"] = () => Local("ui.hud.party_button", "Party (P)");
         b.Values["hud.trade_button"] = () => Local("ui.hud.trade_button", "Trade (T)");
+        b.Values["hud.target_title"] = () => Local("ui.hud.target_title", "Target");
         b.Values["hud.settings_button"] = () => Local("ui.hud.settings_button", "Options (O)");
         b.Values["hud.keys_button"] = () => Local("ui.hud.keys_button", "Keys (K)");
         b.Values["hud.settings_scale"] = () => Local("ui.hud.settings_scale", "Change");

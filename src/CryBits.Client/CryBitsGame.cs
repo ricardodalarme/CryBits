@@ -377,8 +377,14 @@ internal sealed partial class CryBitsGame : Game
             CloseOverlayAndItemWindows();
         }
 
+        if (!modal && _inputState.WasPressed(InputAction.TargetNext))
+        {
+            _screens.CycleTarget();
+        }
+
         if (!modal && _inputState.WasPressed(InputAction.Attack) && Nearest(EntityKind.Npc, EntityKind.Player) is { } foe)
         {
+            _screens.SelectTarget(foe.Key);
             _screens.Send(() => _graph.Session.AttackAsync(foe.Key));
         }
 
