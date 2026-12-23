@@ -50,6 +50,26 @@ public sealed class MonoGameRendererTests
     }
 
     [Fact]
+    public void Draw_SeeThroughSpriteIsBlendedRatherThanAdded()
+    {
+        var textures = new FakeTextureCache();
+        textures.Add(SpriteId, 32, 32);
+        var batch = new RecordingSpriteBatch();
+        var renderer = new MonoGameRenderer(batch, textures, new RecordingGraphicsState(), FontAtlasCatalog.Empty);
+
+        renderer.Draw(List(new DrawSprite(
+            SpriteId,
+            new RectF(0, 0, 1024, 1024),
+            null,
+            5,
+            0,
+            new Rgba(255, 255, 255, 102),
+            SpriteFlip.None)), Camera);
+
+        Assert.Equal(new Rgba(102, 102, 102, 102), Assert.Single(batch.Draws).Tint);
+    }
+
+    [Fact]
     public void BeginFrame_ResetsTheRenderTarget()
     {
         var graphics = new RecordingGraphicsState();
