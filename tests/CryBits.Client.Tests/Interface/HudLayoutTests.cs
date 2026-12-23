@@ -7,7 +7,10 @@ using RenderingLibrary.Graphics;
 
 namespace CryBits.Client.Tests.Interface;
 
-/// <summary>Checks the starter game's HUD geometry without opening a window.</summary>
+/// <summary>
+/// Checks the starter game's HUD geometry without opening a window. The two canvases are a 1280x720 window
+/// and the smallest one, 960x540, which is also what 1920x1080 shows at twice the size.
+/// </summary>
 public sealed class HudLayoutTests
 {
     private static readonly string[] FixedHud =
@@ -44,7 +47,7 @@ public sealed class HudLayoutTests
 
     [Theory]
     [InlineData(1280, 720)]
-    [InlineData(1920, 1080)]
+    [InlineData(960, 540)]
     public void Item_grids_fit_their_windows(int width, int height)
     {
         var hud = Hud.Load(width, height);
@@ -74,7 +77,7 @@ public sealed class HudLayoutTests
 
     [Theory]
     [InlineData(1280, 720)]
-    [InlineData(1920, 1080)]
+    [InlineData(960, 540)]
     public void The_fixed_hud_and_the_item_windows_do_not_cover_each_other(int width, int height)
     {
         var hud = Hud.Load(width, height);
@@ -87,6 +90,20 @@ public sealed class HudLayoutTests
 
         Assert.Empty(overlaps);
         Assert.All(names, name => Assert.True(new Rect(0, 0, width, height).Contains(hud.Rect(name)), name));
+    }
+
+    [Theory]
+    [InlineData(1280, 720)]
+    [InlineData(960, 540)]
+    public void Every_window_fits_the_canvas(int width, int height)
+    {
+        var hud = Hud.Load(width, height);
+        var screen = new Rect(0, 0, width, height);
+
+        Assert.All(
+            hud.Names.Where(name => name.EndsWith("Window", StringComparison.Ordinal) && hud.Has(name, "Width") && hud.Has(name, "Height"))
+                .Append("Dialogue"),
+            name => Assert.True(screen.Contains(hud.Rect(name)), $"{name} {hud.Rect(name)}"));
     }
 
     [Fact]

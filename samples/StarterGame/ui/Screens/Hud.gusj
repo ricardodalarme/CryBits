@@ -2012,13 +2012,13 @@
           "Name": "InventoryButton.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -10.0
+          "ValueAsFloat": -138.0
         },
         {
           "Name": "InventoryButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -10.0
+          "ValueAsFloat": -112.0
         },
         {
           "Name": "InventoryButton.XUnits",
@@ -2048,7 +2048,7 @@
           "Name": "InventoryButton.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 128.0
+          "ValueAsFloat": 122.0
         },
         {
           "Name": "InventoryButton.WidthUnits",
@@ -2084,13 +2084,13 @@
           "Name": "EquipmentButton.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -144.0
+          "ValueAsFloat": -10.0
         },
         {
           "Name": "EquipmentButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -10.0
+          "ValueAsFloat": -112.0
         },
         {
           "Name": "EquipmentButton.XUnits",
@@ -2120,7 +2120,7 @@
           "Name": "EquipmentButton.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 128.0
+          "ValueAsFloat": 122.0
         },
         {
           "Name": "EquipmentButton.WidthUnits",
@@ -2156,13 +2156,13 @@
           "Name": "CharacterButton.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -278.0
+          "ValueAsFloat": -138.0
         },
         {
           "Name": "CharacterButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -10.0
+          "ValueAsFloat": -78.0
         },
         {
           "Name": "CharacterButton.XUnits",
@@ -2192,7 +2192,7 @@
           "Name": "CharacterButton.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 128.0
+          "ValueAsFloat": 122.0
         },
         {
           "Name": "CharacterButton.WidthUnits",
@@ -3626,25 +3626,25 @@
           "Name": "Chat.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 400.0
+          "ValueAsFloat": 260.0
         },
         {
           "Name": "Chat.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 170.0
+          "ValueAsFloat": 150.0
         },
         {
           "Name": "ChatLog.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 380.0
+          "ValueAsFloat": 240.0
         },
         {
           "Name": "ChatBox.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 380.0
+          "ValueAsFloat": 240.0
         },
         {
           "Name": "Help.Text",
@@ -3962,7 +3962,7 @@
           "Name": "HotbarWindow.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 430
+          "ValueAsFloat": 408.0
         },
         {
           "Name": "HotbarWindow.WidthUnits",
@@ -4166,7 +4166,7 @@
           "Name": "HotbarSlots.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 17.0
+          "ValueAsFloat": 6.0
         },
         {
           "Name": "HotbarSlots.XUnits",
@@ -4308,7 +4308,7 @@
           "Name": "HotbarWindowHint.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 348
+          "ValueAsFloat": 330.0
         },
         {
           "Name": "HotbarWindowHint.WidthUnits",
@@ -5418,7 +5418,7 @@
           "Name": "PartyWindow.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -70.0
+          "ValueAsFloat": 0.0
         },
         {
           "Name": "PartyWindow.XUnits",
@@ -6318,7 +6318,7 @@
           "Name": "TradeWindow.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -60.0
+          "ValueAsFloat": 0.0
         },
         {
           "Name": "TradeWindow.XUnits",
@@ -9672,13 +9672,13 @@
           "Name": "PartyButton.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -144.0
+          "ValueAsFloat": -10.0
         },
         {
           "Name": "PartyButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -44.0
+          "ValueAsFloat": -78.0
         },
         {
           "Name": "PartyButton.XUnits",
@@ -9708,7 +9708,7 @@
           "Name": "PartyButton.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 128.0
+          "ValueAsFloat": 122.0
         },
         {
           "Name": "PartyButton.WidthUnits",
@@ -9744,7 +9744,7 @@
           "Name": "TradeButton.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -10.0
+          "ValueAsFloat": -138.0
         },
         {
           "Name": "TradeButton.Y",
@@ -9780,7 +9780,7 @@
           "Name": "TradeButton.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 128.0
+          "ValueAsFloat": 122.0
         },
         {
           "Name": "TradeButton.WidthUnits",
@@ -9816,13 +9816,13 @@
           "Name": "SettingsButton.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -144.0
+          "ValueAsFloat": -10.0
         },
         {
           "Name": "SettingsButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -78.0
+          "ValueAsFloat": -44.0
         },
         {
           "Name": "SettingsButton.XUnits",
@@ -9852,7 +9852,7 @@
           "Name": "SettingsButton.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 128.0
+          "ValueAsFloat": 122.0
         },
         {
           "Name": "SettingsButton.WidthUnits",
@@ -9894,7 +9894,7 @@
           "Name": "KeyBindingsButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -78.0
+          "ValueAsFloat": -10.0
         },
         {
           "Name": "KeyBindingsButton.XUnits",
@@ -9924,7 +9924,7 @@
           "Name": "KeyBindingsButton.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 128.0
+          "ValueAsFloat": 122.0
         },
         {
           "Name": "KeyBindingsButton.WidthUnits",
