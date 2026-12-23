@@ -55,19 +55,48 @@ public sealed class ModuleDefinitionFileTests : IDisposable
     }
 
     [Fact]
-    public void A_module_file_renamed_outside_is_not_duplicated()
+    public void A_module_file_renamed_outside_is_edited_where_it_is_now()
     {
         var file = HandWriteCopper();
         var folder = ProjectFolder.Open(_game);
-        File.Move(file, Path.Combine(Ores, "renamed.json"));
+        var renamed = Path.Combine(Ores, "renamed.json");
+        File.Move(file, renamed);
         var files = Directory.GetFiles(Ores).Length;
+        var edited = WithOres(folder.Snapshot, ores => ores.Select(ore =>
+            ore.Id == CopperId ? ore with { Experience = 40 } : ore));
 
-        var error = Assert.Throws<ProjectFolderException>(() => folder.Save(
-            WithOres(folder.Snapshot, ores => ores.Select(ore => ore with { Experience = 40 })),
-            overwriteExternalChanges: true));
+        Assert.Throws<ProjectFolderChangedException>(() => folder.Save(edited));
+        folder.Save(edited, overwriteExternalChanges: true);
 
-        Assert.Contains("renamed", error.Message, StringComparison.Ordinal);
         Assert.Equal(files, Directory.GetFiles(Ores).Length);
+        Assert.Contains("\"Experience\": 40", File.ReadAllText(renamed), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void A_module_file_deleted_outside_is_written_again_only_when_the_maker_agrees()
+    {
+        var file = HandWriteCopper();
+        var folder = ProjectFolder.Open(_game);
+        File.Delete(file);
+        var edited = WithOres(folder.Snapshot, ores => ores.Select(ore =>
+            ore.Id == CopperId ? ore with { Experience = 40 } : ore));
+
+        Assert.Throws<ProjectFolderChangedException>(() => folder.Save(edited));
+        folder.Save(edited, overwriteExternalChanges: true);
+
+        Assert.Equal(40, ProjectFolder.Open(_game).Snapshot.Definitions.Get<OreDefinition>().Get(CopperId).Experience);
+    }
+
+    [Fact]
+    public void Removing_a_definition_whose_file_is_already_deleted_saves()
+    {
+        var file = HandWriteCopper();
+        var folder = ProjectFolder.Open(_game);
+        File.Delete(file);
+
+        folder.Save(WithOres(folder.Snapshot, ores => ores.Where(ore => ore.Id != CopperId)));
+
+        Assert.False(ProjectFolder.Open(_game).Snapshot.Definitions.Get<OreDefinition>().TryGet(CopperId, out _));
     }
 
     [Fact]
