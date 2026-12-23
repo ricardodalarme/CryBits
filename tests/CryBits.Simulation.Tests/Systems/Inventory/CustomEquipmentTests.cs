@@ -10,6 +10,7 @@ using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Inventory;
+using CryBits.Simulation.Tests.Systems.Core;
 using Xunit;
 
 namespace CryBits.Simulation.Tests.Systems.Inventory;
@@ -263,6 +264,69 @@ public sealed class CustomEquipmentTests
 
         Assert.True(zone.World.Read<EquipmentState>(player).Get(6).IsEmpty);
         Assert.Equal(new ItemStack(Ring, 1), zone.World.Read<InventoryState>(player).GetSlot(0));
+    }
+
+    [Fact]
+    public void Two_players_spend_points_and_wear_rings_in_the_same_tick()
+    {
+        var zone = InventoryTestKit.NewZone(Content());
+        var first = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            inventory: InventoryTestKit.Inventory((Ring, 1)));
+        var second = zone.AddPlayer(
+            2,
+            new TilePosition(2, 2),
+            inventory: InventoryTestKit.Inventory((SecondRing, 1)));
+        using (var write = zone.World.Write<Progression>(first))
+        {
+            write.Value = write.Value with { StatPoints = 2 };
+        }
+
+        using (var write = zone.World.Write<Progression>(second))
+        {
+            write.Value = write.Value with { StatPoints = 1 };
+        }
+
+        zone.AddCommand(new EquipCommand(first, 1, 0));
+        zone.AddCommand(new EquipCommand(second, 2, 0));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+        zone.AddCommand(new AllocateStatCommand(first, 3, "luck"));
+        zone.AddCommand(new AllocateStatCommand(second, 4, "luck"));
+        zone.RunPhase(SystemPhase.PostSimulation, 1);
+
+        Assert.Equal(new ItemStack(Ring, 1), zone.World.Read<EquipmentState>(first).Get(6));
+        Assert.Equal(new ItemStack(SecondRing, 1), zone.World.Read<EquipmentState>(second).Get(6));
+        Assert.Equal(1, zone.World.Read<Progression>(first).StatPoints);
+        Assert.Equal(1, zone.World.Read<Progression>(first).CustomStats.Get(0));
+        Assert.Equal(0, zone.World.Read<Progression>(second).StatPoints);
+        Assert.Equal(1, zone.World.Read<Progression>(second).CustomStats.Get(0));
+    }
+
+    [Fact]
+    public void Fixed_seed_spending_and_equipping_produce_the_same_state_hash()
+    {
+        static CryBits.Core.Hashing.ContentHash Run()
+        {
+            var zone = InventoryTestKit.NewZone(Content());
+            var player = zone.AddPlayer(
+                1,
+                new TilePosition(1, 1),
+                inventory: InventoryTestKit.Inventory((Ring, 1), (SecondRing, 1)));
+            using (var write = zone.World.Write<Progression>(player))
+            {
+                write.Value = write.Value with { StatPoints = 2 };
+            }
+
+            zone.AddCommand(new EquipCommand(player, 1, 0));
+            zone.AddCommand(new EquipCommand(player, 2, 1));
+            zone.RunPhase(SystemPhase.Simulation, 1);
+            zone.AddCommand(new AllocateStatCommand(player, 3, "luck"));
+            zone.RunPhase(SystemPhase.PostSimulation, 1);
+            return StateHasher.Hash(zone.World);
+        }
+
+        Assert.Equal(Run(), Run());
     }
 
     [Fact]

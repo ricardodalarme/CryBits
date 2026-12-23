@@ -11,6 +11,7 @@ using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
+using System.Globalization;
 
 namespace CryBits.Editor.Panels.Definitions;
 
@@ -231,6 +232,15 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
     /// <summary>Whether the quest form is active.</summary>
     public bool IsQuestKind => SelectedKind == DefinitionEditorKind.Quest;
+
+    /// <summary>Whether the stats page is active.</summary>
+    public bool IsStatKind => SelectedKind == DefinitionEditorKind.Stat;
+
+    /// <summary>The live example character values of the stats page.</summary>
+    public IReadOnlyList<DefinitionExampleRow> StatExamples => BuildStatExamples();
+
+    /// <summary>Every item and derived stat that uses the selected stat key.</summary>
+    public IReadOnlyList<string> StatUsages => BuildStatUsages();
 
     /// <summary>The class form.</summary>
     public DefinitionForm ClassForm { get; }
@@ -535,7 +545,10 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                     new ContentId<ItemDefinition>(selection.Id)),
             };
             _session.Apply(edit);
-            Status = FormattableString.Invariant($"Staged removal of {selection.Label}.");
+            var usageSuffix = _kind == DefinitionEditorKind.Stat && StatUsages is { Count: > 0 } usages
+                ? FormattableString.Invariant($" Used by: {string.Join("; ", usages)}.")
+                : string.Empty;
+            Status = FormattableString.Invariant($"Staged removal of {selection.Label}.{usageSuffix}");
             EditStaged?.Invoke(this, EventArgs.Empty);
         }
         catch (ArgumentException exception)
@@ -999,6 +1012,8 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
         _diagnostics = builder.ToImmutable();
         OnPropertyChanged(nameof(EditorDiagnostics));
+        OnPropertyChanged(nameof(StatExamples));
+        OnPropertyChanged(nameof(StatUsages));
         DiagnosticsChanged?.Invoke(this, EventArgs.Empty);
     }
 
@@ -1010,8 +1025,144 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         OnPropertyChanged(nameof(IsShopKind));
         OnPropertyChanged(nameof(IsDialogueKind));
         OnPropertyChanged(nameof(IsQuestKind));
+        OnPropertyChanged(nameof(IsStatKind));
         OnPropertyChanged(nameof(SourcePrefix));
         OnPropertyChanged(nameof(CurrentGeneratedForm));
+    }
+
+    private IReadOnlyList<DefinitionExampleRow> BuildStatExamples()
+    {
+        var definitions = _draft?.Definitions;
+        if (definitions is null || definitions.Stats.Count == 0)
+        {
+            return [];
+        }
+
+        var values = new Dictionary<string, int>(StringComparer.Ordinal);
+        var attributes = definitions.Classes.Items.Count > 0
+            ? definitions.Classes.Items[0].BaseStats
+            : StatBlock.Zero;
+        values["strength"] = attributes.Strength;
+        values["endurance"] = attributes.Endurance;
+        values["intelligence"] = attributes.Intelligence;
+        values["agility"] = attributes.Agility;
+        values["will"] = attributes.Will;
+        values["level"] = 1;
+
+        var all = definitions.Stats.All;
+        var count = Math.Min(all.Length, StatDefinition.MaxCount);
+        for (var index = 0; index < count; index++)
+        {
+            var definition = all[index];
+            if (!definition.IsDerived)
+            {
+                values[definition.Key] = Math.Clamp(
+                    definition.StartingValue,
+                    definition.Minimum,
+                    definition.Maximum);
+            }
+        }
+
+        var resolved = new bool[count];
+        for (var pass = 0; pass <= count; pass++)
+        {
+            var progress = false;
+            for (var index = 0; index < count; index++)
+            {
+                var definition = all[index];
+                if (!definition.IsDerived || resolved[index] || definition.Formula is not { } formula)
+                {
+                    continue;
+                }
+
+                if (StatFormula.TryEvaluate(formula, values, out var value))
+                {
+                    values[definition.Key] = Math.Clamp(value, definition.Minimum, definition.Maximum);
+                    resolved[index] = true;
+                    progress = true;
+                }
+            }
+
+            if (!progress)
+            {
+                break;
+            }
+        }
+
+        var rows = new List<DefinitionExampleRow>(BuiltInStats.Keys.Length + count);
+        foreach (var key in BuiltInStats.Keys)
+        {
+            rows.Add(new DefinitionExampleRow(
+                ExampleName(BuiltInStats.NameKey(key), key),
+                values.GetValueOrDefault(key).ToString(CultureInfo.InvariantCulture)));
+        }
+
+        var ordered = new List<(StatDefinition Definition, int Index)>(count);
+        for (var index = 0; index < count; index++)
+        {
+            ordered.Add((all[index], index));
+        }
+
+        ordered.Sort(static (left, right) =>
+        {
+            var comparison = left.Definition.SortOrder.CompareTo(right.Definition.SortOrder);
+            return comparison != 0 ? comparison : left.Definition.Id.CompareTo(right.Definition.Id);
+        });
+        foreach (var (definition, index) in ordered)
+        {
+            var value = definition.IsDerived && !resolved[index]
+                ? "?"
+                : values.GetValueOrDefault(definition.Key).ToString(CultureInfo.InvariantCulture);
+            rows.Add(new DefinitionExampleRow(ExampleName(definition.Name, definition.Key), value));
+        }
+
+        return rows;
+    }
+
+    private IReadOnlyList<string> BuildStatUsages()
+    {
+        if (_draft is null || _selected is null || FindDefinition(_selected) is not StatDefinition selected)
+        {
+            return [];
+        }
+
+        var key = selected.Key;
+        var usages = new List<string>();
+        foreach (var item in _draft.Definitions.Items.Items)
+        {
+            foreach (var modifier in item.StatModifiers)
+            {
+                if (string.Equals(modifier.StatKey, key, StringComparison.Ordinal))
+                {
+                    usages.Add(FormattableString.Invariant(
+                        $"Item: {ExampleName(item.Name, item.Id.Value.ToString("D", CultureInfo.InvariantCulture))}"));
+                    break;
+                }
+            }
+        }
+
+        foreach (var definition in _draft.Definitions.Stats.Items)
+        {
+            if (definition.Id == selected.Id
+                || definition.Formula is not { } formula
+                || !StatFormula.TryValidate(formula, out var identifiers, out _)
+                || !identifiers.Contains(key))
+            {
+                continue;
+            }
+
+            usages.Add(FormattableString.Invariant(
+                $"Stat: {ExampleName(definition.Name, definition.Key)} (formula)"));
+        }
+
+        usages.Sort(StringComparer.Ordinal);
+        return usages;
+    }
+
+    private string ExampleName(LocalizationKey name, string fallback)
+    {
+        var text = _draft?.Localization.Get(name) ?? string.Empty;
+        return string.IsNullOrWhiteSpace(text) ? fallback : text;
     }
 
     private void RaiseCommandStates()

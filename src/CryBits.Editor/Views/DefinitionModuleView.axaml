@@ -48,7 +48,7 @@
             </Border>
 
             <Grid Grid.Column="1">
-                <Grid IsVisible="{Binding !IsDialogueKind}" Margin="0,0,16,0">
+                <Grid IsVisible="{Binding !IsDialogueKind}" Margin="0,0,16,0" RowDefinitions="*,Auto">
                     <pg:PropertyGrid
                         x:Name="DefinitionPropertyGrid"
                         AutomationProperties.Name="Definition form"
@@ -57,6 +57,38 @@
                         IsHeaderVisible="True"
                         IsQuickFilterVisible="True"
                         NameWidth="140" />
+                    <Border
+                        Grid.Row="1"
+                        IsVisible="{Binding IsStatKind}"
+                        Margin="0,10,0,0"
+                        Padding="10"
+                        CornerRadius="6"
+                        BorderThickness="1"
+                        BorderBrush="{DynamicResource PanelBorderBrush}"
+                        Background="{DynamicResource PanelBackground2}">
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="16">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Example character (level 1)" FontWeight="SemiBold" />
+                                <ItemsControl AutomationProperties.Name="Stat example" ItemsSource="{Binding StatExamples}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="def:DefinitionExampleRow">
+                                            <TextBlock Text="{Binding}" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                            <StackPanel Grid.Column="1" Spacing="4">
+                                <TextBlock Text="Used by" FontWeight="SemiBold" />
+                                <ItemsControl AutomationProperties.Name="Stat uses" ItemsSource="{Binding StatUsages}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="x:String">
+                                            <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
                 </Grid>
 
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsDialogueKind}">
