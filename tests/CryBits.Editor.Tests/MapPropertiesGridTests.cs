@@ -65,10 +65,11 @@ public sealed class MapPropertiesGridTests : IDisposable
         AvaloniaTestHost.Pump();
 
         var original = maps.Map!.Definition;
-        var musicChoice = maps.MusicChoices.Single(static choice => choice.Id is not null);
+        var musicChoice = maps.MusicChoices.First(choice =>
+            choice.Id is not null && choice.Id != original.Environment.Music);
         var musicId = musicChoice.Id!.Value;
         var music = new ReferenceChoice(musicId.Value.ToString("D"), musicChoice.Label);
-        Assert.Null(original.Environment.Music);
+        Assert.NotEqual(musicId, original.Environment.Music);
 
         Set(maps, "Indoors", true);
         Assert.True(maps.Map!.Definition.Environment.Indoors);
@@ -83,13 +84,13 @@ public sealed class MapPropertiesGridTests : IDisposable
 
         Set(maps, "Music", music);
         Assert.Equal(musicId, maps.Map!.Definition.Environment.Music);
-        Assert.Null(afterLight.Environment.Music);
+        Assert.Equal(original.Environment.Music, afterLight.Environment.Music);
         Assert.Equal(40, maps.Map.Definition.Environment.Darkness);
         Assert.NotSame(original, maps.Map.Definition);
 
         shell.Undo();
         AvaloniaTestHost.Pump();
-        Assert.Null(maps.Map!.Definition.Environment.Music);
+        Assert.Equal(original.Environment.Music, maps.Map!.Definition.Environment.Music);
         Assert.Equal(40, maps.Map.Definition.Environment.Darkness);
         Assert.True(maps.Map.Definition.Environment.Indoors);
 

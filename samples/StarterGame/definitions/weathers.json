@@ -13,7 +13,8 @@
       "splashes": true,
       "darkness": 20,
       "fogOpacity": 0,
-      "lightningPerMinute": 0
+      "lightningPerMinute": 0,
+      "sound": "a7a50000-0000-4000-8000-000000000105"
     },
     {
       "id": "5eaa0000-0000-4000-8000-000000000002",
@@ -43,7 +44,9 @@
       "splashes": true,
       "darkness": 35,
       "fogOpacity": 0,
-      "lightningPerMinute": 6
+      "lightningPerMinute": 6,
+      "sound": "a7a50000-0000-4000-8000-000000000105",
+      "thunder": "a7a50000-0000-4000-8000-000000000106"
     },
     {
       "id": "5eaa0000-0000-4000-8000-000000000004",
