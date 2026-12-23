@@ -1,4 +1,6 @@
+using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Tools;
+using CryBits.Contracts.Modules;
 using System.Collections.Concurrent;
 
 namespace CryBits.Cli.Mcp;
@@ -37,7 +39,7 @@ public sealed class ContentSession
         await entry.Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            entry.Project ??= ContentProject.Open(key);
+            entry.Project ??= ContentProject.Open(key, LoadEffects(key));
             return RunLocked(entry, key, action);
         }
         finally
@@ -108,6 +110,34 @@ public sealed class ContentSession
         finally
         {
             entry.Gate.Release();
+        }
+    }
+
+    /// <summary>
+    /// The effect kinds the project's <c>modules/*.dll</c> register. The assemblies run with full trust, so
+    /// none that a link leads outside the project is loaded.
+    /// </summary>
+    private static EffectRegistry LoadEffects(string root)
+    {
+        var folder = ContentPaths.ResolveInsideProject(root, ModuleFolder.Name);
+        if (!Directory.Exists(folder))
+        {
+            return EffectRegistry.BuiltIn;
+        }
+
+        foreach (var file in Directory.EnumerateFiles(folder, "*.dll"))
+        {
+            ContentPaths.ResolveInsideProject(
+                root, FormattableString.Invariant($"{ModuleFolder.Name}/{Path.GetFileName(file)}"));
+        }
+
+        try
+        {
+            return ModuleFolder.LoadEffects(root);
+        }
+        catch (ModuleException exception)
+        {
+            throw new ContentToolException("content.modules.invalid", exception.Message, exception);
         }
     }
 

@@ -1,0 +1,76 @@
+using System.Text.Json.Nodes;
+using CryBits.Cli.Mcp;
+
+namespace CryBits.Cli.Tests;
+
+/// <summary>The content and play tools work on a game whose content uses its own modules' effects.</summary>
+public sealed class McpModuleTests
+{
+    [Fact]
+    public async Task A_project_with_a_module_effect_opens()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        var game = GameWithMiningModule();
+        try
+        {
+            var session = new ContentSession();
+
+            bool valid = await session.WithProjectAsync(game, project => project.Validate(ct).IsValid, ct);
+
+            Assert.True(valid);
+        }
+        finally
+        {
+            ContentTestClient.Delete(game);
+        }
+    }
+
+    [Fact]
+    public async Task A_play_server_and_its_players_load_the_game_modules()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        var game = GameWithMiningModule();
+        try
+        {
+            using DevServer server = await DevServer.StartAsync(new Repository(ContentTestClient.FindRoot()), game, ct);
+
+            // The server refuses a player whose modules differ from its own.
+            await using Player player = await Player.JoinAsync("Alice", server, register: true, ct);
+
+            Assert.True(server.IsRunning);
+        }
+        finally
+        {
+            ContentTestClient.Delete(game);
+        }
+    }
+
+    private static string GameWithMiningModule()
+    {
+        var game = ContentTestClient.StarterCopy.Create();
+        var modules = Directory.CreateDirectory(Path.Combine(game, "modules")).FullName;
+        foreach (var name in new[] { "Mining.Shared", "Mining.Server", "Mining.Client" })
+        {
+            File.Copy(ContentTestClient.BuiltAssembly(name, name + ".dll"), Path.Combine(modules, name + ".dll"));
+        }
+
+        var content = Path.Combine(
+            ContentTestClient.FindRoot(), "samples", "StarterGame", "modules", "MiningModule", "content");
+        File.Copy(
+            Path.Combine(content, "definitions", "items.json"),
+            Path.Combine(game, "definitions", "items-mining.json"));
+        var added = JsonNode.Parse(File.ReadAllText(Path.Combine(content, "localization", "en.json")))!["entries"]!;
+        foreach (var file in Directory.GetFiles(Path.Combine(game, "localization"), "*.json"))
+        {
+            var table = JsonNode.Parse(File.ReadAllText(file))!;
+            foreach (var (key, value) in added.AsObject())
+            {
+                table["entries"]![key] = value!.DeepClone();
+            }
+
+            File.WriteAllText(file, table.ToJsonString());
+        }
+
+        return game;
+    }
+}
