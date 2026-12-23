@@ -3,6 +3,7 @@ using CryBits.Contracts.Commands;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Content.Rules;
 using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -82,6 +83,29 @@ public sealed class EffectSystemTests
     }
 
     /// <summary>Give item and take item move stacks through the inventory and fail all-or-nothing.</summary>
+    [Theory]
+    [InlineData(VitalKind.Hp)]
+    [InlineData(VitalKind.Mp)]
+    [InlineData(null)]
+    public void No_harmful_effect_reaches_a_player_who_may_not_be_attacked(VitalKind? vital)
+    {
+        var zone = InventoryTestKit.NewZone(InventoryTestKit.NewContent(rules: GameRules.Default));
+        var alice = zone.AddPlayer(PlayerKey, new TilePosition(1, 1));
+        var bruna = zone.AddPlayer(2, new TilePosition(2, 1));
+        using (var write = zone.World.Write<Vitals>(bruna))
+        {
+            write.Value = write.Value with { Mp = 5, MaxMp = 5 };
+        }
+
+        var before = zone.World.Read<Vitals>(bruna);
+        Effect effect = vital is { } pool ? new ChangeVitalEffect(pool, -3) : new DrainEffect(3, 100);
+
+        zone.AddCommand(new EffectRequest(alice, bruna, effect));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        Assert.Equal(before, zone.World.Read<Vitals>(bruna));
+    }
+
     [Fact]
     public void Give_and_take_item_move_inventory_stacks()
     {

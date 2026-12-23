@@ -128,9 +128,8 @@ public sealed class EffectSystem : ISystem
     /// <param name="maxApplicationsPerTick">
     /// The maximum requests, and the maximum recipients, applied in one tick; must be positive.
     /// </param>
-    /// <param name="parties">The parties, so effects between members follow the same rule as swords.</param>
     /// <param name="variables">The store variable effects write, or <see langword="null"/> to refuse them.</param>
-    /// <param name="parties">The party query for party-wide effects, or <see langword="null"/>.</param>
+    /// <param name="parties">The parties: who a party-wide effect reaches and who may not be hurt.</param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="maxChainDepth"/> is negative or <paramref name="maxApplicationsPerTick"/> is not positive.
     /// </exception>
