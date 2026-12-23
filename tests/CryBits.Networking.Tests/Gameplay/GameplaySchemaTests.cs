@@ -27,7 +27,7 @@ public sealed class GameplaySchemaTests
             Assert.Equal(expected, GameplayCommandIds.MessageId(kind));
             Assert.True(GameplayCommandIds.TryGetKind((ushort)expected, out GameplayCommandKind actual));
             Assert.Equal(kind, actual);
-            // 30..45, 48..49, and 52..53 belong to events.
+            // 30..45, 48..49, and 52..56 belong to events.
             expected = expected switch
             {
                 29 => 46,
@@ -41,11 +41,11 @@ public sealed class GameplaySchemaTests
     }
 
     [Fact]
-    public void EventIds_AreContiguousFrom30To45ThenTheShopWindowAndDialogues()
+    public void EventIds_AreContiguousFrom30To45ThenTheLaterEvents()
     {
         Assert.Equal(30, GameplayEventIds.First);
-        Assert.Equal(53, GameplayEventIds.Last);
-        Assert.Equal(20, Enum.GetValues<GameplayEventKind>().Length);
+        Assert.Equal(56, GameplayEventIds.Last);
+        Assert.Equal(22, Enum.GetValues<GameplayEventKind>().Length);
 
         int expected = GameplayEventIds.First;
         foreach (GameplayEventKind kind in Enum.GetValues<GameplayEventKind>())
@@ -58,6 +58,7 @@ public sealed class GameplaySchemaTests
             {
                 45 => 48,
                 49 => 52,
+                53 => 55,
                 _ => expected + 1,
             };
         }
@@ -98,7 +99,7 @@ public sealed class GameplaySchemaTests
 
         Assert.True(ids.Add(GameplayEventIds.KeyframeRequest));
         Assert.True(ids.Add(GameplayEventIds.KeyframeResponse));
-        Assert.Equal(46, ids.Count);
+        Assert.Equal(48, ids.Count);
     }
 
     [Fact]
@@ -197,5 +198,6 @@ public sealed class GameplaySchemaTests
         Assert.Equal(3, (int)PartyChangeKind.Kicked);
         Assert.Equal(4, (int)PartyChangeKind.LeaderChanged);
         Assert.Equal(5, (int)PartyChangeKind.Disbanded);
+        Assert.Equal(6, (int)PartyChangeKind.Declined);
     }
 }

@@ -1399,8 +1399,84 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
                     _runtime.Publish(
                         ClientEvent.Party(
                             party.Tick,
-                            KeyFor(party.Entity),
-                            (PartyChangeKind)(byte)party.Kind));
+                            new EntityKey(party.Entity),
+                            (PartyChangeKind)(byte)party.Kind,
+                            new EntityKey(party.Leader)));
+                    _eventCount++;
+                }
+
+                break;
+
+            case MessageIds.PartyRoster:
+                if (TryRead<PartyRoster>(frame, out PartyRoster roster))
+                {
+                    var members = System.Collections.Immutable.ImmutableArray.CreateBuilder<ClientPartyMember>(
+                        roster.Members.IsDefault ? 0 : roster.Members.Length);
+                    if (!roster.Members.IsDefault)
+                    {
+                        for (var index = 0; index < roster.Members.Length; index++)
+                        {
+                            PartyMember member = roster.Members[index];
+                            members.Add(new ClientPartyMember(
+                                new EntityKey(member.Character),
+                                member.Name ?? string.Empty,
+                                member.Hp,
+                                member.MaxHp));
+                        }
+                    }
+
+                    _runtime.Publish(
+                        ClientEvent.PartyRoster(
+                            roster.Tick,
+                            new EntityKey(roster.Leader),
+                            members.ToImmutable()));
+                    _eventCount++;
+                }
+
+                break;
+
+            case MessageIds.TradeUpdated:
+                if (TryRead<TradeUpdated>(frame, out TradeUpdated tradeUpdate))
+                {
+                    var own = System.Collections.Immutable.ImmutableArray.CreateBuilder<ClientTradeOffer>(
+                        tradeUpdate.OwnOffers.IsDefault ? 0 : tradeUpdate.OwnOffers.Length);
+                    if (!tradeUpdate.OwnOffers.IsDefault)
+                    {
+                        for (var index = 0; index < tradeUpdate.OwnOffers.Length; index++)
+                        {
+                            TradeOfferSnapshot offer = tradeUpdate.OwnOffers[index];
+                            own.Add(new ClientTradeOffer(
+                                offer.InventorySlot,
+                                new ContentId<ItemDefinition>(offer.Item),
+                                offer.Amount));
+                        }
+                    }
+
+                    var partner = System.Collections.Immutable.ImmutableArray.CreateBuilder<ClientTradeOffer>(
+                        tradeUpdate.PartnerOffers.IsDefault ? 0 : tradeUpdate.PartnerOffers.Length);
+                    if (!tradeUpdate.PartnerOffers.IsDefault)
+                    {
+                        for (var index = 0; index < tradeUpdate.PartnerOffers.Length; index++)
+                        {
+                            TradeOfferSnapshot offer = tradeUpdate.PartnerOffers[index];
+                            partner.Add(new ClientTradeOffer(
+                                offer.InventorySlot,
+                                new ContentId<ItemDefinition>(offer.Item),
+                                offer.Amount));
+                        }
+                    }
+
+                    _runtime.Publish(
+                        ClientEvent.TradeUpdated(
+                            tradeUpdate.Tick,
+                            _localPlayer.Key,
+                            new EntityKey(tradeUpdate.Partner),
+                            (CryBits.Client.Events.TradeChangeKind)(byte)tradeUpdate.Change,
+                            tradeUpdate.Version,
+                            tradeUpdate.OwnConfirmed,
+                            tradeUpdate.PartnerConfirmed,
+                            own.ToImmutable(),
+                            partner.ToImmutable()));
                     _eventCount++;
                 }
 

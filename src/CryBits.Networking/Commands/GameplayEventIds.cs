@@ -7,7 +7,7 @@ namespace CryBits.Networking.Commands;
 /// </summary>
 /// <remarks>
 /// Ranges are append-only: <c>9..10</c> snapshot keyframes, <c>30..45</c>,
-/// <c>48..49</c>, and <c>52..53</c> gameplay events. The ids come from the generated
+/// <c>48..49</c>, and <c>52..56</c> gameplay events. The ids come from the generated
 /// <see cref="MessageIds"/> table so renumbering a schema declaration is a compile error here.
 /// </remarks>
 public static class GameplayEventIds
@@ -16,7 +16,7 @@ public static class GameplayEventIds
     public const ushort First = MessageIds.ChatMessage;
 
     /// <summary>Wire id of the last gameplay event.</summary>
-    public const ushort Last = MessageIds.DialogueClosed;
+    public const ushort Last = MessageIds.TradeUpdated;
 
     /// <summary>Wire id of the keyframe request the client sends.</summary>
     public const ushort KeyframeRequest = MessageIds.KeyframeRequest;
@@ -50,6 +50,8 @@ public static class GameplayEventIds
         GameplayEventKind.ShopClosed => MessageIds.ShopClosed,
         GameplayEventKind.DialogueShown => MessageIds.DialogueShown,
         GameplayEventKind.DialogueClosed => MessageIds.DialogueClosed,
+        GameplayEventKind.PartyRoster => MessageIds.PartyRoster,
+        GameplayEventKind.TradeUpdated => MessageIds.TradeUpdated,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "The event kind is not declared by the gameplay schema."),
     };
 
@@ -125,6 +127,12 @@ public static class GameplayEventIds
                 return true;
             case MessageIds.DialogueClosed:
                 kind = GameplayEventKind.DialogueClosed;
+                return true;
+            case MessageIds.PartyRoster:
+                kind = GameplayEventKind.PartyRoster;
+                return true;
+            case MessageIds.TradeUpdated:
+                kind = GameplayEventKind.TradeUpdated;
                 return true;
             default:
                 kind = default;

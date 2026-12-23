@@ -198,8 +198,10 @@ public sealed class GameplayEventEmissionTests
         EntityHandle groundItem = ReplicationTestKit.NewGroundItem(harness.Zone, 12, 10);
         harness.Sync();
 
+        Assert.True(harness.Observer.Aliases.TryGetKey(harness.LocalPlayer, out EntityKey localKey));
+        var otherKey = new EntityKey(Guid.Parse("e5000000-0000-4000-8000-000000000009"));
         var frames = new RecordingFrames();
-        var emitter = new GameplayEventEmitter(frames, harness.Observer);
+        var emitter = new GameplayEventEmitter(frames, harness.Observer, characterKey: localKey);
         Tick tick = new(5);
 
         Assert.True(await emitter.EmitAsync(new DamageDealtEvent(harness.LocalPlayer, npc, 7, true, tick)));
@@ -219,8 +221,34 @@ public sealed class GameplayEventEmissionTests
         Assert.True(await emitter.EmitAsync(new ItemPickedUpEvent(harness.LocalPlayer, groundItem, tick)));
         Assert.True(await emitter.EmitAsync(new ShopPurchaseEvent(harness.LocalPlayer, ReplicationTestKit.ItemId, 1, 10, tick)));
         Assert.True(await emitter.EmitAsync(new ShopSaleEvent(harness.LocalPlayer, ReplicationTestKit.ItemId, 1, 5, tick)));
-        Assert.True(await emitter.EmitAsync(new PartyChangedEvent(harness.LocalPlayer, PartyChangeKind.Joined, tick)));
+        Assert.True(await emitter.EmitAsync(new PartyChangedEvent(
+            localKey,
+            PartyChangeKind.Joined,
+            localKey,
+            tick)));
         Assert.True(await emitter.EmitAsync(new TradeCommittedEvent(harness.LocalPlayer, npc, tick)));
+        var rosterMembers = default(CryBits.Contracts.PartyMemberList);
+        rosterMembers[0] = new CryBits.Contracts.PartyMemberState(
+            localKey,
+            CryBits.Core.Collections.FixedString64.From("Hero"),
+            100,
+            100);
+        Assert.True(await emitter.EmitAsync(new PartyRosterEvent(7, localKey, rosterMembers, 1, tick)));
+        var tradeOffers = default(CryBits.Contracts.TradeOfferList);
+        tradeOffers[0] = new CryBits.Contracts.TradeOfferSnapshot(0, ReplicationTestKit.ItemId.Value, 2);
+        Assert.True(await emitter.EmitAsync(new TradeUpdatedEvent(
+            9,
+            localKey,
+            otherKey,
+            TradeChangeKind.OfferChanged,
+            2,
+            true,
+            false,
+            tradeOffers,
+            default,
+            1,
+            0,
+            tick)));
 
         ushort[] expected =
         [
@@ -239,12 +267,67 @@ public sealed class GameplayEventEmissionTests
             MessageIds.ShopSale,
             MessageIds.PartyChanged,
             MessageIds.TradeCommitted,
+            MessageIds.PartyRoster,
+            MessageIds.TradeUpdated,
         ];
 
         Assert.Equal(expected, frames.Sent.Select(frame => frame.MessageId).ToArray());
         Assert.All(frames.Sent, frame => Assert.Equal(MessageChannel.Control, frame.Channel));
         Assert.Equal(expected.Length, emitter.EmittedEventCount);
         Assert.Equal(0, emitter.SkippedEventCount);
+    }
+
+    [Fact]
+    public async Task ATradeUpdateForOtherParticipantsNeverReachesABystander()
+    {
+        var bystanderKey = new EntityKey(Guid.Parse("e5000000-0000-4000-8000-000000000010"));
+        var participantA = new EntityKey(Guid.Parse("e5000000-0000-4000-8000-000000000011"));
+        var participantB = new EntityKey(Guid.Parse("e5000000-0000-4000-8000-000000000012"));
+        var harness = new ReplicationHarness(localPlayerKey: bystanderKey);
+        harness.Sync();
+
+        var frames = new RecordingFrames();
+        var emitter = new GameplayEventEmitter(frames, harness.Observer, characterKey: bystanderKey);
+        var fact = new TradeUpdatedEvent(
+            9,
+            participantA,
+            participantB,
+            TradeChangeKind.OfferChanged,
+            1,
+            false,
+            false,
+            default,
+            default,
+            0,
+            0,
+            new Tick(8));
+
+        Assert.False(await emitter.EmitAsync(fact));
+        Assert.Empty(frames.Sent);
+        Assert.Equal(1, emitter.SkippedEventCount);
+    }
+
+    [Fact]
+    public async Task APartyRosterNeverReachesABystander()
+    {
+        var memberKey = new EntityKey(Guid.Parse("e5000000-0000-4000-8000-000000000013"));
+        var bystanderKey = new EntityKey(Guid.Parse("e5000000-0000-4000-8000-000000000014"));
+        var harness = new ReplicationHarness(localPlayerKey: bystanderKey);
+        harness.Sync();
+
+        var rosterMembers = default(CryBits.Contracts.PartyMemberList);
+        rosterMembers[0] = new CryBits.Contracts.PartyMemberState(
+            memberKey,
+            CryBits.Core.Collections.FixedString64.From("Member"),
+            100,
+            100);
+
+        var frames = new RecordingFrames();
+        var emitter = new GameplayEventEmitter(frames, harness.Observer, characterKey: bystanderKey);
+
+        Assert.False(await emitter.EmitAsync(new PartyRosterEvent(7, memberKey, rosterMembers, 1, new Tick(8))));
+        Assert.Empty(frames.Sent);
+        Assert.Equal(1, emitter.SkippedEventCount);
     }
 
     [Fact]
@@ -280,9 +363,16 @@ public sealed class GameplayEventEmissionTests
         Assert.Equal(CommandRejectionReason.RateLimited, rejected.Reason);
         Assert.Equal(3u, rejected.Sequence);
 
-        Assert.True(await emitter.EmitAsync(new PartyChangedEvent(harness.LocalPlayer, PartyChangeKind.Disbanded, tick)));
+        Assert.True(harness.Observer.Aliases.TryGetKey(harness.LocalPlayer, out EntityKey localPartyKey));
+        Assert.True(await emitter.EmitAsync(new PartyChangedEvent(
+            localPartyKey,
+            PartyChangeKind.Disbanded,
+            localPartyKey,
+            tick)));
         Assert.True(MessageRegistry.TryRead(MessageIds.PartyChanged, frames.Sent[3].Payload, out object? partyPayload));
         Assert.Equal(PartyChangeKind.Disbanded, Assert.IsType<PartyChanged>(partyPayload).Kind);
+        Assert.Equal(localPartyKey.Value, Assert.IsType<PartyChanged>(partyPayload).Entity);
+        Assert.Equal(localPartyKey.Value, Assert.IsType<PartyChanged>(partyPayload).Leader);
 
         Assert.True(await emitter.EmitAsync(new ItemEquippedEvent(harness.LocalPlayer, EquipmentSlot.Shield, tick)));
         Assert.True(MessageRegistry.TryRead(MessageIds.ItemEquipped, frames.Sent[4].Payload, out object? equipPayload));

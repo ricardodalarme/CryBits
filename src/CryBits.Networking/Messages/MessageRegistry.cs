@@ -67,6 +67,8 @@ public static class MessageRegistry
         Define<DialogueShown>(MessageIds.DialogueShown, MessageChannel.Control),
         Define<DialogueClosed>(MessageIds.DialogueClosed, MessageChannel.Control),
         Define<DialogueChoose>(MessageIds.DialogueChoose, MessageChannel.Commands),
+        Define<PartyRoster>(MessageIds.PartyRoster, MessageChannel.Control),
+        Define<TradeUpdated>(MessageIds.TradeUpdated, MessageChannel.Control),
         Define<Register>(MessageIds.Register, MessageChannel.Control),
         Define<RegisterResult>(MessageIds.RegisterResult, MessageChannel.Control),
         Define<CreateCharacter>(MessageIds.CreateCharacter, MessageChannel.Control),

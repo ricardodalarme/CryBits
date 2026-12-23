@@ -59,11 +59,17 @@ public sealed class TradeRegistry : IInventoryReservationQuery
     /// <summary>The default seed of the trade identity counter.</summary>
     public const ulong DefaultIdSeed = 1;
 
+    /// <summary>The number of undrained change facts the registry buffers.</summary>
+    public const int ChangeCapacity = SessionCapacity * 2;
+
     private const int NotConfirmedVersion = -1;
 
     private readonly TradeRules _rules;
     private readonly ITradeJournal _journal;
     private readonly SessionRecord[] _sessions = new SessionRecord[SessionCapacity];
+    private readonly TradeChangeFact[] _changes = new TradeChangeFact[ChangeCapacity];
+    private int _changeCount;
+    private int _droppedChangeCount;
     private ulong _nextTradeId;
 
     /// <summary>Initializes an empty trade registry.</summary>
@@ -111,6 +117,20 @@ public sealed class TradeRegistry : IInventoryReservationQuery
     /// persistence worker reports the pair stored instead of merely accepted.
     /// </remarks>
     public bool IsStored(TradeId trade) => _journal.IsStored(trade);
+
+    /// <summary>
+    /// Gets the change facts recorded since the last drain, in mutation order.
+    /// </summary>
+    /// <remarks>
+    /// The span is a view over registry storage and is valid until the next mutation, drain, or clear.
+    /// </remarks>
+    public ReadOnlySpan<TradeChangeFact> PendingChanges => _changes.AsSpan(0, _changeCount);
+
+    /// <summary>Gets the number of undrained change facts.</summary>
+    public int PendingChangeCount => _changeCount;
+
+    /// <summary>Gets the number of change facts dropped because the fact ring was full.</summary>
+    public int DroppedChangeCount => _droppedChangeCount;
 
     /// <summary>Gets the number of active sessions, including finished ones not yet recycled.</summary>
     public int ActiveSessionCount
@@ -315,6 +335,7 @@ public sealed class TradeRegistry : IInventoryReservationQuery
             Active = true,
         };
 
+        RecordChange(in _sessions[index], TradeChangeKind.Invited, tick);
         failure = TradeFailure.None;
         return true;
     }
@@ -423,6 +444,7 @@ public sealed class TradeRegistry : IInventoryReservationQuery
         session.ConfirmedVersionA = NotConfirmedVersion;
         session.ConfirmedVersionB = NotConfirmedVersion;
         session.State = TradeState.Offering;
+        RecordChange(in _sessions[index], TradeChangeKind.OfferChanged, tick);
         failure = TradeFailure.None;
         return true;
     }
@@ -495,6 +517,7 @@ public sealed class TradeRegistry : IInventoryReservationQuery
             session.State = TradeState.Confirmed;
         }
 
+        RecordChange(in _sessions[index], TradeChangeKind.Confirmed, tick);
         failure = TradeFailure.None;
         return true;
     }
@@ -927,7 +950,7 @@ public sealed class TradeRegistry : IInventoryReservationQuery
     }
 
     /// <summary>Moves a session to a terminal cancelled state and releases every reservation.</summary>
-    private static void Finish(ref SessionRecord session, TradeFailure failure, TradeCancelReason reason, Tick tick)
+    private void Finish(ref SessionRecord session, TradeFailure failure, TradeCancelReason reason, Tick tick)
     {
         session.State = TradeState.Cancelled;
         session.Failure = failure;
@@ -941,7 +964,72 @@ public sealed class TradeRegistry : IInventoryReservationQuery
         session.ConfirmedVersionA = NotConfirmedVersion;
         session.ConfirmedVersionB = NotConfirmedVersion;
         session.FinishedTick = tick.Value;
+
+        var kind = reason switch
+        {
+            TradeCancelReason.InviteExpired or TradeCancelReason.Timeout => TradeChangeKind.Expired,
+            TradeCancelReason.Command => TradeChangeKind.Cancelled,
+            _ => TradeChangeKind.Closed,
+        };
+
+        RecordChange(in session, kind, tick);
     }
+
+    /// <summary>Appends one visible transition fact, dropping the oldest when the ring is full.</summary>
+    /// <param name="session">The session whose state just changed.</param>
+    /// <param name="kind">The visible change kind.</param>
+    /// <param name="tick">The authoritative tick.</param>
+    private void RecordChange(in SessionRecord session, TradeChangeKind kind, Tick tick)
+    {
+        if (_changeCount == ChangeCapacity)
+        {
+            for (var index = 1; index < ChangeCapacity; index++)
+            {
+                _changes[index - 1] = _changes[index];
+            }
+
+            _changeCount--;
+            _droppedChangeCount++;
+        }
+
+        var confirmedA = session.Version >= 0 && session.ConfirmedVersionA == session.Version;
+        var confirmedB = session.Version >= 0 && session.ConfirmedVersionB == session.Version;
+        _changes[_changeCount] = new TradeChangeFact(
+            session.Id,
+            session.ParticipantA,
+            session.ParticipantB,
+            kind,
+            session.Version,
+            confirmedA,
+            confirmedB,
+            tick);
+        _changeCount++;
+    }
+
+    /// <summary>Moves the buffered change facts to a caller-owned buffer, keeping the rest.</summary>
+    /// <param name="destination">The buffer to fill.</param>
+    /// <returns>The number of facts copied.</returns>
+    public int DrainPendingChanges(Span<TradeChangeFact> destination)
+    {
+        var count = Math.Min(_changeCount, destination.Length);
+
+        for (var index = 0; index < count; index++)
+        {
+            destination[index] = _changes[index];
+        }
+
+        _changeCount -= count;
+
+        for (var index = 0; index < _changeCount; index++)
+        {
+            _changes[index] = _changes[index + count];
+        }
+
+        return count;
+    }
+
+    /// <summary>Clears the buffered change facts.</summary>
+    public void ClearPendingChanges() => _changeCount = 0;
 
     /// <summary>Finds the active session two participants share.</summary>
     private bool TryFindSession(EntityKey actor, EntityKey target, out int index)

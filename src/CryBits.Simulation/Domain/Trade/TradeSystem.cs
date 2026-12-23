@@ -1,5 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Contracts;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
@@ -72,6 +73,7 @@ public sealed class TradeSystem : ISystem
 {
     private readonly TradeRegistry _registry;
     private readonly List<PendingTradeEvent> _pendingEvents = [];
+    private readonly TradeChangeFact[] _changes = new TradeChangeFact[TradeRegistry.ChangeCapacity];
 
     /// <summary>Initializes the trade system.</summary>
     /// <param name="registry">
@@ -103,6 +105,7 @@ public sealed class TradeSystem : ISystem
         var tick = context.Tick.Tick;
         _registry.Advance(tick);
         CancelInvalidSessions(context, tick);
+        EmitPendingChanges(context, tick);
         EmitStoredEvents(context);
 
         var commands = context.Commands;
@@ -117,17 +120,23 @@ public sealed class TradeSystem : ISystem
             Invite(context, invites[index], tick);
         }
 
+        EmitPendingChanges(context, tick);
+
         var offers = commands.Get<TradeOfferCommand>();
         for (var index = 0; index < offers.Length; index++)
         {
             Offer(context, offers[index], tick);
         }
 
+        EmitPendingChanges(context, tick);
+
         var cancels = commands.Get<TradeCancelCommand>();
         for (var index = 0; index < cancels.Length; index++)
         {
             Cancel(context, cancels[index], tick);
         }
+
+        EmitPendingChanges(context, tick);
 
         // Confirmations are applied last so a same-tick offer is part of the version the both-confirmed
         // commit validates. Cross-type order is fixed here, not inherited from declaration order in the
@@ -137,6 +146,8 @@ public sealed class TradeSystem : ISystem
         {
             Confirm(context, confirms[index], tick);
         }
+
+        EmitPendingChanges(context, tick);
     }
 
     /// <summary>Applies one invite request.</summary>
@@ -208,12 +219,75 @@ public sealed class TradeSystem : ISystem
             return;
         }
 
+        EmitPendingChanges(context, tick);
+
         if (!_registry.TryGetSession(actorKey, out var session) || session.State != TradeState.Confirmed)
         {
             return;
         }
 
         Commit(context, session, command.Actor, command.Sequence, tick);
+        EmitPendingChanges(context, tick);
+    }
+
+    /// <summary>Emits one visible trade-state fact per buffered registry transition.</summary>
+    /// <param name="context">The tick context whose event buffer receives the facts.</param>
+    /// <param name="tick">The authoritative tick.</param>
+    private void EmitPendingChanges(in SystemContext context, Tick tick)
+    {
+        if (context.Events is null)
+        {
+            // No sink to receive the facts: leave them pending instead of draining them into nothing.
+            return;
+        }
+
+        var count = _registry.DrainPendingChanges(_changes);
+        if (count == 0)
+        {
+            return;
+        }
+
+        for (var index = 0; index < count; index++)
+        {
+            var change = _changes[index];
+            var offersA = FillOffers(change.Trade, change.ParticipantA, out var offerCountA);
+            var offersB = FillOffers(change.Trade, change.ParticipantB, out var offerCountB);
+            var eventFact = new TradeUpdatedEvent(
+                change.Trade.Value,
+                change.ParticipantA,
+                change.ParticipantB,
+                change.Kind,
+                change.Version,
+                change.ConfirmedA,
+                change.ConfirmedB,
+                offersA,
+                offersB,
+                offerCountA,
+                offerCountB,
+                tick);
+
+            context.Events.Emit(eventFact);
+        }
+    }
+
+    /// <summary>Copies one participant's offers into the inline event storage.</summary>
+    /// <param name="trade">The trade identity.</param>
+    /// <param name="participant">The participant whose offers are read.</param>
+    /// <param name="count">The number of offers copied.</param>
+    /// <returns>The inline offers in offer order.</returns>
+    private TradeOfferList FillOffers(TradeId trade, EntityKey participant, out int count)
+    {
+        var offers = _registry.OffersOf(trade, participant);
+        var list = default(TradeOfferList);
+        count = Math.Min(offers.Length, TradeUpdatedEvent.MaxOffersPerSide);
+
+        for (var index = 0; index < count; index++)
+        {
+            var offer = offers[index];
+            list[index] = new TradeOfferSnapshot(offer.Slot, offer.Item.Value, offer.Amount);
+        }
+
+        return list;
     }
 
     /// <summary>Applies one cancellation request.</summary>

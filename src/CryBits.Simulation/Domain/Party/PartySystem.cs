@@ -156,6 +156,20 @@ public sealed class PartySystem : ISystem
 
         if (!_registry.TryLeave(tick, actorKey, out var failure))
         {
+            // A leave from a player with no party is how an invited player declines without a new command
+            // shaped for one transition. The registry removes the invitation only when one is outstanding;
+            // its own failure is mapped instead of being discarded behind the leave's NotInParty.
+            if (failure == PartyFailure.NotInParty)
+            {
+                if (_registry.TryDecline(tick, actorKey, out var declineFailure))
+                {
+                    return;
+                }
+
+                Reject(context, command.Actor, command.Sequence, Map(declineFailure), tick);
+                return;
+            }
+
             Reject(context, command.Actor, command.Sequence, Map(failure), tick);
         }
     }
@@ -204,6 +218,15 @@ public sealed class PartySystem : ISystem
         failure switch
         {
             PartyFailure.InvalidTarget => CommandRejectionReason.UnknownTarget,
+            PartyFailure.NotInParty => CommandRejectionReason.InvalidState,
+            PartyFailure.NotLeader => CommandRejectionReason.InvalidState,
+            PartyFailure.TargetInParty => CommandRejectionReason.InvalidState,
+            PartyFailure.PartyFull => CommandRejectionReason.InvalidState,
+            PartyFailure.InvitePending => CommandRejectionReason.InvalidState,
+            PartyFailure.InviteExpired => CommandRejectionReason.InvalidState,
+            PartyFailure.NoInvite => CommandRejectionReason.InvalidState,
+            PartyFailure.UnknownMember => CommandRejectionReason.UnknownTarget,
+            PartyFailure.RegistryFull => CommandRejectionReason.InvalidState,
             _ => CommandRejectionReason.InvalidState,
         };
 

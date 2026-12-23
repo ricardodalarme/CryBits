@@ -1,5 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Tests.Systems.Inventory;
 
@@ -746,6 +747,111 @@ public sealed class TradeRegistryTests
 
         Assert.Equal(firstView.Id, sameSeedView.Id);
         Assert.NotEqual(firstView.Id, otherSeedView.Id);
+    }
+
+    /// <summary>The fact ring holds at least one fact per session slot.</summary>
+    [Fact]
+    public void Change_capacity_covers_every_session_slot()
+    {
+        Assert.True(TradeRegistry.ChangeCapacity >= TradeRegistry.SessionCapacity);
+    }
+
+    /// <summary>Expiring a full session table in one advance keeps every terminal fact.</summary>
+    [Fact]
+    public void Batch_expiry_keeps_every_terminal_fact_without_dropping()
+    {
+        var (registry, _) = DomainTestKit.NewTradeRegistry();
+
+        for (var index = 0; index < TradeRegistry.SessionCapacity; index++)
+        {
+            var actor = DomainTestKit.Key(10_000 + (index * 2));
+            var target = DomainTestKit.Key(10_001 + (index * 2));
+            var actorHandle = new EntityHandle((uint)(index * 2), 1);
+            var targetHandle = new EntityHandle((uint)((index * 2) + 1), 1);
+            Assert.True(registry.TryInvite(
+                DomainTestKit.At(0),
+                actor,
+                actorHandle,
+                target,
+                targetHandle,
+                out var failure));
+            Assert.Equal(TradeFailure.None, failure);
+        }
+
+        // Drain the invite facts so the ring starts empty for the expiry batch.
+        Span<TradeChangeFact> buffer = stackalloc TradeChangeFact[TradeRegistry.ChangeCapacity];
+        Assert.Equal(TradeRegistry.SessionCapacity, registry.DrainPendingChanges(buffer));
+
+        int transitions = registry.Advance(DomainTestKit.At(TradeRules.Default.InviteExpiryTicks));
+
+        Assert.Equal(TradeRegistry.SessionCapacity, transitions);
+        Assert.Equal(0, registry.DroppedChangeCount);
+        Assert.Equal(TradeRegistry.SessionCapacity, registry.PendingChangeCount);
+        int count = registry.DrainPendingChanges(buffer);
+        Assert.Equal(TradeRegistry.SessionCapacity, count);
+        for (var index = 0; index < count; index++)
+        {
+            Assert.Equal(TradeChangeKind.Expired, buffer[index].Kind);
+        }
+    }
+
+    /// <summary>Overflowing the undrained fact ring drops the oldest facts and counts them.</summary>
+    [Fact]
+    public void Overflowing_the_fact_ring_counted_dropped_facts()
+    {
+        var (registry, _) = DomainTestKit.NewTradeRegistry();
+        var inventory = DomainTestKit.Inventory(
+            (InventoryTestKit.Gold, 5),
+            (InventoryTestKit.Elixir, 3),
+            (InventoryTestKit.Rock, 2));
+
+        for (var index = 0; index < TradeRegistry.SessionCapacity; index++)
+        {
+            var actor = DomainTestKit.Key(20_000 + (index * 2));
+            var target = DomainTestKit.Key(20_001 + (index * 2));
+            Assert.True(registry.TryInvite(
+                DomainTestKit.At(0),
+                actor,
+                new EntityHandle((uint)(index * 2), 2),
+                target,
+                new EntityHandle((uint)((index * 2) + 1), 2),
+                out _));
+        }
+
+        Span<TradeChangeFact> buffer = stackalloc TradeChangeFact[TradeRegistry.ChangeCapacity];
+        Assert.Equal(TradeRegistry.SessionCapacity, registry.DrainPendingChanges(buffer));
+
+        // Two offers per session fill the ring exactly; one more fact drops the oldest.
+        for (var pass = 0; pass < 2; pass++)
+        {
+            for (var index = 0; index < TradeRegistry.SessionCapacity; index++)
+            {
+                var actor = DomainTestKit.Key(20_000 + (index * 2));
+                var target = DomainTestKit.Key(20_001 + (index * 2));
+                Assert.True(registry.TryOffer(
+                    DomainTestKit.At(1),
+                    actor,
+                    target,
+                    inventory,
+                    pass,
+                    1,
+                    out _));
+            }
+        }
+
+        Assert.Equal(0, registry.DroppedChangeCount);
+        Assert.Equal(TradeRegistry.ChangeCapacity, registry.PendingChangeCount);
+
+        Assert.True(registry.TryOffer(
+            DomainTestKit.At(2),
+            DomainTestKit.Key(20_000),
+            DomainTestKit.Key(20_001),
+            inventory,
+            2,
+            1,
+            out _));
+        Assert.Equal(1, registry.DroppedChangeCount);
+        Assert.Equal(TradeRegistry.ChangeCapacity, registry.PendingChangeCount);
     }
 
     /// <summary>Counts one item across every slot of an inventory.</summary>

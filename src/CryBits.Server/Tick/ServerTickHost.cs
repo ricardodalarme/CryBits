@@ -1,4 +1,6 @@
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
+using CryBits.Contracts;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
@@ -22,6 +24,7 @@ using CryBits.Server.World;
 using CryBits.Simulation.Buffers;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
+using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
@@ -120,6 +123,10 @@ public sealed class ServerTickHost :
     private readonly ILogger<ServerTickHost> _logger;
     private readonly ILoggerFactory _loggerFactory;
     private readonly ModuleEventDispatcher? _moduleEvents;
+    private readonly PartyRegistry? _parties;
+    private readonly Dictionary<SessionId, ulong> _partyRosters = [];
+    private readonly Dictionary<EntityKey, ServerObserverReplication> _observersByKey = [];
+    private readonly Dictionary<ulong, PartyRosterSnapshot> _partyRosterCache = [];
     private readonly ServerIngress _ingress;
     private readonly ServerTickPipeline _pipeline;
     private readonly ServerTickDriver _driver;
@@ -193,6 +200,10 @@ public sealed class ServerTickHost :
     /// <param name="moduleEvents">
     /// The dispatcher of the game's module events, or <see langword="null"/> when the game adds none.
     /// </param>
+    /// <param name="parties">
+    /// The world-scoped party registry the host drains for social events and party interest, or
+    /// <see langword="null"/> when the host runs no parties.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
     /// <exception cref="ArgumentException">The declared zone layout is not usable.</exception>
@@ -219,7 +230,8 @@ public sealed class ServerTickHost :
         ISessionPresenceSink? presence = null,
         CharacterSpawnQueue? spawnRequests = null,
         ICharacterSpawner? spawner = null,
-        ModuleEventDispatcher? moduleEvents = null)
+        ModuleEventDispatcher? moduleEvents = null,
+        PartyRegistry? parties = null)
     {
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
         _world = world ?? throw new ArgumentNullException(nameof(world));
@@ -240,6 +252,7 @@ public sealed class ServerTickHost :
         _spawnRequests = spawnRequests ?? new CharacterSpawnQueue();
         _spawner = spawner ?? new CharacterSpawner();
         _moduleEvents = moduleEvents;
+        _parties = parties;
         _flowPolicy = flowPolicy ?? SnapshotClientFlowPolicy.Default;
 
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(_aliasCapacity, nameof(aliasCapacity));
@@ -653,8 +666,13 @@ public sealed class ServerTickHost :
 
         // The observer leaves with its aliases; replication registers it again in the new zone and the
         // client gets a full snapshot. The persistence binding stays: it is the same character.
-        _ = _observers.Remove(session);
+        if (_observers.Remove(session, out var detached))
+        {
+            RemoveObserverKey(detached);
+        }
+
         _keyframeRequests.Remove(session);
+        _partyRosters.Remove(session);
         _ = _interest.UnregisterObserver(session);
         ReleaseBuilders(session);
         actor.Observer.EnterZone(target.Id);
@@ -676,6 +694,8 @@ public sealed class ServerTickHost :
         SnapshotTickSessions();
 
         var result = _pipeline.Execute(tick);
+        EmitPartyChanges(tick);
+        UpdatePartyRosters(tick);
 
         var faulted = _pipeline.FaultedZones;
         for (var index = 0; index < faulted.Count; index++)
@@ -933,6 +953,21 @@ public sealed class ServerTickHost :
             EmitFact(entry, sold[index]);
         }
 
+        // A visible trade update must precede the commit fact: the client applies the updates and then
+        // clears the window on the commit. Emitting the commit first would let a late Confirmed update
+        // re-open the closed window and leave the waiting flag stuck.
+        var tradeUpdates = batch.Read<TradeUpdatedEvent>();
+        for (var index = 0; index < tradeUpdates.Length; index++)
+        {
+            var update = tradeUpdates[index];
+
+            if (update.ParticipantA.Equals(entry.CharacterKey)
+                || update.ParticipantB.Equals(entry.CharacterKey))
+            {
+                EmitFact(entry, update);
+            }
+        }
+
         var trade = batch.Read<TradeCommittedEvent>();
         for (var index = 0; index < trade.Length; index++)
         {
@@ -1021,6 +1056,10 @@ public sealed class ServerTickHost :
 
     /// <summary>Frames one trade-commit fact for one observer.</summary>
     private void EmitFact(ServerObserverReplication entry, in TradeCommittedEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    /// <summary>Frames one visible trade-state fact for one participant.</summary>
+    private void EmitFact(ServerObserverReplication entry, in TradeUpdatedEvent fact) =>
         SendEvent(entry, entry.Emitter.EmitAsync(fact));
 
     /// <summary>Observes one framed emission without waiting for it.</summary>
@@ -1475,6 +1514,14 @@ public sealed class ServerTickHost :
             return;
         }
 
+        if (_parties is not null && entry.PartyRevision != _parties.Revision)
+        {
+            Span<EntityKey> partyKeys = stackalloc EntityKey[PartyRegistry.MaxMembers];
+            var partyCount = _parties.CopyPartyMembers(character.Key, partyKeys);
+            _interest.SetParty(actor.Id, partyKeys[..partyCount]);
+            entry.PartyRevision = _parties.Revision;
+        }
+
         _ = _interest.SyncFrom(actor.Id, actor.Observer, position);
 
         // Recompute the interest set so entered/left aliases and pending spawns are diffed for this tick.
@@ -1692,7 +1739,7 @@ public sealed class ServerTickHost :
         // The durable identity is bound before the first projection so a save can never invent one.
         _ = _persistence.EnsureCharacterBound(character.Key, character.Record);
 
-        _observers[actor.Id] = new ServerObserverReplication(
+        var entry = new ServerObserverReplication(
             actor.Id,
             zone.Id,
             character.Key,
@@ -1703,6 +1750,9 @@ public sealed class ServerTickHost :
         {
             BaseRadiusChunks = observer.Policy.RadiusChunks,
         };
+
+        _observers[actor.Id] = entry;
+        _observersByKey[character.Key] = entry;
 
         return true;
     }
@@ -1893,13 +1943,228 @@ public sealed class ServerTickHost :
         _presence?.SessionReleased(key, tick);
     }
 
+    /// <summary>Drains the party registry's facts and tells every entitled player.</summary>
+    /// <param name="tick">The tick the facts belong to.</param>
+    private void EmitPartyChanges(Tick tick)
+    {
+        if (_parties is null)
+        {
+            return;
+        }
+
+        Span<PartyChangeFact> facts = stackalloc PartyChangeFact[PartyRegistry.ChangeCapacity];
+        var count = _parties.DrainPendingChanges(facts);
+
+        for (var index = 0; index < count; index++)
+        {
+            var fact = facts[index];
+            var change = new PartyChangedEvent(fact.Member, fact.Kind, fact.Leader, tick);
+
+            switch (fact.Kind)
+            {
+                case PartyChangeKind.Invited:
+                    SendPartyEventTo(fact.Member, in change);
+                    break;
+
+                case PartyChangeKind.Declined:
+                    SendPartyEventTo(fact.Leader, in change);
+                    SendPartyEventTo(fact.Member, in change);
+                    break;
+
+                case PartyChangeKind.Disbanded:
+                    SendPartyEventTo(fact.Member, in change);
+                    break;
+
+                default:
+                    if (_parties.TryGetParty(fact.Party, out var view))
+                    {
+                        for (var memberIndex = 0; memberIndex < view.MemberCount; memberIndex++)
+                        {
+                            SendPartyEventTo(view.MemberAt(memberIndex), in change);
+                        }
+                    }
+
+                    if (fact.Kind is PartyChangeKind.Left or PartyChangeKind.Kicked)
+                    {
+                        SendPartyEventTo(fact.Member, in change);
+                    }
+
+                    break;
+            }
+        }
+    }
+
+    /// <summary>Pushes every party roster whose membership, names, or vitals changed.</summary>
+    /// <param name="tick">The tick the roster represents.</param>
+    /// <remarks>
+    /// The roster content of one party is the same for every member, so it is built and fingerprinted once
+    /// per party per tick and shared across its observers. Each observer still keeps the last fingerprint
+    /// it was sent, which is what avoids re-sending an unchanged roster.
+    /// </remarks>
+    private void UpdatePartyRosters(Tick tick)
+    {
+        if (_parties is null || _observers.Count == 0)
+        {
+            return;
+        }
+
+        _partyRosterCache.Clear();
+
+        foreach (var entry in _observers.Values)
+        {
+            if (entry.Observer is null || entry.CharacterKey.IsEmpty)
+            {
+                continue;
+            }
+
+            if (!_parties.TryGetParty(entry.CharacterKey, out var view))
+            {
+                // The observer is no longer in a party: forget its fingerprint so a later party starts
+                // with a clean slate. The membership change fact already cleared the client window.
+                _partyRosters.Remove(entry.Session);
+                continue;
+            }
+
+            if (!_partyRosterCache.TryGetValue(view.Id.Value, out var snapshot))
+            {
+                snapshot = BuildPartyRoster(view);
+                _partyRosterCache[view.Id.Value] = snapshot;
+            }
+
+            if (_partyRosters.TryGetValue(entry.Session, out var previous) && previous == snapshot.Hash)
+            {
+                continue;
+            }
+
+            _partyRosters[entry.Session] = snapshot.Hash;
+            var roster = new PartyRosterEvent(
+                view.Id.Value,
+                snapshot.Leader,
+                snapshot.Members,
+                snapshot.MemberCount,
+                tick);
+            SendEvent(entry, entry.Emitter.EmitAsync(roster));
+        }
+
+        _partyRosterCache.Clear();
+    }
+
+    /// <summary>Builds the roster payload and fingerprint of one party.</summary>
+    /// <param name="view">The party's immutable roster view.</param>
+    /// <returns>The roster members, leader, and fingerprint shared by every observer of the party.</returns>
+    private PartyRosterSnapshot BuildPartyRoster(in PartyView view)
+    {
+        Span<byte> keyBytes = stackalloc byte[16];
+        var members = default(PartyMemberList);
+        var hash = Mix(0xcbf29ce484222325UL, view.Id.Value);
+
+        for (var index = 0; index < view.MemberCount; index++)
+        {
+            var member = view.MemberAt(index);
+            var name = default(CryBits.Core.Collections.FixedString64);
+            var hp = 0;
+            var maxHp = 0;
+
+            if (TryFindObserver(member, out var memberEntry)
+                && _world.FindZone(memberEntry.Zone) is { } zone
+                && zone.World.Entities.IsAlive(memberEntry.LocalPlayer)
+                && zone.World.Has<PlayerProfile>(memberEntry.LocalPlayer)
+                && zone.World.Has<CryBits.Contracts.Components.Vitals>(memberEntry.LocalPlayer))
+            {
+                name = zone.World.Read<PlayerProfile>(memberEntry.LocalPlayer).Name;
+                var vitals = zone.World.Read<CryBits.Contracts.Components.Vitals>(memberEntry.LocalPlayer);
+                hp = vitals.Hp;
+                maxHp = vitals.MaxHp;
+            }
+
+            members[index] = new PartyMemberState(member, name, hp, maxHp);
+
+            _ = member.Value.TryWriteBytes(keyBytes);
+            for (var byteIndex = 0; byteIndex < keyBytes.Length; byteIndex++)
+            {
+                hash = Mix(hash, keyBytes[byteIndex]);
+            }
+
+            var nameBytes = name.AsSpan();
+            for (var byteIndex = 0; byteIndex < nameBytes.Length; byteIndex++)
+            {
+                hash = Mix(hash, nameBytes[byteIndex]);
+            }
+
+            hash = Mix(hash, (ulong)(uint)hp);
+            hash = Mix(hash, (ulong)(uint)maxHp);
+        }
+
+        _ = view.Leader.Value.TryWriteBytes(keyBytes);
+        for (var byteIndex = 0; byteIndex < keyBytes.Length; byteIndex++)
+        {
+            hash = Mix(hash, keyBytes[byteIndex]);
+        }
+
+        return new PartyRosterSnapshot(view.Leader, members, view.MemberCount, hash);
+    }
+
+    /// <summary>Sends one party transition to a member's live observer, if it has one.</summary>
+    /// <param name="member">The durable identity of the member.</param>
+    /// <param name="change">The transition fact.</param>
+    private void SendPartyEventTo(EntityKey member, in PartyChangedEvent change)
+    {
+        if (TryFindObserver(member, out var entry))
+        {
+            SendEvent(entry, entry.Emitter.EmitAsync(change));
+        }
+    }
+
+    /// <summary>Finds the live observer of one durable character identity.</summary>
+    /// <param name="member">The durable identity to find.</param>
+    /// <param name="entry">The observer entry when one exists.</param>
+    /// <returns><see langword="true"/> when the character is observed by a live session.</returns>
+    private bool TryFindObserver(EntityKey member, out ServerObserverReplication entry)
+    {
+        if (_observersByKey.TryGetValue(member, out var candidate) && candidate.Observer is not null)
+        {
+            entry = candidate;
+            return true;
+        }
+
+        entry = null!;
+        return false;
+    }
+
+    /// <summary>Forgets the durable-key lookup of one detached observer entry.</summary>
+    /// <param name="entry">The observer entry that was removed from the session table.</param>
+    private void RemoveObserverKey(ServerObserverReplication entry)
+    {
+        if (_observersByKey.TryGetValue(entry.CharacterKey, out var mapped)
+            && mapped.Session == entry.Session)
+        {
+            _observersByKey.Remove(entry.CharacterKey);
+        }
+    }
+
+    /// <summary>Mixes one value into a roster fingerprint.</summary>
+    private static ulong Mix(ulong hash, ulong value) => unchecked((hash ^ value) * 1099511628211UL);
+
+    /// <summary>The shared roster payload and fingerprint of one party on one tick.</summary>
+    /// <param name="Leader">The party leader.</param>
+    /// <param name="Members">The inline roster entries.</param>
+    /// <param name="MemberCount">The number of valid entries.</param>
+    /// <param name="Hash">The fingerprint of membership, leader, names, and vitals.</param>
+    private readonly record struct PartyRosterSnapshot(
+        EntityKey Leader,
+        PartyMemberList Members,
+        int MemberCount,
+        ulong Hash);
+
     /// <summary>Retires every tick-side fact of a session.</summary>
     private void ReleaseObserver(SessionId session)
     {
         _keyframeRequests.Remove(session);
+        _partyRosters.Remove(session);
 
         if (_observers.Remove(session, out var entry))
         {
+            RemoveObserverKey(entry);
             _persistence.UnbindCharacter(entry.CharacterKey);
 
             // The character leaves the world: the presence seam tells the world-scoped aggregates (the party

@@ -100,4 +100,7 @@ internal sealed class ServerObserverReplication
 
     /// <summary>Whether the observer's radius is currently reduced by the slow-client policy.</summary>
     public bool RadiusReduced { get; set; }
+
+    /// <summary>The party registry revision last applied to the observer's interest state.</summary>
+    public int PartyRevision { get; set; } = -1;
 }

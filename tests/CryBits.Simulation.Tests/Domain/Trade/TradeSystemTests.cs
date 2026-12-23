@@ -151,6 +151,123 @@ public sealed class TradeSystemTests
         Assert.Empty(zone.Events<TradeCommittedEvent>().ToArray());
     }
 
+    /// <summary>Invite, offer, and confirmation each emit a visible state transition.</summary>
+    [Fact]
+    public void Trade_transitions_emit_visible_updates_for_both_sides()
+    {
+        var zone = new DomainZone(DomainTestKit.Content());
+        var inventoryA = DomainTestKit.Inventory((InventoryTestKit.Gold, 10));
+        var inventoryB = DomainTestKit.Inventory((InventoryTestKit.Sword, 1));
+        var a = zone.AddPlayer(1, inventoryA);
+        var b = zone.AddPlayer(2, inventoryB);
+
+        zone.AddCommand(new TradeInviteCommand(a, 1, b));
+        zone.AddCommand(new TradeOfferCommand(a, 2, b, 0, 5));
+        zone.AddCommand(new TradeOfferCommand(b, 3, a, 0, 1));
+        zone.AddCommand(new TradeConfirmCommand(a, 4, b));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        var updates = zone.Events<TradeUpdatedEvent>().ToArray();
+        Assert.Equal(
+            [
+                TradeChangeKind.Invited,
+                TradeChangeKind.OfferChanged,
+                TradeChangeKind.OfferChanged,
+                TradeChangeKind.Confirmed,
+            ],
+            updates.Select(update => update.Change).ToArray());
+        Assert.Equal(zone.World.Entities.Key(a), updates[^1].ParticipantA);
+        Assert.Equal(zone.World.Entities.Key(b), updates[^1].ParticipantB);
+        Assert.Equal(2, updates[^1].Version);
+        Assert.True(updates[^1].ConfirmedA);
+        Assert.False(updates[^1].ConfirmedB);
+        Assert.Equal(1, updates[^1].OfferCountA);
+        Assert.Equal(1, updates[^1].OfferCountB);
+
+        zone.AddCommand(new TradeCancelCommand(a, 5, b));
+        zone.RunPhase(SystemPhase.GlobalDomain, 2);
+
+        var cancelled = Assert.Single(zone.Events<TradeUpdatedEvent>().ToArray());
+        Assert.Equal(TradeChangeKind.Cancelled, cancelled.Change);
+        Assert.Equal(0, cancelled.OfferCountA);
+        Assert.Equal(0, cancelled.OfferCountB);
+    }
+
+    /// <summary>An expired invite and a zone transfer both emit a terminal update.</summary>
+    [Fact]
+    public void Trade_expiry_and_zone_transfer_emit_terminal_updates()
+    {
+        var zone = new DomainZone(DomainTestKit.Content());
+        var a = zone.AddPlayer(1, DomainTestKit.Inventory((InventoryTestKit.Gold, 10)));
+        var b = zone.AddPlayer(2);
+
+        zone.AddCommand(new TradeInviteCommand(a, 1, b));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+        Assert.Equal(TradeChangeKind.Invited, Assert.Single(zone.Events<TradeUpdatedEvent>().ToArray()).Change);
+
+        zone.RunPhase(SystemPhase.GlobalDomain, 1 + TradeRules.Default.InviteExpiryTicks);
+        var expired = Assert.Single(zone.Events<TradeUpdatedEvent>().ToArray());
+        Assert.Equal(TradeChangeKind.Expired, expired.Change);
+        Assert.Equal(TradeState.Cancelled, SessionState(zone, a));
+
+        zone.AddCommand(new TradeInviteCommand(a, 2, b));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1000);
+        Assert.Equal(TradeChangeKind.Invited, Assert.Single(zone.Events<TradeUpdatedEvent>().ToArray()).Change);
+
+        using (var write = zone.World.Write<ZoneTransfer>(b))
+        {
+            write.Value = new ZoneTransfer(
+                new ZoneId(Guid.Parse("11111111-1111-1111-1111-111111111111")),
+                DomainTestKit.Map,
+                new TilePosition(2, 2),
+                TransferState.Requested);
+        }
+
+        zone.RunPhase(SystemPhase.GlobalDomain, 1001);
+        var closed = Assert.Single(zone.Events<TradeUpdatedEvent>().ToArray());
+        Assert.Equal(TradeChangeKind.Closed, closed.Change);
+        Assert.Equal(TradeState.Cancelled, SessionState(zone, a));
+    }
+
+    /// <summary>
+    /// A same-tick confirmation without a version applies to the current offer set after a newer offer.
+    /// </summary>
+    [Fact]
+    public void A_same_tick_confirmation_applies_to_the_newer_offer_version()
+    {
+        var zone = new DomainZone(DomainTestKit.Content());
+        var inventoryA = DomainTestKit.Inventory((InventoryTestKit.Gold, 10));
+        var inventoryB = DomainTestKit.Inventory((InventoryTestKit.Sword, 1), (InventoryTestKit.Plate, 1));
+        var a = zone.AddPlayer(1, inventoryA);
+        var b = zone.AddPlayer(2, inventoryB);
+
+        zone.AddCommand(new TradeInviteCommand(a, 1, b));
+        zone.AddCommand(new TradeOfferCommand(a, 2, b, 0, 5));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        // The confirm command is queued before the newer offer in the same tick, but the system applies
+        // offers first. The frozen command carries no offer version, so the confirmation names version 2.
+        zone.AddCommand(new TradeConfirmCommand(a, 3, b));
+        zone.AddCommand(new TradeOfferCommand(b, 4, a, 1, 1));
+        zone.RunPhase(SystemPhase.GlobalDomain, 2);
+
+        Assert.Empty(zone.Events<CommandRejectedEvent>().ToArray());
+        var session = zone.Trade.OffersOf(AssertSessionId(zone, a), zone.World.Entities.Key(a));
+        Assert.Single(session.ToArray());
+        Assert.True(zone.Trade.TryGetSession(zone.World.Entities.Key(a), out var view));
+        Assert.Equal(2, view.Version);
+        Assert.True(view.ConfirmedA);
+        Assert.False(view.ConfirmedB);
+        Assert.Equal(TradeState.Offering, view.State);
+    }
+
+    /// <summary>Reads the active trade identity of one participant.</summary>
+    private static TradeId AssertSessionId(DomainZone zone, EntityHandle participant)
+    {
+        Assert.True(zone.Trade.TryGetSession(zone.World.Entities.Key(participant), out var view));
+        return view.Id;
+    }
+
     /// <summary>A journal rejection is reported to the confirming client and moves nothing.</summary>
     [Fact]
     public void Journal_failure_is_reported_and_leaves_both_inventories_untouched()

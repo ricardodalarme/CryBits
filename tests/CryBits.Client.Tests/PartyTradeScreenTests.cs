@@ -1,6 +1,9 @@
+using System.Collections.Immutable;
 using CryBits.Client;
 using CryBits.Client.Events;
 using CryBits.Client.Interface;
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
 using CryBits.Contracts.Commands;
 using CryBits.Networking.Messages;
 using PartyChange = CryBits.Client.Events.PartyChangeKind;
@@ -255,6 +258,73 @@ public sealed class PartyTradeScreenTests
     }
 
     [Fact]
+    public async Task Trade_commit_leaves_the_window_closed_and_a_late_confirmed_update_cannot_reopen_it()
+    {
+        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
+        ClientScreens live = fixture.Screens;
+        var potion = new ContentId<ItemDefinition>(ClientContentFixture.Potion.Value);
+
+        fixture.Runtime.Publish(ClientEvent.TradeUpdated(
+            1,
+            SocialScreenFixture.Local,
+            SocialScreenFixture.Other,
+            CryBits.Client.Events.TradeChangeKind.Invited,
+            0,
+            false,
+            false,
+            [],
+            []));
+        fixture.Runtime.Publish(ClientEvent.TradeUpdated(
+            2,
+            SocialScreenFixture.Local,
+            SocialScreenFixture.Other,
+            CryBits.Client.Events.TradeChangeKind.Confirmed,
+            1,
+            true,
+            true,
+            [new ClientTradeOffer(0, potion, 5)],
+            [new ClientTradeOffer(1, potion, 2)]));
+        live.Update();
+        Assert.True(live.TradeWaiting);
+
+        // The server frames the commit after the confirmed update.
+        fixture.Runtime.Publish(ClientEvent.Trade(3, SocialScreenFixture.Local, SocialScreenFixture.Other));
+        live.Update();
+
+        Assert.False(live.TradeOpen);
+        Assert.True(live.TradePartner.IsEmpty);
+        Assert.Empty(live.TradeOffers);
+        Assert.Empty(live.TradePartnerOffers);
+        Assert.False(live.TradeWaiting);
+        Assert.False(live.Bindings.Flags["trade.waiting"]());
+        Assert.Contains("Trade complete", live.Bindings.Values["trade.status"](), StringComparison.Ordinal);
+
+        // A late Confirmed update that arrives after the commit must not restore stale offers or wait state.
+        fixture.Runtime.Publish(ClientEvent.TradeUpdated(
+            4,
+            SocialScreenFixture.Local,
+            SocialScreenFixture.Other,
+            CryBits.Client.Events.TradeChangeKind.Confirmed,
+            1,
+            true,
+            true,
+            [new ClientTradeOffer(0, potion, 5)],
+            [new ClientTradeOffer(1, potion, 2)]));
+        live.Update();
+
+        Assert.False(live.TradeOpen);
+        Assert.True(live.TradePartner.IsEmpty);
+        Assert.Empty(live.TradeOffers);
+        Assert.Empty(live.TradePartnerOffers);
+        Assert.False(live.TradeWaiting);
+        Assert.False(live.Bindings.Flags["trade.waiting"]());
+
+        // The next invite is not blocked by the old confirmed flag.
+        Assert.True(live.InviteToTrade(SocialScreenFixture.Other));
+        await fixture.SingleSentAsync(MessageIds.TradeInvite);
+    }
+
+    [Fact]
     public async Task Trade_invite_waits_and_displays_status()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
@@ -269,5 +339,194 @@ public sealed class PartyTradeScreenTests
         gate.SetResult();
         await fixture.PumpUntilAsync(() => !screens.TradeWaiting, "the held invite never completed");
         Assert.Contains("Invite sent to Friend", screens.Bindings.Values["trade.status"](), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Party_invite_and_roster_events_select_the_inviter_and_show_live_names_and_health()
+    {
+        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
+        ClientScreens live = fixture.Screens;
+
+        fixture.Runtime.Publish(ClientEvent.Party(1, SocialScreenFixture.Local, PartyChange.Invited, SocialScreenFixture.Other));
+        live.Update();
+
+        Assert.False(live.PartyWaiting);
+        Assert.Equal(SocialScreenFixture.Other, live.SelectedPartyPlayer);
+        Assert.Contains("Friend invited you", live.Bindings.Values["party.status"](), StringComparison.Ordinal);
+
+        fixture.Runtime.Publish(ClientEvent.PartyRoster(
+            2,
+            SocialScreenFixture.Other,
+            [
+                new ClientPartyMember(SocialScreenFixture.Other, "Friend", 80, 100),
+                new ClientPartyMember(SocialScreenFixture.Local, "Hero", 65, 100),
+            ]));
+        live.Update();
+
+        Assert.True(live.InParty);
+        Assert.Equal(SocialScreenFixture.Other, live.PartyLeader);
+        Assert.Equal([SocialScreenFixture.Other, SocialScreenFixture.Local], live.PartyMembers);
+        IReadOnlyList<ListEntry> rows = live.Bindings.Lists[ClientScreens.PartyMembersList]();
+        Assert.Contains(rows, row => row.Text.Contains("leader: Friend", StringComparison.Ordinal)
+            && row.Text.Contains("HP 80/100", StringComparison.Ordinal));
+        Assert.Contains(rows, row => row.Text.Contains("member: Hero (you)", StringComparison.Ordinal)
+            && row.Text.Contains("HP 65/100", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Party_decline_event_clears_the_invitation_and_tells_the_inviter()
+    {
+        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
+        ClientScreens live = fixture.Screens;
+
+        fixture.Runtime.Publish(ClientEvent.Party(1, SocialScreenFixture.Local, PartyChange.Invited, SocialScreenFixture.Other));
+        live.Update();
+        Assert.Equal(SocialScreenFixture.Other, live.SelectedPartyPlayer);
+
+        fixture.Runtime.Publish(ClientEvent.Party(2, SocialScreenFixture.Local, PartyChange.Declined, SocialScreenFixture.Other));
+        live.Update();
+        Assert.Contains("Invitation declined", live.Bindings.Values["party.status"](), StringComparison.Ordinal);
+
+        fixture.Runtime.Publish(ClientEvent.Party(3, SocialScreenFixture.Other, PartyChange.Declined, SocialScreenFixture.Local));
+        live.Update();
+        Assert.Contains("declined your party invitation", live.Bindings.Values["party.status"](), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Trade_updated_events_show_partner_offers_confirmation_and_close()
+    {
+        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
+        ClientScreens live = fixture.Screens;
+        var potion = new ContentId<ItemDefinition>(ClientContentFixture.Potion.Value);
+        var runtime = fixture.Runtime;
+
+        runtime.Publish(ClientEvent.TradeUpdated(
+            1,
+            SocialScreenFixture.Local,
+            SocialScreenFixture.Other,
+            CryBits.Client.Events.TradeChangeKind.Invited,
+            0,
+            false,
+            false,
+            [],
+            []));
+        live.Update();
+        Assert.True(live.TradeOpen);
+        Assert.Equal(SocialScreenFixture.Other, live.TradePartner);
+        Assert.Contains("Friend wants to trade", live.Bindings.Values["trade.status"](), StringComparison.Ordinal);
+
+        runtime.Publish(ClientEvent.TradeUpdated(
+            2,
+            SocialScreenFixture.Local,
+            SocialScreenFixture.Other,
+            CryBits.Client.Events.TradeChangeKind.OfferChanged,
+            1,
+            false,
+            false,
+            [new ClientTradeOffer(0, potion, 5)],
+            [new ClientTradeOffer(1, potion, 2)]));
+        live.Update();
+        Assert.Single(live.TradeOffers);
+        Assert.Single(live.TradePartnerOffers);
+        Assert.Equal(1, live.TradeVersion);
+        Assert.Contains("Slot 1: Potion x5", live.Bindings.Lists[ClientScreens.TradeYourOffersList]()[0].Text, StringComparison.Ordinal);
+        Assert.Contains("Slot 2: Potion x2", live.Bindings.Lists[ClientScreens.TradeTheirOffersList]()[0].Text, StringComparison.Ordinal);
+
+        runtime.Publish(ClientEvent.TradeUpdated(
+            3,
+            SocialScreenFixture.Local,
+            SocialScreenFixture.Other,
+            CryBits.Client.Events.TradeChangeKind.Confirmed,
+            1,
+            false,
+            true,
+            [new ClientTradeOffer(0, potion, 5)],
+            [new ClientTradeOffer(1, potion, 2)]));
+        live.Update();
+        Assert.Contains("Friend confirmed", live.Bindings.Values["trade.status"](), StringComparison.Ordinal);
+
+        runtime.Publish(ClientEvent.TradeUpdated(
+            4,
+            SocialScreenFixture.Local,
+            SocialScreenFixture.Other,
+            CryBits.Client.Events.TradeChangeKind.Confirmed,
+            1,
+            true,
+            true,
+            [new ClientTradeOffer(0, potion, 5)],
+            [new ClientTradeOffer(1, potion, 2)]));
+        live.Update();
+        Assert.Contains("Both confirmed", live.Bindings.Values["trade.status"](), StringComparison.Ordinal);
+
+        runtime.Publish(ClientEvent.TradeUpdated(
+            5,
+            SocialScreenFixture.Local,
+            SocialScreenFixture.Other,
+            CryBits.Client.Events.TradeChangeKind.Cancelled,
+            1,
+            false,
+            false,
+            [],
+            []));
+        live.Update();
+        Assert.False(live.TradeOpen);
+        Assert.True(live.TradePartner.IsEmpty);
+        Assert.Empty(live.TradeOffers);
+        Assert.Empty(live.TradePartnerOffers);
+        Assert.Contains("cancelled", live.Bindings.Values["trade.status"](), StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Wire_social_events_decode_through_the_live_session()
+    {
+        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
+        ClientScreens screens = fixture.Screens;
+
+        fixture.Connection.Enqueue(
+            MessageIds.PartyChanged,
+            MessageChannel.Control,
+            new PartyChanged(
+                SocialScreenFixture.Local.Value,
+                CryBits.Contracts.Events.PartyChangeKind.Invited,
+                SocialScreenFixture.Other.Value,
+                10));
+        await fixture.PumpUntilAsync(
+            () => screens.SelectedPartyPlayer == SocialScreenFixture.Other,
+            "the party invite event never decoded");
+        Assert.Contains("Friend invited you", screens.Bindings.Values["party.status"](), StringComparison.Ordinal);
+
+        fixture.Connection.Enqueue(
+            MessageIds.PartyRoster,
+            MessageChannel.Control,
+            new PartyRoster(
+                7,
+                SocialScreenFixture.Other.Value,
+                [
+                    new PartyMember(SocialScreenFixture.Other.Value, "Friend", 80, 100),
+                    new PartyMember(SocialScreenFixture.Local.Value, "Hero", 65, 100),
+                ],
+                11));
+        await fixture.PumpUntilAsync(
+            () => screens.InParty && screens.PartyMembers.Count == 2,
+            "the party roster event never decoded");
+        Assert.Equal(SocialScreenFixture.Other, screens.PartyLeader);
+
+        fixture.Connection.Enqueue(
+            MessageIds.TradeUpdated,
+            MessageChannel.Control,
+            new TradeUpdated(
+                9,
+                SocialScreenFixture.Other.Value,
+                CryBits.Contracts.Events.TradeChangeKind.Invited,
+                0,
+                false,
+                false,
+                [],
+                [],
+                12));
+        await fixture.PumpUntilAsync(
+            () => screens.TradeOpen && screens.TradePartner == SocialScreenFixture.Other,
+            "the trade update event never decoded");
+        Assert.Contains("wants to trade", screens.Bindings.Values["trade.status"](), StringComparison.Ordinal);
     }
 }

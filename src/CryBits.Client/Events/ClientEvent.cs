@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
@@ -61,6 +62,12 @@ public enum ClientEventKind : byte
 
     /// <summary>The local player's dialogue closed.</summary>
     DialogueClosed = 16,
+
+    /// <summary>The party roster, with member names and vitals, was pushed.</summary>
+    PartyRoster = 17,
+
+    /// <summary>The visible state of an open trade changed.</summary>
+    TradeUpdated = 18,
 }
 
 /// <summary>
@@ -130,6 +137,21 @@ public readonly record struct ClientEvent(
     /// Gets the conversation, for <see cref="ClientEventKind.DialogueShown"/>, or empty for a single line.
     /// </summary>
     public ContentId<DialogueDefinition> DialogueId { get; init; }
+
+    /// <summary>Gets the members of the party pushed by a <see cref="ClientEventKind.PartyRoster"/> event.</summary>
+    public ImmutableArray<ClientPartyMember> PartyMembers { get; init; }
+
+    /// <summary>Gets the local player's offers in a <see cref="ClientEventKind.TradeUpdated"/> event.</summary>
+    public ImmutableArray<ClientTradeOffer> OwnOffers { get; init; }
+
+    /// <summary>Gets the partner's offers in a <see cref="ClientEventKind.TradeUpdated"/> event.</summary>
+    public ImmutableArray<ClientTradeOffer> PartnerOffers { get; init; }
+
+    /// <summary>Gets whether the local player confirmed the trade version in a trade event.</summary>
+    public bool OwnConfirmed { get; init; }
+
+    /// <summary>Gets whether the partner confirmed the trade version in a trade event.</summary>
+    public bool PartnerConfirmed { get; init; }
 
     /// <summary>Creates a shop-opened event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -217,9 +239,57 @@ public readonly record struct ClientEvent(
     /// <param name="serverTick">The authoritative tick.</param>
     /// <param name="entity">The entity whose party membership changed.</param>
     /// <param name="change">The kind of change.</param>
+    /// <param name="leader">The leader's durable identity, or the inviter for an invitation.</param>
     /// <returns>The event.</returns>
-    public static ClientEvent Party(ulong serverTick, EntityKey entity, PartyChangeKind change) =>
-        new(ClientEventKind.Party, serverTick, entity, EntityKey.Empty, 0, 0, (int)change, default, default, null);
+    public static ClientEvent Party(
+        ulong serverTick,
+        EntityKey entity,
+        PartyChangeKind change,
+        EntityKey leader = default) =>
+        new(ClientEventKind.Party, serverTick, entity, leader, 0, 0, (int)change, default, default, null);
+
+    /// <summary>Creates a party-roster event.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="leader">The leader's durable identity, or empty when the party dissolved.</param>
+    /// <param name="members">The members in join order.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent PartyRoster(
+        ulong serverTick,
+        EntityKey leader,
+        ImmutableArray<ClientPartyMember> members) =>
+        new(ClientEventKind.PartyRoster, serverTick, leader, EntityKey.Empty, 0, 0, 0, default, default, null)
+        {
+            PartyMembers = members,
+        };
+
+    /// <summary>Creates a visible trade-state update event.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="self">The local player's durable identity.</param>
+    /// <param name="partner">The other participant's durable identity.</param>
+    /// <param name="change">The kind of visible change.</param>
+    /// <param name="version">The offer version.</param>
+    /// <param name="ownConfirmed">Whether the local player confirmed the version.</param>
+    /// <param name="partnerConfirmed">Whether the partner confirmed the version.</param>
+    /// <param name="ownOffers">The local player's offers.</param>
+    /// <param name="partnerOffers">The partner's offers.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent TradeUpdated(
+        ulong serverTick,
+        EntityKey self,
+        EntityKey partner,
+        TradeChangeKind change,
+        int version,
+        bool ownConfirmed,
+        bool partnerConfirmed,
+        ImmutableArray<ClientTradeOffer> ownOffers,
+        ImmutableArray<ClientTradeOffer> partnerOffers) =>
+        new(ClientEventKind.TradeUpdated, serverTick, self, partner, version, 0, (int)change, default, default, null)
+        {
+            OwnConfirmed = ownConfirmed,
+            PartnerConfirmed = partnerConfirmed,
+            OwnOffers = ownOffers,
+            PartnerOffers = partnerOffers,
+        };
 
     /// <summary>Creates a trade event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>

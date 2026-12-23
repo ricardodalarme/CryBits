@@ -60,6 +60,8 @@ public static class MessageIds
     public const ushort DialogueShown = 52;
     public const ushort DialogueClosed = 53;
     public const ushort DialogueChoose = 54;
+    public const ushort PartyRoster = 55;
+    public const ushort TradeUpdated = 56;
     public const ushort Register = 100;
     public const ushort RegisterResult = 101;
     public const ushort CreateCharacter = 102;

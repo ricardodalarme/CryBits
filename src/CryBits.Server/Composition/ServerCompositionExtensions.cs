@@ -307,7 +307,8 @@ public static class ServerCompositionExtensions
                 presence: provider.GetRequiredService<ISessionPresenceSink>(),
                 spawnRequests: provider.GetRequiredService<CharacterSpawnQueue>(),
                 spawner: provider.GetRequiredService<ICharacterSpawner>(),
-                moduleEvents: provider.GetRequiredService<ModuleEventDispatcher>());
+                moduleEvents: provider.GetRequiredService<ModuleEventDispatcher>(),
+                parties: provider.GetRequiredService<PartyRegistry>());
         });
         services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<ServerTickHost>());
 

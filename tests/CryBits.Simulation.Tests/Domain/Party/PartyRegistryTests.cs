@@ -37,12 +37,36 @@ public sealed class PartyRegistryTests
         Assert.True(party.Contains(member));
 
         Assert.Contains(registry.PendingChanges.ToArray(), change =>
-            change.Member.Equals(member) && change.Kind == PartyChangeKind.Invited);
+            change.Member.Equals(member) && change.Leader.Equals(leader) && change.Kind == PartyChangeKind.Invited);
         Assert.Contains(registry.PendingChanges.ToArray(), change =>
             change.Member.Equals(member) && change.Kind == PartyChangeKind.Joined);
 
         Assert.Equal(2, store.Writes.Count);
         Assert.All(store.Writes, write => Assert.True(write.IsMember));
+    }
+
+    /// <summary>Declining removes the invitation and records the inviter as the leader.</summary>
+    [Fact]
+    public void Decline_removes_the_invite_and_records_the_inviter()
+    {
+        var (registry, _) = DomainTestKit.NewPartyRegistry();
+        var leader = DomainTestKit.Key(1);
+        var target = DomainTestKit.Key(2);
+
+        Assert.True(registry.TryInvite(DomainTestKit.At(0), leader, target, out _));
+        Assert.True(registry.TryDecline(DomainTestKit.At(1), target, out var failure));
+        Assert.Equal(PartyFailure.None, failure);
+        Assert.Equal(0, registry.PendingInviteCount);
+        Assert.Equal(0, registry.ActivePartyCount);
+
+        var change = Assert.Single(
+            registry.PendingChanges.ToArray(),
+            candidate => candidate.Kind == PartyChangeKind.Declined);
+        Assert.Equal(target, change.Member);
+        Assert.Equal(leader, change.Leader);
+
+        Assert.False(registry.TryDecline(DomainTestKit.At(2), target, out var second));
+        Assert.Equal(PartyFailure.NoInvite, second);
     }
 
     /// <summary>A member of an existing party cannot be invited into a second one.</summary>
@@ -538,6 +562,44 @@ public sealed class PartyRegistryTests
         Assert.False(registry.Restore(party, leader, [second]));
         Assert.False(registry.Restore(new PartyId(43), leader, [second]));
         Assert.False(registry.Restore(new PartyId(44), DomainTestKit.Key(9), [leader]));
+    }
+
+    /// <summary>Declining an expired invite reports expiry and records no decline.</summary>
+    [Fact]
+    public void Declining_an_expired_invite_reports_expiry()
+    {
+        var (registry, _) = DomainTestKit.NewPartyRegistry(
+            new PartyRules(4, inviteExpiryTicks: 10, leaderOfflineGraceTicks: 60));
+        var leader = DomainTestKit.Key(1);
+        var member = DomainTestKit.Key(2);
+
+        Assert.True(registry.TryInvite(DomainTestKit.At(0), leader, member, out _));
+        Assert.False(registry.TryDecline(DomainTestKit.At(10), member, out var failure));
+        Assert.Equal(PartyFailure.InviteExpired, failure);
+        Assert.Equal(0, registry.PendingInviteCount);
+        Assert.DoesNotContain(registry.PendingChanges.ToArray(), change => change.Kind == PartyChangeKind.Declined);
+    }
+
+    /// <summary>Clear is a change: the revision stays monotonic so cached observers refresh.</summary>
+    [Fact]
+    public void Clear_keeps_the_revision_monotonic()
+    {
+        var (registry, _) = DomainTestKit.NewPartyRegistry();
+        var leader = DomainTestKit.Key(1);
+        var member = DomainTestKit.Key(2);
+
+        JoinAll(registry, leader, member);
+        int before = registry.Revision;
+        Assert.True(before > 0);
+
+        registry.Clear();
+        Assert.True(registry.Revision > before);
+        Assert.Equal(0, registry.ActivePartyCount);
+        Assert.Equal(0, registry.PendingChangeCount);
+
+        int cleared = registry.Revision;
+        registry.Clear();
+        Assert.True(registry.Revision > cleared);
     }
 
     /// <summary>A store that refuses a write is counted, and the authoritative roster is unchanged.</summary>

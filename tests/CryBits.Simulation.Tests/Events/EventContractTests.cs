@@ -3,6 +3,8 @@ using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
+using System.Collections.Immutable;
+using CryBits.Contracts;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Events;
 
@@ -215,11 +217,12 @@ public sealed class EventContractTests
     [Fact]
     public void Social_events_preserve_the_participants()
     {
-        var party = new PartyChangedEvent(Entity, PartyChangeKind.LeaderChanged, Tick);
+        var party = new PartyChangedEvent(Key, PartyChangeKind.LeaderChanged, Key, Tick);
         var trade = new TradeCommittedEvent(Entity, Other, Tick);
 
-        Assert.Equal(Entity, party.Entity);
+        Assert.Equal(Key, party.Entity);
         Assert.Equal(PartyChangeKind.LeaderChanged, party.Kind);
+        Assert.Equal(Key, party.Leader);
         Assert.Equal(Entity, trade.A);
         Assert.Equal(Other, trade.B);
         Assert.Equal(Tick, party.Tick);
@@ -263,8 +266,36 @@ public sealed class EventContractTests
         Assert.Equal(3, (int)EntityKind.Effect);
         Assert.Equal(0, (int)PartyChangeKind.Invited);
         Assert.Equal(5, (int)PartyChangeKind.Disbanded);
+        Assert.Equal(6, (int)PartyChangeKind.Declined);
         Assert.Equal(4, Enum.GetValues<EntityKind>().Length);
-        Assert.Equal(6, Enum.GetValues<PartyChangeKind>().Length);
+        Assert.Equal(7, Enum.GetValues<PartyChangeKind>().Length);
+        Assert.Equal(6, Enum.GetValues<TradeChangeKind>().Length);
+    }
+
+    private static PartyRosterEvent CreatePartyRoster()
+    {
+        var members = default(PartyMemberList);
+        members[0] = new PartyMemberState(Key, FixedString64.From("Hero"), 100, 100);
+        return new PartyRosterEvent(7, Key, members, 1, Tick);
+    }
+
+    private static TradeUpdatedEvent CreateTradeUpdate()
+    {
+        var offers = default(TradeOfferList);
+        offers[0] = new TradeOfferSnapshot(0, Guid.Parse("018f0000-0000-7000-8000-000000000012"), 1);
+        return new TradeUpdatedEvent(
+            9,
+            Key,
+            Key,
+            TradeChangeKind.OfferChanged,
+            1,
+            false,
+            false,
+            offers,
+            default,
+            1,
+            0,
+            Tick);
     }
 
     private static object[] EveryEvent() =>
@@ -291,8 +322,10 @@ public sealed class EventContractTests
         new DialogueClosedEvent(Entity, Tick),
         new ShopPurchaseEvent(Entity, Item, 1, 10, Tick),
         new ShopSaleEvent(Entity, Item, 1, 5, Tick),
-        new PartyChangedEvent(Entity, PartyChangeKind.Joined, Tick),
+        new PartyChangedEvent(Key, PartyChangeKind.Joined, Key, Tick),
+        CreatePartyRoster(),
         new TradeCommittedEvent(Entity, Other, Tick),
+        CreateTradeUpdate(),
         new EffectAppliedEvent(Entity, Other, FixedString64.From("heal"), 5, 0, Tick),
     ];
 }

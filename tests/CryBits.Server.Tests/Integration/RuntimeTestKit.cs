@@ -24,6 +24,7 @@ using CryBits.Server.World;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
+using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
@@ -300,7 +301,8 @@ internal sealed class RuntimeHarness : IDisposable
         TickMetrics? tickMetrics = null,
         IServerZoneLayout? layout = null,
         int? eventBatchCapacity = null,
-        ISessionPresenceSink? presence = null)
+        ISessionPresenceSink? presence = null,
+        PartyRegistry? parties = null)
     {
         Content = ReplicationTestKit.NewContent();
         ZoneId = TestData.Zone;
@@ -382,7 +384,8 @@ internal sealed class RuntimeHarness : IDisposable
             tickMetrics: tickMetrics,
             aliasCapacity: aliasCapacity,
             eventBatchCapacity: eventBatchCapacity,
-            presence: presence);
+            presence: presence,
+            parties: parties);
 
         Readiness.Publish(Content);
     }
