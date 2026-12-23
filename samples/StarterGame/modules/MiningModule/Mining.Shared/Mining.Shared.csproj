@@ -1,13 +1,13 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
-    <ProjectReference Include="../../../src/CryBits.Contracts/CryBits.Contracts.csproj" />
+    <ProjectReference Include="../../../../../src/CryBits.Contracts/CryBits.Contracts.csproj" />
   </ItemGroup>
   <!-- Writes the serializer of each command, event and message. -->
   <PropertyGroup>
     <UseSharedCompilation>false</UseSharedCompilation>
   </PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../../../src/CryBits.CodeGen/CryBits.CodeGen.csproj"
+    <ProjectReference Include="../../../../../src/CryBits.CodeGen/CryBits.CodeGen.csproj"
                       OutputItemType="Analyzer"
                       ReferenceOutputAssembly="false" />
   </ItemGroup>

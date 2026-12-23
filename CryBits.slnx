@@ -1,8 +1,8 @@
 <Solution>
-  <Folder Name="/samples/MiningModule/">
-    <Project Path="samples/MiningModule/Mining.Client/Mining.Client.csproj" />
-    <Project Path="samples/MiningModule/Mining.Server/Mining.Server.csproj" />
-    <Project Path="samples/MiningModule/Mining.Shared/Mining.Shared.csproj" />
+  <Folder Name="/samples/StarterGame/modules/MiningModule/">
+    <Project Path="samples/StarterGame/modules/MiningModule/Mining.Client/Mining.Client.csproj" />
+    <Project Path="samples/StarterGame/modules/MiningModule/Mining.Server/Mining.Server.csproj" />
+    <Project Path="samples/StarterGame/modules/MiningModule/Mining.Shared/Mining.Shared.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/CryBits.Cli/CryBits.Cli.csproj" />
@@ -21,9 +21,6 @@
     <Project Path="src/CryBits.Rendering/CryBits.Rendering.csproj" />
     <Project Path="src/CryBits.Simulation/CryBits.Simulation.csproj" />
     <Project Path="src/CryBits.Server/CryBits.Server.csproj" />
-  </Folder>
-  <Folder Name="/tools/">
-    <Project Path="tools/CryBits.Movement.Playground/CryBits.Movement.Playground.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/CryBits.EndToEnd.Tests/CryBits.EndToEnd.Tests.csproj" />

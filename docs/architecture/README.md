@@ -108,7 +108,7 @@ src/       Core  Content  Content.Pipeline  Contracts  Simulation  Networking
            Persistence  Server  Rendering  Client  Editor  CodeGen  Testing
            Server.App  Client.App  Cli
 tests/     one test project per source project, plus EndToEnd and Architecture
-samples/   a small demo game and a sample module
+samples/   a small demo game with its example module
 ```
 
 `Server.App` and `Client.App` only start `Server` and `Client`. `Cli` is the `crybits` command:
