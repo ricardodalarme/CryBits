@@ -113,6 +113,48 @@ public sealed class EditorAgentTests
     });
 
     [Fact]
+    public Task Ctrl_Z_over_typed_text_undoes_what_was_typed_and_not_an_older_change() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        string folder = StarterGameCopy.Create();
+        try
+        {
+            var dialogs = new EditorAgentDialogs();
+            using var provider = EditorComposition.Build(
+                new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
+                dialogs);
+            ShellViewModel shell = provider.GetRequiredService<ShellViewModel>();
+            ShellWindow window = provider.GetRequiredService<ShellWindow>();
+            window.Show();
+            AvaloniaTestHost.Pump();
+            var agent = new EditorAgent(window, shell, dialogs);
+            CancellationToken ct = TestContext.Current.CancellationToken;
+            await agent.OpenAsync(folder, ct);
+            await agent.ChooseAsync("Modules", "Definitions", ct);
+            await agent.ClickAsync("Items", ct);
+            await agent.ClickAsync("Health potion", ct);
+            await agent.TypeAsync("42", "Price", commit: true, ct);
+            EditorSnapshot gold = await agent.ClickAsync("Gold", ct);
+            string? goldPrice = gold.Controls.Single(static c => c.Name == "Price").Value;
+            await agent.ClickAsync("Price", ct);
+            await agent.TypeAsync("7", "Price", commit: false, ct);
+
+            EditorSnapshot undone = await agent.PressAsync("Ctrl+Z", ct: ct);
+
+            Assert.Equal(goldPrice, undone.Controls.Single(static c => c.Name == "Price").Value);
+            Assert.True(shell.RedoCommand.CanExecute(null));
+            EditorSnapshot potion = await agent.ClickAsync("Health potion", ct);
+            Assert.Equal("42", potion.Controls.Single(static c => c.Name == "Price").Value);
+
+            window.Close();
+            AvaloniaTestHost.Pump();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    });
+
+    [Fact]
     public Task A_reference_is_chosen_with_the_keyboard_alone() => AvaloniaTestHost.RunAsync(async () =>
     {
         string folder = StarterGameCopy.CreateWithMiningModule();

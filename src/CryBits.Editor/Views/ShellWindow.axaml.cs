@@ -45,7 +45,19 @@ public sealed partial class ShellWindow : Window
             Key.Z or Key.Y => shell.RedoCommand,
             _ => null,
         };
-        if (command?.CanExecute(null) == true)
+        if (command is null)
+        {
+            return;
+        }
+
+        // A field keeps typed text until it loses focus. Commit it first, so undo takes back what was just
+        // typed instead of an older change that the field then writes over.
+        if (FocusManager?.GetFocusedElement() is TextBox)
+        {
+            FocusManager.Focus(null);
+        }
+
+        if (command.CanExecute(null))
         {
             command.Execute(null);
             e.Handled = true;
