@@ -96,4 +96,20 @@ public sealed class VariableStoreTests
             isVisible: (scope, key) => key != "secret");
         Assert.Equal("Bonus=7, Tier=3, Secret=", shown);
     }
+
+    [Theory]
+    [InlineData("not json")]
+    [InlineData("""{"gift":{"k":"s","v":true},"later":{"k":"z","v":1}}""")]
+    public void A_save_section_that_cannot_be_read_whole_is_saved_back_as_it_was(string saved)
+    {
+        var store = new VariableStore();
+        var character = new EntityKey(Guid.Parse("11111111-1111-4111-8111-111111111111"));
+
+        Assert.False(store.TryRestoreCharacterSection(character, saved));
+        store.SetSwitch(VariableScope.Character, character.Value, "new", true);
+
+        Assert.Equal(saved, store.CaptureCharacterSection(character)?.Data);
+        store.ClearOwner(VariableScope.Character, character.Value);
+        Assert.Null(store.CaptureCharacterSection(character));
+    }
 }

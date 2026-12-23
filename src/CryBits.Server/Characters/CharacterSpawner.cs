@@ -307,7 +307,7 @@ public sealed class CharacterSpawner : ICharacterSpawner
                     && !_variables.TryRestoreCharacterSection(new EntityKey(spawn.CharacterId), section.Data))
                 {
                     _logger.LogWarning(
-                        "The saved variables section of character {CharacterId} could not be parsed; starting with empty variables.",
+                        "The saved variables of character {CharacterId} could not all be read. What was read is used, the saved data is kept as it is, and changes made to variables in this session are not saved.",
                         spawn.CharacterId);
                 }
 
