@@ -101,17 +101,25 @@ public sealed class ModuleBuildTests
         var project = Directory.CreateTempSubdirectory("crybits-typo-project-").FullName;
         try
         {
-            foreach (var file in Directory.GetFiles(sample, "*", SearchOption.AllDirectories))
+            foreach (var file in Directory.EnumerateFiles(sample, "*", SearchOption.AllDirectories))
             {
                 var relative = Path.GetRelativePath(sample, file);
-                if (relative.StartsWith("modules", StringComparison.Ordinal))
+                if (Path.GetFileName(file).StartsWith(".crybits-probe-", StringComparison.Ordinal)
+                    || relative.StartsWith("modules", StringComparison.Ordinal))
                 {
                     continue;
                 }
 
                 var target = Path.Combine(project, relative);
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                File.Copy(file, target);
+                try
+                {
+                    File.Copy(file, target);
+                }
+                catch (FileNotFoundException)
+                {
+                    // Another test's content build probes folder identity with a short-lived marker file.
+                }
             }
 
             var folder = Directory.CreateDirectory(Path.Combine(project, "definitions", "mygame.ores")).FullName;
