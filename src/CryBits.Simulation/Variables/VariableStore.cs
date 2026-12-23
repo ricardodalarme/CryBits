@@ -79,10 +79,24 @@ public sealed class VariableStore
     /// <summary>The maximum number of world-scoped variables.</summary>
     public const int MaxWorldVariables = 1024;
 
+    private readonly Lock _worldGate = new();
     private readonly Dictionary<string, VariableValue> _world = new(StringComparer.Ordinal);
     private readonly Dictionary<(VariableScope Scope, Guid OwnerId), Dictionary<string, VariableValue>> _scoped = [];
     private readonly Dictionary<Guid, string> _unreadable = [];
     private readonly List<VariableChange> _changes = [];
+    private long _worldRevision;
+
+    /// <summary>Monotonically increasing revision bumped whenever a world-scope variable changes.</summary>
+    public long WorldRevision
+    {
+        get
+        {
+            lock (_worldGate)
+            {
+                return _worldRevision;
+            }
+        }
+    }
 
     /// <summary>Changes recorded since the last <see cref="DrainChanges"/> call.</summary>
     public IReadOnlyList<VariableChange> PendingChanges => _changes;
@@ -134,7 +148,10 @@ public sealed class VariableStore
         ArgumentNullException.ThrowIfNull(key);
         if (scope == VariableScope.World)
         {
-            return _world.TryGetValue(key, out value);
+            lock (_worldGate)
+            {
+                return _world.TryGetValue(key, out value);
+            }
         }
 
         if (_scoped.TryGetValue((scope, ownerId), out var map))
@@ -381,7 +398,22 @@ public sealed class VariableStore
     }
 
     /// <summary>Serializes all world variables in sorted key order for durable storage.</summary>
-    public string ExportWorldJson() => SerializeMap(_world);
+    public string ExportWorldJson()
+    {
+        lock (_worldGate)
+        {
+            return SerializeMap(_world);
+        }
+    }
+
+    /// <summary>Atomically captures the current world revision and serialized JSON for off-tick persistence.</summary>
+    public (long Revision, string Json) CaptureWorldSnapshot()
+    {
+        lock (_worldGate)
+        {
+            return (_worldRevision, SerializeMap(_world));
+        }
+    }
 
     /// <summary>Restores world variables from JSON produced by <see cref="ExportWorldJson"/>.</summary>
     public bool TryImportWorldJson(string json)
@@ -391,15 +423,18 @@ public sealed class VariableStore
             return false;
         }
 
-        _world.Clear();
-        foreach (var (key, value) in entries)
+        lock (_worldGate)
         {
-            if (_world.Count >= MaxWorldVariables)
+            _world.Clear();
+            foreach (var (key, value) in entries)
             {
-                break;
-            }
+                if (_world.Count >= MaxWorldVariables)
+                {
+                    break;
+                }
 
-            _world[key] = value;
+                _world[key] = value;
+            }
         }
 
         return true;
@@ -427,13 +462,22 @@ public sealed class VariableStore
 
         if (scope == VariableScope.World)
         {
-            if (!_world.ContainsKey(key) && _world.Count >= MaxWorldVariables)
+            VariableValue prev;
+            lock (_worldGate)
             {
-                return false;
+                if (!_world.ContainsKey(key) && _world.Count >= MaxWorldVariables)
+                {
+                    return false;
+                }
+
+                _world.TryGetValue(key, out prev);
+                _world[key] = next;
+                if (!prev.Equals(next))
+                {
+                    _worldRevision++;
+                }
             }
 
-            _world.TryGetValue(key, out var prev);
-            _world[key] = next;
             if (!prev.Equals(next))
             {
                 _changes.Add(new VariableChange(scope, Guid.Empty, key, prev, next));

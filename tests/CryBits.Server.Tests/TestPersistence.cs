@@ -301,9 +301,26 @@ internal sealed class FakePersistenceScope : IPersistenceScope
 
     public IItemHistoryRepository History { get; } = new FakeItemHistoryRepository();
 
+    public IWorldVariableRepository WorldVariables { get; } = new FakeWorldVariableRepository();
+
     public IUnitOfWork UnitOfWork { get; } = new NoopUnitOfWork();
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+}
+
+internal sealed class FakeWorldVariableRepository : IWorldVariableRepository
+{
+    private readonly Dictionary<string, WorldVariableStateRecord> _rows = new(StringComparer.Ordinal);
+
+    public Task<WorldVariableStateRecord?> GetAsync(string scopeKey, CancellationToken cancellationToken = default) =>
+        Task.FromResult(_rows.TryGetValue(scopeKey, out var record) ? record : null);
+
+    public Task SaveAsync(string scopeKey, string stateJson, DateTimeOffset updatedAt, CancellationToken cancellationToken = default)
+    {
+        var version = _rows.TryGetValue(scopeKey, out var existing) ? existing.Version + 1 : 1;
+        _rows[scopeKey] = new WorldVariableStateRecord(scopeKey, stateJson, version, updatedAt);
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class FakePersistenceStoreFactory : IPersistenceStoreFactory

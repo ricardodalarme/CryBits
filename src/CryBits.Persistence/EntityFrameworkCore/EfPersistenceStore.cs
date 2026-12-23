@@ -48,6 +48,7 @@ public sealed class EfPersistenceStore : IAsyncDisposable
         ContentRevisions = new EfContentRevisionRepository(context);
         Outbox = new EfOutboxRepository(context, clock);
         History = new EfItemHistoryRepository(context);
+        WorldVariables = new EfWorldVariableRepository(context);
         UnitOfWork = new EfUnitOfWork(context);
     }
 
@@ -74,6 +75,9 @@ public sealed class EfPersistenceStore : IAsyncDisposable
 
     /// <summary>The append-only item and money history of this scope.</summary>
     public IItemHistoryRepository History { get; }
+
+    /// <summary>The durable world-scope variables repository of this scope.</summary>
+    public IWorldVariableRepository WorldVariables { get; }
 
     /// <summary>The unit of work of this scope.</summary>
     public IUnitOfWork UnitOfWork { get; }
