@@ -36,7 +36,7 @@ internal static class DefinitionSectionReader
     {
         var registry = effects ?? EffectRegistry.BuiltIn;
         var reader = new SectionPayloadReader(payload);
-        reader.ReadHeader(DefinitionsMagic, "definitions", 3);
+        reader.ReadHeader(DefinitionsMagic, "definitions", 4);
 
         var classes = ReadClasses(ref reader);
         var items = ReadItems(ref reader, registry);
@@ -534,6 +534,46 @@ internal static class DefinitionSectionReader
                 tiles.Add(new TilesetTile(index, sourceX, sourceY, width, height, blocked, (TileFlags)rawFlags));
             }
 
+            var autotileCount = reader.ReadUInt32();
+            reader.EnsureCount(autotileCount, 9);
+            var autotiles = ImmutableArray.CreateBuilder<AutotileDefinition>(checked((int)autotileCount));
+            for (var autotile = 0; autotile < autotileCount; autotile++)
+            {
+                var autotileName = reader.ReadString();
+                var rawLayout = reader.ReadByte();
+                if (!Enum.IsDefined((AutotileLayout)rawLayout))
+                {
+                    throw new SectionDecodeException(
+                        FormattableString.Invariant($"The autotile layout value {rawLayout} is not defined."),
+                        reader.Offset);
+                }
+
+                var layout = (AutotileLayout)rawLayout;
+                var autotileTileCount = reader.ReadUInt32();
+                reader.EnsureCount(autotileTileCount, sizeof(int));
+                var autotileTiles = ImmutableArray.CreateBuilder<int>(checked((int)autotileTileCount));
+                for (var tile = 0; tile < autotileTileCount; tile++)
+                {
+                    autotileTiles.Add(reader.ReadInt32());
+                }
+
+                if (autotileTileCount != AutotileRules.TileCount(layout))
+                {
+                    throw new SectionDecodeException(
+                        FormattableString.Invariant(
+                            $"The {layout} autotile needs {AutotileRules.TileCount(layout)} tiles, but it declares {autotileTileCount}."),
+                        reader.Offset);
+                }
+
+                autotiles.Add(
+                    new AutotileDefinition
+                    {
+                        Name = autotileName,
+                        Layout = layout,
+                        Tiles = autotileTiles.MoveToImmutable(),
+                    });
+            }
+
             builder.Add(
                 new TilesetDefinition
                 {
@@ -544,6 +584,7 @@ internal static class DefinitionSectionReader
                     TileWidth = tileWidth,
                     TileHeight = tileHeight,
                     Tiles = tiles.MoveToImmutable(),
+                    Autotiles = autotiles.MoveToImmutable(),
                 });
         }
 

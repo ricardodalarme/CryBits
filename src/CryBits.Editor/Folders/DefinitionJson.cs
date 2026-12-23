@@ -339,6 +339,16 @@ internal static class DefinitionJson
                 Enum.GetValues<TileFlags>().Where(flag => flag != TileFlags.None && tile.Flags.HasFlag(flag)),
                 static flag => JsonValue.Create(Name(flag))),
         });
+        if (!value.Autotiles.IsDefaultOrEmpty)
+        {
+            json["autotiles"] = Array(value.Autotiles, static autotile => new JsonObject
+            {
+                ["name"] = autotile.Name,
+                ["layout"] = Name(autotile.Layout),
+                ["tiles"] = Array(autotile.Tiles, static index => JsonValue.Create(index)),
+            });
+        }
+
         return json;
     }
 

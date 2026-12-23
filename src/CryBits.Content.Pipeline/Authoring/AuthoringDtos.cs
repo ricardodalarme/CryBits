@@ -224,6 +224,17 @@ internal sealed class TilesetDto
     public int? TileHeight { get; set; }
 
     public List<TilesetTileDto>? Tiles { get; set; }
+
+    public List<AutotileDto>? Autotiles { get; set; }
+}
+
+internal sealed class AutotileDto
+{
+    public string? Name { get; set; }
+
+    public string? Layout { get; set; }
+
+    public List<int>? Tiles { get; set; }
 }
 
 internal sealed class TilesetTileDto

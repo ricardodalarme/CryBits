@@ -30,6 +30,12 @@ public static class ValidationCodes
     /// <summary>Two tiles of one tileset share a tile index.</summary>
     public const string DuplicateTilesetIndex = "content.identity.duplicate-tileset-index";
 
+    /// <summary>An autotile rule has an empty or duplicate name, or the wrong number of tiles.</summary>
+    public const string InvalidAutotile = "content.identity.invalid-autotile";
+
+    /// <summary>An autotile rule references a tile index the tileset does not define.</summary>
+    public const string MissingAutotileTile = "content.reference.missing-autotile-tile";
+
     /// <summary>An enum field holds a value that the enum does not define.</summary>
     public const string UndefinedEnum = "content.identity.undefined-enum";
 
