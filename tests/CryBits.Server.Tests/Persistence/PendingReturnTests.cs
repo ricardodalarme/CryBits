@@ -313,7 +313,8 @@ public sealed class PendingReturnTests
             CharacterRecord second,
             string changeType,
             string changeJson,
-            Guid changeId)
+            Guid changeId,
+        System.Collections.Immutable.ImmutableArray<CryBits.Persistence.Models.ItemHistoryRecord> history = default)
         {
             Joint.Add(first);
             Joint.Add(second);

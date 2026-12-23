@@ -43,6 +43,8 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
     private readonly Dictionary<TransferKey, Guid> _pendingTransfers = [];
     private readonly CancellationTokenSource _lifetime = new();
     private readonly byte[] _run = RandomNumberGenerator.GetBytes(16);
+    // Rows built but not yet handed to a batch, oldest first.
+    private readonly List<ItemHistoryRecord> _built = [];
     private ImmutableArray<ItemHistoryRecord> _unstored = [];
     private Task? _loop;
     private bool _seeded;
@@ -104,7 +106,7 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
             _logger.LogError(
                 exception,
                 "The item history writer could not flush on shutdown; {Count} change(s) are not in the ledger.",
-                _unstored.Length + _journal.Count);
+                _unstored.Length + _built.Count + _journal.Count);
         }
     }
 
@@ -202,18 +204,25 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
         }
     }
 
-    private ImmutableArray<ItemHistoryRecord> TakeRows()
+    /// <summary>Turns the history of one trade into ledger rows, for the caller to store with the trade.</summary>
+    /// <param name="facts">The trade's facts.</param>
+    /// <returns>The rows. This writer does not append them.</returns>
+    /// <remarks>
+    /// Memory only, so the tick thread may call it. Facts queued before the trade are turned into rows first,
+    /// which keeps each item's trace in order.
+    /// </remarks>
+    public ImmutableArray<ItemHistoryRecord> BuildTradeRows(ImmutableArray<ItemHistoryFact> facts)
     {
-        var facts = new List<ItemHistoryFact>(BatchSize);
-        if (_journal.Drain(facts, BatchSize) == 0)
+        if (facts.IsDefaultOrEmpty)
         {
             return [];
         }
 
-        var now = _timeProvider.GetUtcNow();
-        var rows = new List<ItemHistoryRecord>(facts.Count);
+        var rows = new List<ItemHistoryRecord>(facts.Length);
         lock (_stateGate)
         {
+            BuildQueuedRowsLocked(int.MaxValue);
+            var now = _timeProvider.GetUtcNow();
             foreach (var fact in facts)
             {
                 AppendFactRowLocked(fact, now, rows);
@@ -221,6 +230,38 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
         }
 
         return [.. rows];
+    }
+
+    private ImmutableArray<ItemHistoryRecord> TakeRows()
+    {
+        lock (_stateGate)
+        {
+            BuildQueuedRowsLocked(BatchSize - _built.Count);
+            var count = Math.Min(BatchSize, _built.Count);
+            if (count == 0)
+            {
+                return [];
+            }
+
+            ImmutableArray<ItemHistoryRecord> batch = [.. _built.GetRange(0, count)];
+            _built.RemoveRange(0, count);
+            return batch;
+        }
+    }
+
+    private void BuildQueuedRowsLocked(int maximum)
+    {
+        var facts = new List<ItemHistoryFact>();
+        if (maximum <= 0 || _journal.Drain(facts, maximum) == 0)
+        {
+            return;
+        }
+
+        var now = _timeProvider.GetUtcNow();
+        foreach (var fact in facts)
+        {
+            AppendFactRowLocked(fact, now, _built);
+        }
     }
 
     private void AppendFactRowLocked(ItemHistoryFact fact, DateTimeOffset now, List<ItemHistoryRecord> rows)

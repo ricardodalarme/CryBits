@@ -1889,7 +1889,8 @@ public sealed class TickCharacterPersistenceTests
             CharacterRecord second,
             string changeType,
             string changeJson,
-            Guid changeId)
+            Guid changeId,
+        System.Collections.Immutable.ImmutableArray<CryBits.Persistence.Models.ItemHistoryRecord> history = default)
         {
             if (!Accept)
             {
@@ -1950,7 +1951,8 @@ public sealed class TickCharacterPersistenceTests
             CharacterRecord second,
             string changeType,
             string changeJson,
-            Guid changeId) => false;
+            Guid changeId,
+        System.Collections.Immutable.ImmutableArray<CryBits.Persistence.Models.ItemHistoryRecord> history = default) => false;
 
         public bool IsJointSavePending(Guid changeId) => false;
 

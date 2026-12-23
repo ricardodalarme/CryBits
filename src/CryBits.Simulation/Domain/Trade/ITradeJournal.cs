@@ -38,4 +38,10 @@ public interface ITradeJournal
     /// the tick wait on a database.
     /// </remarks>
     bool IsStored(TradeId trade) => true;
+
+    /// <summary>
+    /// Whether this journal writes <see cref="TradeJournalEntry.History"/> itself, together with the two
+    /// characters. Otherwise the trade system reports those facts to the history journal.
+    /// </summary>
+    bool StoresHistory => false;
 }

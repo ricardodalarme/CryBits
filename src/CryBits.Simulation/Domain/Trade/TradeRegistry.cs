@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts;
@@ -6,6 +7,7 @@ using CryBits.Core.Time;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Simulation.Systems.Inventory;
+using CryBits.Simulation.Domain.History;
 
 namespace CryBits.Simulation.Domain.Trade;
 
@@ -118,6 +120,9 @@ public sealed class TradeRegistry : IInventoryReservationQuery
     /// persistence worker reports the pair stored instead of merely accepted.
     /// </remarks>
     public bool IsStored(TradeId trade) => _journal.IsStored(trade);
+
+    /// <summary>Whether the trade journal writes a trade's history with the trade.</summary>
+    public bool JournalStoresHistory => _journal.StoresHistory;
 
     /// <summary>
     /// Gets the change facts recorded since the last drain, in mutation order.
@@ -685,6 +690,7 @@ public sealed class TradeRegistry : IInventoryReservationQuery
     /// <param name="failure"><see cref="TradeFailure.None"/> on success; otherwise the reason the trade cancelled.</param>
     /// <param name="equipmentA">The current equipment of the first participant, for the journal.</param>
     /// <param name="equipmentB">The current equipment of the second participant, for the journal.</param>
+    /// <param name="history">The history facts of the trade, carried to the journal.</param>
     /// <returns><see langword="true"/> when the journal accepted the transfer and the plan may be applied.</returns>
     /// <remarks>
     /// <para>
@@ -706,7 +712,8 @@ public sealed class TradeRegistry : IInventoryReservationQuery
         out TradeCommitPlan plan,
         out TradeFailure failure,
         EquipmentState? equipmentA = null,
-        EquipmentState? equipmentB = null)
+        EquipmentState? equipmentB = null,
+        ImmutableArray<ItemHistoryFact> history = default)
     {
         ArgumentNullException.ThrowIfNull(content);
 
@@ -793,6 +800,7 @@ public sealed class TradeRegistry : IInventoryReservationQuery
         {
             EquipmentA = equipmentA,
             EquipmentB = equipmentB,
+            History = history.IsDefault ? [] : history,
         };
 
         if (!_journal.TryRecord(entry))

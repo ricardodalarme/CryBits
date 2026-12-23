@@ -921,7 +921,8 @@ public sealed class AdminCommandsTests
             CharacterRecord second,
             string changeType,
             string changeJson,
-            Guid changeId) => false;
+            Guid changeId,
+        System.Collections.Immutable.ImmutableArray<CryBits.Persistence.Models.ItemHistoryRecord> history = default) => false;
 
         public bool IsJointSavePending(Guid changeId) => false;
 

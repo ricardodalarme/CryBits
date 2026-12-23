@@ -45,13 +45,15 @@ public interface ICharacterPersistenceWorker
     /// <param name="changeType">The stable outbox type of the change record that describes the pair.</param>
     /// <param name="changeJson">The opaque change record written in the same transaction.</param>
     /// <param name="changeId">The identity of the change record, used to query whether this exact pair is stored.</param>
+    /// <param name="history">Ledger rows written in the same transaction as the pair, or empty.</param>
     /// <returns><see langword="true"/> when the pair was accepted.</returns>
     bool TryEnqueueJointSave(
         CryBits.Persistence.Models.CharacterRecord first,
         CryBits.Persistence.Models.CharacterRecord second,
         string changeType,
         string changeJson,
-        Guid changeId);
+        Guid changeId,
+        System.Collections.Immutable.ImmutableArray<CryBits.Persistence.Models.ItemHistoryRecord> history = default);
 
     /// <summary>Whether the joint save with this exact change identity is still pending.</summary>
     /// <param name="changeId">The identity supplied when the pair was enqueued.</param>

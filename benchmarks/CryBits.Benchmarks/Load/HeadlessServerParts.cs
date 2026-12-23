@@ -90,7 +90,8 @@ internal sealed class InMemoryPersistenceWorker : ICharacterPersistenceWorker
         CharacterRecord second,
         string changeType,
         string changeJson,
-        Guid changeId) => true;
+        Guid changeId,
+        System.Collections.Immutable.ImmutableArray<ItemHistoryRecord> history = default) => true;
 
     /// <inheritdoc />
     public bool IsJointSavePending(Guid changeId) => false;

@@ -91,14 +91,18 @@ public sealed class EfCharacterPersistenceWorker : ICharacterPersistenceWorker
         CryBits.Persistence.Models.CharacterRecord second,
         string changeType,
         string changeJson,
-        Guid changeId)
+        Guid changeId,
+        System.Collections.Immutable.ImmutableArray<CryBits.Persistence.Models.ItemHistoryRecord> history = default)
     {
         var now = _timeProvider.GetUtcNow();
         return _worker.TryEnqueueTogether(
             first,
             second,
             new CryBits.Persistence.Outbox.OutboxMessage(
-                changeId, changeType, changeJson, now, ProcessedAt: null, Attempts: 0));
+                changeId, changeType, changeJson, now, ProcessedAt: null, Attempts: 0)
+            {
+                History = history.IsDefault ? [] : history,
+            });
     }
 
     /// <inheritdoc />

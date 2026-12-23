@@ -1,3 +1,6 @@
+using System.Collections.Immutable;
+using CryBits.Persistence.Models;
+
 namespace CryBits.Persistence.Outbox;
 
 /// <summary>
@@ -37,6 +40,11 @@ public sealed record OutboxMessage(
 {
     /// <summary>The number of failed attempts after which a message is dead-lettered.</summary>
     public const int MaxAttempts = 10;
+
+    /// <summary>
+    /// Ledger rows written in the same transaction as this message. They are not part of the stored message.
+    /// </summary>
+    public ImmutableArray<ItemHistoryRecord> History { get; init; } = [];
 
     private readonly Guid _id = ModelValidation.RequireId(Id, nameof(Id));
     private readonly string _type = ModelValidation.RequireText(Type, nameof(Type));
