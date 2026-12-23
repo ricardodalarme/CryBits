@@ -104,7 +104,8 @@ public sealed class EditorToolTests
         foreach (string file in Directory.EnumerateFiles(source, "*", SearchOption.AllDirectories))
         {
             string relative = Path.GetRelativePath(source, file);
-            if (relative.Equals("modules", StringComparison.Ordinal)
+            if (Path.GetFileName(file).StartsWith(".crybits-probe-", StringComparison.Ordinal)
+                || relative.Equals("modules", StringComparison.Ordinal)
                 || relative.StartsWith("modules" + Path.DirectorySeparatorChar, StringComparison.Ordinal))
             {
                 continue;
