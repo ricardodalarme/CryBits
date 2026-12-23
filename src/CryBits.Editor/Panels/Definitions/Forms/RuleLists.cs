@@ -136,14 +136,14 @@ internal static class RuleLists
             Number("Amount", "Amount", typeof(long), When(
                 EffectKind.ChangeVital, EffectKind.Heal, EffectKind.Damage, EffectKind.Drain, EffectKind.GiveItem,
                 EffectKind.TakeItem, EffectKind.GiveExperience, EffectKind.GiveStatPoints, EffectKind.SetVariable,
-                EffectKind.ApplyStatus)),
+                EffectKind.ApplyStatus)) with { DefaultValue = 1L },
             Number("Max", "Highest (random)", typeof(long), When(EffectKind.SetVariable)),
             Text("Formula", "Amount formula", When(
                 EffectKind.ChangeVital, EffectKind.Heal, EffectKind.Damage, EffectKind.Drain, EffectKind.GiveItem,
                 EffectKind.TakeItem, EffectKind.GiveExperience, EffectKind.GiveStatPoints, EffectKind.SetVariable)),
             Number("Percent", "Percent", typeof(int), When(EffectKind.Drain, EffectKind.Revive)) with { DefaultValue = 100 },
             Enum<EffectTarget>("Target", "Applies to", authored),
-            Number("Radius", "Area radius (tiles)", typeof(int), authored) with { Minimum = 0 },
+            Number("Radius", "Area radius (tiles)", typeof(int), authored) with { Minimum = 0, DefaultValue = 1 },
             Number("Chance", "Chance %", typeof(int), authored) with { Minimum = 0, Maximum = 100, DefaultValue = 100 },
             Conditions("Conditions", "Only when") with { VisibleFor = authored },
             Carried("Original", typeof(Effect)),
