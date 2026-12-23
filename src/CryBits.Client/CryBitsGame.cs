@@ -195,9 +195,29 @@ internal sealed partial class CryBitsGame : Game
             if (screen == "Register")
             {
                 _screens.ConfirmPassword = () => _interface.PasswordBox("Confirm").Password ?? string.Empty;
+                _screens.RegistrationEmail = () => _interface.TextBox("Email").Text ?? string.Empty;
             }
 
             _interface.TextBox("Username").IsFocused = true;
+        }
+        else if (screen == "Recover")
+        {
+            _screens.RecoveryInputs = () => (
+                _interface.TextBox("RecoverUsername").Text ?? string.Empty,
+                _interface.TextBox("RecoveryCode").Text ?? string.Empty,
+                _interface.PasswordBox("RecoverPassword").Password ?? string.Empty,
+                _interface.PasswordBox("RecoverConfirm").Password ?? string.Empty);
+            _interface.TextBox("RecoverUsername").IsFocused = true;
+        }
+        else if (screen == "Account")
+        {
+            _screens.ChangePasswordInputs = () => (
+                _interface.PasswordBox("CurrentPassword").Password ?? string.Empty,
+                _interface.PasswordBox("NewPassword").Password ?? string.Empty,
+                _interface.PasswordBox("NewConfirm").Password ?? string.Empty);
+            _screens.DeleteAccountPassword = () =>
+                _interface.PasswordBox("DeletePassword").Password ?? string.Empty;
+            _interface.PasswordBox("CurrentPassword").IsFocused = true;
         }
         else if (screen == "Characters")
         {

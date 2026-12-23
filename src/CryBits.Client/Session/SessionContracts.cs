@@ -114,7 +114,20 @@ public interface IClientSessionCommands
         string username,
         string password,
         CancellationToken cancellationToken = default) =>
-        Task.FromResult(ClientCommandResult.Fail("This server cannot create accounts yet."));
+        RegisterAsync(username, password, string.Empty, cancellationToken);
+
+    /// <summary>Creates an account with an optional recovery email address.</summary>
+    /// <param name="username">The account name: letters, digits and underscores.</param>
+    /// <param name="password">The password, at least eight characters.</param>
+    /// <param name="email">An optional recovery email address, or blank for none.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>Success, or why the server refused.</returns>
+    Task<ClientCommandResult> RegisterAsync(
+        string username,
+        string password,
+        string email,
+        CancellationToken cancellationToken = default) =>
+        RegisterAsync(username, password, cancellationToken);
 
     /// <summary>Lists the account's characters.</summary>
     Task<CharacterListResult> ListCharactersAsync(CancellationToken cancellationToken = default);

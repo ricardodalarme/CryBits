@@ -39,12 +39,14 @@ public interface IRegistrationService
     /// <param name="username">The account name as typed.</param>
     /// <param name="password">The password; it is hashed and never stored or logged.</param>
     /// <param name="address">Where the request comes from, or <see langword="null"/> when unknown.</param>
+    /// <param name="email">An optional recovery email address, or blank for none.</param>
     /// <param name="cancellationToken">Cancels the database call.</param>
     /// <returns>The outcome, including the one-time recovery code on success.</returns>
     Task<RegistrationResult> RegisterAsync(
         string username,
         string password,
         string? address = null,
+        string? email = null,
         CancellationToken cancellationToken = default);
 }
 
@@ -102,6 +104,7 @@ public sealed class RegistrationService : IRegistrationService
         string username,
         string password,
         string? address = null,
+        string? email = null,
         CancellationToken cancellationToken = default)
     {
         if (!_open)
@@ -136,6 +139,16 @@ public sealed class RegistrationService : IRegistrationService
             return RegistrationResult.Failed(AccountError.InvalidPassword);
         }
 
+        string? normalizedEmail = null;
+        if (!string.IsNullOrWhiteSpace(email))
+        {
+            normalizedEmail = email.Trim();
+            if (!IsValidEmail(normalizedEmail))
+            {
+                return RegistrationResult.Failed(AccountError.InvalidEmail);
+            }
+        }
+
         var recoveryCode = RecoveryCodes.Generate();
         var canonicalRecoveryCode = RecoveryCodes.Normalize(recoveryCode);
         var now = _time.GetUtcNow();
@@ -151,7 +164,8 @@ public sealed class RegistrationService : IRegistrationService
             now,
             now,
             await _passwordHasher.HashAsync(canonicalRecoveryCode, cancellationToken).ConfigureAwait(false),
-            _passwordHasher.Scheme);
+            _passwordHasher.Scheme,
+            Email: normalizedEmail);
 
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
         var stored = await scope.Accounts.CreateAsync(account, cancellationToken).ConfigureAwait(false);
@@ -168,5 +182,20 @@ public sealed class RegistrationService : IRegistrationService
 
         _logger.LogWarning("Account creation failed with {ErrorCode}.", stored.Error.Code);
         return RegistrationResult.Failed(AccountError.Internal);
+    }
+
+    private static bool IsValidEmail(string email)
+    {
+        if (email.Length > AccountRecord.MaxEmailLength)
+        {
+            return false;
+        }
+
+        var at = email.IndexOf('@');
+        return at > 0
+            && at == email.LastIndexOf('@')
+            && at < email.Length - 1
+            && email.Contains('.', StringComparison.Ordinal)
+            && !email.Any(static character => char.IsWhiteSpace(character) || char.IsControl(character));
     }
 }

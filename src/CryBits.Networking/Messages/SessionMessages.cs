@@ -47,6 +47,7 @@ public enum AccountError : byte
     EmailRecoveryUnavailable = 22,
     AccountNotFound = 23,
     UnknownLook = 24,
+    InvalidEmail = 25,
 }
 
 /// <summary>First client message. <c>Contract</c> is filled by development builds so a mismatch can be named.</summary>
@@ -96,11 +97,11 @@ public readonly partial record struct KeyframeRequest(Guid ZoneId, uint LastSnap
 [Message("net.keyframe_response")]
 public readonly partial record struct KeyframeResponse(Guid ZoneId, uint SnapshotSequence, ReadOnlyMemory<byte> Payload);
 
-/// <summary>Creates an account.</summary>
+/// <summary>Creates an account. An optional email address enables email password recovery.</summary>
 [Message("net.register")]
-public readonly partial record struct Register(string Username, string Password)
+public readonly partial record struct Register(string Username, string Password, string Email = "")
 {
-    /// <summary>Names the type only, so a password never reaches a log.</summary>
+    /// <summary>Names the type only, so a password and email address never reach a log.</summary>
     public override string ToString() => nameof(Register);
 }
 

@@ -298,9 +298,25 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
     /// <param name="password">The password, at least eight characters.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>Success, or why the server refused.</returns>
+    public Task<ClientCommandResult> RegisterAsync(
+        string username,
+        string password,
+        CancellationToken cancellationToken = default) =>
+        RegisterAsync(username, password, string.Empty, cancellationToken);
+
+    /// <summary>
+    /// Creates an account with an optional recovery email address. The session is disconnected
+    /// afterwards, so the next login starts clean.
+    /// </summary>
+    /// <param name="username">The account name: letters, digits and underscores.</param>
+    /// <param name="password">The password, at least eight characters.</param>
+    /// <param name="email">An optional recovery email address, or blank for none.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>Success, or why the server refused.</returns>
     public async Task<ClientCommandResult> RegisterAsync(
         string username,
         string password,
+        string email,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
@@ -319,7 +335,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
             using var deadline = CreateDeadline(cancellationToken);
             await SendAsync(
                     MessageIds.Register,
-                    new Register(username, password),
+                    new Register(username, password, email ?? string.Empty),
                     deadline.Token)
                 .ConfigureAwait(false);
             RegisterResult result = await ReadAsync<RegisterResult>(MessageIds.RegisterResult, deadline.Token)
@@ -653,6 +669,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
         AccountError.InvalidCurrentPassword => "That password is not correct.",
         AccountError.EmailRecoveryUnavailable => "Email recovery is not available on this server.",
         AccountError.AccountNotFound => "That account does not exist.",
+        AccountError.InvalidEmail => "That email address is not valid.",
         _ => "The server could not complete the request.",
     };
 

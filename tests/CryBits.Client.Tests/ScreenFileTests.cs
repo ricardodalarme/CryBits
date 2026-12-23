@@ -10,7 +10,7 @@ namespace CryBits.Client.Tests;
 
 public sealed class ScreenFileTests
 {
-    public static TheoryData<string> Screens => ["Login", "Register", "Characters", "Hud"];
+    public static TheoryData<string> Screens => ["Login", "Register", "Recover", "Characters", "Account", "Hud"];
 
     [Theory]
     [MemberData(nameof(Screens))]
