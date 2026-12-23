@@ -32,8 +32,12 @@ namespace CryBits.Simulation.Systems.Spawning;
 /// The system keeps an index from placement to live entity, so a spawned placement is never searched for
 /// again and each tick only examines the placements that are due: the ones that never spawned, are waiting
 /// on a blocked tile, or lost their entity. The index is seeded once from any matching entity already in
-/// the zone and follows despawns and component removals recorded on the world's change set, so a destroyed
-/// or unbound NPC frees its placement again without scanning every entity of the zone.
+/// the zone and validates every bound owner each tick: the entity must still be alive and still carry
+/// <see cref="NpcState"/> and <see cref="SpawnComponent"/>. Validating the bound owners costs O(bound)
+/// and does not rely on transient change records, so a destruction or component removal that happens
+/// after this system runs in the tick, or a change set cleared at tick end, still frees the placement on
+/// the next tick. A placement has at most one owner; when seeding finds duplicate matching entities, the
+/// first in ascending handle order keeps the placement.
 /// </para>
 /// <para>
 /// An initial spawn is a structural operation, but the entity needs eight components before any other
@@ -76,10 +80,12 @@ public sealed class NpcSpawnSystem : ISystem
     private const int SpawnIndexStride = 65536;
 
     private readonly List<PlacementEntry> _entries = [];
+    private readonly List<EntityHandle> _entryOwners = [];
     private readonly Dictionary<(MapId Map, int PlacementIndex), int> _slots = [];
     private readonly Dictionary<EntityHandle, int> _owners = [];
     private readonly SortedSet<int> _pending = [];
     private readonly List<int> _due = [];
+    private readonly List<EntityHandle> _stale = [];
 
     private MapCatalogCollision? _collision;
     private ContentSnapshot? _collisionContent;
@@ -145,10 +151,12 @@ public sealed class NpcSpawnSystem : ISystem
         _preparedContent = context.Content;
         _preparedWorld = world;
         _entries.Clear();
+        _entryOwners.Clear();
         _slots.Clear();
         _owners.Clear();
         _pending.Clear();
         _due.Clear();
+        _stale.Clear();
 
         var maps = context.Content.Maps.All;
         for (var mapOrdinal = 0; mapOrdinal < maps.Length; mapOrdinal++)
@@ -175,6 +183,7 @@ public sealed class NpcSpawnSystem : ISystem
                     placementIndex,
                     mapOrdinal,
                     definition));
+                _entryOwners.Add(EntityHandle.None);
                 _slots[(map.Definition.Id, placementIndex)] = entryIndex;
                 _pending.Add(entryIndex);
             }
@@ -205,6 +214,10 @@ public sealed class NpcSpawnSystem : ISystem
     }
 
     /// <summary>Releases placements whose indexed entity was destroyed or lost its NPC binding.</summary>
+    /// <remarks>
+    /// The check validates the bound owners instead of reading the change set, because the change set is
+    /// cleared at tick end and later systems may destroy or strip the entity after this system has run.
+    /// </remarks>
     private void ReleaseUnbound(World world)
     {
         if (_owners.Count == 0)
@@ -212,22 +225,56 @@ public sealed class NpcSpawnSystem : ISystem
             return;
         }
 
-        var changes = world.Changes.StructuralChanges;
-        for (var index = 0; index < changes.Length; index++)
+        _stale.Clear();
+        foreach (var pair in _owners)
         {
-            var change = changes[index];
-            if (change.Kind == StructuralChangeKind.Despawned
-                || (change.Kind == StructuralChangeKind.ComponentRemoved
-                    && (change.ComponentId == ComponentId.NpcState || change.ComponentId == ComponentId.Spawn)))
+            var handle = pair.Key;
+            if (!world.Entities.IsAlive(handle)
+                || !world.Has<NpcState>(handle)
+                || !world.Has<SpawnComponent>(handle))
             {
-                Release(change.Entity);
+                _stale.Add(handle);
             }
         }
+
+        for (var index = 0; index < _stale.Count; index++)
+        {
+            Release(_stale[index]);
+        }
+
+        _stale.Clear();
     }
 
     /// <summary>Records that a placement now owns a live entity.</summary>
+    /// <remarks>
+    /// A placement has one owner. The first bound handle wins deterministically, so duplicate matching
+    /// entities cannot both own the placement and later free it twice. A handle already bound elsewhere is
+    /// released from its previous placement first, keeping both directions of the index consistent.
+    /// </remarks>
     private void Bind(int entryIndex, EntityHandle handle)
     {
+        var current = _entryOwners[entryIndex];
+        if (!current.IsNone)
+        {
+            if (current != handle)
+            {
+                return;
+            }
+
+            _pending.Remove(entryIndex);
+            return;
+        }
+
+        if (_owners.Remove(handle, out var previousEntry) && previousEntry != entryIndex)
+        {
+            if (_entryOwners[previousEntry] == handle)
+            {
+                _entryOwners[previousEntry] = EntityHandle.None;
+                _pending.Add(previousEntry);
+            }
+        }
+
+        _entryOwners[entryIndex] = handle;
         _owners[handle] = entryIndex;
         _pending.Remove(entryIndex);
     }
@@ -240,7 +287,11 @@ public sealed class NpcSpawnSystem : ISystem
             return;
         }
 
-        _pending.Add(entryIndex);
+        if (_entryOwners[entryIndex] == handle)
+        {
+            _entryOwners[entryIndex] = EntityHandle.None;
+            _pending.Add(entryIndex);
+        }
     }
 
     /// <summary>Creates the complete NPC at the placement tile and indexes it.</summary>
