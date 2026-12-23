@@ -64,6 +64,31 @@ public sealed class CharacterSnapshotProjectorTests
         Assert.Equal(900, record.State.PlayedTicks);
     }
 
+    // Periodic and logout saves both project onto the record the previous save produced.
+    [Fact]
+    public void ProjectionKeepsTheLookAcrossSuccessiveSaves()
+    {
+        var lookId = Guid.CreateVersion7();
+        var baseline = PersistenceTestKit.Record();
+        baseline = baseline.WithState(
+            baseline.State with { LookId = lookId },
+            baseline.ContentRevision,
+            baseline.UpdatedAt,
+            baseline.LastSeenAt);
+
+        var periodic = PersistenceTestKit.Snapshot();
+        Assert.True(
+            CharacterSnapshotProjector.TryProject(baseline, in periodic, Written, out var saved, out var error),
+            error);
+        var logout = PersistenceTestKit.Snapshot(tick: 13);
+        Assert.True(
+            CharacterSnapshotProjector.TryProject(saved, in logout, Written.AddMinutes(1), out var final, out error),
+            error);
+
+        Assert.Equal(lookId, saved.State.LookId);
+        Assert.Equal(lookId, final.State.LookId);
+    }
+
     [Fact]
     public void ProjectionWritesTheCurrentSchemaEvenFromALegacyBaseline()
     {
