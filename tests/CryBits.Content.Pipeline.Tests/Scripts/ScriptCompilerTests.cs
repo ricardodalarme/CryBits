@@ -110,6 +110,27 @@ public sealed class ScriptCompilerTests
         }
     }
 
+    /// <summary>Code whose result differs between runs or machines, or runs outside the tick, is refused.</summary>
+    [Theory]
+    [InlineData("static int M(string s) => s.GetHashCode();")]
+    [InlineData("static int M(object o) => o.GetHashCode();")]
+    [InlineData("static object M(int[] v) => System.Linq.Enumerable.Shuffle(v);")]
+    [InlineData("static string M(string s) => s.ToUpper();")]
+    [InlineData("static int M(string a, string b) => string.Compare(a, b);")]
+    [InlineData("static int M(string a, string b) => a.CompareTo(b);")]
+    [InlineData("[System.Runtime.CompilerServices.ModuleInitializer] internal static void M() { }")]
+    [InlineData("~Probe() { }")]
+    [InlineData("static extern void M();")]
+    public void Compile_refuses_nondeterministic_and_off_tick_code(string member)
+    {
+        var source = $"public class Probe {{ {member} }}";
+
+        var result = new ScriptCompiler().Compile(ScriptRequests.One(source, ScriptTestApi.Reference, "Probe.cs"));
+
+        Assert.False(result.Success);
+        Assert.Contains(result.Diagnostics, diagnostic => diagnostic.Code.StartsWith("content.script.blocked.", StringComparison.Ordinal));
+    }
+
     /// <summary>The emitted assembly carries no script path or debug file name.</summary>
     [Fact]
     public void Compile_does_not_embed_source_paths()
@@ -349,8 +370,7 @@ public sealed class ScriptCompilerTests
 
             public static class Loader
             {
-                [System.Runtime.CompilerServices.ModuleInitializer]
-                internal static void Init() => ScriptLoadProbe.Touch();
+                static Loader() => ScriptLoadProbe.Touch();
             }
             """;
         var before = ScriptLoadProbe.Count;

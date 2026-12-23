@@ -68,7 +68,15 @@ public sealed class ServerGameState
         var skipped = new List<string>();
         IReadOnlyList<System.Reflection.Assembly> assemblies =
             ModuleFolder.Load(gameFolder, skipped.Add, "CryBits.Client", "CryBits.Rendering");
-        return BuildModel(assemblies, skipped);
+        GameModel model = BuildModel(assemblies, skipped);
+        if (assemblies.Count > 0)
+        {
+            model.Warn(
+                $"Running {assemblies.Count} module assemblies from '{Path.Combine(gameFolder, ModuleFolder.Name)}' "
+                + "with full trust: they can do anything this program can (ADR-074).");
+        }
+
+        return model;
     }
 
     private static GameModel BuildModel(
