@@ -94,6 +94,24 @@ public sealed class HudLayoutTests
 
     [Theory]
     [InlineData(1280, 720)]
+    [InlineData(1920, 1080)]
+    public void Trade_and_inventory_open_leave_every_control_reachable(int width, int height)
+    {
+        var hud = Hud.Load(width, height);
+        var screen = new Rect(0, 0, width, height);
+        string[] names = [.. FixedHud, "InventoryWindow", "TradeWindow"];
+        var overlaps =
+            from first in Enumerable.Range(0, names.Length)
+            from second in Enumerable.Range(first + 1, names.Length - first - 1)
+            where hud.Rect(names[first]).Overlaps(hud.Rect(names[second]))
+            select names[first] + " / " + names[second];
+
+        Assert.Empty(overlaps);
+        Assert.All(names, name => Assert.True(screen.Contains(hud.Rect(name)), name));
+    }
+
+    [Theory]
+    [InlineData(1280, 720)]
     [InlineData(960, 540)]
     public void The_hotbar_sits_in_the_top_right_corner(int width, int height)
     {
