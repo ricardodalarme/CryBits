@@ -1763,6 +1763,8 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
         try
         {
+            AdoptStagedCustomEquipment();
+
             // Ground items move before trades in the global-domain phase, so their custody effects commit
             // first; a refusal still aborts before any trade or snapshot is handed to the worker.
             for (var index = 0; index < _stagedCustody.Count; index++)
@@ -1846,6 +1848,51 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             lock (_stateGate)
             {
                 _pinnedDropOwners.Clear();
+            }
+        }
+    }
+
+    /// <summary>
+    /// Takes this tick's content-defined equipment for every character a staged custody effect or trade saves.
+    /// Those carry only the inventory and the built-in slots, so without it an item unequipped in the same tick
+    /// would be saved both in the bag and on the character.
+    /// </summary>
+    private void AdoptStagedCustomEquipment()
+    {
+        var saved = new HashSet<EntityKey>();
+        foreach (var staged in _stagedCustody)
+        {
+            if (staged.Kind == CustodyKind.Drop)
+            {
+                saved.Add(staged.Drop.Owner);
+            }
+            else if (staged.Kind == CustodyKind.Pickup)
+            {
+                saved.Add(staged.Pickup.Actor);
+                if (staged.Pickup.HasOwnerState)
+                {
+                    saved.Add(staged.Pickup.Owner);
+                }
+            }
+        }
+
+        foreach (var trade in _stagedTrades)
+        {
+            saved.Add(trade.Entry.ParticipantA);
+            saved.Add(trade.Entry.ParticipantB);
+        }
+
+        lock (_stateGate)
+        {
+            foreach (var snapshot in _stagedSnapshots)
+            {
+                if (saved.Contains(snapshot.Key) && _entriesByKey.TryGetValue(snapshot.Key, out var entry))
+                {
+                    entry.Raw = entry.Raw with
+                    {
+                        State = entry.Raw.State with { CustomEquipment = snapshot.Record.State.CustomEquipment },
+                    };
+                }
             }
         }
     }

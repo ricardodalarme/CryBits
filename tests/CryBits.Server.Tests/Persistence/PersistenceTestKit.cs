@@ -32,7 +32,8 @@ internal static class PersistenceTestKit
         QuestLog? quests = null,
         long tick = 12,
         InventoryState? inventoryOverride = null,
-        ImmutableArray<CryBits.Contracts.Modules.ModuleSaveSection> sections = default)
+        ImmutableArray<CryBits.Contracts.Modules.ModuleSaveSection> sections = default,
+        ImmutableArray<CryBits.Contracts.Modules.EquipmentSaveSlot> customEquipment = default)
     {
         var record = Record();
         var inventory = inventoryOverride ?? InventoryState.Empty.WithSlot(
@@ -67,7 +68,8 @@ internal static class PersistenceTestKit
             PartyId.Empty,
             hasPendingTransfer: false,
             transfer: default,
-            sections);
+            sections,
+            customEquipment: customEquipment);
     }
 
     public static CharacterRecord WithRecordState(CharacterRecord record, CharacterState state) =>
