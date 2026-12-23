@@ -1,4 +1,5 @@
 using CryBits.Content.Pipeline.Diagnostics;
+using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
@@ -298,7 +299,8 @@ internal static class MapMapper
                 new WarpTarget(
                     new MapId(AuthoringValues.RequiredGuid(diagnostics, dto?.Target?.Map, warpSource, "target.map")),
                     MapPosition(diagnostics, dto?.Target?.Position, warpSource, "target.position"),
-                    AuthoringValues.Enum<Direction>(diagnostics, dto?.Target?.Facing, warpSource, "target.facing")));
+                    AuthoringValues.Enum<Direction>(diagnostics, dto?.Target?.Facing, warpSource, "target.facing")),
+                MapConditions(diagnostics, dto?.Conditions, warpSource, "conditions"));
         }
 
         return [.. warps];
@@ -352,7 +354,8 @@ internal static class MapMapper
                 rect,
                 AuthoringValues.OptionalText(dto?.Name),
                 AuthoringValues.OptionalText(dto?.Trigger),
-                warp));
+                warp,
+                MapConditions(diagnostics, dto?.Conditions, areaSource, "conditions")));
         }
 
         return builder.ToImmutable();
@@ -401,5 +404,36 @@ internal static class MapMapper
         return new WorldPosition(
             AuthoringValues.Int(diagnostics, dto.WorldX, source, "position.worldX"),
             AuthoringValues.Int(diagnostics, dto.WorldY, source, "position.worldY"));
+    }
+
+    private static ImmutableArray<Condition> MapConditions(
+        CompileDiagnosticBag diagnostics,
+        List<System.Text.Json.JsonElement>? entries,
+        string source,
+        string field)
+    {
+        if (entries is null || entries.Count == 0)
+        {
+            return [];
+        }
+
+        var builder = ImmutableArray.CreateBuilder<Condition>(entries.Count);
+        for (var i = 0; i < entries.Count; i++)
+        {
+            if (ConditionJson.TryReadOne(entries[i], 0, out var condition, out var error))
+            {
+                builder.Add(condition!);
+            }
+            else
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    error ?? "Invalid condition.",
+                    CompileSources.Entry(source, FormattableString.Invariant($"{field}[{i}]")),
+                    "Fix the condition object or remove it.");
+            }
+        }
+
+        return builder.MoveToImmutable();
     }
 }

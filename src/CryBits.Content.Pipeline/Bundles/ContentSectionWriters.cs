@@ -145,6 +145,8 @@ internal static class ContentSectionWriters
 
             writer.WriteInt32(definition.OpenHour);
             writer.WriteInt32(definition.CloseHour);
+            writer.WriteString(ConditionJson.SerializeList(definition.EntryConditions));
+            writer.WriteString(ConditionJson.SerializeList(definition.BuyConditions));
         }
 
         writer.WriteUInt32(checked((uint)definitions.Tilesets.Count));
@@ -634,6 +636,7 @@ internal static class ContentSectionWriters
                 writer.WriteInt32(warp.Target.Position.X);
                 writer.WriteInt32(warp.Target.Position.Y);
                 writer.WriteByte((byte)warp.Target.Facing);
+                writer.WriteString(ConditionJson.SerializeList(warp.Conditions));
             }
 
             writer.WriteUInt32(checked((uint)definition.Areas.Length));
@@ -665,6 +668,8 @@ internal static class ContentSectionWriters
                     writer.WriteInt32(warp.Position.Y);
                     writer.WriteByte((byte)warp.Facing);
                 }
+
+                writer.WriteString(ConditionJson.SerializeList(area.Conditions));
             }
 
             writer.WriteInt32(definition.Revision);
@@ -777,6 +782,9 @@ internal static class ContentSectionWriters
                 writer.WriteGuid(reward.Item.Value);
                 writer.WriteInt32(reward.Amount);
             }
+
+            writer.WriteString(ConditionJson.SerializeList(definition.StartConditions));
+            writer.WriteString(ConditionJson.SerializeList(definition.CompleteConditions));
         }
     }
 

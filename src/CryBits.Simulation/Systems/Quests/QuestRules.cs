@@ -2,7 +2,10 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
+using CryBits.Simulation.Conditions;
+using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Variables;
 using ProgressionComponent = CryBits.Contracts.Components.Progression;
 
 namespace CryBits.Simulation.Systems.Quests;
@@ -11,7 +14,13 @@ namespace CryBits.Simulation.Systems.Quests;
 public static class QuestRules
 {
     /// <summary>Where an entity stands with a quest.</summary>
-    public static QuestState State(World world, ContentSnapshot content, EntityHandle actor, ContentId<QuestDefinition> id)
+    public static QuestState State(
+        World world,
+        ContentSnapshot content,
+        EntityHandle actor,
+        ContentId<QuestDefinition> id,
+        VariableStore? variables = null,
+        IPartyQuery? parties = null)
     {
         if (!world.Has<QuestLog>(actor) || !content.Definitions.Get<QuestDefinition>().TryGet(id, out var quest))
         {
@@ -23,20 +32,57 @@ public static class QuestRules
         if (slot >= 0)
         {
             var entry = log[slot];
-            return entry.Done ? QuestState.Done
-                : IsMet(world, actor, quest, entry) ? QuestState.Ready
-                : QuestState.Active;
+            if (entry.Done)
+            {
+                return QuestState.Done;
+            }
+
+            if (!IsMet(world, actor, quest, entry))
+            {
+                return QuestState.Active;
+            }
+
+            if (!quest.CompleteConditions.IsDefaultOrEmpty)
+            {
+                var condCtx = new ConditionContext(world, content, actor, variables: variables, parties: parties);
+                if (!ConditionEvaluator.EvaluateAll(in condCtx, quest.CompleteConditions).Passed)
+                {
+                    return QuestState.Active;
+                }
+            }
+
+            return QuestState.Ready;
         }
 
         var required = quest.Requires is not { } before
             || (log.IndexOf(before) is >= 0 and var index && log[index].Done);
-        return required && Level(world, actor) >= quest.MinLevel ? QuestState.Available : QuestState.Locked;
+        if (!required || Level(world, actor) < quest.MinLevel)
+        {
+            return QuestState.Locked;
+        }
+
+        if (!quest.StartConditions.IsDefaultOrEmpty)
+        {
+            var condCtx = new ConditionContext(world, content, actor, variables: variables, parties: parties);
+            if (!ConditionEvaluator.EvaluateAll(in condCtx, quest.StartConditions).Passed)
+            {
+                return QuestState.Locked;
+            }
+        }
+
+        return QuestState.Available;
     }
 
     /// <summary>Whether a condition of a dialogue holds for an entity.</summary>
-    public static bool Holds(World world, ContentSnapshot content, EntityHandle actor, in DialogueCondition condition) =>
+    public static bool Holds(
+        World world,
+        ContentSnapshot content,
+        EntityHandle actor,
+        in DialogueCondition condition,
+        VariableStore? variables = null,
+        IPartyQuery? parties = null) =>
         Level(world, actor) >= condition.MinLevel
-        && (condition.Quest is not { } quest || State(world, content, actor, quest) == condition.Is);
+        && (condition.Quest is not { } quest || State(world, content, actor, quest, variables, parties) == condition.Is);
 
     /// <summary>How many of an item an entity carries.</summary>
     public static int Carried(World world, EntityHandle actor, ContentId<ItemDefinition> item)

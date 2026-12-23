@@ -508,6 +508,16 @@ internal static class DefinitionJson
             ["item"] = reward.Item.Value.ToString("D"),
             ["amount"] = reward.Amount,
         });
+        if (!value.StartConditions.IsDefaultOrEmpty)
+        {
+            json["startConditions"] = ConditionJson.WriteArray(value.StartConditions);
+        }
+
+        if (!value.CompleteConditions.IsDefaultOrEmpty)
+        {
+            json["completeConditions"] = ConditionJson.WriteArray(value.CompleteConditions);
+        }
+
         return json;
     }
 
@@ -716,6 +726,16 @@ internal static class DefinitionJson
         {
             json["openHour"] = value.OpenHour;
             json["closeHour"] = value.CloseHour;
+        }
+
+        if (!value.EntryConditions.IsDefaultOrEmpty)
+        {
+            json["entryConditions"] = ConditionJson.WriteArray(value.EntryConditions);
+        }
+
+        if (!value.BuyConditions.IsDefaultOrEmpty)
+        {
+            json["buyConditions"] = ConditionJson.WriteArray(value.BuyConditions);
         }
 
         return json;

@@ -3,10 +3,13 @@ using CryBits.Content.Maps;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Core.Collections;
+using CryBits.Simulation.Conditions;
+using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Movement;
 using CryBits.Simulation.Systems.Common;
+using CryBits.Simulation.Variables;
 using MapAreaContact = CryBits.Contracts.Components.MapAreaContact;
 using MovementSystemType = CryBits.Simulation.Systems.Movement.MovementSystem;
 using CombatSystemType = CryBits.Simulation.Systems.Combat.CombatSystem;
@@ -32,6 +35,17 @@ namespace CryBits.Simulation.Systems.Movement;
     Cadence = 1)]
 public sealed class MapAreaSystem : ISystem
 {
+    private readonly VariableStore? _variables;
+    private readonly IPartyQuery? _parties;
+
+    /// <summary>Initializes the map area system.</summary>
+    /// <param name="variables">Optional variable store for area condition checks.</param>
+    /// <param name="parties">Optional party query for area condition checks.</param>
+    public MapAreaSystem(VariableStore? variables = null, IPartyQuery? parties = null)
+    {
+        _variables = variables;
+        _parties = parties;
+    }
     /// <inheritdoc />
     public void Execute(in SystemContext context)
     {
@@ -61,6 +75,21 @@ public sealed class MapAreaSystem : ISystem
             if (area.Id == previous)
             {
                 continue;
+            }
+
+            if (!area.Conditions.IsDefaultOrEmpty)
+            {
+                var condCtx = new ConditionContext(
+                    world,
+                    context.Content,
+                    handle,
+                    variables: _variables,
+                    parties: _parties,
+                    random: ConditionRandom.For(context, handle, (uint)area.Id));
+                if (!ConditionEvaluator.EvaluateAll(in condCtx, area.Conditions).Passed)
+                {
+                    continue;
+                }
             }
 
             using (var write = world.Write<MapAreaContact>(handle))

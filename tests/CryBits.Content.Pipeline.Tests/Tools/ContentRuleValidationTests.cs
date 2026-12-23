@@ -104,7 +104,7 @@ public sealed class ContentRuleValidationTests : IDisposable
     [InlineData("base + var.bonus")]
     [InlineData("base + world.bonus")]
     [InlineData("base * party.size")]
-    public void A_damage_formula_cannot_read_what_a_hit_does_not_know(string formula)
+    public void A_damage_formula_can_read_variables_and_party_size(string formula)
     {
         var project = ContentProject.Create(Path.Combine(_root, "damage-scope"), ContentProjectTemplate.Starter);
 
@@ -113,7 +113,7 @@ public sealed class ContentRuleValidationTests : IDisposable
             ["combat"] = new JsonObject { ["damageFormula"] = formula },
         });
 
-        Assert.False(change.IsValid);
+        Assert.True(change.IsValid);
     }
 
     private static JsonObject Item(JsonArray useConditions, JsonArray effects) => new()

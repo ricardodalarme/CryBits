@@ -10,6 +10,8 @@ namespace CryBits.Content.Definitions;
 public sealed record ShopDefinition : Definition<ShopDefinition>
 {
     private readonly ImmutableArray<ShopItem> _items = [];
+    private readonly ImmutableArray<Condition> _entryConditions = [];
+    private readonly ImmutableArray<Condition> _buyConditions = [];
 
     /// <summary>The items the shop offers. An empty array means the shop trades nothing.</summary>
     public ImmutableArray<ShopItem> Items
@@ -34,4 +36,18 @@ public sealed record ShopDefinition : Definition<ShopDefinition>
     public bool IsOpenAt(int hour) =>
         OpenHour == CloseHour ||
         (OpenHour < CloseHour ? hour >= OpenHour && hour < CloseHour : hour >= OpenHour || hour < CloseHour);
+
+    /// <summary>Shared conditions that must hold for a character to open this shop.</summary>
+    public ImmutableArray<Condition> EntryConditions
+    {
+        get => _entryConditions;
+        init => _entryConditions = ContentArrays.Normalize(value);
+    }
+
+    /// <summary>Shared conditions that must hold for a character to buy from this shop.</summary>
+    public ImmutableArray<Condition> BuyConditions
+    {
+        get => _buyConditions;
+        init => _buyConditions = ContentArrays.Normalize(value);
+    }
 }

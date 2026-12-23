@@ -173,7 +173,8 @@ internal static class MapSectionReader
             var targetMap = new MapId(RequireIdentity(reader.ReadGuid(), "warp target map"));
             var targetPosition = new TilePosition(reader.ReadInt32(), reader.ReadInt32());
             var facing = ReadDirection(ref reader, "warp facing");
-            warps.Add(new WarpEdge(from, new WarpTarget(targetMap, targetPosition, facing)));
+            var warpConditions = ReadConditionList(ref reader);
+            warps.Add(new WarpEdge(from, new WarpTarget(targetMap, targetPosition, facing), warpConditions));
         }
 
         var areaCount = reader.ReadUInt32();
@@ -202,7 +203,8 @@ internal static class MapSectionReader
                     ReadDirection(ref reader, "area warp facing"));
             }
 
-            areas.Add(new MapArea(areaId, areaKind, rect, areaName, trigger, areaWarp));
+            var areaConditions = ReadConditionList(ref reader);
+            areas.Add(new MapArea(areaId, areaKind, rect, areaName, trigger, areaWarp, areaConditions));
         }
 
         var revision = reader.ReadInt32();
@@ -522,6 +524,22 @@ internal static class MapSectionReader
         var present = reader.ReadBool();
         var value = reader.ReadGuid();
         return present ? RequireIdentity(value, kind) : null;
+    }
+
+    private static ImmutableArray<Definitions.Condition> ReadConditionList(ref SectionPayloadReader reader)
+    {
+        var json = reader.ReadString();
+        if (string.IsNullOrEmpty(json))
+        {
+            return ImmutableArray<Definitions.Condition>.Empty;
+        }
+
+        if (!Definitions.ConditionJson.TryDeserializeList(json, out var conditions, out var error))
+        {
+            throw new SectionDecodeException(error ?? "Invalid condition list.", reader.Offset);
+        }
+
+        return conditions;
     }
 
     private static Guid RequireIdentity(Guid value, string kind)
