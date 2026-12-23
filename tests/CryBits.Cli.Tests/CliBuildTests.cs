@@ -223,4 +223,124 @@ public sealed class CliBuildTests
             Directory.Delete(output, recursive: true);
         }
     }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("definitions")]
+    public void Build_refuses_an_output_that_is_a_link_to_the_authoring_folder(string relative)
+    {
+        using var workspace = CompilerTestWorkspace.Create();
+        using var scratch = new Scratch();
+        var link = Path.Combine(scratch.Root, "game");
+        Directory.CreateSymbolicLink(link, Path.Combine(workspace.AuthoringRoot, relative));
+        var before = Sources(workspace.AuthoringRoot);
+
+        var outcome = BuildWithModule(workspace, scratch, link);
+
+        Assert.False(outcome.Success);
+        Assert.Contains(outcome.Diagnostics, diagnostic => diagnostic.Code == "cli.output.overlaps");
+        Assert.Equal(before, Sources(workspace.AuthoringRoot));
+    }
+
+    [Fact]
+    public void Build_refuses_an_output_folder_when_the_authoring_folder_is_reached_through_a_link()
+    {
+        using var workspace = CompilerTestWorkspace.Create();
+        using var scratch = new Scratch();
+        var link = Path.Combine(scratch.Root, "project");
+        Directory.CreateSymbolicLink(link, workspace.AuthoringRoot);
+
+        var outcome = new ContentBuildService().Build(
+            link, workspace.AssetRoot, workspace.AuthoringRoot, Revision, scratch.Modules);
+
+        Assert.False(outcome.Success);
+        Assert.Contains(outcome.Diagnostics, diagnostic => diagnostic.Code == "cli.output.overlaps");
+    }
+
+    [Fact]
+    public void Build_does_not_write_through_a_linked_folder_inside_the_output()
+    {
+        using var workspace = CompilerTestWorkspace.Create();
+        using var scratch = new Scratch();
+        var source = Directory.CreateDirectory(Path.Combine(scratch.Modules, "definitions", "mygame.ore")).FullName;
+        File.WriteAllText(Path.Combine(source, "copper.json"), "{}");
+        var elsewhere = Directory.CreateDirectory(Path.Combine(scratch.Root, "elsewhere")).FullName;
+        File.WriteAllText(Path.Combine(elsewhere, "copper.json"), "{}");
+        Directory.CreateDirectory(Path.Combine(scratch.Output, "definitions"));
+        Directory.CreateSymbolicLink(Path.Combine(scratch.Output, "definitions", "mygame.ore"), elsewhere);
+
+        var outcome = BuildWithModule(workspace, scratch, scratch.Output);
+
+        Assert.False(outcome.Success);
+        Assert.Contains(outcome.Diagnostics, diagnostic => diagnostic.Code == "cli.modules.output_conflict");
+        Assert.False(File.Exists(Path.Combine(scratch.Output, ".crybits-build")));
+    }
+
+    [Fact]
+    public void Build_never_lists_a_target_that_is_the_same_file_as_its_source()
+    {
+        using var workspace = CompilerTestWorkspace.Create();
+        using var scratch = new Scratch();
+        var built = Path.Combine(Directory.CreateDirectory(Path.Combine(scratch.Output, "modules")).FullName, "Linked.dll");
+        File.Copy(FirstAssembly, built);
+        var link = Path.Combine(scratch.Modules, "Linked.dll");
+        File.CreateSymbolicLink(link, built);
+
+        Assert.True(BuildWithModule(workspace, scratch, scratch.Output).Success);
+        File.Delete(link);
+        Assert.True(BuildWithModule(workspace, scratch, scratch.Output).Success);
+
+        Assert.True(File.Exists(built));
+    }
+
+    [Theory]
+    [InlineData("definitions/linked/victim.json")]
+    [InlineData("definitions/..\\victim.json")]
+    [InlineData("definitions/c:victim.json")]
+    public void Build_does_not_delete_a_listed_file_it_cannot_trust(string entry)
+    {
+        using var workspace = CompilerTestWorkspace.Create();
+        using var scratch = new Scratch();
+        var outside = Directory.CreateDirectory(Path.Combine(scratch.Root, "outside")).FullName;
+        Directory.CreateDirectory(Path.Combine(scratch.Output, "definitions"));
+        Directory.CreateSymbolicLink(Path.Combine(scratch.Output, "definitions", "linked"), outside);
+
+        // On Unix a backslash or a colon is part of a file name; on Windows it is a path.
+        var victim = entry.Contains("linked", StringComparison.Ordinal)
+            ? Path.Combine(outside, "victim.json")
+            : Path.Combine(scratch.Output, entry);
+        File.WriteAllText(victim, "keep");
+        File.WriteAllLines(Path.Combine(scratch.Output, ".crybits-build"), [entry]);
+
+        BuildWithModule(workspace, scratch, scratch.Output);
+
+        Assert.Equal("keep", File.ReadAllText(victim));
+    }
+
+    private static ContentBuildOutcome BuildWithModule(CompilerTestWorkspace workspace, Scratch scratch, string output) =>
+        new ContentBuildService().Build(
+            workspace.AuthoringRoot, workspace.AssetRoot, output, Revision, scratch.Modules);
+
+    private static string[] Sources(string root) =>
+        [.. Directory.GetFiles(root, "*", SearchOption.AllDirectories).Order(StringComparer.Ordinal)];
+
+    /// <summary>A temporary folder with a module folder holding one assembly and an empty output folder.</summary>
+    private sealed class Scratch : IDisposable
+    {
+        public Scratch()
+        {
+            Root = Directory.CreateTempSubdirectory("crybits-cli-links-").FullName;
+            Modules = Directory.CreateDirectory(Path.Combine(Root, "module-source")).FullName;
+            Output = Directory.CreateDirectory(Path.Combine(Root, "output")).FullName;
+            File.Copy(FirstAssembly, Path.Combine(Modules, "Example.Module.dll"));
+        }
+
+        public string Root { get; }
+
+        public string Modules { get; }
+
+        public string Output { get; }
+
+        public void Dispose() => Directory.Delete(Root, recursive: true);
+    }
 }

@@ -2,6 +2,7 @@ using CryBits.Content;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline;
+using CryBits.Content.Pipeline.Tools;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
@@ -112,7 +113,24 @@ public sealed class ContentBuildService
         }
 
         var outputDirectory = Path.GetDirectoryName(Path.GetFullPath(outputPath))!;
-        if (Overlapped(outputDirectory, authoringRoot, modulesDirectory) is { } source)
+        string? source;
+        try
+        {
+            // Links are followed first, so another name for a source folder is still that folder. The bundle
+            // itself may be a link too.
+            source = Overlapped(ContentPaths.ResolveRealPath(outputDirectory), authoringRoot, modulesDirectory)
+                ?? Overlapped(
+                    Path.GetDirectoryName(ContentPaths.ResolveRealPath(Path.GetFullPath(outputPath)))!,
+                    authoringRoot,
+                    modulesDirectory);
+        }
+        catch (IOException exception)
+        {
+            return Failed(effective, new Diagnostic(
+                "cli.output.invalid", DiagnosticSeverity.Error, exception.Message, "output"));
+        }
+
+        if (source is not null)
         {
             return Failed(effective, new Diagnostic(
                 "cli.output.overlaps",
@@ -217,9 +235,10 @@ public sealed class ContentBuildService
                 continue;
             }
 
-            var root = Path.GetFullPath(source);
+            var root = ContentPaths.ResolveRealPath(source);
             if (IsWithin(root, output)
-                || SourceFolders.Any(folder => IsWithin(output, Path.Combine(root, folder))))
+                || SourceFolders.Any(folder =>
+                    IsWithin(output, ContentPaths.ResolveRealPath(Path.Combine(root, folder)))))
             {
                 return root;
             }
@@ -268,12 +287,33 @@ public sealed class ContentBuildService
                 }
             }
 
+            outputDirectory = ContentPaths.ResolveRealPath(outputDirectory);
+
+            // A source that is already the file in the game folder is neither copied nor listed, so no later
+            // build removes it.
+            var inPlace = files
+                .Where(file => IsSameFile(file.Value, Path.Combine(outputDirectory, file.Key)))
+                .Select(file => file.Key)
+                .ToHashSet(StringComparer.Ordinal);
+            foreach (var name in inPlace)
+            {
+                files.Remove(name);
+            }
+
             var list = Path.Combine(outputDirectory, CopiedListName);
+            if (!IsUnlinked(outputDirectory, CopiedListName))
+            {
+                return Conflict(list, "is a link");
+            }
+
             var copiedBefore = File.Exists(list)
                 ? File.ReadAllLines(list)
                     .Where(line => (line.StartsWith("definitions/", StringComparison.Ordinal)
                             || line.StartsWith(ModuleFolder.Name + "/", StringComparison.Ordinal))
-                        && !line.Split('/').Contains(".."))
+                        && !line.Contains('\\')
+                        && !line.Contains(':')
+                        && !line.Split('/').Contains("..")
+                        && IsUnlinked(outputDirectory, line))
                     .ToHashSet(StringComparer.Ordinal)
                 : [];
 
@@ -281,16 +321,16 @@ public sealed class ContentBuildService
             foreach (var (name, source) in files)
             {
                 var target = Path.Combine(outputDirectory, name);
+                if (!IsUnlinked(outputDirectory, name))
+                {
+                    return Conflict(target, "is a link or lies behind one");
+                }
+
                 if (!copiedBefore.Contains(name)
                     && File.Exists(target)
                     && !File.ReadAllBytes(target).AsSpan().SequenceEqual(File.ReadAllBytes(source)))
                 {
-                    return new Diagnostic(
-                        "cli.modules.output_conflict",
-                        DiagnosticSeverity.Error,
-                        $"'{target}' exists and was not written by an earlier build. Delete it, or build into "
-                        + "another folder.",
-                        "modules");
+                    return Conflict(target, "exists and was not written by an earlier build");
                 }
             }
 
@@ -318,7 +358,8 @@ public sealed class ContentBuildService
             var kept = Directory.Exists(modules)
                 ? Directory.GetFiles(modules, "*.dll")
                     .Select(Path.GetFileName)
-                    .Where(name => !files.ContainsKey($"{ModuleFolder.Name}/{name}"))
+                    .Where(name => !files.ContainsKey($"{ModuleFolder.Name}/{name}")
+                        && !inPlace.Contains($"{ModuleFolder.Name}/{name}"))
                     .Order(StringComparer.Ordinal)
                     .ToArray()
                 : [];
@@ -341,6 +382,29 @@ public sealed class ContentBuildService
                 "modules");
         }
     }
+
+    private static Diagnostic Conflict(string target, string reason) =>
+        new(
+            "cli.modules.output_conflict",
+            DiagnosticSeverity.Error,
+            $"'{target}' {reason}. Delete it, or build into another folder.",
+            "modules");
+
+    /// <summary>Whether no link stands between a resolved folder and a file below it, the file included.</summary>
+    private static bool IsUnlinked(string realFolder, string name)
+    {
+        var path = Path.GetFullPath(Path.Combine(realFolder, name));
+        return IsWithin(path, realFolder)
+            && string.Equals(ContentPaths.ResolveRealPath(path), path, StringComparison.Ordinal);
+    }
+
+    private static bool IsSameFile(string source, string target) =>
+        string.Equals(
+            ContentPaths.ResolveRealPath(source),
+            ContentPaths.ResolveRealPath(target),
+            OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
+                ? StringComparison.OrdinalIgnoreCase
+                : StringComparison.Ordinal);
 
     private static void RemoveEmptyFolders(string folder, string stopAt)
     {
