@@ -10,6 +10,7 @@ using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.GroundItems;
+using CryBits.Simulation.Systems.Spawning;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Inventory;
 using CryBits.Simulation.Zones;
@@ -411,6 +412,65 @@ public sealed class TradeSystemTests
         Assert.Equal(CommandRejectionReason.InventoryFull, rejections[0].Reason);
         Assert.True(world.Entities.IsAlive(ground));
         Assert.Equal(inventory, world.Read<InventoryState>(player));
+    }
+
+    /// <summary>No event sink leaves trade facts pending for a later tick that has one.</summary>
+    [Fact]
+    public void Pending_changes_survive_a_tick_with_no_event_sink_and_drain_later()
+    {
+        var content = DomainTestKit.Content();
+        var world = DomainTestKit.NewWorld(content);
+        var (registry, journal) = DomainTestKit.NewTradeRegistry();
+        var system = new TradeSystem(registry);
+        var a = DomainTestKit.AddPlayer(world, 1);
+        var b = DomainTestKit.AddPlayer(world, 2);
+        var spatial = new ZoneSpatialIndex();
+        var replication = new ReplicationJournal(8);
+        var random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
+        ISystem[] systems = [new GroundItemSystem(registry), new NpcSpawnSystem(), system];
+        var descriptors = systems.Select(SystemDescriptor.FromInstance).ToArray();
+
+        // A context without an event sink must not drain the registry into nothing.
+        var sinkless = SystemGraph.Build(world.Components, descriptors);
+        var commands = new CommandBuffer();
+        commands.Add(new TradeInviteCommand(a, 1, b));
+        var sinklessContext = new SystemContext(
+            world,
+            content,
+            DomainTestKit.TickContext(1),
+            spatial,
+            replication,
+            random,
+            commands,
+            events: null,
+            structural: null);
+        sinkless.ExecutePhase(SystemPhase.GlobalDomain, in sinklessContext);
+
+        Assert.Equal(1, registry.PendingChangeCount);
+        var pending = registry.PendingChanges[0];
+        Assert.Equal(TradeChangeKind.Invited, pending.Kind);
+        Assert.Equal(1, pending.Tick.Value);
+        Assert.Empty(journal.Entries);
+
+        // The next tick with a real event buffer drains the retained fact at its recorded tick.
+        var boundary = new BuffersPhaseBoundary(world);
+        var withEvents = SystemGraph.Build(world.Components, descriptors, boundary);
+        var drainContext = new SystemContext(
+            world,
+            content,
+            DomainTestKit.TickContext(2),
+            spatial,
+            replication,
+            random,
+            boundary.Commands,
+            boundary.Events,
+            boundary.Structural);
+        withEvents.ExecutePhase(SystemPhase.GlobalDomain, in drainContext);
+
+        var emitted = Assert.Single(boundary.Events.Read<TradeUpdatedEvent>().ToArray());
+        Assert.Equal(TradeChangeKind.Invited, emitted.Change);
+        Assert.Equal(1, emitted.Tick.Value);
+        Assert.Equal(0, registry.PendingChangeCount);
     }
 
     /// <summary>Reserves one slot of the actor's inventory through a real session.</summary>
