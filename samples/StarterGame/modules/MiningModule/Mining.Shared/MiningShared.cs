@@ -52,12 +52,7 @@ public readonly partial record struct Mined(
     int Level,
     int Experience,
     int ExperienceGained,
-    ContentId<OreDefinition> Ore)
-{
-    /// <inheritdoc />
-    public override string ToString() =>
-        $"Mined ore (+{ExperienceGained} experience, mining level {Level}).";
-}
+    ContentId<OreDefinition> Ore);
 
 public sealed class MiningShared : IGameModule
 {

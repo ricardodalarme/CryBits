@@ -54,9 +54,12 @@ public sealed class GameFolder : IContentSnapshotLoader, IAssetImageSource
     /// <summary>Reads a compiled game.</summary>
     /// <param name="path">The folder holding one <c>.cbz</c> bundle, or the bundle file itself.</param>
     /// <param name="cache">The cache the session activates the revision from.</param>
+    /// <param name="modules">
+    /// The game's modules, so the content also holds the definitions they add; <see langword="null"/> for none.
+    /// </param>
     /// <returns>The loaded game.</returns>
     /// <exception cref="InvalidDataException">There is no readable bundle at the path.</exception>
-    public static GameFolder Open(string path, ContentCache cache)
+    public static GameFolder Open(string path, ContentCache cache, GameModel? modules = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(cache);
@@ -92,11 +95,18 @@ public sealed class GameFolder : IContentSnapshotLoader, IAssetImageSource
             }
         }
 
+        var snapshot = decoded.Snapshot;
+        if (modules is not null)
+        {
+            snapshot = snapshot.WithDefinitions(
+                modules.LoadDefinitions(Path.GetDirectoryName(file)!, snapshot.Definitions));
+        }
+
         return new GameFolder(
             Path.GetDirectoryName(file)!,
             bundle,
             cache,
-            decoded.Snapshot,
+            snapshot,
             AssetSectionCodec.Read(section.Payload.Span),
             uiFiles);
     }

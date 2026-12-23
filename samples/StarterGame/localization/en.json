@@ -1,6 +1,8 @@
 {
   "locale": "en",
   "entries": {
+    "ore.copper.name": "Copper ore",
+    "ore.iron.name": "Iron ore",
     "item.gold.name": "Gold",
     "item.gold.description": "What shops take and pay.",
     "item.health_potion.name": "Health potion",

@@ -73,7 +73,8 @@ public sealed class ClientGraph : IAsyncDisposable
             Connection = new ClientConnectionOptions { Host = options.Host, Port = options.Port, ZoneId = options.Zone },
         };
         var cache = new ContentCache();
-        var gameFolder = GameFolder.Open(options.Game, cache);
+        var modules = ClientModuleHost.Load(options.Game);
+        var gameFolder = GameFolder.Open(options.Game, cache, modules.Model);
         LocalServer? local = null;
         if (options.SinglePlayer)
         {
@@ -88,7 +89,7 @@ public sealed class ClientGraph : IAsyncDisposable
             composition,
             new UdpClientConnectionFactory(composition.Connection),
             gameFolder,
-            ClientModuleHost.Load(options.Game),
+            modules,
             local);
         graph.Start(cache);
         return graph;

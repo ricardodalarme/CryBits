@@ -1,6 +1,7 @@
 {
   "locale": "en",
   "entries": {
+    "mining.mined": "Mined {0} (+{1} experience, mining level {2}).",
     "item.knockback_hammer.name": "Knockback Hammer",
     "item.knockback_hammer.description": "Knocks its user back two tiles."
   }

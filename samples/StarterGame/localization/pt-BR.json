@@ -1,6 +1,8 @@
 {
   "locale": "pt-BR",
   "entries": {
+    "ore.copper.name": "Min\u00e9rio de cobre",
+    "ore.iron.name": "Min\u00e9rio de ferro",
     "item.gold.name": "Ouro",
     "item.gold.description": "A moeda das lojas.",
     "item.health_potion.name": "Po\u00e7\u00e3o de vida",

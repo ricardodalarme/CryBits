@@ -1,3 +1,4 @@
+using CryBits.Content.Localization;
 using CryBits.Contracts.Events;
 using CryBits.Networking.Versioning;
 using System.Buffers;
@@ -1720,6 +1721,15 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
         public void Log(string message) =>
             session._runtime.Publish(
                 ClientEvent.Chat(tick, subject, ChatChannel.System, message));
+
+        public string Text(LocalizationKey key) =>
+            session._activeContent.Snapshot?.Localization.Get(key) is { Length: > 0 } text ? text : key.Value;
+
+        public string NameOf<T>(ContentId<T> id)
+            where T : Definition<T> =>
+            session._activeContent.Snapshot?.Definitions.Get<T>().TryGet(id, out var definition) == true
+                ? Text(definition.Name)
+                : id.Value.ToString("D");
     }
 
     private EntityKey KeyFor(uint wireAlias) =>

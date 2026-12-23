@@ -5,6 +5,7 @@ using CryBits.Client.Input;
 using CryBits.Client.Modules;
 using CryBits.Client.Session;
 using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
 using CryBits.Networking.Versioning;
 using CryBits.Rendering.Views;
 using Mining.Client;
@@ -38,6 +39,11 @@ public sealed class ClientModuleTests
         public List<string> Lines { get; } = [];
 
         public void Log(string message) => Lines.Add(message);
+
+        public string Text(LocalizationKey key) => "Mined {0} (+{1} experience, mining level {2}).";
+
+        public string NameOf<T>(ContentId<T> id)
+            where T : Definition<T> => "copper ore";
     }
 
     private sealed class Chopping : IClientModule
@@ -102,7 +108,7 @@ public sealed class ClientModuleTests
             new Mined(2, 25, 25, new ContentId<OreDefinition>(Guid.NewGuid())),
             sink));
 
-        Assert.Contains("Mined ore", Assert.Single(sink.Lines), StringComparison.Ordinal);
+        Assert.Contains("Mined copper ore", Assert.Single(sink.Lines), StringComparison.Ordinal);
     }
 
     [Fact]

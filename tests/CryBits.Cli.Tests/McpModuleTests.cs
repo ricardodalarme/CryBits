@@ -56,6 +56,12 @@ public sealed class McpModuleTests
 
         var content = Path.Combine(
             ContentTestClient.FindRoot(), "samples", "StarterGame", "modules", "MiningModule", "content");
+        var ores = Directory.CreateDirectory(Path.Combine(game, "definitions", "mygame.ore")).FullName;
+        foreach (var file in Directory.GetFiles(Path.Combine(content, "definitions", "mygame.ore")))
+        {
+            File.Copy(file, Path.Combine(ores, Path.GetFileName(file)));
+        }
+
         File.Copy(
             Path.Combine(content, "definitions", "items.json"),
             Path.Combine(game, "definitions", "items-mining.json"));

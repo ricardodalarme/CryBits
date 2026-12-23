@@ -1,3 +1,4 @@
+using CryBits.Content.Localization;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Client.Input;
@@ -35,6 +36,18 @@ public interface IClientEventSink
     /// <summary>Shows one line to the player.</summary>
     /// <param name="message">The text to show.</param>
     void Log(string message);
+
+    /// <summary>The game's text for a key, so a module's messages can be translated.</summary>
+    /// <param name="key">The localization key.</param>
+    /// <returns>The translated text, or the key when the game has none.</returns>
+    string Text(LocalizationKey key);
+
+    /// <summary>The translated name of a definition, including the types modules add.</summary>
+    /// <typeparam name="T">The definition type.</typeparam>
+    /// <param name="id">The definition.</param>
+    /// <returns>Its name, or the id when the game holds no such definition.</returns>
+    string NameOf<T>(ContentId<T> id)
+        where T : Definition<T>;
 }
 
 /// <summary>What a binding can see when its key is pressed.</summary>
