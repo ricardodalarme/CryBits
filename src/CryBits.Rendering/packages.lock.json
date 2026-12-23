@@ -9,15 +9,15 @@
           "ZstdSharp.Port": "[0.9.1, )"
         }
       },
-      "crybits.core": {
-        "type": "Project"
-      },
-      "crybits.presentation": {
+      "crybits.contracts": {
         "type": "Project",
         "dependencies": {
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )"
         }
+      },
+      "crybits.core": {
+        "type": "Project"
       },
       "ZstdSharp.Port": {
         "type": "CentralTransitive",

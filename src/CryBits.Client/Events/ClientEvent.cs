@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 
 namespace CryBits.Client.Events;
@@ -96,9 +98,9 @@ public enum ClientEventKind : byte
 /// an ordered sequence of removals.
 /// </para>
 /// <para>
-/// <see cref="Channel"/>, <see cref="PartyChangeKind"/>, and <see cref="CommandRejectionReason"/> are
-/// mirrors owned by this namespace. The stream therefore stays consumable by the UI and audio layers
-/// without a reference to <c>CryBits.Contracts</c>.
+/// <see cref="Channel"/>, <see cref="PartyChangeKind"/>, and <see cref="CommandRejectionReason"/> are the
+/// shared contract enums, declared once in <c>CryBits.Contracts</c>. The client references the contracts
+/// directly, so an event carries the same value the wire and simulation use.
 /// </para>
 /// <para>
 /// <see cref="Message"/> is the only reference field and is only set for chat. Strings are immutable, so

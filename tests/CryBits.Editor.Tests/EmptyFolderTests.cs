@@ -1,3 +1,4 @@
+using AssetUse = CryBits.Content.Pipeline.Folders.AssetUse;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;

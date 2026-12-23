@@ -1,3 +1,4 @@
+using AssetUse = CryBits.Content.Pipeline.Folders.AssetUse;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;

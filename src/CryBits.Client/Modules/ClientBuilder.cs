@@ -2,7 +2,7 @@ using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Client.Input;
 using CryBits.Content.Definitions;
-using CryBits.Rendering.Views;
+using CryBits.Contracts.Events;
 
 namespace CryBits.Client.Modules;
 

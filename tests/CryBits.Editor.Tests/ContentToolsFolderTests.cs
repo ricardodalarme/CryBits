@@ -1,3 +1,4 @@
+using AssetUse = CryBits.Content.Pipeline.Folders.AssetUse;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;

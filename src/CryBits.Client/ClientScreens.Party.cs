@@ -1,3 +1,4 @@
+using CryBits.Contracts.Events;
 using System.Globalization;
 using CryBits.Client.Events;
 using CryBits.Client.Interface;

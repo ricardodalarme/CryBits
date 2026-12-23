@@ -12,9 +12,8 @@ public sealed class ClientArchitectureTests
     [Fact]
     public void ClientEventContract_DoesNotExposeSimulationTypes()
     {
-        // The UI and audio layers bind to ClientEvent without referencing CryBits.Contracts.
-        // A mirrored enum must stay mirrored: a contract type leaking into the payload or a factory
-        // parameter would make the stream unusable from a project that only references Client.Runtime.
+        // ClientEvent is the UI and audio boundary. The client shares CryBits.Contracts, so contract enums
+        // are expected; simulation types are not, and must never leak into the payload or a factory.
         var offenders = new List<string>();
 
         foreach (PropertyInfo property in typeof(ClientEvent).GetProperties(BindingFlags.Public | BindingFlags.Instance))
@@ -36,7 +35,7 @@ public sealed class ClientArchitectureTests
         static void AddIfSimulation(Type type, string origin, List<string> failures)
         {
             string? assembly = type.Assembly.GetName().Name;
-            if (assembly is not null && (assembly.StartsWith("CryBits.Simulation", StringComparison.Ordinal) || assembly == "CryBits.Contracts"))
+            if (assembly is not null && assembly.StartsWith("CryBits.Simulation", StringComparison.Ordinal))
             {
                 failures.Add($"{origin} exposes {type} from {assembly}.");
             }

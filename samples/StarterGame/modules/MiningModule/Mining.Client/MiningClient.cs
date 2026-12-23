@@ -1,6 +1,6 @@
 using CryBits.Client.Input;
 using CryBits.Client.Modules;
-using CryBits.Rendering.Views;
+using CryBits.Contracts.Events;
 using Mining.Shared;
 
 namespace Mining.Client;

@@ -12,11 +12,8 @@ using CryBits.Core.Time;
 using CryBits.Rendering.Views;
 using CryBits.Networking.Snapshots;
 using CryBits.Contracts.Components;
+using CryBits.Contracts.Commands;
 using CryBits.Contracts.Events;
-using ClientChatChannel = CryBits.Client.Events.ChatChannel;
-using ClientPartyChange = CryBits.Client.Events.PartyChangeKind;
-using ClientRejectionReason = CryBits.Client.Events.CommandRejectionReason;
-using SimCommandRejectionReason = CryBits.Contracts.Commands.CommandRejectionReason;
 
 namespace CryBits.Client.Tests.Events;
 
@@ -32,9 +29,9 @@ public sealed class ClientEventStreamTests
         ClientEventReader first = stream.Subscribe();
         ClientEventReader second = stream.Subscribe();
 
-        stream.Publish(ClientEvent.Chat(1, Local, ClientChatChannel.Local, "one"));
-        stream.Publish(ClientEvent.Chat(2, Local, ClientChatChannel.Local, "two"));
-        stream.Publish(ClientEvent.Chat(3, Local, ClientChatChannel.Local, "three"));
+        stream.Publish(ClientEvent.Chat(1, Local, ChatChannel.Local, "one"));
+        stream.Publish(ClientEvent.Chat(2, Local, ChatChannel.Local, "two"));
+        stream.Publish(ClientEvent.Chat(3, Local, ChatChannel.Local, "three"));
 
         var firstEvents = new List<ClientEvent>();
         var secondEvents = new List<ClientEvent>();
@@ -148,13 +145,13 @@ public sealed class ClientEventStreamTests
         Guid item = Guid.Parse("12345678-1234-4234-8234-123456789abc");
         ClientEvent shop = ClientEvent.Shop(7, Local, new ContentId<CryBits.Content.Definitions.ItemDefinition>(item), 3, 90);
         ClientEvent damage = ClientEvent.Damage(8, Local, SnapshotFactory.NewKey(0x02), 12, critical: true);
-        ClientEvent party = ClientEvent.Party(9, Local, ClientPartyChange.Joined);
+        ClientEvent party = ClientEvent.Party(9, Local, PartyChangeKind.Joined);
 
         Assert.Equal(3, shop.Amount);
         Assert.Equal(90, shop.Price);
         Assert.Equal(item, shop.Item.Value);
         Assert.True(damage.Detail == 1);
-        Assert.Equal((int)ClientPartyChange.Joined, party.Detail);
+        Assert.Equal((int)PartyChangeKind.Joined, party.Detail);
         Assert.Equal(ClientEventKind.Shop, shop.Kind);
     }
 
@@ -312,13 +309,13 @@ public sealed class ClientEventStreamTests
         prediction.Predict(PendingCommand.Move(4, CryBits.Contracts.Movement.Free.Heading.Right, MovementMode.Walk));
 
         bool removed = runtime.ApplyCommandRejection(
-            new CommandRejectedEvent(new EntityHandle(1, 1), 4, SimCommandRejectionReason.InvalidState, new Tick(42)));
+            new CommandRejectedEvent(new EntityHandle(1, 1), 4, CommandRejectionReason.InvalidState, new Tick(42)));
 
         Assert.True(removed);
         Assert.True(reader.TryRead(out ClientEvent rejected));
         Assert.Equal(ClientEventKind.CommandRejected, rejected.Kind);
         Assert.Equal(42ul, rejected.ServerTick);
-        Assert.Equal((int)ClientRejectionReason.InvalidState, rejected.Detail);
+        Assert.Equal((int)CommandRejectionReason.InvalidState, rejected.Detail);
         Assert.Empty(prediction.Unacked);
     }
 
@@ -330,12 +327,12 @@ public sealed class ClientEventStreamTests
         var runtime = new ClientRuntime(sync);
         ClientEventReader reader = runtime.Events.Subscribe();
 
-        runtime.Publish(ClientEvent.Chat(11, Local, ClientChatChannel.Global, "hello"));
+        runtime.Publish(ClientEvent.Chat(11, Local, ChatChannel.Global, "hello"));
 
         Assert.True(reader.TryRead(out ClientEvent chat));
         Assert.Equal(ClientEventKind.Chat, chat.Kind);
         Assert.Equal("hello", chat.Message);
-        Assert.Equal(ClientChatChannel.Global, chat.Channel);
+        Assert.Equal(ChatChannel.Global, chat.Channel);
     }
 
     [Fact]

@@ -157,7 +157,7 @@ public sealed class PredictionWiringTests
         }
 
         Assert.Equal(ClientEventKind.CommandRejected, rejected.Kind);
-        Assert.Equal((int)CryBits.Client.Events.CommandRejectionReason.InvalidState, rejected.Detail);
+        Assert.Equal((int)CryBits.Contracts.Commands.CommandRejectionReason.InvalidState, rejected.Detail);
     }
 
     private static byte[] Encode<T>(T message)

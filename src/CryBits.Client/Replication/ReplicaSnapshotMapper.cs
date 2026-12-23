@@ -1,7 +1,6 @@
 using CryBits.Contracts.Events;
 using CryBits.Rendering.Views;
 using CryBits.Networking.Snapshots;
-using ViewKind = CryBits.Rendering.Views.EntityKind;
 
 namespace CryBits.Client.Replication;
 
@@ -87,10 +86,10 @@ public sealed class ReplicaSnapshotMapper
 
     /// <summary>Maps a wire kind onto the presentation kind.</summary>
     /// <param name="kind">The protocol entity kind.</param>
-    /// <returns>The presentation kind with the same wire value.</returns>
+    /// <returns>The presentation kind.</returns>
     /// <remarks>
-    /// The two enums share numeric values by contract. The codec rejects an undefined kind before it
-    /// reaches the mapper, so the cast cannot produce an unhandleable value.
+    /// The protocol and the presentation share the one <see cref="EntityKind"/> enum. The codec rejects an
+    /// undefined kind before it reaches the mapper.
     /// </remarks>
-    public static ViewKind MapKind(CryBits.Contracts.Events.EntityKind kind) => (ViewKind)(byte)kind;
+    public static EntityKind MapKind(EntityKind kind) => kind;
 }

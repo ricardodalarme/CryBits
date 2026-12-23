@@ -1,6 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
 using CryBits.Client.Interface;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
