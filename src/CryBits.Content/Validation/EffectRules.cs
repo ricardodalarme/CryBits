@@ -182,6 +182,42 @@ internal static class EffectRules
                 source);
         }
 
+        if (effect.DelayTicks < 0 || effect.DelayTicks > EffectLimits.MaxDelayTicks)
+        {
+            context.Error(
+                ValidationCodes.InvalidEffect,
+                FormattableString.Invariant(
+                    $"The field '{field}.delayTicks' must be between 0 and {EffectLimits.MaxDelayTicks}."),
+                source);
+        }
+
+        if (effect.RepeatCount < 0 || effect.RepeatCount > EffectLimits.MaxRepeatCount)
+        {
+            context.Error(
+                ValidationCodes.InvalidEffect,
+                FormattableString.Invariant(
+                    $"The field '{field}.repeatCount' must be between 0 and {EffectLimits.MaxRepeatCount}."),
+                source);
+        }
+
+        if (effect.RepeatCount > 0
+            && (effect.RepeatIntervalTicks < 1 || effect.RepeatIntervalTicks > EffectLimits.MaxRepeatIntervalTicks))
+        {
+            context.Error(
+                ValidationCodes.InvalidEffect,
+                FormattableString.Invariant(
+                    $"The field '{field}.repeatIntervalTicks' must be between 1 and {EffectLimits.MaxRepeatIntervalTicks} when repeatCount > 0."),
+                source);
+        }
+        else if (effect.RepeatIntervalTicks < 0 || effect.RepeatIntervalTicks > EffectLimits.MaxRepeatIntervalTicks)
+        {
+            context.Error(
+                ValidationCodes.InvalidEffect,
+                FormattableString.Invariant(
+                    $"The field '{field}.repeatIntervalTicks' must be between 0 and {EffectLimits.MaxRepeatIntervalTicks}."),
+                source);
+        }
+
         var hasFormula = !string.IsNullOrWhiteSpace(effect.AmountFormula);
         switch (effect)
         {

@@ -364,6 +364,21 @@ internal static class DefinitionJson
             json["conditions"] = ConditionJson.WriteArray(effect.Conditions);
         }
 
+        if (effect.DelayTicks > 0)
+        {
+            json["delayTicks"] = effect.DelayTicks;
+        }
+
+        if (effect.RepeatCount > 0)
+        {
+            json["repeatCount"] = effect.RepeatCount;
+        }
+
+        if (effect.RepeatIntervalTicks > 0)
+        {
+            json["repeatIntervalTicks"] = effect.RepeatIntervalTicks;
+        }
+
         return json;
     }
 

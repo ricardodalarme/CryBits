@@ -98,6 +98,9 @@ public sealed class EffectSystem : ISystem
     /// <summary>The default maximum number of effect requests applied in one tick.</summary>
     public const int DefaultMaxApplicationsPerTick = EffectLimits.MaxApplicationsPerTick;
 
+    /// <summary>The maximum number of pending delayed or repeating effects held per zone.</summary>
+    public const int MaxScheduledEffects = 2048;
+
     private readonly IInventoryReservationQuery? _reservations;
     private readonly IPartyQuery? _parties;
     private readonly EffectHandlerRegistry _handlers;
@@ -112,6 +115,10 @@ public sealed class EffectSystem : ISystem
     private readonly Dictionary<(EntityHandle Actor, ConsumedItem Consumed), CommandRejectionReason> _refused = [];
     private readonly List<Planned> _planned = [];
     private readonly Dictionary<EntityHandle, InventoryState> _bags = [];
+    private readonly List<ScheduledEffect> _scheduled = [];
+    private readonly List<ScheduledEffect> _due = [];
+    private readonly HashSet<int> _repeated = [];
+    private long _nextScheduleSequence;
 
     /// <summary>Initializes the effect system.</summary>
     /// <param name="reservations">
@@ -186,6 +193,8 @@ public sealed class EffectSystem : ISystem
         _applications = 0;
         _random = context.Random.For(context.Tick.Tick, RandomStream.Effects);
 
+        DrainScheduled(context);
+
         if (context.Commands is { } commands)
         {
             var roots = commands.Get<EffectRequest>();
@@ -242,7 +251,12 @@ public sealed class EffectSystem : ISystem
         var used = false;
         for (var index = first; index < end; index++)
         {
-            used |= Plan(context, _dispatch[index]);
+            if (_dispatch[index].Effect is { DelayTicks: > 0 })
+            {
+                continue;
+            }
+
+            used |= Plan(context, _dispatch[index], index);
         }
 
         if (request.Action is not null && ItemsDoNotMove(context) is { } reason)
@@ -251,15 +265,123 @@ public sealed class EffectSystem : ISystem
             return;
         }
 
+        for (var index = first; index < end; index++)
+        {
+            var item = _dispatch[index];
+            if (item.Effect is { DelayTicks: > 0 } delayed)
+            {
+                if (Schedule(context, item, delayed.DelayTicks, delayed.RepeatCount))
+                {
+                    used = true;
+                }
+            }
+        }
+
+        _repeated.Clear();
         foreach (var planned in _planned)
         {
-            used |= Apply(context, planned);
+            if (Apply(context, planned))
+            {
+                used = true;
+                var eff = planned.Request.Effect;
+                if (eff is { RepeatCount: > 0, RepeatIntervalTicks: > 0 }
+                    && _repeated.Add(planned.RequestIndex))
+                {
+                    Schedule(context, planned.Request, eff.RepeatIntervalTicks, eff.RepeatCount - 1);
+                }
+            }
         }
 
         if (used && !request.Consumed.Item.IsEmpty)
         {
             _applied.Add(use);
         }
+    }
+
+    private void DrainScheduled(in SystemContext context)
+    {
+        if (_scheduled.Count == 0)
+        {
+            return;
+        }
+
+        var now = context.Tick.Tick.Value;
+        _due.Clear();
+        for (var i = _scheduled.Count - 1; i >= 0; i--)
+        {
+            var entry = _scheduled[i];
+            if (entry.ExecuteTick <= now)
+            {
+                _due.Add(entry);
+                _scheduled.RemoveAt(i);
+            }
+        }
+
+        if (_due.Count == 0)
+        {
+            return;
+        }
+
+        _due.Sort(static (a, b) =>
+        {
+            var tickCmp = a.ExecuteTick.CompareTo(b.ExecuteTick);
+            return tickCmp != 0 ? tickCmp : a.Sequence.CompareTo(b.Sequence);
+        });
+
+        var world = context.World;
+        foreach (var entry in _due)
+        {
+            if (!entry.Request.Source.IsNone
+                && (!world.Entities.IsAlive(entry.Request.Source)
+                    || world.Entities.Key(entry.Request.Source) != entry.SourceKey))
+            {
+                continue;
+            }
+
+            if (!entry.Request.Target.IsNone
+                && (!world.Entities.IsAlive(entry.Request.Target)
+                    || world.Entities.Key(entry.Request.Target) != entry.TargetKey))
+            {
+                continue;
+            }
+
+            _ = _dispatch.TryEnqueue(entry.Request);
+        }
+    }
+
+    private bool Schedule(in SystemContext context, in EffectRequest request, int delayTicks, int remainingRepeats)
+    {
+        if (request.Effect is null || delayTicks <= 0 || _scheduled.Count >= MaxScheduledEffects)
+        {
+            return false;
+        }
+
+        var world = context.World;
+        var sourceKey = !request.Source.IsNone && world.Entities.IsAlive(request.Source)
+            ? world.Entities.Key(request.Source)
+            : default;
+        var targetKey = !request.Target.IsNone && world.Entities.IsAlive(request.Target)
+            ? world.Entities.Key(request.Target)
+            : default;
+
+        var nextEffect = request.Effect with
+        {
+            DelayTicks = 0,
+            RepeatCount = Math.Max(0, remainingRepeats),
+        };
+        var nextRequest = new EffectRequest(
+            request.Source,
+            request.Target,
+            nextEffect,
+            request.Depth);
+
+        _scheduled.Add(new ScheduledEffect(
+            context.Tick.Tick.Value + delayTicks,
+            ++_nextScheduleSequence,
+            nextRequest,
+            sourceKey,
+            targetKey));
+        return true;
     }
 
     private void Refuse(in SystemContext context, in EffectRequest request, CommandRejectionReason reason)
@@ -381,7 +503,7 @@ public sealed class EffectSystem : ISystem
     }
 
     // Decides who one request reaches. True when a chance was rolled and missed: the request still did its part.
-    private bool Plan(in SystemContext context, in EffectRequest request)
+    private bool Plan(in SystemContext context, in EffectRequest request, int requestIndex)
     {
         var world = context.World;
 
@@ -419,7 +541,7 @@ public sealed class EffectSystem : ISystem
             }
 
             var effect = Resolve(context, request, recipient);
-            _planned.Add(new Planned(request, handler, effect, recipient, _random.NextUInt64()));
+            _planned.Add(new Planned(request, handler, effect, recipient, _random.NextUInt64(), requestIndex));
         }
 
         return missed;
@@ -427,7 +549,7 @@ public sealed class EffectSystem : ISystem
 
     private bool Apply(in SystemContext context, in Planned planned)
     {
-        var (request, handler, effect, recipient, seed) = planned;
+        var (request, handler, effect, recipient, seed, _) = planned;
         // An earlier effect of the same action may have killed the recipient.
         if (_applications >= _dispatch.MaxApplications
             || IsDead(context.World, recipient) != request.Effect is ReviveEffect)
@@ -534,5 +656,13 @@ public sealed class EffectSystem : ISystem
         EffectHandler Handler,
         Effect Effect,
         EntityHandle Recipient,
-        ulong Seed);
+        ulong Seed,
+        int RequestIndex);
+
+    private readonly record struct ScheduledEffect(
+        long ExecuteTick,
+        long Sequence,
+        EffectRequest Request,
+        EntityKey SourceKey,
+        EntityKey TargetKey);
 }

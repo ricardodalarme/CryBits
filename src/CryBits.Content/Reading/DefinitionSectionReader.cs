@@ -370,6 +370,9 @@ internal static class DefinitionSectionReader
         var hasFormula = reader.ReadBool();
         var amountFormula = hasFormula ? reader.ReadString() : null;
         var conditions = ReadConditionList(ref reader);
+        var delayTicks = reader.ReadInt32();
+        var repeatCount = reader.ReadInt32();
+        var repeatIntervalTicks = reader.ReadInt32();
 
         if (!hasFormula)
         {
@@ -394,6 +397,9 @@ internal static class DefinitionSectionReader
             ChancePercent = chancePercent,
             AmountFormula = amountFormula,
             Conditions = conditions,
+            DelayTicks = delayTicks,
+            RepeatCount = repeatCount,
+            RepeatIntervalTicks = repeatIntervalTicks,
         };
     }
 
