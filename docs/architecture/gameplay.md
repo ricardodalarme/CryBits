@@ -101,7 +101,7 @@ An NPC has a short list of rules. The first rule whose conditions hold decides w
 
 Boss phases are the same rules with a health condition. Conditions are shared with items and
 events, and modules can add actions. The example is a sketch; the format is decided in
-E07-14.
+ticket E23-02.
 
 ## Stats are data
 
@@ -173,6 +173,6 @@ twice. Each run has a command budget per tick, so an endless loop cannot stall a
 | Magic | spells, status effects, projectiles, areas |
 | World | NPC behaviour, spawns, map events, dialogue, quests, warps, day and night, PvP rules |
 | Crafting | recipes, gathering |
-| Social | chat, party, trade; later guilds, friends, bank, mail and auction house |
+| Social | chat, party, trade; later guilds, friends, bank and auction house |
 
 Every group is optional.

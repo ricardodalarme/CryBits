@@ -3,7 +3,8 @@
 | I want to | Read |
 |---|---|
 | Understand the engine | [Architecture](architecture/README.md) |
-| Know what works today | [Roadmap](roadmap.md) |
+| Know every feature and its state | [Features](features.md) |
+| Know what works today and what comes next | [Roadmap](roadmap.md) |
 | Know why something is the way it is | [Decisions](decisions/README.md) |
 | Contribute code | [AGENTS.md](../AGENTS.md), then the [skills](../.agents/README.md) |
 
