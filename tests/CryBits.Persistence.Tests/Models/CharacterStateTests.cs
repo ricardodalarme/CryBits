@@ -200,7 +200,7 @@ public sealed class CharacterStateTests
         Assert.False(state.Quests.IsDefault);
         Assert.Equal(InventorySlotState.Capacity, 30);
         Assert.Equal(HotbarSlotState.Capacity, 10);
-        Assert.Equal(QuestSlotState.Capacity, 32);
+        Assert.Equal(128, QuestSlotState.Capacity);
     }
 
     /// <summary>Zone, map, level, progression counters, and vitals are bounded durable data.</summary>

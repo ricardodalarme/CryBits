@@ -29,7 +29,7 @@ public readonly record struct QuestSlotState(
     bool Done)
 {
     /// <summary>The number of quest slots a character has.</summary>
-    public const int Capacity = 32;
+    public const int Capacity = 128;
 
     /// <summary>The number of objectives one quest can track.</summary>
     public const int MaxObjectives = 4;

@@ -77,7 +77,7 @@ public readonly record struct QuestEntryView(
 public sealed class QuestLogView
 {
     /// <summary>The number of quest slots the wire body carries.</summary>
-    public const int Capacity = 32;
+    public const int Capacity = 128;
 
     private readonly ImmutableArray<QuestEntryView> _entries;
 

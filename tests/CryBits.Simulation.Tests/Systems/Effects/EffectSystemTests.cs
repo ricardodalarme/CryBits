@@ -1,3 +1,5 @@
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Commands;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
@@ -139,6 +141,36 @@ public sealed class EffectSystemTests
 
         var applied = Assert.Single(zone.Events<EffectAppliedEvent>().ToArray());
         Assert.Equal(EffectTypes.Warp, applied.Type.ToString());
+    }
+
+    /// <summary>A consumable whose effects all refuse to apply stays in the bag.</summary>
+    [Fact]
+    public void A_consumable_that_does_nothing_is_not_used_up()
+    {
+        var content = InventoryTestKit.NewContent(includeWarpMap: true);
+        var items = content.Definitions.Items;
+        Assert.True(items.TryGet(InventoryTestKit.Elixir, out var elixir));
+        content = content.WithDefinitions(new DefinitionSet(
+            content.Definitions.Classes,
+            new DefinitionCatalog<ItemDefinition>(
+            [
+                elixir with { PotionExperience = 0, Effects = [new ApplyStatusEffect("burning", 10)] },
+            ]),
+            content.Definitions.Npcs,
+            content.Definitions.Shops,
+            content.Definitions.Tilesets));
+        var zone = InventoryTestKit.NewZone(content);
+        var player = zone.AddPlayer(
+            PlayerKey,
+            new TilePosition(1, 1),
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 2)));
+
+        zone.AddCommand(new UseItemCommand(player, 7, 0));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        Assert.Equal(2, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
+        var rejected = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
+        Assert.Equal(7u, rejected.Sequence);
     }
 
     /// <summary>Status apply and remove have no state yet, so they report no applied fact.</summary>

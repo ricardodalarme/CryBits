@@ -96,7 +96,7 @@ public static class ComponentSchemaCatalog
             ComponentFlags.ServerOnly),
         Register<QuestLog>(
             ComponentId.QuestLog,
-            1152,
+            4608,
             ComponentFlags.Replicated | ComponentFlags.Persistent),
     ];
 

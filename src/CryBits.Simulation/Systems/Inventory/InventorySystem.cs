@@ -264,9 +264,13 @@ public sealed class InventorySystem : ISystem
         var effects = definition.Effects;
         if (commands is not null)
         {
+            // An item that also pays experience did something, so it is spent whatever its effects do.
+            var spent = definition.PotionExperience > 0
+                ? default
+                : new Effects.ConsumedItem(stack.Item, command.InventorySlot, command.Sequence);
             for (var index = 0; index < effects.Length; index++)
             {
-                commands.Add(new Effects.EffectRequest(command.Actor, command.Actor, effects[index], 0));
+                commands.Add(new Effects.EffectRequest(command.Actor, command.Actor, effects[index], 0, spent));
             }
         }
 
