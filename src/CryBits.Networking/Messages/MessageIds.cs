@@ -79,4 +79,8 @@ public static class MessageIds
     public const ushort AccountActionResult = 114;
     public const ushort AdminCommandRequest = 115;
     public const ushort AdminCommandResult = 116;
+    public const ushort LoginHello = 117;
+    public const ushort LoginResult = 118;
+    public const ushort AccountActionAuthenticate = 119;
+    public const ushort AccountActionAuthenticated = 120;
 }

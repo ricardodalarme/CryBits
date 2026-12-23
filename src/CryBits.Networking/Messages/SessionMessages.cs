@@ -60,8 +60,12 @@ public readonly partial record struct ServerHello(Guid SessionToken, ushort Tick
 
 /// <summary>Credentials. Never log them.</summary>
 [Message("net.authenticate")]
-public readonly partial record struct Authenticate(string Username, string Password, Guid ClientNonce)
+public readonly partial record struct Authenticate(string Username, string Password, Guid ClientNonce) : IBoundedMessage
 {
+    string? IBoundedMessage.Violation() =>
+        MessageLimits.Text(Username, MessageLimits.LoginUsernameBytes)
+        ?? MessageLimits.Text(Password, MessageLimits.LoginPasswordBytes);
+
     /// <summary>Names the type only, so a password never reaches a log.</summary>
     public override string ToString() => nameof(Authenticate);
 }
@@ -99,16 +103,23 @@ public readonly partial record struct KeyframeResponse(Guid ZoneId, uint Snapsho
 
 /// <summary>Creates an account. An optional email address enables email password recovery.</summary>
 [Message("net.register")]
-public readonly partial record struct Register(string Username, string Password, string Email = "")
+public readonly partial record struct Register(string Username, string Password, string Email = "") : IBoundedMessage
 {
+    string? IBoundedMessage.Violation() =>
+        MessageLimits.Text(Username, MessageLimits.LoginUsernameBytes)
+        ?? MessageLimits.Text(Password, MessageLimits.LoginPasswordBytes)
+        ?? MessageLimits.Text(Email, MessageLimits.EmailBytes);
+
     /// <summary>Names the type only, so a password and email address never reach a log.</summary>
     public override string ToString() => nameof(Register);
 }
 
 /// <summary>Outcome of Register. The recovery code is returned only on success.</summary>
 [Message("net.register_result")]
-public readonly partial record struct RegisterResult(ushort ErrorCode, string RecoveryCode = "")
+public readonly partial record struct RegisterResult(ushort ErrorCode, string RecoveryCode = "") : IBoundedMessage
 {
+    string? IBoundedMessage.Violation() => MessageLimits.Text(RecoveryCode, MessageLimits.RecoveryCodeBytes);
+
     /// <summary>Names the error only, so a recovery code never reaches a log.</summary>
     public override string ToString() => $"{nameof(RegisterResult)}({nameof(ErrorCode)}={ErrorCode})";
 }
@@ -134,8 +145,12 @@ public readonly partial record struct SnapshotAck(Guid ZoneId, uint SnapshotSequ
 
 /// <summary>Requests a password reset token with a recovery code, or by email when the code is blank.</summary>
 [Message("net.request_password_reset")]
-public readonly partial record struct RequestPasswordReset(string Username, string RecoveryCode = "")
+public readonly partial record struct RequestPasswordReset(string Username, string RecoveryCode = "") : IBoundedMessage
 {
+    string? IBoundedMessage.Violation() =>
+        MessageLimits.Text(Username, MessageLimits.LoginUsernameBytes)
+        ?? MessageLimits.Text(RecoveryCode, MessageLimits.RecoveryCodeBytes);
+
     /// <summary>Names the type only, so a recovery code never reaches a log.</summary>
     public override string ToString() => nameof(RequestPasswordReset);
 }
@@ -148,8 +163,12 @@ public readonly partial record struct RequestPasswordReset(string Username, stri
 public readonly partial record struct PasswordResetRequested(
     ushort ErrorCode,
     string ResetToken = "",
-    string NewRecoveryCode = "")
+    string NewRecoveryCode = "") : IBoundedMessage
 {
+    string? IBoundedMessage.Violation() =>
+        MessageLimits.Text(ResetToken, MessageLimits.ResetTokenBytes)
+        ?? MessageLimits.Text(NewRecoveryCode, MessageLimits.RecoveryCodeBytes);
+
     /// <summary>Names the error only, so no token or code reaches a log.</summary>
     public override string ToString() =>
         $"{nameof(PasswordResetRequested)}({nameof(ErrorCode)}={ErrorCode})";
@@ -157,40 +176,57 @@ public readonly partial record struct PasswordResetRequested(
 
 /// <summary>Sets a new password using a single-use reset token.</summary>
 [Message("net.reset_password")]
-public readonly partial record struct ResetPassword(string Username, string ResetToken, string NewPassword)
+public readonly partial record struct ResetPassword(string Username, string ResetToken, string NewPassword) : IBoundedMessage
 {
+    string? IBoundedMessage.Violation() =>
+        MessageLimits.Text(Username, MessageLimits.LoginUsernameBytes)
+        ?? MessageLimits.Text(ResetToken, MessageLimits.ResetTokenBytes)
+        ?? MessageLimits.Text(NewPassword, MessageLimits.LoginPasswordBytes);
+
     /// <summary>Names the type only, so no token or password reaches a log.</summary>
     public override string ToString() => nameof(ResetPassword);
 }
 
 /// <summary>Changes the password of an authenticated account.</summary>
 [Message("net.change_password")]
-public readonly partial record struct ChangePassword(string CurrentPassword, string NewPassword)
+public readonly partial record struct ChangePassword(string CurrentPassword, string NewPassword) : IBoundedMessage
 {
+    string? IBoundedMessage.Violation() =>
+        MessageLimits.Text(CurrentPassword, MessageLimits.LoginPasswordBytes)
+        ?? MessageLimits.Text(NewPassword, MessageLimits.LoginPasswordBytes);
+
     /// <summary>Names the type only, so no password reaches a log.</summary>
     public override string ToString() => nameof(ChangePassword);
 }
 
 /// <summary>Deletes the authenticated account and its data.</summary>
 [Message("net.delete_account")]
-public readonly partial record struct DeleteAccount(string Password)
+public readonly partial record struct DeleteAccount(string Password) : IBoundedMessage
 {
+    string? IBoundedMessage.Violation() => MessageLimits.Text(Password, MessageLimits.LoginPasswordBytes);
+
     /// <summary>Names the type only, so no password reaches a log.</summary>
     public override string ToString() => nameof(DeleteAccount);
 }
 
 /// <summary>Deletes an account and its data using a single-use reset token.</summary>
 [Message("net.delete_account_with_token")]
-public readonly partial record struct DeleteAccountWithToken(string Username, string ResetToken)
+public readonly partial record struct DeleteAccountWithToken(string Username, string ResetToken) : IBoundedMessage
 {
+    string? IBoundedMessage.Violation() =>
+        MessageLimits.Text(Username, MessageLimits.LoginUsernameBytes)
+        ?? MessageLimits.Text(ResetToken, MessageLimits.ResetTokenBytes);
+
     /// <summary>Names the type only, so no token reaches a log.</summary>
     public override string ToString() => nameof(DeleteAccountWithToken);
 }
 
 /// <summary>Outcome of a password change, password reset or account deletion.</summary>
 [Message("net.account_action_result")]
-public readonly partial record struct AccountActionResult(ushort ErrorCode)
+public readonly partial record struct AccountActionResult(ushort ErrorCode) : IBoundedMessage
 {
+    string? IBoundedMessage.Violation() => null;
+
     /// <summary>Names the error only.</summary>
     public override string ToString() => $"{nameof(AccountActionResult)}({nameof(ErrorCode)}={ErrorCode})";
 }

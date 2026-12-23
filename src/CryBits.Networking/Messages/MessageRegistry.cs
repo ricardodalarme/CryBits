@@ -85,6 +85,10 @@ public static class MessageRegistry
         Define<AccountActionResult>(MessageIds.AccountActionResult, MessageChannel.Control),
         Define<AdminCommandRequest>(MessageIds.AdminCommandRequest, MessageChannel.Control),
         Define<AdminCommandResult>(MessageIds.AdminCommandResult, MessageChannel.Control),
+        Define<LoginHello>(MessageIds.LoginHello, MessageChannel.Control),
+        Define<LoginResult>(MessageIds.LoginResult, MessageChannel.Control),
+        Define<AccountActionAuthenticate>(MessageIds.AccountActionAuthenticate, MessageChannel.Control),
+        Define<AccountActionAuthenticated>(MessageIds.AccountActionAuthenticated, MessageChannel.Control),
     }.ToFrozenDictionary(entry => entry.Id);
 
     private delegate bool Writer(object message, IBufferWriter<byte> output);
@@ -173,8 +177,14 @@ public static class MessageRegistry
 
             return true;
         },
-        static (ReadOnlySpan<byte> payload, out object? message) =>
+        (ReadOnlySpan<byte> payload, out object? message) =>
         {
+            if (!MessageWireBounds.Validate(id, payload))
+            {
+                message = null;
+                return false;
+            }
+
             var ok = WireContract.TryRead<T>(payload, out var value)
                 && (value is not IBoundedMessage bounded || bounded.Violation() is null);
             message = ok ? value : null;

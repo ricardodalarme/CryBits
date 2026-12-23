@@ -32,6 +32,10 @@ public sealed class LoopbackSession : ISessionChannel
     /// <inheritdoc />
     public TransportCloseReason? CloseReason => _link.IsClosed ? _link.CloseReason : null;
 
+    /// <inheritdoc />
+    /// <remarks>The in-process loopback is the local trusted path and never crosses a network.</remarks>
+    public bool IsTrustedLoopback => true;
+
     /// <summary>The address this endpoint is bound to.</summary>
     public TransportAddress LocalAddress => _link.LocalAddress;
 

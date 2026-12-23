@@ -82,6 +82,18 @@ public interface ISessionChannel : IAsyncDisposable
     /// <summary>Why the session closed, or <see langword="null"/> while it is open.</summary>
     TransportCloseReason? CloseReason { get; }
 
+    /// <summary>
+    /// The verified token identity of an encrypted session, or <see langword="null"/> for a loopback
+    /// trusted channel or a transport that does not present one.
+    /// </summary>
+    SecureSessionClaims? SecureClaims => null;
+
+    /// <summary>
+    /// Whether this channel is the local loopback trusted path, which may use local claims without TLS
+    /// or a connect token. A non-loopback listener must never set this.
+    /// </summary>
+    bool IsTrustedLoopback => false;
+
     /// <summary>Queues one payload on its channel.</summary>
     /// <param name="payload">The opaque payload bytes. The transport copies them before returning.</param>
     /// <param name="options">The channel and delivery guarantee for the payload.</param>
