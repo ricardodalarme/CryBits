@@ -1,7 +1,7 @@
 using CryBits.Content.Rules;
 using System.Text.Json.Nodes;
 
-namespace CryBits.Editor.Folders;
+namespace CryBits.Content.Pipeline.Folders;
 
 /// <summary>The groups of <c>rules.json</c>.</summary>
 internal static class RulesJson
