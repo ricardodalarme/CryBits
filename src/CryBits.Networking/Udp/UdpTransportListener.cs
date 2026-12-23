@@ -240,6 +240,13 @@ public sealed class UdpTransportListener : ITransportListener
                     break;
                 }
 
+                // Nothing before the handshake is larger than a token request.
+                if (received.Payload.Length > MaxHandshakeMessage)
+                {
+                    await session.CloseAsync(TransportCloseReason.SecurityViolation).ConfigureAwait(false);
+                    return;
+                }
+
                 if (received.Channel != ChannelKind.Control)
                 {
                     continue;
@@ -260,6 +267,13 @@ public sealed class UdpTransportListener : ITransportListener
                     switch (responseStatus)
                     {
                         case ServerTokenHandshakeStatus.Accepted when connection is not null:
+                            if (PlayerSlotsFull())
+                            {
+                                connection.Dispose();
+                                await session.CloseAsync(TransportCloseReason.ServerShutdown).ConfigureAwait(false);
+                                return;
+                            }
+
                             SecureSessionChannel channel = connection.CreateChannel(session);
                             connection.Dispose();
                             EnqueueAccepted(channel);
@@ -321,11 +335,18 @@ public sealed class UdpTransportListener : ITransportListener
         }
     }
 
+    private static readonly int MaxHandshakeMessage =
+        Math.Max(TokenHandshakeRecords.RecordSize, ConnectTokenCodec.IpV6TokenSize + 8);
+
+    // The session asking is still counted as pending, so it is not one of the players counted here.
+    private bool PlayerSlotsFull() =>
+        _host.Sessions.Count(static session => session.CloseReason is null) - PendingHandshakes >= _settings.MaxSessions;
+
     private bool TryEnterPending(string addressKey)
     {
         lock (_pendingGate)
         {
-            if (_pendingTotal >= _settings.MaxPendingSecureHandshakes)
+            if (_pendingTotal >= _settings.PendingLimit)
             {
                 return false;
             }

@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Security.Authentication;
 using System.Security.Cryptography;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Security;
@@ -110,6 +111,47 @@ public sealed class SecureChannelTests
         TransportReceiveResult second = await server.ReceiveAsync(CancellationToken.None);
         Assert.True(second.Success);
         Assert.Equal("two"u8.ToArray(), second.Payload.ToArray());
+    }
+
+    [Fact]
+    public void Every_system_offers_tls_1_2_and_1_3()
+    {
+        Assert.Equal(SslProtocols.Tls12 | SslProtocols.Tls13, LoginTlsProtocol.EnabledProtocols);
+        Assert.True(LoginTlsProtocol.IsAcceptable(SslProtocols.Tls12));
+        Assert.True(LoginTlsProtocol.IsAcceptable(SslProtocols.Tls13));
+#pragma warning disable SYSLIB0039, CA5397 // The old version is named only to show it is refused.
+        Assert.False(LoginTlsProtocol.IsAcceptable(SslProtocols.Tls11));
+#pragma warning restore SYSLIB0039, CA5397
+    }
+
+    [Fact]
+    public async Task A_reliable_frame_overtaken_on_other_channels_still_arrives()
+    {
+        (DuplexChannel clientInner, DuplexChannel serverInner) = DuplexChannel.Pair();
+        await using var client = new SecureSessionChannel(clientInner, ClientSendKey, ServerSendKey);
+        await using var server = new SecureSessionChannel(serverInner, ServerSendKey, ClientSendKey);
+        using var cipher = new SecurePayloadCipher(ClientSendKey);
+        byte[] Sealed(ulong sequence, ChannelKind channel)
+        {
+            var envelope = new byte[1 + SecurePayloadCipher.Overhead];
+            cipher.Seal(sequence, channel, [(byte)sequence], envelope);
+            return envelope;
+        }
+
+        for (ulong sequence = 1; sequence <= ReplayWindow.WindowSize + 88; sequence++)
+        {
+            clientInner.InjectToPeer(ChannelKind.Movement, Sealed(sequence, ChannelKind.Movement));
+        }
+
+        clientInner.InjectToPeer(ChannelKind.Commands, Sealed(0, ChannelKind.Commands));
+
+        for (var frame = 0; frame < ReplayWindow.WindowSize + 88; frame++)
+        {
+            Assert.Equal(ChannelKind.Movement, (await server.ReceiveAsync(CancellationToken.None)).Channel);
+        }
+
+        using var limit = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        Assert.Equal(ChannelKind.Commands, (await server.ReceiveAsync(limit.Token)).Channel);
     }
 
     [Fact]

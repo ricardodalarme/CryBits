@@ -49,7 +49,10 @@ public sealed record UdpTransportOptions
     /// <summary>How long an inbound token handshake may take before the session is refused.</summary>
     public TimeSpan SecureHandshakeTimeout { get; init; } = TimeSpan.FromSeconds(5);
 
-    /// <summary>The most pending connect-token handshakes the listener holds.</summary>
+    /// <summary>
+    /// The most pending connect-token handshakes the listener holds, never more than a quarter of
+    /// <see cref="MaxSessions"/>. They do not use up player slots.
+    /// </summary>
     public int MaxPendingSecureHandshakes { get; init; } = 512;
 
     /// <summary>The most pending handshakes one canonical client address may hold.</summary>
@@ -63,4 +66,6 @@ public sealed record UdpTransportOptions
 
     /// <summary>The monotonic clock in milliseconds used for handshake timeouts, or <see langword="null"/> for the system timestamp.</summary>
     public Func<long>? MonotonicMilliseconds { get; init; }
+
+    internal int PendingLimit => Math.Min(MaxPendingSecureHandshakes, Math.Max(1, MaxSessions / 4));
 }

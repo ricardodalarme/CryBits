@@ -15,7 +15,7 @@ public sealed class UdpSecurityTests
     {
         private readonly long _nowUtcMs;
 
-        public Rig(int lifetimeMs = 60_000, TimeSpan? handshakeTimeout = null)
+        public Rig(int lifetimeMs = 60_000, TimeSpan? handshakeTimeout = null, int maxSessions = 8)
         {
             _nowUtcMs = TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds();
             Authority = new ConnectTokenAuthority(
@@ -24,7 +24,7 @@ public sealed class UdpSecurityTests
                 random: new CountingRandomSource(0x30));
             var options = new UdpTransportOptions
             {
-                MaxSessions = 8,
+                MaxSessions = maxSessions,
                 SecureHandshakeTimeout = handshakeTimeout ?? TimeSpan.FromSeconds(2),
                 RandomSource = new CountingRandomSource(0x50),
             };
@@ -91,6 +91,36 @@ public sealed class UdpSecurityTests
         Assert.True(response.Success);
         Assert.Equal(ChannelKind.Snapshots, response.Channel);
         Assert.Equal(answer, response.Payload.ToArray());
+    }
+
+    [Fact]
+    public async Task Peers_without_a_token_do_not_take_player_slots()
+    {
+        await using var rig = new Rig(handshakeTimeout: TimeSpan.FromSeconds(20), maxSessions: 4);
+        await using var silent = new UdpTransportClient(new UdpTransportOptions { AllowLoopbackTrusted = true });
+        var waiting = new List<ISessionChannel>();
+        for (var index = 0; index < 4; index++)
+        {
+            waiting.Add(await silent.ConnectAsync(rig.Listener.LocalAddress, Ct));
+        }
+
+        // Only one may wait at this size, so the three others are turned away.
+        using IssuedConnectToken issued = rig.Issue(IPAddress.Loopback);
+        Assert.True(SpinWait.SpinUntil(() => waiting.Count(static peer => peer.CloseReason is null) <= 1, TestSessions.Timeout));
+        Assert.Equal(1, rig.Listener.PendingHandshakes);
+        Assert.Equal(1, waiting.Count(static peer => peer.CloseReason is null));
+    }
+
+    [Fact]
+    public async Task A_peer_without_a_token_that_sends_a_large_message_is_closed()
+    {
+        await using var rig = new Rig(handshakeTimeout: TimeSpan.FromSeconds(20));
+        await using var loud = new UdpTransportClient(new UdpTransportOptions { AllowLoopbackTrusted = true });
+        await using ISessionChannel peer = await loud.ConnectAsync(rig.Listener.LocalAddress, Ct);
+
+        await peer.SendAsync(new byte[4096], new SendOptions(ChannelKind.Bulk, DeliveryMode.ReliableOrdered), Ct);
+
+        Assert.True(SpinWait.SpinUntil(() => peer.CloseReason is not null, TestSessions.Timeout));
     }
 
     [Fact]
