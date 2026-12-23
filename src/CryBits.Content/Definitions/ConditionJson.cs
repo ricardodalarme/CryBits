@@ -432,8 +432,7 @@ public static class ConditionJson
         value = Guid.Empty;
         return el.TryGetProperty(name, out var prop)
             && prop.ValueKind == JsonValueKind.String
-            && Guid.TryParse(prop.GetString(), out value)
-            && value != Guid.Empty;
+            && Guid.TryParse(prop.GetString(), out value);
     }
 
     private static TEnum ReadEnum<TEnum>(JsonElement el, string name, TEnum fallback)
