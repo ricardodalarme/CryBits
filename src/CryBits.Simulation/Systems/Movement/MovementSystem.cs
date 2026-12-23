@@ -120,18 +120,20 @@ public sealed class MovementSystem : ISystem
                 continue;
             }
 
-            if (!world.Has<Position>(actor)
-                || !world.Has<MovementComponent>(actor)
-                || (world.Has<VitalsComponent>(actor) && world.Read<VitalsComponent>(actor).IsDead))
+            if (!world.Has<Position>(actor) || !world.Has<MovementComponent>(actor))
             {
                 Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
                 continue;
             }
 
+            // A client sends an input every tick, also while its character lies dead. Refusing each one would
+            // flood the player with errors, so it is taken as standing still.
+            var dead = world.Has<VitalsComponent>(actor) && world.Read<VitalsComponent>(actor).IsDead;
+            var heading = dead ? default : command.Heading;
             var movement = world.Read<MovementComponent>(actor);
             WriteMovement(world, actor, _fed.Add(actor)
-                ? movement with { Heading = command.Heading, Mode = command.Mode, Sequence = command.Sequence, CoastTicks = 0 }
-                : movement with { NextHeading = command.Heading, NextMode = command.Mode, NextSequence = command.Sequence });
+                ? movement with { Heading = heading, Mode = command.Mode, Sequence = command.Sequence, CoastTicks = 0 }
+                : movement with { NextHeading = heading, NextMode = command.Mode, NextSequence = command.Sequence });
         }
     }
 
