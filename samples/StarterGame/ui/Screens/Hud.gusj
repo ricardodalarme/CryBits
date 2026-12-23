@@ -7608,7 +7608,7 @@
           "Name": "SettingsWindow.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 310.0
+          "ValueAsFloat": 424.0
         },
         {
           "Name": "SettingsWindow.HeightUnits",
@@ -8850,7 +8850,7 @@
           "Name": "SettingsOpenKeysButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 232.0
+          "ValueAsFloat": 346.0
         },
         {
           "Name": "SettingsOpenKeysButton.XUnits",
@@ -8928,7 +8928,7 @@
           "Name": "SettingsWindowStatus.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 268.0
+          "ValueAsFloat": 382.0
         },
         {
           "Name": "SettingsWindowStatus.XUnits",
@@ -10135,6 +10135,528 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "hud.settings_keys"
+        },
+        {
+          "Name": "SettingsWeatherButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsWeatherButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 250.0
+        },
+        {
+          "Name": "SettingsWeatherButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 308.0
+        },
+        {
+          "Name": "SettingsWeatherButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWeatherButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWeatherButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsWeatherButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWeatherButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 152.0
+        },
+        {
+          "Name": "SettingsWeatherButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWeatherButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "SettingsWeatherButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWeatherButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SettingsWeatherButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.settings_weather"
+        },
+        {
+          "Name": "SettingsWeatherButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.settings_weather"
+        },
+        {
+          "Name": "SettingsWeatherLabel.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsWeatherLabel.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "SettingsWeatherLabel.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 312.0
+        },
+        {
+          "Name": "SettingsWeatherLabel.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWeatherLabel.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWeatherLabel.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsWeatherLabel.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWeatherLabel.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 230.0
+        },
+        {
+          "Name": "SettingsWeatherLabel.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsWeatherLabel.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SettingsWeatherLabel.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "settings.weather"
+        },
+        {
+          "Name": "SettingsFlashingButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsFlashingButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 250.0
+        },
+        {
+          "Name": "SettingsFlashingButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 270.0
+        },
+        {
+          "Name": "SettingsFlashingButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsFlashingButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsFlashingButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsFlashingButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsFlashingButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 152.0
+        },
+        {
+          "Name": "SettingsFlashingButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsFlashingButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "SettingsFlashingButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsFlashingButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SettingsFlashingButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.settings_flashing"
+        },
+        {
+          "Name": "SettingsFlashingButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.settings_flashing"
+        },
+        {
+          "Name": "SettingsFlashingLabel.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsFlashingLabel.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "SettingsFlashingLabel.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 274.0
+        },
+        {
+          "Name": "SettingsFlashingLabel.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsFlashingLabel.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsFlashingLabel.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsFlashingLabel.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsFlashingLabel.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 230.0
+        },
+        {
+          "Name": "SettingsFlashingLabel.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsFlashingLabel.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SettingsFlashingLabel.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "settings.flashing"
+        },
+        {
+          "Name": "SettingsAmbientUp.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsAmbientUp.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 304.0
+        },
+        {
+          "Name": "SettingsAmbientUp.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 232.0
+        },
+        {
+          "Name": "SettingsAmbientUp.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsAmbientUp.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsAmbientUp.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsAmbientUp.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsAmbientUp.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 48.0
+        },
+        {
+          "Name": "SettingsAmbientUp.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsAmbientUp.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "SettingsAmbientUp.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsAmbientUp.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "+"
+        },
+        {
+          "Name": "SettingsAmbientUp.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.settings_ambient_up"
+        },
+        {
+          "Name": "SettingsAmbientDown.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsAmbientDown.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 250.0
+        },
+        {
+          "Name": "SettingsAmbientDown.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 232.0
+        },
+        {
+          "Name": "SettingsAmbientDown.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsAmbientDown.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsAmbientDown.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsAmbientDown.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsAmbientDown.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 48.0
+        },
+        {
+          "Name": "SettingsAmbientDown.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsAmbientDown.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "SettingsAmbientDown.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsAmbientDown.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "-"
+        },
+        {
+          "Name": "SettingsAmbientDown.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.settings_ambient_down"
+        },
+        {
+          "Name": "SettingsAmbientLabel.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsAmbientLabel.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "SettingsAmbientLabel.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 236.0
+        },
+        {
+          "Name": "SettingsAmbientLabel.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsAmbientLabel.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsAmbientLabel.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsAmbientLabel.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsAmbientLabel.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 230.0
+        },
+        {
+          "Name": "SettingsAmbientLabel.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsAmbientLabel.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SettingsAmbientLabel.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "settings.ambient"
         },
         {
           "Name": "KeyBindingsPrevButton.ValueName",
@@ -11901,6 +12423,34 @@
     },
     {
       "Name": "SettingsOpenKeysButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsAmbientLabel",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "SettingsAmbientDown",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsAmbientUp",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsFlashingLabel",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "SettingsFlashingButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsWeatherLabel",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "SettingsWeatherButton",
       "BaseType": "Controls/ButtonStandard"
     },
     {

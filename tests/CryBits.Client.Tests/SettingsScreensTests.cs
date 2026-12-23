@@ -69,6 +69,41 @@ public sealed class SettingsScreensTests
     }
 
     [Fact]
+    public void Atmosphere_settings_actions_toggle_persist_and_notify()
+    {
+        using var fixture = new OfflineScreens();
+        ClientScreens screens = fixture.Screens;
+        var notified = new List<ClientOptions>();
+        screens.OptionsChanged += notified.Add;
+
+        Assert.Contains("70%", screens.Bindings.Values["settings.ambient"](), StringComparison.Ordinal);
+        Assert.Equal("Lightning: flashes", screens.Bindings.Values["settings.flashing"]());
+        Assert.Equal("Weather: full", screens.Bindings.Values["settings.weather"]());
+
+        screens.Bindings.Actions["rpg.settings_ambient_down"]();
+        screens.Bindings.Actions["rpg.settings_flashing"]();
+        screens.Bindings.Actions["rpg.settings_weather"]();
+
+        Assert.Contains("60%", screens.Bindings.Values["settings.ambient"](), StringComparison.Ordinal);
+        Assert.Equal("Lightning: soft glow", screens.Bindings.Values["settings.flashing"]());
+        Assert.Equal("Weather: less", screens.Bindings.Values["settings.weather"]());
+        Assert.Equal(3, notified.Count);
+
+        ClientOptions saved = fixture.Store.Load();
+        Assert.Equal(0.6f, saved.AmbientVolume, 3);
+        Assert.True(saved.ReduceFlashing);
+        Assert.True(saved.LessWeather);
+
+        screens.Bindings.Actions["rpg.settings_ambient_up"]();
+        screens.Bindings.Actions["rpg.settings_flashing"]();
+        screens.Bindings.Actions["rpg.settings_weather"]();
+
+        Assert.Contains("70%", screens.Bindings.Values["settings.ambient"](), StringComparison.Ordinal);
+        Assert.Equal("Lightning: flashes", screens.Bindings.Values["settings.flashing"]());
+        Assert.Equal("Weather: full", screens.Bindings.Values["settings.weather"]());
+    }
+
+    [Fact]
     public void Key_bindings_capture_rebind_reset_and_save_in_binding_file_format()
     {
         using var fixture = new OfflineScreens();

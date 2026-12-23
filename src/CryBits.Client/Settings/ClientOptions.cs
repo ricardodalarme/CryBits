@@ -22,10 +22,10 @@ public sealed record ClientOptions
     /// <summary>The default sound-effect volume.</summary>
     public const float DefaultSoundVolume = 0.8f;
 
-    /// <summary>A silent client with the default bindings and no remembered window positions.</summary>
     /// <summary>The ambient volume of a new player.</summary>
     public const float DefaultAmbientVolume = 0.7f;
 
+    /// <summary>A silent client with the default bindings and no remembered window positions.</summary>
     public static ClientOptions Default { get; } = new();
 
     /// <summary>The master volume in 0..1.</summary>

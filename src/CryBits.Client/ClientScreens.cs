@@ -747,6 +747,8 @@ public sealed partial class ClientScreens
         b.Values["hud.keys_button"] = () => Local("ui.hud.keys_button", "Keys (K)");
         b.Values["hud.settings_scale"] = () => Local("ui.hud.settings_scale", "Change");
         b.Values["hud.settings_mute"] = () => Local("ui.hud.settings_mute", "Sound on/off");
+        b.Values["hud.settings_flashing"] = () => Local("ui.hud.settings_flashing", "Reduce flashing");
+        b.Values["hud.settings_weather"] = () => Local("ui.hud.settings_weather", "Less weather");
         b.Values["hud.settings_keys"] = () => Local("ui.hud.settings_keys", "Key bindings");
         b.Values["hud.keybindings_prev"] = () => Local("ui.hud.keybindings_prev", "Prev");
         b.Values["hud.keybindings_next"] = () => Local("ui.hud.keybindings_next", "Next");
