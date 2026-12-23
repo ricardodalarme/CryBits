@@ -44,21 +44,20 @@
         <nox:NoxTheme />
         <noxpg:NoxPropertyGridTheme />
         <!-- Nox 1.1.1 leaves the window layer manager unnamed, so TopLevel never enables its
-             overlay layer and popups cannot open without a native popup implementation. -->
+             overlay layer and popups cannot open without a native popup implementation. Keep the
+             manager as the template root: wrapping it in a Panel/Border made the desktop render
+             loop repaint continuously (high CPU and flickering controls). -->
         <Style Selector="Window">
             <Setter Property="Template">
                 <ControlTemplate>
-                    <Panel>
-                        <Border IsHitTestVisible="False" />
-                        <VisualLayerManager x:Name="PART_VisualLayerManager">
-                            <ContentPresenter
-                                x:Name="PART_ContentPresenter"
-                                HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
-                                Content="{TemplateBinding Content}"
-                                ContentTemplate="{TemplateBinding ContentTemplate}" />
-                        </VisualLayerManager>
-                    </Panel>
+                    <VisualLayerManager x:Name="PART_VisualLayerManager">
+                        <ContentPresenter
+                            x:Name="PART_ContentPresenter"
+                            HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                            VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}"
+                            Content="{TemplateBinding Content}"
+                            ContentTemplate="{TemplateBinding ContentTemplate}" />
+                    </VisualLayerManager>
                 </ControlTemplate>
             </Setter>
         </Style>
