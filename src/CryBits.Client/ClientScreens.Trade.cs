@@ -108,7 +108,26 @@ public sealed partial class ClientScreens
         _tradeSelected = player;
         RememberName(player);
         _tradeMessage = string.Empty;
+        Bindings.Changed();
         return true;
+    }
+
+    /// <summary>Moves the selected nearby trade target up or down through the sorted nearby player list.</summary>
+    /// <param name="delta">The direction to move (negative for previous, positive for next).</param>
+    /// <returns><see langword="true"/> when a nearby player is selected.</returns>
+    public bool MoveTradePlayerSelection(int delta)
+    {
+        List<EntityKey> players = SortedNearbyPlayers();
+        if (players.Count == 0)
+        {
+            return false;
+        }
+
+        int current = players.IndexOf(_tradeSelected);
+        int next = current < 0
+            ? (delta < 0 ? players.Count - 1 : 0)
+            : ((current + delta) % players.Count + players.Count) % players.Count;
+        return SelectTradePlayer(players[next]);
     }
 
     /// <summary>Invites a nearby player to trade.</summary>
@@ -576,16 +595,7 @@ public sealed partial class ClientScreens
     private IReadOnlyList<ListEntry> TradeNearbyRows()
     {
         var rows = new List<ListEntry>();
-        var players = new List<EntityKey>();
-        foreach (ReplicaEntity entity in _world.Entities)
-        {
-            if (entity.Kind == EntityKind.Player && entity.Key != _player.Key && !entity.Key.IsEmpty)
-            {
-                players.Add(entity.Key);
-            }
-        }
-
-        players.Sort(static (left, right) => left.CompareTo(right));
+        List<EntityKey> players = SortedNearbyPlayers();
         foreach (EntityKey key in players)
         {
             EntityKey at = key;
@@ -596,7 +606,7 @@ public sealed partial class ClientScreens
                 : Local("ui.party.health_unknown", "HP --");
             rows.Add(new ListEntry(
                 string.Create(CultureInfo.InvariantCulture, $"{marker}{NameOfKey(key)}  {health}"),
-                () => _tradeSelected = at));
+                () => SelectTradePlayer(at)));
         }
 
         if (rows.Count == 0)
@@ -605,6 +615,21 @@ public sealed partial class ClientScreens
         }
 
         return rows;
+    }
+
+    private List<EntityKey> SortedNearbyPlayers()
+    {
+        var players = new List<EntityKey>();
+        foreach (ReplicaEntity entity in _world.Entities)
+        {
+            if (entity.Kind == EntityKind.Player && entity.Key != _player.Key && !entity.Key.IsEmpty)
+            {
+                players.Add(entity.Key);
+            }
+        }
+
+        players.Sort(static (left, right) => left.CompareTo(right));
+        return players;
     }
 
     private IReadOnlyList<ListEntry> TradeInventoryRows()

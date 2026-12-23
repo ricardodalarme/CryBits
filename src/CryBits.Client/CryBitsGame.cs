@@ -382,6 +382,23 @@ internal sealed partial class CryBitsGame : Game
                 _screens.DropItem(_interface.SelectedCell);
             }
         }
+        else if (_screens.TradeOpen)
+        {
+            if (Pressed(Keys.Up) || PadPressed(Buttons.DPadUp))
+            {
+                _screens.MoveTradePlayerSelection(-1);
+            }
+            else if (Pressed(Keys.Down) || PadPressed(Buttons.DPadDown))
+            {
+                _screens.MoveTradePlayerSelection(1);
+            }
+            else if ((Pressed(Keys.Enter) || Pressed(Keys.Space) || PadPressed(Buttons.A))
+                && _screens.TradePartner.IsEmpty
+                && !_screens.SelectedTradePlayer.IsEmpty)
+            {
+                _screens.InviteToTrade(_screens.SelectedTradePlayer);
+            }
+        }
 
         if (_inputState.WasPressed(InputAction.Menu) && !_interface.CancelGrid())
         {

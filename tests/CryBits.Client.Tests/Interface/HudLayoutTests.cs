@@ -115,6 +115,47 @@ public sealed class HudLayoutTests
     }
 
     [Theory]
+    [InlineData(1280, 720, 4)]
+    [InlineData(1512, 816, 4)]
+    [InlineData(1920, 1080, 4)]
+    [InlineData(1280, 720, 8)]
+    [InlineData(1920, 1080, 8)]
+    public void Trade_nearby_fits_many_players_without_overlapping_titles_or_bag(int width, int height, int playerCount)
+    {
+        int scale = Display.InterfaceScale(width, height);
+        var hud = Hud.Load(width / scale, height / scale);
+        Rect nearby = hud.Rect("TradeNearby");
+        Rect bagTitle = hud.Rect("TradeWindowBagTitle");
+        Rect bag = hud.Rect("TradeInventory");
+        float spacing = hud.Has("TradeNearby", "StackSpacing") ? hud.Int("TradeNearby", "StackSpacing") : 2f;
+
+        ButtonListLayout layout = GumInterface.ComputeButtonListLayout(
+            nearby.Width,
+            nearby.Height,
+            spacing,
+            playerCount);
+
+        Assert.Equal(playerCount, layout.VisibleCount);
+        var rows = new List<Rect>(layout.VisibleCount);
+        for (var index = 0; index < layout.VisibleCount; index++)
+        {
+            int col = layout.Columns > 1 ? index % layout.Columns : 0;
+            int row = layout.Columns > 1 ? index / layout.Columns : index;
+            var rect = new Rect(
+                nearby.X + (col * (layout.RowWidth + spacing)),
+                nearby.Y + (row * (layout.RowHeight + spacing)),
+                layout.RowWidth,
+                layout.RowHeight);
+            Assert.True(nearby.Contains(rect), $"TradeNearby:{index} {rect} leaves TradeNearby {nearby}");
+            Assert.False(rect.Overlaps(bagTitle), $"TradeNearby:{index} {rect} overlaps TradeWindowBagTitle {bagTitle}");
+            Assert.False(rect.Overlaps(bag), $"TradeNearby:{index} {rect} overlaps TradeInventory {bag}");
+            rows.Add(rect);
+        }
+
+        Assert.All(rows, row => Assert.Single(rows, row.Overlaps));
+    }
+
+    [Theory]
     [InlineData(1280, 720)]
     [InlineData(960, 540)]
     public void The_hotbar_sits_in_the_top_right_corner(int width, int height)

@@ -79,6 +79,21 @@ public sealed record ItemSlot(
 /// <param name="Split">Whether the player asked to split the stack instead of moving all of it.</param>
 public sealed record ItemGridDrop(string SourceGrid, int FromIndex, string TargetGrid, int ToIndex, bool Split);
 
+/// <summary>The bounded row geometry of a button list inside its container.</summary>
+/// <param name="RowWidth">The width of each row button.</param>
+/// <param name="RowHeight">The height of each row button.</param>
+/// <param name="Columns">The number of columns.</param>
+/// <param name="VisibleCount">How many rows fit inside the container without overflowing.</param>
+/// <param name="Layout">The Gum stack layout to apply to the container.</param>
+/// <param name="Wraps">Whether the container wraps its children.</param>
+public readonly record struct ButtonListLayout(
+    float RowWidth,
+    float RowHeight,
+    int Columns,
+    int VisibleCount,
+    Gum.Managers.ChildrenLayout Layout,
+    bool Wraps);
+
 /// <summary>
 /// The names a screen file may use. An instance picks one with its <c>ValueName</c>, <c>ActionName</c>,
 /// <c>VisibleName</c> or <c>ListName</c> variable; a name that is not here is a content problem.
