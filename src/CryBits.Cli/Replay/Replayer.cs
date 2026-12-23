@@ -1,10 +1,13 @@
 using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 using CryBits.Cli.Mcp;
 using CryBits.Cli.Services;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
+using CryBits.Networking.Security;
 using CryBits.Persistence.EntityFrameworkCore.Json;
 using CryBits.Persistence.Models;
 using CryBits.Server.Auth;
@@ -92,6 +95,7 @@ public static class Replayer
         string folder,
         CancellationToken cancellationToken)
     {
+        int loginPort = FreeTcpPort();
         var configuration = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
@@ -102,12 +106,19 @@ public static class Replayer
                 ["Server:PasswordHashing:MemorySizeKb"] = "8",
                 ["Server:PasswordHashing:Iterations"] = "1",
                 ["Server:PasswordHashing:Parallelism"] = "1",
+                ["Server:Network:LoginHost"] = "127.0.0.1",
+                ["Server:Network:LoginPort"] = loginPort.ToString(CultureInfo.InvariantCulture),
+                ["Server:Network:LoginTls:DataDirectory"] = Path.Combine(folder, "server-data"),
             })
             .Build();
         var ports = new ReplayPorts();
         var services = new ServiceCollection();
         services.AddLogging();
-        services.AddSingleton<IServerTransportFactory>(ports);
+        services.AddSingleton<IServerTransportFactory>(sp =>
+        {
+            ports.Authority = sp.GetRequiredService<ConnectTokenAuthority>();
+            return ports;
+        });
         services.AddSingleton<ISessionCommandSink>(ports);
         services.AddCryBitsServer(configuration);
         await using ServiceProvider provider = services.BuildServiceProvider();
@@ -119,7 +130,7 @@ public static class Replayer
         await using var seen = new PlaySession(repository);
         try
         {
-            var run = new Run(provider, ports, seen, recording, folder, cancellationToken);
+            var run = new Run(provider, ports, loginPort, seen, recording, folder, cancellationToken);
             return await run.PlayAsync().ConfigureAwait(false);
         }
         finally
@@ -129,9 +140,17 @@ public static class Replayer
         }
     }
 
+    private static int FreeTcpPort()
+    {
+        using var probe = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        probe.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        return ((IPEndPoint)probe.LocalEndPoint!).Port;
+    }
+
     private sealed class Run(
         IServiceProvider provider,
         ReplayPorts ports,
+        int loginPort,
         PlaySession seen,
         Recording recording,
         string folder,
@@ -234,7 +253,8 @@ public static class Replayer
                 ports.Address.Port,
                 folder,
                 register: false,
-                cancellationToken);
+                cancellationToken,
+                loginPort: loginPort);
             await WaitAsync(() => player.IsFaulted || spawns.Count > waiting, $"{join.Name} to ask to enter")
                 .ConfigureAwait(false);
             if (player.IsFaulted)
