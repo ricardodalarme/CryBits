@@ -161,7 +161,10 @@ public sealed class EquipmentSystem : ISystem
         }
 
         var equipment = world.Read<EquipmentState>(command.Actor);
-        if (!TryDestination(context, definition, equipment, out var destination))
+        var level = world.Has<ProgressionComponent>(command.Actor)
+            ? world.Read<ProgressionComponent>(command.Actor).Level
+            : 1;
+        if (!TryDestination(context, definition, equipment, level, out var destination))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
@@ -222,12 +225,19 @@ public sealed class EquipmentSystem : ISystem
         in SystemContext context,
         ItemDefinition definition,
         in EquipmentState equipment,
+        int level,
         out int destination)
     {
         destination = -1;
         if (definition.EquipSlotId is { } customId)
         {
             if (!EquipmentSlotCatalog.TryRange(context.Content.Definitions, customId, out var first, out var copies))
+            {
+                return false;
+            }
+
+            if (context.Content.Definitions.EquipmentSlots.TryGet(customId, out var slotDefinition)
+                && level < slotDefinition.RequiredLevel)
             {
                 return false;
             }
@@ -276,14 +286,17 @@ public sealed class EquipmentSystem : ISystem
             return;
         }
 
-        if ((uint)command.Slot >= EquipmentState.Capacity)
+        var slotIndex = command.SlotIndex == UnequipCommand.NoSlotIndex
+            ? (int)command.Slot
+            : command.SlotIndex;
+        if ((uint)slotIndex >= EquipmentState.Capacity)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.OutOfRange);
             return;
         }
 
         var equipment = world.Read<EquipmentState>(command.Actor);
-        var worn = equipment.Get(command.Slot);
+        var worn = equipment.Get(slotIndex);
 
         if (worn.IsEmpty)
         {
@@ -302,7 +315,7 @@ public sealed class EquipmentSystem : ISystem
         }
 
         var nextInventory = inventory.WithSlot(free, worn);
-        var nextEquipment = equipment.With(command.Slot, ItemStack.Empty);
+        var nextEquipment = equipment.With(slotIndex, ItemStack.Empty);
 
         var hasVitals = world.Has<VitalsComponent>(command.Actor);
         var vitals = hasVitals ? world.Read<VitalsComponent>(command.Actor) : default;
@@ -326,7 +339,7 @@ public sealed class EquipmentSystem : ISystem
             write.Value = nextVitals;
         }
 
-        context.Events?.Emit(new ItemUnequippedEvent(command.Actor, command.Slot, context.Tick.Tick));
+        context.Events?.Emit(new ItemUnequippedEvent(command.Actor, EventSlot(slotIndex), context.Tick.Tick));
     }
 
     /// <summary>Recomputes the derived maximum vitals for a new equipment state.</summary>

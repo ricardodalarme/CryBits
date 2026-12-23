@@ -458,6 +458,11 @@
     "item.ring_ember.name": "Anel de brasa",
     "item.ring_ember.description": "Quente ao toque e amigo do fogo.",
     "ui.character.stat_row": "{0}: {1}",
-    "ui.equipment.slot_copy": "{0} {1}"
+    "ui.equipment.slot_copy": "{0} {1}",
+    "ui.character.stat_sources": "base {0}, gasto {1}, equipamento {2}",
+    "ui.character.stat_formula": "f\u00f3rmula {0}",
+    "ui.character.stat_row_with_sources": "{0}: {1} ({2})",
+    "ui.character.confirm_stats": "Confirmar",
+    "ui.character.undo_stats": "Desfazer"
   }
 }

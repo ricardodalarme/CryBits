@@ -30,6 +30,7 @@ public sealed partial class ClientScreens
 
     private static readonly string[] EmptyPlaces = ["Wpn", "Armor", "Helm", "Shld", "Boot", "Acc"];
     private readonly Dictionary<ItemGridKind, GridState> _gridStates = [];
+    private readonly Dictionary<string, int> _pendingCustomStats = new(StringComparer.Ordinal);
     private int _pendingHotbarIndex = -1;
     private HotbarSlotView _pendingHotbar;
 
@@ -74,6 +75,7 @@ public sealed partial class ClientScreens
         foreach (var (definition, index) in ordered)
         {
             int value;
+            var sources = string.Empty;
             if (definition.IsDerived)
             {
                 if (definition.Formula is not { } formula || !StatFormula.TryEvaluate(formula, values, out value))
@@ -82,20 +84,125 @@ public sealed partial class ClientScreens
                 }
 
                 value = Math.Clamp(value, definition.Minimum, definition.Maximum);
+                sources = Format("ui.character.stat_formula", "formula {0}", formula);
             }
             else
             {
                 value = values.TryGetValue(definition.Key, out var effective)
                     ? effective
                     : definition.StartingValue;
+                var pending = _pendingCustomStats.GetValueOrDefault(definition.Key);
+                value += pending;
+                var gear = EquipmentStatBonus(definition.Key);
+                var spent = value - definition.StartingValue - gear;
+                sources = Format(
+                    "ui.character.stat_sources",
+                    "base {0}, spent {1}, gear {2}",
+                    definition.StartingValue,
+                    spent,
+                    gear);
+                var key = definition.Key;
+                var canSpend = definition.Spendable
+                    && !definition.IsDerived
+                    && value < definition.Maximum
+                    && AvailableStatPoints() > 0;
+                rows.Add(new ListEntry(
+                    Format(
+                        "ui.character.stat_row_with_sources",
+                        "{0}: {1} ({2})",
+                        Text(definition.Name),
+                        value,
+                        sources),
+                    canSpend ? () => StageCustomStat(key) : () => { }));
+                continue;
             }
 
             rows.Add(new ListEntry(
-                Format("ui.character.stat_row", "{0}: {1}", Text(definition.Name), value),
+                Format(
+                    "ui.character.stat_row_with_sources",
+                    "{0}: {1} ({2})",
+                    Text(definition.Name),
+                    value,
+                    sources),
                 () => { }));
         }
 
         return rows;
+    }
+
+    private int PendingCustomSpend()
+    {
+        var total = 0;
+        foreach (var amount in _pendingCustomStats.Values)
+        {
+            total += amount;
+        }
+
+        return total;
+    }
+
+    private int AvailableStatPoints() => Math.Max(0, (Player?.Progression?.StatPoints ?? 0) - PendingCustomSpend());
+
+    private void StageCustomStat(string key)
+    {
+        if (AvailableStatPoints() <= 0)
+        {
+            return;
+        }
+
+        _pendingCustomStats.TryGetValue(key, out var current);
+        _pendingCustomStats[key] = current + 1;
+    }
+
+    private void UndoCustomStats() => _pendingCustomStats.Clear();
+
+    private void ConfirmCustomStats()
+    {
+        if (_pendingCustomStats.Count == 0)
+        {
+            return;
+        }
+
+        var pending = _pendingCustomStats
+            .Where(static pair => pair.Value > 0)
+            .ToArray();
+        _pendingCustomStats.Clear();
+        foreach (var (key, count) in pending)
+        {
+            for (var index = 0; index < count; index++)
+            {
+                var statKey = key;
+                Send(() => _session.AllocateNamedStatAsync(statKey));
+            }
+        }
+    }
+
+    private int EquipmentStatBonus(string key)
+    {
+        var total = 0;
+        if (Player?.Equipment is not { } equipment)
+        {
+            return total;
+        }
+
+        for (var index = 0; index < equipment.Slots.Length; index++)
+        {
+            var slot = equipment[index];
+            if (slot.IsEmpty || !Content.Definitions.Items.TryGet(slot.Item, out var item))
+            {
+                continue;
+            }
+
+            foreach (var modifier in item.StatModifiers)
+            {
+                if (string.Equals(modifier.StatKey, key, StringComparison.Ordinal))
+                {
+                    total += modifier.Amount;
+                }
+            }
+        }
+
+        return total;
     }
 
     private IReadOnlyList<ListEntry> InventoryRows()
@@ -158,13 +265,7 @@ public sealed partial class ClientScreens
             string placeText = SlotName(index);
             var worn = !slot.IsEmpty && Content.Definitions.Items.TryGet(slot.Item, out var item) ? item : null;
             var placeIndex = index;
-            Action unequip = () =>
-            {
-                if (placeIndex < EquipmentSlotCatalog.BuiltInCapacity)
-                {
-                    UnequipSlot((EquipmentSlot)placeIndex);
-                }
-            };
+            Action unequip = () => UnequipSlotAt(placeIndex);
             rows.Add(new ListEntry(
                 Format("ui.equipment.row", "{0}: {1}", placeText, worn is null ? "-" : Text(worn.Name)),
                 unequip,
@@ -589,6 +690,26 @@ public sealed partial class ClientScreens
         return SendGrid(
             [ItemGridKind.Inventory, ItemGridKind.Equipment],
             () => _session.EquipAsync(index));
+    }
+
+    private bool UnequipSlotAt(int index)
+    {
+        if (Player?.Equipment is not { } equipment
+            || index < 0
+            || index >= equipment.Slots.Length
+            || equipment[index].IsEmpty)
+        {
+            return false;
+        }
+
+        if (index < EquipmentSlotCatalog.BuiltInCapacity)
+        {
+            return UnequipSlot((EquipmentSlot)index);
+        }
+
+        return SendGrid(
+            [ItemGridKind.Equipment, ItemGridKind.Inventory],
+            () => _session.UnequipSlotAsync(index));
     }
 
     private bool UnequipSlot(EquipmentSlot place)

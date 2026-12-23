@@ -276,7 +276,7 @@ public sealed class ClientCommandEncoder
 
         return Frame(
             GameplayCommandKind.Unequip,
-            new Unequip(_wireActor.Value, command.Sequence, (EquipmentSlot)(byte)command.Slot),
+            new Unequip(_wireActor.Value, command.Sequence, (EquipmentSlot)(byte)command.Slot, command.SlotIndex),
             command.Sequence,
             destination,
             out error);
@@ -389,7 +389,11 @@ public sealed class ClientCommandEncoder
             return false;
         }
 
-        var message = new AllocateStat(_wireActor.Value, command.Sequence, (AttributeKind)(byte)command.Attribute);
+        var message = new AllocateStat(
+            _wireActor.Value,
+            command.Sequence,
+            (AttributeKind)(byte)command.Attribute,
+            command.StatKey ?? string.Empty);
         return Frame(GameplayCommandKind.AllocateStat, message, command.Sequence, destination, out error);
     }
 

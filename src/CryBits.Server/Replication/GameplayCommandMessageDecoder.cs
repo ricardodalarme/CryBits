@@ -250,10 +250,9 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
                 return true;
 
             case GameplayCommandKind.Unequip when decoded.Payload is Unequip unequip:
-                destination.Add(new UnequipCommand(
-                    actor,
-                    decoded.Sequence,
-                    (EquipmentSlot)(int)unequip.Slot));
+                destination.Add(unequip.SlotIndex == UnequipCommand.NoSlotIndex
+                    ? new UnequipCommand(actor, decoded.Sequence, (EquipmentSlot)(int)unequip.Slot)
+                    : new UnequipCommand(actor, decoded.Sequence, unequip.SlotIndex));
                 return true;
 
             case GameplayCommandKind.DropItem when decoded.Payload is DropItem drop:
@@ -329,10 +328,9 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
                 return true;
 
             case GameplayCommandKind.AllocateStat when decoded.Payload is AllocateStat allocate:
-                destination.Add(new AllocateStatCommand(
-                    actor,
-                    decoded.Sequence,
-                    (AttributeKind)(int)allocate.Attribute));
+                destination.Add(string.IsNullOrEmpty(allocate.Stat)
+                    ? new AllocateStatCommand(actor, decoded.Sequence, (AttributeKind)(int)allocate.Attribute)
+                    : new AllocateStatCommand(actor, decoded.Sequence, allocate.Stat));
                 return true;
 
             case GameplayCommandKind.PartyLeave when decoded.Payload is PartyLeave:

@@ -1,6 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Determinism;
+using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
@@ -286,8 +287,13 @@ public sealed class CombatSystem : ISystem
             damage = int.MaxValue;
         }
 
+        var damageType = DamageTypeOf(context, world, attacker);
+        var resistance = ResistanceOf(context, world, target, damageType);
+        DamageMath.Apply((int)damage, resistance, out var damageAfter, out var healing);
+        damage = damageAfter;
+
         var vitals = world.Read<VitalsComponent>(target);
-        var hitPoints = (long)vitals.Hp - damage;
+        var hitPoints = (long)vitals.Hp - damage + healing;
         if (hitPoints < 0)
         {
             hitPoints = 0;
@@ -315,6 +321,73 @@ public sealed class CombatSystem : ISystem
                     critical,
                     context.Tick.Tick));
         }
+    }
+
+    private static ContentId<DamageTypeDefinition>? DamageTypeOf(
+        in SystemContext context,
+        World world,
+        CryBits.Core.Ids.EntityHandle attacker)
+    {
+        if (!world.Has<EquipmentState>(attacker))
+        {
+            return null;
+        }
+
+        var weapon = world.Read<EquipmentState>(attacker).Get(EquipmentSlot.Weapon);
+        return !weapon.IsEmpty
+            && context.Content.Definitions.Items.TryGet(weapon.Item, out var item)
+            ? item.DamageType
+            : null;
+    }
+
+    private static int ResistanceOf(
+        in SystemContext context,
+        World world,
+        CryBits.Core.Ids.EntityHandle target,
+        ContentId<DamageTypeDefinition>? type)
+    {
+        if (type is null)
+        {
+            return DamageMath.NeutralPerMille;
+        }
+
+        if (world.Has<NpcState>(target)
+            && context.Content.Definitions.Npcs.TryGet(world.Read<NpcState>(target).Definition, out var npc))
+        {
+            return DamageMath.ResistanceOf(npc.Resistances, type);
+        }
+
+        if (world.Has<PlayerProfile>(target)
+            && context.Content.Definitions.Classes.TryGet(world.Read<PlayerProfile>(target).Class, out var playerClass))
+        {
+            var resistance = DamageMath.ResistanceOf(playerClass.Resistances, type);
+            if (world.Has<EquipmentState>(target))
+            {
+                var equipment = world.Read<EquipmentState>(target);
+                for (var index = 0; index < EquipmentState.Capacity; index++)
+                {
+                    var stack = equipment.Get(index);
+                    if (stack.IsEmpty
+                        || !context.Content.Definitions.Items.TryGet(stack.Item, out var item))
+                    {
+                        continue;
+                    }
+
+                    var itemResistance = DamageMath.ResistanceOf(item.Resistances, type);
+                    if (itemResistance != DamageMath.NeutralPerMille)
+                    {
+                        resistance = Math.Clamp(
+                            resistance + itemResistance,
+                            DamageResistance.MinPerMille,
+                            DamageResistance.MaxPerMille);
+                    }
+                }
+            }
+
+            return resistance;
+        }
+
+        return DamageMath.NeutralPerMille;
     }
 
     /// <summary>Resolves an entity's effective strength from its class, progression, equipment, or NPC definition.</summary>

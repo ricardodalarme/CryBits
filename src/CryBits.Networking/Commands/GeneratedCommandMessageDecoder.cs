@@ -290,6 +290,16 @@ public sealed class GeneratedCommandMessageDecoder
             return false;
         }
 
+        if (unequip.SlotIndex < UnequipCommand.NoSlotIndex
+            || unequip.SlotIndex >= CryBits.Contracts.Components.EquipmentState.Capacity)
+        {
+            return Fail(
+                GameplayCommandDecodeErrorCode.OutOfRange,
+                "The unequip slot index must be -1 or a valid equipment slot index.",
+                out command,
+                out error);
+        }
+
         return Succeed(GameplayCommandKind.Unequip, unequip.Actor, unequip.Sequence, unequip, out command, out error);
     }
 
@@ -539,11 +549,22 @@ public sealed class GeneratedCommandMessageDecoder
             return false;
         }
 
-        if (!Enum.IsDefined(allocate.Attribute))
+        if (string.IsNullOrEmpty(allocate.Stat))
+        {
+            if (!Enum.IsDefined(allocate.Attribute))
+            {
+                return Fail(
+                    GameplayCommandDecodeErrorCode.OutOfRange,
+                    "The attribute is not declared.",
+                    out command,
+                    out error);
+            }
+        }
+        else if (allocate.Stat.Length > AllocateStatCommand.MaxStatKeyLength)
         {
             return Fail(
                 GameplayCommandDecodeErrorCode.OutOfRange,
-                "The attribute is not declared.",
+                "The stat key is too long.",
                 out command,
                 out error);
         }

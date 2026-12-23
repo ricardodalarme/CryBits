@@ -94,6 +94,12 @@ public sealed class LevelingSystem : ISystem
             return;
         }
 
+        if (command.StatKey is { } statKey)
+        {
+            AllocateNamed(context, world, handle, command, progression, vitals, statKey);
+            return;
+        }
+
         var spent = progression with { StatPoints = progression.StatPoints - 1 };
         spent = command.Attribute switch
         {
@@ -111,6 +117,64 @@ public sealed class LevelingSystem : ISystem
         }
 
         Recompute(context, world, handle, spent, vitals);
+    }
+
+    private static void AllocateNamed(
+        in SystemContext context,
+        World world,
+        CryBits.Core.Ids.EntityHandle handle,
+        in AllocateStatCommand command,
+        in ProgressionComponent progression,
+        in VitalsComponent vitals,
+        string statKey)
+    {
+        var stats = context.Content.Definitions.Stats;
+        var all = stats.All;
+        var index = -1;
+        for (var candidate = 0; candidate < all.Length && candidate < StatValues.Capacity; candidate++)
+        {
+            if (string.Equals(all[candidate].Key, statKey, StringComparison.Ordinal))
+            {
+                index = candidate;
+                break;
+            }
+        }
+
+        if (index < 0 || !all[index].Spendable || all[index].IsDerived)
+        {
+            context.Events?.Emit(new CommandRejectedEvent(
+                handle,
+                command.Sequence,
+                CommandRejectionReason.InvalidState,
+                context.Tick.Tick));
+            return;
+        }
+
+        var equipment = world.Has<EquipmentState>(handle)
+            ? world.Read<EquipmentState>(handle)
+            : EquipmentState.Empty;
+        var effective = DerivedVitals.ResolveCustomStats(context.Content, progression, equipment);
+        if (effective.Get(index) >= all[index].Maximum)
+        {
+            context.Events?.Emit(new CommandRejectedEvent(
+                handle,
+                command.Sequence,
+                CommandRejectionReason.InvalidState,
+                context.Tick.Tick));
+            return;
+        }
+
+        var next = progression with
+        {
+            StatPoints = progression.StatPoints - 1,
+            CustomStats = progression.CustomStats.With(index, progression.CustomStats.Get(index) + 1),
+        };
+        using (var write = world.Write<ProgressionComponent>(handle))
+        {
+            write.Value = next;
+        }
+
+        Recompute(context, world, handle, next, vitals);
     }
 
     /// <summary>Re-derives the maximum vital pools after the progression of a player changed.</summary>

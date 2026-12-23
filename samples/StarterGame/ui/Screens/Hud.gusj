@@ -10296,7 +10296,7 @@
           "Name": "ExtraStats.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 150.0
+          "ValueAsFloat": 110.0
         },
         {
           "Name": "ExtraStats.HeightUnits",
@@ -10315,6 +10315,174 @@
           "Type": "ChildrenLayout",
           "SetsValue": true,
           "ValueAsInt": 1
+        },
+        {
+          "Name": "StatsConfirm.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CharacterWindow"
+        },
+        {
+          "Name": "StatsConfirm.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12.0
+        },
+        {
+          "Name": "StatsConfirm.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 330.0
+        },
+        {
+          "Name": "StatsConfirm.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "StatsConfirm.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "StatsConfirm.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "StatsConfirm.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "StatsConfirm.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 132.0
+        },
+        {
+          "Name": "StatsConfirm.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "StatsConfirm.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "StatsConfirm.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "StatsConfirm.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "StatsConfirm.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ui.character.confirm_stats"
+        },
+        {
+          "Name": "StatsConfirm.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.confirm_custom_stats"
+        },
+        {
+          "Name": "StatsUndo.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CharacterWindow"
+        },
+        {
+          "Name": "StatsUndo.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 156.0
+        },
+        {
+          "Name": "StatsUndo.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 330.0
+        },
+        {
+          "Name": "StatsUndo.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "StatsUndo.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "StatsUndo.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "StatsUndo.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "StatsUndo.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 132.0
+        },
+        {
+          "Name": "StatsUndo.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "StatsUndo.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "StatsUndo.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "StatsUndo.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "StatsUndo.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ui.character.undo_stats"
+        },
+        {
+          "Name": "StatsUndo.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.undo_custom_stats"
         }
       ]
     }
@@ -10851,6 +11019,14 @@
     {
       "Name": "ExtraStats",
       "BaseType": "Container"
+    },
+    {
+      "Name": "StatsConfirm",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "StatsUndo",
+      "BaseType": "Controls/ButtonStandard"
     }
   ]
 }
