@@ -354,6 +354,14 @@ public sealed class ContentBuildService
                     .ToHashSet(StringComparer.Ordinal)
                 : [];
 
+            // A module renamed only in case (or Unicode form) is the same file under a new name.
+            var renamed = copiedBefore
+                .Where(old => !files.ContainsKey(old))
+                .SelectMany(old => files.Keys
+                    .Where(name => IsRespelling(outputDirectory, old, name))
+                    .Select(name => (Old: old, New: name)))
+                .ToList();
+
             // Check every target before changing anything. A target that already holds the source's bytes
             // is left alone, which also covers a target that is the source file.
             var changed = new List<string>();
@@ -368,7 +376,8 @@ public sealed class ContentBuildService
 
                 var exists = File.Exists(target);
                 var same = exists && File.ReadAllBytes(target).AsSpan().SequenceEqual(File.ReadAllBytes(source));
-                if (exists && !same && !copiedBefore.Contains(name))
+                var owned = copiedBefore.Contains(name) || renamed.Exists(pair => pair.New == name);
+                if (exists && !same && !owned)
                 {
                     return Conflict(target, "exists and was not written by an earlier build");
                 }
@@ -379,7 +388,7 @@ public sealed class ContentBuildService
                 }
 
                 // Only what a build created is ever listed, so no other file is removed later.
-                if (!exists || copiedBefore.Contains(name))
+                if (!exists || owned)
                 {
                     written.Add(name);
                 }
@@ -393,7 +402,8 @@ public sealed class ContentBuildService
                 File.Copy(files[name], target, overwrite: true);
             }
 
-            foreach (var name in copiedBefore.Where(name => !files.ContainsKey(name)))
+            foreach (var name in copiedBefore.Where(name =>
+                !files.ContainsKey(name) && !renamed.Exists(pair => pair.Old == name)))
             {
                 var target = Path.Combine(outputDirectory, name);
                 if (File.Exists(target))
@@ -409,7 +419,9 @@ public sealed class ContentBuildService
             var kept = Directory.Exists(modules)
                 ? Directory.GetFiles(modules, "*.dll")
                     .Select(Path.GetFileName)
-                    .Where(name => !files.ContainsKey($"{ModuleFolder.Name}/{name}"))
+                    .Where(name => !files.ContainsKey($"{ModuleFolder.Name}/{name}")
+                        && !files.Keys.Any(copied =>
+                            IsRespelling(outputDirectory, $"{ModuleFolder.Name}/{name}", copied)))
                     .Order(StringComparer.Ordinal)
                     .ToArray()
                 : [];
@@ -446,6 +458,30 @@ public sealed class ContentBuildService
         var path = Path.GetFullPath(Path.Combine(realFolder, name));
         return IsWithin(path, realFolder)
             && string.Equals(ContentPaths.ResolveRealPath(path), path, StringComparison.Ordinal);
+    }
+
+    /// <summary>Whether two different names in the output folder lead to one file.</summary>
+    private static bool IsRespelling(string output, string first, string second) =>
+        string.Equals(first.Normalize(), second.Normalize(), StringComparison.OrdinalIgnoreCase)
+        && File.Exists(Path.Combine(output, first))
+        && File.Exists(Path.Combine(output, second))
+        && !(IsSpelled(output, first) && IsSpelled(output, second));
+
+    // A file system that folds names finds a file under either spelling, but lists only one.
+    private static bool IsSpelled(string folder, string name)
+    {
+        foreach (var segment in name.Split('/'))
+        {
+            if (!Directory.EnumerateFileSystemEntries(folder)
+                .Any(entry => string.Equals(Path.GetFileName(entry), segment, StringComparison.Ordinal)))
+            {
+                return false;
+            }
+
+            folder = Path.Combine(folder, segment);
+        }
+
+        return true;
     }
 
     private static void RemoveEmptyFolders(string folder, string stopAt)
