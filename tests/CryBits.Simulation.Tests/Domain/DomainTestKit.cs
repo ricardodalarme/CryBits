@@ -108,6 +108,7 @@ internal static class DomainTestKit
         world.Components.Register<ShopSession>(ComponentId.ShopSession);
         world.Components.Register<GroundItem>(ComponentId.GroundItem);
         world.Components.Register<QuestLog>(ComponentId.QuestLog);
+        world.Components.Register<CustomVitals>(ComponentId.CustomVitals);
         return world;
     }
 

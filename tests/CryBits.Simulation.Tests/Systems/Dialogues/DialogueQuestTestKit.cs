@@ -710,6 +710,7 @@ internal sealed class DialogueQuestZone
         world.Components.Register<CombatComponent>(ComponentId.Combat);
         world.Components.Register<ProgressionComponent>(ComponentId.Progression);
         world.Components.Register<Spawn>(ComponentId.Spawn);
+        world.Components.Register<CryBits.Contracts.Components.CustomVitals>(ComponentId.CustomVitals);
         world.Components.Register<ZoneTransfer>(ComponentId.ZoneTransfer);
         world.Components.Register<InventoryState>(ComponentId.Inventory);
         world.Components.Register<EquipmentState>(ComponentId.Equipment);
