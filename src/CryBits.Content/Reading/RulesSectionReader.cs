@@ -35,6 +35,12 @@ internal static class RulesSectionReader
             reader.ReadInt32(),
             reader.ReadInt32(),
             reader.ReadInt32());
+        var damageFormula = reader.ReadString();
+        if (damageFormula.Length > 0)
+        {
+            combat = combat with { DamageFormula = damageFormula };
+        }
+
         var vitals = new VitalsRules(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
         var progression = new ProgressionRules(
             reader.ReadInt32(),

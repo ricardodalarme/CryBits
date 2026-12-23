@@ -1,3 +1,4 @@
+using CryBits.Content.Formulas;
 using CryBits.Core.Math;
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
@@ -216,6 +217,10 @@ internal static class GameplayRules
         Check(context, combat.CriticalMultiplierPerMille >= 1000, source, "the critical multiplier must be at least 1000 per mille");
         Check(context, combat.AttackCooldownTicks >= 0, source, "the attack cooldown must not be negative");
         Check(context, combat.AttackRangeTiles > 0, source, "the attack range must be positive");
+
+        FormulaError? error = null;
+        var parses = combat.DamageFormula is not { } formula || Formula.TryParse(formula, out _, out error);
+        Check(context, parses, source, $"the damage formula is invalid: {error?.Message}");
     }
 
     private static void ValidateVitals(ValidationContext context, VitalsRules vitals)

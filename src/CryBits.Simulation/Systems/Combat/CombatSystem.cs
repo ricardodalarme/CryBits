@@ -1,3 +1,5 @@
+using CryBits.Content.Formulas;
+using CryBits.Simulation.Formulas;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Determinism;
@@ -77,6 +79,8 @@ public sealed class CombatSystem : ISystem
 
     private readonly IPartyQuery? _parties;
     private MapCatalogCollision? _collision;
+    private string? _formulaText;
+    private Formula? _formula;
     private ContentSnapshot? _collisionContent;
 
     /// <summary>Initializes the combat system.</summary>
@@ -272,7 +276,7 @@ public sealed class CombatSystem : ISystem
     private static int Reach(in CryBits.Content.Rules.CombatRules rules) =>
         (int)Math.Min(rules.AttackRangeTiles * (long)WorldUnits.PerTile, 64L * WorldUnits.PerTile);
 
-    private static void Hit(
+    private long Mitigated(
         in SystemContext context,
         World world,
         CryBits.Core.Ids.EntityHandle attacker,
@@ -280,13 +284,44 @@ public sealed class CombatSystem : ISystem
         in CryBits.Content.Rules.CombatRules rules,
         ref DeterministicRandom random)
     {
+        if (rules.DamageFormula is { } text)
+        {
+            if (!string.Equals(text, _formulaText, StringComparison.Ordinal))
+            {
+                _formulaText = text;
+                _ = Formula.TryParse(text, out _formula, out _);
+            }
+
+            if (_formula is { } formula)
+            {
+                var baseDamage = rules.BaseDamage;
+                return SimulationFormulaContext.Evaluate(
+                    formula, world, context.Content, attacker, target, ref random,
+                    extraResolver: (ReadOnlySpan<char> name, out long value) =>
+                    {
+                        value = baseDamage;
+                        return name.Equals("base", StringComparison.Ordinal);
+                    }).Value;
+            }
+        }
+
         var strength = StrengthOf(context, world, attacker);
         var endurance = EnduranceOf(context, world, target);
+        return rules.BaseDamage
+            + ((long)strength * StrengthScalePerMille / PerMille)
+            - ((long)endurance * rules.DefenseScale / PerMille);
+    }
 
-        var raw = (long)rules.BaseDamage
-            + ((long)strength * StrengthScalePerMille / PerMille);
-        var mitigation = (long)endurance * rules.DefenseScale / PerMille;
-        var mitigated = raw - mitigation;
+    private void Hit(
+        in SystemContext context,
+        World world,
+        CryBits.Core.Ids.EntityHandle attacker,
+        CryBits.Core.Ids.EntityHandle target,
+        in CryBits.Content.Rules.CombatRules rules,
+        ref DeterministicRandom random)
+    {
+        // A huge formula result must not overflow the critical multiplication below.
+        var mitigated = Math.Min(Mitigated(context, world, attacker, target, rules, ref random), int.MaxValue);
         if (mitigated < 1)
         {
             mitigated = 1;

@@ -50,6 +50,20 @@ public sealed class CombatSystemTests
         Assert.Equal(23, combat.CooldownTicks);
     }
 
+    /// <summary>A game's damage formula replaces the arithmetic and reads both sides.</summary>
+    [Fact]
+    public void Damage_formula_replaces_the_arithmetic()
+    {
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1) { DamageFormula = "base / 2 + strength * 2" });
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+        var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
+
+        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        Assert.Equal(9, zone.Events<DamageDealtEvent>()[0].Amount);
+    }
+
     /// <summary>A certain critical roll applies the critical multiplier exactly.</summary>
     [Fact]
     public void Critical_hit_multiplies_damage()

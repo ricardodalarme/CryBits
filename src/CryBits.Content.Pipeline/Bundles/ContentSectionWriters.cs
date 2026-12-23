@@ -385,6 +385,7 @@ internal static class ContentSectionWriters
         writer.WriteInt32(rules.Combat.CriticalMultiplierPerMille);
         writer.WriteInt32(rules.Combat.AttackCooldownTicks);
         writer.WriteInt32(rules.Combat.AttackRangeTiles);
+        writer.WriteString(rules.Combat.DamageFormula ?? string.Empty);
         writer.WriteInt32(rules.Vitals.RegenIntervalTicks);
         writer.WriteInt32(rules.Vitals.HpPerRegen);
         writer.WriteInt32(rules.Vitals.MpPerRegen);

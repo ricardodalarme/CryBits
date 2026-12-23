@@ -48,6 +48,13 @@ public readonly record struct CombatRules
         AttackRangeTiles = attackRangeTiles;
     }
 
+    /// <summary>
+    /// A formula for the damage of one swing before critical hits and resistances, or
+    /// <see langword="null"/> for base damage plus strength minus scaled endurance. It can read
+    /// <c>base</c>, the attacker's stats and <c>target.</c> stats; the result is at least 1.
+    /// </summary>
+    public string? DamageFormula { get; init; }
+
     /// <summary>The flat damage added before defense.</summary>
     public int BaseDamage { get; }
 
