@@ -866,28 +866,35 @@ public sealed partial class GumInterface
             }
 
             grid.Show([]);
-            if (container.ChildrenLayout != listLayout)
+            ButtonListLayout layout = ComputeButtonListLayout(
+                container.AbsoluteWidth,
+                container.AbsoluteHeight,
+                container.StackSpacing,
+                entries.Count,
+                listLayout,
+                listWraps);
+            if (container.ChildrenLayout != layout.Layout)
             {
-                container.ChildrenLayout = listLayout;
+                container.ChildrenLayout = layout.Layout;
             }
 
-            if (container.WrapsChildren != listWraps)
+            if (container.WrapsChildren != layout.Wraps)
             {
-                container.WrapsChildren = listWraps;
+                container.WrapsChildren = layout.Wraps;
             }
 
             while (buttons.Count < entries.Count)
             {
                 GraphicalUiElement visual = buttonTemplate.ToGraphicalUiElement();
                 var button = (Button)((InteractiveGue)visual).FormsControlAsObject!;
-                visual.Width = container.AbsoluteWidth;
-                visual.Height = 28;
+                visual.WidthUnits = Gum.DataTypes.DimensionUnitType.Absolute;
                 visual.HeightUnits = Gum.DataTypes.DimensionUnitType.Absolute;
                 var click = new Action[1];
                 button.Click += (_, _) =>
                 {
                     Clicked?.Invoke();
                     click[0]?.Invoke();
+                    _bindings.Changed();
                 };
                 container.Children.Add(visual);
                 buttons.Add((button, click));
@@ -897,9 +904,12 @@ public sealed partial class GumInterface
             for (var index = 0; index < buttons.Count; index++)
             {
                 var (button, click) = buttons[index];
-                button.IsVisible = index < entries.Count;
-                if (index < entries.Count)
+                bool visible = index < layout.VisibleCount;
+                button.IsVisible = visible;
+                if (visible)
                 {
+                    button.Visual.Width = layout.RowWidth;
+                    button.Visual.Height = layout.RowHeight;
                     button.Text = entries[index].Text;
                     click[0] = entries[index].Activate;
                 }
@@ -991,6 +1001,62 @@ public sealed partial class GumInterface
                 parsed,
             _ => null,
         };
+
+    /// <summary>Computes bounded row dimensions and column count so a button list never overflows its container.</summary>
+    /// <param name="containerWidth">The list container width in interface units.</param>
+    /// <param name="containerHeight">The list container height in interface units.</param>
+    /// <param name="spacing">The stack spacing between rows and columns.</param>
+    /// <param name="count">The number of entries in the list.</param>
+    /// <param name="defaultLayout">The container's configured layout.</param>
+    /// <param name="defaultWraps">Whether the container wraps by default.</param>
+    /// <returns>The bounded layout for the button rows.</returns>
+    public static ButtonListLayout ComputeButtonListLayout(
+        float containerWidth,
+        float containerHeight,
+        float spacing,
+        int count,
+        ChildrenLayout defaultLayout = ChildrenLayout.TopToBottomStack,
+        bool defaultWraps = false)
+    {
+        const float PreferredHeight = 28f;
+        const float MinimumHeight = 20f;
+        float gap = Math.Max(0f, spacing);
+        float width = Math.Max(0f, containerWidth);
+
+        if (count <= 0 || containerHeight <= 0f || defaultLayout != ChildrenLayout.TopToBottomStack)
+        {
+            return new ButtonListLayout(width, PreferredHeight, 1, count, defaultLayout, defaultWraps);
+        }
+
+        float totalAtPreferred = (count * PreferredHeight) + ((count - 1) * gap);
+        if (totalAtPreferred <= containerHeight)
+        {
+            return new ButtonListLayout(width, PreferredHeight, 1, count, defaultLayout, defaultWraps);
+        }
+
+        float totalAtMinimum = (count * MinimumHeight) + ((count - 1) * gap);
+        if (totalAtMinimum <= containerHeight)
+        {
+            float fitted = MathF.Floor((containerHeight - ((count - 1) * gap)) / count);
+            return new ButtonListLayout(width, Math.Max(MinimumHeight, fitted), 1, count, defaultLayout, defaultWraps);
+        }
+
+        int rowsThatFit = Math.Max(1, (int)MathF.Floor((containerHeight + gap) / (MinimumHeight + gap)));
+        if (width >= 200f)
+        {
+            int columns = 2;
+            int rowsNeeded = Math.Min(rowsThatFit, (count + columns - 1) / columns);
+            float rowWidth = MathF.Floor((width - gap) / columns);
+            float rowHeight = Math.Clamp(
+                MathF.Floor((containerHeight - ((rowsNeeded - 1) * gap)) / rowsNeeded),
+                MinimumHeight,
+                PreferredHeight);
+            int visible = Math.Min(count, columns * rowsThatFit);
+            return new ButtonListLayout(rowWidth, rowHeight, columns, visible, ChildrenLayout.LeftToRightStack, Wraps: true);
+        }
+
+        return new ButtonListLayout(width, MinimumHeight, 1, Math.Min(count, rowsThatFit), defaultLayout, defaultWraps);
+    }
 
     private sealed record Drag(ItemGrid Grid, int Index, bool Pointer);
 

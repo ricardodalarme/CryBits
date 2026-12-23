@@ -2,10 +2,13 @@ using System.Collections.Immutable;
 using CryBits.Client;
 using CryBits.Client.Events;
 using CryBits.Client.Interface;
+using CryBits.Client.Tests.Replication;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Contracts.Commands;
 using CryBits.Networking.Messages;
+using CryBits.Networking.Snapshots;
 using PartyChange = CryBits.Contracts.Events.PartyChangeKind;
 
 namespace CryBits.Client.Tests;
@@ -626,5 +629,81 @@ public sealed class PartyTradeScreenTests
             () => screens.TradeOpen && screens.TradePartner == SocialScreenFixture.Other,
             "the trade update event never decoded");
         Assert.Contains("wants to trade", screens.Bindings.Values["trade.status"](), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Four_nearby_trade_rows_all_select_by_click_and_keyboard()
+    {
+        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
+        ClientScreens screens = fixture.Screens;
+
+        EntityKey[] others =
+        [
+            new(Guid.Parse("11111111-1111-4111-8111-111111111111")),
+            new(Guid.Parse("22222222-2222-4222-8222-222222222222")),
+            new(Guid.Parse("33333333-3333-4333-8333-333333333333")),
+            new(Guid.Parse("44444444-4444-4444-8444-444444444444")),
+        ];
+        string[] names = ["Alice", "Bruna", "Carla", "Dario"];
+        var spawns = new List<CryBits.Networking.Snapshots.EntitySpawnSnapshot>
+        {
+            SnapshotFactory.Spawn(
+                1,
+                SocialScreenFixture.Local,
+                CryBits.Contracts.Events.EntityKind.Player,
+                SnapshotFactory.Set(
+                    (SnapshotComponentId.Position, SnapshotFactory.Position(4, 6, 4608, 6656, Direction.Down)),
+                    (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
+                    (SnapshotComponentId.Vitals, SnapshotFactory.Vitals(100, 50, 100, 50)),
+                    (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
+                        Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
+                    (SnapshotComponentId.PlayerProfile, [.. Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa").ToByteArray(), 0, 4, .. "Hero"u8]))),
+        };
+        for (var i = 0; i < others.Length; i++)
+        {
+            byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(names[i]);
+            spawns.Add(SnapshotFactory.Spawn(
+                (uint)(10 + i),
+                others[i],
+                CryBits.Contracts.Events.EntityKind.Player,
+                SnapshotFactory.Set(
+                    (SnapshotComponentId.Position, SnapshotFactory.Position(5 + i, 6, ((5 + i) * 1024) + 512, 6656, Direction.Down)),
+                    (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
+                    (SnapshotComponentId.Vitals, SnapshotFactory.Vitals(100, 50, 100, 50)),
+                    (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
+                        Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
+                    (SnapshotComponentId.PlayerProfile, [.. Guid.Parse("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb").ToByteArray(), 0, (byte)nameBytes.Length, .. nameBytes]))));
+        }
+
+        Assert.True(fixture.Runtime.Synchronizer.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
+            2,
+            keyframe: true,
+            spawns: [.. spawns],
+            map: ClientContentFixture.Map))).Applied);
+        screens.TradeOpen = true;
+        screens.Update();
+
+        IReadOnlyList<CryBits.Client.Interface.ListEntry> rows = screens.Bindings.Lists[ClientScreens.TradeNearbyList]();
+        Assert.Equal(4, rows.Count);
+
+        for (var i = 0; i < others.Length; i++)
+        {
+            long versionBefore = screens.Bindings.Version;
+            rows[i].Activate();
+            Assert.Equal(others[i], screens.SelectedTradePlayer);
+            Assert.True(screens.Bindings.Version > versionBefore, $"Selecting row {i} must refresh bindings.");
+            IReadOnlyList<CryBits.Client.Interface.ListEntry> refreshed = screens.Bindings.Lists[ClientScreens.TradeNearbyList]();
+            Assert.StartsWith("> " + names[i], refreshed[i].Text, StringComparison.Ordinal);
+        }
+
+        // Keyboard navigation moves cleanly across all four rows and wraps around.
+        Assert.True(screens.MoveTradePlayerSelection(1));
+        Assert.Equal(others[0], screens.SelectedTradePlayer);
+        Assert.True(screens.MoveTradePlayerSelection(1));
+        Assert.Equal(others[1], screens.SelectedTradePlayer);
+        Assert.True(screens.MoveTradePlayerSelection(-1));
+        Assert.Equal(others[0], screens.SelectedTradePlayer);
+        Assert.True(screens.MoveTradePlayerSelection(-1));
+        Assert.Equal(others[3], screens.SelectedTradePlayer);
     }
 }
