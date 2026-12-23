@@ -116,18 +116,19 @@ public sealed class ContentBuildService
         string? source;
         try
         {
-            // Links are followed first, so another name for a source folder is still that folder. The bundle
-            // itself may be a link too.
-            source = Overlapped(ContentPaths.ResolveRealPath(outputDirectory), authoringRoot, modulesDirectory)
-                ?? Overlapped(
-                    Path.GetDirectoryName(ContentPaths.ResolveRealPath(Path.GetFullPath(outputPath)))!,
-                    authoringRoot,
-                    modulesDirectory);
+            // The bundle itself may be a link, so the folder it leads to is checked too.
+            var bundleDirectory = Path.GetDirectoryName(
+                ContentPaths.ResolveRealPath(Path.GetFullPath(outputPath)))!;
+            source = Overlapped(outputDirectory, authoringRoot, modulesDirectory)
+                ?? Overlapped(bundleDirectory, authoringRoot, modulesDirectory);
         }
-        catch (IOException exception)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
             return Failed(effective, new Diagnostic(
-                "cli.output.invalid", DiagnosticSeverity.Error, exception.Message, "output"));
+                "cli.output.invalid",
+                DiagnosticSeverity.Error,
+                $"The output folder '{outputDirectory}' could not be checked: {exception.Message}",
+                "output"));
         }
 
         if (source is not null)
@@ -226,25 +227,72 @@ public sealed class ContentBuildService
     /// Returns the source folder the output folder would write into: the output is that folder, holds it,
     /// or lies inside one of its source folders.
     /// </summary>
+    /// <remarks>
+    /// One folder has many names (links, letter case, Unicode forms, macOS firmlinks), so paths are not
+    /// compared: a file written into one folder is looked for along the other folder's path.
+    /// </remarks>
     private static string? Overlapped(string output, string authoringRoot, string? modulesDirectory)
     {
-        foreach (var source in new[] { authoringRoot, modulesDirectory })
+        // The output has to exist to be recognized. What is created for that is removed again.
+        var missing = new List<string>();
+        for (var folder = output; folder is not null && !Directory.Exists(folder); folder = Path.GetDirectoryName(folder))
         {
-            if (string.IsNullOrWhiteSpace(source))
-            {
-                continue;
-            }
-
-            var root = ContentPaths.ResolveRealPath(source);
-            if (IsWithin(root, output)
-                || SourceFolders.Any(folder =>
-                    IsWithin(output, ContentPaths.ResolveRealPath(Path.Combine(root, folder)))))
-            {
-                return root;
-            }
+            missing.Add(folder);
         }
 
-        return null;
+        Directory.CreateDirectory(output);
+        try
+        {
+            foreach (var source in new[] { authoringRoot, modulesDirectory })
+            {
+                if (string.IsNullOrWhiteSpace(source) || !Directory.Exists(source))
+                {
+                    continue;
+                }
+
+                if (Holds(output, source)
+                    || SourceFolders
+                        .Select(folder => Path.Combine(source, folder))
+                        .Where(Directory.Exists)
+                        .Any(folder => Holds(output, folder) || Holds(folder, output)))
+                {
+                    return Path.GetFullPath(source);
+                }
+            }
+
+            return null;
+        }
+        finally
+        {
+            foreach (var folder in missing)
+            {
+                Directory.Delete(folder);
+            }
+        }
+    }
+
+    /// <summary>Whether <paramref name="path"/> is the folder or lies inside it, under any name.</summary>
+    private static bool Holds(string folder, string path)
+    {
+        var probe = ".crybits-probe-" + Path.GetRandomFileName();
+        var written = Path.Combine(folder, probe);
+        File.WriteAllBytes(written, []);
+        try
+        {
+            for (var above = ContentPaths.ResolveRealPath(path); above is not null; above = Path.GetDirectoryName(above))
+            {
+                if (File.Exists(Path.Combine(above, probe)))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        finally
+        {
+            File.Delete(written);
+        }
     }
 
     private static bool IsWithin(string path, string folder)
@@ -289,17 +337,6 @@ public sealed class ContentBuildService
 
             outputDirectory = ContentPaths.ResolveRealPath(outputDirectory);
 
-            // A source that is already the file in the game folder is neither copied nor listed, so no later
-            // build removes it.
-            var inPlace = files
-                .Where(file => IsSameFile(file.Value, Path.Combine(outputDirectory, file.Key)))
-                .Select(file => file.Key)
-                .ToHashSet(StringComparer.Ordinal);
-            foreach (var name in inPlace)
-            {
-                files.Remove(name);
-            }
-
             var list = Path.Combine(outputDirectory, CopiedListName);
             if (!IsUnlinked(outputDirectory, CopiedListName))
             {
@@ -317,7 +354,10 @@ public sealed class ContentBuildService
                     .ToHashSet(StringComparer.Ordinal)
                 : [];
 
-            // Check every target before changing anything.
+            // Check every target before changing anything. A target that already holds the source's bytes
+            // is left alone, which also covers a target that is the source file.
+            var changed = new List<string>();
+            var written = new List<string>();
             foreach (var (name, source) in files)
             {
                 var target = Path.Combine(outputDirectory, name);
@@ -326,12 +366,31 @@ public sealed class ContentBuildService
                     return Conflict(target, "is a link or lies behind one");
                 }
 
-                if (!copiedBefore.Contains(name)
-                    && File.Exists(target)
-                    && !File.ReadAllBytes(target).AsSpan().SequenceEqual(File.ReadAllBytes(source)))
+                var exists = File.Exists(target);
+                var same = exists && File.ReadAllBytes(target).AsSpan().SequenceEqual(File.ReadAllBytes(source));
+                if (exists && !same && !copiedBefore.Contains(name))
                 {
                     return Conflict(target, "exists and was not written by an earlier build");
                 }
+
+                if (!same)
+                {
+                    changed.Add(name);
+                }
+
+                // Only what a build created is ever listed, so no other file is removed later.
+                if (!exists || copiedBefore.Contains(name))
+                {
+                    written.Add(name);
+                }
+            }
+
+            Directory.CreateDirectory(outputDirectory);
+            foreach (var name in changed)
+            {
+                var target = Path.Combine(outputDirectory, name);
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(files[name], target, overwrite: true);
             }
 
             foreach (var name in copiedBefore.Where(name => !files.ContainsKey(name)))
@@ -344,22 +403,13 @@ public sealed class ContentBuildService
                 }
             }
 
-            // Written before the copy, so an interrupted build can still replace its own files.
-            Directory.CreateDirectory(outputDirectory);
-            File.WriteAllLines(list, files.Keys);
-            foreach (var (name, source) in files)
-            {
-                var target = Path.Combine(outputDirectory, name);
-                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-                File.Copy(source, target, overwrite: true);
-            }
+            File.WriteAllLines(list, written);
 
             var modules = Path.Combine(outputDirectory, ModuleFolder.Name);
             var kept = Directory.Exists(modules)
                 ? Directory.GetFiles(modules, "*.dll")
                     .Select(Path.GetFileName)
-                    .Where(name => !files.ContainsKey($"{ModuleFolder.Name}/{name}")
-                        && !inPlace.Contains($"{ModuleFolder.Name}/{name}"))
+                    .Where(name => !files.ContainsKey($"{ModuleFolder.Name}/{name}"))
                     .Order(StringComparer.Ordinal)
                     .ToArray()
                 : [];
@@ -397,14 +447,6 @@ public sealed class ContentBuildService
         return IsWithin(path, realFolder)
             && string.Equals(ContentPaths.ResolveRealPath(path), path, StringComparison.Ordinal);
     }
-
-    private static bool IsSameFile(string source, string target) =>
-        string.Equals(
-            ContentPaths.ResolveRealPath(source),
-            ContentPaths.ResolveRealPath(target),
-            OperatingSystem.IsWindows() || OperatingSystem.IsMacOS()
-                ? StringComparison.OrdinalIgnoreCase
-                : StringComparison.Ordinal);
 
     private static void RemoveEmptyFolders(string folder, string stopAt)
     {

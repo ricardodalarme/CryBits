@@ -1,4 +1,5 @@
 using CryBits.Cli.Services;
+using CryBits.Content.Pipeline.Tools;
 using CryBits.Core.Ids;
 
 namespace CryBits.Content.Pipeline.Tests.Compiler;
@@ -315,6 +316,65 @@ public sealed class CliBuildTests
         BuildWithModule(workspace, scratch, scratch.Output);
 
         Assert.Equal("keep", File.ReadAllText(victim));
+    }
+
+    [Theory]
+    [InlineData("unicode", "")]
+    [InlineData("unicode", "definitions")]
+    [InlineData("unicode", "definitions/built")]
+    [InlineData("unicode", "..")]
+    [InlineData("firmlink", "")]
+    [InlineData("firmlink", "definitions")]
+    [InlineData("firmlink", "..")]
+    public void Build_refuses_another_spelling_of_the_authoring_folder(string spelling, string relative)
+    {
+        using var workspace = CompilerTestWorkspace.Create();
+        using var scratch = new Scratch();
+
+        // Precomposed here; the alias below spells the accent as two characters.
+        var project = Path.Combine(scratch.Root, "holder", "caf\u00e9");
+        foreach (var file in Directory.GetFiles(workspace.AuthoringRoot, "*", SearchOption.AllDirectories))
+        {
+            var copy = Path.Combine(project, Path.GetRelativePath(workspace.AuthoringRoot, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.Copy(file, copy);
+        }
+
+        var alias = spelling == "unicode"
+            ? project.Replace("caf\u00e9", "cafe\u0301", StringComparison.Ordinal)
+            : "/System/Volumes/Data" + ContentPaths.ResolveRealPath(project);
+        Assert.SkipUnless(Directory.Exists(alias), "This file system has no such second name for a folder.");
+        var assets = workspace.AssetRoot.StartsWith(workspace.AuthoringRoot, StringComparison.Ordinal)
+            ? project + workspace.AssetRoot[workspace.AuthoringRoot.Length..]
+            : workspace.AssetRoot;
+        var before = Sources(Path.Combine(scratch.Root, "holder"));
+
+        for (var build = 0; build < 2; build++)
+        {
+            var outcome = new ContentBuildService().Build(
+                project, assets, Path.Combine(alias, relative), Revision, scratch.Modules);
+
+            Assert.False(outcome.Success);
+            Assert.Contains(outcome.Diagnostics, diagnostic => diagnostic.Code == "cli.output.overlaps");
+        }
+
+        Assert.Equal(before, Sources(Path.Combine(scratch.Root, "holder")));
+        Assert.False(Directory.Exists(Path.Combine(project, "definitions", "built")));
+    }
+
+    [Fact]
+    public void Build_never_removes_a_file_that_was_in_the_output_before_it()
+    {
+        using var workspace = CompilerTestWorkspace.Create();
+        using var scratch = new Scratch();
+        var mine = Path.Combine(Directory.CreateDirectory(Path.Combine(scratch.Output, "modules")).FullName, "Example.Module.dll");
+        File.Copy(FirstAssembly, mine);
+
+        Assert.True(BuildWithModule(workspace, scratch, scratch.Output).Success);
+        File.Delete(Path.Combine(scratch.Modules, "Example.Module.dll"));
+        Assert.True(BuildWithModule(workspace, scratch, scratch.Output).Success);
+
+        Assert.True(File.Exists(mine));
     }
 
     private static ContentBuildOutcome BuildWithModule(CompilerTestWorkspace workspace, Scratch scratch, string output) =>
