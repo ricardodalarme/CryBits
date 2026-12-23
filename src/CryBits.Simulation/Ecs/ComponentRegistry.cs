@@ -1,5 +1,7 @@
+using CryBits.Contracts.Modules;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
+using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
 
@@ -24,6 +26,8 @@ public sealed class ComponentRegistry
     private readonly Dictionary<ushort, IComponentColumn> _byId = [];
     private readonly Dictionary<Type, IComponentColumn> _byType = [];
     private readonly List<IComponentColumn> _ordered = [];
+    private readonly List<ISavedComponentColumn> _saved = [];
+    private readonly Dictionary<string, ISavedComponentColumn> _savedByName = new(StringComparer.Ordinal);
     private readonly ReadOnlyCollection<IComponentColumn> _all;
 
     /// <summary>Initializes an empty registry.</summary>
@@ -32,13 +36,21 @@ public sealed class ComponentRegistry
     /// <summary>Every registered column, in registration order.</summary>
     public IReadOnlyCollection<IComponentColumn> All => _all;
 
+    /// <summary>Every component column saved with a character, in component id order.</summary>
+    public IReadOnlyList<ISavedComponentColumn> Saved => _saved;
+
     /// <summary>Registers a component type under a stable id and creates its column.</summary>
     /// <typeparam name="T">The unmanaged component type.</typeparam>
     /// <param name="id">The stable component identity, from 1 to 255 inclusive.</param>
+    /// <param name="saveName">
+    /// The name a saved component is written under, or <see langword="null"/> when the component is not
+    /// saved with the character.
+    /// </param>
     /// <returns>The new, empty column for the component type.</returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="id"/> is 0 or 256 or greater.</exception>
     /// <exception cref="InvalidOperationException">The id or the type is already registered.</exception>
-    public ComponentColumn<T> Register<T>(ushort id)
+    /// <exception cref="ArgumentException"><paramref name="saveName"/> is empty or already used.</exception>
+    public ComponentColumn<T> Register<T>(ushort id, string? saveName = null)
         where T : unmanaged
     {
         if (id == 0 || id >= BitSet256.Capacity)
@@ -62,11 +74,84 @@ public sealed class ComponentRegistry
         }
 
         var column = new ComponentColumn<T>(id);
+        if (saveName is not null)
+        {
+            if (string.IsNullOrWhiteSpace(saveName))
+            {
+                throw new ArgumentException("A saved component needs a non-empty name.", nameof(saveName));
+            }
+
+            if (_savedByName.ContainsKey(saveName))
+            {
+                throw new ArgumentException(
+                    $"The saved component name '{saveName}' is already used by another component.",
+                    nameof(saveName));
+            }
+
+            var saved = new SavedComponentColumn<T>(saveName, column);
+            _savedByName.Add(saveName, saved);
+            _saved.Add(saved);
+        }
+
         _byId.Add(id, column);
         _byType.Add(typeof(T), column);
         _ordered.Add(column);
         return column;
     }
+
+    /// <summary>Captures every saved component present on an entity into named sections.</summary>
+    /// <param name="world">The world that owns the entity.</param>
+    /// <param name="handle">The entity to capture.</param>
+    /// <returns>The sections in component id order; empty when no saved component is present.</returns>
+    /// <remarks>
+    /// Capture runs on the tick thread and never mutates the entity. The result is deterministic because
+    /// the saved columns stay in component id order.
+    /// </remarks>
+    public ImmutableArray<ModuleSaveSection> CaptureSaved(World world, EntityHandle handle)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        if (_saved.Count == 0)
+        {
+            return ImmutableArray<ModuleSaveSection>.Empty;
+        }
+
+        var builder = ImmutableArray.CreateBuilder<ModuleSaveSection>(_saved.Count);
+        for (var index = 0; index < _saved.Count; index++)
+        {
+            if (_saved[index].TryCapture(world, handle, out var data))
+            {
+                builder.Add(new ModuleSaveSection(_saved[index].Name, ModuleSaveSection.FirstVersion, data));
+            }
+        }
+
+        return builder.Count == 0 ? ImmutableArray<ModuleSaveSection>.Empty : builder.ToImmutable();
+    }
+
+    /// <summary>Restores one saved component section onto an entity.</summary>
+    /// <param name="world">The world that owns the entity.</param>
+    /// <param name="handle">The entity to restore onto.</param>
+    /// <param name="name">The section name, which is the component name.</param>
+    /// <param name="data">The serialized section payload.</param>
+    /// <returns>
+    /// <see langword="true"/> when a registered saved component accepted the section; <see langword="false"/>
+    /// when no registered component owns that name or the payload is not readable as that component.
+    /// </returns>
+    /// <remarks>
+    /// A name with no registered component is an unknown section: it is left untouched in the durable
+    /// state so removing a module never destroys its data.
+    /// </remarks>
+    public bool TryRestoreSaved(World world, EntityHandle handle, string name, string data)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+        ArgumentNullException.ThrowIfNull(name);
+        ArgumentNullException.ThrowIfNull(data);
+        return _savedByName.TryGetValue(name, out var saved) && saved.TryRestore(world, handle, data);
+    }
+
+    /// <summary>Returns <see langword="true"/> when a saved component is registered under a name.</summary>
+    /// <param name="name">The component name, such as <c>mygame.mining</c>.</param>
+    /// <returns><see langword="true"/> when a saved component owns the name.</returns>
+    public bool HasSaved(string name) => _savedByName.ContainsKey(name);
 
     /// <summary>Gets a registered column by component type.</summary>
     /// <typeparam name="T">The unmanaged component type.</typeparam>
@@ -136,6 +221,8 @@ public sealed class ComponentRegistry
         _byId.Clear();
         _byType.Clear();
         _ordered.Clear();
+        _saved.Clear();
+        _savedByName.Clear();
     }
 
     /// <summary>Removes an entity from every registered column.</summary>

@@ -14,6 +14,10 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
+using CryBits.Contracts.Modules;
+using CryBits.Simulation.Modules;
+using Mining.Server;
+using Mining.Shared;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Server.Tests.Integration;
@@ -59,6 +63,47 @@ public sealed class CharacterSpawnerTests
         Assert.Equal(1, entry.Kills(0));
         Assert.Equal(2, entry.Kills(1));
         Assert.True(entry.Done);
+    }
+
+    [Fact]
+    public void Spawn_restores_saved_module_sections_and_keeps_unknown_ones_untouched()
+    {
+        var content = OnlineServerHarness.BuildContent();
+        var model = new GameBuilder()
+            .Add<RpgShared>()
+            .Add<MiningShared>()
+            .AddServer<MiningServer>()
+            .Build();
+        var world = new CryBits.Simulation.Ecs.World();
+        model.Server().RegisterComponents(world);
+        var zone = new ZoneState(
+            TestData.Zone,
+            world,
+            content,
+            new ZoneSpatialIndex(),
+            new ReplicationJournal(),
+            7);
+        var record = TestData.Character("Alice", characterId: Guid.Parse("d2000000-0000-4000-8000-0000000000ac"));
+        record = record.WithState(
+            record.State with
+            {
+                Sections =
+                [
+                    new CryBits.Persistence.Models.ModuleSaveSection("mygame.mining", 1, "{\"level\":3,\"experience\":25}"),
+                    new CryBits.Persistence.Models.ModuleSaveSection("mygame.removed", 1, "{\"kept\":true}"),
+                ],
+            },
+            record.ContentRevision,
+            record.UpdatedAt,
+            record.LastSeenAt);
+        var spawner = new CharacterSpawner();
+
+        var result = spawner.Spawn(zone, content, SpawnRequest(record));
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : string.Empty);
+        Assert.Equal(new MiningSkill(3, 25), zone.World.Read<MiningSkill>(result.Value));
+        Assert.Equal(2, record.State.Sections.Length);
+        Assert.Equal("mygame.removed", record.State.Sections[1].Name);
     }
 
     [Fact]

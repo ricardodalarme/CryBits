@@ -193,6 +193,69 @@ internal sealed record CharacterStateDocumentV3(
     DateTimeOffset LastSeenAt,
     Guid? LookId);
 
+/// <summary>
+/// The version 4 durable character document, adding named module save sections.
+/// </summary>
+/// <remarks>
+/// A version 1, 2 or 3 document migrates to version 4 with no module sections. Every section is stored by
+/// name, so an unknown section (a module that was removed) survives a load and a save unchanged.
+/// </remarks>
+/// <param name="SchemaVersion">The durable document schema version.</param>
+/// <param name="Zone">The zone identity.</param>
+/// <param name="Map">The map identity.</param>
+/// <param name="TileX">The tile X coordinate.</param>
+/// <param name="TileY">The tile Y coordinate.</param>
+/// <param name="WorldX">The world X position in sub-tile units.</param>
+/// <param name="WorldY">The world Y position in sub-tile units.</param>
+/// <param name="Facing">The stable <see cref="Core.Math.Direction"/> name.</param>
+/// <param name="ClassId">The class identity.</param>
+/// <param name="DisplayName">The character display name.</param>
+/// <param name="Level">The character level.</param>
+/// <param name="Experience">The accumulated experience.</param>
+/// <param name="StatPoints">The unspent attribute points.</param>
+/// <param name="AllocatedStats">The spent attribute points.</param>
+/// <param name="Vitals">The current and maximum hit and magic points.</param>
+/// <param name="Inventory">The inventory slots.</param>
+/// <param name="Equipment">The equipment slots.</param>
+/// <param name="Hotbar">The hotbar bindings.</param>
+/// <param name="Quests">The accepted and finished quest slots.</param>
+/// <param name="PartyId">The durable party, or <see langword="null"/>.</param>
+/// <param name="PlayedTicks">The total played time in authoritative ticks.</param>
+/// <param name="LastSeenAt">The authoritative last-seen timestamp.</param>
+/// <param name="LookId">The chosen look identity, or <see langword="null"/> for the class fallback sprite.</param>
+/// <param name="Sections">The named module save sections.</param>
+internal sealed record CharacterStateDocumentV4(
+    int SchemaVersion,
+    Guid Zone,
+    Guid Map,
+    int TileX,
+    int TileY,
+    int WorldX,
+    int WorldY,
+    string Facing,
+    Guid ClassId,
+    string DisplayName,
+    int Level,
+    long Experience,
+    int StatPoints,
+    StatDocument AllocatedStats,
+    VitalsDocument Vitals,
+    InventorySlotDocument[] Inventory,
+    EquipmentSlotDocument[] Equipment,
+    HotbarSlotDocument[] Hotbar,
+    QuestSlotDocument[] Quests,
+    Guid? PartyId,
+    long PlayedTicks,
+    DateTimeOffset LastSeenAt,
+    Guid? LookId,
+    ModuleSectionDocument[] Sections);
+
+/// <summary>The storage shape of one named module save section.</summary>
+/// <param name="Name">The component name the section belongs to.</param>
+/// <param name="Version">The section format version.</param>
+/// <param name="Data">The serialized section payload.</param>
+internal sealed record ModuleSectionDocument(string Name, int Version, string Data);
+
 /// <summary>The storage shape of one equipment slot.</summary>
 /// <param name="Slot">The stable <see cref="Content.Definitions.EquipmentSlot"/> name.</param>
 /// <param name="Item">The equipped item identity, or the empty identity.</param>

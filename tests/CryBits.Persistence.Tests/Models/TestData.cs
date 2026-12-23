@@ -112,6 +112,7 @@ internal static class TestData
     /// <param name="quests">The quest slots, or <see langword="default"/> for none.</param>
     /// <param name="displayName">The character display name.</param>
     /// <param name="lookId">The chosen look identity, or <see langword="null"/> for the fallback sprite.</param>
+    /// <param name="sections">The module save sections, or <see langword="default"/> for none.</param>
     /// <returns>The character state.</returns>
     public static CharacterState State(
         int schemaVersion = CharacterState.CurrentSchemaVersion,
@@ -122,7 +123,8 @@ internal static class TestData
         ImmutableArray<HotbarSlotState> hotbar = default,
         ImmutableArray<QuestSlotState> quests = default,
         string displayName = "Aria",
-        Guid? lookId = null) =>
+        Guid? lookId = null,
+        ImmutableArray<ModuleSaveSection> sections = default) =>
         new(
             schemaVersion,
             Zone,
@@ -144,7 +146,8 @@ internal static class TestData
             partyId,
             900,
             Created,
-            lookId);
+            lookId,
+            sections);
 
     /// <summary>Creates a valid character row.</summary>
     /// <param name="state">The document, or <see langword="null"/> for the fixture document.</param>

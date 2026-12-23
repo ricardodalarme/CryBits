@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Persistence.Models;
+using System.Linq;
 using EquipmentState = CryBits.Contracts.Components.EquipmentState;
 using InventoryState = CryBits.Contracts.Components.InventoryState;
 using QuestLog = CryBits.Contracts.Components.QuestLog;
@@ -160,7 +161,8 @@ public static class CharacterSnapshotProjector
                 baseline.State.PartyId,
                 playedTicks ?? baseline.State.PlayedTicks,
                 updatedAt,
-                baseline.State.LookId);
+                baseline.State.LookId,
+                ProjectSections(baseline.State.Sections, snapshot.Sections));
             return true;
         }
         catch (ArgumentException)
@@ -168,6 +170,51 @@ public static class CharacterSnapshotProjector
             errorCode = "persistence.character.invalid_state";
             return false;
         }
+    }
+
+    /// <summary>
+    /// Merges the captured module sections over the durable ones, keeping every unknown section.
+    /// </summary>
+    /// <param name="durable">The sections the loaded record carried.</param>
+    /// <param name="captured">The sections the simulation captured this tick.</param>
+    /// <returns>The merged sections in name order.</returns>
+    /// <remarks>
+    /// A section the simulation did not capture stays exactly as it was loaded, so removing a module keeps
+    /// its data. A captured section replaces the durable one of the same name.
+    /// </remarks>
+    internal static ImmutableArray<CryBits.Persistence.Models.ModuleSaveSection> ProjectSections(
+        ImmutableArray<CryBits.Persistence.Models.ModuleSaveSection> durable,
+        ImmutableArray<CryBits.Contracts.Modules.ModuleSaveSection> captured)
+    {
+        if (durable.IsEmpty && captured.IsEmpty)
+        {
+            return ImmutableArray<CryBits.Persistence.Models.ModuleSaveSection>.Empty;
+        }
+
+        var merged = new Dictionary<string, CryBits.Persistence.Models.ModuleSaveSection>(StringComparer.Ordinal);
+        for (var index = 0; index < durable.Length; index++)
+        {
+            merged[durable[index].Name] = durable[index];
+        }
+
+        for (var index = 0; index < captured.Length; index++)
+        {
+            var section = captured[index];
+            merged[section.Name] = new CryBits.Persistence.Models.ModuleSaveSection(
+                section.Name,
+                section.Version,
+                section.Data);
+        }
+
+        var names = merged.Keys.ToArray();
+        Array.Sort(names, StringComparer.Ordinal);
+        var builder = ImmutableArray.CreateBuilder<CryBits.Persistence.Models.ModuleSaveSection>(names.Length);
+        foreach (var name in names)
+        {
+            builder.Add(merged[name]);
+        }
+
+        return builder.ToImmutable();
     }
 
     /// <summary>Copies the occupied inventory slots into the durable sparse form.</summary>

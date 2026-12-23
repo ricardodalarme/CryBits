@@ -90,6 +90,36 @@ public sealed class CharacterSnapshotProjectorTests
     }
 
     [Fact]
+    public void ProjectionMergesCapturedSectionsAndPreservesUnknownOnes()
+    {
+        var baseline = PersistenceTestKit.Record();
+        baseline = baseline.WithState(
+            baseline.State with
+            {
+                Sections =
+                [
+                    new ModuleSaveSection("mygame.mining", 1, "{\"level\":1}"),
+                    new ModuleSaveSection("mygame.removed", 1, "{\"kept\":true}"),
+                ],
+            },
+            baseline.ContentRevision,
+            baseline.UpdatedAt,
+            baseline.LastSeenAt);
+        var snapshot = PersistenceTestKit.Snapshot(
+            sections: [new CryBits.Contracts.Modules.ModuleSaveSection("mygame.mining", 1, "{\"level\":5}")]);
+
+        Assert.True(
+            CharacterSnapshotProjector.TryProject(baseline, in snapshot, Written, out var record, out var error),
+            error);
+
+        Assert.Equal(2, record.State.Sections.Length);
+        Assert.Equal("mygame.mining", record.State.Sections[0].Name);
+        Assert.Equal("{\"level\":5}", record.State.Sections[0].Data);
+        Assert.Equal("mygame.removed", record.State.Sections[1].Name);
+        Assert.Equal("{\"kept\":true}", record.State.Sections[1].Data);
+    }
+
+    [Fact]
     public void ProjectionWritesTheCurrentSchemaEvenFromALegacyBaseline()
     {
         var baseline = PersistenceTestKit.Record().WithState(
