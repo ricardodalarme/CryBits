@@ -1088,22 +1088,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         }
 
         var (tileset, autotile) = rule;
-        var patternTiles = new Dictionary<int, TilesetTile>();
-        var patternCells = new HashSet<(int X, int Y)>();
-        foreach (TilesetTile pattern in tileset.Tiles)
-        {
-            patternTiles.TryAdd(pattern.Index, pattern);
-        }
-
-        foreach (var index in autotile.Tiles)
-        {
-            if (patternTiles.TryGetValue(index, out TilesetTile pattern))
-            {
-                patternCells.Add((pattern.SourceX, pattern.SourceY));
-            }
-        }
-
-        if (patternCells.Count == 0)
+        if (!TryBuildPattern(tileset, autotile, out var patternTiles, out var patternCells))
         {
             Status = "The autotile rule has no tiles.";
             return false;
@@ -1125,19 +1110,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
                 return true;
             }
 
-            if (!definition.Contains(position))
-            {
-                return false;
-            }
-
-            if (ReadTile(_map, position, _activeLayer) is not { } current)
-            {
-                return false;
-            }
-
-            return current.AssetIndex == slot
-                && (current.Flags & TileFlags.Autotile) != 0
-                && patternCells.Contains((current.SourceX, current.SourceY));
+            return IsAutotileMember(definition, position, slot, patternCells);
         }
 
         var affected = new List<TilePosition>(9) { tile };
@@ -1150,12 +1123,71 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
             }
         }
 
-        foreach (TilePosition position in affected)
+        AddAutotileEdits(edits, definition, affected, slot, autotile, patternTiles, IsMember);
+        return ApplySequence(edits.ToImmutable());
+    }
+
+    /// <summary>Re-evaluates the autotile cells around an erased cell so their edges stay correct.</summary>
+    private bool TryEraseAutotileNeighbours(
+        TilePosition tile,
+        WorkspaceEdit eraseEdit,
+        ImmutableArray<WorkspaceEdit>.Builder edits)
+    {
+        if (_map is null)
+        {
+            return false;
+        }
+
+        var definition = _map.Definition;
+        if (FindAutotileForTile(definition, tile) is not { } rule)
+        {
+            return false;
+        }
+
+        var (tileset, autotile, slot) = rule;
+        if (!TryBuildPattern(tileset, autotile, out var patternTiles, out var patternCells))
+        {
+            return false;
+        }
+
+        bool IsMember(TilePosition position) =>
+            position != tile && IsAutotileMember(definition, position, slot, patternCells);
+
+        var affected = new List<TilePosition>(8);
+        foreach ((int dx, int dy) in NeighborOffsets)
+        {
+            var neighbour = new TilePosition(tile.X + dx, tile.Y + dy);
+            if (definition.Contains(neighbour) && IsMember(neighbour))
+            {
+                affected.Add(neighbour);
+            }
+        }
+
+        if (affected.Count == 0)
+        {
+            return false;
+        }
+
+        edits.Add(eraseEdit);
+        AddAutotileEdits(edits, definition, affected, slot, autotile, patternTiles, IsMember);
+        return true;
+    }
+
+    private void AddAutotileEdits(
+        ImmutableArray<WorkspaceEdit>.Builder edits,
+        MapDefinition definition,
+        List<TilePosition> positions,
+        int slot,
+        AutotileDefinition autotile,
+        Dictionary<int, TilesetTile> patternTiles,
+        Func<TilePosition, bool> isMember)
+    {
+        foreach (TilePosition position in positions)
         {
             var mask = AutotileRules.NeighborMask((dx, dy) =>
             {
                 var neighbour = new TilePosition(position.X + dx, position.Y + dy);
-                return neighbour != position && IsMember(neighbour);
+                return neighbour != position && isMember(neighbour);
             });
             var tileIndex = autotile.ResolveTileIndex(mask);
             if (!patternTiles.TryGetValue(tileIndex, out TilesetTile resolved))
@@ -1170,8 +1202,77 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
                 TileFlags.Autotile);
             edits.Add(MapEditFactory.Paint(definition.Id, position, _activeLayer, value));
         }
+    }
 
-        return ApplySequence(edits.ToImmutable());
+    private bool TryBuildPattern(
+        TilesetDefinition tileset,
+        AutotileDefinition autotile,
+        out Dictionary<int, TilesetTile> patternTiles,
+        out HashSet<(int X, int Y)> patternCells)
+    {
+        patternTiles = [];
+        patternCells = [];
+        foreach (TilesetTile pattern in tileset.Tiles)
+        {
+            patternTiles.TryAdd(pattern.Index, pattern);
+        }
+
+        foreach (var index in autotile.Tiles)
+        {
+            if (patternTiles.TryGetValue(index, out TilesetTile pattern))
+            {
+                patternCells.Add((pattern.SourceX, pattern.SourceY));
+            }
+        }
+
+        return patternCells.Count > 0;
+    }
+
+    private bool IsAutotileMember(
+        MapDefinition definition,
+        TilePosition position,
+        int slot,
+        HashSet<(int X, int Y)> patternCells)
+    {
+        if (!definition.Contains(position) || ReadTile(_map!, position, _activeLayer) is not { } current)
+        {
+            return false;
+        }
+
+        return current.AssetIndex == slot
+            && (current.Flags & TileFlags.Autotile) != 0
+            && patternCells.Contains((current.SourceX, current.SourceY));
+    }
+
+    private (TilesetDefinition Tileset, AutotileDefinition Autotile, int Slot)? FindAutotileForTile(
+        MapDefinition definition,
+        TilePosition position)
+    {
+        if (ReadTile(_map!, position, _activeLayer) is not { } tile ||
+            (tile.Flags & TileFlags.Autotile) == 0 ||
+            tile.AssetIndex >= definition.AssetPalette.Length)
+        {
+            return null;
+        }
+
+        var asset = definition.AssetPalette[tile.AssetIndex];
+        foreach (TilesetDefinition tileset in _definitions.Tilesets.Items)
+        {
+            if (tileset.Texture != asset)
+            {
+                continue;
+            }
+
+            foreach (AutotileDefinition autotile in tileset.Autotiles)
+            {
+                if (ContainsSourceCell(tileset, autotile, tile.SourceX, tile.SourceY))
+                {
+                    return (tileset, autotile, tile.AssetIndex);
+                }
+            }
+        }
+
+        return null;
     }
 
     /// <summary>The eight neighbour offsets in <see cref="AutotileNeighbors"/> order.</summary>
@@ -1239,6 +1340,12 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         // Without an empty palette slot, the unauthored cell is palette 0, cell 0,0.
         var edit = MapEditFactory.Erase(_map.Definition, tile, _activeLayer)
             ?? MapEditFactory.Paint(_map.Definition.Id, tile, _activeLayer, MapEditFactory.EmptyTile);
+        var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>(9);
+        if (TryEraseAutotileNeighbours(tile, edit, edits))
+        {
+            return ApplySequence(edits.ToImmutable());
+        }
+
         return Apply(edit, continueStroke);
     }
 

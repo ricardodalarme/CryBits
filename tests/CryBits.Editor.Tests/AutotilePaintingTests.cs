@@ -76,6 +76,24 @@ public sealed class AutotilePaintingTests
     }
 
     [Fact]
+    public void Erasing_a_water_cell_re_evaluates_its_neighbours()
+    {
+        using var session = Session(out _, AutotileLayout.Sixteen, 16);
+        using var module = Module(session);
+        Assert.True(module.Paint(new TilePosition(2, 2), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(3, 2), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(2, 3), continueStroke: false));
+        Assert.True(module.Paint(new TilePosition(3, 3), continueStroke: false));
+
+        Assert.True(module.Erase(new TilePosition(3, 3), continueStroke: false));
+
+        Assert.Equal(default, Ground(session, new TilePosition(3, 3)));
+        AssertTile(session, 2, 3, 32, 0); // north only -> slot 1
+        AssertTile(session, 3, 2, 0, 64); // west only -> slot 8
+        AssertTile(session, 2, 2, 64, 32); // east + south -> slot 6
+    }
+
+    [Fact]
     public void Blob47_diagonal_alone_does_not_create_a_corner()
     {
         using var session = Session(out _, AutotileLayout.Blob47, 47);
