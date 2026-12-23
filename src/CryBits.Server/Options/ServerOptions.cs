@@ -87,22 +87,7 @@ public sealed record ServerOptions
     public string Game { get; init; } = "";
 
     /// <summary>Whether players may create accounts from the game.</summary>
-    /// <remarks>
-    /// Kept for configuration compatibility with older servers. Set it to <see langword="false"/> for a
-    /// closed server; <see cref="RegistrationMode"/> selects open or invite-only sign-up.
-    /// </remarks>
     public bool OpenRegistration { get; init; } = true;
-
-    /// <summary>Who may create a new account.</summary>
-    public RegistrationMode RegistrationMode { get; init; } = RegistrationMode.Open;
-
-    /// <summary>A single invite code accepted on an invite-only server.</summary>
-    /// <remarks>The code is a secret: it is redacted from <see cref="ToString"/> and never logged.</remarks>
-    public string InviteCode { get; init; } = "";
-
-    /// <summary>Invite codes accepted on an invite-only server.</summary>
-    /// <remarks>The codes are secrets: they are redacted from <see cref="ToString"/> and never logged.</remarks>
-    public string[] InviteCodes { get; init; } = [];
 
     /// <summary>The listener address.</summary>
     public ServerNetworkOptions Network { get; init; } = new();
@@ -133,33 +118,6 @@ public sealed record ServerOptions
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
     public Core.Time.TickRate CreateSnapshotRate() => new(SnapshotRate);
 
-    /// <summary>Returns the sign-up mode after applying the legacy <see cref="OpenRegistration"/> flag.</summary>
-    /// <returns>The effective registration mode.</returns>
-    public RegistrationMode ResolveRegistrationMode() =>
-        OpenRegistration ? RegistrationMode : RegistrationMode.Closed;
-
-    /// <summary>Returns the configured non-blank invite codes, trimmed and de-duplicated.</summary>
-    /// <returns>The invite codes, in declaration order.</returns>
-    public string[] ResolveInviteCodes()
-    {
-        var codes = new List<string>();
-        var seen = new HashSet<string>(StringComparer.Ordinal);
-        if (!string.IsNullOrWhiteSpace(InviteCode))
-        {
-            AddInviteCode(codes, seen, InviteCode);
-        }
-
-        foreach (var code in InviteCodes ?? [])
-        {
-            if (!string.IsNullOrWhiteSpace(code))
-            {
-                AddInviteCode(codes, seen, code);
-            }
-        }
-
-        return [.. codes];
-    }
-
     /// <summary>Returns the resolved storage connection string.</summary>
     /// <returns>The persistence connection string, falling back to the top-level value.</returns>
     public string ResolveConnectionString()
@@ -172,14 +130,5 @@ public sealed record ServerOptions
 
     /// <inheritdoc />
     public override string ToString() =>
-        $"tick={TickRate}Hz snapshot={SnapshotRate}Hz maxSessions={MaxSessions} registration={ResolveRegistrationMode()} connectionString=*** inviteCodes=***";
-
-    private static void AddInviteCode(List<string> codes, HashSet<string> seen, string code)
-    {
-        var trimmed = code.Trim();
-        if (trimmed.Length > 0 && seen.Add(trimmed))
-        {
-            codes.Add(trimmed);
-        }
-    }
+        $"tick={TickRate}Hz snapshot={SnapshotRate}Hz maxSessions={MaxSessions} openRegistration={OpenRegistration} connectionString=***";
 }

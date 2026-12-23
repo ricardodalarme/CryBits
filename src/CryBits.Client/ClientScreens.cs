@@ -72,9 +72,6 @@ public sealed partial class ClientScreens
     /// <summary>The password typed a second time on the register screen.</summary>
     public Func<string> ConfirmPassword { get; set; } = () => string.Empty;
 
-    /// <summary>The invite code typed on the register screen, or empty on an open server.</summary>
-    public Func<string> InviteCode { get; set; } = () => string.Empty;
-
     /// <summary>The name typed for a new character.</summary>
     public Func<string> NewCharacterName { get; set; } = () => string.Empty;
 

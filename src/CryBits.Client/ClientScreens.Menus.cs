@@ -166,8 +166,6 @@ public sealed partial class ClientScreens
         b.Values["screen.register.password"] = () =>
             Local("ui.screen.register.password", "Password (8 or more characters)");
         b.Values["screen.register.confirm"] = () => Local("ui.screen.register.confirm", "Password again");
-        b.Values["screen.register.invite"] = () =>
-            Local("ui.screen.register.invite", "Invite code (invite-only servers)");
         b.Values["screen.register.create"] = () => Local("ui.screen.register.create", "Create");
         b.Values["screen.register.back"] = () => Local("ui.screen.register.back", "Back");
         b.Values["screen.characters.title"] = () =>
@@ -214,15 +212,11 @@ public sealed partial class ClientScreens
             return;
         }
 
-        var invite = InviteCode().Trim();
         Run(async () =>
         {
             Status = Local("ui.register.creating", "Creating the account...");
             IClientSessionCommands commands = _session;
-            ClientCommandResult result = await commands.RegisterAsync(
-                user,
-                password,
-                invite.Length == 0 ? null : invite);
+            ClientCommandResult result = await commands.RegisterAsync(user, password);
             if (!result.Succeeded)
             {
                 Status = Friendly(result.Error!);

@@ -244,11 +244,10 @@ public sealed class GeneratedHandshakeMessageTests
     [Fact]
     public void Register_and_RegisterResult_RoundTrip_AndRedactSecrets()
     {
-        var register = new Register("hero", "password-1", "join-us");
+        var register = new Register("hero", "password-1");
         Register decodedRegister = Register.ReadFrom(Encode(writer => register.WriteTo(writer)));
         Assert.Equal("hero", decodedRegister.Username);
         Assert.Equal("password-1", decodedRegister.Password);
-        Assert.Equal("join-us", decodedRegister.InviteCode);
         Assert.Equal(nameof(Register), register.ToString());
 
         var result = new RegisterResult(0, "ABCD-EFGH-JKMN-PQRS");
@@ -264,7 +263,7 @@ public sealed class GeneratedHandshakeMessageTests
         // A message, channel or component change is a deliberate protocol break: update this literal in the
         // same commit, never to make an accidental drift pass.
         Assert.Equal(
-            "051ca7efa53ba3499ad67d50b6b8be397d09260cf80ba91c1317a6065cb302f0",
+            "e4bf445001d4c37227c677c980f2915afbe9f0e4d4d31a93f8a075c035db967f",
             NetworkContract.Hash.ToHex());
     }
 

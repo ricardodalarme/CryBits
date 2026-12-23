@@ -116,14 +116,6 @@ public interface IClientSessionCommands
         CancellationToken cancellationToken = default) =>
         Task.FromResult(ClientCommandResult.Fail("This server cannot create accounts yet."));
 
-    /// <summary>Creates an account with an invite code on an invite-only server.</summary>
-    Task<ClientCommandResult> RegisterAsync(
-        string username,
-        string password,
-        string? inviteCode,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(ClientCommandResult.Fail("This server cannot create accounts yet."));
-
     /// <summary>Lists the account's characters.</summary>
     Task<CharacterListResult> ListCharactersAsync(CancellationToken cancellationToken = default);
 

@@ -362,7 +362,6 @@
     "ui.screen.register.username": "User name (3 or more letters or digits)",
     "ui.screen.register.password": "Password (8 or more characters)",
     "ui.screen.register.confirm": "Password again",
-    "ui.screen.register.invite": "Invite code (invite-only servers)",
     "ui.screen.register.create": "Create",
     "ui.screen.register.back": "Back",
     "ui.screen.characters.title": "Your characters",

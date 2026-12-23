@@ -362,7 +362,6 @@
     "ui.screen.register.username": "Nome de usuário (3 ou mais letras ou dígitos)",
     "ui.screen.register.password": "Senha (8 ou mais caracteres)",
     "ui.screen.register.confirm": "Senha novamente",
-    "ui.screen.register.invite": "Código de convite (servidores somente por convite)",
     "ui.screen.register.create": "Criar",
     "ui.screen.register.back": "Voltar",
     "ui.screen.characters.title": "Seus personagens",

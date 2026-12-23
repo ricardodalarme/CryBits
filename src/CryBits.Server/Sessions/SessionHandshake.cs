@@ -590,7 +590,6 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
                         register.Username,
                         register.Password,
                         _remoteAddress,
-                        register.InviteCode,
                         cancellationToken)
                     .ConfigureAwait(false);
 

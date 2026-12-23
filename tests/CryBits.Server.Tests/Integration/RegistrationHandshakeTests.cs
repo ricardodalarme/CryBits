@@ -2,7 +2,6 @@ using CryBits.Networking.Versioning;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Handshake;
 using CryBits.Server.Auth;
-using CryBits.Server.Options;
 using CryBits.Server.Sessions;
 
 namespace CryBits.Server.Tests.Integration;
@@ -17,8 +16,7 @@ public sealed class RegistrationHandshakeTests
         await using var harness = new OnlineServerHarness();
         harness.Registration = new RegistrationService(
             harness.StoreFactory,
-            harness.PasswordHasher,
-            RegistrationMode.Open);
+            harness.PasswordHasher);
         var client = await ConnectAtAuthenticateAsync(harness, ct);
 
         var result = await RegisterAsync(harness, client, "new_player", "password-1", ct);
@@ -50,8 +48,7 @@ public sealed class RegistrationHandshakeTests
         await using var harness = new OnlineServerHarness();
         harness.Registration = new RegistrationService(
             harness.StoreFactory,
-            harness.PasswordHasher,
-            RegistrationMode.Open);
+            harness.PasswordHasher);
         var client = await ConnectAtAuthenticateAsync(harness, ct);
 
         var first = await RegisterAsync(harness, client, "hero", "password-1", ct);
@@ -70,8 +67,7 @@ public sealed class RegistrationHandshakeTests
         await using var harness = new OnlineServerHarness();
         harness.Registration = new RegistrationService(
             harness.StoreFactory,
-            harness.PasswordHasher,
-            RegistrationMode.Open);
+            harness.PasswordHasher);
         var client = await ConnectAtAuthenticateAsync(harness, ct);
 
         Assert.Equal(
@@ -93,7 +89,7 @@ public sealed class RegistrationHandshakeTests
         harness.Registration = new RegistrationService(
             harness.StoreFactory,
             harness.PasswordHasher,
-            RegistrationMode.Closed);
+            open: false);
         var client = await ConnectAtAuthenticateAsync(harness, ct);
 
         var result = await RegisterAsync(harness, client, "hero", "password-1", ct);
@@ -103,39 +99,13 @@ public sealed class RegistrationHandshakeTests
     }
 
     [Fact]
-    public async Task Invite_only_accepts_the_right_code_and_refuses_wrong_or_missing()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        await using var harness = new OnlineServerHarness();
-        harness.Registration = new RegistrationService(
-            harness.StoreFactory,
-            harness.PasswordHasher,
-            RegistrationMode.InviteOnly,
-            ["join-us"]);
-        var client = await ConnectAtAuthenticateAsync(harness, ct);
-
-        Assert.Equal(
-            AccountError.InviteCodeRequired,
-            (AccountError)(await RegisterAsync(harness, client, "hero", "password-1", ct)).ErrorCode);
-        Assert.Equal(
-            AccountError.InviteCodeInvalid,
-            (AccountError)(await RegisterAsync(
-                harness, client, "hero", "password-1", ct, inviteCode: "nope")).ErrorCode);
-        var accepted = await RegisterAsync(
-            harness, client, "hero", "password-1", ct, inviteCode: "join-us");
-        Assert.Equal(AccountError.None, (AccountError)accepted.ErrorCode);
-        Assert.False(string.IsNullOrEmpty(accepted.RecoveryCode));
-    }
-
-    [Fact]
     public async Task One_session_can_try_registration_five_times()
     {
         var ct = TestContext.Current.CancellationToken;
         await using var harness = new OnlineServerHarness();
         harness.Registration = new RegistrationService(
             harness.StoreFactory,
-            harness.PasswordHasher,
-            RegistrationMode.Open);
+            harness.PasswordHasher);
         var client = await ConnectAtAuthenticateAsync(harness, ct);
 
         for (var index = 0; index < 5; index++)
@@ -173,13 +143,12 @@ public sealed class RegistrationHandshakeTests
         OnlineServerHarness.OnlineClient client,
         string username,
         string password,
-        CancellationToken ct,
-        string inviteCode = "")
+        CancellationToken ct)
     {
         await harness.SendHandshakeAsync(
             client.Channel,
             MessageIds.Register,
-            new Register(username, password, inviteCode),
+            new Register(username, password),
             ct);
         var response = await harness.ReadControlAsync(client.Channel, ct);
         Assert.Equal(MessageIds.RegisterResult, response.MessageId);
