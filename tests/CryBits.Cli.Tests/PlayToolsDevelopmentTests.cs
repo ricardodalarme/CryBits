@@ -78,7 +78,9 @@ public sealed class PlayToolsDevelopmentTests
             string aliceConfirmed = await tools.TradeConfirm("Alice", ct);
             Assert.Contains("confirmed", aliceConfirmed, StringComparison.OrdinalIgnoreCase);
             string brunaConfirmed = await tools.TradeConfirm("Bruna", ct);
-            Assert.Contains("confirmed", brunaConfirmed, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("trade: (none)", brunaConfirmed, StringComparison.Ordinal);
+            Assert.Contains("Trade complete", brunaConfirmed, StringComparison.Ordinal);
+            await WaitForAsync(tools, "Alice", "trade: (none)", ct);
 
             string aliceAfter = await WaitForInventoryAsync(
                 tools,

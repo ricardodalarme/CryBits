@@ -509,16 +509,18 @@ public sealed class PlayTools(PlaySession game)
 
         int version = game.With(() => who.Screens.TradeVersion);
         int rejections = game.With(() => who.Rejections);
+        bool completes = game.With(() => who.Screens.TradePartnerConfirmed);
         await game.SendAsync(() => who.Session.TradeConfirmAsync(partner, version, cancellationToken)).ConfigureAwait(false);
+
+        // The second confirmation commits, so the answer waits until the window has closed.
         await PlaySession.UntilAsync(
             () => game.With(() =>
                 who.Rejections > rejections ||
                 !who.Screens.TradeOpen ||
-                who.Screens.TradeOwnConfirmed ||
-                who.Screens.TradePartnerConfirmed),
+                (!completes && who.Screens.TradeOwnConfirmed)),
             3,
             cancellationToken).ConfigureAwait(false);
-        return game.With(() => $"{game.Trade(who)}\n{Inventory(who)}\n{PlaySession.News(who)}");
+        return game.With(() => $"{game.Trade(who)}\n{(who.Screens.TradeOpen ? string.Empty : who.Screens.TradeSummary + "\n")}{Inventory(who)}\n{PlaySession.News(who)}");
     });
 
     /// <summary>Cancels the open player trade.</summary>
