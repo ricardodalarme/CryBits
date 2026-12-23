@@ -222,6 +222,7 @@ public sealed class SnapshotBuilder
         }
 
         ObserverReplicationLedger ledger = GetLedger(observer.Session);
+        _ = ledger.Reconcile(observer);
 
         // A zone change or an alias reset invalidates every binding the cached payload carries.
         if (observer.RequiresKeyframe)
@@ -229,13 +230,10 @@ public sealed class SnapshotBuilder
             ledger.InvalidateKeyframeCache();
         }
 
-        if (ledger.TryReplayKeyframe(
-                _zone.Id,
-                _zone.Tick.Value,
-                _flowPolicy.KeyframeMinIntervalTicks,
-                out CachedKeyframe cached,
-                out bool alreadySentThisTick))
+        if (ledger.AwaitsReliableKeyframe(observer, _zone.Tick.Value, _flowPolicy.KeyframeResendTicks)
+            || ledger.IsWithinKeyframeInterval(_zone.Id, _zone.Tick.Value, _flowPolicy.KeyframeMinIntervalTicks))
         {
+            CachedKeyframe cached = ledger.CachedKeyframeFor(_zone.Id);
             return new KeyframeResponseResult(
                 true,
                 cached.Sequence,
@@ -244,7 +242,7 @@ public sealed class SnapshotBuilder
                 default,
                 string.Empty,
                 Replayed: true,
-                AlreadySentThisTick: alreadySentThisTick);
+                AlreadySentThisTick: true);
         }
 
         _hint = ComputeHint(observer);
@@ -638,6 +636,7 @@ public sealed class SnapshotBuilder
             sequence,
             _zone.Tick.Value,
             keyframe,
+            reliableKeyframe,
             _spawnPairs.Count == 0 ? [] : _spawnPairs.ToArray(),
             _pendingAliases.Count == 0 ? [] : _pendingAliases.ToArray(),
             _despawnAliases.Count == 0 ? [] : _despawnAliases.ToArray(),
@@ -673,7 +672,8 @@ public sealed class SnapshotBuilder
             draft.Keyframe,
             draft.Spawns,
             draft.Pending,
-            draft.Despawns);
+            draft.Despawns,
+            draft.ReliableKeyframe);
         ledger.UpdateWaiting(draft.Encoded, draft.Deferred);
 
         // The interest layer owns the pending-spawn queue; encoding the spawn is the only report that
@@ -1066,6 +1066,7 @@ public sealed class SnapshotBuilder
     /// <param name="Tick">The simulation tick.</param>
     /// <param name="Keyframe">Whether the snapshot is a keyframe.</param>
     /// <param name="Spawns">The spawned handles and aliases.</param>
+    /// <param name="ReliableKeyframe">Whether a keyframe was built for the reliable channel.</param>
     /// <param name="Pending">The aliases whose deferred change must keep an older freshness.</param>
     /// <param name="Despawns">The despawned aliases.</param>
     /// <param name="Spawned">The handles whose pending spawn is now reported.</param>
@@ -1076,6 +1077,7 @@ public sealed class SnapshotBuilder
         uint Sequence,
         long Tick,
         bool Keyframe,
+        bool ReliableKeyframe,
         (EntityHandle Handle, WireEntityId Alias)[] Spawns,
         WireEntityId[] Pending,
         WireEntityId[] Despawns,
@@ -1090,6 +1092,6 @@ public sealed class SnapshotBuilder
         /// <param name="result">The invariant failure.</param>
         /// <returns>The failed draft.</returns>
         public static SnapshotDraft Failed(SnapshotBuildResult result) =>
-            new(result, 0, 0, false, [], [], [], [], [], []);
+            new(result, 0, 0, false, false, [], [], [], [], [], []);
     }
 }

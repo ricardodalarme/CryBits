@@ -187,12 +187,12 @@ public sealed class KeyframeRecoveryTests
         Assert.Equal(first.SnapshotSequence, second.SnapshotSequence);
         Assert.Equal(first.Payload.ToArray(), second.Payload.ToArray());
 
-        // A retry on a later tick inside the window still replays, but is a new frame for the client.
+        // A retry on a later tick inside the window or while the keyframe is outstanding is also suppressed.
         harness.Advance();
         KeyframeResponseResult third = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
         Assert.True(third.Success);
         Assert.True(third.Replayed);
-        Assert.False(third.AlreadySentThisTick);
+        Assert.True(third.AlreadySentThisTick);
         Assert.Equal(first.Payload.ToArray(), third.Payload.ToArray());
 
         // Only the first request encoded and recorded a keyframe.
@@ -210,6 +210,7 @@ public sealed class KeyframeRecoveryTests
 
         KeyframeResponseResult first = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
         Assert.True(first.Success);
+        harness.Ack(first.SnapshotSequence);
 
         for (var tick = 0; tick < harness.Builder.FlowPolicy.KeyframeMinIntervalTicks; tick++)
         {

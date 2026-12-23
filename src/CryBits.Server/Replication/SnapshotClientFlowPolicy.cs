@@ -63,12 +63,12 @@ public sealed record SnapshotClientFlowPolicy
     /// limit.
     /// </summary>
     /// <remarks>
-    /// A keyframe is a full zone snapshot, so rebuilding one for every repeat request would let a client
-    /// turn a 20-byte control message into unbounded encode and bandwidth work. Inside the interval the
-    /// last encoded payload is replayed instead, so the request is still answered with a complete
-    /// keyframe and never with an error.
+    /// A keyframe is a full zone snapshot sent reliably, so rebuilding or re-sending one for every repeat
+    /// request would let a 20-byte control message drive unbounded encode and bandwidth work. Inside the
+    /// interval (one second at 30 Hz), or while a reliable keyframe for the zone is still outstanding,
+    /// repeat requests are suppressed without sending another frame or raising a protocol error.
     /// </remarks>
-    public int KeyframeMinIntervalTicks { get; init; } = 2;
+    public int KeyframeMinIntervalTicks { get; init; } = 30;
 
     /// <summary>How many ticks the server waits for a keyframe to be acknowledged before it builds another.</summary>
     /// <remarks>

@@ -36,9 +36,11 @@ public sealed class KeyframePacingTests
         KeyframeResponseResult replay = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
         Assert.True(replay.Success);
         Assert.True(replay.Replayed);
+        Assert.True(replay.AlreadySentThisTick);
         await sender.SendKeyframeResponseAsync(replay, TestContext.Current.CancellationToken);
 
-        Assert.Equal(2, transport.Sent.Count);
+        // The first keyframe is still outstanding and within the one-second pacing window, so nothing more is sent.
+        Assert.Single(transport.Sent);
         Assert.Equal(first.Payload.ToArray(), replay.Payload.ToArray());
 
         foreach ((ChannelKind channel, DeliveryMode delivery, byte[] payload) in transport.Sent)
@@ -131,9 +133,15 @@ public sealed class KeyframePacingTests
 
         KeyframeResponseResult first = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
         Assert.True(first.Success);
+        harness.Ack(first.SnapshotSequence);
 
         // Advance past the interval and make the keyframe unencodable: the attempt must fail without
         // replacing the cache or starting a new pacing window.
+        for (var tick = 0; tick < harness.Builder.FlowPolicy.KeyframeMinIntervalTicks - 1; tick++)
+        {
+            harness.Advance();
+        }
+
         ZoneBeginTick(harness);
         EntityHandle broken = AddBrokenNpc(harness);
         harness.Sync();
@@ -181,6 +189,69 @@ public sealed class KeyframePacingTests
         // The cache is per observer and bounded; a released session must not keep a payload alive.
         Assert.True(rebuilt.Success);
         Assert.False(rebuilt.Replayed);
+    }
+
+    [Fact]
+    public async Task ThirtyRapidKeyframeRequestsEmitOnlyOneReliableKeyframe()
+    {
+        var harness = new ReplicationHarness();
+        _ = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        harness.Sync();
+        byte[] request = EncodeKeyframeRequest(0);
+
+        var transport = new RecordingTransport();
+        var sender = new SnapshotSender(new SessionFrames(transport), new RecordingTransport());
+
+        for (var tick = 0; tick < 30; tick++)
+        {
+            KeyframeResponseResult response = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+            Assert.True(response.Success);
+            await sender.SendKeyframeResponseAsync(response, TestContext.Current.CancellationToken);
+
+            // Even if the client acknowledges the first keyframe immediately, the one-second pacing window
+            // prevents another reliable keyframe from being emitted inside 30 ticks.
+            if (tick == 0)
+            {
+                harness.Ack(response.SnapshotSequence);
+            }
+
+            harness.Advance();
+        }
+
+        Assert.Single(transport.Sent);
+        Assert.Equal(ChannelKind.Bulk, transport.Sent[0].Channel);
+        Assert.Equal(DeliveryMode.ReliableOrdered, transport.Sent[0].Delivery);
+        Assert.Equal(MessageIds.KeyframeResponse, Decode(transport.Sent[0].Payload).Header.MessageId);
+    }
+
+    [Fact]
+    public async Task RequestsWhileAReliableKeyframeIsOutstandingSendNothing()
+    {
+        var harness = new ReplicationHarness();
+        _ = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        harness.Sync();
+        byte[] request = EncodeKeyframeRequest(0);
+
+        var transport = new RecordingTransport();
+        var sender = new SnapshotSender(new SessionFrames(transport), new RecordingTransport());
+
+        // First request emits one reliable keyframe; client never acknowledges it.
+        KeyframeResponseResult first = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+        Assert.True(first.Success);
+        await sender.SendKeyframeResponseAsync(first, TestContext.Current.CancellationToken);
+
+        // Even past the 30-tick pacing interval, while the reliable keyframe is still outstanding
+        // (up to KeyframeResendTicks), subsequent requests emit nothing.
+        for (var tick = 0; tick < harness.Builder.FlowPolicy.KeyframeMinIntervalTicks + 5; tick++)
+        {
+            harness.Advance();
+            KeyframeResponseResult retry = harness.Builder.BuildKeyframeResponse(harness.Observer, request);
+            Assert.True(retry.Success);
+            Assert.True(retry.AlreadySentThisTick);
+            await sender.SendKeyframeResponseAsync(retry, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Single(transport.Sent);
     }
 
     [Fact]
