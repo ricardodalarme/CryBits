@@ -51,6 +51,24 @@ sequenceDiagram
 - A recording holds the content version, seed and commands. Replaying it gives the same
   result.
 
+## The real window
+
+Headless players prove rules; only the window shows what a person sees. After `start_game`,
+`open_window` opens the real client (with a player, or at the login screen), `use_window`
+acts in it with mouse and keyboard, and `close_window` closes it. It needs a display.
+
+Every answer holds what an agent needs to decide the next step:
+
+- every visible widget with the name to click, its text and its rectangle,
+- nearby characters and items, relative to the player,
+- layout problems: widgets off screen, outside their window or over each other,
+- a picture.
+
+The problem list is a hint, not the verdict. It does not see clipped or wrapped text, or
+anything drawn in the world, so look at the picture too.
+
+The client takes these commands only with `--agent stdio`, from the program that started it.
+
 ## Making screens testable
 
 - Every control an agent or test uses has a stable name and a readable label. Screen readers
