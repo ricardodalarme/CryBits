@@ -84,24 +84,58 @@ public sealed class CliBuildTests
     }
 
     [Fact]
-    public void Build_replaces_stale_module_outputs_and_copies_only_json_definitions()
+    public void Build_replaces_what_an_earlier_build_copied_and_copies_only_json_definitions()
     {
         using var workspace = CompilerTestWorkspace.Create();
         var output = Directory.CreateTempSubdirectory("crybits-cli-modules-stale-").FullName;
         var modules = Directory.CreateTempSubdirectory("crybits-cli-module-source-").FullName;
         try
         {
-            Directory.CreateDirectory(Path.Combine(output, "modules"));
-            File.WriteAllText(Path.Combine(output, "modules", "Stale.dll"), "old");
-            var staleDefinitions = Directory.CreateDirectory(Path.Combine(output, "definitions", "mygame.ore")).FullName;
-            File.WriteAllText(Path.Combine(staleDefinitions, "stale.json"), "{}");
-
             File.WriteAllText(Path.Combine(modules, "Example.Module.dll"), "assembly");
+            File.WriteAllText(Path.Combine(modules, "Stale.dll"), "old");
             var definitions = Directory.CreateDirectory(Path.Combine(modules, "definitions", "mygame.ore")).FullName;
+            File.WriteAllText(Path.Combine(definitions, "stale.json"), "{}");
+            var service = new ContentBuildService();
+            Assert.True(service.Build(workspace.AuthoringRoot, workspace.AssetRoot, output, Revision, modules).Success);
+
+            File.Delete(Path.Combine(modules, "Stale.dll"));
+            File.Delete(Path.Combine(definitions, "stale.json"));
+            File.WriteAllText(Path.Combine(modules, "Example.Module.dll"), "assembly 2");
             File.WriteAllText(Path.Combine(definitions, "copper.json"), "{}");
             File.WriteAllText(Path.Combine(definitions, "notes.txt"), "ignored");
             var nested = Directory.CreateDirectory(Path.Combine(definitions, "nested")).FullName;
             File.WriteAllText(Path.Combine(nested, "iron.json"), "{}");
+
+            var outcome = service.Build(workspace.AuthoringRoot, workspace.AssetRoot, output, Revision, modules);
+
+            Assert.True(outcome.Success);
+            Assert.False(File.Exists(Path.Combine(output, "modules", "Stale.dll")));
+            Assert.False(File.Exists(Path.Combine(output, "definitions", "mygame.ore", "stale.json")));
+            Assert.False(File.Exists(Path.Combine(output, "definitions", "mygame.ore", "notes.txt")));
+            Assert.Equal("assembly 2", File.ReadAllText(Path.Combine(output, "modules", "Example.Module.dll")));
+            Assert.True(File.Exists(Path.Combine(output, "definitions", "mygame.ore", "copper.json")));
+            Assert.True(File.Exists(Path.Combine(output, "definitions", "mygame.ore", "nested", "iron.json")));
+        }
+        finally
+        {
+            Directory.Delete(output, recursive: true);
+            Directory.Delete(modules, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Build_leaves_files_it_did_not_write_in_the_output_folder()
+    {
+        using var workspace = CompilerTestWorkspace.Create();
+        var output = Directory.CreateTempSubdirectory("crybits-cli-modules-own-").FullName;
+        var modules = Directory.CreateTempSubdirectory("crybits-cli-module-source-").FullName;
+        try
+        {
+            var mine = Directory.CreateDirectory(Path.Combine(output, "definitions", "notes")).FullName;
+            File.WriteAllText(Path.Combine(mine, "mine.json"), "mine");
+            var theirs = Directory.CreateDirectory(Path.Combine(output, "modules")).FullName;
+            File.WriteAllText(Path.Combine(theirs, "Hand.Placed.dll"), "mine");
+            File.WriteAllText(Path.Combine(modules, "Example.Module.dll"), "assembly");
 
             var outcome = new ContentBuildService().Build(
                 workspace.AuthoringRoot,
@@ -111,16 +145,45 @@ public sealed class CliBuildTests
                 modules);
 
             Assert.True(outcome.Success);
-            Assert.False(File.Exists(Path.Combine(output, "modules", "Stale.dll")));
-            Assert.False(File.Exists(Path.Combine(output, "definitions", "mygame.ore", "stale.json")));
-            Assert.False(File.Exists(Path.Combine(output, "definitions", "mygame.ore", "notes.txt")));
-            Assert.True(File.Exists(Path.Combine(output, "modules", "Example.Module.dll")));
-            Assert.True(File.Exists(Path.Combine(output, "definitions", "mygame.ore", "copper.json")));
-            Assert.True(File.Exists(Path.Combine(output, "definitions", "mygame.ore", "nested", "iron.json")));
+            Assert.Equal("mine", File.ReadAllText(Path.Combine(mine, "mine.json")));
+            Assert.Equal("mine", File.ReadAllText(Path.Combine(theirs, "Hand.Placed.dll")));
         }
         finally
         {
             Directory.Delete(output, recursive: true);
+            Directory.Delete(modules, recursive: true);
+        }
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("..")]
+    [InlineData("definitions")]
+    [InlineData("definitions/built")]
+    public void Build_refuses_an_output_that_overlaps_the_authoring_folder(string relative)
+    {
+        using var workspace = CompilerTestWorkspace.Create();
+        var modules = Directory.CreateTempSubdirectory("crybits-cli-module-source-").FullName;
+        try
+        {
+            var before = Directory.GetFiles(workspace.AuthoringRoot, "*", SearchOption.AllDirectories).Order().ToArray();
+            var output = Path.Combine(workspace.AuthoringRoot, relative);
+
+            var outcome = new ContentBuildService().Build(
+                workspace.AuthoringRoot,
+                workspace.AssetRoot,
+                output,
+                Revision,
+                modules);
+
+            Assert.False(outcome.Success);
+            Assert.Contains(outcome.Diagnostics, diagnostic => diagnostic.Code == "cli.output.overlaps");
+            Assert.Equal(
+                before,
+                Directory.GetFiles(workspace.AuthoringRoot, "*", SearchOption.AllDirectories).Order().ToArray());
+        }
+        finally
+        {
             Directory.Delete(modules, recursive: true);
         }
     }
