@@ -4,6 +4,7 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>CryBits.Client.App</RootNamespace>
     <AssemblyName>CryBits.Client.App</AssemblyName>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
   </PropertyGroup>
 
   <ItemGroup>

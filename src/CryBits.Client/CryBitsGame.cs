@@ -56,6 +56,8 @@ internal sealed partial class CryBitsGame : Game
         };
         IsMouseVisible = true;
         Window.AllowUserResizing = true;
+        // Full screen covers the desktop without changing the monitor's mode.
+        _graphics.HardwareModeSwitch = false;
         Window.Title = "CryBits";
         _script = options.Script is { } file
             ? ScriptPlayer.Parse(File.ReadAllText(file), Environment.ProcessId.ToString(CultureInfo.InvariantCulture))
@@ -147,6 +149,13 @@ internal sealed partial class CryBitsGame : Game
         KeyboardState keyboard = _script?.Keyboard ?? Keyboard.GetState();
         GamePadState pad = GamePad.GetState(PlayerIndex.One);
         _inputState.Sample(MonoGameInput.Sample(keyboard, pad));
+        if (ReadFullScreenKeys(keyboard))
+        {
+            _previous = keyboard;
+            base.Update(gameTime);
+            return;
+        }
+
         if (_screens.Screen == "Hud" && (IsActive || _script is not null))
         {
             _world.Update(gameTime.ElapsedGameTime.TotalSeconds, _graph.Player.Key);
@@ -172,6 +181,12 @@ internal sealed partial class CryBitsGame : Game
 
     protected override void Draw(GameTime gameTime)
     {
+        if (Minimised)
+        {
+            base.Draw(gameTime);
+            return;
+        }
+
         GraphicsDevice.Clear(new Color(14, 16, 22));
         if (_screens.Screen == "Hud" && CurrentMap() is { } map)
         {
