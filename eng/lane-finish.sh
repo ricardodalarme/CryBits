@@ -1,9 +1,12 @@
 #!/usr/bin/env bash
-# Stack one or more lanes on the integration branch, run the fast gate once on the tip, and fast-forward.
+# Stack one or more lanes on the integration branch, run the gate once on the tip, and fast-forward.
 # The tip that passed is exactly what lands, so it is not gated twice. No merge commits.
+# --keep lands what is committed and leaves the lanes open, on the new tip, for more work.
 set -euo pipefail
 
-[[ $# -gt 0 ]] || { echo "usage: lane-finish.sh <slug>..." >&2; exit 1; }
+keep=0
+if [[ "${1:-}" == "--keep" ]]; then keep=1; shift; fi
+[[ $# -gt 0 ]] || { echo "usage: lane-finish.sh [--keep] <slug>..." >&2; exit 1; }
 
 # The main checkout, from whichever worktree this runs in.
 root="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")"
@@ -107,10 +110,30 @@ for slug in "$@"; do
 done
 
 echo "==> gates on $tip"
-(cd "$root/.slim/worktrees/${tip#feat/}" && ./eng/gates-fast.sh "$integration")
+(cd "$root/.slim/worktrees/${tip#feat/}" && ./eng/gates.sh)
 
 echo "==> fast-forward $integration"
 git merge --ff-only "$tip"
+
+if [[ "$keep" == "1" ]]; then
+  for slug in "$@"; do
+    # Everything in the lane has landed, so this only moves it forward.
+    git -C "$root/.slim/worktrees/$slug" merge -q --ff-only "$integration"
+    python3 - "$root/.slim/worktrees.json" "$slug" "$(git rev-parse "$integration")" <<'PY'
+import json, sys
+from pathlib import Path
+meta, slug, sha = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
+if meta.exists():
+    data = json.loads(meta.read_text())
+    for lane in data.get('lanes', []):
+        if lane.get('slug') == slug:
+            lane['baseSha'] = sha
+    meta.write_text(json.dumps(data, indent=2) + '\n')
+PY
+    echo "landed, still open: feat/$slug"
+  done
+  exit 0
+fi
 
 echo "==> cleanup"
 for slug in "$@"; do
