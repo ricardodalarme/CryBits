@@ -115,6 +115,19 @@ public sealed class RecoveryWireTests
         Assert.Equal("spent-token", delete.ResetToken);
     }
 
+    [Fact]
+    public void Client_password_reset_request_redacts_tokens()
+    {
+        var result = ClientPasswordResetRequest.Ok("reset-token", "ABCD-EFGH-JKMN-PQRS");
+
+        var printed = result.ToString();
+
+        Assert.DoesNotContain("reset-token", printed, StringComparison.Ordinal);
+        Assert.DoesNotContain("ABCD-EFGH-JKMN-PQRS", printed, StringComparison.Ordinal);
+        Assert.Contains("ResetToken = ***", printed, StringComparison.Ordinal);
+        Assert.Contains("NewRecoveryCode = ***", printed, StringComparison.Ordinal);
+    }
+
     private static ServerHello ServerHello() => new(
         Guid.Parse("66666666-6666-6666-6666-666666666666"),
         30,

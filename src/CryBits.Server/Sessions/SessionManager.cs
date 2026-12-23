@@ -34,6 +34,7 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
     private readonly ServerMetrics? _metrics;
     private readonly SessionReceiveRouter _receiveRouter;
     private readonly TimeSpan _pollInterval;
+    private readonly AccountSessionGate _accountGate;
     private readonly ConcurrentDictionary<SessionId, SessionActor> _sessions = new();
 
     private CancellationTokenSource? _acceptLifetime;
@@ -51,6 +52,10 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
     /// <param name="pollInterval">The timeout poll interval, or <see langword="null"/> for the default.</param>
     /// <param name="metrics">The metrics recorder, or <see langword="null"/> when none is configured.</param>
+    /// <param name="accountGate">
+    /// The gate shared with the session actors that serializes identity publication against credential
+    /// changes, or <see langword="null"/> to create a private gate.
+    /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="factory"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxSessions"/> is not positive.</exception>
     public SessionManager(
@@ -59,7 +64,8 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
         IServerClock? clock = null,
         ILogger<SessionManager>? logger = null,
         TimeSpan? pollInterval = null,
-        ServerMetrics? metrics = null)
+        ServerMetrics? metrics = null,
+        AccountSessionGate? accountGate = null)
     {
         _factory = factory ?? throw new ArgumentNullException(nameof(factory));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxSessions);
@@ -69,6 +75,7 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
         _metrics = metrics;
         _receiveRouter = new SessionReceiveRouter(_logger);
         _pollInterval = pollInterval ?? DefaultPollInterval;
+        _accountGate = accountGate ?? new AccountSessionGate();
     }
 
     /// <inheritdoc />
@@ -84,7 +91,7 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
     public int FaultedSessions => Volatile.Read(ref _faultedSessions);
 
     /// <inheritdoc />
-    public int EndSessions(Guid accountId)
+    public int EndSessions(Guid accountId, long credentialVersion)
     {
         if (accountId == Guid.Empty)
         {
@@ -92,18 +99,25 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
         }
 
         var ended = 0;
-        foreach (var actor in _sessions.Values)
-        {
-            if (actor.AccountId != accountId)
-            {
-                continue;
-            }
 
-            // RequestAbort is non-blocking and completes the inbox; the actor owner loop drains, so a
-            // caller inside one session's processing path never waits on its own process gate.
-            actor.RequestAbort(SessionCloseReason.AccountSecurityChanged);
-            ended++;
-        }
+        // The account gate serializes this iteration with identity publication: a login either published
+        // before this point (and is aborted here) or publishes after it and is refused because the version
+        // it authenticated against is older than the credential change.
+        _accountGate.Terminate(accountId, credentialVersion, () =>
+        {
+            foreach (var actor in _sessions.Values)
+            {
+                if (actor.AccountId != accountId || actor.CredentialVersion >= credentialVersion)
+                {
+                    continue;
+                }
+
+                // RequestAbort is non-blocking and completes the inbox; the actor owner loop drains, so a
+                // caller inside one session's processing path never waits on its own process gate.
+                actor.RequestAbort(SessionCloseReason.AccountSecurityChanged);
+                ended++;
+            }
+        });
 
         return ended;
     }

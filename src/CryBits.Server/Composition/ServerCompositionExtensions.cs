@@ -65,6 +65,7 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton<IServerClock, MonotonicServerClock>();
         services.TryAddSingleton<IMonotonicClock, StopwatchMonotonicClock>();
         services.TryAddSingleton<ServerMetrics>();
+        services.TryAddSingleton<AccountSessionGate>();
 
         // The tick recorder joins the server meter. It is a singleton because the host records lag,
         // catch-up, and faulted ticks on the same instruments the runtime disposes with the graph.
@@ -179,7 +180,8 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<IRegistrationService>(),
                 provider.GetRequiredService<CharacterClaims>(),
                 provider.GetRequiredService<GameModel>(),
-                () => provider.GetRequiredService<IAccountRecoveryService>()));
+                () => provider.GetRequiredService<IAccountRecoveryService>(),
+                provider.GetRequiredService<AccountSessionGate>()));
         services.TryAddSingleton(provider =>
         {
             var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
@@ -198,14 +200,18 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<IOptions<ServerOptions>>().Value.MaxSessions,
                 provider.GetRequiredService<IServerClock>(),
                 provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SessionManager>>(),
-                metrics: provider.GetRequiredService<ServerMetrics>()));
+                metrics: provider.GetRequiredService<ServerMetrics>(),
+                accountGate: provider.GetRequiredService<AccountSessionGate>()));
         services.TryAddSingleton<ISessionManager>(provider => provider.GetRequiredService<SessionManager>());
         services.TryAddSingleton<IAccountSessionTerminator>(provider => provider.GetRequiredService<SessionManager>());
+        services.TryAddSingleton<IAdminAuthorization, HostAdminAuthorization>();
         services.TryAddSingleton<IAdminService>(provider =>
             new AdminService(
                 provider.GetRequiredService<ISessionManager>(),
                 provider.GetRequiredService<IWorldRuntime>(),
-                provider.GetRequiredService<IAccountRecoveryService>()));
+                provider.GetRequiredService<IAccountRecoveryService>(),
+                provider.GetRequiredService<IAdminAuthorization>(),
+                provider.GetService<Microsoft.Extensions.Logging.ILogger<AdminService>>()));
 
         // The tick graph. The gameplay decoder is the real generated adapter (ADR-056): it resolves the
         // actor from the observer's reverse alias map and enforces the sequenced decode overload. The

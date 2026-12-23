@@ -2,6 +2,7 @@ using CryBits.Core.Results;
 using CryBits.Networking.Messages;
 using CryBits.Persistence;
 using CryBits.Persistence.Models;
+using CryBits.Persistence.Repositories;
 using CryBits.Server.Auth;
 using CryBits.Server.Persistence;
 using Microsoft.Extensions.Logging;
@@ -23,7 +24,7 @@ public sealed class AccountRecoveryServiceTests
         var ct = TestContext.Current.CancellationToken;
         var harness = await CreateAsync(ct);
         var originalCode = RecoveryCodes.Generate();
-        await harness.SeedAccountAsync(ct, "alice", "password-1", recoveryCode: originalCode);
+        var account = await harness.SeedAccountAsync(ct, "alice", "password-1", recoveryCode: originalCode);
 
         // A typed variant with different case and separators still verifies against the normalized hash.
         var typed = "  " + originalCode.ToLowerInvariant().Replace('-', ' ') + "  ";
@@ -57,6 +58,7 @@ public sealed class AccountRecoveryServiceTests
             "password-2",
             cancellationToken: ct);
         Assert.True(reset.IsSuccess, Failure(reset));
+        Assert.Equal(account.Id, Assert.Single(harness.Sessions.EndedAccounts));
 
         var after = Assert.Single(harness.Accounts.Accounts.Values);
         Assert.Null(after.PasswordResetTokenHash);
@@ -283,6 +285,7 @@ public sealed class AccountRecoveryServiceTests
         Assert.True(deleted.IsSuccess, Failure(deleted));
         Assert.Empty(harness.Accounts.Accounts);
         Assert.Empty(harness.Characters.Characters);
+        Assert.Equal(account.Id, Assert.Single(harness.Sessions.EndedAccounts));
 
         var reused = await harness.Service.DeleteAccountWithTokenAsync(
             "alice",
@@ -379,6 +382,158 @@ public sealed class AccountRecoveryServiceTests
     }
 
     [Fact]
+    public async Task Concurrent_reset_with_the_same_token_succeeds_once()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        BarrierAccountRepository? racing = null;
+        var harness = await CreateAsync(
+            ct,
+            wrapAccounts: inner => racing = new BarrierAccountRepository(inner));
+        var account = await harness.SeedAccountAsync(ct, "alice", "password-1");
+        var issued = await harness.Service.IssueAdminResetTokenAsync("alice", ct);
+        Assert.True(issued.IsSuccess, Failure(issued));
+
+        racing!.Arm();
+        var first = harness.Service.ResetPasswordAsync(
+            "alice",
+            issued.Value.ResetToken,
+            "password-2",
+            cancellationToken: ct);
+        var second = harness.Service.ResetPasswordAsync(
+            "alice",
+            issued.Value.ResetToken,
+            "password-3",
+            cancellationToken: ct);
+        var results = await Task.WhenAll(first, second);
+
+        Assert.Equal(1, results.Count(result => result.IsSuccess));
+        var loser = results.Single(result => result.IsFailure);
+        Assert.Equal(RecoveryErrors.InvalidResetToken, loser.Error.Code);
+        Assert.Equal(account.Id, Assert.Single(harness.Sessions.EndedAccounts));
+
+        var winnerPassword = results[0].IsSuccess ? "password-2" : "password-3";
+        var stored = Assert.Single(harness.Accounts.Accounts.Values);
+        Assert.True((await harness.Hasher.VerifyAsync(stored.PasswordHash, winnerPassword, ct)).Succeeded);
+        Assert.Null(stored.PasswordResetTokenHash);
+    }
+
+    [Fact]
+    public async Task Token_deletion_refuses_when_the_account_changed_after_verification()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        AdvancingAccountRepository? advancing = null;
+        var harness = await CreateAsync(
+            ct,
+            wrapAccounts: inner => advancing = new AdvancingAccountRepository(inner));
+        var account = await harness.SeedAccountAsync(ct, "alice", "password-1");
+        var issued = await harness.Service.IssueAdminResetTokenAsync("alice", ct);
+        Assert.True(issued.IsSuccess, Failure(issued));
+
+        advancing!.AdvanceAfterRead = true;
+        var deleted = await harness.Service.DeleteAccountWithTokenAsync(
+            "alice",
+            issued.Value.ResetToken,
+            cancellationToken: ct);
+
+        Assert.Equal(RecoveryErrors.InvalidResetToken, deleted.Error.Code);
+        Assert.Contains(account.Id, harness.Accounts.Accounts.Keys);
+        Assert.Equal(0, harness.Sessions.EndedCount);
+    }
+
+    [Fact]
+    public async Task Overlong_passwords_and_tokens_are_refused_before_hashing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var counting = new CountingPasswordHasher(new Argon2IdPasswordHasher(Fast));
+        var harness = await CreateAsync(ct, hasher: counting);
+        var account = await harness.SeedAccountAsync(ct, "alice", "password-1");
+        counting.Reset();
+
+        var overlongPassword = new string('p', NameRules.MaxPasswordLength + 1);
+        var overlongToken = new string('t', AccountRecoveryService.MaxResetTokenLength + 1);
+
+        Assert.Equal(
+            RecoveryErrors.InvalidCurrentPassword,
+            (await harness.Service.ChangePasswordAsync(
+                account.Id,
+                overlongPassword,
+                "password-2",
+                cancellationToken: ct)).Error.Code);
+        Assert.Equal(
+            RecoveryErrors.InvalidCurrentPassword,
+            (await harness.Service.DeleteAccountAsync(account.Id, overlongPassword, cancellationToken: ct)).Error.Code);
+        Assert.Equal(
+            RecoveryErrors.InvalidResetToken,
+            (await harness.Service.ResetPasswordAsync(
+                "alice",
+                overlongToken,
+                "password-2",
+                cancellationToken: ct)).Error.Code);
+        Assert.Equal(
+            RecoveryErrors.InvalidResetToken,
+            (await harness.Service.DeleteAccountWithTokenAsync(
+                "alice",
+                overlongToken,
+                cancellationToken: ct)).Error.Code);
+
+        Assert.Equal(0, counting.HashCount);
+        Assert.Equal(0, counting.VerifyCount);
+        Assert.Equal(0, counting.DummyVerifyCount);
+    }
+
+    [Fact]
+    public async Task Email_reset_mail_failure_returns_generic_success_and_clears_the_token()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var logger = new RecordingLogger();
+        var mailer = new FailingMailer();
+        var harness = await CreateAsync(ct, mailer: mailer, logger: logger);
+        await harness.SeedAccountAsync(ct, "alice", "password-1", email: "alice@example.test");
+
+        var existing = await harness.Service.RequestPasswordResetAsync("alice", null, cancellationToken: ct);
+        var missing = await harness.Service.RequestPasswordResetAsync("nobody", null, cancellationToken: ct);
+
+        Assert.True(existing.IsSuccess, Failure(existing));
+        Assert.True(missing.IsSuccess, Failure(missing));
+        Assert.Null(existing.Value.ResetToken);
+        Assert.Null(existing.Value.NewRecoveryCode);
+        var stored = Assert.Single(harness.Accounts.Accounts.Values);
+        Assert.Null(stored.PasswordResetTokenHash);
+        Assert.Null(stored.PasswordResetTokenScheme);
+        Assert.Null(stored.PasswordResetTokenExpiresAt);
+        Assert.False(string.IsNullOrWhiteSpace(mailer.LastToken));
+
+        var text = string.Join("\n", logger.Messages);
+        Assert.Contains("failed", text, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("alice@example.test", text, StringComparison.Ordinal);
+        Assert.DoesNotContain(mailer.LastToken!, text, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Email_reset_does_the_same_hashing_work_for_unknown_and_emailless_accounts()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var counting = new CountingPasswordHasher(new Argon2IdPasswordHasher(Fast));
+        var mailer = new RecordingMailer();
+        var harness = await CreateAsync(ct, mailer: mailer, hasher: counting);
+        await harness.SeedAccountAsync(ct, "alice", "password-1", email: "alice@example.test");
+        await harness.SeedAccountAsync(ct, "bob", "password-1");
+        counting.Reset();
+
+        Assert.True((await harness.Service.RequestPasswordResetAsync("nobody", null, cancellationToken: ct)).IsSuccess);
+        var afterUnknown = counting.HashCount;
+        Assert.True((await harness.Service.RequestPasswordResetAsync("bob", null, cancellationToken: ct)).IsSuccess);
+        var afterNoEmail = counting.HashCount;
+        Assert.True((await harness.Service.RequestPasswordResetAsync("alice", null, cancellationToken: ct)).IsSuccess);
+        var afterKnown = counting.HashCount;
+
+        Assert.Equal(1, afterUnknown);
+        Assert.Equal(2, afterNoEmail);
+        Assert.Equal(3, afterKnown);
+        Assert.Single(mailer.Sent);
+    }
+
+    [Fact]
     public void Token_generation_is_opaque_and_normalizes_whitespace()
     {
         var first = RecoveryTokens.Generate();
@@ -397,25 +552,29 @@ public sealed class AccountRecoveryServiceTests
         CancellationToken ct,
         TimeSpan? lifetime = null,
         IRecoveryMailer? mailer = null,
-        ILogger<AccountRecoveryService>? logger = null)
+        ILogger<AccountRecoveryService>? logger = null,
+        IPasswordHasher? hasher = null,
+        Func<FakeAccountRepository, IAccountRepository>? wrapAccounts = null)
     {
         var accounts = new FakeAccountRepository();
         var characters = new FakeCharacterRepository();
+        accounts.Characters = characters;
         var parties = new FakePartyRepository();
-        var store = new FakePersistenceStoreFactory(accounts, characters, parties);
-        var hasher = new Argon2IdPasswordHasher(Fast);
+        var repository = wrapAccounts is null ? accounts : wrapAccounts(accounts);
+        var store = new FakePersistenceStoreFactory(repository, characters, parties);
+        var actualHasher = hasher ?? new Argon2IdPasswordHasher(Fast);
         var clock = new ManualTime(Start);
         var sessions = new RecordingSessionTerminator();
         var service = new AccountRecoveryService(
             store,
-            hasher,
+            actualHasher,
             sessions,
             mailer,
             clock,
             lifetime,
             logger);
         await Task.CompletedTask;
-        return new RecoveryHarness(service, accounts, characters, hasher, clock, sessions);
+        return new RecoveryHarness(service, accounts, characters, actualHasher, clock, sessions);
     }
 
     private static string? Failure<T>(Result<T> result) =>
@@ -428,7 +587,7 @@ public sealed class AccountRecoveryServiceTests
         AccountRecoveryService service,
         FakeAccountRepository accounts,
         FakeCharacterRepository characters,
-        Argon2IdPasswordHasher hasher,
+        IPasswordHasher hasher,
         ManualTime clock,
         RecordingSessionTerminator sessions)
     {
@@ -438,7 +597,7 @@ public sealed class AccountRecoveryServiceTests
 
         public FakeCharacterRepository Characters { get; } = characters;
 
-        public Argon2IdPasswordHasher Hasher { get; } = hasher;
+        public IPasswordHasher Hasher { get; } = hasher;
 
         public ManualTime Clock { get; } = clock;
 
@@ -483,7 +642,7 @@ public sealed class AccountRecoveryServiceTests
 
         public int EndedCount => EndedAccounts.Count;
 
-        public int EndSessions(Guid accountId)
+        public int EndSessions(Guid accountId, long credentialVersion)
         {
             EndedAccounts.Add(accountId);
             return 1;
@@ -506,6 +665,162 @@ public sealed class AccountRecoveryServiceTests
             Sent.Add((email, username, resetToken, expiresAt));
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class FailingMailer : IRecoveryMailer
+    {
+        public bool IsConfigured => true;
+
+        public string? LastToken { get; private set; }
+
+        public Task SendPasswordResetAsync(
+            string email,
+            string username,
+            string resetToken,
+            DateTimeOffset expiresAt,
+            CancellationToken cancellationToken = default)
+        {
+            LastToken = resetToken;
+            throw new InvalidOperationException("The mail transport is down.");
+        }
+    }
+
+    private sealed class CountingPasswordHasher(IPasswordHasher inner) : IPasswordHasher
+    {
+        public string Scheme => inner.Scheme;
+
+        public int HashCount { get; private set; }
+
+        public int VerifyCount { get; private set; }
+
+        public int DummyVerifyCount { get; private set; }
+
+        public void Reset()
+        {
+            HashCount = 0;
+            VerifyCount = 0;
+            DummyVerifyCount = 0;
+        }
+
+        public Task<string> HashAsync(string password, CancellationToken cancellationToken = default)
+        {
+            HashCount++;
+            return inner.HashAsync(password, cancellationToken);
+        }
+
+        public Task<PasswordVerificationResult> VerifyAsync(
+            string encodedHash,
+            string password,
+            CancellationToken cancellationToken = default)
+        {
+            VerifyCount++;
+            return inner.VerifyAsync(encodedHash, password, cancellationToken);
+        }
+
+        public Task VerifyDummyAsync(string password, CancellationToken cancellationToken = default)
+        {
+            DummyVerifyCount++;
+            return inner.VerifyDummyAsync(password, cancellationToken);
+        }
+    }
+
+    private sealed class BarrierAccountRepository(FakeAccountRepository inner) : IAccountRepository
+    {
+        private TaskCompletionSource? _barrier;
+        private int _readers;
+
+        public void Arm()
+        {
+            _barrier = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+            _readers = 0;
+        }
+
+        public async Task<Result<AccountRecord>> FindByNormalizedUsernameAsync(
+            string usernameNormalized,
+            CancellationToken cancellationToken = default)
+        {
+            var result = await inner.FindByNormalizedUsernameAsync(usernameNormalized, cancellationToken)
+                .ConfigureAwait(false);
+            var barrier = _barrier;
+            if (barrier is not null && Interlocked.Increment(ref _readers) <= 2)
+            {
+                if (Volatile.Read(ref _readers) == 2)
+                {
+                    barrier.TrySetResult();
+                }
+                else
+                {
+                    await barrier.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+                }
+            }
+
+            return result;
+        }
+
+        public Task<Result<AccountRecord>> GetAsync(Guid accountId, CancellationToken cancellationToken = default) =>
+            inner.GetAsync(accountId, cancellationToken);
+
+        public Task<Result<AccountRecord>> CreateAsync(
+            AccountRecord account,
+            CancellationToken cancellationToken = default) =>
+            inner.CreateAsync(account, cancellationToken);
+
+        public Task<Result<AccountRecord>> UpdateAsync(
+            AccountRecord account,
+            long expectedVersion,
+            CancellationToken cancellationToken = default) =>
+            inner.UpdateAsync(account, expectedVersion, cancellationToken);
+
+        public Task<Result> DeleteAsync(
+            Guid accountId,
+            long expectedVersion,
+            CancellationToken cancellationToken = default) =>
+            inner.DeleteAsync(accountId, expectedVersion, cancellationToken);
+    }
+
+    private sealed class AdvancingAccountRepository(FakeAccountRepository inner) : IAccountRepository
+    {
+        public bool AdvanceAfterRead { get; set; }
+
+        public async Task<Result<AccountRecord>> FindByNormalizedUsernameAsync(
+            string usernameNormalized,
+            CancellationToken cancellationToken = default)
+        {
+            var result = await inner.FindByNormalizedUsernameAsync(usernameNormalized, cancellationToken)
+                .ConfigureAwait(false);
+            if (AdvanceAfterRead && result.IsSuccess)
+            {
+                AdvanceAfterRead = false;
+                var current = result.Value;
+                await inner.UpdateAsync(
+                        current with { UpdatedAt = current.UpdatedAt.AddMinutes(1) },
+                        current.Version,
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            return result;
+        }
+
+        public Task<Result<AccountRecord>> GetAsync(Guid accountId, CancellationToken cancellationToken = default) =>
+            inner.GetAsync(accountId, cancellationToken);
+
+        public Task<Result<AccountRecord>> CreateAsync(
+            AccountRecord account,
+            CancellationToken cancellationToken = default) =>
+            inner.CreateAsync(account, cancellationToken);
+
+        public Task<Result<AccountRecord>> UpdateAsync(
+            AccountRecord account,
+            long expectedVersion,
+            CancellationToken cancellationToken = default) =>
+            inner.UpdateAsync(account, expectedVersion, cancellationToken);
+
+        public Task<Result> DeleteAsync(
+            Guid accountId,
+            long expectedVersion,
+            CancellationToken cancellationToken = default) =>
+            inner.DeleteAsync(accountId, expectedVersion, cancellationToken);
     }
 
     private sealed class RecordingLogger : ILogger<AccountRecoveryService>

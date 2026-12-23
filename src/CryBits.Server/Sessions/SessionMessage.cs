@@ -30,7 +30,11 @@ public abstract record SessionMessage
 
     /// <summary>The credentials were accepted.</summary>
     /// <param name="AccountId">The authenticated account.</param>
-    public sealed record AuthenticationSucceeded(Guid AccountId) : SessionMessage;
+    /// <param name="CredentialVersion">
+    /// The account version the credentials were checked against. A credential change at a newer version
+    /// supersedes the login.
+    /// </param>
+    public sealed record AuthenticationSucceeded(Guid AccountId, long CredentialVersion = 0) : SessionMessage;
 
     /// <summary>The credentials were refused.</summary>
     /// <param name="ReasonCode">A stable local reason code, never a password or token.</param>

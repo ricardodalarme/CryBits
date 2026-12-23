@@ -126,6 +126,32 @@ public sealed class PostgresProviderTests
     }
 
     [Fact]
+    public async Task Account_DeleteRemovesItsCharactersAndPartyRows()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        var accountId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
+        var leaderId = Guid.Parse("bbbbbbbb-0000-0000-0000-000000000001");
+        var memberId = Guid.Parse("bbbbbbbb-0000-0000-0000-000000000002");
+        await database.SeedTwoCharactersAsync(leaderId, memberId);
+
+        await using (var store = database.CreateStore())
+        {
+            var party = TestData.Party(leader: leaderId, members: [leaderId, memberId]);
+            var created = await store.Parties.CreateAsync(party);
+            Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
+
+            var deleted = await store.Accounts.DeleteAsync(accountId, expectedVersion: 0);
+            Assert.True(deleted.IsSuccess, deleted.IsFailure ? deleted.Error.Message : null);
+        }
+
+        await using var verify = database.CreateStore();
+        Assert.Equal(PersistenceErrors.NotFound, (await verify.Accounts.GetAsync(accountId)).Error.Code);
+        Assert.Equal(PersistenceErrors.NotFound, (await verify.Characters.GetAsync(leaderId)).Error.Code);
+        Assert.Equal(PersistenceErrors.NotFound, (await verify.Characters.GetAsync(memberId)).Error.Code);
+        Assert.Equal(PersistenceErrors.NotFound, (await verify.Parties.GetByCharacterAsync(leaderId)).Error.Code);
+    }
+
+    [Fact]
     public async Task Character_JsonbRoundTripsTheWholeDocument()
     {
         await using var database = await PostgresTestDatabase.CreateAsync();

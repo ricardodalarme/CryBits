@@ -72,16 +72,23 @@ public interface IAccountRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Deletes an account and all data it owns in one transaction.
+    /// Deletes an account and all data it owns in one transaction at the expected optimistic version.
     /// </summary>
     /// <param name="accountId">The account identity.</param>
+    /// <param name="expectedVersion">The version the caller read before verifying the credential.</param>
     /// <param name="cancellationToken">Cancels the database call.</param>
-    /// <returns>Success, or <c>persistence.not_found</c> when the account does not exist.</returns>
+    /// <returns>
+    /// Success, <c>persistence.not_found</c> when the account does not exist, or
+    /// <c>persistence.conflict</c> when the stored version differs from <paramref name="expectedVersion"/>.
+    /// </returns>
     /// <remarks>
     /// The account's characters, their party memberships, and any party they lead are removed together
     /// with the account row, so a deletion cannot leave orphaned characters or rows that reference them.
+    /// The version guard makes the check-then-delete atomic with respect to another writer that changed
+    /// the account after the caller verified its password or reset token.
     /// </remarks>
     Task<Result> DeleteAsync(
         Guid accountId,
+        long expectedVersion,
         CancellationToken cancellationToken = default);
 }

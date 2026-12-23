@@ -65,19 +65,47 @@ internal sealed class FakeAccountRepository : IAccountRepository
     {
         ObserveThread();
         UpdateCount++;
-        var stored = account with { Version = expectedVersion + 1 };
-        Accounts[account.Id] = stored;
-        return Task.FromResult(Result<AccountRecord>.Ok(stored));
+        if (expectedVersion < 0 || account.Version != expectedVersion)
+        {
+            return Task.FromResult(
+                Result<AccountRecord>.Fail(
+                    PersistenceErrors.InvalidStateError("The account version must equal the expected version.")));
+        }
+
+        if (!Accounts.TryGetValue(account.Id, out var stored))
+        {
+            return Task.FromResult(
+                Result<AccountRecord>.Fail(PersistenceErrors.NotFoundError("missing")));
+        }
+
+        if (stored.Version != expectedVersion)
+        {
+            return Task.FromResult(
+                Result<AccountRecord>.Fail(PersistenceErrors.ConflictError("stale")));
+        }
+
+        var updated = account with { Version = expectedVersion + 1 };
+        Accounts[account.Id] = updated;
+        return Task.FromResult(Result<AccountRecord>.Ok(updated));
     }
 
-    public Task<Result> DeleteAsync(Guid accountId, CancellationToken cancellationToken = default)
+    public Task<Result> DeleteAsync(
+        Guid accountId,
+        long expectedVersion,
+        CancellationToken cancellationToken = default)
     {
         ObserveThread();
-        if (!Accounts.Remove(accountId))
+        if (!Accounts.TryGetValue(accountId, out var stored))
         {
             return Task.FromResult(Result.Fail(PersistenceErrors.NotFoundError("missing")));
         }
 
+        if (stored.Version != expectedVersion)
+        {
+            return Task.FromResult(Result.Fail(PersistenceErrors.ConflictError("stale")));
+        }
+
+        Accounts.Remove(accountId);
         if (Characters is not null)
         {
             foreach (var character in Characters.Characters.Values

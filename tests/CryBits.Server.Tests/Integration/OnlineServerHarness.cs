@@ -316,7 +316,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             Clock,
             NullLogger<SessionManager>.Instance,
             TimeSpan.FromMilliseconds(10),
-            Metrics);
+            Metrics,
+            AccountGate);
 
         var descriptors = new List<SystemDescriptor>
         {
@@ -455,6 +456,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
     public ScriptedTransportListener Listener { get; }
 
     public SessionManager Manager { get; }
+
+    public AccountSessionGate AccountGate { get; } = new();
 
     public IServerZoneLayout Layout { get; }
 
@@ -860,7 +863,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             Metrics,
             transport,
             pipeline,
-            SpawnRequests);
+            SpawnRequests,
+            AccountGate);
         _created.Add(actor);
         return actor;
     }
@@ -900,7 +904,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             Metrics,
             transport,
             pipeline,
-            SpawnRequests);
+            SpawnRequests,
+            AccountGate);
         _created.Add(actor);
         Actor = actor;
         return actor;

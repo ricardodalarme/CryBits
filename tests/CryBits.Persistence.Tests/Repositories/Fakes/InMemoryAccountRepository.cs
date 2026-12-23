@@ -122,19 +122,37 @@ internal sealed class InMemoryAccountRepository : IAccountRepository
     /// <inheritdoc />
     public Task<Result> DeleteAsync(
         Guid accountId,
+        long expectedVersion,
         CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();
 
+        if (expectedVersion < 0)
+        {
+            return Task.FromResult(
+                Result.Fail(
+                    PersistenceErrors.InvalidStateError(
+                        $"Account '{accountId}' cannot be deleted at negative version {expectedVersion}.")));
+        }
+
         lock (_gate)
         {
-            if (!_accounts.Remove(accountId, out var removed))
+            if (!_accounts.TryGetValue(accountId, out var stored))
             {
                 return Task.FromResult(
                     Result.Fail(PersistenceErrors.NotFoundError($"No account has identity '{accountId}'.")));
             }
 
-            _usernames.Remove(removed.UsernameNormalized);
+            if (stored.Version != expectedVersion)
+            {
+                return Task.FromResult(
+                    Result.Fail(
+                        PersistenceErrors.ConflictError(
+                            $"Account '{accountId}' is at version {stored.Version}, not {expectedVersion}.")));
+            }
+
+            _accounts.Remove(accountId);
+            _usernames.Remove(stored.UsernameNormalized);
             return Task.FromResult(Result.Ok());
         }
     }

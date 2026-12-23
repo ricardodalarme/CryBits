@@ -1,3 +1,4 @@
+using CryBits.Core.Results;
 using CryBits.Networking.Versioning;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Handshake;
@@ -106,6 +107,33 @@ public sealed class RecoveryHandshakeTests
     }
 
     [Fact]
+    public async Task Password_reset_with_a_token_ends_every_existing_session()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var harness = new OnlineServerHarness();
+        harness.Recovery = CreateRecovery(harness);
+        var code = RecoveryCodes.Generate();
+        await SeedAccountAsync(harness, "recover", "old-password", recoveryCode: code, ct: ct);
+        var existing = await AuthenticatedClientAsync(harness, "recover", "old-password", ct);
+        var requester = await ConnectAtAuthenticateAsync(harness, ct);
+
+        var requested = await RequestResetAsync(harness, requester, "recover", code, ct);
+        Assert.Equal(AccountError.None, (AccountError)requested.ErrorCode);
+        var reset = await SendAccountActionAsync(
+            harness,
+            requester,
+            MessageIds.ResetPassword,
+            new ResetPassword("recover", requested.ResetToken, "new-password"),
+            ct);
+        Assert.Equal(AccountError.None, (AccountError)reset.ErrorCode);
+
+        await Wait.UntilAsync(
+            () => existing.Actor.State == SessionState.Closed,
+            "the existing session of the reset account to end");
+        Assert.Equal(SessionCloseReason.AccountSecurityChanged, existing.Actor.CloseReason);
+    }
+
+    [Fact]
     public async Task Account_deletion_with_a_token_is_refused_after_use()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -113,6 +141,7 @@ public sealed class RecoveryHandshakeTests
         var recovery = CreateRecovery(harness);
         harness.Recovery = recovery;
         await SeedAccountAsync(harness, "gone", "password-1", ct: ct);
+        var existing = await AuthenticatedClientAsync(harness, "gone", "password-1", ct);
         var issued = await recovery.IssueAdminResetTokenAsync("gone", ct);
         Assert.True(issued.IsSuccess, issued.IsFailure ? issued.Error.Message : null);
         var client = await ConnectAtAuthenticateAsync(harness, ct);
@@ -126,6 +155,11 @@ public sealed class RecoveryHandshakeTests
         Assert.Equal(AccountError.None, (AccountError)deleted.ErrorCode);
         Assert.DoesNotContain(harness.Accounts.Accounts.Values, account => account.UsernameNormalized == "GONE");
 
+        await Wait.UntilAsync(
+            () => existing.Actor.State == SessionState.Closed,
+            "the existing session of the deleted account to end");
+        Assert.Equal(SessionCloseReason.AccountSecurityChanged, existing.Actor.CloseReason);
+
         var reused = await SendAccountActionAsync(
             harness,
             client,
@@ -133,6 +167,48 @@ public sealed class RecoveryHandshakeTests
             new DeleteAccountWithToken("gone", issued.Value.ResetToken),
             ct);
         Assert.Equal(AccountError.InvalidResetToken, (AccountError)reused.ErrorCode);
+    }
+
+    [Fact]
+    public async Task A_password_change_during_login_prevents_the_old_credentials_from_publishing_a_session()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var authentication = new PausingAuthenticationService();
+        await using var harness = new OnlineServerHarness(authentication: authentication);
+        authentication.Inner = new AuthenticationService(harness.StoreFactory, harness.PasswordHasher);
+        var recovery = CreateRecovery(harness);
+        harness.Recovery = recovery;
+
+        var client = await ConnectAtAuthenticateAsync(harness, ct);
+        await harness.SendHandshakeAsync(
+            client.Channel,
+            MessageIds.Authenticate,
+            new Authenticate(harness.Username, harness.Password, Guid.Parse("a0000000-0000-4000-8000-000000000001")),
+            ct);
+        await authentication.Entered.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+
+        var changed = await recovery.ChangePasswordAsync(
+            harness.Account.Id,
+            harness.Password,
+            "new-password",
+            cancellationToken: ct);
+        Assert.True(changed.IsSuccess, changed.IsFailure ? changed.Error.Message : null);
+
+        authentication.Release.TrySetResult();
+        await Wait.UntilAsync(() => client.Actor.State == SessionState.Closed, "the superseded login to close");
+        Assert.Equal(SessionCloseReason.AccountSecurityChanged, client.Actor.CloseReason);
+        Assert.Equal(Guid.Empty, client.Actor.AccountId);
+
+        var fresh = await ConnectAtAuthenticateAsync(harness, ct);
+        await harness.SendHandshakeAsync(
+            fresh.Channel,
+            MessageIds.Authenticate,
+            new Authenticate(harness.Username, "new-password", Guid.Parse("a0000000-0000-4000-8000-000000000002")),
+            ct);
+        var auth = await harness.ReadControlAsync(fresh.Channel, ct);
+        Assert.Equal(MessageIds.AuthResult, auth.MessageId);
+        var authResult = Assert.IsType<AuthResult>(auth.Payload);
+        Assert.Equal((ushort)0, authResult.ErrorCode);
     }
 
     [Fact]
@@ -214,15 +290,22 @@ public sealed class RecoveryHandshakeTests
         return client;
     }
 
+    private static Task<OnlineServerHarness.OnlineClient> AuthenticatedClientAsync(
+        OnlineServerHarness harness,
+        CancellationToken ct) =>
+        AuthenticatedClientAsync(harness, harness.Username, harness.Password, ct);
+
     private static async Task<OnlineServerHarness.OnlineClient> AuthenticatedClientAsync(
         OnlineServerHarness harness,
+        string username,
+        string password,
         CancellationToken ct)
     {
         var client = await ConnectAtAuthenticateAsync(harness, ct);
         await harness.SendHandshakeAsync(
             client.Channel,
             MessageIds.Authenticate,
-            new Authenticate(harness.Username, harness.Password, Guid.Parse("a0000000-0000-4000-8000-000000000001")),
+            new Authenticate(username, password, Guid.Parse("a0000000-0000-4000-8000-000000000001")),
             ct);
         var auth = await harness.ReadControlAsync(client.Channel, ct);
         Assert.Equal(MessageIds.AuthResult, auth.MessageId);
@@ -260,6 +343,35 @@ public sealed class RecoveryHandshakeTests
         var response = await harness.ReadControlAsync(client.Channel, ct);
         Assert.Equal(MessageIds.AccountActionResult, response.MessageId);
         return Assert.IsType<AccountActionResult>(response.Payload);
+    }
+
+    private sealed class PausingAuthenticationService : IAuthenticationService
+    {
+        public IAuthenticationService? Inner { get; set; }
+
+        public TaskCompletionSource Entered { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public TaskCompletionSource Release { get; } =
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task<Result<AuthenticatedAccount>> AuthenticateAsync(
+            string username,
+            string password,
+            string? address = null,
+            CancellationToken cancellationToken = default)
+        {
+            var result = await Inner!
+                .AuthenticateAsync(username, password, address, cancellationToken)
+                .ConfigureAwait(false);
+            if (result.IsSuccess)
+            {
+                Entered.TrySetResult();
+                await Release.Task.WaitAsync(cancellationToken).ConfigureAwait(false);
+            }
+
+            return result;
+        }
     }
 
     private sealed class RecordingMailer : IRecoveryMailer

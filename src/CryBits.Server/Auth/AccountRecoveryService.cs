@@ -139,14 +139,17 @@ public sealed record IssuedResetToken(string ResetToken, DateTimeOffset ExpiresA
 /// <remarks>
 /// The implementation must be non-blocking and safe to call from a session processing path: it requests
 /// the disconnect and lets each session actor drain on its owner loop, so no database work runs on the
-/// tick thread and no caller deadlocks on its own session gate.
+/// tick thread and no caller deadlocks on its own session gate. The credential version is the account
+/// version after the change; sessions authenticated against an older version end, and an in-flight login
+/// that authenticated against an older version is refused instead of being published after the change.
 /// </remarks>
 public interface IAccountSessionTerminator
 {
-    /// <summary>Requests that every session of the account stops.</summary>
+    /// <summary>Requests that every session of the account at an older credential version stops.</summary>
     /// <param name="accountId">The account whose sessions must end.</param>
+    /// <param name="credentialVersion">The account version after the credential change.</param>
     /// <returns>The number of sessions asked to close.</returns>
-    int EndSessions(Guid accountId);
+    int EndSessions(Guid accountId, long credentialVersion);
 }
 
 /// <summary>
@@ -254,6 +257,9 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
 
     /// <summary>How many authenticated credential changes one account may make per minute.</summary>
     public const int MaxAccountActionsPerAccountPerMinute = 10;
+
+    /// <summary>The largest accepted reset token or recovery code candidate before hashing.</summary>
+    public const int MaxResetTokenLength = 128;
 
     /// <summary>The default reset token lifetime.</summary>
     public static readonly TimeSpan DefaultResetTokenLifetime = TimeSpan.FromMinutes(15);
@@ -440,6 +446,11 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
             return Result.Fail(RecoveryErrors.InvalidRequestError("A username and reset token are required."));
         }
 
+        if (token.Length > MaxResetTokenLength)
+        {
+            return Result.Fail(RecoveryErrors.InvalidResetTokenError());
+        }
+
         if (!NameRules.IsValidPassword(newPassword))
         {
             return Result.Fail(RecoveryErrors.InvalidPasswordError());
@@ -486,12 +497,12 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
             .ConfigureAwait(false);
         if (stored.IsFailure)
         {
-            return stored.Error.Code == PersistenceErrors.Conflict
+            return stored.Error.Code is PersistenceErrors.Conflict or PersistenceErrors.NotFound
                 ? Result.Fail(RecoveryErrors.InvalidResetTokenError())
                 : Result.Fail(RecoveryErrors.PersistenceFailedError(stored.Error));
         }
 
-        EndSessions(account.Id);
+        EndSessions(account.Id, stored.Value.Version);
         _logger.LogInformation("Completed a password reset for account {AccountId}.", account.Id);
         return Result.Ok();
     }
@@ -507,6 +518,11 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         if (accountId == Guid.Empty || string.IsNullOrEmpty(currentPassword))
         {
             return Result.Fail(RecoveryErrors.InvalidRequestError("An account and current password are required."));
+        }
+
+        if (currentPassword.Length > NameRules.MaxPasswordLength)
+        {
+            return Result.Fail(RecoveryErrors.InvalidCurrentPasswordError());
         }
 
         if (!NameRules.IsValidPassword(newPassword))
@@ -553,7 +569,7 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
             return Result.Fail(RecoveryErrors.PersistenceFailedError(stored.Error));
         }
 
-        EndSessions(account.Id);
+        EndSessions(account.Id, stored.Value.Version);
         _logger.LogInformation("Changed the password for account {AccountId}.", account.Id);
         return Result.Ok();
     }
@@ -568,6 +584,11 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         if (accountId == Guid.Empty || string.IsNullOrEmpty(password))
         {
             return Result.Fail(RecoveryErrors.InvalidRequestError("An account and current password are required."));
+        }
+
+        if (password.Length > NameRules.MaxPasswordLength)
+        {
+            return Result.Fail(RecoveryErrors.InvalidCurrentPasswordError());
         }
 
         if (!TryTakeAccountActionBudget(accountId, address))
@@ -594,16 +615,21 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
             return Result.Fail(RecoveryErrors.InvalidCurrentPasswordError());
         }
 
-        var deleted = await scope.Accounts.DeleteAsync(account.Id, cancellationToken).ConfigureAwait(false);
+        var deleted = await scope.Accounts
+            .DeleteAsync(account.Id, account.Version, cancellationToken)
+            .ConfigureAwait(false);
         if (deleted.IsFailure)
         {
             return Result.Fail(
-                deleted.Error.Code == PersistenceErrors.NotFound
-                    ? RecoveryErrors.AccountNotFoundError()
-                    : RecoveryErrors.PersistenceFailedError(deleted.Error));
+                deleted.Error.Code switch
+                {
+                    PersistenceErrors.NotFound => RecoveryErrors.AccountNotFoundError(),
+                    PersistenceErrors.Conflict => RecoveryErrors.InvalidCurrentPasswordError(),
+                    _ => RecoveryErrors.PersistenceFailedError(deleted.Error),
+                });
         }
 
-        EndSessions(account.Id);
+        EndSessions(account.Id, account.Version + 1);
         _logger.LogInformation("Deleted account {AccountId}.", account.Id);
         return Result.Ok();
     }
@@ -620,6 +646,11 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         if (name.Length == 0 || token.Length == 0)
         {
             return Result.Fail(RecoveryErrors.InvalidRequestError("A username and reset token are required."));
+        }
+
+        if (token.Length > MaxResetTokenLength)
+        {
+            return Result.Fail(RecoveryErrors.InvalidResetTokenError());
         }
 
         var normalizedName = NameRules.Normalize(name);
@@ -650,16 +681,18 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
             return verification;
         }
 
-        var deleted = await scope.Accounts.DeleteAsync(account.Id, cancellationToken).ConfigureAwait(false);
+        var deleted = await scope.Accounts
+            .DeleteAsync(account.Id, account.Version, cancellationToken)
+            .ConfigureAwait(false);
         if (deleted.IsFailure)
         {
             return Result.Fail(
-                deleted.Error.Code == PersistenceErrors.NotFound
+                deleted.Error.Code is PersistenceErrors.NotFound or PersistenceErrors.Conflict
                     ? RecoveryErrors.InvalidResetTokenError()
                     : RecoveryErrors.PersistenceFailedError(deleted.Error));
         }
 
-        EndSessions(account.Id);
+        EndSessions(account.Id, account.Version + 1);
         _logger.LogInformation("Deleted account {AccountId} with a reset token.", account.Id);
         return Result.Ok();
     }
@@ -719,52 +752,69 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         string normalizedName,
         CancellationToken cancellationToken)
     {
-        await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
-        var found = await scope.Accounts
-            .FindByNormalizedUsernameAsync(normalizedName, cancellationToken)
-            .ConfigureAwait(false);
-        if (found.IsFailure)
-        {
-            if (found.Error.Code == PersistenceErrors.NotFound)
-            {
-                // The response is identical whether or not the account exists.
-                return Result<PasswordResetRequestResult>.Ok(new PasswordResetRequestResult(null, null));
-            }
-
-            return Result<PasswordResetRequestResult>.Fail(RecoveryErrors.PersistenceFailedError(found.Error));
-        }
-
-        var account = found.Value;
-        if (string.IsNullOrWhiteSpace(account.Email))
-        {
-            return Result<PasswordResetRequestResult>.Ok(new PasswordResetRequestResult(null, null));
-        }
-
         var token = RecoveryTokens.Generate();
         var now = _time.GetUtcNow();
         var expiresAt = now + _resetTokenLifetime;
-        var updated = account
-            .WithPasswordResetToken(
-                await _passwordHasher.HashAsync(RecoveryTokens.Normalize(token), cancellationToken)
-                    .ConfigureAwait(false),
-                _passwordHasher.Scheme,
-                expiresAt) with
-        {
-            UpdatedAt = now,
-        };
 
-        var stored = await scope.Accounts
-            .UpdateAsync(updated, account.Version, cancellationToken)
+        // Every email request pays the same derivation cost, so an unknown or email-less account is not
+        // distinguishable from a real one by response timing.
+        var tokenHash = await _passwordHasher
+            .HashAsync(RecoveryTokens.Normalize(token), cancellationToken)
             .ConfigureAwait(false);
-        if (stored.IsFailure)
+
+        string? email = null;
+        string? displayName = null;
+        Guid accountId = Guid.Empty;
+        long updatedVersion = 0;
+
+        await using (var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false))
         {
-            return Result<PasswordResetRequestResult>.Fail(RecoveryErrors.PersistenceFailedError(stored.Error));
+            var found = await scope.Accounts
+                .FindByNormalizedUsernameAsync(normalizedName, cancellationToken)
+                .ConfigureAwait(false);
+            if (found.IsFailure)
+            {
+                if (found.Error.Code == PersistenceErrors.NotFound)
+                {
+                    // The response is identical whether or not the account exists.
+                    return Result<PasswordResetRequestResult>.Ok(new PasswordResetRequestResult(null, null));
+                }
+
+                return Result<PasswordResetRequestResult>.Fail(RecoveryErrors.PersistenceFailedError(found.Error));
+            }
+
+            var account = found.Value;
+            if (string.IsNullOrWhiteSpace(account.Email))
+            {
+                return Result<PasswordResetRequestResult>.Ok(new PasswordResetRequestResult(null, null));
+            }
+
+            var updated = account
+                .WithPasswordResetToken(tokenHash, _passwordHasher.Scheme, expiresAt) with
+            {
+                UpdatedAt = now,
+            };
+
+            var stored = await scope.Accounts
+                .UpdateAsync(updated, account.Version, cancellationToken)
+                .ConfigureAwait(false);
+            if (stored.IsFailure)
+            {
+                return Result<PasswordResetRequestResult>.Fail(RecoveryErrors.PersistenceFailedError(stored.Error));
+            }
+
+            email = account.Email;
+            displayName = account.UsernameDisplay;
+            accountId = account.Id;
+            updatedVersion = stored.Value.Version;
         }
 
+        // The token is committed and the scope is closed before the mail transport runs, so no database
+        // scope is held across a network send.
         try
         {
             await _mailer!
-                .SendPasswordResetAsync(account.Email, account.UsernameDisplay, token, expiresAt, cancellationToken)
+                .SendPasswordResetAsync(email!, displayName!, token, expiresAt, cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (OperationCanceledException)
@@ -775,13 +825,56 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         {
             _logger.LogWarning(
                 "Sending a password reset email for account {AccountId} failed with {ErrorType}.",
-                account.Id,
+                accountId,
                 exception.GetType().Name);
-            return Result<PasswordResetRequestResult>.Fail(RecoveryErrors.EmailUnavailableError());
+            await ClearUndeliveredTokenAsync(accountId, updatedVersion, cancellationToken).ConfigureAwait(false);
+
+            // A delivery failure returns the same generic success as a real request so an observer cannot
+            // use it to learn that the account exists or has an address.
+            return Result<PasswordResetRequestResult>.Ok(new PasswordResetRequestResult(null, null));
         }
 
-        _logger.LogInformation("Sent a password reset email for account {AccountId}.", account.Id);
+        _logger.LogInformation("Sent a password reset email for account {AccountId}.", accountId);
         return Result<PasswordResetRequestResult>.Ok(new PasswordResetRequestResult(null, null));
+    }
+
+    private async Task ClearUndeliveredTokenAsync(
+        Guid accountId,
+        long expectedVersion,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
+            var found = await scope.Accounts.GetAsync(accountId, cancellationToken).ConfigureAwait(false);
+            if (found.IsFailure || found.Value.PasswordResetTokenHash is null)
+            {
+                return;
+            }
+
+            var cleared = found.Value.WithoutPasswordResetToken() with { UpdatedAt = _time.GetUtcNow() };
+            var stored = await scope.Accounts
+                .UpdateAsync(cleared, expectedVersion, cancellationToken)
+                .ConfigureAwait(false);
+            if (stored.IsFailure)
+            {
+                _logger.LogWarning(
+                    "Could not clear an undelivered password reset token for account {AccountId} with {ErrorCode}.",
+                    accountId,
+                    stored.Error.Code);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            throw;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _logger.LogWarning(
+                "Could not clear an undelivered password reset token for account {AccountId} with {ErrorType}.",
+                accountId,
+                exception.GetType().Name);
+        }
     }
 
     private async Task<Result> VerifyResetTokenAsync(
@@ -858,9 +951,9 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         return _accountActions.TryTake(accountId.ToString("D"));
     }
 
-    private void EndSessions(Guid accountId)
+    private void EndSessions(Guid accountId, long credentialVersion)
     {
-        var ended = _sessions?.EndSessions(accountId) ?? 0;
+        var ended = _sessions?.EndSessions(accountId, credentialVersion) ?? 0;
         if (ended > 0)
         {
             _logger.LogInformation("Ended {SessionCount} session(s) for account {AccountId}.", ended, accountId);

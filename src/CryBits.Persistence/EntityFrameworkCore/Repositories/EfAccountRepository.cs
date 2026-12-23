@@ -180,13 +180,41 @@ public sealed class EfAccountRepository : IAccountRepository
     /// <inheritdoc />
     public async Task<Result> DeleteAsync(
         Guid accountId,
+        long expectedVersion,
         CancellationToken cancellationToken = default)
     {
+        if (expectedVersion < 0)
+        {
+            return Result.Fail(
+                PersistenceErrors.InvalidStateError(
+                    $"Account {accountId} cannot be deleted at negative version {expectedVersion}."));
+        }
+
         try
         {
             await using var transaction = await _context.Database
                 .BeginTransactionAsync(cancellationToken)
                 .ConfigureAwait(false);
+
+            var storedVersion = await _context.Accounts
+                .AsNoTracking()
+                .Where(account => account.Id == accountId)
+                .Select(account => (long?)account.Version)
+                .SingleOrDefaultAsync(cancellationToken)
+                .ConfigureAwait(false);
+            if (storedVersion is null)
+            {
+                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                return Result.Fail(PersistenceErrors.NotFoundError($"Account {accountId} does not exist."));
+            }
+
+            if (storedVersion.Value != expectedVersion)
+            {
+                await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
+                return Result.Fail(
+                    PersistenceErrors.ConflictError(
+                        $"Account {accountId} was changed by another writer; reload it and retry."));
+            }
 
             var characterIds = await _context.Characters
                 .Where(character => character.AccountId == accountId)
@@ -213,14 +241,22 @@ public sealed class EfAccountRepository : IAccountRepository
             }
 
             var affected = await _context.Accounts
-                .Where(account => account.Id == accountId)
+                .Where(account => account.Id == accountId && account.Version == expectedVersion)
                 .ExecuteDeleteAsync(cancellationToken)
                 .ConfigureAwait(false);
 
             if (affected == 0)
             {
                 await transaction.RollbackAsync(cancellationToken).ConfigureAwait(false);
-                return Result.Fail(PersistenceErrors.NotFoundError($"Account {accountId} does not exist."));
+                var exists = await _context.Accounts
+                    .AsNoTracking()
+                    .AnyAsync(account => account.Id == accountId, cancellationToken)
+                    .ConfigureAwait(false);
+                return Result.Fail(
+                    exists
+                        ? PersistenceErrors.ConflictError(
+                            $"Account {accountId} was changed by another writer; reload it and retry.")
+                        : PersistenceErrors.NotFoundError($"Account {accountId} does not exist."));
             }
 
             await transaction.CommitAsync(cancellationToken).ConfigureAwait(false);

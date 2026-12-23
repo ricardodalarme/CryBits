@@ -63,6 +63,7 @@ public sealed class SessionActor : IAsyncDisposable
     private readonly ISessionTransport? _snapshots;
     private readonly ISessionHandshake? _handshake;
     private readonly ICharacterSpawnRequestSink? _spawnRequests;
+    private readonly AccountSessionGate? _accountGate;
     private readonly SessionInbox _inbox;
     private readonly SessionStateMachine _machine;
     private readonly SemaphoreSlim _processGate = new(1, 1);
@@ -83,7 +84,7 @@ public sealed class SessionActor : IAsyncDisposable
     private int _drainRan;
     private int _faulted;
     private uint _commandSequence;
-    private Guid _accountId;
+    private AuthenticatedIdentity? _identity;
     private Guid _characterId;
     private CharacterSnapshot? _character;
     private EntityKey _pendingSpawnKey = EntityKey.Empty;
@@ -113,6 +114,10 @@ public sealed class SessionActor : IAsyncDisposable
     /// The tick-boundary character spawn sink, or <see langword="null"/> when the host cannot spawn a
     /// handshake-selected character.
     /// </param>
+    /// <param name="accountGate">
+    /// The gate that serializes identity publication against credential changes, or <see langword="null"/>
+    /// when the actor is driven directly without a session manager.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="inboxCapacity"/> is not positive.</exception>
     public SessionActor(
@@ -128,7 +133,8 @@ public sealed class SessionActor : IAsyncDisposable
         ServerMetrics? metrics = null,
         ISessionTransport? snapshots = null,
         ISessionHandshake? handshake = null,
-        ICharacterSpawnRequestSink? spawnRequests = null)
+        ICharacterSpawnRequestSink? spawnRequests = null,
+        AccountSessionGate? accountGate = null)
     {
         if (id.IsEmpty)
         {
@@ -146,6 +152,7 @@ public sealed class SessionActor : IAsyncDisposable
         _snapshots = snapshots;
         _handshake = handshake;
         _spawnRequests = spawnRequests;
+        _accountGate = accountGate;
         _inbox = new SessionInbox(inboxCapacity);
         _machine = new SessionStateMachine(timeouts ?? throw new ArgumentNullException(nameof(timeouts)));
     }
@@ -160,7 +167,16 @@ public sealed class SessionActor : IAsyncDisposable
     public ObserverState Observer => _observer;
 
     /// <summary>The authenticated account, or <see cref="Guid.Empty"/> before login.</summary>
-    public Guid AccountId => _accountId;
+    public Guid AccountId => Volatile.Read(ref _identity)?.AccountId ?? Guid.Empty;
+
+    /// <summary>
+    /// The account version the session authenticated against, or -1 before login.
+    /// </summary>
+    /// <remarks>
+    /// The version is published atomically with <see cref="AccountId"/> so a credential change can tell an
+    /// older session apart from one established with the new credentials.
+    /// </remarks>
+    public long CredentialVersion => Volatile.Read(ref _identity)?.CredentialVersion ?? -1;
 
     /// <summary>The selected character, or <see cref="Guid.Empty"/> before selection.</summary>
     public Guid CharacterId => _characterId;
@@ -590,7 +606,18 @@ public sealed class SessionActor : IAsyncDisposable
                 break;
 
             case SessionMessage.AuthenticationSucceeded succeeded:
-                _accountId = succeeded.AccountId;
+                if (!TryPublishIdentity(succeeded.AccountId, succeeded.CredentialVersion))
+                {
+                    await CloseLocalAsync(
+                            SessionCloseReason.AccountSecurityChanged,
+                            sendProtocolError: false,
+                            ProtocolErrorCode.None,
+                            string.Empty,
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                    break;
+                }
+
                 await ApplyAsync(SessionTrigger.AuthenticationSucceeded, cancellationToken).ConfigureAwait(false);
                 break;
 
@@ -937,7 +964,20 @@ public sealed class SessionActor : IAsyncDisposable
                     return;
                 }
 
-                _accountId = authenticated.AccountId;
+                if (!TryPublishIdentity(authenticated.AccountId, authenticated.CredentialVersion))
+                {
+                    // A credential change superseded this login while it was authenticating. Closing here
+                    // without publishing the identity means no live session survives the race.
+                    await CloseLocalAsync(
+                            SessionCloseReason.AccountSecurityChanged,
+                            sendProtocolError: false,
+                            ProtocolErrorCode.None,
+                            string.Empty,
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                    return;
+                }
+
                 await ApplyAsync(SessionTrigger.AuthenticationSucceeded, cancellationToken).ConfigureAwait(false);
                 if (State == SessionState.Closed)
                 {
@@ -1272,7 +1312,7 @@ public sealed class SessionActor : IAsyncDisposable
             _machine.Apply(SessionTrigger.BeginDrain, _clock.NowMilliseconds);
         }
 
-        var context = new SessionDrainContext(Id, reason, _accountId, _character, _observer);
+        var context = new SessionDrainContext(Id, reason, AccountId, _character, _observer);
         using var deadline = CreateDrainDeadline(cancellationToken);
 
         try
@@ -1306,6 +1346,29 @@ public sealed class SessionActor : IAsyncDisposable
             await FinishCloseAsync(reason, CancellationToken.None).ConfigureAwait(false);
         }
     }
+
+    private bool TryPublishIdentity(Guid accountId, long credentialVersion)
+    {
+        if (accountId == Guid.Empty)
+        {
+            return true;
+        }
+
+        var identity = new AuthenticatedIdentity(accountId, credentialVersion);
+        var gate = _accountGate;
+        if (gate is null)
+        {
+            Volatile.Write(ref _identity, identity);
+            return true;
+        }
+
+        return gate.TryEstablish(
+            accountId,
+            credentialVersion,
+            () => Volatile.Write(ref _identity, identity));
+    }
+
+    private sealed record AuthenticatedIdentity(Guid AccountId, long CredentialVersion);
 
     private static void CancelDrain(CancellationTokenSource cancellation)
     {

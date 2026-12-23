@@ -61,6 +61,19 @@ public sealed record ClientPasswordResetRequest(
     /// <param name="error">The player-safe message.</param>
     /// <returns>The result.</returns>
     public static ClientPasswordResetRequest Fail(string error) => new(false, error, null, null);
+
+    /// <summary>Writes the outcome and redacts the reset token and recovery code.</summary>
+    /// <param name="builder">The record text builder.</param>
+    /// <returns>Always <see langword="true"/> so the base record prints its suffix.</returns>
+    private bool PrintMembers(System.Text.StringBuilder builder)
+    {
+        builder.Append("Succeeded = ");
+        builder.Append(Succeeded);
+        builder.Append(", Error = ");
+        builder.Append(Error ?? "(null)");
+        builder.Append(", ResetToken = ***, NewRecoveryCode = ***");
+        return true;
+    }
 }
 
 /// <summary>One character of the account.</summary>

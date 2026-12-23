@@ -93,8 +93,12 @@ public abstract record SessionHandshakeOutcome
 
     /// <summary>The credentials were accepted and the character list is ready to send.</summary>
     /// <param name="AccountId">The authenticated account.</param>
+    /// <param name="CredentialVersion">The account version the credentials were checked against.</param>
     /// <param name="Result">The successful <c>AuthResult</c> to send.</param>
-    public sealed record Authenticated(Guid AccountId, WireAuthResult Result) : SessionHandshakeOutcome;
+    public sealed record Authenticated(
+        Guid AccountId,
+        long CredentialVersion,
+        WireAuthResult Result) : SessionHandshakeOutcome;
 
     /// <summary>A character was loaded and validated; the manifest is ready to send.</summary>
     /// <param name="Spawn">The validated spawn request.</param>
@@ -932,7 +936,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         _accessLevel = account.Access <= 0
             ? (byte)0
             : (byte)Math.Min(account.Access, byte.MaxValue);
-        return new SessionHandshakeOutcome.Authenticated(account.Id, result);
+        return new SessionHandshakeOutcome.Authenticated(account.Id, account.Version, result);
     }
 
     private SessionHandshakeOutcome ToRejectionOrTermination(in HandshakeStep step) =>

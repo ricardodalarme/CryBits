@@ -118,7 +118,7 @@ public sealed class SqliteAccountRepositoryTests
             var created = await store.Parties.CreateAsync(party);
             Assert.True(created.IsSuccess, Failure(created));
 
-            var deleted = await store.Accounts.DeleteAsync(accountId);
+            var deleted = await store.Accounts.DeleteAsync(accountId, expectedVersion: 0);
             Assert.True(deleted.IsSuccess, deleted.IsFailure ? deleted.Error.Message : null);
         }
 
@@ -135,10 +135,27 @@ public sealed class SqliteAccountRepositoryTests
         await using var database = await SqliteTestDatabase.CreateAsync();
         await using var store = database.CreateStore();
 
-        var deleted = await store.Accounts.DeleteAsync(TestData.AccountId);
+        var deleted = await store.Accounts.DeleteAsync(TestData.AccountId, expectedVersion: 0);
 
         Assert.True(deleted.IsFailure);
         Assert.Equal(PersistenceErrors.NotFound, deleted.Error.Code);
+    }
+
+    [Fact]
+    public async Task Delete_WithAStaleVersion_ConflictsAndKeepsTheAccount()
+    {
+        await using var database = await SqliteTestDatabase.CreateAsync();
+        await using var store = database.CreateStore();
+        Assert.True((await store.Accounts.CreateAsync(TestData.Account())).IsSuccess);
+        Assert.True((await store.Accounts.UpdateAsync(
+            TestData.Account() with { UpdatedAt = TestData.Updated },
+            expectedVersion: 0)).IsSuccess);
+
+        var stale = await store.Accounts.DeleteAsync(TestData.AccountId, expectedVersion: 0);
+
+        Assert.True(stale.IsFailure);
+        Assert.Equal(PersistenceErrors.Conflict, stale.Error.Code);
+        Assert.True((await store.Accounts.GetAsync(TestData.AccountId)).IsSuccess);
     }
 
     [Fact]
