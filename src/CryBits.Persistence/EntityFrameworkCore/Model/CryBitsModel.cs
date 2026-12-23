@@ -62,6 +62,10 @@ internal static class CryBitsModel
         entity.Property(account => account.UpdatedAt).HasColumnType(types.Timestamp);
         entity.Property(account => account.RecoveryCodeHash).HasMaxLength(256);
         entity.Property(account => account.RecoveryCodeScheme).HasMaxLength(64);
+        entity.Property(account => account.Email).HasMaxLength(254);
+        entity.Property(account => account.PasswordResetTokenHash).HasMaxLength(256);
+        entity.Property(account => account.PasswordResetTokenScheme).HasMaxLength(64);
+        entity.Property(account => account.PasswordResetTokenExpiresAt).HasColumnType(types.Timestamp);
 
         entity.HasIndex(account => account.UsernameNormalized)
             .IsUnique()

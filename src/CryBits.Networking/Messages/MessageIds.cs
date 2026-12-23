@@ -68,4 +68,11 @@ public static class MessageIds
     public const ushort SnapshotAck = 105;
     public const ushort ModuleCommand = 106;
     public const ushort ModuleEvent = 107;
+    public const ushort RequestPasswordReset = 108;
+    public const ushort PasswordResetRequested = 109;
+    public const ushort ResetPassword = 110;
+    public const ushort ChangePassword = 111;
+    public const ushort DeleteAccount = 112;
+    public const ushort DeleteAccountWithToken = 113;
+    public const ushort AccountActionResult = 114;
 }

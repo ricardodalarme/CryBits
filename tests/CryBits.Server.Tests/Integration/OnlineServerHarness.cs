@@ -316,7 +316,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             Clock,
             NullLogger<SessionManager>.Instance,
             TimeSpan.FromMilliseconds(10),
-            Metrics);
+            Metrics,
+            AccountGate);
 
         var descriptors = new List<SystemDescriptor>
         {
@@ -420,6 +421,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         set => _registration = value;
     }
 
+    public IAccountRecoveryService? Recovery { get; set; }
+
     public CharacterRecord Character { get; }
 
     public PartyService PartyService { get; }
@@ -453,6 +456,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
     public ScriptedTransportListener Listener { get; }
 
     public SessionManager Manager { get; }
+
+    public AccountSessionGate AccountGate { get; } = new();
 
     public IServerZoneLayout Layout { get; }
 
@@ -858,7 +863,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             Metrics,
             transport,
             pipeline,
-            SpawnRequests);
+            SpawnRequests,
+            AccountGate);
         _created.Add(actor);
         return actor;
     }
@@ -898,7 +904,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             Metrics,
             transport,
             pipeline,
-            SpawnRequests);
+            SpawnRequests,
+            AccountGate);
         _created.Add(actor);
         Actor = actor;
         return actor;
@@ -917,7 +924,9 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             Readiness,
             NullLogger<SessionHandshakePipeline>.Instance,
             _registration,
-            Claims);
+            Claims,
+            remoteAddress: null,
+            recovery: Recovery);
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()

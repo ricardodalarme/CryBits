@@ -65,10 +65,62 @@ internal sealed class FakeAccountRepository : IAccountRepository
     {
         ObserveThread();
         UpdateCount++;
-        var stored = account with { Version = expectedVersion + 1 };
-        Accounts[account.Id] = stored;
-        return Task.FromResult(Result<AccountRecord>.Ok(stored));
+        if (expectedVersion < 0 || account.Version != expectedVersion)
+        {
+            return Task.FromResult(
+                Result<AccountRecord>.Fail(
+                    PersistenceErrors.InvalidStateError("The account version must equal the expected version.")));
+        }
+
+        if (!Accounts.TryGetValue(account.Id, out var stored))
+        {
+            return Task.FromResult(
+                Result<AccountRecord>.Fail(PersistenceErrors.NotFoundError("missing")));
+        }
+
+        if (stored.Version != expectedVersion)
+        {
+            return Task.FromResult(
+                Result<AccountRecord>.Fail(PersistenceErrors.ConflictError("stale")));
+        }
+
+        var updated = account with { Version = expectedVersion + 1 };
+        Accounts[account.Id] = updated;
+        return Task.FromResult(Result<AccountRecord>.Ok(updated));
     }
+
+    public Task<Result> DeleteAsync(
+        Guid accountId,
+        long expectedVersion,
+        CancellationToken cancellationToken = default)
+    {
+        ObserveThread();
+        if (!Accounts.TryGetValue(accountId, out var stored))
+        {
+            return Task.FromResult(Result.Fail(PersistenceErrors.NotFoundError("missing")));
+        }
+
+        if (stored.Version != expectedVersion)
+        {
+            return Task.FromResult(Result.Fail(PersistenceErrors.ConflictError("stale")));
+        }
+
+        Accounts.Remove(accountId);
+        if (Characters is not null)
+        {
+            foreach (var character in Characters.Characters.Values
+                         .Where(candidate => candidate.AccountId == accountId)
+                         .Select(static candidate => candidate.Id)
+                         .ToArray())
+            {
+                Characters.Characters.Remove(character);
+            }
+        }
+
+        return Task.FromResult(Result.Ok());
+    }
+
+    public FakeCharacterRepository? Characters { get; set; }
 
     private void ObserveThread() =>
         ObservedTickThread |= Thread.CurrentThread.Name == "simulation-tick";
@@ -235,6 +287,10 @@ internal sealed class FakePersistenceStoreFactory : IPersistenceStoreFactory
         Accounts = accounts;
         Characters = characters;
         Parties = parties;
+        if (accounts is FakeAccountRepository fakeAccounts)
+        {
+            fakeAccounts.Characters = characters as FakeCharacterRepository;
+        }
     }
 
     public IAccountRepository Accounts { get; }
@@ -300,11 +356,18 @@ internal static class TestData
         string username = "alice",
         string passwordHash = "hash",
         string scheme = "argon2id",
-        short status = 0)
+        short status = 0,
+        Guid? id = null,
+        string? recoveryCodeHash = null,
+        string? recoveryCodeScheme = null,
+        string? email = null,
+        string? passwordResetTokenHash = null,
+        string? passwordResetTokenScheme = null,
+        DateTimeOffset? passwordResetTokenExpiresAt = null)
     {
         var now = DateTimeOffset.UnixEpoch.AddDays(1);
         return new AccountRecord(
-            Guid.CreateVersion7(),
+            id ?? Guid.CreateVersion7(),
             username.ToUpperInvariant(),
             username,
             passwordHash,
@@ -313,7 +376,13 @@ internal static class TestData
             status,
             1,
             now,
-            now);
+            now,
+            recoveryCodeHash,
+            recoveryCodeScheme,
+            email,
+            passwordResetTokenHash,
+            passwordResetTokenScheme,
+            passwordResetTokenExpiresAt);
     }
 
     public static PartyRecord Party(Guid leader, params Guid[] members)

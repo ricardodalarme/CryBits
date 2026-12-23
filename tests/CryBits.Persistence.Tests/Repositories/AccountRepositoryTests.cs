@@ -164,5 +164,48 @@ public sealed class AccountRepositoryTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => repository.GetAsync(TestData.AccountId, token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => repository.CreateAsync(account, token));
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => repository.UpdateAsync(account, 0, token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => repository.DeleteAsync(TestData.AccountId, 0, token));
+    }
+
+    /// <summary>Deleting with a stale version returns conflict and keeps the row.</summary>
+    [Fact]
+    public async Task Stale_delete_returns_conflict_and_keeps_the_account()
+    {
+        var repository = new InMemoryAccountRepository();
+        var account = TestData.Account();
+        await repository.CreateAsync(account, TestContext.Current.CancellationToken);
+        await repository.UpdateAsync(
+            account with { UsernameDisplay = "Alice II" },
+            account.Version,
+            TestContext.Current.CancellationToken);
+
+        var stale = await repository.DeleteAsync(
+            TestData.AccountId,
+            account.Version,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(stale.IsFailure);
+        Assert.Equal(PersistenceErrors.Conflict, stale.Error.Code);
+        Assert.True((await repository.GetAsync(TestData.AccountId, TestContext.Current.CancellationToken)).IsSuccess);
+    }
+
+    /// <summary>Deleting at the stored version removes the account.</summary>
+    [Fact]
+    public async Task Delete_at_the_stored_version_removes_the_account()
+    {
+        var repository = new InMemoryAccountRepository();
+        var account = TestData.Account();
+        await repository.CreateAsync(account, TestContext.Current.CancellationToken);
+
+        var deleted = await repository.DeleteAsync(
+            TestData.AccountId,
+            account.Version,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(deleted.IsSuccess);
+        Assert.Equal(
+            PersistenceErrors.NotFound,
+            (await repository.GetAsync(TestData.AccountId, TestContext.Current.CancellationToken)).Error.Code);
     }
 }

@@ -122,7 +122,8 @@ internal sealed class TestSessionActorFactory : ISessionActorFactory
         int inboxCapacity = 8,
         int authenticatingTimeout = 10_000,
         CryBits.Server.World.IWorldEntryGate? gate = null,
-        Func<int, ISessionDrainSteps>? drainFactory = null)
+        Func<int, ISessionDrainSteps>? drainFactory = null,
+        AccountSessionGate? accountGate = null)
     {
         Clock = clock ?? new FakeServerClock();
         Drain = drain ?? new RecordingDrainSteps();
@@ -131,6 +132,7 @@ internal sealed class TestSessionActorFactory : ISessionActorFactory
         AuthenticatingTimeout = authenticatingTimeout;
         Gate = gate ?? new FakeEntryGate { Baselines = { TestActorFactory.ZoneA } };
         DrainFactory = drainFactory;
+        AccountGate = accountGate;
     }
 
     public FakeServerClock Clock { get; }
@@ -147,6 +149,8 @@ internal sealed class TestSessionActorFactory : ISessionActorFactory
 
     public Func<int, ISessionDrainSteps>? DrainFactory { get; }
 
+    public AccountSessionGate? AccountGate { get; }
+
     public List<SessionActor> Created { get; } = [];
 
     public SessionActor Create(ISessionChannel channel)
@@ -162,7 +166,8 @@ internal sealed class TestSessionActorFactory : ISessionActorFactory
             {
                 AuthenticatingMilliseconds = AuthenticatingTimeout,
             },
-            InboxCapacity);
+            InboxCapacity,
+            accountGate: AccountGate);
 
         Created.Add(actor);
         return actor;

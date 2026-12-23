@@ -38,6 +38,10 @@ internal static class RecordMapping
             UpdatedAt = record.UpdatedAt.ToUniversalTime(),
             RecoveryCodeHash = record.RecoveryCodeHash,
             RecoveryCodeScheme = record.RecoveryCodeScheme,
+            Email = record.Email,
+            PasswordResetTokenHash = record.PasswordResetTokenHash,
+            PasswordResetTokenScheme = record.PasswordResetTokenScheme,
+            PasswordResetTokenExpiresAt = record.PasswordResetTokenExpiresAt?.ToUniversalTime(),
         };
     }
 
@@ -59,7 +63,11 @@ internal static class RecordMapping
             entity.CreatedAt,
             entity.UpdatedAt,
             entity.RecoveryCodeHash,
-            entity.RecoveryCodeScheme);
+            entity.RecoveryCodeScheme,
+            entity.Email,
+            entity.PasswordResetTokenHash,
+            entity.PasswordResetTokenScheme,
+            entity.PasswordResetTokenExpiresAt);
     }
 
     /// <summary>Maps a character record to its stored row, including the serialized document.</summary>

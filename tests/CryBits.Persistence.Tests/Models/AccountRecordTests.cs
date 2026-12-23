@@ -80,6 +80,62 @@ public sealed class AccountRecordTests
         Assert.Throws<ArgumentException>(() => TestData.Account() with { RecoveryCodeScheme = " " });
     }
 
+    /// <summary>Email and reset-token material are optional, validated and redacted.</summary>
+    [Fact]
+    public void Email_and_reset_token_material_are_validated_and_redacted()
+    {
+        var expires = TestData.Updated.AddMinutes(15);
+        var account = TestData.Account(
+            email: "alice@example.test",
+            passwordResetTokenHash: "token-hash",
+            passwordResetTokenScheme: "argon2id",
+            passwordResetTokenExpiresAt: expires);
+
+        Assert.Equal("alice@example.test", account.Email);
+        Assert.Equal("token-hash", account.PasswordResetTokenHash);
+        Assert.Equal("argon2id", account.PasswordResetTokenScheme);
+        Assert.Equal(expires, account.PasswordResetTokenExpiresAt);
+        Assert.DoesNotContain("alice@example.test", account.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("token-hash", account.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("argon2id", account.ToString(), StringComparison.Ordinal);
+
+        Assert.Throws<ArgumentException>(() => TestData.Account(email: " "));
+        Assert.Throws<ArgumentException>(() => TestData.Account(email: new string('a', 255)));
+        Assert.Throws<ArgumentException>(() => TestData.Account(passwordResetTokenHash: "hash-only"));
+        Assert.Throws<ArgumentException>(() => TestData.Account(passwordResetTokenScheme: "scheme-only"));
+        Assert.Throws<ArgumentException>(() => TestData.Account(
+            passwordResetTokenHash: "hash",
+            passwordResetTokenScheme: "argon2id"));
+        Assert.Throws<ArgumentException>(() => TestData.Account(passwordResetTokenExpiresAt: expires));
+    }
+
+    /// <summary>Combined reset-token and email transitions apply together.</summary>
+    [Fact]
+    public void Reset_token_and_email_transitions_apply_together()
+    {
+        var expires = TestData.Updated.AddMinutes(15);
+        var account = TestData.Account();
+
+        var withToken = account.WithPasswordResetToken("token-hash", "argon2id", expires);
+        Assert.Equal("token-hash", withToken.PasswordResetTokenHash);
+        Assert.Equal("argon2id", withToken.PasswordResetTokenScheme);
+        Assert.Equal(expires, withToken.PasswordResetTokenExpiresAt);
+        Assert.Null(account.PasswordResetTokenHash);
+
+        var cleared = withToken.WithoutPasswordResetToken();
+        Assert.Null(cleared.PasswordResetTokenHash);
+        Assert.Null(cleared.PasswordResetTokenScheme);
+        Assert.Null(cleared.PasswordResetTokenExpiresAt);
+
+        var emailed = account.WithEmail("alice@example.test");
+        Assert.Equal("alice@example.test", emailed.Email);
+        Assert.Null(emailed.WithEmail(null).Email);
+
+        Assert.Throws<ArgumentException>(() => account.WithPasswordResetToken("hash", null, expires));
+        Assert.Throws<ArgumentException>(() => account.WithPasswordResetToken("hash", "argon2id", null));
+        Assert.Throws<ArgumentException>(() => account.WithPasswordResetToken(null, null, expires));
+    }
+
     /// <summary>The recovery hash and scheme must be both present or both absent.</summary>
     [Fact]
     public void Recovery_code_hash_and_scheme_are_a_pair()
@@ -97,6 +153,54 @@ public sealed class AccountRecordTests
         Assert.Equal("new-scheme", updated.RecoveryCodeScheme);
         Assert.Throws<ArgumentException>(() => paired with { RecoveryCodeHash = null });
         Assert.Throws<ArgumentException>(() => paired with { RecoveryCodeScheme = null });
+    }
+
+    /// <summary>Combined recovery-code transitions rotate or clear the pair in one step.</summary>
+    [Fact]
+    public void Recovery_code_pair_transitions_apply_both_halves_together()
+    {
+        var paired = TestData.Account(recoveryCodeHash: "hash", recoveryCodeScheme: "argon2id");
+
+        var rotated = paired.WithRecoveryCode("new-hash", "new-scheme");
+        Assert.Equal("new-hash", rotated.RecoveryCodeHash);
+        Assert.Equal("new-scheme", rotated.RecoveryCodeScheme);
+        Assert.Equal("hash", paired.RecoveryCodeHash);
+        Assert.Equal("argon2id", paired.RecoveryCodeScheme);
+
+        var cleared = paired.WithoutRecoveryCode();
+        Assert.Null(cleared.RecoveryCodeHash);
+        Assert.Null(cleared.RecoveryCodeScheme);
+        Assert.Equal("hash", paired.RecoveryCodeHash);
+        Assert.Equal("argon2id", paired.RecoveryCodeScheme);
+
+        var added = TestData.Account().WithRecoveryCode("hash", "argon2id");
+        Assert.Equal("hash", added.RecoveryCodeHash);
+        Assert.Equal("argon2id", added.RecoveryCodeScheme);
+
+        Assert.Throws<ArgumentException>(() => paired.WithRecoveryCode("hash-only", null));
+        Assert.Throws<ArgumentException>(() => paired.WithRecoveryCode(null, "scheme-only"));
+        Assert.Throws<ArgumentException>(() => paired.WithRecoveryCode(" ", "scheme"));
+    }
+
+    /// <summary>A password transition replaces the password material and timestamp only.</summary>
+    [Fact]
+    public void With_password_replaces_password_material_and_updated_at()
+    {
+        var account = TestData.Account(
+            recoveryCodeHash: "hash",
+            recoveryCodeScheme: "argon2id");
+
+        var changed = account.WithPassword("new-password-hash", "new-scheme", TestData.Updated);
+
+        Assert.Equal("new-password-hash", changed.PasswordHash);
+        Assert.Equal("new-scheme", changed.PasswordScheme);
+        Assert.Equal(TestData.Updated, changed.UpdatedAt);
+        Assert.Equal("hash", changed.RecoveryCodeHash);
+        Assert.Equal("argon2id", changed.RecoveryCodeScheme);
+        Assert.Equal("hash:alice", account.PasswordHash);
+        Assert.Equal(TestData.Created, account.UpdatedAt);
+        Assert.Throws<ArgumentException>(() => account.WithPassword(" ", "scheme", TestData.Updated));
+        Assert.Throws<ArgumentException>(() => account.WithPassword("hash", "", TestData.Updated));
     }
 
     /// <summary>The recovery hash and scheme enforce the durable column lengths.</summary>
