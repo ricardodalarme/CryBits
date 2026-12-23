@@ -23,8 +23,8 @@ namespace CryBits.Server.History;
 /// last trace.
 /// </para>
 /// <para>
-/// A failed append is retried and never dropped; the queue is drained only after the batch is stored. On
-/// shutdown the writer drains what is left before it stops. Nothing here runs on the simulation tick.
+/// A batch stays with the writer until it is stored, so a failed or cancelled append is retried. On shutdown
+/// the writer stores everything left, within the time the host allows. Nothing here runs on the simulation tick.
 /// </para>
 /// </remarks>
 public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
@@ -43,6 +43,7 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
     private readonly Dictionary<TransferKey, Guid> _pendingTransfers = [];
     private readonly CancellationTokenSource _lifetime = new();
     private readonly byte[] _run = RandomNumberGenerator.GetBytes(16);
+    private ImmutableArray<ItemHistoryRecord> _unstored = [];
     private Task? _loop;
     private bool _seeded;
 
@@ -94,11 +95,16 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
 
         try
         {
-            await DrainOnceAsync(CancellationToken.None).ConfigureAwait(false);
+            while (await DrainOnceAsync(cancellationToken).ConfigureAwait(false) > 0)
+            {
+            }
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            _logger.LogError(exception, "The item history writer could not flush on shutdown.");
+            _logger.LogError(
+                exception,
+                "The item history writer could not flush on shutdown; {Count} change(s) are not in the ledger.",
+                _unstored.Length + _journal.Count);
         }
     }
 
@@ -155,37 +161,28 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
     {
         await SeedAsync(cancellationToken).ConfigureAwait(false);
 
-        var facts = new List<ItemHistoryFact>(BatchSize);
-        if (_journal.Drain(facts, BatchSize) == 0)
+        if (_unstored.IsEmpty)
+        {
+            _unstored = TakeRows();
+        }
+
+        var batch = _unstored;
+        if (batch.IsEmpty)
         {
             return 0;
         }
 
-        var now = _timeProvider.GetUtcNow();
-        var rows = new List<ItemHistoryRecord>(facts.Count);
-        lock (_stateGate)
-        {
-            foreach (var fact in facts)
-            {
-                AppendFactRowLocked(fact, now, rows);
-            }
-        }
-
-        if (rows.Count == 0)
-        {
-            return 0;
-        }
-
-        var batch = rows.ToImmutableArray();
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var scope = await _stores.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
             try
             {
-                var appended = await scope.History.AppendBatchAsync(batch, cancellationToken).ConfigureAwait(false);
+                // Not cancellable: an append abandoned after its commit would be written a second time.
+                var appended = await scope.History.AppendBatchAsync(batch, CancellationToken.None).ConfigureAwait(false);
                 if (appended.IsSuccess)
                 {
+                    _unstored = [];
                     return batch.Length;
                 }
 
@@ -200,17 +197,30 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
                 await scope.DisposeAsync().ConfigureAwait(false);
             }
 
-            try
+            await Task.Delay(TimeSpan.FromMilliseconds(500), _timeProvider, cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+
+    private ImmutableArray<ItemHistoryRecord> TakeRows()
+    {
+        var facts = new List<ItemHistoryFact>(BatchSize);
+        if (_journal.Drain(facts, BatchSize) == 0)
+        {
+            return [];
+        }
+
+        var now = _timeProvider.GetUtcNow();
+        var rows = new List<ItemHistoryRecord>(facts.Count);
+        lock (_stateGate)
+        {
+            foreach (var fact in facts)
             {
-                await Task.Delay(TimeSpan.FromMilliseconds(500), _timeProvider, cancellationToken)
-                    .ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                // The rows stay queued in memory for the flush; they are not dropped on cancellation here.
-                throw;
+                AppendFactRowLocked(fact, now, rows);
             }
         }
+
+        return [.. rows];
     }
 
     private void AppendFactRowLocked(ItemHistoryFact fact, DateTimeOffset now, List<ItemHistoryRecord> rows)
@@ -351,9 +361,9 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
 
     private async Task RunAsync(CancellationToken cancellationToken)
     {
-        try
+        while (!cancellationToken.IsCancellationRequested)
         {
-            while (!cancellationToken.IsCancellationRequested)
+            try
             {
                 var written = await DrainOnceAsync(cancellationToken).ConfigureAwait(false);
                 if (written == 0)
@@ -362,14 +372,16 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
                         .ConfigureAwait(false);
                 }
             }
-        }
-        catch (OperationCanceledException)
-        {
-            // Stopping the server cancels the loop; StopAsync flushes what is left.
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            _logger.LogError(exception, "The item history writer loop stopped unexpectedly.");
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                // Stopping the server cancels the loop; StopAsync flushes what is left.
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                _logger.LogError(exception, "Writing the item history failed; retrying.");
+                await Task.Delay(TimeSpan.FromSeconds(1), _timeProvider, cancellationToken)
+                    .ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+            }
         }
     }
 

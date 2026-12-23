@@ -7,6 +7,7 @@ using CryBits.Persistence.Models;
 using CryBits.Server.Composition;
 using CryBits.Server.History;
 using CryBits.Server.Options;
+using CryBits.Server.Persistence;
 using CryBits.Simulation.Domain.History;
 
 namespace CryBits.Server.Tests.History;
@@ -113,6 +114,58 @@ public sealed class ItemHistoryWriterTests
         Assert.Single(rows.Value);
         Assert.Equal(2, rows.Value[0].Amount);
         Assert.Equal(ItemHistoryReason.Quest, rows.Value[0].Reason);
+    }
+
+    [Fact]
+    public async Task Stopping_writes_every_queued_batch()
+    {
+        using var workspace = new Workspace();
+        await MigrateAsync(workspace.Options);
+        var journal = new ServerItemHistoryJournal();
+        var writer = new ItemHistoryWriter(journal, EfPersistenceStoreFactory.FromOptions(workspace.Options), coalesceTicks: 0);
+        for (var tick = 1; tick <= 1500; tick++)
+        {
+            Assert.True(journal.TryRecord(Fact(ItemHistoryKind.Created, ItemHistoryReason.Quest, false, CharacterA, default, Item, 1, 0, 1, tick)));
+        }
+
+        await writer.StopAsync(TestContext.Current.CancellationToken);
+
+        await using var store = EfPersistenceStore.CreateSqlite(workspace.Connection);
+        var rows = await store.History.ListAllAsync(null, null, TestContext.Current.CancellationToken);
+        Assert.Equal(1500, rows.Value.Length);
+    }
+
+    [Fact]
+    public async Task A_batch_that_failed_to_store_is_written_by_the_next_drain()
+    {
+        using var workspace = new Workspace();
+        await MigrateAsync(workspace.Options);
+        var journal = new ServerItemHistoryJournal();
+        var stores = new FailingOnceStores(EfPersistenceStoreFactory.FromOptions(workspace.Options));
+        var writer = new ItemHistoryWriter(journal, stores);
+        await writer.SeedAsync(TestContext.Current.CancellationToken);
+        Assert.True(journal.TryRecord(Fact(ItemHistoryKind.Created, ItemHistoryReason.Quest, false, CharacterA, default, Item, 2, 0, 2, 30)));
+
+        stores.FailNext = true;
+        await Assert.ThrowsAsync<IOException>(() => writer.DrainOnceAsync(TestContext.Current.CancellationToken));
+
+        Assert.Equal(1, await writer.DrainOnceAsync(TestContext.Current.CancellationToken));
+    }
+
+    private sealed class FailingOnceStores(IPersistenceStoreFactory inner) : IPersistenceStoreFactory
+    {
+        public bool FailNext { get; set; }
+
+        public Task<IPersistenceScope> OpenScopeAsync(CancellationToken cancellationToken = default)
+        {
+            if (FailNext)
+            {
+                FailNext = false;
+                throw new IOException("The database is down.");
+            }
+
+            return inner.OpenScopeAsync(cancellationToken);
+        }
     }
 
     private static ItemHistoryFact Fact(
