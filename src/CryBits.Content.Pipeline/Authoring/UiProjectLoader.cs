@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json;
+using CryBits.Content.Interface;
 using CryBits.Content.Pipeline.Diagnostics;
 
 namespace CryBits.Content.Pipeline.Authoring;
@@ -129,6 +130,12 @@ internal static class UiProjectLoader
         return files.ToImmutable();
     }
 
+    /// <summary>Checks the interface folder and its Gum references, discarding the loaded files.</summary>
+    /// <param name="authoringRoot">The authoring root that may hold a <c>ui</c> folder.</param>
+    /// <param name="diagnostics">The compile diagnostic bag.</param>
+    internal static void Validate(string authoringRoot, CompileDiagnosticBag diagnostics) =>
+        _ = Load(authoringRoot, diagnostics);
+
     private static bool CheckGumJson(
         string relative,
         byte[] bytes,
@@ -171,6 +178,7 @@ internal static class UiProjectLoader
 
             var missing = new HashSet<string>(StringComparer.Ordinal);
             CollectMissing(relative, document.RootElement, files, missing, diagnostics);
+            CollectUnknownBindings(relative, document.RootElement, missing, diagnostics);
         }
 
         return true;
@@ -219,6 +227,55 @@ internal static class UiProjectLoader
                 foreach (var item in element.EnumerateArray())
                 {
                     CollectMissing(relative, item, files, missing, diagnostics);
+                }
+
+                break;
+            default:
+                break;
+        }
+    }
+
+    private static void CollectUnknownBindings(
+        string relative,
+        JsonElement element,
+        HashSet<string> reported,
+        CompileDiagnosticBag diagnostics)
+    {
+        switch (element.ValueKind)
+        {
+            case JsonValueKind.Object:
+                if (element.TryGetProperty("Name", out var nameElement)
+                    && nameElement.ValueKind == JsonValueKind.String
+                    && element.TryGetProperty("ValueAsString", out var valueElement)
+                    && valueElement.ValueKind == JsonValueKind.String)
+                {
+                    string name = nameElement.GetString() ?? string.Empty;
+                    string value = valueElement.GetString() ?? string.Empty;
+                    string variable = name[(name.LastIndexOf('.') + 1)..];
+                    if (value.Length > 0
+                        && variable is "ValueName" or "ActionName" or "VisibleName" or "ListName"
+                        && !InterfaceBindingNames.Knows(variable, value)
+                        && reported.Add("binding\u0000" + variable + "\u0000" + value))
+                    {
+                        diagnostics.Error(
+                            CompileDiagnosticCodes.UnknownUiBinding,
+                            FormattableString.Invariant(
+                                $"The interface file 'ui/{relative}' uses the unknown {variable} '{value}'."),
+                            CompileSources.Document("ui/" + relative),
+                            "Use a name from interface-bindings.json or add the name with a client module.");
+                    }
+                }
+
+                foreach (var property in element.EnumerateObject())
+                {
+                    CollectUnknownBindings(relative, property.Value, reported, diagnostics);
+                }
+
+                break;
+            case JsonValueKind.Array:
+                foreach (var item in element.EnumerateArray())
+                {
+                    CollectUnknownBindings(relative, item, reported, diagnostics);
                 }
 
                 break;

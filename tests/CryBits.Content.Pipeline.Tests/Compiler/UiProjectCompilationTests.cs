@@ -159,6 +159,29 @@ public sealed class UiProjectCompilationTests
         Assert.Contains("Font14Test_Bold_0.png", diagnostic.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void An_unknown_binding_name_fails_the_check_with_the_file_and_name()
+    {
+        using var workspace = CompilerTestWorkspace.Create(files =>
+        {
+            AddProject(files, MainScreen.Replace(
+                "\"Name\": \"Label.Font\",",
+                "\"Name\": \"Label.ValueName\",",
+                StringComparison.Ordinal).Replace(
+                "\"ValueAsString\": \"Fonts/Test.ttf\"",
+                "\"ValueAsString\": \"bogus.value\"",
+                StringComparison.Ordinal));
+        });
+
+        ContentCompileResult result = workspace.Compile(strict: false);
+
+        Assert.False(result.Success);
+        var diagnostic = Assert.Single(result.Diagnostics, static d => d.Code == CompileDiagnosticCodes.UnknownUiBinding);
+        Assert.Equal("authoring/ui/Screens/Main.gusj", diagnostic.Source);
+        Assert.Contains("bogus.value", diagnostic.Message, StringComparison.Ordinal);
+        Assert.Contains("ValueName", diagnostic.Message, StringComparison.Ordinal);
+    }
+
     private static void AddProject(WorkspaceFiles files, string mainScreen)
     {
         files.Authoring["ui/Game.gumj"] = Game;

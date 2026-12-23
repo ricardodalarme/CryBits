@@ -107,6 +107,9 @@ public static class CompileDiagnosticCodes
     /// <summary>The ui folder has Gum files but no Game.gumj interface project.</summary>
     public const string MissingUiProject = "content.compile.ui.missing-project";
 
+    /// <summary>A Gum screen names a binding no built-in value, action, flag or list provides.</summary>
+    public const string UnknownUiBinding = "content.compile.ui.unknown-binding";
+
     /// <summary>The bundle cannot be assembled or written.</summary>
     public const string BundleFailed = "content.compile.bundle-failed";
 

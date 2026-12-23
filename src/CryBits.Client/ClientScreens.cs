@@ -30,6 +30,12 @@ public sealed partial class ClientScreens
     private int _character;
     private string _notice = string.Empty;
     private long _noticeUntil;
+    private string _status = string.Empty;
+    private bool _inventoryOpen;
+    private bool _equipmentOpen;
+    private bool _characterOpen;
+    private ContentId<ShopDefinition>? _shop;
+    private long _lastSnapshotCount;
 
     /// <summary>Creates the model.</summary>
     /// <param name="session">The session the actions use.</param>
@@ -64,7 +70,18 @@ public sealed partial class ClientScreens
     public string Screen { get; private set; } = "Login";
 
     /// <summary>The message of the menu screens.</summary>
-    public string Status { get; private set; } = string.Empty;
+    public string Status
+    {
+        get => _status;
+        private set
+        {
+            if (!string.Equals(_status, value, StringComparison.Ordinal))
+            {
+                _status = value;
+                Bindings.Changed();
+            }
+        }
+    }
 
     /// <summary>The user name typed on the login screen.</summary>
     public Func<(string User, string Password)> Credentials { get; set; } = () => (string.Empty, string.Empty);
@@ -90,16 +107,60 @@ public sealed partial class ClientScreens
     public Func<string> NewCharacterName { get; set; } = () => string.Empty;
 
     /// <summary>Whether the inventory window is open.</summary>
-    public bool InventoryOpen { get; set; }
+    public bool InventoryOpen
+    {
+        get => _inventoryOpen;
+        set
+        {
+            if (_inventoryOpen != value)
+            {
+                _inventoryOpen = value;
+                Bindings.Changed();
+            }
+        }
+    }
 
     /// <summary>Whether the equipment window is open.</summary>
-    public bool EquipmentOpen { get; set; }
+    public bool EquipmentOpen
+    {
+        get => _equipmentOpen;
+        set
+        {
+            if (_equipmentOpen != value)
+            {
+                _equipmentOpen = value;
+                Bindings.Changed();
+            }
+        }
+    }
 
     /// <summary>Whether the character window is open.</summary>
-    public bool CharacterOpen { get; set; }
+    public bool CharacterOpen
+    {
+        get => _characterOpen;
+        set
+        {
+            if (_characterOpen != value)
+            {
+                _characterOpen = value;
+                Bindings.Changed();
+            }
+        }
+    }
 
     /// <summary>The open shop, if any.</summary>
-    public ContentId<ShopDefinition>? Shop { get; set; }
+    public ContentId<ShopDefinition>? Shop
+    {
+        get => _shop;
+        set
+        {
+            if (_shop != value)
+            {
+                _shop = value;
+                Bindings.Changed();
+            }
+        }
+    }
 
     /// <summary>The player's replicated entity, once in the world.</summary>
     public ReplicaEntity? Player =>
@@ -110,6 +171,8 @@ public sealed partial class ClientScreens
     /// <summary>Applies completed requests on this thread and collects what happened since the last frame.</summary>
     public void Update()
     {
+        long snapshots = _session.SnapshotCount;
+        var eventsRead = false;
         ApplyCompletions();
         LeaveIfDisconnected();
 
@@ -130,6 +193,7 @@ public sealed partial class ClientScreens
 
         while (_events.TryRead(out ClientEvent raised))
         {
+            eventsRead = true;
             Record(raised);
         }
 
@@ -137,6 +201,13 @@ public sealed partial class ClientScreens
         UpdateGridWaiting();
         UpdatePartyWaiting();
         UpdateTradeWaiting();
+        if (eventsRead
+            || snapshots != _lastSnapshotCount
+            || (_noticeUntil != 0 && Environment.TickCount64 < _noticeUntil))
+        {
+            _lastSnapshotCount = snapshots;
+            Bindings.Changed();
+        }
     }
 
     // Without this the world just freezes on screen when the server closes the session.
@@ -213,6 +284,8 @@ public sealed partial class ClientScreens
                 _chat.RemoveAt(0);
             }
         }
+
+        Bindings.Changed();
     }
 
     /// <summary>The localized name of a definition, or its key.</summary>
@@ -386,6 +459,7 @@ public sealed partial class ClientScreens
     public void Announce(string text, double seconds = 3)
     {
         _notice = text;
+        Bindings.Changed();
         _noticeUntil = Environment.TickCount64 + (long)(seconds * 1000);
     }
 

@@ -31,7 +31,11 @@ public sealed partial class ClientScreens
     // The context is current while draining, so a flow with several awaits comes back here each time.
     private void ApplyCompletions() => _ = OnGameThread(() =>
     {
-        _gameThread.Drain();
+        if (_gameThread.Drain())
+        {
+            Bindings.Changed();
+        }
+
         return Task.CompletedTask;
     });
 
@@ -43,13 +47,17 @@ public sealed partial class ClientScreens
 
         public override SynchronizationContext CreateCopy() => this;
 
-        public void Drain()
+        public bool Drain()
         {
             // Only what was waiting: work posted while draining is applied on the next frame.
+            var drained = 0;
             for (var count = _posted.Count; count > 0 && _posted.TryDequeue(out var next); count--)
             {
+                drained++;
                 next.Callback(next.State);
             }
+
+            return drained > 0;
         }
     }
 }

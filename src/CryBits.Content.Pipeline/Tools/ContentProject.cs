@@ -1,5 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Pipeline.Authoring;
+using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Workspace;
 using CryBits.Content.Pipeline.Workspace.Documents;
@@ -101,15 +103,15 @@ public sealed partial class ContentProject
         return new ContentProject(folder, registry);
     }
 
-    /// <summary>Validates the current draft snapshot.</summary>
+    /// <summary>Validates the current draft snapshot and the interface folder.</summary>
     /// <returns>The validation result in canonical diagnostic order.</returns>
-    public WorkspaceValidationResult Validate() => _workspace.Validate();
+    public WorkspaceValidationResult Validate() => WithInterfaceCheck(_workspace.Validate(), CancellationToken.None);
 
-    /// <summary>Validates the current draft snapshot.</summary>
+    /// <summary>Validates the current draft snapshot and the interface folder.</summary>
     /// <param name="cancellationToken">Cancels the validation pass.</param>
     /// <returns>The validation result in canonical diagnostic order.</returns>
     public WorkspaceValidationResult Validate(CancellationToken cancellationToken) =>
-        _workspace.Validate(cancellationToken);
+        WithInterfaceCheck(_workspace.Validate(cancellationToken), cancellationToken);
 
     /// <summary>Reads the asset manifest with the same lenient JSON rules the folder writer uses.</summary>
     /// <returns>The manifest entries in file order.</returns>
@@ -324,6 +326,16 @@ public sealed partial class ContentProject
     {
         _operations.Clear();
         Rebuild();
+    }
+
+    private WorkspaceValidationResult WithInterfaceCheck(
+        WorkspaceValidationResult result,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var diagnostics = new CompileDiagnosticBag();
+        UiProjectLoader.Validate(Root, diagnostics);
+        return WorkspaceValidationResult.WithDiagnostics(result, diagnostics.ToImmutableSorted());
     }
 
     private ContentEditResult Finish()

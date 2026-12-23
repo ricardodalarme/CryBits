@@ -67,6 +67,15 @@ public sealed record WorkspaceValidationResult
         return new WorkspaceValidationResult(report, ImmutableArray.CreateRange(report.Diagnostics));
     }
 
+    /// <summary>Adds diagnostics from a check outside the snapshot, such as the interface folder.</summary>
+    /// <param name="result">The snapshot validation result.</param>
+    /// <param name="extra">The additional diagnostics.</param>
+    /// <returns>The combined result.</returns>
+    internal static WorkspaceValidationResult WithDiagnostics(
+        WorkspaceValidationResult result,
+        ImmutableArray<Diagnostic> extra) =>
+        extra.IsEmpty ? result : new WorkspaceValidationResult(result.Report, result.Diagnostics.AddRange(extra));
+
     /// <summary>Creates the revision-required result.</summary>
     /// <returns>A result with one blocking workspace diagnostic.</returns>
     internal static WorkspaceValidationResult MissingRevision() =>
