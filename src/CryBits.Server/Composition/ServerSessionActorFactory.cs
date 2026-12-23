@@ -1,4 +1,5 @@
 using CryBits.Networking.Abstractions;
+using CryBits.Contracts.Modules;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
 using CryBits.Server.Observability;
@@ -32,6 +33,7 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
     private readonly ServerMetrics _metrics;
     private readonly IRegistrationService? _registration;
     private readonly CharacterClaims? _claims;
+    private readonly GameModel? _game;
 
     /// <summary>Creates the factory.</summary>
     /// <param name="clock">The monotonic clock.</param>
@@ -48,6 +50,7 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
     /// <param name="metrics">The server metrics.</param>
     /// <param name="registration">The account creation service, or <see langword="null"/> to refuse sign-up.</param>
     /// <param name="claims">The registry that keeps a character to one session.</param>
+    /// <param name="game">The frozen game model whose module contract the handshake compares, or <see langword="null"/>.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public ServerSessionActorFactory(
         IServerClock clock,
@@ -63,9 +66,11 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
         ILoggerFactory loggerFactory,
         ServerMetrics metrics,
         IRegistrationService? registration = null,
-        CharacterClaims? claims = null)
+        CharacterClaims? claims = null,
+        GameModel? game = null)
     {
         _claims = claims;
+        _game = game;
         _registration = registration;
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _drainSteps = drainSteps ?? throw new ArgumentNullException(nameof(drainSteps));
@@ -100,7 +105,8 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
             _loggerFactory.CreateLogger<SessionHandshakePipeline>(),
             _registration,
             _claims,
-            AttemptLimiter.AddressKey(channel.RemoteAddress));
+            AttemptLimiter.AddressKey(channel.RemoteAddress),
+            _game);
 
         var actor = new SessionActor(
             channel.Id,

@@ -73,6 +73,57 @@ public sealed class ModuleFolderTests : IDisposable
     }
 
     [Fact]
+    public void A_skipped_assembly_is_reported()
+    {
+        File.Copy(
+            Path.Combine(Path.GetDirectoryName(typeof(MiningShared).Assembly.Location)!, "Mining.Shared.dll"),
+            Path.Combine(Modules().FullName, "Mining.Shared.dll"));
+        var skipped = new List<string>();
+
+        var loaded = ModuleFolder.Load(_folder.FullName, skipped.Add, "CryBits.Contracts");
+
+        Assert.Empty(loaded);
+        Assert.Equal(["Mining.Shared.dll"], skipped);
+    }
+
+    [Fact]
+    public void A_modules_path_that_is_a_file_is_refused()
+    {
+        File.WriteAllText(Path.Combine(_folder.FullName, ModuleFolder.Name), "not a folder");
+
+        var error = Assert.Throws<ModuleException>(() => ModuleFolder.Load(_folder.FullName));
+
+        Assert.Contains(ModuleFolder.Name, error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void An_unreadable_modules_folder_is_refused()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var modules = Modules();
+        File.Copy(
+            Path.Combine(Path.GetDirectoryName(typeof(MiningShared).Assembly.Location)!, "Mining.Shared.dll"),
+            Path.Combine(modules.FullName, "Mining.Shared.dll"));
+        File.SetUnixFileMode(modules.FullName, UnixFileMode.None);
+        try
+        {
+            var error = Assert.Throws<ModuleException>(() => ModuleFolder.Load(_folder.FullName));
+
+            Assert.Contains(ModuleFolder.Name, error.Message, StringComparison.Ordinal);
+        }
+        finally
+        {
+            File.SetUnixFileMode(
+                modules.FullName,
+                UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
+    }
+
+    [Fact]
     public void A_bad_assembly_is_named_in_the_error()
     {
         File.WriteAllText(Path.Combine(Modules().FullName, "broken.dll"), "not an assembly");

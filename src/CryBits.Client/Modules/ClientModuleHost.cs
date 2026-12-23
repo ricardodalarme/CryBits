@@ -29,6 +29,13 @@ public sealed class ClientModuleHost
     /// <summary>The decoder for module events.</summary>
     public ModuleEventDecoder Events { get; }
 
+    /// <summary>Runs the registered handler for a decoded module event.</summary>
+    /// <param name="value">The decoded event value.</param>
+    /// <param name="sink">What the handler can do for the player.</param>
+    /// <returns><see langword="true"/> when a handler ran; otherwise the caller may show a fallback.</returns>
+    public bool TryHandleEvent(object value, IClientEventSink sink) =>
+        Client.TryHandleEvent(value, sink);
+
     /// <summary>The warnings the model recorded while it was built.</summary>
     public IReadOnlyList<string> Warnings => Model.Warnings;
 
@@ -39,8 +46,10 @@ public sealed class ClientModuleHost
     public static ClientModuleHost Load(string gameFolder)
     {
         ArgumentException.ThrowIfNullOrEmpty(gameFolder);
+        var skipped = new List<string>();
         var assemblies = ModuleFolder.Load(
             gameFolder,
+            skipped.Add,
             "CryBits.Simulation",
             "CryBits.Server",
             "CryBits.Persistence");
@@ -56,7 +65,13 @@ public sealed class ClientModuleHost
         }
 
         builder.AddClient(new EngineClientModule());
-        return new ClientModuleHost(builder.Build());
+        GameModel model = builder.Build();
+        foreach (var file in skipped)
+        {
+            model.Warn($"Skipped module assembly '{file}': it belongs to the server side.");
+        }
+
+        return new ClientModuleHost(model);
     }
 }
 

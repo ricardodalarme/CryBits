@@ -4,6 +4,8 @@
     <IsTestProject>true</IsTestProject>
     <RootNamespace>CryBits.Server.Tests</RootNamespace>
     <AssemblyName>CryBits.Server.Tests</AssemblyName>
+    <!-- The test-only module event contract needs the wire generator to load fresh. -->
+    <UseSharedCompilation>false</UseSharedCompilation>
   </PropertyGroup>
 
   <ItemGroup>
@@ -21,6 +23,9 @@
     <ProjectReference Include="../../src/CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" />
     <ProjectReference Include="../../src/CryBits.Persistence/CryBits.Persistence.csproj" />
     <ProjectReference Include="../../src/CryBits.Server/CryBits.Server.csproj" />
+    <ProjectReference Include="../../src/CryBits.CodeGen/CryBits.CodeGen.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
     <!--
       ADR-034 parity gate: the server's snapshot component bodies must stay byte-identical to the merged
       client projection (ReplicaComponentBodyReader). The reference is test-only so the gate reads the real

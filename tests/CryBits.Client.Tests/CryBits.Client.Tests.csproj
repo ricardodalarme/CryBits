@@ -30,6 +30,7 @@
   <ItemGroup>
     <ProjectReference Include="../../samples/MiningModule/Mining.Shared/Mining.Shared.csproj" />
     <ProjectReference Include="../../samples/MiningModule/Mining.Client/Mining.Client.csproj" />
+    <ProjectReference Include="../../samples/MiningModule/Mining.Server/Mining.Server.csproj" />
     <Compile Include="../CryBits.Rendering.Tests/Assets/FakeImageSource.cs;../CryBits.Rendering.Tests/Scenes/SceneFixture.cs" Link="MonoGame/%(Filename)%(Extension)" />
   </ItemGroup>
 

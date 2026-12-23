@@ -1,7 +1,10 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement.Collision;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
@@ -30,23 +33,24 @@ public sealed record MiningOptions(int ExperiencePerLevel = 100, int ReachInTile
     Writes = [typeof(Position), typeof(Movement), typeof(Vitals), typeof(NpcState), typeof(OreNode)])]
 public sealed class OreNodeSpawnSystem : ISystem
 {
-    /// <summary>The content definition the starter game gives an ore node.</summary>
-    public static readonly ContentId<NpcDefinition> NodeDefinition =
-        new(new Guid("0198f2d4-6c1a-7b3e-9d20-0000000000a1"));
-
     private const int FirstSpawnIndex = 100_000;
+
+    private MapCatalogCollision? _collision;
+    private ContentSnapshot? _collisionContent;
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
     {
         var world = context.World;
         var ores = context.Content.Definitions.Get<OreDefinition>();
-        if (ores.Count == 0 || !context.Content.Definitions.Npcs.TryGet(NodeDefinition, out _))
+        if (ores.Count == 0 || !context.Content.Definitions.Npcs.TryGet(MiningContent.NodeDefinition, out _))
         {
             return;
         }
 
         var maps = context.Content.Maps.All;
+        var existing = ExistingKeys(world);
+        var collision = GetCollision(context);
         var nextOre = 0;
         for (var mapOrdinal = 0; mapOrdinal < maps.Length; mapOrdinal++)
         {
@@ -68,51 +72,66 @@ public sealed class OreNodeSpawnSystem : ISystem
                 for (var offset = 1; offset <= 2; offset++)
                 {
                     var index = (mapOrdinal * 1000) + (spawnIndex * 10) + offset;
+                    var ore = ores.All[nextOre % ores.Count];
+                    nextOre++;
+                    var tile = new TilePosition(origin.X + offset, origin.Y);
+                    if (!map.Definition.Contains(tile)
+                        || collision.IsBlocked(map.Definition.Id, tile, EntityHandle.None))
+                    {
+                        continue;
+                    }
+
                     var key = DeterministicEntityKeys.ForNpcSlot(
                         context.Tick.WorldSeed,
                         context.Random.Zone,
                         Tick.Zero,
                         FirstSpawnIndex + index);
-                    if (Exists(world, key))
+                    if (existing.Contains(key))
                     {
-                        nextOre++;
                         continue;
                     }
 
-                    var ore = ores.All[nextOre % ores.Count];
-                    nextOre++;
-                    var tile = new TilePosition(origin.X + offset, origin.Y);
                     var position = new Position(map.Definition.Id, tile.ToWorldCenter(), Direction.Down);
                     var handle = world.Create(key);
                     world.Add(handle, position);
                     world.Add(handle, new Movement(0, MovementMode.Walk, 0, Moving: false));
                     world.Add(handle, new Vitals(1000, 0, 1000, 0));
-                    world.Add(handle, new NpcState(NodeDefinition, EntityHandle.None, index, 0));
+                    world.Add(handle, new NpcState(MiningContent.NodeDefinition, EntityHandle.None, index, 0));
                     world.Add(handle, new OreNode(ore.Id));
                     context.Spatial.Add(handle, position, collidable: false);
+                    existing.Add(key);
                 }
             }
         }
     }
 
-    private static bool Exists(World world, EntityKey key)
+    private static HashSet<EntityKey> ExistingKeys(World world)
     {
+        var keys = new HashSet<EntityKey>();
         foreach (var handle in world.Entities.Alive())
         {
-            if (world.Entities.Key(handle).Equals(key))
-            {
-                return true;
-            }
+            keys.Add(world.Entities.Key(handle));
         }
 
-        return false;
+        return keys;
+    }
+
+    private MapCatalogCollision GetCollision(in SystemContext context)
+    {
+        if (_collision is null || !ReferenceEquals(_collisionContent, context.Content))
+        {
+            _collisionContent = context.Content;
+            _collision = new MapCatalogCollision(context.Content.Maps);
+        }
+
+        return _collision;
     }
 }
 
 /// <summary>The mining rules of the sample module: starts players at level 1 and answers mine commands.</summary>
 [System(
     Name = "mygame.mining",
-    Reads = [typeof(MiningSkill), typeof(OreNode), typeof(Position), typeof(PlayerProfile)],
+    Reads = [typeof(MiningSkill), typeof(OreNode), typeof(Position), typeof(PlayerProfile), typeof(Vitals)],
     Writes = [typeof(MiningSkill)])]
 [Handles(typeof(Mine))]
 public sealed class MiningSystem(MiningOptions options) : ISystem
@@ -139,17 +158,46 @@ public sealed class MiningSystem(MiningOptions options) : ISystem
 
         foreach (ref readonly var sent in commands.Get<PlayerCommand<Mine>>())
         {
-            // Everything in the command came from a client: check that it exists, that the player is close
-            // enough, and that they are not mining faster than the game allows.
+            // Everything in the command came from a client: check that it exists, that the player is alive
+            // and close enough, and that they are not mining faster than the game allows. A refusal is a
+            // CommandRejectedEvent, never a silent skip.
             var node = sent.Command.Node;
-            if (!world.Entities.IsAlive(sent.Actor) || !world.Entities.IsAlive(node)
-                || !world.Has<MiningSkill>(sent.Actor) || !world.Has<OreNode>(node)
-                || !world.Has<Position>(sent.Actor) || !world.Has<Position>(node)
-                || !InReach(world.Read<Position>(sent.Actor), world.Read<Position>(node))
-                || !ores.TryGet(world.Read<OreNode>(node).Ore, out var ore)
-                || world.Read<MiningSkill>(sent.Actor).Level < ore.RequiredLevel
-                || world.Read<MiningSkill>(sent.Actor).ReadyAt > context.Tick.Tick.Value)
+            if (!world.Entities.IsAlive(sent.Actor)
+                || !world.Has<MiningSkill>(sent.Actor)
+                || !world.Has<Position>(sent.Actor)
+                || (world.Has<Vitals>(sent.Actor) && world.Read<Vitals>(sent.Actor).Hp <= 0))
             {
+                ModuleCommands.Reject(context, sent, CommandRejectionReason.InvalidState);
+                continue;
+            }
+
+            if (!world.Entities.IsAlive(node) || !world.Has<OreNode>(node) || !world.Has<Position>(node))
+            {
+                ModuleCommands.Reject(context, sent, CommandRejectionReason.UnknownTarget);
+                continue;
+            }
+
+            if (!InReach(world.Read<Position>(sent.Actor), world.Read<Position>(node)))
+            {
+                ModuleCommands.Reject(context, sent, CommandRejectionReason.OutOfRangeTarget);
+                continue;
+            }
+
+            if (!ores.TryGet(world.Read<OreNode>(node).Ore, out var ore))
+            {
+                ModuleCommands.Reject(context, sent, CommandRejectionReason.UnknownTarget);
+                continue;
+            }
+
+            if (world.Read<MiningSkill>(sent.Actor).Level < ore.RequiredLevel)
+            {
+                ModuleCommands.Reject(context, sent, CommandRejectionReason.InvalidState);
+                continue;
+            }
+
+            if (world.Read<MiningSkill>(sent.Actor).ReadyAt > context.Tick.Tick.Value)
+            {
+                ModuleCommands.Reject(context, sent, CommandRejectionReason.OnCooldown);
                 continue;
             }
 

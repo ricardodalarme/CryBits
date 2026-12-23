@@ -164,7 +164,7 @@ public sealed class ModuleWireTests
         var sent = new List<ModuleEvent>();
         events.Dispatch(observer, player, accumulator, (ulong)tick.Value, sent.Add);
         ModuleEvent emitted = Assert.Single(sent);
-        Assert.Equal(ModuleEventDispatcher.PlayerAudience, emitted.Audience);
+        Assert.Equal(ModuleEventAudience.Player, emitted.Audience);
         Assert.Equal(actorAlias.Value, emitted.Target);
 
         // Client side: the event decoder turns the payload back into the module event.

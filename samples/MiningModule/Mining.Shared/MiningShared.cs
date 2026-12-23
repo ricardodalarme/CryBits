@@ -4,6 +4,14 @@ using CryBits.Contracts.Modules;
 
 namespace Mining.Shared;
 
+/// <summary>Content identities and shared constants the mining parts use.</summary>
+public static class MiningContent
+{
+    /// <summary>The starter game's NPC definition used for the visible ore node.</summary>
+    public static readonly ContentId<NpcDefinition> NodeDefinition =
+        new(new Guid("0198f2d4-6c1a-7b3e-9d20-0000000000a1"));
+}
+
 /// <summary>A character's mining skill, and the tick from which they may mine again.</summary>
 [Component("mygame.mining")]
 public readonly record struct MiningSkill(int Level, int Experience, long ReadyAt = 0);

@@ -313,11 +313,6 @@ internal sealed partial class CryBitsGame : Game
             _screens.Send(() => _graph.Session.PickUpAsync(loot.Key));
         }
 
-        if (!modal && Pressed(Keys.E))
-        {
-            Talk();
-        }
-
         if (!modal)
         {
             int hotbarKey = PressedHotbarSlot(keyboard);
@@ -336,7 +331,11 @@ internal sealed partial class CryBitsGame : Game
                 _screens.UseHotbar(_screens.SelectedHotbar);
             }
 
-            RunModuleBindings(keyboard);
+            bool interactConsumed = RunModuleBindings(keyboard);
+            if (Pressed(Keys.E) && !interactConsumed)
+            {
+                Talk();
+            }
         }
 
         // One movement input per server tick, including standing, so prediction and the server process
@@ -540,27 +539,33 @@ internal sealed partial class CryBitsGame : Game
         }
     }
 
-    private void RunModuleBindings(KeyboardState keyboard)
+    private bool RunModuleBindings(KeyboardState keyboard)
     {
         var bindings = _graph.Modules.Client.Bindings;
         if (bindings.Length == 0)
         {
-            return;
+            return false;
         }
 
         ReplicaEntity? target = Nearest(EntityKind.Npc, EntityKind.GroundItem, EntityKind.Effect);
         var context = new InputContext(
-            target is { } found ? new EntityHandle(found.WireId.Value, 1) : EntityHandle.None);
+            target is { } found ? new EntityHandle(found.WireId.Value, 1) : EntityHandle.None,
+            target?.Kind,
+            target?.Npc);
+        var consumedInteract = false;
 
         foreach (var binding in bindings)
         {
             if (TryKey(binding.Key, out Keys key)
                 && keyboard.IsKeyDown(key)
-                && _previous.IsKeyUp(key))
+                && _previous.IsKeyUp(key)
+                && binding.TryRun(in context, _graph.Session))
             {
-                binding.Run(in context, _graph.Session);
+                consumedInteract |= key == Keys.E;
             }
         }
+
+        return consumedInteract;
     }
 
     private static bool TryKey(InputControl control, out Keys key)

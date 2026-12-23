@@ -93,6 +93,21 @@ public sealed class ContentBuildService
         }
 
         var effective = revision.IsEmpty ? ContentRevision.New() : revision;
+        if (modulesDirectory is not null && !Directory.Exists(modulesDirectory))
+        {
+            return new ContentBuildOutcome(
+                false,
+                1,
+                effective,
+                ContentHash.Empty,
+                null,
+                [new Diagnostic(
+                    "cli.modules.missing",
+                    DiagnosticSeverity.Error,
+                    $"The modules folder '{modulesDirectory}' does not exist.",
+                    "modules")]);
+        }
+
         var result = ContentCompiler.Compile(
             new ContentCompileRequest(
                 authoringRoot,
@@ -104,7 +119,16 @@ public sealed class ContentBuildService
 
         if (result.Success && modulesDirectory is not null)
         {
-            CopyModules(modulesDirectory, Path.GetDirectoryName(Path.GetFullPath(outputPath))!);
+            if (CopyModules(modulesDirectory, Path.GetDirectoryName(Path.GetFullPath(outputPath))!) is { } failure)
+            {
+                return new ContentBuildOutcome(
+                    false,
+                    1,
+                    effective,
+                    result.BundleHash,
+                    result.BundlePath,
+                    [.. result.Diagnostics, failure]);
+            }
         }
 
         return new ContentBuildOutcome(
@@ -116,38 +140,84 @@ public sealed class ContentBuildService
             result.Diagnostics);
     }
 
-    /// <summary>Copies module assemblies and their definitions into a game folder.</summary>
+    /// <summary>Replaces a game folder's module outputs from a module source folder.</summary>
     /// <param name="modulesDirectory">The folder holding the module DLLs and optional <c>definitions</c>.</param>
     /// <param name="outputDirectory">The game folder that receives <c>modules</c> and <c>definitions</c>.</param>
-    /// <exception cref="DirectoryNotFoundException"><paramref name="modulesDirectory"/> does not exist.</exception>
-    private static void CopyModules(string modulesDirectory, string outputDirectory)
+    /// <returns>A diagnostic when the copy failed, or <see langword="null"/> on success.</returns>
+    private static Diagnostic? CopyModules(string modulesDirectory, string outputDirectory)
     {
-        if (!Directory.Exists(modulesDirectory))
+        var staging = Path.Combine(outputDirectory, ".modules-staging");
+        try
         {
-            throw new DirectoryNotFoundException($"The modules folder '{modulesDirectory}' does not exist.");
+            if (Directory.Exists(staging))
+            {
+                Directory.Delete(staging, recursive: true);
+            }
+
+            var stagedModules = Directory.CreateDirectory(Path.Combine(staging, ModuleFolder.Name)).FullName;
+            foreach (var file in Directory.GetFiles(modulesDirectory, "*.dll").Order(StringComparer.Ordinal))
+            {
+                File.Copy(file, Path.Combine(stagedModules, Path.GetFileName(file)), overwrite: true);
+            }
+
+            var stagedDefinitions = Path.Combine(staging, "definitions");
+            var sourceDefinitions = Path.Combine(modulesDirectory, "definitions");
+            if (Directory.Exists(sourceDefinitions))
+            {
+                foreach (var file in Directory.GetFiles(sourceDefinitions, "*.json", SearchOption.AllDirectories)
+                    .Order(StringComparer.Ordinal))
+                {
+                    var target = Path.Combine(
+                        stagedDefinitions,
+                        Path.GetRelativePath(sourceDefinitions, file));
+                    Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                    File.Copy(file, target, overwrite: true);
+                }
+            }
+
+            ReplaceDirectory(stagedModules, Path.Combine(outputDirectory, ModuleFolder.Name));
+            ReplaceDirectory(stagedDefinitions, Path.Combine(outputDirectory, "definitions"));
+            return null;
+        }
+        catch (Exception exception) when (
+            exception is IOException or UnauthorizedAccessException or DirectoryNotFoundException or ArgumentException)
+        {
+            return new Diagnostic(
+                "cli.modules.copy_failed",
+                DiagnosticSeverity.Error,
+                $"The modules folder '{modulesDirectory}' could not be copied: {exception.Message}",
+                "modules");
+        }
+        finally
+        {
+            try
+            {
+                if (Directory.Exists(staging))
+                {
+                    Directory.Delete(staging, recursive: true);
+                }
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                // The staging folder is disposable; a failed cleanup must not hide the real outcome.
+            }
+        }
+    }
+
+    private static void ReplaceDirectory(string staged, string target)
+    {
+        if (Directory.Exists(target))
+        {
+            Directory.Delete(target, recursive: true);
+        }
+        else if (File.Exists(target))
+        {
+            File.Delete(target);
         }
 
-        var modules = Path.Combine(outputDirectory, ModuleFolder.Name);
-        Directory.CreateDirectory(modules);
-        foreach (var file in Directory.GetFiles(modulesDirectory, "*.dll").Order(StringComparer.Ordinal))
+        if (Directory.Exists(staged))
         {
-            File.Copy(file, Path.Combine(modules, Path.GetFileName(file)), overwrite: true);
-        }
-
-        var definitions = Path.Combine(modulesDirectory, "definitions");
-        if (!Directory.Exists(definitions))
-        {
-            return;
-        }
-
-        foreach (var file in Directory.GetFiles(definitions, "*", SearchOption.AllDirectories))
-        {
-            var target = Path.Combine(
-                outputDirectory,
-                "definitions",
-                Path.GetRelativePath(definitions, file));
-            Directory.CreateDirectory(Path.GetDirectoryName(target)!);
-            File.Copy(file, target, overwrite: true);
+            Directory.Move(staged, target);
         }
     }
 

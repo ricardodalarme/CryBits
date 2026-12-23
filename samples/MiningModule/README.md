@@ -12,6 +12,10 @@ client part.
 The module definition files live in `content/definitions/mygame.ore/`. The starter game has the
 `npc.ore_node` content definition the server part uses for the visible node.
 
+> **Not saved yet (E03-06).** `MiningSkill` and `OreNode` are module components and are not
+> persisted or replicated. The visible ore node uses the starter game's ordinary NPC definition,
+> so it appears through the NPC snapshot path; the mining skill starts fresh each session.
+
 ## Add it to the starter game
 
 ```bash

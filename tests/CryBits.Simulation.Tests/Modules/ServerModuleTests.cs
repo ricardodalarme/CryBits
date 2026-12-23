@@ -1,11 +1,22 @@
 using CryBits.Contracts.Modules;
+using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Maps;
+using CryBits.Content.Rules;
+using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Core.Time;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Buffers;
 using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Snapshots;
+using CryBits.Simulation.Tests.Motion;
+using CryBits.Simulation.Zones;
 using CryBits.Testing.Hashing;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Progression;
@@ -30,7 +41,7 @@ public sealed class ServerModuleTests
         var systems = model.Server().CreateSystems(world);
         var (player, node) = Spawn(world, Iron);
         var commands = new CommandBuffer();
-        commands.Add(new PlayerCommand<Mine>(player, new Mine(node)));
+        commands.Add(new PlayerCommand<Mine>(player, 1, new Mine(node)));
 
         TestTick.Run(systems, world, commands, Content(model));
 
@@ -52,12 +63,12 @@ public sealed class ServerModuleTests
         var (_, far) = Spawn(world, Copper, tilesAway: 2);
 
         var commands = new CommandBuffer();
-        commands.Add(new PlayerCommand<Mine>(player, new Mine(far)));
+        commands.Add(new PlayerCommand<Mine>(player, 1, new Mine(far)));
         TestTick.Run(systems, world, commands, content);
         Assert.Equal(new MiningSkill(1, 0), world.Read<MiningSkill>(player));
 
         commands = new CommandBuffer();
-        commands.Add(new PlayerCommand<Mine>(player, new Mine(near)));
+        commands.Add(new PlayerCommand<Mine>(player, 2, new Mine(near)));
         TestTick.Run(systems, world, commands, content);
         var mined = world.Read<MiningSkill>(player);
         TestTick.Run(systems, world, commands, content);
@@ -203,7 +214,7 @@ public sealed class ServerModuleTests
         var world = model.Server().CreateWorld();
         var (player, node) = Spawn(world, Copper);
         var commands = new CommandBuffer();
-        commands.Add(new PlayerCommand<Mine>(player, new Mine(node)));
+        commands.Add(new PlayerCommand<Mine>(player, 1, new Mine(node)));
 
         TestTick.Run(model.Server().CreateSystems(world), world, commands, Content(model));
 
@@ -396,6 +407,86 @@ public sealed class ServerModuleTests
 
     private static readonly ContentId<OreDefinition> Copper = new(new Guid("0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5b"));
     private static readonly ContentId<OreDefinition> Iron = new(new Guid("0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5c"));
+
+    [Fact]
+    public void The_ore_spawner_skips_blocked_and_out_of_bounds_tiles()
+    {
+        var model = Game().Build();
+        var world = model.Server().CreateWorld();
+        var content = SpawnContent();
+        var boundary = new BuffersPhaseBoundary(world);
+        SystemGraph graph = SystemGraph.Build(world.Components, model.Server().CreateDescriptors(), boundary);
+        var context = new SystemContext(
+            world,
+            content,
+            TickContext.Create(new Tick(1), new TickRate(30), content.Revision, 7),
+            new ZoneSpatialIndex(),
+            new ReplicationJournal(),
+            new ZoneRandomStreams(7, TestMapCatalog.ZoneId),
+            boundary.Commands,
+            boundary.Events,
+            boundary.Structural);
+
+        graph.Execute(in context);
+
+        EntityHandle? spawned = null;
+        foreach (var handle in world.Query<OreNode>())
+        {
+            Assert.Null(spawned);
+            spawned = handle;
+        }
+
+        Assert.NotNull(spawned);
+        Assert.Equal(new TilePosition(3, 0), world.Read<Position>(spawned.Value).Tile);
+    }
+
+    private static ContentSnapshot SpawnContent()
+    {
+        var node = new NpcDefinition
+        {
+            Id = MiningContent.NodeDefinition,
+            Name = new LocalizationKey("npc.ore_node.name"),
+            Sprite = TestMapCatalog.AssetId,
+            Behavior = NpcBehavior.Idle,
+            Stats = StatBlock.Zero,
+            Vitals = new CryBits.Content.Definitions.Vitals(1000, 0, 1000, 0),
+            AggroRangeTiles = 0,
+            MovementSpeed = 0,
+            RespawnSeconds = 5,
+        };
+        var definitions = new DefinitionSet(
+                DefinitionCatalog<ClassDefinition>.Empty,
+                DefinitionCatalog<ItemDefinition>.Empty,
+                new DefinitionCatalog<NpcDefinition>([node]),
+                DefinitionCatalog<ShopDefinition>.Empty,
+                DefinitionCatalog<TilesetDefinition>.Empty)
+            .With(new DefinitionCatalog<OreDefinition>(
+            [
+                new OreDefinition
+                {
+                    Id = Copper,
+                    Name = new LocalizationKey("ore.copper.name"),
+                    Experience = 25,
+                },
+            ]));
+        MapCatalog catalog = TestMapCatalog.Create(
+            new TileRect(0, 0, 4, 4),
+            blocked: tile => tile == new TilePosition(2, 0));
+        MapContent map = catalog.All[0];
+        var spawns = new[] { new SpawnPoint(0, new TilePosition(1, 0), Direction.Down, SpawnKind.Player) };
+        var maps = new MapCatalog(
+        [
+            new MapContent(map.Definition with { Spawns = [.. spawns] }, map.Chunks),
+        ]);
+        return new ContentSnapshot(
+            new ContentRevision(new Guid(1, 0, 0, new byte[8])),
+            ContentSchemaVersion.Current,
+            definitions,
+            maps,
+            AssetCatalog.Empty,
+            GameRules.Default,
+            LocalizationSet.Empty);
+    }
 
     private static ContentSnapshot Content(GameModel model)
     {

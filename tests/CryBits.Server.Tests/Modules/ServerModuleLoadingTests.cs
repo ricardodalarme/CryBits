@@ -1,7 +1,13 @@
+using CryBits.Client.Modules;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Contracts.Modules;
+using CryBits.Core.Hashing;
+using CryBits.Networking.Errors;
+using CryBits.Networking.Handshake;
+using CryBits.Networking.Messages;
+using CryBits.Networking.Versioning;
 using CryBits.Server.Composition;
 using CryBits.Server.Tests.Replication;
 using CryBits.Simulation.Modules;
@@ -55,6 +61,76 @@ public sealed class ServerModuleLoadingTests : IDisposable
         Assert.True(model.Events.Contains(typeof(Mined)));
         Assert.Contains(model.Server().CreateDescriptors(), d => d.SystemType == typeof(MiningSystem));
         Assert.Equal(25, Assert.Single(definitions.Get<OreDefinition>().Items).Experience);
+        Assert.Contains(
+            model.Warnings,
+            warning => warning.Contains("Mining.Client.dll", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void A_game_folder_without_modules_loads_the_engine_alone()
+    {
+        GameModel model = ServerGameState.LoadModules(
+            _folder.FullName,
+            ReplicationTestKit.NewContent(),
+            out _);
+
+        Assert.False(model.Components.Contains(typeof(MiningSkill)));
+        Assert.Equal(NetworkContract.Hash, NetworkContract.HashFor(model));
+        Assert.Empty(model.Warnings);
+    }
+
+    [Fact]
+    public void Server_and_client_agree_on_the_module_contract_and_refuse_an_engine_only_peer()
+    {
+        Modules();
+        WriteOre("""{ "id": "0198f2d4-6c1a-7b3e-9d20-5a1c2e3f4a5b", "name": "ore.copper.name", "experience": 25 }""");
+        var content = ReplicationTestKit.NewContent();
+        GameModel server = ServerGameState.LoadModules(_folder.FullName, content, out _);
+        ClientModuleHost client = ClientModuleHost.Load(_folder.FullName);
+
+        Assert.Equal(NetworkContract.HashFor(server), NetworkContract.HashFor(client.Model));
+        Assert.NotEqual(NetworkContract.Hash, NetworkContract.HashFor(server));
+        Assert.Contains(
+            client.Warnings,
+            warning => warning.Contains("Mining.Server.dll", StringComparison.Ordinal));
+
+        var handshake = new ServerHandshake(new ServerHandshakeOptions(
+            new ProtocolVersion(1, 0),
+            NetworkContract.HashFor(server),
+            Guid.NewGuid(),
+            30,
+            30,
+            content.Revision.Value,
+            ContentHash.FromUtf8("manifest"),
+            0,
+            0,
+            0,
+            Contract: NetworkContract.SummaryFor(server)));
+
+        HandshakeStep refused = handshake.AcceptClientHello(
+            new ClientHello(new ProtocolVersion(1, 0), NetworkContract.Hash, "test", content.Revision.Value, 0),
+            0,
+            100);
+        Assert.True(refused.IsRejected);
+        Assert.Equal(ProtocolErrorCode.SchemaMismatch, refused.Error!.Value.Code);
+
+        var matching = new ServerHandshake(new ServerHandshakeOptions(
+            new ProtocolVersion(1, 0),
+            NetworkContract.HashFor(server),
+            Guid.NewGuid(),
+            30,
+            30,
+            content.Revision.Value,
+            ContentHash.FromUtf8("manifest"),
+            0,
+            0,
+            0,
+            Contract: NetworkContract.SummaryFor(server)));
+        HandshakeStep accepted = matching.AcceptClientHello(
+            new ClientHello(new ProtocolVersion(1, 0), NetworkContract.HashFor(client.Model), "test", content.Revision.Value, 0),
+            0,
+            100);
+        Assert.Equal(HandshakeAction.SendServerHello, accepted.Action);
     }
 
     [Fact]

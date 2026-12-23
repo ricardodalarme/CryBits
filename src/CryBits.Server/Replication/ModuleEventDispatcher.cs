@@ -19,12 +19,6 @@ namespace CryBits.Server.Replication;
 /// </remarks>
 public sealed class ModuleEventDispatcher
 {
-    /// <summary>The audience value of an event sent to every observer of the zone.</summary>
-    public const byte ZoneAudience = 0;
-
-    /// <summary>The audience value of an event sent to one player only.</summary>
-    public const byte PlayerAudience = 1;
-
     private delegate void Capture(TickEventAccumulator accumulator);
 
     private delegate void Emit(
@@ -97,7 +91,7 @@ public sealed class ModuleEventDispatcher
             {
                 if (TryEncode(observer, zone[index].Event, out var bytes))
                 {
-                    send(new ModuleEvent(number, 0, ZoneAudience, tick, bytes));
+                    send(new ModuleEvent(number, 0, ModuleEventAudience.Zone, tick, bytes));
                 }
             }
 
@@ -111,7 +105,7 @@ public sealed class ModuleEventDispatcher
                     continue;
                 }
 
-                send(new ModuleEvent(number, alias.Value, PlayerAudience, tick, payload));
+                send(new ModuleEvent(number, alias.Value, ModuleEventAudience.Player, tick, payload));
             }
         };
 
@@ -121,13 +115,33 @@ public sealed class ModuleEventDispatcher
     private static bool TryEncode<T>(ObserverInterest observer, in T value, out ReadOnlyMemory<byte> bytes)
         where T : struct, IWireContract<T>
     {
+        var unresolved = false;
+        EntityHandle Translate(EntityHandle handle)
+        {
+            if (handle.IsNone)
+            {
+                return EntityHandle.None;
+            }
+
+            if (observer.Aliases.TryGetAlias(handle, out WireEntityId alias))
+            {
+                return new EntityHandle(alias.Value, 1);
+            }
+
+            unresolved = true;
+            return EntityHandle.None;
+        }
+
         try
         {
-            bytes = WireContract.ToBytes(
-                in value,
-                handle => observer.Aliases.TryGetAlias(handle, out var alias)
-                    ? new EntityHandle(alias.Value, 1)
-                    : EntityHandle.None);
+            byte[] encoded = WireContract.ToBytes(in value, Translate);
+            if (unresolved)
+            {
+                bytes = ReadOnlyMemory<byte>.Empty;
+                return false;
+            }
+
+            bytes = encoded;
             return true;
         }
         catch (InvalidOperationException)

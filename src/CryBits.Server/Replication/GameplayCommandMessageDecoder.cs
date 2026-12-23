@@ -172,14 +172,24 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
                 "The module command sequence does not match its frame sequence.");
         }
 
-        return _modules.TryDecode(
+        bool accepted = _modules.TryDecode(
             command.Contract,
             command.Payload.Span,
             frame.Actor,
-            handle => observer.Aliases.TryResolve(new WireEntityId(handle.Index), out var resolved)
+            command.Sequence,
+            handle => observer.Aliases.TryResolve(new WireEntityId(handle.Index), out EntityHandle resolved)
                 ? resolved
-                : EntityHandle.None,
-            destination)
+                : null,
+            destination,
+            out bool unresolvedTarget);
+        if (unresolvedTarget)
+        {
+            throw new CommandValidationException(
+                CommandRejectionReason.UnknownTarget,
+                "A module command target alias does not resolve to an entity the session can see.");
+        }
+
+        return accepted
             ? CommandDecodeStatus.Decoded
             : CommandDecodeStatus.MalformedPayload;
     }

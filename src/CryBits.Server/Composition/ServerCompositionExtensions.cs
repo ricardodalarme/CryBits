@@ -211,8 +211,9 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>(),
                 provider.GetRequiredService<PartyRegistry>(),
                 provider.GetRequiredService<ContentReadinessState>().Snapshot,
-                provider.GetService<EffectHandlerRegistry>(),
-                modules: provider.GetRequiredService<GameModel>().Server()));
+                effectHandlers: provider.GetService<EffectHandlerRegistry>(),
+                modules: provider.GetRequiredService<GameModel>().Server(),
+                services: provider));
         services.TryAddSingleton<IServerZoneLayout>(provider =>
             provider.GetRequiredService<ProductionServerZoneLayout>());
 

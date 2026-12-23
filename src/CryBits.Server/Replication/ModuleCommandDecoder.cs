@@ -15,8 +15,10 @@ public sealed class ModuleCommandDecoder : IContractVisitor
     private delegate bool Decode(
         ReadOnlySpan<byte> payload,
         EntityHandle actor,
-        Func<EntityHandle, EntityHandle>? entities,
-        CommandBuffer destination);
+        uint sequence,
+        Func<EntityHandle, EntityHandle?>? entities,
+        CommandBuffer destination,
+        out bool unresolvedTarget);
 
     private readonly Dictionary<ushort, Decode> _commands = [];
 
@@ -38,32 +40,73 @@ public sealed class ModuleCommandDecoder : IContractVisitor
     /// <param name="number">The module command number.</param>
     /// <param name="payload">The command payload bytes.</param>
     /// <param name="actor">The actor handle the server resolved for the session.</param>
-    /// <param name="entities">Maps entity aliases in the payload to zone-local handles.</param>
+    /// <param name="sequence">The frame sequence the command was sent with.</param>
+    /// <param name="entities">
+    /// Maps entity aliases in the payload to zone-local handles, returning <see langword="null"/> when the
+    /// observer cannot resolve an alias.
+    /// </param>
     /// <param name="destination">The buffer the typed command is appended to.</param>
-    /// <returns><see langword="false"/> when the number is unknown or the payload is malformed.</returns>
+    /// <param name="unresolvedTarget">
+    /// <see langword="true"/> when the payload was well formed but named an alias the observer cannot
+    /// resolve; the command is not appended.
+    /// </param>
+    /// <returns><see langword="false"/> when the number is unknown, the payload is malformed, or a target alias is unresolved.</returns>
     public bool TryDecode(
         ushort number,
         ReadOnlySpan<byte> payload,
         EntityHandle actor,
-        Func<EntityHandle, EntityHandle>? entities,
-        CommandBuffer destination)
+        uint sequence,
+        Func<EntityHandle, EntityHandle?>? entities,
+        CommandBuffer destination,
+        out bool unresolvedTarget)
     {
         ArgumentNullException.ThrowIfNull(destination);
+        unresolvedTarget = false;
         return _commands.TryGetValue(number, out var decode)
-            && decode(payload, actor, entities, destination);
+            && decode(payload, actor, sequence, entities, destination, out unresolvedTarget);
     }
 
     /// <inheritdoc />
     public void Contract<T>(string name, ushort number)
         where T : struct, IWireContract<T> =>
-        _commands[number] = (payload, actor, entities, destination) =>
+        _commands[number] = (
+            ReadOnlySpan<byte> payload,
+            EntityHandle actor,
+            uint sequence,
+            Func<EntityHandle, EntityHandle?>? entities,
+            CommandBuffer destination,
+            out bool unresolvedTarget) =>
         {
-            if (!WireContract.TryRead<T>(payload, entities, out var command))
+            unresolvedTarget = false;
+            var unresolved = false;
+            EntityHandle Translate(EntityHandle handle)
+            {
+                if (handle.IsNone || entities is null)
+                {
+                    return handle;
+                }
+
+                if (entities(handle) is { } resolved)
+                {
+                    return resolved;
+                }
+
+                unresolved = true;
+                return EntityHandle.None;
+            }
+
+            if (!WireContract.TryRead<T>(payload, Translate, out var command))
             {
                 return false;
             }
 
-            destination.Add(new PlayerCommand<T>(actor, command));
+            if (unresolved)
+            {
+                unresolvedTarget = true;
+                return false;
+            }
+
+            destination.Add(new PlayerCommand<T>(actor, sequence, command));
             return true;
         };
 }

@@ -14,13 +14,25 @@ public interface IGameModule
 }
 
 /// <summary>
-/// A command a player sent, as a system reads it. The engine fills the actor, so a module never trusts a
-/// client for it.
+/// A command a player sent, as a system reads it. The engine fills the actor and the sequence, so a module
+/// never trusts a client for either.
 /// </summary>
 /// <param name="Actor">The sending player's entity.</param>
+/// <param name="Sequence">The client sequence the command carried, echoed by a rejection.</param>
 /// <param name="Command">What they asked for. Everything in it still has to be checked.</param>
-public readonly record struct PlayerCommand<T>(EntityHandle Actor, T Command)
+public readonly record struct PlayerCommand<T>(EntityHandle Actor, uint Sequence, T Command)
     where T : struct;
+
+/// <summary>The audience values a <c>ModuleEvent</c> envelope can name.</summary>
+/// <remarks>Wire data: append only and never renumber an existing value.</remarks>
+public static class ModuleEventAudience
+{
+    /// <summary>Every observer of the zone receives the event.</summary>
+    public const byte Zone = 0;
+
+    /// <summary>Only the player named by the envelope target receives the event.</summary>
+    public const byte Player = 1;
+}
 
 /// <summary>An event a system emits for one player only.</summary>
 /// <param name="Player">The player's entity.</param>

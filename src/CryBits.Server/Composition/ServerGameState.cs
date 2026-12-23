@@ -42,7 +42,7 @@ public sealed class ServerGameState
         var readiness = new ContentReadinessState();
         if (string.IsNullOrWhiteSpace(gameFolder))
         {
-            return new ServerGameState(readiness, BuildModel([]));
+            return new ServerGameState(readiness, BuildModel([], []));
         }
 
         ContentSnapshot content = GameContent.Load(gameFolder, effects);
@@ -62,26 +62,17 @@ public sealed class ServerGameState
         ArgumentException.ThrowIfNullOrEmpty(gameFolder);
         ArgumentNullException.ThrowIfNull(content);
 
+        var skipped = new List<string>();
         IReadOnlyList<System.Reflection.Assembly> assemblies =
-            ModuleFolder.Load(gameFolder, "CryBits.Client", "CryBits.Rendering");
-        var builder = new GameBuilder().Add<RpgShared>();
-        foreach (IGameModule module in ModuleFolder.Create<IGameModule>(assemblies))
-        {
-            builder.Add(module);
-        }
-
-        foreach (IServerModule module in ModuleFolder.Create<IServerModule>(assemblies))
-        {
-            builder.AddServer(module);
-        }
-
-        builder.AddServer(new EngineServerModule());
-        GameModel model = builder.Build();
+            ModuleFolder.Load(gameFolder, skipped.Add, "CryBits.Client", "CryBits.Rendering");
+        GameModel model = BuildModel(assemblies, skipped);
         definitions = model.LoadDefinitions(gameFolder, content.Definitions);
         return model;
     }
 
-    private static GameModel BuildModel(IReadOnlyList<System.Reflection.Assembly> assemblies)
+    private static GameModel BuildModel(
+        IReadOnlyList<System.Reflection.Assembly> assemblies,
+        IReadOnlyList<string> skipped)
     {
         var builder = new GameBuilder().Add<RpgShared>();
         foreach (IGameModule module in ModuleFolder.Create<IGameModule>(assemblies))
@@ -95,7 +86,13 @@ public sealed class ServerGameState
         }
 
         builder.AddServer(new EngineServerModule());
-        return builder.Build();
+        GameModel model = builder.Build();
+        foreach (var file in skipped)
+        {
+            model.Warn($"Skipped module assembly '{file}': it belongs to the client side.");
+        }
+
+        return model;
     }
 
     /// <summary>Attaches the server part to a game even when the game adds no server module.</summary>

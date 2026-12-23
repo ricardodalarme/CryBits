@@ -2,6 +2,7 @@ using CryBits.Contracts.Commands;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Networking.Commands;
+using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Server.Interest;
 using CryBits.Server.Sessions;
@@ -98,7 +99,16 @@ public sealed class GameplayEventEmitter
     public async ValueTask<bool> EmitModuleAsync(ModuleEvent message, CancellationToken cancellationToken = default)
     {
         var payload = new System.Buffers.ArrayBufferWriter<byte>(64);
-        if (!MessageRegistry.TryWrite(MessageIds.ModuleEvent, message, payload))
+        try
+        {
+            if (!MessageRegistry.TryWrite(MessageIds.ModuleEvent, message, payload)
+                || payload.WrittenCount > FrameCodec.GetMaxPayloadLength(MessageChannel.Control))
+            {
+                SkippedEventCount++;
+                return false;
+            }
+        }
+        catch (Exception exception) when (exception is InvalidOperationException or ArgumentException)
         {
             SkippedEventCount++;
             return false;

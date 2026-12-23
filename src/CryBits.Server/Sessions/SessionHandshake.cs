@@ -2,6 +2,7 @@ using CryBits.Networking.Versioning;
 using System.Buffers;
 using System.Globalization;
 using CryBits.Content.Catalogs;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
@@ -160,6 +161,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     private readonly IContentReadiness _content;
     private readonly ILogger<SessionHandshakePipeline> _logger;
     private readonly long _initialDeadline;
+    private readonly ContentHash _contractHash;
+    private readonly System.Collections.Immutable.ImmutableArray<string> _contractSummary;
 
     private ServerHandshake _handshake;
     private ContentSnapshot? _handshakeContent;
@@ -182,6 +185,10 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     /// <param name="registration">The account creation service, or <see langword="null"/> to refuse sign-up.</param>
     /// <param name="claims">The registry that keeps a character to one session, or <see langword="null"/>.</param>
     /// <param name="remoteAddress">The peer's address for attempt limits, or <see langword="null"/>.</param>
+    /// <param name="game">
+    /// The frozen game model whose module contract is part of the handshake identity, or <see langword="null"/>
+    /// for the engine contract alone.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public SessionHandshakePipeline(
         SessionId sessionId,
@@ -196,7 +203,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         ILogger<SessionHandshakePipeline>? logger = null,
         IRegistrationService? registration = null,
         CharacterClaims? claims = null,
-        string? remoteAddress = null)
+        string? remoteAddress = null,
+        GameModel? game = null)
     {
         if (sessionId.IsEmpty)
         {
@@ -216,6 +224,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         _registration = registration;
         _claims = claims;
         _remoteAddress = remoteAddress;
+        _contractHash = game is null ? NetworkContract.Hash : NetworkContract.HashFor(game);
+        _contractSummary = game is null ? NetworkContract.DevelopmentSummary : NetworkContract.SummaryFor(game);
 
         _initialDeadline = NextDeadline(_clock.NowMilliseconds, ServerHandshakeState.AwaitingClientHello);
         _handshakeContent = _content.Snapshot;
@@ -795,7 +805,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
 
         return new ServerHandshake(new ServerHandshakeOptions(
             new ProtocolVersion(1, 0),
-            NetworkContract.Hash,
+            _contractHash,
             _sessionId.Value,
             (ushort)_options.TickRate,
             (ushort)_options.SnapshotRate,
@@ -806,7 +816,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             Capabilities: (ulong)ProtocolCapabilities.Snapshots,
             RequiredCapabilities: (ulong)ProtocolCapabilities.Snapshots,
             Deadline: deadline,
-            Contract: NetworkContract.DevelopmentSummary));
+            Contract: _contractSummary));
     }
 
     private long NextDeadline(long now, ServerHandshakeState next)

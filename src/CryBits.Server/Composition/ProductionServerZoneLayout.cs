@@ -93,6 +93,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     private readonly TradeRegistry[] _trades;
     private readonly Func<ZoneId, ulong, (ServerZoneDefinition, TradeRegistry)> _build;
     private readonly ServerModel? _modules;
+    private readonly IServiceProvider? _services;
     private readonly ILogger? _logger;
     private readonly Action<SimulationWorld>? _registerComponents;
 
@@ -130,6 +131,10 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// <param name="modules">
     /// The frozen server part of the game's modules, or <see langword="null"/> for the engine alone.
     /// </param>
+    /// <param name="services">
+    /// The service provider module systems are built from when they ask for zone services, or
+    /// <see langword="null"/> when the game's module systems need none.
+    /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="zones"/> or <paramref name="snapshotSink"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
     /// <paramref name="zones"/> is empty, names an empty identity, or declares a zone twice.
@@ -148,7 +153,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         PartyRegistry? partyRegistry = null,
         EffectHandlerRegistry? effectHandlers = null,
         Action<SimulationWorld>? registerComponents = null,
-        ServerModel? modules = null)
+        ServerModel? modules = null,
+        IServiceProvider? services = null)
     {
         ArgumentNullException.ThrowIfNull(zones);
         ArgumentNullException.ThrowIfNull(snapshotSink);
@@ -188,6 +194,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         _logger = logger;
         _registerComponents = registerComponents;
         _modules = modules;
+        _services = services;
         var parties = partyRegistry ?? new PartyRegistry(PartyRules.Default, partyStore);
         var definitions = new ServerZoneDefinition[ids.Count];
         var trades = new TradeRegistry[ids.Count];
@@ -211,7 +218,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
                 groundItemDespawnTicks,
                 snapshotOptions,
                 effectHandlers,
-                modules);
+                modules,
+                _services);
 
             return (
                 ServerZoneDefinition.Create(
@@ -367,6 +375,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// <param name="effectHandlers">The effect handlers available to each zone, or <see langword="null"/> for built-ins.</param>
     /// <param name="registerComponents">An optional hook that registers module components in every zone world.</param>
     /// <param name="modules">The frozen server part of the game's modules, or <see langword="null"/> for the engine alone.</param>
+    /// <param name="services">The service provider module systems are built from, or <see langword="null"/>.</param>
     /// <returns>The configured layout.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">A configured zone identity is not a non-empty GUID.</exception>
@@ -387,7 +396,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         ContentSnapshot? content = null,
         EffectHandlerRegistry? effectHandlers = null,
         Action<SimulationWorld>? registerComponents = null,
-        ServerModel? modules = null)
+        ServerModel? modules = null,
+        IServiceProvider? services = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -438,7 +448,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
             partyRegistry: partyRegistry,
             effectHandlers: effectHandlers,
             registerComponents: registerComponents,
-            modules: modules);
+            modules: modules,
+            services: services);
     }
 
     /// <summary>Registers the seventeen published component ids in one world.</summary>
@@ -509,7 +520,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         int groundItemDespawnTicks,
         CharacterSnapshotOptions? snapshotOptions,
         EffectHandlerRegistry? effectHandlers,
-        ServerModel? modules)
+        ServerModel? modules,
+        IServiceProvider? services)
     {
         var effectSystem = new EffectSystem(trades, effectHandlers ?? modules?.EffectHandlers);
         ISystem[] systems =
@@ -547,7 +559,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
 
         if (modules is not null)
         {
-            descriptors.AddRange(modules.CreateDescriptors());
+            descriptors.AddRange(modules.CreateDescriptors(services));
         }
 
         return [.. descriptors];
