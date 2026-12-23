@@ -768,11 +768,28 @@ public sealed class OnlineTwoPlayerTests
     }
 
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Two_players_finish_the_slice_from_sign_up_to_return_after_a_server_restart(bool lossy)
+    [InlineData("clean")]
+    [InlineData("loss")]
+    [InlineData("duplicate")]
+    [InlineData("reorder")]
+    [InlineData("combined")]
+    public async Task Two_players_finish_the_slice_from_sign_up_to_return_after_a_server_restart(string condition)
     {
-        CancellationToken ct = TestContext.Current.CancellationToken;
+        FaultProfile profile = FaultProfile.ByName(condition);
+        TestContext.Current.TestOutputHelper?.WriteLine(
+            $"Slice fault matrix condition {profile} (seed=0x{profile.Seed:X16})");
+        try
+        {
+            await RunSliceAsync(profile, TestContext.Current.CancellationToken);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            Assert.Fail($"Slice fault matrix condition {profile.Name} failed; seed=0x{profile.Seed:X16}: {exception}");
+        }
+    }
+
+    private async Task RunSliceAsync(FaultProfile profile, CancellationToken ct)
+    {
         DirectoryInfo folder = Directory.CreateTempSubdirectory("crybits-slice-");
         Server? server = null;
         FaultyUdpProxy? proxy = null;
@@ -785,9 +802,9 @@ public sealed class OnlineTwoPlayerTests
             server = await Server.StartAsync(folder, ct, deleteFolder: false);
             GameFolder gameFolder = GameFolder.Open(server.Game, new ContentCache());
             ContentSnapshot content = gameFolder.Snapshot;
-            if (lossy)
+            if (profile.HasFaults)
             {
-                proxy = new FaultyUdpProxy(server.Endpoint, TimeSpan.FromMilliseconds(10), 25, TimeSpan.FromMilliseconds(5));
+                proxy = new FaultyUdpProxy(server.Endpoint, profile);
             }
 
             alice = server.Client(proxy?.Address);
@@ -960,9 +977,9 @@ public sealed class OnlineTwoPlayerTests
             }
 
             server = await Server.StartAsync(folder, ct, deleteFolder: false);
-            if (lossy)
+            if (profile.HasFaults)
             {
-                proxy = new FaultyUdpProxy(server.Endpoint, TimeSpan.FromMilliseconds(10), 25, TimeSpan.FromMilliseconds(5));
+                proxy = new FaultyUdpProxy(server.Endpoint, profile);
             }
 
             alice = server.Client(proxy?.Address);
@@ -979,7 +996,14 @@ public sealed class OnlineTwoPlayerTests
                 proxyDropped += proxy.Dropped;
                 proxyForwarded += proxy.Forwarded;
                 Assert.True(proxyForwarded > 0, "the proxy forwarded traffic");
-                Assert.True(proxyDropped > 0, "the proxy dropped packets under loss");
+                if (profile.LossPermille > 0)
+                {
+                    Assert.True(proxyDropped > 0, "the proxy dropped packets under loss");
+                }
+                else
+                {
+                    Assert.Equal(0, proxyDropped);
+                }
             }
         }
         finally

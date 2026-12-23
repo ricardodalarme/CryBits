@@ -7,27 +7,58 @@ using CryBits.Networking.Abstractions;
 namespace CryBits.EndToEnd.Tests;
 
 /// <summary>
-/// A real UDP relay on this computer that delays and drops datagrams, so a slice test can run over a bad
-/// link without changing the server or client code.
+/// A real UDP relay on this computer that drops, delays, repeats and reorders datagrams with a fixed
+/// seed, so a slice test can run over a bad link without changing the server or client code.
 /// </summary>
 internal sealed class FaultyUdpProxy : IAsyncDisposable
 {
     private readonly Socket _front;
     private readonly IPEndPoint _server;
-    private readonly TimeSpan _delay;
-    private readonly TimeSpan _jitter;
-    private readonly int _dropEvery;
+    private readonly FaultProfile _profile;
     private readonly CancellationTokenSource _stop = new();
     private readonly Dictionary<IPEndPoint, Session> _sessions = [];
     private readonly Lock _lock = new();
     private readonly Task _accept;
     private int _sessionOrdinal;
 
+    /// <summary>Creates a proxy with the conventional delay/loss settings.</summary>
+    /// <param name="server">The real server address.</param>
+    /// <param name="delay">The one-way base delay.</param>
+    /// <param name="lossPermille">How often a datagram is dropped, in permille.</param>
+    /// <param name="jitter">The uniform jitter upper bound, when any.</param>
     public FaultyUdpProxy(TransportAddress server, TimeSpan delay, int lossPermille, TimeSpan? jitter = null)
+        : this(
+            server,
+            new FaultProfile(
+                "custom",
+                0xE05_0700_1000UL,
+                LossPermille: lossPermille,
+                Delay: delay,
+                Jitter: jitter ?? TimeSpan.Zero))
     {
-        _delay = delay;
-        _jitter = jitter ?? TimeSpan.Zero;
-        _dropEvery = lossPermille > 0 ? Math.Max(1, 1000 / lossPermille) : 0;
+    }
+
+    /// <summary>Creates a proxy for one matrix condition.</summary>
+    /// <param name="server">The real server address.</param>
+    /// <param name="profile">The seeded condition to apply in both directions.</param>
+    public FaultyUdpProxy(TransportAddress server, FaultProfile profile)
+    {
+        ArgumentNullException.ThrowIfNull(profile);
+        if (profile.ReorderPermille > 0 && profile.ReorderDelay <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(profile),
+                "A non-zero reorder rate needs a positive reorder delay.");
+        }
+
+        if (profile.DuplicationPermille > 0 && profile.DuplicateDelay <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(profile),
+                "A non-zero duplication rate needs a positive duplicate delay.");
+        }
+
+        _profile = profile;
         _server = new IPEndPoint(IPAddress.Parse(server.Host), server.Port);
         _front = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
         _front.Bind(new IPEndPoint(IPAddress.Loopback, 0));
@@ -35,9 +66,17 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
         _accept = Task.Run(AcceptAsync);
     }
 
+    /// <summary>The local loopback port the clients connect to.</summary>
     public int Port { get; }
 
+    /// <summary>The loopback address and port clients connect to.</summary>
     public string Address => "127.0.0.1:" + Port;
+
+    /// <summary>The seeded condition applied in both directions.</summary>
+    public FaultProfile Profile => _profile;
+
+    /// <summary>The fixed seed of the condition.</summary>
+    public ulong Seed => _profile.Seed;
 
     /// <summary>The datagrams the proxy dropped, in both directions.</summary>
     public long Dropped => Interlocked.Read(ref _dropped);
@@ -51,6 +90,7 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
     /// <summary>The captured raw datagrams, when <see cref="Capture"/> is enabled.</summary>
     public ConcurrentQueue<byte[]> Captured { get; } = new();
 
+    /// <summary>Stops the relay and releases both sockets.</summary>
     public async ValueTask DisposeAsync()
     {
         _stop.Cancel();
@@ -138,10 +178,9 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
         private readonly FaultyUdpProxy _proxy;
         private readonly IPEndPoint _client;
         private readonly Socket _upstream;
-        private readonly DeterministicRandom _random;
+        private DeterministicRandom _random;
         private readonly Lock _randomLock = new();
         private readonly CancellationTokenSource _stop;
-        private int _datagramOrdinal;
 
         public Session(FaultyUdpProxy proxy, IPEndPoint client)
         {
@@ -150,7 +189,9 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
             _stop = CancellationTokenSource.CreateLinkedTokenSource(proxy._stop.Token);
             _upstream = new Socket(AddressFamily.InterNetwork, SocketType.Dgram, ProtocolType.Udp);
             _upstream.Bind(new IPEndPoint(IPAddress.Loopback, 0));
-            _random = DeterministicRandom.Create((ulong)Interlocked.Increment(ref proxy._sessionOrdinal) * 7919UL + 17UL);
+            ulong ordinal = (ulong)Interlocked.Increment(ref proxy._sessionOrdinal);
+            _random = DeterministicRandom.Create(
+                proxy._profile.Seed ^ (ordinal * 0x9E37_79B9_7F4A_7C15UL));
             _ = Task.Run(ReceiveRepliesAsync);
         }
 
@@ -191,23 +232,53 @@ internal sealed class FaultyUdpProxy : IAsyncDisposable
                 _proxy.Captured.Enqueue(data);
             }
 
-            int jitterMs;
+            FaultProfile profile = _proxy._profile;
+            bool lost;
+            bool duplicate;
+            TimeSpan delay;
+            TimeSpan duplicateDelay;
+
             lock (_randomLock)
             {
-                jitterMs = _proxy._jitter > TimeSpan.Zero
-                    ? _random.NextInt32(Math.Max(1, (int)_proxy._jitter.TotalMilliseconds + 1))
+                // Every datagram draws the same four values in the same order, so a fixed seed always
+                // decides the same loss, duplication, reorder and jitter pattern.
+                int lossDraw = _random.NextInt32(1000);
+                int duplicateDraw = _random.NextInt32(1000);
+                int reorderDraw = _random.NextInt32(1000);
+                int jitterMs = profile.Jitter > TimeSpan.Zero
+                    ? _random.NextInt32(Math.Max(1, (int)profile.Jitter.TotalMilliseconds + 1))
                     : 0;
+                int reorderFactor = 1 + _random.NextInt32(4);
+
+                lost = profile.LossPermille > 0 && lossDraw < profile.LossPermille;
+                duplicate = profile.DuplicationPermille > 0 && duplicateDraw < profile.DuplicationPermille;
+                bool reordered = profile.ReorderPermille > 0 && reorderDraw < profile.ReorderPermille;
+
+                delay = profile.Delay
+                    + TimeSpan.FromMilliseconds(jitterMs)
+                    + (reordered ? profile.ReorderDelay * reorderFactor : TimeSpan.Zero);
+                duplicateDelay = profile.DuplicateDelay;
             }
 
-            // Drop one in every N datagrams deterministically, so the loss is repeatable and always present.
-            int ordinal = Interlocked.Increment(ref _datagramOrdinal);
-            if (_proxy._dropEvery > 0 && ordinal % _proxy._dropEvery == 0)
+            if (lost)
             {
                 _proxy.Record(forwarded: false);
                 return;
             }
 
-            TimeSpan delay = _proxy._delay + TimeSpan.FromMilliseconds(jitterMs);
+            Task first = ForwardAsync(data, toServer, delay);
+            if (!duplicate)
+            {
+                await first.ConfigureAwait(false);
+                return;
+            }
+
+            Task second = ForwardAsync(data, toServer, delay + duplicateDelay);
+            await Task.WhenAll(first, second).ConfigureAwait(false);
+        }
+
+        private async Task ForwardAsync(byte[] data, bool toServer, TimeSpan delay)
+        {
             if (delay > TimeSpan.Zero)
             {
                 try
