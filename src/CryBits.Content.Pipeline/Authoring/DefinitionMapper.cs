@@ -809,6 +809,9 @@ internal static class DefinitionMapper
             Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
             Sprite = new AssetId(AuthoringValues.RequiredGuid(diagnostics, dto.Sprite, source, "sprite")),
             Behavior = AuthoringValues.Enum<NpcBehavior>(diagnostics, dto.Behavior, source, "behavior"),
+            Appears = dto.Appears is null
+                ? NpcPresence.Always
+                : AuthoringValues.Enum<NpcPresence>(diagnostics, dto.Appears, source, "appears"),
             Stats = new StatBlock(
                 AuthoringValues.Int(diagnostics, dto.Stats?.Strength, source, "stats.strength"),
                 AuthoringValues.Int(diagnostics, dto.Stats?.Endurance, source, "stats.endurance"),
@@ -1028,6 +1031,8 @@ internal static class DefinitionMapper
             Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
             Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
             Items = [.. items],
+            OpenHour = Math.Clamp(dto.OpenHour ?? 0, 0, 23),
+            CloseHour = Math.Clamp(dto.CloseHour ?? 0, 0, 23),
         };
     }
 

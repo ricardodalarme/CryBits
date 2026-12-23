@@ -85,6 +85,8 @@ internal static class AiTestKit
     /// <param name="secondMapZone">
     /// The zone that owns <see cref="SecondMap"/>, or <see langword="null"/> for <see cref="OtherZone"/>.
     /// </param>
+    /// <param name="clock">Day and night; none by default.</param>
+    /// <param name="aggressiveAppears">When the aggressive NPC is about.</param>
     /// <returns>The pinned content snapshot.</returns>
     internal static ContentSnapshot NewContent(
         Func<TilePosition, bool>? blocked = null,
@@ -95,7 +97,9 @@ internal static class AiTestKit
         MovementRules? movement = null,
         int npcSpeed = 64,
         int aggroRangeTiles = 4,
-        ZoneId? secondMapZone = null)
+        ZoneId? secondMapZone = null,
+        ClockRules clock = default,
+        NpcPresence aggressiveAppears = NpcPresence.Always)
     {
         var classes = new DefinitionCatalog<ClassDefinition>(
         [
@@ -115,7 +119,7 @@ internal static class AiTestKit
 
         var npcs = new DefinitionCatalog<NpcDefinition>(
         [
-            Npc(AggressiveNpc, NpcBehavior.Aggressive, npcSpeed, aggroRangeTiles),
+            Npc(AggressiveNpc, NpcBehavior.Aggressive, npcSpeed, aggroRangeTiles) with { Appears = aggressiveAppears },
             Npc(WanderNpc, NpcBehavior.Wander),
             Npc(FleeNpc, NpcBehavior.Flee),
             Npc(IdleNpc, NpcBehavior.Idle),
@@ -127,7 +131,10 @@ internal static class AiTestKit
             new VitalsRules(0, 0, 0),
             GameRules.Default.Progression,
             GameRules.Default.Loot,
-            GameRules.Default.Shops);
+            GameRules.Default.Shops)
+        {
+            Clock = clock,
+        };
 
         return new ContentSnapshot(
             Revision,

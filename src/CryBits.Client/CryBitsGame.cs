@@ -175,7 +175,10 @@ internal sealed partial class CryBitsGame : Game
 
         if (_screens.Screen == "Hud" && CurrentMap() is { } sky)
         {
+            _world.ClockOffset = _graph.Session.ClockOffset;
+            _world.TickRate = _graph.Session.TickRate;
             _world.UpdateSky(gameTime.ElapsedGameTime.TotalSeconds, sky);
+            _screens.TellTime(_world.MinuteOfDay);
         }
 
         Hear();

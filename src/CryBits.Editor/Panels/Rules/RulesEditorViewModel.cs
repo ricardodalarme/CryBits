@@ -54,6 +54,11 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
             Fair("Damage between players (percent)", f => f.PlayerDamagePercent, (f, v) => f with { PlayerDamagePercent = v }),
             Fair("Protect players who are talking or shopping (1 yes, 0 no)", f => f.ProtectWhileBusy ? 1 : 0, (f, v) => f with { ProtectWhileBusy = Flag(v) }),
             Field("Screen", "Tile size (pixels)", r => r.TileSize, (r, v) => r with { TileSize = v }),
+            Clock("Day length (real minutes, 0 = no clock)", c => c.DayMinutes, (c, v) => c with { DayMinutes = Within(v, ClockRules.MaxDayMinutes) }),
+            Clock("Start hour", c => c.StartHour, (c, v) => c with { StartHour = Within(v, 23) }),
+            Clock("Night ends at (hour)", c => c.DawnHour, (c, v) => c with { DawnHour = Within(v, 23) }),
+            Clock("Night begins at (hour)", c => c.DuskHour, (c, v) => c with { DuskHour = Within(v, 23) }),
+            Clock("Night darkness (0 to 100)", c => c.NightDarkness, (c, v) => c with { NightDarkness = Within(v, 100) }),
             Field("Loot and shops", "Drop chance (per mille)", r => r.Loot.GlobalChanceMultiplierPerMille, (r, v) => r with { Loot = new LootRules(v) }),
             Field("Loot and shops", "Buy price (per mille)", r => r.Shops.BuyMultiplierPerMille, (r, v) => r with { Shops = new ShopRules(v, r.Shops.SellMultiplierPerMille) }),
             Field("Loot and shops", "Sell price (per mille)", r => r.Shops.SellMultiplierPerMille, (r, v) => r with { Shops = new ShopRules(r.Shops.BuyMultiplierPerMille, v) }),
@@ -149,6 +154,14 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
         1 => true,
         _ => throw new ArgumentOutOfRangeException(nameof(value), value, "Type 1 for yes or 0 for no."),
     };
+
+    private RuleField Clock(string label, Func<ClockRules, int> read, Func<ClockRules, int, ClockRules> write) =>
+        Field("Day and night", label, r => read(r.Clock), (r, v) => r with { Clock = write(r.Clock, v) });
+
+    private static int Within(int value, int most) =>
+        value >= 0 && value <= most
+            ? value
+            : throw new ArgumentOutOfRangeException(nameof(value), FormattableString.Invariant($"Type a number from 0 to {most}."));
 
     private RuleField Movement(string label, Func<MovementRules, int> read, Func<MovementRules, int, MovementRules> write) =>
         Field("Movement", label, r => read(r.Movement), (r, v) => r with { Movement = write(r.Movement, v) });

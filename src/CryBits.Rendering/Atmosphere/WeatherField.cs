@@ -133,8 +133,9 @@ public static class WeatherField
 
         var tileWidth = width * pixel;
         var tileHeight = height * pixel;
-        var driftX = Snap((long)(seconds * 6 * pixel), pixel);
-        var driftY = Snap((long)(seconds * 2 * pixel), pixel);
+        // Wrapped first: the sky's time counts from long ago.
+        var driftX = Snap(Wrap((long)(seconds * 6 * pixel), tileWidth), pixel);
+        var driftY = Snap(Wrap((long)(seconds * 2 * pixel), tileHeight), pixel);
         var startX = view.X - (int)Wrap(view.X - driftX, tileWidth);
         var startY = view.Y - (int)Wrap(view.Y - driftY, tileHeight);
         for (var y = startY; y < view.Bottom; y += tileHeight)

@@ -1,6 +1,13 @@
 {
   "fallbackLocale": "en",
   "tileSize": 16,
+  "clock": {
+    "dayMinutes": 24,
+    "startHour": 8,
+    "dawnHour": 6,
+    "duskHour": 19,
+    "nightDarkness": 75
+  },
   "movement": {
     "walkUnitsPerTick": 140,
     "runUnitsPerTick": 220,

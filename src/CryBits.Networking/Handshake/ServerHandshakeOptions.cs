@@ -21,6 +21,7 @@ namespace CryBits.Networking.Handshake;
 /// units. <see cref="long.MaxValue"/> means no deadline.
 /// </param>
 /// <param name="Contract">This build's contract summary, to name a mismatch.</param>
+/// <param name="ClockOffset">World ticks that had passed when this server's ticks started.</param>
 /// <param name="TokenAuthenticated">Whether the verified connect token already established the account.</param>
 public readonly record struct ServerHandshakeOptions(
     ProtocolVersion Version,
@@ -36,4 +37,5 @@ public readonly record struct ServerHandshakeOptions(
     ulong RequiredCapabilities = 0,
     long Deadline = long.MaxValue,
     ImmutableArray<string> Contract = default,
-    bool TokenAuthenticated = false);
+    bool TokenAuthenticated = false,
+    ulong ClockOffset = 0);

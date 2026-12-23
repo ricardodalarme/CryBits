@@ -437,6 +437,8 @@ internal sealed class NpcDto
     public string? Conversation { get; set; }
 
     public int? RespawnSeconds { get; set; }
+
+    public string? Appears { get; set; }
 }
 
 internal sealed class DialogueDto
@@ -524,6 +526,10 @@ internal sealed class ShopDto
     public string? Description { get; set; }
 
     public List<ShopItemDto>? Items { get; set; }
+
+    public int? OpenHour { get; set; }
+
+    public int? CloseHour { get; set; }
 }
 
 internal sealed class TilesetDto
@@ -827,6 +833,8 @@ internal sealed class RulesDocumentDto
     public ShopRulesDto? Shops { get; set; }
 
     public FairPlayRulesDto? FairPlay { get; set; }
+
+    public ClockDto? Clock { get; set; }
 }
 
 internal sealed class FairPlayRulesDto
@@ -868,6 +876,19 @@ internal sealed class FairPlayRulesDto
     public int? PlayerDamagePercent { get; set; }
 
     public bool? ProtectWhileBusy { get; set; }
+}
+
+internal sealed class ClockDto
+{
+    public int? DayMinutes { get; set; }
+
+    public int? StartHour { get; set; }
+
+    public int? DawnHour { get; set; }
+
+    public int? DuskHour { get; set; }
+
+    public int? NightDarkness { get; set; }
 }
 
 internal sealed class MovementRulesDto

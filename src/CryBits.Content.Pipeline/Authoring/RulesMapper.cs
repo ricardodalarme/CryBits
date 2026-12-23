@@ -99,6 +99,11 @@ internal static class RulesMapper
             }
         }
 
+        if (document.Clock is { } clock)
+        {
+            rules = rules with { Clock = MapClock(clock, source, diagnostics) };
+        }
+
         return new MappedRules(rules, fallback);
     }
 
@@ -182,6 +187,34 @@ internal static class RulesMapper
             AuthoringValues.Int(diagnostics, dto.MaxLevel, source, "maxLevel"),
             AuthoringValues.Int(diagnostics, dto.StatPointsPerLevel, source, "statPointsPerLevel"),
             AuthoringValues.Int(diagnostics, dto.PartySharePercent, source, "partySharePercent"));
+
+    private static ClockRules MapClock(ClockDto dto, string source, CompileDiagnosticBag diagnostics)
+    {
+        int Value(int? value, int fallback, int most, string field)
+        {
+            var chosen = value ?? fallback;
+            if (chosen >= 0 && chosen <= most)
+            {
+                return chosen;
+            }
+
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                FormattableString.Invariant($"The clock value {field} is out of range."),
+                CompileSources.Entry(source, "clock"),
+                FormattableString.Invariant($"Use a value from 0 to {most}."));
+            return fallback;
+        }
+
+        return new ClockRules
+        {
+            DayMinutes = Value(dto.DayMinutes, 0, ClockRules.MaxDayMinutes, "dayMinutes"),
+            StartHour = Value(dto.StartHour, 8, 23, "startHour"),
+            DawnHour = Value(dto.DawnHour, 6, 23, "dawnHour"),
+            DuskHour = Value(dto.DuskHour, 19, 23, "duskHour"),
+            NightDarkness = Value(dto.NightDarkness, 75, 100, "nightDarkness"),
+        };
+    }
 
     private static LootRules MapLoot(
         LootRulesDto dto,

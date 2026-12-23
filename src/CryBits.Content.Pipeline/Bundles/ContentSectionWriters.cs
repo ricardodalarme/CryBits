@@ -127,6 +127,7 @@ internal static class ContentSectionWriters
             WriteOptionalString(writer, definition.Dialogue);
             WriteOptionalGuid(writer, definition.Shop?.Value);
             writer.WriteInt32(definition.RespawnSeconds);
+            writer.WriteInt32((int)definition.Appears);
             WriteResistances(writer, definition.Resistances);
         }
 
@@ -141,6 +142,9 @@ internal static class ContentSectionWriters
                 writer.WriteInt32(item.BuyPrice);
                 writer.WriteInt32(item.SellPrice);
             }
+
+            writer.WriteInt32(definition.OpenHour);
+            writer.WriteInt32(definition.CloseHour);
         }
 
         writer.WriteUInt32(checked((uint)definitions.Tilesets.Count));
@@ -442,6 +446,11 @@ internal static class ContentSectionWriters
         writer.WriteInt32(rules.FairPlay.MaxLevelDifference);
         writer.WriteInt32(rules.FairPlay.PlayerDamagePercent);
         writer.WriteBool(rules.FairPlay.ProtectWhileBusy);
+        writer.WriteInt32(rules.Clock.DayMinutes);
+        writer.WriteInt32(rules.Clock.StartHour);
+        writer.WriteInt32(rules.Clock.DawnHour);
+        writer.WriteInt32(rules.Clock.DuskHour);
+        writer.WriteInt32(rules.Clock.NightDarkness);
         return writer.ToArray();
     }
 

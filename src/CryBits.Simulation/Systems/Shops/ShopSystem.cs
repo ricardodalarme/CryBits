@@ -9,6 +9,7 @@ using CryBits.Contracts.Events;
 using CryBits.Simulation.Domain.History;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Inventory;
 using EquipmentSystemType = CryBits.Simulation.Systems.Equipment.EquipmentSystem;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
@@ -124,6 +125,7 @@ public sealed class ShopSystem : ISystem
     /// <param name="content">The pinned content snapshot that resolves the NPC and shop definitions.</param>
     /// <param name="actor">The entity that opens the shop; it must own a <see cref="ShopSession"/>.</param>
     /// <param name="npc">The NPC whose definition names the shop.</param>
+    /// <param name="hour">The hour of the game day, which decides whether the shop is open; noon for a caller without a clock.</param>
     /// <param name="reason">
     /// <see cref="CommandRejectionReason.InvalidState"/> on success; otherwise the reason nothing changed.
     /// </param>
@@ -144,7 +146,8 @@ public sealed class ShopSystem : ISystem
         ContentSnapshot content,
         EntityHandle actor,
         EntityHandle npc,
-        out CommandRejectionReason reason)
+        out CommandRejectionReason reason,
+        int hour = 12)
     {
         reason = CommandRejectionReason.InvalidState;
 
@@ -174,8 +177,14 @@ public sealed class ShopSystem : ISystem
             return false;
         }
 
-        if (!content.Definitions.Shops.TryGet(shopId, out _))
+        if (!content.Definitions.Shops.TryGet(shopId, out var shop))
         {
+            return false;
+        }
+
+        if (content.Rules.Clock.Runs && !shop.IsOpenAt(hour))
+        {
+            reason = CommandRejectionReason.ShopClosed;
             return false;
         }
 
@@ -262,7 +271,8 @@ public sealed class ShopSystem : ISystem
 
             var invalid = IsDead(world, handle)
                 || (world.Has<ZoneTransfer>(handle) && world.Read<ZoneTransfer>(handle).HasTarget)
-                || !context.Content.Definitions.Shops.TryGet(session.Shop, out _)
+                || !context.Content.Definitions.Shops.TryGet(session.Shop, out var shop)
+                || (context.Content.Rules.Clock.Runs && !shop.IsOpenAt(WorldTime.Hour(context)))
                 || !HasKeeperNearby(context, world, handle, session.Shop);
 
             if (invalid)

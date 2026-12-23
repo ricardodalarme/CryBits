@@ -654,6 +654,12 @@ internal static class DefinitionSectionReader
                 ? new ContentId<ShopDefinition>(RequireIdentity(shopId, "npc shop"))
                 : (ContentId<ShopDefinition>?)null;
             var respawnSeconds = reader.ReadInt32();
+            var appears = reader.ReadInt32();
+            if (appears is < 0 or > (int)NpcPresence.ByNight)
+            {
+                throw new SectionDecodeException("An NPC presence is unknown.", reader.Offset);
+            }
+
             var npcResistances = ReadResistances(ref reader);
 
             builder.Add(
@@ -673,6 +679,7 @@ internal static class DefinitionSectionReader
                     Dialogue = dialogue,
                     Shop = shop,
                     RespawnSeconds = respawnSeconds,
+                    Appears = (NpcPresence)appears,
                     Resistances = npcResistances,
                 });
         }
@@ -708,6 +715,8 @@ internal static class DefinitionSectionReader
                     Name = name,
                     Description = description,
                     Items = items.MoveToImmutable(),
+                    OpenHour = reader.ReadInt32(),
+                    CloseHour = reader.ReadInt32(),
                 });
         }
 

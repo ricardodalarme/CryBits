@@ -129,7 +129,8 @@ public sealed class ServerHandshake
             _options.SnapshotRate,
             _options.ContentManifestHash,
             _options.ServerTick,
-            _options.Capabilities);
+            _options.Capabilities,
+            _options.ClockOffset);
     }
 
     /// <summary>Accepts the client's opening message.</summary>

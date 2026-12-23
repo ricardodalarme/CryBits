@@ -105,6 +105,7 @@ internal static class InventoryTestKit
     /// <param name="withShopDefinition">Whether the shop definition is published at all.</param>
     /// <param name="includeWarpMap">Whether the second map is published, for cross-map interactions.</param>
     /// <param name="rules">The game rules, or <see langword="null"/> for the fixture rules.</param>
+    /// <param name="shopHours">When the shop opens and closes.</param>
     /// <returns>The pinned content snapshot.</returns>
     internal static ContentSnapshot NewContent(
         bool withCurrency = true,
@@ -115,7 +116,8 @@ internal static class InventoryTestKit
         int elixirSellPrice = 4,
         bool withShopDefinition = true,
         bool includeWarpMap = false,
-        GameRules? rules = null)
+        GameRules? rules = null,
+        (int Open, int Close) shopHours = default)
     {
         var classes = new DefinitionCatalog<ClassDefinition>(
         [
@@ -281,6 +283,8 @@ internal static class InventoryTestKit
                     Id = Market,
                     Name = new LocalizationKey("shop.market.name"),
                     Items = [.. shopItems],
+                    OpenHour = shopHours.Open,
+                    CloseHour = shopHours.Close,
                 },
             ])
             : DefinitionCatalog<ShopDefinition>.Empty;

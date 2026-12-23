@@ -31,6 +31,22 @@ public sealed class ShopSystemTests
         Assert.Equal(InventoryTestKit.Market, session.Shop);
     }
 
+    /// <summary>A shop refuses outside its hours, and says why.</summary>
+    [Fact]
+    public void Open_refuses_a_closed_shop()
+    {
+        var content = InventoryTestKit.NewContent(
+            rules: InventoryTestKit.Rules() with { Clock = new() { DayMinutes = 24 } },
+            shopHours: (8, 19));
+        var zone = InventoryTestKit.NewZone(content, null);
+        var player = zone.AddPlayer(1, new TilePosition(1, 1));
+        var npc = zone.AddNpc(2, new TilePosition(2, 1), InventoryTestKit.Merchant);
+
+        Assert.False(ShopSystem.TryOpen(zone.World, content, player, npc, out var reason, hour: 20));
+        Assert.Equal(CommandRejectionReason.ShopClosed, reason);
+        Assert.True(ShopSystem.TryOpen(zone.World, content, player, npc, out _, hour: 8));
+    }
+
     /// <summary>An NPC outside interaction range cannot be used to open its shop.</summary>
     [Fact]
     public void Open_rejects_an_out_of_range_npc()

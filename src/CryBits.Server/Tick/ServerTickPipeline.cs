@@ -163,6 +163,9 @@ public sealed class ServerTickPipeline : ITickStep
     }
 
     /// <inheritdoc />
+    /// <summary>World ticks that had passed when the server started.</summary>
+    public ulong ClockOffset { get; init; }
+
     public TickResult Execute(Tick tick)
     {
         // The persistence boundary debounces in authoritative ticks, so it must know the tick before the
@@ -281,7 +284,10 @@ public sealed class ServerTickPipeline : ITickStep
             zone.BeginTick(tick, content);
             boundary.BeginTick();
 
-            var tickContext = TickContext.Create(tick, _rate, content.Revision, zone.WorldSeed);
+            var tickContext = TickContext.Create(tick, _rate, content.Revision, zone.WorldSeed) with
+            {
+                ClockOffset = ClockOffset,
+            };
 
             var context = new SystemContext(
                 zone.World,

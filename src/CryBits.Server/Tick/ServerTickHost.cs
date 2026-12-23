@@ -314,7 +314,10 @@ public sealed class ServerTickHost :
             loggerFactory.CreateLogger<ServerTickPipeline>(),
             this,
             this,
-            spawnStep: this);
+            spawnStep: this)
+        {
+            ClockOffset = _options.ClockOffset,
+        };
 
         _driver = new ServerTickDriver(
             this,

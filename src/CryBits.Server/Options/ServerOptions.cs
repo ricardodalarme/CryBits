@@ -19,6 +19,8 @@ public sealed record ServerOptions
     /// <summary>The configuration section the host binds by default.</summary>
     public const string SectionName = "Server";
 
+    private readonly DateTimeOffset _readAt = TimeProvider.System.GetUtcNow();
+
     /// <summary>The lowest supported tick rate.</summary>
     public const int MinRate = 1;
 
@@ -108,6 +110,12 @@ public sealed record ServerOptions
     /// <summary>A file a development server records its simulation inputs into, for replay; empty for none.</summary>
     public string Record { get; init; } = "";
 
+    /// <summary>
+    /// Whether the clock of the game follows real time, so it goes on while the server is down. Off, a
+    /// server starts at the start hour of the rules, which tests and replays rely on.
+    /// </summary>
+    public bool ClockFollowsRealTime { get; init; }
+
     /// <summary>The listener address.</summary>
     public ServerNetworkOptions Network { get; init; } = new();
 
@@ -133,6 +141,15 @@ public sealed record ServerOptions
     /// <summary>Builds a validated tick rate from <see cref="TickRate"/>.</summary>
     /// <returns>The tick rate.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
+    /// <summary>
+    /// World ticks that had passed when these options were read. The same for every reader, and zero
+    /// unless the clock follows real time; a recorded game never does, so its replay matches.
+    /// </summary>
+    public ulong ClockOffset =>
+        ClockFollowsRealTime && Record.Length == 0
+            ? (ulong)Math.Max(0, _readAt.ToUnixTimeSeconds()) * (ulong)TickRate
+            : 0;
+
     public Core.Time.TickRate CreateTickRate() => new(TickRate);
 
     /// <summary>Builds a validated snapshot rate from <see cref="SnapshotRate"/>.</summary>

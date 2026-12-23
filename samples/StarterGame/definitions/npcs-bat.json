@@ -6,6 +6,7 @@
       "description": "npc.bat.description",
       "sprite": "579c909b-0ed6-549b-9f09-c2278498f5e5",
       "behavior": "aggressive",
+      "appears": "byNight",
       "stats": {
         "strength": 10,
         "endurance": 2,
