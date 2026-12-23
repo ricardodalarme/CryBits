@@ -137,6 +137,7 @@
     "ui.trade.no_offers_yet": "No offers yet.",
     "ui.trade.waiting_other_offer": "Waiting for the other player's offers...",
     "ui.trade.no_target": "Choose a nearby player first.",
+    "ui.trade.busy": "Finish or cancel the current trade first.",
     "ui.trade.no_partner": "Invite someone to trade first.",
     "ui.trade.bag_empty": "Your bag is empty.",
     "ui.trade.bad_slot": "That bag slot is not there.",

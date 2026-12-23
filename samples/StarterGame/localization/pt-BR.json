@@ -137,6 +137,7 @@
     "ui.trade.no_offers_yet": "Nenhuma oferta ainda.",
     "ui.trade.waiting_other_offer": "Aguardando as ofertas do outro jogador...",
     "ui.trade.no_target": "Escolha um jogador por perto primeiro.",
+    "ui.trade.busy": "Termine ou cancele a troca atual primeiro.",
     "ui.trade.no_partner": "Convide alguém para trocar primeiro.",
     "ui.trade.bag_empty": "Sua mochila está vazia.",
     "ui.trade.bad_slot": "Esse espaço da mochila não existe.",
