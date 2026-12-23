@@ -1,5 +1,6 @@
 using CryBits.Content;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Interface;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Pipeline.Tools;
@@ -161,6 +162,24 @@ public sealed class ContentBuildService
                 OutputPath: outputPath,
                 Effects: effects,
                 Overlays: modulesDirectory is null ? null : [modulesDirectory]));
+
+        if (result.Success)
+        {
+            try
+            {
+                File.WriteAllText(
+                    Path.Combine(outputDirectory, "interface-bindings.json"),
+                    InterfaceBindingNames.ToJson());
+            }
+            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+            {
+                return Failed(effective, new Diagnostic(
+                    "cli.export.failed",
+                    DiagnosticSeverity.Error,
+                    $"The interface binding list could not be written: {exception.Message}",
+                    "output"));
+            }
+        }
 
         Diagnostic[] trust = assemblies is null
             ? []

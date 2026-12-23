@@ -33,10 +33,22 @@ public sealed record QuestLine(
 /// <summary>The quest tracker and the quest log window.</summary>
 public sealed partial class ClientScreens
 {
+    private bool _questLogOpen;
     private QuestLogView? _lastQuestLog;
 
     /// <summary>Whether the quest log window is open.</summary>
-    public bool QuestLogOpen { get; set; }
+    public bool QuestLogOpen
+    {
+        get => _questLogOpen;
+        set
+        {
+            if (_questLogOpen != value)
+            {
+                _questLogOpen = value;
+                Bindings.Changed();
+            }
+        }
+    }
 
     /// <summary>The local player's replicated quest log, or <see langword="null"/> before placement.</summary>
     public QuestLogView? QuestLog => Player?.QuestLog;

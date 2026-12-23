@@ -8,6 +8,7 @@ namespace CryBits.Client;
 /// <summary>The settings window, remembered window positions, and option persistence.</summary>
 public sealed partial class ClientScreens
 {
+    private bool _settingsOpen;
     private ClientOptionsStore? _optionsStore;
     private ClientOptions _options = ClientOptions.Default;
     private string _settingsMessage = string.Empty;
@@ -19,7 +20,18 @@ public sealed partial class ClientScreens
     public event Action<ClientOptions>? OptionsChanged;
 
     /// <summary>Whether the settings window is open.</summary>
-    public bool SettingsOpen { get; set; }
+    public bool SettingsOpen
+    {
+        get => _settingsOpen;
+        set
+        {
+            if (_settingsOpen != value)
+            {
+                _settingsOpen = value;
+                Bindings.Changed();
+            }
+        }
+    }
 
     /// <summary>The master volume in 0..1.</summary>
     public float MasterVolume => _options.MasterVolume;

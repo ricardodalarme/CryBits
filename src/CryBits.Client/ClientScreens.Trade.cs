@@ -17,6 +17,7 @@ public sealed record TradeOfferLine(int InventorySlot, ContentId<ItemDefinition>
 /// <summary>The trade window: invite, offers from both sides, confirm and cancel.</summary>
 public sealed partial class ClientScreens
 {
+    private bool _tradeOpen;
     /// <summary>The list name of the local player's bag in the trade window.</summary>
     public const string TradeInventoryList = "trade.inventory";
 
@@ -53,7 +54,18 @@ public sealed partial class ClientScreens
     private string _tradeMessage = string.Empty;
 
     /// <summary>Whether the trade window is open.</summary>
-    public bool TradeOpen { get; set; }
+    public bool TradeOpen
+    {
+        get => _tradeOpen;
+        set
+        {
+            if (_tradeOpen != value)
+            {
+                _tradeOpen = value;
+                Bindings.Changed();
+            }
+        }
+    }
 
     /// <summary>Whether a trade request is in flight or the local player already confirmed.</summary>
     public bool TradeWaiting => _tradeWaiting || _tradeConfirmed;

@@ -54,6 +54,27 @@ public sealed class ContentToolSeamTests : IDisposable
     }
 
     [Fact]
+    public void Check_reports_an_unknown_gum_binding_name()
+    {
+        string root = Path.Combine(_root, "bad-ui");
+        var project = ContentProject.Create(root, ContentProjectTemplate.Empty);
+        Directory.CreateDirectory(Path.Combine(root, "ui", "Screens"));
+        File.WriteAllText(Path.Combine(root, "ui", "Game.gumj"), "{\"Name\":\"Game\"}");
+        File.WriteAllText(
+            Path.Combine(root, "ui", "Screens", "Main.gusj"),
+            "{\"Name\":\"Main\",\"States\":[{\"Name\":\"Default\",\"Variables\":[{\"Name\":\"Label.ValueName\",\"Type\":\"string\",\"ValueAsString\":\"bogus.value\"}]}]}");
+
+        var validation = project.Validate(TestContext.Current.CancellationToken);
+
+        Assert.True(validation.HasErrors);
+        Assert.Contains(
+            validation.Diagnostics,
+            static diagnostic => diagnostic.Code == "content.compile.ui.unknown-binding"
+                && diagnostic.Message.Contains("bogus.value", StringComparison.Ordinal)
+                && diagnostic.Message.Contains("Main.gusj", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Schema_describer_reflects_only_supplied_definition_assemblies()
     {
         var text = ContentSchema.Describe("TestWidget", [typeof(TestWidgetDefinition).Assembly]);

@@ -7,6 +7,7 @@ namespace CryBits.Client;
 /// <summary>The key-binding window: rebind keyboard and gamepad controls and save them.</summary>
 public sealed partial class ClientScreens
 {
+    private bool _keyBindingsOpen;
     /// <summary>The list name of the key-binding rows in the default interface.</summary>
     public const string KeyBindingsList = "keybindings.actions";
 
@@ -18,7 +19,18 @@ public sealed partial class ClientScreens
     private int _bindingPage;
 
     /// <summary>Whether the key-binding window is open.</summary>
-    public bool KeyBindingsOpen { get; set; }
+    public bool KeyBindingsOpen
+    {
+        get => _keyBindingsOpen;
+        set
+        {
+            if (_keyBindingsOpen != value)
+            {
+                _keyBindingsOpen = value;
+                Bindings.Changed();
+            }
+        }
+    }
 
     /// <summary>The action waiting for a key or gamepad button, or <see langword="null"/> when not capturing.</summary>
     public InputAction? BindingCaptureAction => _bindingCaptureAction;

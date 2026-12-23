@@ -71,6 +71,14 @@ public sealed record ItemGridDrop(string SourceGrid, int FromIndex, string Targe
 /// </summary>
 public sealed class InterfaceBindings
 {
+    private long _version;
+
+    /// <summary>A number that changes whenever a bound value may now show something else.</summary>
+    public long Version => System.Threading.Volatile.Read(ref _version);
+
+    /// <summary>Marks every bound widget for the next refresh.</summary>
+    public void Changed() => System.Threading.Interlocked.Increment(ref _version);
+
     /// <summary>
     /// Text of a label or button, placeholder of a text box, or, for progress bars, percentages
     /// from 0 to 100.

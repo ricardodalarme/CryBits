@@ -42,6 +42,32 @@ public sealed class CliBuildTests
     }
 
     [Fact]
+    public void Build_writes_the_exported_interface_binding_names()
+    {
+        using var workspace = CompilerTestWorkspace.Create();
+        var output = Directory.CreateTempSubdirectory("crybits-cli-bindings-").FullName;
+        try
+        {
+            var outcome = new ContentBuildService().Build(
+                workspace.AuthoringRoot,
+                workspace.AssetRoot,
+                output,
+                Revision);
+
+            Assert.True(outcome.Success);
+            string file = Path.Combine(output, "interface-bindings.json");
+            Assert.True(File.Exists(file));
+            string json = File.ReadAllText(file);
+            Assert.Contains("\"player.gold\"", json, StringComparison.Ordinal);
+            Assert.Contains("\"rpg.toggle_inventory\"", json, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(output, recursive: true);
+        }
+    }
+
+    [Fact]
     public void Missing_authoring_root_fails_validation_and_build()
     {
         var service = new ContentBuildService();

@@ -10,6 +10,7 @@ namespace CryBits.Client;
 /// <summary>The party window: members, nearby players, invites and leaving.</summary>
 public sealed partial class ClientScreens
 {
+    private bool _partyOpen;
     /// <summary>The list name of the party roster in the default interface.</summary>
     public const string PartyMembersList = "party.members";
 
@@ -42,7 +43,18 @@ public sealed partial class ClientScreens
     private EntityKey _partyLeaderBeforeOptimistic;
 
     /// <summary>Whether the party window is open.</summary>
-    public bool PartyOpen { get; set; }
+    public bool PartyOpen
+    {
+        get => _partyOpen;
+        set
+        {
+            if (_partyOpen != value)
+            {
+                _partyOpen = value;
+                Bindings.Changed();
+            }
+        }
+    }
 
     /// <summary>Whether a party request is waiting for the server or the other player.</summary>
     public bool PartyWaiting => _partyWaiting;

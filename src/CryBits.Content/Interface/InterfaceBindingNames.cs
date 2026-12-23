@@ -1,0 +1,289 @@
+using System.Collections.Immutable;
+using System.Text;
+using System.Text.Json;
+
+namespace CryBits.Content.Interface;
+
+/// <summary>
+/// The built-in names a Gum widget may bind to.
+/// </summary>
+/// <remarks>
+/// This is the shared exported vocabulary the content check uses and tools read. The client registers
+/// implementations of these names; a test keeps the two lists equal. Modules may add names at run time,
+/// and the client's own registry remains the authority for what is actually bound.
+/// </remarks>
+public static class InterfaceBindingNames
+{
+    /// <summary>The built-in ValueName text names.</summary>
+    public static readonly ImmutableArray<string> Values =
+    [
+        "chat.log",
+        "client.class_info",
+        "client.status",
+        "dialogue.speaker",
+        "dialogue.status",
+        "dialogue.text",
+        "equipment.status",
+        "game.hint",
+        "game.notice",
+        "hotbar.status",
+        "hud.character_button",
+        "hud.chat_placeholder",
+        "hud.dialogue_leave",
+        "hud.equipment_button",
+        "hud.equipment_title",
+        "hud.help",
+        "hud.hotbar_title",
+        "hud.inventory_button",
+        "hud.inventory_title",
+        "hud.keybindings_next",
+        "hud.keybindings_prev",
+        "hud.keybindings_reset",
+        "hud.keys_button",
+        "hud.party_button",
+        "hud.quest_log_title",
+        "hud.settings_button",
+        "hud.settings_keys",
+        "hud.settings_mute",
+        "hud.settings_scale",
+        "hud.shop_title",
+        "hud.trade_button",
+        "inventory.status",
+        "keybindings.page",
+        "keybindings.status",
+        "keybindings.title",
+        "map.name",
+        "party.members_title",
+        "party.nearby_title",
+        "party.status",
+        "party.title",
+        "player.agility",
+        "player.endurance",
+        "player.experience",
+        "player.experience_percent",
+        "player.gold",
+        "player.health",
+        "player.health_percent",
+        "player.intelligence",
+        "player.mana",
+        "player.mana_percent",
+        "player.stat_points",
+        "player.strength",
+        "player.title",
+        "player.will",
+        "quest.log",
+        "quest.log.status",
+        "quest.tracker",
+        "screen.account.back",
+        "screen.account.change",
+        "screen.account.confirm",
+        "screen.account.current",
+        "screen.account.delete",
+        "screen.account.delete_hint",
+        "screen.account.delete_password",
+        "screen.account.password",
+        "screen.account.title",
+        "screen.characters.account",
+        "screen.characters.class",
+        "screen.characters.create",
+        "screen.characters.delete",
+        "screen.characters.logout",
+        "screen.characters.look",
+        "screen.characters.name",
+        "screen.characters.new_title",
+        "screen.characters.play",
+        "screen.characters.title",
+        "screen.login.login",
+        "screen.login.password",
+        "screen.login.recover",
+        "screen.login.register",
+        "screen.login.title",
+        "screen.login.username",
+        "screen.recover.back",
+        "screen.recover.code",
+        "screen.recover.confirm",
+        "screen.recover.password",
+        "screen.recover.submit",
+        "screen.recover.title",
+        "screen.recover.username",
+        "screen.register.back",
+        "screen.register.confirm",
+        "screen.register.create",
+        "screen.register.email",
+        "screen.register.password",
+        "screen.register.title",
+        "screen.register.username",
+        "settings.music",
+        "settings.mute",
+        "settings.scale",
+        "settings.sound",
+        "settings.status",
+        "settings.title",
+        "settings.volume",
+        "shop.status",
+        "trade.bag_title",
+        "trade.nearby_title",
+        "trade.status",
+        "trade.their_title",
+        "trade.title",
+        "trade.your_title"
+    ];
+
+    /// <summary>The built-in ValueName progress-bar names, from 0 to 100.</summary>
+    public static readonly ImmutableArray<string> Percents =
+    [
+        "player.experience_percent",
+        "player.health_percent",
+        "player.mana_percent"
+    ];
+
+    /// <summary>The built-in VisibleName flag names.</summary>
+    public static readonly ImmutableArray<string> VisibleFlags =
+    [
+        "dialogue.visible",
+        "dialogue.waiting",
+        "equipment.waiting",
+        "hotbar.waiting",
+        "inventory.waiting",
+        "keybindings.waiting",
+        "party.waiting",
+        "player.can_spend",
+        "quest.tracker.visible",
+        "shop.waiting",
+        "trade.waiting",
+        "window.character",
+        "window.equipment",
+        "window.inventory",
+        "window.key_bindings",
+        "window.party",
+        "window.quest_log",
+        "window.settings",
+        "window.shop",
+        "window.trade"
+    ];
+
+    /// <summary>The built-in ActionName names.</summary>
+    public static readonly ImmutableArray<string> Actions =
+    [
+        "client.change_password",
+        "client.create_character",
+        "client.delete_account",
+        "client.delete_character",
+        "client.login",
+        "client.logout",
+        "client.play",
+        "client.recover",
+        "client.register",
+        "client.show_account",
+        "client.show_characters",
+        "client.show_login",
+        "client.show_recover",
+        "client.show_register",
+        "rpg.close_equipment",
+        "rpg.close_inventory",
+        "rpg.close_key_bindings",
+        "rpg.close_party",
+        "rpg.close_quest_log",
+        "rpg.close_settings",
+        "rpg.close_shop",
+        "rpg.close_trade",
+        "rpg.dialogue_leave",
+        "rpg.key_bindings_cancel",
+        "rpg.key_bindings_next",
+        "rpg.key_bindings_prev",
+        "rpg.key_bindings_reset",
+        "rpg.open_key_bindings",
+        "rpg.party_accept",
+        "rpg.party_decline",
+        "rpg.party_invite",
+        "rpg.party_leave",
+        "rpg.settings_music_down",
+        "rpg.settings_music_up",
+        "rpg.settings_mute",
+        "rpg.settings_scale",
+        "rpg.settings_sound_down",
+        "rpg.settings_sound_up",
+        "rpg.settings_volume_down",
+        "rpg.settings_volume_up",
+        "rpg.spend_agility",
+        "rpg.spend_endurance",
+        "rpg.spend_intelligence",
+        "rpg.spend_strength",
+        "rpg.spend_will",
+        "rpg.toggle_character",
+        "rpg.toggle_equipment",
+        "rpg.toggle_inventory",
+        "rpg.toggle_key_bindings",
+        "rpg.toggle_party",
+        "rpg.toggle_quest_log",
+        "rpg.toggle_settings",
+        "rpg.toggle_trade",
+        "rpg.trade_cancel",
+        "rpg.trade_confirm",
+        "rpg.trade_invite"
+    ];
+
+    /// <summary>The built-in ListName names.</summary>
+    public static readonly ImmutableArray<string> Lists =
+    [
+        "character.stats",
+        "client.characters",
+        "client.classes",
+        "client.looks",
+        "dialogue.choices",
+        "equipment.items",
+        "hotbar.items",
+        "inventory.items",
+        "keybindings.actions",
+        "party.members",
+        "party.nearby",
+        "shop.stock",
+        "trade.inventory",
+        "trade.nearby",
+        "trade.their_offers",
+        "trade.your_offers"
+    ];
+
+    /// <summary>Whether a binding variable kind recognizes a name.</summary>
+    /// <param name="variable">The Gum variable name, such as <c>ValueName</c> or <c>ActionName</c>.</param>
+    /// <param name="name">The name used by the screen.</param>
+    /// <returns><see langword="true"/> when the built-in vocabulary knows it for that variable.</returns>
+    public static bool Knows(string variable, string name) => variable switch
+    {
+        "ValueName" => Values.Contains(name, StringComparer.Ordinal) || Percents.Contains(name, StringComparer.Ordinal),
+        "ActionName" => Actions.Contains(name, StringComparer.Ordinal),
+        "VisibleName" => VisibleFlags.Contains(name, StringComparer.Ordinal),
+        "ListName" => Lists.Contains(name, StringComparer.Ordinal),
+        _ => false,
+    };
+
+    /// <summary>Writes the exported vocabulary as deterministic JSON for documentation and tools.</summary>
+    /// <returns>The JSON text.</returns>
+    public static string ToJson()
+    {
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
+        {
+            writer.WriteStartObject();
+            Write(writer, "values", Values);
+            Write(writer, "percents", Percents);
+            Write(writer, "visible", VisibleFlags);
+            Write(writer, "actions", Actions);
+            Write(writer, "lists", Lists);
+            writer.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.ToArray()) + "\n";
+    }
+
+    private static void Write(Utf8JsonWriter writer, string name, ImmutableArray<string> items)
+    {
+        writer.WriteStartArray(name);
+        foreach (string item in items)
+        {
+            writer.WriteStringValue(item);
+        }
+
+        writer.WriteEndArray();
+    }
+}

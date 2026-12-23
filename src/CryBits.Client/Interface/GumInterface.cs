@@ -42,7 +42,7 @@ public sealed partial class GumInterface
     private readonly Func<(int Width, int Height)>? _windowSize;
     private readonly Func<string, int, int, WindowPosition?>? _savedWindowPosition;
     private readonly Action<string, int, int, float, float>? _windowMoved;
-    private readonly List<Action> _refresh = [];
+    private readonly InterfaceRefresh _refresh = new();
     private GraphicalUiElement? _root;
     private readonly List<ItemGrid> _grids = [];
     private Tooltip? _tooltip;
@@ -151,10 +151,7 @@ public sealed partial class GumInterface
     /// <summary>Pulls every bound value into its widget.</summary>
     public void Update()
     {
-        foreach (Action refresh in _refresh)
-        {
-            refresh();
-        }
+        _refresh.Run(_bindings.Version);
 
         UpdatePointer();
         ShowTooltip();
@@ -761,7 +758,7 @@ public sealed partial class GumInterface
             if (_bindings.Percents.TryGetValue(value, out var percent))
             {
                 ProgressBar bar = Control<ProgressBar>(instance.Name);
-                _refresh.Add(() => bar.Value = percent());
+                _refresh.AddPercent(percent, next => bar.Value = next);
             }
             else
             {
@@ -769,16 +766,16 @@ public sealed partial class GumInterface
                 GraphicalUiElement element = Element(instance.Name);
                 if (element is InteractiveGue { FormsControlAsObject: Button button })
                 {
-                    _refresh.Add(() => button.Text = text());
+                    _refresh.AddText(text, next => button.Text = next);
                 }
                 else if (element is InteractiveGue { FormsControlAsObject: TextBoxBase box })
                 {
-                    _refresh.Add(() => box.SetPlaceholderNoTranslate(text()));
+                    _refresh.AddText(text, next => box.SetPlaceholderNoTranslate(next));
                 }
                 else
                 {
                     Label label = Control<Label>(instance.Name);
-                    _refresh.Add(() => label.Text = text());
+                    _refresh.AddText(text, next => label.Text = next);
                 }
             }
         }
@@ -790,6 +787,7 @@ public sealed partial class GumInterface
             {
                 Clicked?.Invoke();
                 run();
+                _bindings.Changed();
             };
         }
 
@@ -797,7 +795,7 @@ public sealed partial class GumInterface
         {
             GraphicalUiElement element = Element(instance.Name);
             Func<bool> visible = _bindings.Flags[flag];
-            _refresh.Add(() => element.Visible = visible());
+            _refresh.AddVisible(visible, next => element.Visible = next);
         }
 
         if (Read("ListName") is { } list)
