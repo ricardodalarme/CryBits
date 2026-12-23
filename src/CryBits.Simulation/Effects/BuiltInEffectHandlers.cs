@@ -92,6 +92,22 @@ internal sealed class ChangeVitalEffectHandler : IEffectHandler<ChangeVitalEffec
         }
 
         var world = context.World;
+        // Taking health is damage and taking mana is an attack too: both obey the fight rules.
+        if (effect.Amount < 0)
+        {
+            if (effect.Vital == VitalKind.Hp)
+            {
+                return new DamageEffectHandler().Apply(
+                    context, new DamageEffect((int)Math.Min(int.MaxValue, -(long)effect.Amount)));
+            }
+
+            if (!FightRules.MayHurt(
+                    context.Content, world, context.Tick, context.Source, context.Target, context.Parties, out _))
+            {
+                return false;
+            }
+        }
+
         var vitals = world.Read<Vitals>(context.Target);
         Vitals next;
         if (effect.Vital == VitalKind.Hp)
@@ -109,6 +125,15 @@ internal sealed class ChangeVitalEffectHandler : IEffectHandler<ChangeVitalEffec
         {
             using var write = world.Write<Vitals>(context.Target);
             write.Value = next;
+        }
+
+        if (effect.Amount < 0)
+        {
+            FightRules.RecordHit(context.Content, world, context.Tick, context.Source, context.Target);
+        }
+        else
+        {
+            FightRules.RecordAid(world, context.Tick, context.Source, context.Target);
         }
 
         return true;
@@ -330,6 +355,7 @@ internal sealed class FullRestoreEffectHandler : IEffectHandler<FullRestoreEffec
             write.Value = vitals with { Hp = vitals.MaxHp, Mp = vitals.MaxMp };
         }
 
+        FightRules.RecordAid(world, context.Tick, context.Source, context.Target);
         return true;
     }
 }
