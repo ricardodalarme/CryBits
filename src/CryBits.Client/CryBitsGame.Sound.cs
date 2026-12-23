@@ -14,7 +14,8 @@ internal sealed partial class CryBitsGame
         var own = Path.Combine(_graph.Game.Root, "audio");
         _sound = new SoundBoard(
             Directory.Exists(own) ? own : Path.Combine(AppContext.BaseDirectory, "audio"),
-            _options.Volume);
+            _options.Volume,
+            id => _graph.Game.TryGetAudio(id, out var bytes) ? bytes : null);
         _heard = _graph.Runtime.Events.Subscribe();
     }
 

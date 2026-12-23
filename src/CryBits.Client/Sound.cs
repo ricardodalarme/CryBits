@@ -11,6 +11,10 @@ public sealed class SoundBoard : IDisposable
 
     private readonly Dictionary<string, SoundEffect> _sounds = new(StringComparer.Ordinal);
     private readonly Dictionary<string, long> _played = new(StringComparer.Ordinal);
+    private readonly MusicFade _fade = new();
+    private readonly Dictionary<AssetId, SoundEffect?> _tracks = [];
+    private readonly Func<AssetId, byte[]?>? _trackBytes;
+    private SoundEffect? _defaultTrack;
     private SoundEffectInstance? _music;
     private float _masterVolume;
     private float _musicVolume = 0.5f;
@@ -19,8 +23,10 @@ public sealed class SoundBoard : IDisposable
     /// <summary>Loads a folder. A machine without audio stays silent instead of failing.</summary>
     /// <param name="folder">The folder with the <c>.wav</c> files.</param>
     /// <param name="volume">From 0 to 1.</param>
-    public SoundBoard(string folder, float volume)
+    /// <param name="trackBytes">The <c>.wav</c> bytes of a music asset a map names.</param>
+    public SoundBoard(string folder, float volume, Func<AssetId, byte[]?>? trackBytes = null)
     {
+        _trackBytes = trackBytes;
         _masterVolume = Math.Clamp(volume, 0, 1);
         if (!Directory.Exists(folder))
         {
@@ -35,13 +41,8 @@ public sealed class SoundBoard : IDisposable
                 _sounds[Path.GetFileNameWithoutExtension(file)] = SoundEffect.FromStream(stream);
             }
 
-            if (_sounds.TryGetValue("music", out SoundEffect? music))
-            {
-                _music = music.CreateInstance();
-                _music.IsLooped = true;
-                _music.Volume = _masterVolume * _musicVolume;
-                _music.Play();
-            }
+            _sounds.TryGetValue("music", out _defaultTrack);
+            StartTrack();
         }
         catch (NoAudioHardwareException)
         {
@@ -78,6 +79,69 @@ public sealed class SoundBoard : IDisposable
         sound.Play(_masterVolume * _soundVolume, 0, 0);
     }
 
+    /// <summary>Fades towards the music of a map.</summary>
+    /// <param name="track">The map's music, or <see langword="null"/> for the game's <c>music.wav</c>.</param>
+    /// <param name="elapsed">Seconds since the last call.</param>
+    public void Music(AssetId? track, float elapsed)
+    {
+        _fade.Want(track);
+        if (_fade.Advance(elapsed))
+        {
+            StartTrack();
+        }
+        else if (_music is not null)
+        {
+            _music.Volume = MusicVolumeNow;
+        }
+    }
+
+    private float MusicVolumeNow => _masterVolume * _musicVolume * _fade.Level;
+
+    private void StartTrack()
+    {
+        _music?.Dispose();
+        _music = null;
+        SoundEffect? track = _fade.Track is { } id ? Load(id) ?? _defaultTrack : _defaultTrack;
+        if (track is null)
+        {
+            return;
+        }
+
+        _music = track.CreateInstance();
+        _music.IsLooped = true;
+        _music.Volume = MusicVolumeNow;
+        _music.Play();
+        if (Muted)
+        {
+            _music.Pause();
+        }
+    }
+
+    private SoundEffect? Load(AssetId id)
+    {
+        if (_tracks.TryGetValue(id, out SoundEffect? loaded))
+        {
+            return loaded;
+        }
+
+        if (_trackBytes?.Invoke(id) is { } bytes)
+        {
+            try
+            {
+                using var stream = new MemoryStream(bytes, writable: false);
+                loaded = SoundEffect.FromStream(stream);
+            }
+            catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or NotSupportedException)
+            {
+                // A format this platform cannot decode keeps the default track.
+                Console.Error.WriteLine($"Music {id.Value:D} cannot be played: {exception.Message}");
+            }
+        }
+
+        _tracks[id] = loaded;
+        return loaded;
+    }
+
     /// <summary>Changes the master, music and sound volumes and the mute state.</summary>
     /// <param name="master">The master volume in 0..1.</param>
     /// <param name="music">The music share in 0..1.</param>
@@ -90,7 +154,7 @@ public sealed class SoundBoard : IDisposable
         _soundVolume = Math.Clamp(float.IsFinite(sound) ? sound : 0f, 0f, 1f);
         if (_music is not null)
         {
-            _music.Volume = _masterVolume * _musicVolume;
+            _music.Volume = MusicVolumeNow;
         }
 
         SetMuted(muted);
@@ -121,6 +185,12 @@ public sealed class SoundBoard : IDisposable
     public void Dispose()
     {
         _music?.Dispose();
+        foreach (SoundEffect? track in _tracks.Values)
+        {
+            track?.Dispose();
+        }
+
+        _tracks.Clear();
         foreach (SoundEffect sound in _sounds.Values)
         {
             sound.Dispose();

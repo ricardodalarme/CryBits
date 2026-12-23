@@ -113,6 +113,18 @@ public sealed class GameFolder : IContentSnapshotLoader, IAssetImageSource
         return true;
     }
 
+    /// <summary>The bytes of a sound or music asset of the game.</summary>
+    /// <param name="id">The asset.</param>
+    /// <param name="bytes">A WAV or OGG file.</param>
+    /// <returns>Whether the game has that audio.</returns>
+    public bool TryGetAudio(AssetId id, [NotNullWhen(true)] out byte[]? bytes)
+    {
+        bytes = _assets.TryGetValue(id, out CompiledAsset? asset) && asset.Audio is not null && !asset.Blob.IsDefaultOrEmpty
+            ? [.. asset.Blob]
+            : null;
+        return bytes is not null;
+    }
+
     private static string FindBundle(string path)
     {
         if (File.Exists(path))

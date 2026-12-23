@@ -158,6 +158,9 @@ internal sealed partial class CryBitsGame : Game
         }
 
         Hear();
+        _sound.Music(
+            _screens.Screen == "Hud" ? CurrentMap()?.Definition.Environment.Music : null,
+            (float)gameTime.ElapsedGameTime.TotalSeconds);
         _previous = keyboard;
         _previousPad = pad;
         base.Update(gameTime);
