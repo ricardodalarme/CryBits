@@ -64,6 +64,45 @@ public sealed class TradeRegistryTests
         Assert.Equal(new TradeOffer(0, InventoryTestKit.Gold, 5), offers[0]);
     }
 
+    /// <summary>Recorded change facts snapshot both offer sides when the transition happens.</summary>
+    [Fact]
+    public void Change_facts_snapshot_offers_at_record_time()
+    {
+        var (registry, _) = DomainTestKit.NewTradeRegistry();
+        var inventoryA = DomainTestKit.Inventory((InventoryTestKit.Gold, 10));
+        var inventoryB = DomainTestKit.Inventory((InventoryTestKit.Sword, 1));
+        OpenSession(registry);
+
+        Assert.True(registry.TryOffer(DomainTestKit.At(1), A, B, inventoryA, 0, 5, out _));
+        Assert.True(registry.TryOffer(DomainTestKit.At(2), B, A, inventoryB, 0, 1, out _));
+
+        var facts = registry.PendingChanges.ToArray();
+        Assert.Equal(3, facts.Length);
+
+        var firstOffer = facts[1];
+        Assert.Equal(TradeChangeKind.OfferChanged, firstOffer.Kind);
+        Assert.Equal(1, firstOffer.Version);
+        Assert.Equal(1, firstOffer.OfferCountA);
+        Assert.Equal(0, firstOffer.OfferCountB);
+        Assert.Equal(5, firstOffer.OffersA[0].Amount);
+        Assert.Equal(InventoryTestKit.Gold.Value, firstOffer.OffersA[0].Item);
+        Assert.Equal(1, firstOffer.Tick.Value);
+
+        var secondOffer = facts[2];
+        Assert.Equal(TradeChangeKind.OfferChanged, secondOffer.Kind);
+        Assert.Equal(2, secondOffer.Version);
+        Assert.Equal(1, secondOffer.OfferCountA);
+        Assert.Equal(1, secondOffer.OfferCountB);
+        Assert.Equal(1, secondOffer.OffersB[0].Amount);
+        Assert.Equal(InventoryTestKit.Sword.Value, secondOffer.OffersB[0].Item);
+
+        Assert.True(registry.TryCancel(DomainTestKit.At(3), A, B, out _));
+        var cancelled = registry.PendingChanges[^1];
+        Assert.Equal(TradeChangeKind.Cancelled, cancelled.Kind);
+        Assert.Equal(0, cancelled.OfferCountA);
+        Assert.Equal(0, cancelled.OfferCountB);
+    }
+
     /// <summary>One slot can be offered at most once per participant.</summary>
     [Fact]
     public void A_second_offer_from_the_same_slot_is_rejected()
