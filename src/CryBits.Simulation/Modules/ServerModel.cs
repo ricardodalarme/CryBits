@@ -23,6 +23,14 @@ public sealed class ServerModel
     /// <summary>The effect handlers registered by the engine and the game's modules.</summary>
     public EffectHandlerRegistry EffectHandlers { get; }
 
+    /// <summary>The registered system types, in canonical name order.</summary>
+    public ImmutableArray<Type> SystemTypes => [.. _systems.Select(s => s.Type)];
+
+    /// <summary>Returns <see langword="true"/> when this server model registers <typeparamref name="TSystem"/>.</summary>
+    /// <typeparam name="TSystem">The system type to check for.</typeparam>
+    public bool HasSystem<TSystem>()
+        where TSystem : ISystem => _systems.Any(s => s.Type == typeof(TSystem));
+
     /// <summary>A new world with every component of the game.</summary>
     public World CreateWorld()
     {
@@ -45,15 +53,16 @@ public sealed class ServerModel
     /// <param name="services">What systems registered with a service factory are built from.</param>
     public SystemDescriptor[] CreateDescriptors(IServiceProvider? services = null) =>
     [
-        .. _systems.Select(s => SystemDescriptor.FromInstance(
-            s.NeedsServices
+        .. _systems.Select(s =>
+        {
+            ISystem instance = s.NeedsServices
                 ? s.Create(services ?? throw new ModuleException(
                     $"{s.Module}: {s.Type.Name} needs zone services and none were given."))
-                : s.Create(null!),
-            s.Name,
-            s.Stage,
-            enforceWrites: true,
-            s.After)),
+                : s.Create(null!);
+            return instance is EffectSystem effect
+                ? effect.CreateDescriptor(enforceWrites: true, s.Name, s.Stage, s.After)
+                : SystemDescriptor.FromInstance(instance, s.Name, s.Stage, enforceWrites: true, s.After);
+        }),
     ];
 
     /// <summary>The systems of one zone, ordered and checked.</summary>

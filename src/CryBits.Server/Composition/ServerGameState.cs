@@ -94,7 +94,7 @@ public sealed class ServerGameState
             builder.AddServer(module);
         }
 
-        builder.AddServer(new EngineServerModule());
+        builder.AddServer<RpgServer>();
         GameModel model = builder.Build();
         foreach (var file in skipped)
         {
@@ -102,13 +102,5 @@ public sealed class ServerGameState
         }
 
         return model;
-    }
-
-    /// <summary>Attaches the server part to a game even when the game adds no server module.</summary>
-    private sealed class EngineServerModule : IServerModule
-    {
-        public void Configure(ServerBuilder server)
-        {
-        }
     }
 }
