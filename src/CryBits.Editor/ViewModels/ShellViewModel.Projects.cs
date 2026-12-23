@@ -116,6 +116,52 @@ public sealed partial class ShellViewModel
         }
     }
 
+    /// <summary>
+    /// Reads the open project again when another program changed its files, such as an AI tool or a file
+    /// manager. Unsaved changes are never thrown away for it: saving asks instead.
+    /// </summary>
+    public async Task ReloadIfChangedOutsideAsync(CancellationToken ct = default)
+    {
+        var store = _folder;
+        if (store is null || _session is null || IsBusy)
+        {
+            return;
+        }
+
+        try
+        {
+            if (!store.Folder.ChangedOutside())
+            {
+                return;
+            }
+
+            if (_session.HasChanges)
+            {
+                StatusMessage = "Files changed outside the editor. Saving will ask before writing into them.";
+                return;
+            }
+
+            IsBusy = true;
+            var folder = new ProjectFolderStore(
+                await Task.Run(() => ProjectFolder.Open(store.Folder.Path, store.Folder.Effects), ct).ConfigureAwait(true));
+            _folder = folder;
+            _images.Open(folder.Folder.Path);
+            Attach(new EditorWorkspaceSession(folder.Folder.Snapshot, folder, folder.Folder.Effects));
+            WorkspaceTitle = folder.Folder.Path;
+            StatusMessage = "Read the project again: its files changed outside the editor.";
+            await ValidateAsync(ct).ConfigureAwait(true);
+        }
+        catch (Exception exception) when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)
+        {
+            StatusMessage = $"Files changed outside the editor and cannot be read: {exception.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+            RaiseCommandStates();
+        }
+    }
+
     /// <summary>Whether the window may close: there is nothing unsaved, or the author gives it up.</summary>
     public async Task<bool> ConfirmCloseAsync(CancellationToken ct = default) =>
         _session?.HasChanges != true ||
