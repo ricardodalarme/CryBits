@@ -11,6 +11,7 @@ using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
+using CryBits.Simulation.Variables;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -74,16 +75,20 @@ public sealed class CharacterSpawner : ICharacterSpawner
     private const int FreeSearchRadiusTiles = 8;
 
     private readonly PartyRegistry? _parties;
+    private readonly VariableStore? _variables;
     private readonly ILogger<CharacterSpawner> _logger;
 
     /// <summary>Creates the spawn producer.</summary>
     /// <param name="parties">The world-scoped party registry, or <see langword="null"/> when the host has no parties.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
+    /// <param name="variables">The variable store restored from saved character variable sections, or <see langword="null"/>.</param>
     public CharacterSpawner(
         PartyRegistry? parties = null,
-        ILogger<CharacterSpawner>? logger = null)
+        ILogger<CharacterSpawner>? logger = null,
+        VariableStore? variables = null)
     {
         _parties = parties;
+        _variables = variables;
         _logger = logger ?? NullLogger<CharacterSpawner>.Instance;
     }
 
@@ -294,6 +299,19 @@ public sealed class CharacterSpawner : ICharacterSpawner
     {
         foreach (var section in spawn.State.Sections)
         {
+            if (string.Equals(section.Name, VariableStore.CharacterSectionName, StringComparison.Ordinal))
+            {
+                if (_variables is not null
+                    && !_variables.TryRestoreCharacterSection(new EntityKey(spawn.CharacterId), section.Data))
+                {
+                    _logger.LogWarning(
+                        "The saved variables section of character {CharacterId} could not be parsed; starting with empty variables.",
+                        spawn.CharacterId);
+                }
+
+                continue;
+            }
+
             if (!zone.World.Components.TryRestoreSaved(zone.World, handle, section.Name, section.Data)
                 && zone.World.Components.HasSaved(section.Name))
             {

@@ -19,6 +19,7 @@ using CryBits.Simulation.Systems.Quests;
 using CryBits.Simulation.Systems.Shops;
 using CryBits.Simulation.Systems.Spawning;
 using CryBits.Simulation.Systems.Vitals;
+using CryBits.Simulation.Variables;
 
 namespace CryBits.Simulation.Modules;
 
@@ -42,6 +43,7 @@ public sealed class ZoneServiceProvider : IServiceProvider
     private readonly IChatRoutingQuery? _chatRouting;
     private readonly GroundItemOptions _groundItemOptions;
     private readonly CharacterSnapshotOptions? _snapshotOptions;
+    private readonly VariableStore _variables;
     private readonly IServiceProvider? _fallback;
 
     /// <summary>Initializes the zone service provider.</summary>
@@ -56,6 +58,7 @@ public sealed class ZoneServiceProvider : IServiceProvider
     /// <param name="groundItemOptions">The ground-item lifetime options, or <see langword="null"/> for defaults.</param>
     /// <param name="snapshotOptions">The character snapshot cadence options, or <see langword="null"/> for defaults.</param>
     /// <param name="fallback">An optional host service provider consulted for any other service type.</param>
+    /// <param name="variables">The variable store for character and world variables, or <see langword="null"/> for a new store.</param>
     public ZoneServiceProvider(
         TradeRegistry trades,
         PartyRegistry parties,
@@ -67,7 +70,8 @@ public sealed class ZoneServiceProvider : IServiceProvider
         IChatRoutingQuery? chatRouting = null,
         GroundItemOptions? groundItemOptions = null,
         CharacterSnapshotOptions? snapshotOptions = null,
-        IServiceProvider? fallback = null)
+        IServiceProvider? fallback = null,
+        VariableStore? variables = null)
     {
         ArgumentNullException.ThrowIfNull(trades);
         ArgumentNullException.ThrowIfNull(parties);
@@ -83,6 +87,7 @@ public sealed class ZoneServiceProvider : IServiceProvider
         _chatRouting = chatRouting;
         _groundItemOptions = groundItemOptions ?? new GroundItemOptions();
         _snapshotOptions = snapshotOptions;
+        _variables = variables ?? new VariableStore();
         _fallback = fallback;
     }
 
@@ -139,6 +144,11 @@ public sealed class ZoneServiceProvider : IServiceProvider
         if (serviceType == typeof(CharacterSnapshotOptions))
         {
             return _snapshotOptions;
+        }
+
+        if (serviceType == typeof(VariableStore))
+        {
+            return _variables;
         }
 
         return _fallback?.GetService(serviceType);
@@ -262,7 +272,8 @@ public sealed class RpgServer : IServerModule
                 services => new CharacterSnapshotSystem(
                     Require<ICharacterSnapshotSink>(services),
                     Require<PartyRegistry>(services),
-                    OptionalValue<CharacterSnapshotOptions>(services)),
+                    OptionalValue<CharacterSnapshotOptions>(services),
+                    variables: Optional<VariableStore>(services)),
                 name: "rpg.character_snapshot"),
         ];
 
