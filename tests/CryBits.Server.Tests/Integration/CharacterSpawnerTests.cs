@@ -16,6 +16,7 @@ using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
 using CryBits.Contracts.Modules;
 using CryBits.Simulation.Modules;
+using Microsoft.Extensions.Logging;
 using Mining.Server;
 using Mining.Shared;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
@@ -64,6 +65,25 @@ public sealed class CharacterSpawnerTests
 
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : string.Empty);
         Assert.Equal(world, zone.World.Read<Position>(result.Value).World);
+    }
+
+    [Fact]
+    public void Spawn_reports_a_saved_vital_the_content_no_longer_defines()
+    {
+        var content = OnlineServerHarness.BuildContent();
+        ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
+        var record = TestData.Character("Alice", characterId: Guid.Parse("d2000000-0000-4000-8000-0000000000ae"));
+        record = record.WithState(
+            record.State with { CustomVitals = [new CustomVitalState("sanity", 3)] },
+            record.ContentRevision,
+            record.UpdatedAt,
+            record.LastSeenAt);
+        var logger = new MessageLogger();
+
+        var result = new CharacterSpawner(logger: logger).Spawn(zone, content, SpawnRequest(record));
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : string.Empty);
+        Assert.Contains(logger.Messages, message => message.Contains("'sanity'", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -404,5 +424,22 @@ public sealed class CharacterSpawnerTests
         Assert.True(result.IsFailure);
         Assert.Equal(CharacterErrors.ContentNotReady, result.Error.Code);
         Assert.Equal(0, zone.World.Entities.AliveCount);
+    }
+
+    private sealed class MessageLogger : ILogger<CharacterSpawner>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter) => Messages.Add(formatter(state, exception));
     }
 }
