@@ -1,0 +1,371 @@
+using System.Buffers;
+using System.Globalization;
+using CryBits.Content.Catalogs;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Movement.Free;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Core.Time;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Framing;
+using CryBits.Networking.Messages;
+using CryBits.Persistence.Models;
+using CryBits.Server.Admin;
+using CryBits.Server.Characters;
+using CryBits.Server.Composition;
+using CryBits.Server.Ingress;
+using CryBits.Server.Interest;
+using CryBits.Server.Observability;
+using CryBits.Server.Options;
+using CryBits.Server.Persistence;
+using CryBits.Server.Replication;
+using CryBits.Server.Sessions;
+using CryBits.Server.Snapshots;
+using CryBits.Server.Ticking;
+using CryBits.Server.World;
+using CryBits.Simulation.Domain.Party;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Zones;
+using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
+
+namespace CryBits.Benchmarks.Load;
+
+/// <summary>One composed production server tick with its headless players, ready to step.</summary>
+internal sealed class LoadWorld : IAsyncDisposable
+{
+    /// <summary>The chunk grid edge of the benchmark map.</summary>
+    private const int ChunksPerSide = 16;
+
+    /// <summary>The edge of one chunk in tiles.</summary>
+    private const int ChunkTiles = 32;
+
+    private readonly HeadlessSessionManager _sessions = new();
+    private readonly ServerMetrics _metrics = new();
+    private readonly SessionCommandQueue _queue;
+    private readonly InMemoryPersistenceWorker _worker = new();
+    private readonly SessionActor[] _actors;
+    private readonly CountingSessionTransport[] _transports;
+    private readonly WireEntityId[] _aliases;
+    private readonly uint[] _sequences;
+    private readonly uint[] _lastAcked;
+    private readonly FrameWriter[] _writers;
+    private long _tick;
+
+    private LoadWorld(LoadScenario scenario)
+    {
+        _actors = new SessionActor[scenario.Players];
+        _transports = new CountingSessionTransport[scenario.Players];
+        _aliases = new WireEntityId[scenario.Players];
+        _sequences = new uint[scenario.Players];
+        _lastAcked = new uint[scenario.Players];
+        _writers = new FrameWriter[scenario.Players];
+        _queue = new SessionCommandQueue(Math.Max(1024, scenario.Players * 4));
+    }
+
+    /// <summary>The composed tick host.</summary>
+    internal ServerTickHost Host { get; private set; } = null!;
+
+    /// <summary>The benchmark zone.</summary>
+    internal ZoneState Zone { get; private set; } = null!;
+
+    /// <summary>The interest manager the host replicates from.</summary>
+    internal InterestManager Interest { get; private set; } = null!;
+
+    /// <summary>The session of the first player.</summary>
+    internal SessionId FirstSession => _actors[0].Id;
+
+    /// <summary>Snapshot bytes sent since the last reset.</summary>
+    internal long SnapshotBytes => _transports.Sum(static transport => transport.SnapshotBytes);
+
+    /// <summary>Snapshots sent since the last reset.</summary>
+    internal long SnapshotCount => _transports.Sum(static transport => transport.SnapshotCount);
+
+    /// <summary>Character saves handed to the persistence worker.</summary>
+    internal long SavesSubmitted => _worker.Submitted;
+
+    /// <summary>Builds the server, spawns the players and acknowledges their first keyframe.</summary>
+    /// <param name="scenario">The players and their layout.</param>
+    /// <returns>The ready world.</returns>
+    internal static async Task<LoadWorld> CreateAsync(LoadScenario scenario)
+    {
+        var self = new LoadWorld(scenario);
+        await self.BuildAsync(scenario).ConfigureAwait(false);
+        return self;
+    }
+
+    /// <summary>Runs the next authoritative tick.</summary>
+    internal void ExecuteTick() => _ = Host.Execute(new Tick(++_tick));
+
+    /// <summary>Resets the transport counters.</summary>
+    internal void ResetCounters()
+    {
+        foreach (var transport in _transports)
+        {
+            transport.ResetCounters();
+        }
+    }
+
+    /// <summary>Queues one move per player, alternating left and right.</summary>
+    internal void QueueMoves()
+    {
+        var heading = (_tick & 1) == 0 ? Heading.Left.Value : Heading.Right.Value;
+        for (var index = 0; index < _actors.Length; index++)
+        {
+            var sequence = ++_sequences[index];
+            Queue(index, MessageIds.Move, new Move(_aliases[index].Value, sequence, heading, MovementMode.Walk), sequence);
+        }
+    }
+
+    /// <summary>Queues one attack per player on the player next to it.</summary>
+    internal void QueueAttacks()
+    {
+        for (var index = 0; index < _actors.Length; index++)
+        {
+            var sequence = ++_sequences[index];
+            var target = _aliases[index ^ 1];
+            Queue(index, MessageIds.Attack, new Attack(_aliases[index].Value, sequence, target.Value), sequence);
+        }
+    }
+
+    /// <summary>Acknowledges the newest snapshot of every player so deltas follow.</summary>
+    internal void Acknowledge()
+    {
+        if (!Host.TryGetBuilder(BenchmarkContent.ZoneId, out SnapshotBuilder builder))
+        {
+            return;
+        }
+
+        for (var index = 0; index < _actors.Length; index++)
+        {
+            if (!builder.TryGetLedger(_actors[index].Id, out ObserverReplicationLedger ledger)
+                || ledger.NextSequence <= 1)
+            {
+                continue;
+            }
+
+            var latest = ledger.NextSequence - 1;
+            if (latest > _lastAcked[index])
+            {
+                _actors[index].Observer.AcknowledgeSnapshot(latest);
+                _lastAcked[index] = latest;
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
+    {
+        await Host.DisposeAsync().ConfigureAwait(false);
+        foreach (var actor in _sessions.Live)
+        {
+            await actor.DisposeAsync().ConfigureAwait(false);
+        }
+
+        _metrics.Dispose();
+    }
+
+    private void Queue<TMessage>(int index, ushort messageId, TMessage message, uint sequence)
+        where TMessage : struct
+    {
+        var writer = _writers[index];
+        writer.Payload.Clear();
+        if (!MessageRegistry.TryWrite(messageId, message, writer.Payload))
+        {
+            throw new InvalidOperationException($"Message {messageId} is not registered.");
+        }
+
+        writer.Frame.Clear();
+        FrameCodec.Write(
+            writer.Frame,
+            FrameCodec.CreateHeader(messageId, FrameFlags.None, MessageChannel.Commands, sequence, writer.Payload.WrittenSpan),
+            writer.Payload.WrittenSpan);
+
+        if (!_queue.TryEnqueue(
+                new SessionCommand(_actors[index].Id, ChannelKind.Commands, sequence, writer.Frame.WrittenMemory)))
+        {
+            throw new InvalidOperationException($"The command queue refused player {index} at tick {_tick}.");
+        }
+    }
+
+    private async Task BuildAsync(LoadScenario scenario)
+    {
+        var content = BenchmarkContent.Create(ChunksPerSide);
+        var options = new ServerOptions
+        {
+            TickRate = 30,
+            SnapshotRate = 30,
+            MaxSessions = Math.Max(1000, scenario.Players * 2),
+            InterestRadiusChunks = 2,
+            ZoneIds = [BenchmarkContent.ZoneId.Value.ToString("D", CultureInfo.InvariantCulture)],
+        };
+
+        var rate = new TickRate(options.TickRate);
+        var persistence = new TickCharacterPersistence(
+            _worker,
+            rate,
+            new TickPersistenceOptions
+            {
+                Capacity = Math.Max(1024, scenario.Players * 2),
+                DebounceSeconds = 1,
+            });
+        var readiness = new ContentReadinessState();
+        var snapshots = new SnapshotService();
+        var world = new WorldRuntime(readiness, snapshots);
+        var partyStore = new BoundedPartyStore(Math.Max(4096, scenario.Players * 4));
+        var parties = new PartyRegistry(PartyRules.Default, partyStore);
+        var layout = ProductionServerZoneLayout.Create(
+            options,
+            persistence,
+            partyStore: partyStore,
+            tradeJournal: persistence,
+            partyRegistry: parties,
+            content: content,
+            itemCustody: persistence);
+        readiness.Publish(content);
+
+        var interest = Interest = new InterestManager(new InterestPolicy(options.InterestRadiusChunks));
+        var decoder = new GameplayCommandMessageDecoder(interest);
+        var spawnRequests = new CharacterSpawnQueue(Math.Max(512, scenario.Players * 2));
+        var spawner = new CharacterSpawner(parties);
+        Host = new ServerTickHost(
+            _sessions,
+            world,
+            readiness,
+            layout,
+            interest,
+            _queue,
+            decoder,
+            persistence,
+            snapshots,
+            new ManualMonotonicClock(),
+            _metrics,
+            Options.Create(options),
+            NullLoggerFactory.Instance,
+            spawnRequests: spawnRequests,
+            spawner: spawner,
+            parties: parties,
+            adminTeleports: new AdminTeleportQueue());
+
+        // The first tick builds the production zone before any session or character exists.
+        ExecuteTick();
+        Zone = world.FindZone(BenchmarkContent.ZoneId)
+            ?? throw new InvalidOperationException("The production layout did not build the benchmark zone.");
+
+        var handles = new EntityHandle[scenario.Players];
+        for (var index = 0; index < scenario.Players; index++)
+        {
+            TilePosition tile = Placement(index, scenario.Clustered);
+            CharacterRecord record = BenchmarkContent.CreateRecord(index, tile);
+            var spawn = CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel: 0);
+            if (spawn.IsFailure)
+            {
+                throw new InvalidOperationException(
+                    $"Player {index} spawn record is invalid: {spawn.Error.Code} {spawn.Error.Message}");
+            }
+
+            var spawned = spawner.Spawn(Zone, content, spawn.Value, new Tick(_tick));
+            if (spawned.IsFailure)
+            {
+                throw new InvalidOperationException(
+                    $"Player {index} could not spawn: {spawned.Error.Code} {spawned.Error.Message}");
+            }
+
+            handles[index] = spawned.Value;
+            _transports[index] = new CountingSessionTransport();
+            _actors[index] = await CreateActiveActorAsync(index, record, _queue, _transports[index]).ConfigureAwait(false);
+            _sessions.Add(_actors[index]);
+            _writers[index] = new FrameWriter();
+        }
+
+        // The second tick sends each observer its baseline keyframe.
+        ExecuteTick();
+        Acknowledge();
+
+        for (var index = 0; index < scenario.Players; index++)
+        {
+            if (!Interest.TryGetObserver(_actors[index].Id, out var observer)
+                || !observer.Aliases.TryGetAlias(handles[index], out var alias)
+                || alias.IsNone)
+            {
+                throw new InvalidOperationException($"Player {index} received no wire alias after its keyframe.");
+            }
+
+            _aliases[index] = alias;
+        }
+    }
+
+    private static TilePosition Placement(int index, bool clustered)
+    {
+        if (clustered)
+        {
+            // One 32x32-tile chunk fits all 500 players, so every observer sees every entity.
+            const int clusterChunk = 7;
+            var x = (clusterChunk * ChunkTiles) + (index % ChunkTiles);
+            var y = (clusterChunk * ChunkTiles) + ((index / ChunkTiles) % ChunkTiles);
+            return new TilePosition(x, y);
+        }
+
+        var slots = ChunksPerSide * ChunksPerSide;
+        var chunk = index % slots;
+        var layer = index / slots;
+        var chunkX = chunk % ChunksPerSide;
+        var chunkY = chunk / ChunksPerSide;
+        return new TilePosition(
+            (chunkX * ChunkTiles) + (ChunkTiles / 2) + (layer * 4),
+            (chunkY * ChunkTiles) + (ChunkTiles / 2));
+    }
+
+    private static async Task<SessionActor> CreateActiveActorAsync(
+        int index,
+        CharacterRecord record,
+        SessionCommandQueue queue,
+        CountingSessionTransport transport)
+    {
+        var actor = new SessionActor(
+            new SessionId(BenchmarkContent.DeterministicGuid(3, index)),
+            new BenchmarkServerClock(),
+            new SessionFrames(transport),
+            new NoopDrainSteps(),
+            queue,
+            new AlwaysEntryGate(),
+            new SessionTimeoutOptions(),
+            inboxCapacity: 32,
+            snapshots: transport);
+
+        var spawn = CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel: 0);
+        if (spawn.IsFailure)
+        {
+            throw new InvalidOperationException($"The record of {record.NameDisplay} is not spawnable: {spawn.Error.Code}");
+        }
+
+        actor.TryEnqueue(new SessionMessage.TransportAccepted());
+        actor.TryEnqueue(new SessionMessage.AuthenticationSucceeded(record.AccountId));
+        actor.TryEnqueue(new SessionMessage.CharacterSelectionStarted());
+        actor.TryEnqueue(new SessionMessage.CharacterSelected(record.Id));
+        await actor.ProcessAllAsync().ConfigureAwait(false);
+        if (!await actor.AttachCharacterAsync(spawn.Value).ConfigureAwait(false))
+        {
+            throw new InvalidOperationException($"The session of {record.NameDisplay} did not attach its character.");
+        }
+
+        actor.TryEnqueue(new SessionMessage.ContentLoaded());
+        await actor.ProcessAllAsync().ConfigureAwait(false);
+        actor.TryEnqueue(new SessionMessage.ZoneReadyReceived(new ZoneReady(BenchmarkContent.ZoneId.Value, BenchmarkContent.Revision.Value)));
+        await actor.ProcessAllAsync().ConfigureAwait(false);
+        if (actor.State != SessionState.Active)
+        {
+            throw new InvalidOperationException($"The session of {record.NameDisplay} stayed in {actor.State}.");
+        }
+
+        return actor;
+    }
+
+    /// <summary>Reusable frame and payload buffers for one headless client.</summary>
+    private sealed class FrameWriter
+    {
+        internal ArrayBufferWriter<byte> Payload { get; } = new(64);
+
+        internal ArrayBufferWriter<byte> Frame { get; } = new(128);
+    }
+}

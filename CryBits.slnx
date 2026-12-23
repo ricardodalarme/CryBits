@@ -4,6 +4,9 @@
     <Project Path="samples/StarterGame/modules/MiningModule/Mining.Server/Mining.Server.csproj" />
     <Project Path="samples/StarterGame/modules/MiningModule/Mining.Shared/Mining.Shared.csproj" />
   </Folder>
+  <Folder Name="/benchmarks/">
+    <Project Path="benchmarks/CryBits.Benchmarks/CryBits.Benchmarks.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/CryBits.Cli/CryBits.Cli.csproj" />
     <Project Path="src/CryBits.Editor/CryBits.Editor.csproj" />
