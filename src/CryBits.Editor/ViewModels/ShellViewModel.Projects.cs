@@ -144,9 +144,20 @@ public sealed partial class ShellViewModel
             IsBusy = true;
             var folder = new ProjectFolderStore(
                 await Task.Run(() => ProjectFolder.Open(store.Folder.Path, store.Folder.Effects), ct).ConfigureAwait(true));
+            // The author stays on the document they were looking at.
+            var kind = _definitionModule.SelectedKind;
+            var definition = _definitionModule.SelectedDefinition?.Id;
+            var map = _mapModule.SelectedMapEntry?.Id;
+
             _folder = folder;
             _images.Open(folder.Folder.Path);
             Attach(new EditorWorkspaceSession(folder.Folder.Snapshot, folder, folder.Folder.Effects));
+            _definitionModule.SelectedKind = kind;
+            _definitionModule.SelectedDefinition =
+                _definitionModule.Definitions.FirstOrDefault(entry => entry.Id == definition)
+                ?? _definitionModule.SelectedDefinition;
+            _mapModule.SelectedMapEntry =
+                _mapModule.FilteredMaps.FirstOrDefault(entry => entry.Id == map) ?? _mapModule.SelectedMapEntry;
             WorkspaceTitle = folder.Folder.Path;
             StatusMessage = "Read the project again: its files changed outside the editor.";
             await ValidateAsync(ct).ConfigureAwait(true);
