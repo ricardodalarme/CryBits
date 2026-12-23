@@ -275,7 +275,15 @@ internal static class BuiltInSchemas
                     Optional = false,
                     Minimum = 1,
                     DefaultValue = 1,
-                });
+                })
+            .List(
+                "Looks",
+                "Looks",
+                "Appearance",
+                "The looks this class offers when creating a character.",
+                static definition => definition.Looks,
+                static (definition, value) => definition with { Looks = value },
+                LookFormFields.LookColumns());
         return builder.Build();
     }
 
@@ -359,9 +367,70 @@ internal static class BuiltInSchemas
                     Kind = DefinitionFieldKind.Integer,
                     Optional = false,
                 })
-            .Custom(ItemEffectField.Create());
+            .Custom(ItemEffectField.Create())
+            .Boolean(
+                "Appearance",
+                "Changes look when equipped",
+                "Appearance",
+                "Whether wearing this item adds or hides look layers.",
+                static definition => definition.Appearance is not null,
+                static (definition, value) => definition with
+                {
+                    Appearance = value
+                        ? definition.Appearance ?? new ItemAppearance()
+                        : null,
+                })
+            .List(
+                "Appearance.AddLayers",
+                "Added layers",
+                "Appearance",
+                "The look layers this item adds while equipped.",
+                static definition => definition.Appearance?.AddLayers ?? [],
+                static (definition, value) => SetAppearanceLayers(definition, value),
+                LookFormFields.LayerColumns())
+            .List(
+                "Appearance.HideRoles",
+                "Hidden roles",
+                "Appearance",
+                "The look roles this item hides while equipped.",
+                static definition => definition.Appearance?.HideRoles ?? [],
+                static (definition, value) => SetAppearanceHideRoles(definition, value),
+                new DefinitionListColumn
+                {
+                    Name = "Role",
+                    DisplayName = "Role",
+                    ValueType = typeof(LookLayerRole),
+                    Kind = DefinitionFieldKind.Enum,
+                    Optional = false,
+                    Getter = static row => row,
+                    Setter = static (row, value) => value!,
+                });
         return builder.Build();
     }
+
+    private static ItemDefinition SetAppearanceLayers(
+        ItemDefinition definition,
+        ImmutableArray<LookLayer> layers) =>
+        layers.IsEmpty && definition.Appearance is null
+            ? definition
+            : definition with
+            {
+                Appearance = definition.Appearance is null
+                    ? new ItemAppearance { AddLayers = layers }
+                    : definition.Appearance with { AddLayers = layers },
+            };
+
+    private static ItemDefinition SetAppearanceHideRoles(
+        ItemDefinition definition,
+        ImmutableArray<LookLayerRole> roles) =>
+        roles.IsEmpty && definition.Appearance is null
+            ? definition
+            : definition with
+            {
+                Appearance = definition.Appearance is null
+                    ? new ItemAppearance { HideRoles = roles }
+                    : definition.Appearance with { HideRoles = roles },
+            };
 
     internal static DefinitionFormSchema Npc()
     {

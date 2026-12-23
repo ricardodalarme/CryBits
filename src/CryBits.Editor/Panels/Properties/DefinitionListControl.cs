@@ -94,6 +94,31 @@ public sealed class DefinitionListControl : UserControl
             grid.Children.Add(cell);
         }
 
+        var actions = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 2,
+            VerticalAlignment = VerticalAlignment.Center,
+        };
+
+        var up = new Button
+        {
+            Content = "↑",
+            IsEnabled = index > 0,
+        };
+        AutomationProperties.SetName(up, FormattableString.Invariant($"Move {_displayName} row {index + 1} up"));
+        up.Click += (_, _) => MoveRow(index, -1);
+        actions.Children.Add(up);
+
+        var down = new Button
+        {
+            Content = "↓",
+            IsEnabled = index < _value.Rows.Count - 1,
+        };
+        AutomationProperties.SetName(down, FormattableString.Invariant($"Move {_displayName} row {index + 1} down"));
+        down.Click += (_, _) => MoveRow(index, 1);
+        actions.Children.Add(down);
+
         var remove = new Button
         {
             Content = "✕",
@@ -102,8 +127,10 @@ public sealed class DefinitionListControl : UserControl
         var removeName = FormattableString.Invariant($"Remove {_displayName} row {index + 1}");
         AutomationProperties.SetName(remove, removeName);
         remove.Click += (_, _) => RemoveRow(index);
-        Grid.SetColumn(remove, _columns.Count);
-        grid.Children.Add(remove);
+        actions.Children.Add(remove);
+
+        Grid.SetColumn(actions, _columns.Count);
+        grid.Children.Add(actions);
         return grid;
     }
 
@@ -111,6 +138,14 @@ public sealed class DefinitionListControl : UserControl
     {
         var automationName = FormattableString.Invariant(
             $"{_displayName} row {rowIndex + 1} {column.DisplayName}");
+
+        if (column.NestedColumns is { Count: > 0 } nestedColumns)
+        {
+            var nestedValue = value as PropertyGridListValue ?? new PropertyGridListValue([]);
+            var nested = new DefinitionListControl(automationName, nestedColumns, nestedValue);
+            nested.ValueCommitted += (_, next) => UpdateCell(rowIndex, columnIndex, next);
+            return nested;
+        }
 
         if (column.Choices is { } choices)
         {
@@ -270,6 +305,26 @@ public sealed class DefinitionListControl : UserControl
 
         var rows = _value.Rows.ToList();
         rows.RemoveAt(index);
+        Commit(new PropertyGridListValue(rows));
+    }
+
+    private void MoveRow(int index, int delta)
+    {
+        if (_updating || index < 0 || index >= _value.Rows.Count)
+        {
+            return;
+        }
+
+        var target = index + delta;
+        if (target < 0 || target >= _value.Rows.Count)
+        {
+            return;
+        }
+
+        var rows = _value.Rows
+            .Select(static row => new PropertyGridListRow([.. row.Values]))
+            .ToList();
+        (rows[index], rows[target]) = (rows[target], rows[index]);
         Commit(new PropertyGridListValue(rows));
     }
 

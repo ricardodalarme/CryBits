@@ -109,6 +109,12 @@ public sealed record DefinitionListColumn
     /// <summary>The value a new row starts with.</summary>
     public object? DefaultValue { get; init; }
 
+    /// <summary>The nested row type of a nested list column.</summary>
+    public Type? ListRowType { get; init; }
+
+    /// <summary>The columns of a nested list column, or empty when the column is not a nested list.</summary>
+    public IReadOnlyList<DefinitionListColumn> NestedColumns { get; init; } = [];
+
     /// <summary>Reads the column value from a row.</summary>
     public Func<object, object?>? Getter { get; init; }
 
