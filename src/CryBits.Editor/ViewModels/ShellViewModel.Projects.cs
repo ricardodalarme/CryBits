@@ -324,6 +324,7 @@ public sealed partial class ShellViewModel
             return;
         }
 
+        StopAssistant();
         IsBusy = true;
         StatusMessage = "Opening project…";
         try

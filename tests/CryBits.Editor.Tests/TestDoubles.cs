@@ -402,6 +402,9 @@ internal sealed class SequencedValidationSession : IEditorWorkspaceSession
     public void Redo() => _inner.Redo();
 
     /// <inheritdoc />
+    public IDisposable BeginUndoGroup() => _inner.BeginUndoGroup();
+
+    /// <inheritdoc />
     public void RevertAll() => _inner.RevertAll();
 
     /// <inheritdoc />
@@ -513,6 +516,9 @@ internal sealed class GatedValidationSession : IEditorWorkspaceSession
 
     /// <inheritdoc />
     public void Redo() => _inner.Redo();
+
+    /// <inheritdoc />
+    public IDisposable BeginUndoGroup() => _inner.BeginUndoGroup();
 
     /// <inheritdoc />
     public void RevertAll() => _inner.RevertAll();

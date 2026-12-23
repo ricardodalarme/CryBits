@@ -118,6 +118,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         NavigateDiagnosticCommand = new RelayCommand(NavigateSelectedDiagnostic);
         InitializeProjectCommands();
         InitializePlayCommands();
+        InitializeAssistantCommands();
     }
 
     /// <summary>The images and sounds of the open game.</summary>
@@ -413,6 +414,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         }
 
         _disposed = true;
+        StopAssistant();
         _play.Changed -= OnPlayChanged;
         _play.Dispose();
         _validation.Dispose();
@@ -608,5 +610,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         SaveCommand.RaiseCanExecuteChanged();
         PlayCommand.RaiseCanExecuteChanged();
         StopPlayCommand.RaiseCanExecuteChanged();
+        ToggleAssistantCommand.RaiseCanExecuteChanged();
+        StopAssistantCommand.RaiseCanExecuteChanged();
     }
 }

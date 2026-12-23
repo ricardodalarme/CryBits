@@ -14,7 +14,7 @@
         <KeyBinding Gesture="Meta+S" Command="{Binding SaveCommand}" />
         <KeyBinding Gesture="F5" Command="{Binding PlayCommand}" />
     </Window.KeyBindings>
-    <Grid RowDefinitions="Auto,*,Auto,Auto" RowSpacing="0">
+    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" RowSpacing="0">
         <Border
             Grid.Row="0"
             Padding="8,5"
@@ -63,14 +63,39 @@
                     <Button Content="Validate" AutomationProperties.Name="Validate" Command="{Binding ValidateCommand}" />
                     <Button Content="Play" AutomationProperties.Name="Play" Command="{Binding PlayCommand}" />
                     <Button Content="Stop" AutomationProperties.Name="Stop" Command="{Binding StopPlayCommand}" />
+                    <Button Content="{Binding AssistantButtonText}" AutomationProperties.Name="Allow assistant" Command="{Binding ToggleAssistantCommand}" />
                 </StackPanel>
             </Grid>
         </Border>
 
-        <ContentControl Grid.Row="1" x:Name="ModuleHost" Content="{Binding SelectedModule}" />
+        <Border
+            Grid.Row="1"
+            x:Name="AssistantBanner"
+            IsVisible="{Binding IsAssistantBannerVisible}"
+            Padding="8,5"
+            BorderThickness="0,0,0,1"
+            BorderBrush="{DynamicResource PanelBorderBrush}"
+            Background="{DynamicResource PanelBackground1}">
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
+                <TextBlock
+                    Grid.Column="0"
+                    Text="{Binding AssistantActivity}"
+                    AutomationProperties.Name="Assistant activity"
+                    VerticalAlignment="Center"
+                    Foreground="{DynamicResource ABrush.ColourfulGlyph.Static}"
+                    TextTrimming="CharacterEllipsis" />
+                <Button
+                    Grid.Column="1"
+                    Content="Stop assistant"
+                    AutomationProperties.Name="Stop assistant"
+                    Command="{Binding StopAssistantCommand}" />
+            </Grid>
+        </Border>
+
+        <ContentControl Grid.Row="2" x:Name="ModuleHost" Content="{Binding SelectedModule}" />
 
         <Border
-            Grid.Row="2"
+            Grid.Row="3"
             x:Name="IssuesPanel"
             IsVisible="{Binding IsBottomPanelOpen}"
             Padding="8,6"
@@ -148,7 +173,7 @@
         </Border>
 
         <Border
-            Grid.Row="3"
+            Grid.Row="4"
             Padding="8,4"
             BorderThickness="0,1,0,0"
             BorderBrush="{DynamicResource PanelBorderBrush}"

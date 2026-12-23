@@ -244,6 +244,41 @@ public static class EditorAgentHost
                             seconds).ConfigureAwait(true);
                         return Diff(_last, snapshot);
                     }
+                case "begin_group":
+                    {
+                        string label = OptionalString(request, "label") ?? "Working";
+                        _shell.BeginAssistantUndoGroup(label);
+                        return new JsonObject { ["grouped"] = true, ["label"] = label };
+                    }
+                case "end_group":
+                    {
+                        _shell.EndAssistantUndoGroup();
+                        return new JsonObject { ["grouped"] = false };
+                    }
+                case "create_map":
+                    {
+                        string name = OptionalString(request, "name")
+                            ?? throw new InvalidOperationException("create_map: a map name is required.");
+                        int width = OptionalInt(request, "width");
+                        int height = OptionalInt(request, "height");
+                        EditorSnapshot snapshot = await Agent.CreateMapAsync(
+                            name,
+                            width > 0 ? width : 20,
+                            height > 0 ? height : 15).ConfigureAwait(true);
+                        return Diff(_last, snapshot);
+                    }
+                case "paint_tiles":
+                    {
+                        EditorSnapshot snapshot = await Agent.PaintTilesAsync(
+                            OptionalInt(request, "x"),
+                            OptionalInt(request, "y"),
+                            Math.Max(1, OptionalInt(request, "width")),
+                            Math.Max(1, OptionalInt(request, "height")),
+                            OptionalInt(request, "sourceX"),
+                            OptionalInt(request, "sourceY"),
+                            OptionalInt(request, "layer")).ConfigureAwait(true);
+                        return Diff(_last, snapshot);
+                    }
                 default:
                     throw new InvalidOperationException($"Unknown editor command '{command}'.");
             }

@@ -7,9 +7,11 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Headless;
 using Avalonia.Input;
+using Avalonia.Interactivity;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using CryBits.Core.Math;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Services;
@@ -32,6 +34,7 @@ public sealed class EditorAgent
     private readonly ShellWindow _window;
     private readonly ShellViewModel _shell;
     private readonly EditorAgentDialogs _dialogs;
+    private readonly bool _headless;
     private readonly Dictionary<Control, string> _names = [];
     private readonly Dictionary<string, Control> _byName = new(StringComparer.Ordinal);
 
@@ -39,7 +42,8 @@ public sealed class EditorAgent
     /// <param name="window">The editor shell window.</param>
     /// <param name="shell">Its shell view model.</param>
     /// <param name="dialogs">The non-blocking dialogs.</param>
-    public EditorAgent(ShellWindow window, ShellViewModel shell, EditorAgentDialogs dialogs)
+    /// <param name="headless">Whether the window runs on the Avalonia headless platform.</param>
+    public EditorAgent(ShellWindow window, ShellViewModel shell, EditorAgentDialogs dialogs, bool headless = true)
     {
         ArgumentNullException.ThrowIfNull(window);
         ArgumentNullException.ThrowIfNull(shell);
@@ -47,6 +51,7 @@ public sealed class EditorAgent
         _window = window;
         _shell = shell;
         _dialogs = dialogs;
+        _headless = headless;
     }
 
     /// <summary>Opens a project folder in the editor and returns the snapshot after it settles.</summary>
@@ -101,10 +106,31 @@ public sealed class EditorAgent
     public async Task<EditorSnapshot> ClickAsync(string name, CancellationToken ct = default)
     {
         Control control = Resolve(name);
-        Point point = Center(control, name);
-        _window.MouseMove(point, RawInputModifiers.None);
-        _window.MouseDown(point, MouseButton.Left, RawInputModifiers.None);
-        _window.MouseUp(point, MouseButton.Left, RawInputModifiers.None);
+        if (_headless)
+        {
+            Point point = Center(control, name);
+            _window.MouseMove(point, RawInputModifiers.None);
+            _window.MouseDown(point, MouseButton.Left, RawInputModifiers.None);
+            _window.MouseUp(point, MouseButton.Left, RawInputModifiers.None);
+        }
+        else if (control is ToggleButton toggle)
+        {
+            toggle.IsChecked = !(toggle.IsChecked ?? false);
+            toggle.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (toggle.Command?.CanExecute(toggle.CommandParameter) == true)
+            {
+                toggle.Command.Execute(toggle.CommandParameter);
+            }
+        }
+        else if (control is Button button)
+        {
+            button.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (button.Command?.CanExecute(button.CommandParameter) == true)
+            {
+                button.Command.Execute(button.CommandParameter);
+            }
+        }
+
         if (control is ListBoxItem item && !item.IsSelected
             && item.GetVisualAncestors().OfType<ListBox>().FirstOrDefault() is { } list)
         {
@@ -151,7 +177,11 @@ public sealed class EditorAgent
 
         editable.Focus();
         editable.SelectAll();
-        _window.KeyTextInput(text);
+        if (_headless)
+        {
+            _window.KeyTextInput(text);
+        }
+
         if (!string.Equals(editable.Text, text, StringComparison.Ordinal))
         {
             // Headless platforms do not always route a text input event after Focus(); set the field's
@@ -250,8 +280,29 @@ public sealed class EditorAgent
         }
 
         ParseKey(key, modifiers ?? string.Empty, out Key parsed, out RawInputModifiers raw);
-        _window.KeyPress(parsed, raw, PhysicalKey.None, null);
-        _window.KeyRelease(parsed, raw, PhysicalKey.None, null);
+        if (_headless)
+        {
+            _window.KeyPress(parsed, raw, PhysicalKey.None, null);
+            _window.KeyRelease(parsed, raw, PhysicalKey.None, null);
+        }
+        else
+        {
+            var keyModifiers = ToKeyModifiers(raw);
+            var target = _window.FocusManager?.GetFocusedElement() as InputElement ?? _window;
+            target.RaiseEvent(new KeyEventArgs
+            {
+                RoutedEvent = InputElement.KeyDownEvent,
+                Key = parsed,
+                KeyModifiers = keyModifiers,
+            });
+            target.RaiseEvent(new KeyEventArgs
+            {
+                RoutedEvent = InputElement.KeyUpEvent,
+                Key = parsed,
+                KeyModifiers = keyModifiers,
+            });
+        }
+
         await WaitIdleAsync(ct).ConfigureAwait(true);
         return Capture();
     }
@@ -273,10 +324,21 @@ public sealed class EditorAgent
             ?? control.GetVisualAncestors().OfType<ScrollViewer>().FirstOrDefault()
             ?? control.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault()
             ?? throw new InvalidOperationException($"not scrollable: '{name}' has no scroll area.");
-        Point point = Center(viewer, name);
-        var wheel = horizontal ? new Vector(-delta * 40, 0) : new Vector(0, -delta * 40);
-        _window.MouseMove(point, RawInputModifiers.None);
-        _window.MouseWheel(point, wheel, RawInputModifiers.None);
+        if (_headless)
+        {
+            Point point = Center(viewer, name);
+            var wheel = horizontal ? new Vector(-delta * 40, 0) : new Vector(0, -delta * 40);
+            _window.MouseMove(point, RawInputModifiers.None);
+            _window.MouseWheel(point, wheel, RawInputModifiers.None);
+        }
+        else
+        {
+            Vector offset = viewer.Offset;
+            viewer.Offset = horizontal
+                ? new Vector(Math.Max(0, offset.X + (delta * 40)), offset.Y)
+                : new Vector(offset.X, Math.Max(0, offset.Y + (delta * 40)));
+        }
+
         await WaitIdleAsync(ct).ConfigureAwait(true);
         return Capture();
     }
@@ -327,16 +389,118 @@ public sealed class EditorAgent
         }
     }
 
+    /// <summary>Creates a new map in the open editor and selects it so the user sees it immediately.</summary>
+    /// <param name="name">The map name.</param>
+    /// <param name="width">The map width in tiles.</param>
+    /// <param name="height">The map height in tiles.</param>
+    /// <param name="ct">Cancels waiting for idle.</param>
+    /// <returns>The snapshot after the map is created.</returns>
+    public async Task<EditorSnapshot> CreateMapAsync(
+        string name,
+        int width,
+        int height,
+        CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            throw new InvalidOperationException("create_map: a map name is required.");
+        }
+
+        var maps = _shell.MapModule;
+        _shell.SelectedModule = maps;
+        maps.NewMapName = name.Trim();
+        maps.NewMapWidth = width;
+        maps.NewMapHeight = height;
+        if (!maps.CreateMap())
+        {
+            throw new InvalidOperationException(maps.Status);
+        }
+
+        await WaitIdleAsync(ct).ConfigureAwait(true);
+        return Capture();
+    }
+
+    /// <summary>Paints a rectangle of tiles on the currently open map.</summary>
+    /// <param name="x">The starting tile X coordinate.</param>
+    /// <param name="y">The starting tile Y coordinate.</param>
+    /// <param name="width">How many tiles wide.</param>
+    /// <param name="height">How many tiles tall.</param>
+    /// <param name="sourceX">The tileset source X coordinate.</param>
+    /// <param name="sourceY">The tileset source Y coordinate.</param>
+    /// <param name="layer">The layer index.</param>
+    /// <param name="ct">Cancels waiting for idle.</param>
+    /// <returns>The snapshot after painting.</returns>
+    public async Task<EditorSnapshot> PaintTilesAsync(
+        int x,
+        int y,
+        int width,
+        int height,
+        int sourceX = 0,
+        int sourceY = 0,
+        int layer = 0,
+        CancellationToken ct = default)
+    {
+        if (width <= 0 || height <= 0)
+        {
+            throw new InvalidOperationException("paint_tiles: width and height must be positive.");
+        }
+
+        var maps = _shell.MapModule;
+        _shell.SelectedModule = maps;
+        if (maps.Palette.Count == 0)
+        {
+            throw new InvalidOperationException("paint_tiles: the map has no tileset palette.");
+        }
+
+        if (maps.SelectedPaletteIndex < 0)
+        {
+            maps.SelectedPaletteIndex = 0;
+        }
+
+        if (layer >= 0 && layer < maps.LayerNames.Count)
+        {
+            maps.ActiveLayerIndex = layer;
+        }
+
+        maps.PaintSourceX = sourceX;
+        maps.PaintSourceY = sourceY;
+        var painted = false;
+        for (var ty = y; ty < y + height; ty++)
+        {
+            for (var tx = x; tx < x + width; tx++)
+            {
+                if (maps.Paint(new TilePosition(tx, ty), continueStroke: painted))
+                {
+                    painted = true;
+                }
+            }
+        }
+
+        await WaitIdleAsync(ct).ConfigureAwait(true);
+        return Capture();
+    }
+
     /// <summary>Captures the rendered editor window as a PNG.</summary>
     /// <returns>The PNG bytes.</returns>
     public byte[] Picture()
     {
         Pump();
-        WriteableBitmap frame = _window.CaptureRenderedFrame()
-            ?? throw new InvalidOperationException("the editor has not rendered a frame yet.");
-        using var stream = new MemoryStream();
-        frame.Save(stream, new PngBitmapEncoderOptions());
-        return stream.ToArray();
+        if (_headless)
+        {
+            WriteableBitmap frame = _window.CaptureRenderedFrame()
+                ?? throw new InvalidOperationException("the editor has not rendered a frame yet.");
+            using var stream = new MemoryStream();
+            frame.Save(stream, new PngBitmapEncoderOptions());
+            return stream.ToArray();
+        }
+
+        int width = Math.Max(1, (int)Math.Ceiling(_window.Bounds.Width));
+        int height = Math.Max(1, (int)Math.Ceiling(_window.Bounds.Height));
+        using var target = new RenderTargetBitmap(new PixelSize(width, height));
+        target.Render(_window);
+        using var output = new MemoryStream();
+        target.Save(output, new PngBitmapEncoderOptions());
+        return output.ToArray();
     }
 
     /// <summary>Captures the current snapshot without waiting.</summary>
@@ -430,8 +594,12 @@ public sealed class EditorAgent
     {
         Dispatcher.UIThread.RunJobs();
         _window.UpdateLayout();
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
-        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        if (_headless)
+        {
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+            AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        }
+
         Dispatcher.UIThread.RunJobs();
     }
 
@@ -746,6 +914,32 @@ public sealed class EditorAgent
         }
 
         return modifiers;
+    }
+
+    private static KeyModifiers ToKeyModifiers(RawInputModifiers raw)
+    {
+        var result = KeyModifiers.None;
+        if (raw.HasFlag(RawInputModifiers.Control))
+        {
+            result |= KeyModifiers.Control;
+        }
+
+        if (raw.HasFlag(RawInputModifiers.Shift))
+        {
+            result |= KeyModifiers.Shift;
+        }
+
+        if (raw.HasFlag(RawInputModifiers.Alt))
+        {
+            result |= KeyModifiers.Alt;
+        }
+
+        if (raw.HasFlag(RawInputModifiers.Meta))
+        {
+            result |= KeyModifiers.Meta;
+        }
+
+        return result;
     }
 
     private static bool Holds(EditorSnapshot snapshot, string? name, string? text)

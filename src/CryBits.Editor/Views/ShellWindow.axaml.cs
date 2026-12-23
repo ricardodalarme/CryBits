@@ -37,6 +37,7 @@ public sealed partial class ShellWindow : Window
     {
         ArgumentNullException.ThrowIfNull(viewModel);
         DataContext = viewModel;
+        viewModel.AttachWindow(this);
     }
 
     private void OnUndoKeys(object? sender, KeyEventArgs e)
@@ -84,6 +85,7 @@ public sealed partial class ShellWindow : Window
 
         if (_closeConfirmed || !shell.IsDirty)
         {
+            shell.StopAssistant();
             shell.StopPlayback();
             return;
         }
@@ -99,6 +101,7 @@ public sealed partial class ShellWindow : Window
         _asking = false;
         if (close)
         {
+            shell.StopAssistant();
             shell.StopPlayback();
             _closeConfirmed = true;
             Close();

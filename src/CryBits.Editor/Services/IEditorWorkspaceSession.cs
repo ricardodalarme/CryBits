@@ -93,6 +93,12 @@ public interface IEditorWorkspaceSession : IDisposable
     /// <summary>Reapplies the most recently undone edit, or the whole stroke group it belongs to.</summary>
     void Redo();
 
+    /// <summary>
+    /// Groups every edit applied until the returned handle is disposed into a single undo/redo step.
+    /// </summary>
+    /// <returns>A handle that closes the undo group when disposed.</returns>
+    IDisposable BeginUndoGroup();
+
     /// <summary>Removes every change and clears the undo and redo history.</summary>
     void RevertAll();
 
