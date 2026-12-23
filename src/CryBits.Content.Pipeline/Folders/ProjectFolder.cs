@@ -81,7 +81,7 @@ public sealed class ProjectFolder
 
         // Fingerprint first: a file changed while compiling is then reported at save instead of missed.
         var seen = Fingerprint(root);
-        var output = System.IO.Path.Combine(System.IO.Path.GetTempPath(), $"crybits-{Guid.NewGuid():N}.cbz");
+        var output = System.IO.Path.GetTempFileName();
         try
         {
             var result = SourceCompiler.Compile(root, System.IO.Path.Combine(root, "assets"), output, registry);
@@ -180,8 +180,9 @@ public sealed class ProjectFolder
             throw new ProjectFolderChangedException(changed);
         }
 
-        foreach (var (file, document) in documents)
+        foreach (var file in documents.Keys.Order(StringComparer.Ordinal))
         {
+            var document = documents[file];
             var target = Full(file);
             if (document.IsEmpty)
             {
@@ -195,8 +196,9 @@ public sealed class ProjectFolder
             _seen[file] = ContentHash.From(bytes);
         }
 
-        foreach (var (file, bytes) in maps)
+        foreach (var file in maps.Keys.Order(StringComparer.Ordinal))
         {
+            var bytes = maps[file];
             if (bytes is null)
             {
                 File.Delete(Full(file));
@@ -255,7 +257,10 @@ public sealed class ProjectFolder
             entry["frames"] = frames;
         }
 
-        return AddAsset(Guid.NewGuid(), path, entry, File.ReadAllBytes(source));
+        var content = File.ReadAllBytes(source);
+        var id = StableContentIds.Derive(
+            FormattableString.Invariant($"asset:{path}:{ContentHash.From(content).ToHex()}"));
+        return AddAsset(id, path, entry, content);
     }
 
     /// <summary>

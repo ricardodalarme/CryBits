@@ -58,6 +58,29 @@ internal static class DefinitionJson
         return all;
     }
 
+    /// <summary>Writes one definition in the authoring JSON shape.</summary>
+    /// <param name="definition">The typed definition to write.</param>
+    /// <param name="effects">The effect registry used for custom effects, or <see langword="null"/> for built-ins.</param>
+    /// <returns>The authoring JSON object.</returns>
+    internal static JsonObject WriteOne(object definition, EffectRegistry? effects = null)
+    {
+        ArgumentNullException.ThrowIfNull(definition);
+        var registry = effects ?? EffectRegistry.BuiltIn;
+        return definition switch
+        {
+            ClassDefinition value => Write(value),
+            ItemDefinition value => Write(value, registry),
+            NpcDefinition value => Write(value),
+            ShopDefinition value => Write(value),
+            TilesetDefinition value => Write(value),
+            DialogueDefinition value => Write(value),
+            QuestDefinition value => Write(value),
+            _ => throw new ArgumentException(
+                FormattableString.Invariant($"The definition type '{definition.GetType().Name}' has no authoring JSON writer."),
+                nameof(definition)),
+        };
+    }
+
     private static JsonObject Head(Guid id, string name, string? description)
     {
         var json = new JsonObject { ["id"] = id.ToString("D"), ["name"] = name };

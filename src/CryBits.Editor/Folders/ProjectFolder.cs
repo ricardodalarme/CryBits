@@ -109,9 +109,18 @@ public sealed class ProjectFolder
     /// </exception>
     public AssetCatalog Import(string source, AssetUse use)
     {
+        var mapped = use switch
+        {
+            AssetUse.Tiles => CryBits.Content.Pipeline.Folders.AssetUse.Tiles,
+            AssetUse.Character => CryBits.Content.Pipeline.Folders.AssetUse.Character,
+            AssetUse.Icon => CryBits.Content.Pipeline.Folders.AssetUse.Icon,
+            AssetUse.Sound => CryBits.Content.Pipeline.Folders.AssetUse.Sound,
+            AssetUse.Music => CryBits.Content.Pipeline.Folders.AssetUse.Music,
+            _ => throw new ArgumentOutOfRangeException(nameof(use), use, "Unknown asset use."),
+        };
         try
         {
-            return _inner.Import(source, (CryBits.Content.Pipeline.Folders.AssetUse)use);
+            return _inner.Import(source, mapped);
         }
         catch (CryBits.Content.Pipeline.Folders.ProjectFolderException exception)
         {
