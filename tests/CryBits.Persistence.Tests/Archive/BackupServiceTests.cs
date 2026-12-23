@@ -607,6 +607,27 @@ public sealed class BackupServiceTests
     }
 
     [Fact]
+    public async Task A_locked_database_named_another_way_and_older_backups_are_not_game_files()
+    {
+        using var workspace = new Workspace();
+        var game = Path.Combine(workspace.Root, "game");
+        await WriteGameAsync(workspace.Root, "game");
+        var clean = BackupService.FingerprintGameFolder(game);
+        var database = Path.Combine(game, "single-player.db");
+        var connection = $"Data Source={database}";
+        await MigrateAsync(connection);
+        Directory.CreateDirectory(Path.Combine(game, "old"));
+        await File.WriteAllTextAsync(
+            Path.Combine(game, "old", "backup-1" + BackupFormat.Extension), "older", TestContext.Current.CancellationToken);
+
+        using var server = ServerDatabaseLock.TryAcquire(connection, PersistenceProvider.Sqlite);
+        Assert.NotNull(server);
+
+        // No database path at all stands for one that does not match, such as a path through a link.
+        Assert.Equal(clean, BackupService.FingerprintGameFolder(game));
+    }
+
+    [Fact]
     public async Task A_database_file_in_the_backed_up_game_folder_never_replaces_the_restored_database()
     {
         using var workspace = new Workspace();
