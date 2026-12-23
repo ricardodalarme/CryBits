@@ -90,6 +90,7 @@ public sealed class LocalServer : IAsyncDisposable
             "--port", port.ToString(CultureInfo.InvariantCulture),
             "--database", "Data Source=" + database + ";Pooling=False",
             "--urls", "http://127.0.0.1:0",
+            "--exit-on-eof",
         ])
         {
             start.ArgumentList.Add(argument);
@@ -121,7 +122,12 @@ public sealed class LocalServer : IAsyncDisposable
         return ValueTask.CompletedTask;
     }
 
-    /// <summary>Stops the server program and releases it.</summary>
+    /// <summary>Stops the server program gracefully, waiting for it to flush its saves.</summary>
+    /// <remarks>
+    /// Closing standard input asks the server to stop through its host lifetime, so the runtime drains
+    /// sessions and flushes persistence before the process exits. A server that does not stop in time is
+    /// killed.
+    /// </remarks>
     public void Dispose()
     {
         if (_disposed)
@@ -134,11 +140,15 @@ public sealed class LocalServer : IAsyncDisposable
         {
             if (!_process.HasExited)
             {
-                _process.Kill(entireProcessTree: true);
-                _process.WaitForExit(5000);
+                _process.StandardInput.Close();
+                if (!_process.WaitForExit(15_000))
+                {
+                    _process.Kill(entireProcessTree: true);
+                    _process.WaitForExit(5000);
+                }
             }
         }
-        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception)
+        catch (Exception exception) when (exception is InvalidOperationException or System.ComponentModel.Win32Exception or ObjectDisposedException)
         {
             // The server already stopped or cannot be stopped; the process is released below.
         }

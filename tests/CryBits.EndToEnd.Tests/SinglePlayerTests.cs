@@ -135,6 +135,108 @@ public sealed class SinglePlayerTests
     }
 
     [Fact]
+    public async Task Closing_the_client_and_local_server_immediately_keeps_the_saved_position()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        string root = Directory.CreateTempSubdirectory("crybits-single-player-save-").FullName;
+        try
+        {
+            string game = Path.Combine(root, "game");
+            Directory.CreateDirectory(game);
+            BuildStarterGame(game);
+            string database = Path.Combine(root, "save.db");
+            var options = new LaunchOptions
+            {
+                Game = game,
+                SinglePlayer = true,
+                Database = database,
+            };
+
+            TilePosition moved;
+            LocalServer server = LocalServer.Start(options, ct);
+            LiveClientSession client = Connect(server, game);
+            AssertOk(await client.RegisterAsync("hero", "password-1", ct));
+            AssertOk(await client.LoginAsync("hero", "password-1", ct));
+            AssertOk(await client.CreateCharacterAsync("Alice", ct));
+            var created = Assert.Single((await client.ListCharactersAsync(ct)).Characters);
+            AssertOk(await client.SelectCharacterAsync(created.Id, ct));
+            using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct))
+            {
+                deadline.CancelAfter(TimeSpan.FromSeconds(30));
+                while (!client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out _))
+                {
+                    client.Pump();
+                    await Task.Delay(25, deadline.Token);
+                }
+
+                TilePosition start = Self(client).Position.Tile;
+                while (Self(client).Position.Tile == start)
+                {
+                    await client.SendMoveAsync(
+                        CryBits.Contracts.Movement.Free.Heading.FromVector(0, 1024 * 4),
+                        run: false,
+                        deadline.Token);
+                    await Task.Delay(33, deadline.Token);
+                    client.Pump();
+                }
+
+                moved = Self(client).Position.Tile;
+                Assert.NotEqual(start, moved);
+            }
+
+            // Close right after moving: the client disconnects and the local server drains and flushes.
+            await client.DisposeAsync();
+            await server.DisposeAsync();
+
+            await using LocalServer reopened = LocalServer.Start(options, ct);
+            LiveClientSession returned = Connect(reopened, game);
+            await using (returned)
+            {
+                AssertOk(await returned.LoginAsync("hero", "password-1", ct));
+                var characters = (await returned.ListCharactersAsync(ct)).Characters;
+                var chosen = Assert.Single(characters);
+                AssertOk(await returned.SelectCharacterAsync(chosen.Id, ct));
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                deadline.CancelAfter(TimeSpan.FromSeconds(30));
+                while (!returned.Runtime.Synchronizer.World.TryGet(returned.LocalPlayer.Key, out _))
+                {
+                    returned.Pump();
+                    await Task.Delay(25, deadline.Token);
+                }
+
+                Assert.Equal(moved, Self(returned).Position.Tile);
+            }
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(root, recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+        }
+    }
+
+    private static LiveClientSession Connect(LocalServer server, string game)
+    {
+        ClientCompositionOptions defaults = HostTestKit.OnlineOptions();
+        ClientCompositionOptions clientOptions = defaults with
+        {
+            Connection = new ClientConnectionOptions { Host = "127.0.0.1", Port = server.Port },
+        };
+        var cache = new ContentCache();
+        return HostTestKit.Session(
+            clientOptions,
+            new UdpClientConnectionFactory(clientOptions.Connection),
+            new GameLoader(Path.Combine(game, GameContent.BundleName), cache),
+            cache);
+    }
+
+    private static void AssertOk(ClientCommandResult result) => Assert.True(result.Succeeded, result.Error);
+
+    [Fact]
     public void The_product_has_one_gameplay_zone_layout()
     {
         Type[] layouts = [.. typeof(CryBits.Server.Ticking.IServerZoneLayout).Assembly

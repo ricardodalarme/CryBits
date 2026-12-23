@@ -1,8 +1,15 @@
 using CryBits.Core.Results;
 using CryBits.Server.Admin;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 
 namespace CryBits.Server.App;
+
+/// <summary>Settings for the server console loop.</summary>
+/// <param name="ExitOnEof">
+/// Whether closing standard input asks the host to stop gracefully, as a local single-player server does.
+/// </param>
+public sealed record ServerConsoleOptions(bool ExitOnEof = false);
 
 /// <summary>
 /// Reads administrative commands from the server process console.
@@ -17,8 +24,10 @@ public sealed class ServerConsole : BackgroundService
     private readonly IAdminService _admin;
     private readonly TextReader _input;
     private readonly TextWriter _output;
+    private readonly IHostApplicationLifetime? _lifetime;
+    private readonly bool _exitOnEof;
 
-    /// <summary>Creates the console service.</summary>
+    /// <summary>Creates the console service for tests.</summary>
     /// <param name="admin">The administrative command service.</param>
     /// <param name="input">The input reader, or <see langword="null"/> for the process standard input.</param>
     /// <param name="output">The output writer, or <see langword="null"/> for the process standard output.</param>
@@ -31,6 +40,21 @@ public sealed class ServerConsole : BackgroundService
         _admin = admin ?? throw new ArgumentNullException(nameof(admin));
         _input = input ?? Console.In;
         _output = output ?? Console.Out;
+    }
+
+    /// <summary>Creates the console service from the host services.</summary>
+    /// <param name="admin">The administrative command service.</param>
+    /// <param name="options">The console settings.</param>
+    /// <param name="lifetime">The host lifetime to stop when standard input closes.</param>
+    public ServerConsole(
+        IAdminService admin,
+        ServerConsoleOptions options,
+        IHostApplicationLifetime lifetime)
+        : this(admin, input: null, output: null)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        _lifetime = lifetime ?? throw new ArgumentNullException(nameof(lifetime));
+        _exitOnEof = options.ExitOnEof;
     }
 
     /// <inheritdoc />
@@ -60,6 +84,11 @@ public sealed class ServerConsole : BackgroundService
 
             if (line is null)
             {
+                if (_exitOnEof)
+                {
+                    _lifetime?.StopApplication();
+                }
+
                 return;
             }
 
