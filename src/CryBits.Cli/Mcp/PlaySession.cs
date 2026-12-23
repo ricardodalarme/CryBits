@@ -368,10 +368,14 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     }
 
     /// <summary>The entity named by <c>#number</c> or by the nearest one whose name contains the text.</summary>
-    public ReplicaEntity Target(Player player, string target, EntityKind? kind = null)
+    /// <param name="player">The player who sees the entity.</param>
+    /// <param name="target">The <c>#number</c> alias or part of the entity name.</param>
+    /// <param name="kind">The kind to restrict a name search to, or <see langword="null"/> for any.</param>
+    /// <returns>The entity, or <see langword="null"/> when the player does not see it now.</returns>
+    public ReplicaEntity? FindTarget(Player player, string target, EntityKind? kind = null)
     {
         ReplicaEntity self = player.Self ?? throw new InvalidOperationException($"{player.Name} is not in the world.");
-        ReplicaEntity? found = target.StartsWith('#') && uint.TryParse(target.AsSpan(1), CultureInfo.InvariantCulture, out uint id)
+        return target.StartsWith('#') && uint.TryParse(target.AsSpan(1), CultureInfo.InvariantCulture, out uint id)
             ? player.World.Entities.FirstOrDefault(entity => entity.WireId.Value == id)
             : player.World.Entities
                 .Where(entity => entity.Key != self.Key && (kind is null || entity.Kind == kind)
@@ -379,8 +383,16 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
                     && Label(entity).Contains(target, StringComparison.OrdinalIgnoreCase))
                 .OrderBy(entity => Distance(entity, self))
                 .FirstOrDefault();
-        return found ?? throw new InvalidOperationException($"{player.Name} sees no '{target}'.");
     }
+
+    /// <summary>The entity named by <c>#number</c> or by the nearest one whose name contains the text.</summary>
+    /// <param name="player">The player who sees the entity.</param>
+    /// <param name="target">The <c>#number</c> alias or part of the entity name.</param>
+    /// <param name="kind">The kind to restrict a name search to, or <see langword="null"/> for any.</param>
+    /// <returns>The entity.</returns>
+    /// <exception cref="InvalidOperationException">The player does not see the target.</exception>
+    public ReplicaEntity Target(Player player, string target, EntityKind? kind = null) =>
+        FindTarget(player, target, kind) ?? throw new InvalidOperationException($"{player.Name} sees no '{target}'.");
 
     /// <summary>The item definition whose name contains the text.</summary>
     public ItemDefinition Item(string name) =>
