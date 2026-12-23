@@ -112,6 +112,21 @@ public sealed class CustomVitalsSystemTests
     }
 
     [Fact]
+    public void A_player_killed_by_an_empty_pool_respawns_with_it_full()
+    {
+        var zone = InventoryTestKit.NewZone(Content(decayAmount: 10, decayIntervalTicks: 1000, atZero: VitalZeroBehaviour.Die));
+        var player = AddPlayer(zone, 1, current: 10);
+
+        for (var tick = 1000; tick < 1010; tick++)
+        {
+            zone.RunGameplay(tick);
+        }
+
+        Assert.False(zone.World.Read<VitalsComponent>(player).IsDead);
+        Assert.Equal(100, zone.World.Read<CustomVitals>(player).Current(0));
+    }
+
+    [Fact]
     public void Combat_starts_with_a_swing_or_a_hit_and_ends_five_seconds_later()
     {
         var zone = InventoryTestKit.NewZone(Content(

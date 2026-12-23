@@ -71,8 +71,10 @@ namespace CryBits.Simulation.Systems.Death;
         typeof(SpawnComponent),
         typeof(ProgressionComponent),
         typeof(EquipmentState),
+        typeof(CustomVitals),
     ],
     Writes = [
+        typeof(CustomVitals),
         typeof(ProgressionComponent),
         typeof(VitalsComponent),
         typeof(CombatComponent),
@@ -509,6 +511,8 @@ public sealed class DeathSystem : ISystem
             write.Value = vitals with { Hp = vitals.MaxHp, Mp = vitals.MaxMp };
         }
 
+        RefillDeadlyPools(context, world, handle);
+
         var respawned = new Position(map, tile.ToWorldCenter(), facing);
         using (var write = world.Write<Position>(handle))
         {
@@ -545,6 +549,31 @@ public sealed class DeathSystem : ISystem
         }
 
         events.Emit(new EntityRespawnedEvent(handle, tile, context.Tick.Tick));
+    }
+
+    /// <summary>Fills every pool whose emptiness kills, so a respawned player is not left at zero for good.</summary>
+    private static void RefillDeadlyPools(in SystemContext context, World world, EntityHandle handle)
+    {
+        if (!world.Has<CustomVitals>(handle))
+        {
+            return;
+        }
+
+        var pools = world.Read<CustomVitals>(handle);
+        var all = context.Content.Definitions.Vitals.All;
+        for (var index = 0; index < all.Length && index < CustomVitals.Capacity; index++)
+        {
+            if (all[index].AtZero == VitalZeroBehaviour.Die)
+            {
+                pools = pools.With(index, pools.Maximum(index), pools.Maximum(index));
+            }
+        }
+
+        if (!pools.Equals(world.Read<CustomVitals>(handle)))
+        {
+            using var write = world.Write<CustomVitals>(handle);
+            write.Value = pools;
+        }
     }
 
     /// <summary>Whether the respawn target map belongs to a different zone than the corpse's map.</summary>

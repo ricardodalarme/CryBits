@@ -263,6 +263,7 @@ internal static class AiTestKit
         world.Components.Register<Combat>(ComponentId.Combat);
         world.Components.Register<Progression>(ComponentId.Progression);
         world.Components.Register<SpawnComponent>(ComponentId.Spawn);
+        world.Components.Register<CryBits.Contracts.Components.CustomVitals>(ComponentId.CustomVitals);
         world.Components.Register<ZoneTransfer>(ComponentId.ZoneTransfer);
         world.Components.Register<GroundItem>(ComponentId.GroundItem);
         world.Components.Register<EquipmentState>(ComponentId.Equipment);

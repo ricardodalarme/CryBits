@@ -263,6 +263,7 @@ internal static class CoreSystemTestKit
         world.Components.Register<NpcState>(ComponentId.NpcState);
         world.Components.Register<PathFollow>(ComponentId.PathFollow);
         world.Components.Register<MapAreaContact>(ComponentId.MapAreaContact);
+        world.Components.Register<CustomVitals>(ComponentId.CustomVitals);
         world.Components.Register<Aggro>(ComponentId.Aggro);
         world.Components.Register<CombatComponent>(ComponentId.Combat);
         world.Components.Register<ProgressionComponent>(ComponentId.Progression);
