@@ -160,7 +160,7 @@ public sealed class ModuleWireTests
             boundary.Structural);
         graph.Execute(in context);
 
-        Assert.Equal(new MiningSkill(1, 25, 21), world.Read<MiningSkill>(player));
+        Assert.Equal(new MiningSkill(1, 25, 20), world.Read<MiningSkill>(player));
         var sent = new List<ModuleEvent>();
         events.Dispatch(observer, player, accumulator, (ulong)tick.Value, sent.Add);
         ModuleEvent emitted = Assert.Single(sent);

@@ -12,9 +12,12 @@ client part.
 The module definition files live in `content/definitions/mygame.ore/`. The starter game has the
 `npc.ore_node` content definition the server part uses for the visible node.
 
-> **Not saved yet (E03-06).** `MiningSkill` and `OreNode` are module components and are not
-> persisted or replicated. The visible ore node uses the starter game's ordinary NPC definition,
-> so it appears through the NPC snapshot path; the mining skill starts fresh each session.
+`MiningSkill` is a saved module component: its level, experience and remaining cooldown live in
+the character's `mygame.mining` save section and survive a restart. The cooldown is stored as
+remaining ticks, not an absolute tick, so a restart never waits for a new server to catch up to an
+old tick number. `OreNode` is not saved; `OreNodeSpawnSystem` recreates the same nodes
+deterministically for each zone and seed. The visible ore node uses the starter game's ordinary
+NPC definition, so it appears through the NPC snapshot path.
 
 ## Add it to the starter game
 
@@ -55,6 +58,7 @@ handler.
 
 
 Enter the world with any character. Two ore nodes sit one and two tiles east of the village
-starting spot. Stand next to one and press **E**. The chat log shows
-`Mined ore (+25 experience, mining level 1).`; mine again after the short cooldown to see the
-experience grow.
+starting spot. Stand on or next to one (any neighbouring tile, including diagonally) and press
+**E**. The chat log shows `Mined ore (+25 experience, mining level 1).`; mine again after the
+short cooldown to see the experience grow. If you are too far away the server answers
+`Too far away.`, and a swing during the cooldown answers `Wait a moment before doing that again.`

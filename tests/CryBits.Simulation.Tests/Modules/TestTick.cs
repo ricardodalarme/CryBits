@@ -17,13 +17,14 @@ internal static class TestTick
         SystemGraph systems,
         World world,
         CommandBuffer commands,
-        ContentSnapshot? content = null)
+        ContentSnapshot? content = null,
+        long tick = 1)
     {
         content ??= ContentSnapshot.Empty.WithRevision(new ContentRevision(new Guid(1, 0, 0, new byte[8])));
         systems.Execute(new SystemContext(
             world,
             content,
-            TickContext.Create(new Tick(1), new TickRate(20), content.Revision, 7),
+            TickContext.Create(new Tick(tick), new TickRate(20), content.Revision, 7),
             new ZoneSpatialIndex(),
             new ReplicationJournal(),
             new ZoneRandomStreams(7, new ZoneId(new Guid(2, 0, 0, new byte[8]))),

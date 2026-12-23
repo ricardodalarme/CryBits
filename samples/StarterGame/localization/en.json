@@ -243,6 +243,7 @@
     "ui.refusal.out_of_range": "That slot is not there.",
     "ui.refusal.invalid_state": "You cannot do that now.",
     "ui.refusal.reservation_conflict": "That slot is reserved by a trade.",
+    "ui.refusal.on_cooldown": "Wait a moment before doing that again.",
     "ui.refusal.rate_limited": "Too fast. Wait a moment.",
     "ui.refusal.unauthorized": "You cannot do that.",
     "ui.refusal.unknown_target": "That is no longer there.",
