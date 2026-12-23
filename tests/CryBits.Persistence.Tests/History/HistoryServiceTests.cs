@@ -247,6 +247,24 @@ public sealed class HistoryServiceTests
     }
 
     [Fact]
+    public async Task Rows_are_listed_in_time_order_across_a_restart_that_resets_the_tick()
+    {
+        using var workspace = new Workspace();
+        var connection = workspace.Connection;
+        await MigrateAsync(connection);
+        var aria = TestData.Character(id: TestData.CharacterId, nameNormalized: "ARIA", nameDisplay: "Aria");
+        await SeedAsync(connection, aria);
+        var before = Row(Guid.CreateVersion7(), 900, ItemHistoryKind.Created, ItemHistoryReason.Shop, false, aria.Id, null, Sword, 1, 0, 1, occurredAt: Day);
+        var after = Row(Guid.CreateVersion7(), 5, ItemHistoryKind.Destroyed, ItemHistoryReason.Shop, false, aria.Id, null, Sword, 1, 1, 0, occurredAt: Day.AddMinutes(1));
+        await AppendAsync(connection, after, before);
+
+        await using var store = EfPersistenceStore.CreateSqlite(connection);
+        var rows = await store.History.ListAllAsync();
+
+        Assert.Equal([before.Id, after.Id], rows.Value.Select(row => row.Id));
+    }
+
+    [Fact]
     public async Task Prune_removes_only_the_selected_kind_before_the_cutoff()
     {
         using var workspace = new Workspace();

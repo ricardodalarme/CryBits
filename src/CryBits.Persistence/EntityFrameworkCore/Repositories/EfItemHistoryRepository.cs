@@ -92,8 +92,9 @@ public sealed class EfItemHistoryRepository : IItemHistoryRepository
             var rows = await _context.ItemHistory
                 .AsNoTracking()
                 .Where(row => row.TraceId == traceId)
-                .OrderBy(row => row.Tick)
-                .ThenBy(row => row.OccurredAt)
+                // The tick count restarts with the server, so it only orders rows written at the same moment.
+                .OrderBy(row => row.OccurredAt)
+                .ThenBy(row => row.Tick)
                 .ThenBy(row => row.Id)
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
@@ -126,8 +127,8 @@ public sealed class EfItemHistoryRepository : IItemHistoryRepository
             var rows = await _context.ItemHistory
                 .AsNoTracking()
                 .Where(row => row.ItemId == itemId)
-                .OrderByDescending(row => row.Tick)
-                .ThenByDescending(row => row.OccurredAt)
+                .OrderByDescending(row => row.OccurredAt)
+                .ThenByDescending(row => row.Tick)
                 .ThenByDescending(row => row.Id)
                 .Take(limit)
                 .ToListAsync(cancellationToken)
@@ -156,8 +157,8 @@ public sealed class EfItemHistoryRepository : IItemHistoryRepository
             var rows = await _context.ItemHistory
                 .AsNoTracking()
                 .Where(row => row.Reference == reference)
-                .OrderBy(row => row.Tick)
-                .ThenBy(row => row.OccurredAt)
+                .OrderBy(row => row.OccurredAt)
+                .ThenBy(row => row.Tick)
                 .ThenBy(row => row.Id)
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);
@@ -228,8 +229,8 @@ public sealed class EfItemHistoryRepository : IItemHistoryRepository
             }
 
             var rows = await source
-                .OrderBy(row => row.Tick)
-                .ThenBy(row => row.OccurredAt)
+                .OrderBy(row => row.OccurredAt)
+                .ThenBy(row => row.Tick)
                 .ThenBy(row => row.Id)
                 .ToListAsync(cancellationToken)
                 .ConfigureAwait(false);

@@ -87,7 +87,8 @@ python3 eng/play.py observe '{"player": "Alice"}'
 2. Follow the road east to the door at the right edge and walk through it to the Old wilds.
 3. Fight spiders, pick up their drops, and keep fighting until Alice reaches level 2. Press **F** to pick
    up a nearby ground item and **Q** to drop one from the selected bag slot (or use the agent tools
-   `pick_up` and `drop_item`); a dropped item is saved back to the owner when the server stops.
+   `pick_up` and `drop_item`). A dropped item nobody picked up before the server stops goes back into its
+   owner's bag the next time they enter the game with room for it.
 4. Log out and back in, or restart the server, and the character returns where it was with its
    experience, gold and bag.
 
