@@ -1359,6 +1359,10 @@ internal static class DefinitionMapper
             }
         }
 
+        var delayTicks = EffectOptionalInt(dto, "delayTicks", 0);
+        var repeatCount = EffectOptionalInt(dto, "repeatCount", 0);
+        var repeatIntervalTicks = EffectOptionalInt(dto, "repeatIntervalTicks", 0);
+
         return mapped with
         {
             Target = target,
@@ -1366,6 +1370,9 @@ internal static class DefinitionMapper
             ChancePercent = chancePercent,
             AmountFormula = string.IsNullOrWhiteSpace(amountFormula) ? null : amountFormula,
             Conditions = conditions,
+            DelayTicks = delayTicks,
+            RepeatCount = repeatCount,
+            RepeatIntervalTicks = repeatIntervalTicks,
         };
     }
 

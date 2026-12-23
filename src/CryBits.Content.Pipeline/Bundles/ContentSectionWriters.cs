@@ -923,6 +923,9 @@ internal static class ContentSectionWriters
         }
 
         writer.WriteString(ConditionJson.SerializeList(effect.Conditions));
+        writer.WriteInt32(effect.DelayTicks);
+        writer.WriteInt32(effect.RepeatCount);
+        writer.WriteInt32(effect.RepeatIntervalTicks);
     }
 
     private static void WriteEffectFields(SectionWriter writer, EffectFields fields)

@@ -65,4 +65,13 @@ public abstract record Effect
         get => _conditions;
         init => _conditions = ContentArrays.Normalize(value);
     }
+
+    /// <summary>Optional delay in simulation ticks before this effect first triggers (0 = immediate).</summary>
+    public int DelayTicks { get; init; }
+
+    /// <summary>Optional number of additional times this effect repeats after the first pulse (0 = once).</summary>
+    public int RepeatCount { get; init; }
+
+    /// <summary>Simulation ticks between repeats when <see cref="RepeatCount"/> is positive.</summary>
+    public int RepeatIntervalTicks { get; init; }
 }

@@ -16,4 +16,13 @@ public static class EffectLimits
 
     /// <summary>The maximum zero-based follow-up chain depth.</summary>
     public const int MaxChainDepth = 8;
+
+    /// <summary>The maximum initial delay in simulation ticks (5 minutes at 20 Hz).</summary>
+    public const int MaxDelayTicks = 6000;
+
+    /// <summary>The maximum number of extra repeats after the first pulse.</summary>
+    public const int MaxRepeatCount = 60;
+
+    /// <summary>The maximum interval between repeats in simulation ticks (5 minutes at 20 Hz).</summary>
+    public const int MaxRepeatIntervalTicks = 6000;
 }
