@@ -27,7 +27,7 @@ internal sealed class UdpHost : INetEventListener
         _accepted = accepted;
         Manager = new NetManager(this)
         {
-            ChannelsCount = 4,
+            ChannelsCount = 5,
             UnsyncedEvents = true,
             UnsyncedDeliveryEvent = true,
             AutoRecycle = true,

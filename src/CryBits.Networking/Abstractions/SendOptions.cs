@@ -10,7 +10,7 @@ public readonly record struct SendOptions(ChannelKind Channel, DeliveryMode Deli
     /// <summary>Returns <see langword="true"/> when the channel value is one the transport defines.</summary>
     /// <param name="channel">The value to test.</param>
     /// <returns><see langword="true"/> for a defined <see cref="ChannelKind"/>.</returns>
-    public static bool IsDefined(ChannelKind channel) => channel is >= ChannelKind.Control and <= ChannelKind.Snapshots;
+    public static bool IsDefined(ChannelKind channel) => channel is >= ChannelKind.Control and <= ChannelKind.Movement;
 
     /// <summary>Returns <see langword="true"/> when the delivery value is one the transport defines.</summary>
     /// <param name="delivery">The value to test.</param>

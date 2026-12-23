@@ -21,4 +21,7 @@ public enum ChannelKind
 
     /// <summary>World snapshots and replication traffic.</summary>
     Snapshots = 3,
+
+    /// <summary>Movement input repeated until acknowledged; unreliable, newest input wins.</summary>
+    Movement = 4,
 }

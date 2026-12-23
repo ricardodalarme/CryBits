@@ -14,12 +14,12 @@ internal sealed class UdpSession : ISessionChannel
     internal const int MaxMessageLength = 1 << 20;
 
     private const int MaxInboundBytes = 16 << 20;
-    private const int ChannelCount = 4;
+    private const int ChannelCount = 5;
     private const int Open = -1;
 
     private static readonly TimeSpan DrainPoll = TimeSpan.FromMilliseconds(20);
 
-    private static readonly object[] ChannelTags = [0, 1, 2, 3];
+    private static readonly object[] ChannelTags = [0, 1, 2, 3, 4];
     private static int _sessionOrdinal;
 
     private readonly NetPeer _peer;

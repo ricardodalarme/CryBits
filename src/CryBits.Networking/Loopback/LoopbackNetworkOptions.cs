@@ -73,6 +73,9 @@ public sealed record LoopbackNetworkOptions
     /// <summary>The queue settings for <see cref="ChannelKind.Snapshots"/>.</summary>
     public ChannelQueueOptions Snapshots { get; init; } = ChannelQueueOptions.Default;
 
+    /// <summary>The queue settings for <see cref="ChannelKind.Movement"/>.</summary>
+    public ChannelQueueOptions Movement { get; init; } = ChannelQueueOptions.Default;
+
     /// <summary>Returns the queue settings configured for <paramref name="channel"/>.</summary>
     /// <param name="channel">The channel to look up.</param>
     /// <returns>The channel's bounded queue settings.</returns>
@@ -83,6 +86,7 @@ public sealed record LoopbackNetworkOptions
         ChannelKind.Commands => Commands,
         ChannelKind.Bulk => Bulk,
         ChannelKind.Snapshots => Snapshots,
+        ChannelKind.Movement => Movement,
         _ => throw new ArgumentOutOfRangeException(nameof(channel), channel, "The channel is not defined."),
     };
 
@@ -142,7 +146,7 @@ public sealed record LoopbackNetworkOptions
         ValidatePermille(ReorderPermille, nameof(ReorderPermille));
 
         foreach (var channel in (ReadOnlySpan<ChannelKind>)
-                 [ChannelKind.Control, ChannelKind.Commands, ChannelKind.Bulk, ChannelKind.Snapshots])
+                 [ChannelKind.Control, ChannelKind.Commands, ChannelKind.Bulk, ChannelKind.Snapshots, ChannelKind.Movement])
         {
             var options = For(channel);
             if (options.Capacity <= 0)

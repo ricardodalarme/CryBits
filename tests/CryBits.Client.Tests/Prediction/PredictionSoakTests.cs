@@ -220,6 +220,170 @@ public sealed class PredictionSoakTests
             $"Visible corrections: {visible} of {corrections} (first tick {firstCorrectionTick}, worst delta squared {worstDeltaSquared}, smoothed starts {correctionStarted}, unacked peak {unackedPeak}, cmd sent/lost {commands.Sent}/{commands.Lost}, snap sent/lost {snapshots.Sent}/{snapshots.Lost}, final predicted {prediction.Position.World}, server {world.Read<Position>(player).World}, ack {prediction.LastAckedSequence}/{world.Read<Movement>(player).Sequence})."));
     }
 
+    [Fact]
+    public void Redundant_fast_inputs_walk_for_three_minutes_with_5_percent_loss_and_no_visible_correction()
+    {
+        const int Ticks = 3 * 60 * Hertz;
+        ContentSnapshot content = BuildContent();
+        var world = new SimWorld();
+        RegisterComponents(world);
+        var boundary = new BuffersPhaseBoundary(world);
+        var spatial = new ZoneSpatialIndex();
+        var journal = new ReplicationJournal(8);
+        var random = new ZoneRandomStreams(WorldSeed, Zone);
+        SystemGraph graph = SystemGraph.Build(
+            world.Components,
+            [SystemDescriptor.FromInstance(new MovementSystem())],
+            boundary);
+
+        EntityHandle player = world.Create(PlayerKey);
+        MovementRules rules = content.Rules.Movement;
+        WorldPosition startWorld = Start.ToWorldCenter();
+        world.Add(player, new Position(Map, startWorld, Direction.Down));
+        world.Add(player, new Movement(0, MovementMode.Run, rules.RunUnitsPerTick, Moving: false));
+        world.Add(player, new VitalsComponent(100, 0, 100, 0));
+        world.Add(player, new PlayerProfile(default, ClassId, 0));
+
+        var collision = new MapCatalogCollision(content.Maps);
+        var prediction = new PredictionQueue(
+            new EntityHandle(1, 1),
+            new Position(Map, startWorld, Direction.Down),
+            new MapWalls(collision, Map),
+            rules);
+
+        var packets = new LossyOrderedChannel<List<MoveCommand>>(NetworkSeed ^ 0x5511_AA22UL, LossPermille, LatencyTicks);
+        var snapshots = new LossyOrderedChannel<ServerSnapshot>(NetworkSeed ^ 0xA5A5_5A5AUL, LossPermille, LatencyTicks);
+        var duePackets = new List<List<MoveCommand>>();
+        var dueSnapshots = new List<ServerSnapshot>();
+        var pending = new Queue<MoveCommand>();
+        uint serverLastQueued = 0;
+        var recent = new List<MoveCommand>(4);
+        uint acked = 0;
+        uint sequence = 0;
+        int waypoint = 0;
+        TilePosition lastTile = Start;
+        TilePosition nextTile = NextTile(collision, Start, Corners[waypoint]);
+        long lastProgressTick = 1;
+        WorldPosition startCheck = startWorld;
+        int visible = 0;
+        int corrections = 0;
+        long worstDelta = 0;
+
+        for (var tick = 1; tick <= Ticks; tick++)
+        {
+            prediction.AdvanceVisual(1000 / Hertz);
+
+            dueSnapshots.Clear();
+            snapshots.Deliver(tick, dueSnapshots);
+            foreach (ServerSnapshot snapshot in dueSnapshots)
+            {
+                PredictionReconcileResult reconcile = prediction.Reconcile(snapshot.Position, snapshot.AckInputSequence);
+                if (reconcile.DeltaUnits != 0)
+                {
+                    corrections++;
+                    worstDelta = Math.Max(worstDelta, reconcile.DeltaUnits);
+                    if (!reconcile.CorrectionStarted)
+                    {
+                        visible++;
+                    }
+                }
+
+                if (snapshot.AckInputSequence != 0
+                    && (acked == 0 || unchecked((int)(snapshot.AckInputSequence - acked)) > 0))
+                {
+                    acked = snapshot.AckInputSequence;
+                }
+
+                recent.RemoveAll(command => unchecked((int)(command.Sequence - acked)) <= 0);
+            }
+
+            WorldPosition here = prediction.Position.World;
+            TilePosition tile = here.ToTile();
+            if (tile != lastTile)
+            {
+                lastTile = tile;
+                if (tile == Corners[waypoint])
+                {
+                    waypoint = (waypoint + 1) % Corners.Length;
+                }
+
+                nextTile = NextTile(collision, tile, Corners[waypoint]);
+            }
+
+            WorldPosition target = nextTile.ToWorldCenter();
+            Heading heading = Heading.FromVector(target.X - here.X, target.Y - here.Y);
+            sequence++;
+            prediction.Predict(PendingCommand.Move(sequence, heading, MovementMode.Run));
+            recent.Add(new MoveCommand(player, sequence, heading.Value, MovementMode.Run));
+            while (recent.Count > 4)
+            {
+                recent.RemoveAt(0);
+            }
+
+            packets.Send(tick, [.. recent]);
+
+            duePackets.Clear();
+            packets.Deliver(tick, duePackets);
+            foreach (List<MoveCommand> bundle in duePackets)
+            {
+                foreach (MoveCommand command in bundle)
+                {
+                    if (serverLastQueued != 0 && unchecked((int)(command.Sequence - serverLastQueued)) <= 0)
+                    {
+                        continue;
+                    }
+
+                    serverLastQueued = command.Sequence;
+                    if (pending.Count >= 8)
+                    {
+                        pending.Dequeue();
+                    }
+
+                    pending.Enqueue(command);
+                }
+            }
+
+            if (pending.Count > 0)
+            {
+                boundary.Commands.Add(pending.Dequeue());
+            }
+
+            var context = new SystemContext(
+                world,
+                content,
+                new TickContext(new Tick(tick), new TickRate(Hertz), Revision, WorldSeed),
+                spatial,
+                journal,
+                random,
+                boundary.Commands,
+                boundary.Events,
+                boundary.Structural);
+            graph.ExecutePhase(SystemPhase.Simulation, in context);
+            boundary.Commands.Clear();
+
+            Position authoritative = world.Read<Position>(player);
+            uint ack = world.Read<Movement>(player).Sequence;
+            snapshots.Send(tick, new ServerSnapshot(authoritative, ack));
+
+            if (authoritative.World != startCheck)
+            {
+                startCheck = authoritative.World;
+                lastProgressTick = tick;
+            }
+
+            if (tick - lastProgressTick > Hertz * 20)
+            {
+                Assert.Fail($"The player stopped moving at tick {tick} near {authoritative.Tile}.");
+            }
+        }
+
+        Assert.True(packets.Lost > 0, "The movement lane must lose packets.");
+        Assert.True(snapshots.Lost > 0, "The snapshot lane must lose packets.");
+        Assert.True(visible == 0, string.Create(
+            System.Globalization.CultureInfo.InvariantCulture,
+            $"Visible corrections {visible} of {corrections} (worst delta squared {worstDelta}), packets sent/lost {packets.Sent}/{packets.Lost}, snapshots {snapshots.Sent}/{snapshots.Lost}, final predicted {prediction.Position.World}, server {world.Read<Position>(player).World}, ack {prediction.LastAckedSequence}/{world.Read<Movement>(player).Sequence}."));
+    }
+
     private sealed class ServerSnapshot(Position position, uint ackInputSequence)
     {
         public Position Position { get; } = position;
