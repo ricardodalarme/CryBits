@@ -1341,8 +1341,8 @@ public sealed class ServerTickHost :
 
         _sessionScratch.Clear();
 
-        // The zone world owns its ground entities, so its escrows cannot outlive it: returning the stacks to
-        // their owners and releasing the keys stops a later reconnect from overlaying a stale escrow.
+        // The zone world owns its ground entities, so its stacks cannot stay on the ground: they become
+        // released custody overlays that keep the items durable until the next load consumes them.
         _persistence.ReleaseZoneEscrows(id);
         _ = _interest.UnregisterZone(id);
         _world.DiscardZone(id);

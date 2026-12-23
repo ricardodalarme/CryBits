@@ -218,7 +218,8 @@ public sealed class CharacterServiceTests
             TestContext.Current.CancellationToken);
 
         Assert.True(result.IsSuccess);
-        Assert.Equal(1, escrow.Calls);
+        Assert.Equal(1, escrow.Begins);
+        Assert.Equal(1, escrow.Completes);
         Assert.Equal(0, result.Value.Components.Inventory.UsedSlotCount);
         Assert.Empty(result.Value.Record.State.Inventory);
     }
@@ -298,27 +299,36 @@ public sealed class CharacterServiceTests
     private static CharacterService Service(
         ICharacterRepository repository,
         IPartyService parties,
-        ILiveItemCustodyLoad? liveEscrow = null) =>
+        ILiveItemCustodyLoad? liveCustody = null) =>
         new(
             new FakePersistenceStoreFactory(new FakeAccountRepository(), repository, new FakePartyRepository()),
             parties,
-            liveEscrow: liveEscrow);
+            liveCustody: liveCustody);
 }
 
-/// <summary>A live-escrow load stub that removes the whole fixture inventory once.</summary>
+/// <summary>A live-custody load stub that records the load ticket and clears the fixture inventory once.</summary>
 internal sealed class RecordingLiveEscrow(Guid expectedCharacterId) : ILiveItemCustodyLoad
 {
-    public int Calls { get; private set; }
+    public int Begins { get; private set; }
 
-    public CharacterRecord ExcludeLiveEscrow(CharacterRecord record)
+    public int Completes { get; private set; }
+
+    public ItemCustodyLoadTicket BeginLoad(Guid characterId)
     {
-        Assert.Equal(expectedCharacterId, record.Id);
-        Calls++;
-        return record.WithState(
-            record.State with { Inventory = [] },
-            record.ContentRevision,
-            record.UpdatedAt,
-            record.LastSeenAt);
+        Assert.Equal(expectedCharacterId, characterId);
+        Begins++;
+        return default;
+    }
+
+    public CharacterRecord CompleteLoad(in ItemCustodyLoadTicket ticket, CharacterRecord loaded)
+    {
+        Assert.Equal(expectedCharacterId, loaded.Id);
+        Completes++;
+        return loaded.WithState(
+            loaded.State with { Inventory = [] },
+            loaded.ContentRevision,
+            loaded.UpdatedAt,
+            loaded.LastSeenAt);
     }
 }
 
