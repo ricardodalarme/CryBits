@@ -622,6 +622,22 @@ public sealed class MapToolTests
         Assert.Equal((ushort)1, Chunk(session).Ground[TileGeometry.LocalIndex(new TilePosition(2, 3))].AssetIndex);
     }
 
+    [Fact]
+    public void SnapToGrid_IsOnByDefault_AndOffPlacesNpcAtTheExactWorldPosition()
+    {
+        using var session = Session(out _);
+        using var module = Module(session);
+        Assert.True(module.SnapToGrid);
+        var tile = new TilePosition(2, 3);
+        var world = new WorldPosition((2 * WorldUnits.PerTile) + (17 * 32), (3 * WorldUnits.PerTile) + (9 * 32));
+
+        Assert.True(module.PlaceNpc(tile, MapTestData.Npc(), world));
+
+        var placement = Assert.Single(Map(session).Definition.Npcs);
+        Assert.Equal(tile, placement.Position);
+        Assert.Equal(world, placement.World);
+    }
+
     private static MapContent MapWithPalette(ImmutableArray<AssetId> palette, MapChunk chunk)
     {
         MapDefinition definition = MapTestData.Definition(palette) with

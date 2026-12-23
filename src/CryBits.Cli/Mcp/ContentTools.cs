@@ -575,9 +575,11 @@ public sealed class ContentTools(ContentSession projects)
     /// <param name="x">The tile X coordinate.</param>
     /// <param name="y">The tile Y coordinate.</param>
     /// <param name="respawnSeconds">Optional respawn override in seconds.</param>
+    /// <param name="worldX">Optional exact world X position inside the tile.</param>
+    /// <param name="worldY">Optional exact world Y position inside the tile.</param>
     /// <param name="cancellationToken">Cancels waiting for the project lock or the tool call.</param>
     /// <returns>The save result.</returns>
-    [McpServerTool(Name = "place_npc"), Description("Place an NPC definition on a free map tile and write its tile mirror. Optional respawnSeconds overrides the definition delay; omit to inherit.")]
+    [McpServerTool(Name = "place_npc"), Description("Place an NPC definition on a free map tile and write its tile mirror. Optional respawnSeconds overrides the definition delay; omit to inherit. Optional worldX and worldY place it at an exact point between tile centers.")]
     public Task<string> PlaceNpc(
         string project,
         [Description("Map UUID")] string map,
@@ -585,6 +587,8 @@ public sealed class ContentTools(ContentSession projects)
         [Description("Tile X")] int x,
         [Description("Tile Y")] int y,
         [Description("Optional respawn delay override in seconds")] int? respawnSeconds = null,
+        [Description("Optional exact world X position")] int? worldX = null,
+        [Description("Optional exact world Y position")] int? worldY = null,
         CancellationToken cancellationToken = default) => Run(async () =>
         await projects.WithProjectAsync(
             project,
@@ -595,7 +599,9 @@ public sealed class ContentTools(ContentSession projects)
                     ParseId(npc, "npc"),
                     x,
                     y,
-                    respawnSeconds);
+                    respawnSeconds,
+                    worldX,
+                    worldY);
                 return Mutation(FormattableString.Invariant($"place npc at {x},{y}"), result);
             },
             cancellationToken).ConfigureAwait(false));

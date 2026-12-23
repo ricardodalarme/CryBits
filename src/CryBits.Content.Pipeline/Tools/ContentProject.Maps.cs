@@ -473,6 +473,8 @@ public sealed partial class ContentProject
     /// <param name="x">The tile X coordinate.</param>
     /// <param name="y">The tile Y coordinate.</param>
     /// <param name="respawnSeconds">A non-negative respawn override, or <see langword="null"/> to inherit.</param>
+    /// <param name="worldX">The exact world X position inside the tile, or <see langword="null"/> for the tile center.</param>
+    /// <param name="worldY">The exact world Y position inside the tile, or <see langword="null"/> for the tile center.</param>
     /// <returns>The save and validation outcome.</returns>
     /// <exception cref="ContentToolException">The map, NPC, or tile is invalid or already occupied.</exception>
     public ContentEditResult PlaceNpc(
@@ -480,7 +482,9 @@ public sealed partial class ContentProject
         Guid npcId,
         int x,
         int y,
-        int? respawnSeconds = null)
+        int? respawnSeconds = null,
+        int? worldX = null,
+        int? worldY = null)
     {
         var snapshot = Snapshot;
         var map = RequireMap(mapId);
@@ -513,13 +517,21 @@ public sealed partial class ContentProject
                 FormattableString.Invariant($"A spawn already exists at {x},{y}."));
         }
 
+        if (worldX is null != worldY is null)
+        {
+            throw new ContentToolException(
+                "content.map.world-position",
+                "Give both worldX and worldY, or neither to use the tile center.");
+        }
+
         NpcPlacement placement;
         try
         {
             placement = new NpcPlacement(
                 new ContentId<NpcDefinition>(npcId),
                 position,
-                respawnSeconds ?? NpcPlacement.InheritedRespawnSeconds);
+                respawnSeconds ?? NpcPlacement.InheritedRespawnSeconds,
+                worldX is { } wx && worldY is { } wy ? new CryBits.Core.Math.WorldPosition(wx, wy) : null);
         }
         catch (ArgumentOutOfRangeException exception)
         {
