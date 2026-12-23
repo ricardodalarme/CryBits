@@ -1582,10 +1582,15 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
             return;
         }
 
-        // Only a snapshot-channel keyframe announces a warp. A keyframe response is scoped to the zone
-        // that requested it, so a stale response for the previous zone must not switch the client back.
+        // A snapshot-channel keyframe announces a warp, and so does a reliable keyframe response whose
+        // header is a keyframe of another zone: all keyframes travel on the reliable ordered bulk stream,
+        // so a stale response for a previous zone is always ordered before the warp keyframe and can
+        // never switch the client back. A delta or a same-zone response keeps the strict response path.
         Guid previousZone = _zone;
-        SnapshotSyncResult result = keyframeResponse
+        bool keyframeAnnouncesZone =
+            decoded.Header.Zone != new ZoneId(_zone)
+            && (decoded.Header.Flags & SnapshotFlags.Keyframe) != 0;
+        SnapshotSyncResult result = keyframeResponse && !keyframeAnnouncesZone
             ? _runtime.ApplyKeyframeResponse(decoded)
             : _runtime.ApplySnapshot(decoded);
         _zone = _runtime.Synchronizer.Zone.Value;

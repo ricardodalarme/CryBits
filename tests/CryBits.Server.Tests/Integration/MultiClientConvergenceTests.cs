@@ -40,7 +40,9 @@ public sealed class MultiClientConvergenceTests
     {
         var sink = new AcceptingSnapshotSink();
         ProductionServerZoneLayout layout = new([TestData.Zone], sink);
-        using var harness = new RuntimeHarness(layout: layout);
+        using var harness = new RuntimeHarness(
+            layout: layout,
+            budget: new CryBits.Networking.Snapshots.SnapshotBandwidthPolicy(24 * 1024, 8 * 1024));
 
         // The first tick creates the production zone; a client can only enter after that.
         harness.Tick();

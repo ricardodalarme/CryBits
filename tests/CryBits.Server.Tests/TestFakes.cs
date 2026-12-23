@@ -26,6 +26,9 @@ internal sealed class RecordingTransport : ISessionTransport
 
     public List<SessionCloseReason> Closes { get; } = [];
 
+    /// <summary>Whether the fake transport advertises unreliable snapshot delivery.</summary>
+    public bool SupportsUnreliableSnapshots { get; init; }
+
     /// <summary>
     /// The behaviour of the next sends instead of an immediate completion, or <see langword="null"/> for the
     /// default success. A test installs a failing or pending behaviour to exercise the outbound-lane fault

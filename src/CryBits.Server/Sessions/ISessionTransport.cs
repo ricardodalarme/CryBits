@@ -23,6 +23,12 @@ public interface ISessionTransport
         DeliveryMode delivery,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Whether <see cref="ChannelKind.Snapshots"/> can carry unreliable snapshot payloads on this
+    /// transport. A transport without datagrams sends snapshots on the reliable ordered lane instead.
+    /// </summary>
+    bool SupportsUnreliableSnapshots => false;
+
     /// <summary>Closes the transport session.</summary>
     /// <param name="reason">Why the session closes.</param>
     /// <param name="cancellationToken">Cancels the close.</param>
@@ -47,6 +53,9 @@ public sealed class SessionChannelTransport : ISessionTransport
     {
         _channel = channel ?? throw new ArgumentNullException(nameof(channel));
     }
+
+    /// <inheritdoc />
+    public bool SupportsUnreliableSnapshots => _channel.Capabilities.SupportsUnreliableSnapshots;
 
     /// <inheritdoc />
     public ValueTask SendAsync(

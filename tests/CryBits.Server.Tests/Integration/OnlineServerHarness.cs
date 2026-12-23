@@ -287,7 +287,11 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
 
         Queue = new SessionCommandQueue(256);
         SpawnRequests = new CharacterSpawnQueue(256);
-        Interest = new InterestManager(new InterestPolicy(2));
+        // Integration scenarios spawn several entities and assert all of them in one view; the ADR-075
+        // default packet budget is exercised by the dedicated replication tests.
+        Interest = new InterestManager(new InterestPolicy(
+            2,
+            budget: new CryBits.Networking.Snapshots.SnapshotBandwidthPolicy(24 * 1024, 8 * 1024)));
         Decoder = new GameplayCommandMessageDecoder(Interest);
         Metrics = new ServerMetrics();
         MoveProbe = new MoveCommandProbeSystem();

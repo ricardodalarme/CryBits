@@ -12,9 +12,9 @@ namespace CryBits.Networking.Snapshots;
 /// the server's responsibility to keep in its journal.
 /// </para>
 /// <para>
-/// Ordering is deterministic: priority, then chunk distance, then alias. The
-/// local player is always sent, even when its own cost exceeds the budget, so a
-/// client never loses its own state.
+/// Ordering is deterministic: priority, then the longest-waiting candidate, then
+/// chunk distance, then alias. The local player is always sent, even when its own
+/// cost exceeds the budget, so a client never loses its own state.
 /// </para>
 /// </remarks>
 public static class SnapshotBandwidthPlanner
@@ -61,6 +61,14 @@ public static class SnapshotBandwidthPlanner
                     ordered[i].CostBytes,
                     "A candidate cost cannot be negative.");
             }
+
+            if (ordered[i].WaitedSnapshots < 0)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(candidates),
+                    ordered[i].WaitedSnapshots,
+                    "A candidate wait count cannot be negative.");
+            }
         }
 
         Array.Sort(ordered, new CandidateComparer(observer));
@@ -103,15 +111,26 @@ public static class SnapshotBandwidthPlanner
                 return priority;
             }
 
+            int waited = y.WaitedSnapshots.CompareTo(x.WaitedSnapshots);
+            if (waited != 0)
+            {
+                return waited;
+            }
+
             int distance = _observer.DistanceChunks(x.Id).CompareTo(_observer.DistanceChunks(y.Id));
             return distance != 0 ? distance : x.Id.CompareTo(y.Id);
         }
 
         private static int Rank(SnapshotPriority priority)
         {
-            return priority is SnapshotPriority.LocalPlayer or SnapshotPriority.Party or SnapshotPriority.Nearby
-                ? (int)priority
-                : (int)SnapshotPriority.Normal;
+            return priority switch
+            {
+                SnapshotPriority.LocalPlayer => (int)SnapshotPriority.LocalPlayer,
+                SnapshotPriority.Target => (int)SnapshotPriority.Target,
+                SnapshotPriority.Party => (int)SnapshotPriority.Party,
+                SnapshotPriority.Nearby => (int)SnapshotPriority.Nearby,
+                _ => (int)SnapshotPriority.Normal,
+            };
         }
     }
 }

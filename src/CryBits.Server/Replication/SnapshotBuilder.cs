@@ -73,7 +73,8 @@ namespace CryBits.Server.Replication;
 public sealed class SnapshotBuilder
 {
     private const int RecordScratch = 64;
-    private const int HeaderReserve = 80;
+    private const int SnapshotPrefixBytes = SnapshotCodec.HeaderSize + (4 * sizeof(ushort));
+    private const int DespawnRecordBytes = 4;
 
     private readonly ZoneState _zone;
     private readonly SnapshotProjection _projection;
@@ -88,6 +89,8 @@ public sealed class SnapshotBuilder
     private readonly List<(EntityHandle Handle, WireEntityId Alias)> _despawnPairs = [];
     private readonly List<WireEntityId> _despawnAliases = [];
     private readonly List<WireEntityId> _pendingAliases = [];
+    private readonly List<WireEntityId> _encodedAliases = [];
+    private readonly List<WireEntityId> _deferredAliases = [];
     private readonly List<EntityHandle> _spawned = [];
     private bool[] _selected = new bool[RecordScratch];
     private readonly ArrayBufferWriter<byte> _payload = new(2048);
@@ -366,7 +369,10 @@ public sealed class SnapshotBuilder
                 0,
                 ReadOnlyMemory<byte>.Empty,
                 default,
-                _hint);
+                _hint)
+            {
+                Zone = _zone.Id,
+            };
         }
 
         SnapshotDraft draft = Compose(observer, ledger, frames, keyframe, slow);
@@ -405,6 +411,8 @@ public sealed class SnapshotBuilder
         _despawnPairs.Clear();
         _despawnAliases.Clear();
         _pendingAliases.Clear();
+        _encodedAliases.Clear();
+        _deferredAliases.Clear();
         _spawned.Clear();
 
         foreach (WireEntityId alias in observer.AssignedAliases)
@@ -489,9 +497,12 @@ public sealed class SnapshotBuilder
         bool slow)
     {
         int requestedBudget = slow ? observer.Budget.SlowClientBytes : observer.Budget.MaxSnapshotBytes;
-        int budgetBytes = Math.Min(requestedBudget, Math.Max(0, _options.MaxSnapshotBytes - HeaderReserve));
+        int fixedBytes = SnapshotPrefixBytes + (_despawnPairs.Count * DespawnRecordBytes);
+        int budgetBytes = Math.Max(
+            0,
+            Math.Min(requestedBudget, _options.MaxSnapshotBytes) - fixedBytes);
 
-        SelectByBudget(observer, budgetBytes, out int deferred, out int bytesUsed);
+        SelectByBudget(observer, ledger, budgetBytes, out int deferred, out int bytesUsed);
 
         int spawnCount = 0;
         int updateCount = 0;
@@ -502,6 +513,7 @@ public sealed class SnapshotBuilder
             RecordCandidate record = _records[index];
             if (!_selected[index])
             {
+                _deferredAliases.Add(record.Alias);
                 if (!record.IsSpawn)
                 {
                     // A deferred update leaves the alias stale beyond this snapshot's tick.
@@ -510,6 +522,8 @@ public sealed class SnapshotBuilder
 
                 continue;
             }
+
+            _encodedAliases.Add(record.Alias);
 
             if (record.IsSpawn)
             {
@@ -536,6 +550,7 @@ public sealed class SnapshotBuilder
             WireEntityId alias = _despawnPairs[index].Alias;
             _despawns[despawnCount++] = new EntityDespawnSnapshot(alias);
             _despawnAliases.Add(alias);
+            _encodedAliases.Add(alias);
         }
 
         uint sequence = ledger.AllocateSequence();
@@ -576,7 +591,10 @@ public sealed class SnapshotBuilder
                     bytesUsed,
                     ReadOnlyMemory<byte>.Empty,
                     new SnapshotError(SnapshotErrorCode.OversizeSnapshot, exception.Message),
-                    _hint));
+                    _hint)
+                {
+                    Zone = _zone.Id,
+                });
         }
 
         var result = new SnapshotBuildResult(
@@ -591,7 +609,10 @@ public sealed class SnapshotBuilder
             bytesUsed,
             _payload.WrittenMemory.ToArray(),
             default,
-            _hint);
+            _hint)
+        {
+            Zone = _zone.Id,
+        };
 
         return new SnapshotDraft(
             result,
@@ -601,7 +622,9 @@ public sealed class SnapshotBuilder
             _spawnPairs.Count == 0 ? [] : _spawnPairs.ToArray(),
             _pendingAliases.Count == 0 ? [] : _pendingAliases.ToArray(),
             _despawnAliases.Count == 0 ? [] : _despawnAliases.ToArray(),
-            _spawned.Count == 0 ? [] : _spawned.ToArray());
+            _spawned.Count == 0 ? [] : _spawned.ToArray(),
+            _encodedAliases.Count == 0 ? [] : _encodedAliases.ToArray(),
+            _deferredAliases.Count == 0 ? [] : _deferredAliases.ToArray());
     }
 
     /// <summary>Gets the last move input the simulation processed for the observer's character.</summary>
@@ -632,6 +655,7 @@ public sealed class SnapshotBuilder
             draft.Spawns,
             draft.Pending,
             draft.Despawns);
+        ledger.UpdateWaiting(draft.Encoded, draft.Deferred);
 
         // The interest layer owns the pending-spawn queue; encoding the spawn is the only report that
         // removes it, and it must happen only once the payload exists.
@@ -708,7 +732,12 @@ public sealed class SnapshotBuilder
     }
 
     /// <summary>Applies the bandwidth budget and marks the selected records.</summary>
-    private void SelectByBudget(ObserverInterest observer, int budgetBytes, out int deferred, out int bytesUsed)
+    private void SelectByBudget(
+        ObserverInterest observer,
+        ObserverReplicationLedger ledger,
+        int budgetBytes,
+        out int deferred,
+        out int bytesUsed)
     {
         deferred = 0;
         bytesUsed = 0;
@@ -720,7 +749,11 @@ public sealed class SnapshotBuilder
         {
             RecordCandidate record = _records[index];
             _selected[index] = false;
-            _candidates.Add(new SnapshotCandidate(record.Alias, PriorityOf(observer, record), record.Cost));
+            _candidates.Add(new SnapshotCandidate(
+                record.Alias,
+                PriorityOf(observer, ledger, record),
+                record.Cost,
+                ledger.DeferredCount(record.Alias)));
         }
 
         if (_candidates.Count == 0)
@@ -775,21 +808,62 @@ public sealed class SnapshotBuilder
     }
 
     /// <summary>Returns the replication priority of one record.</summary>
-    private static SnapshotPriority PriorityOf(ObserverInterest observer, in RecordCandidate record)
+    /// <remarks>
+    /// The base order is self, target, party, near, far. An entity whose updates were deferred raises its
+    /// priority one step per deferred snapshot, capped at the target tier, so a starved entity eventually
+    /// overtakes fresh lower-priority work without ever displacing the local player.
+    /// </remarks>
+    private SnapshotPriority PriorityOf(
+        ObserverInterest observer,
+        ObserverReplicationLedger ledger,
+        in RecordCandidate record)
     {
         if (record.Alias == observer.LocalPlayer)
         {
             return SnapshotPriority.LocalPlayer;
         }
 
-        if (observer.IsPartyMember(record.Handle))
+        SnapshotPriority priority;
+        if (IsObserverTarget(observer, record.Handle))
         {
-            return SnapshotPriority.Party;
+            priority = SnapshotPriority.Target;
+        }
+        else if (observer.IsPartyMember(record.Handle))
+        {
+            priority = SnapshotPriority.Party;
+        }
+        else
+        {
+            priority = observer.DistanceChunks(record.Alias) <= 1
+                ? SnapshotPriority.Nearby
+                : SnapshotPriority.Normal;
         }
 
-        return observer.DistanceChunks(record.Alias) <= 1
-            ? SnapshotPriority.Nearby
-            : SnapshotPriority.Normal;
+        int wait = Math.Min(
+            ledger.DeferredCount(record.Alias),
+            Math.Max(0, (int)priority - (int)SnapshotPriority.Target));
+        return (SnapshotPriority)((int)priority - wait);
+    }
+
+    /// <summary>Returns whether an entity is the observer's own current attack or focus target.</summary>
+    private bool IsObserverTarget(ObserverInterest observer, EntityHandle handle)
+    {
+        EntityHandle local = observer.LocalPlayerHandle;
+        if (local.IsNone || handle.IsNone || !_zone.World.Entities.IsAlive(local))
+        {
+            return false;
+        }
+
+        if (_zone.World.Components.TryGet<Combat>(out var combats)
+            && combats.Has(local)
+            && combats.Read(local).Target == handle)
+        {
+            return true;
+        }
+
+        return _zone.World.Components.TryGet<NpcState>(out var npcs)
+            && npcs.Has(local)
+            && npcs.Read(local).Target == handle;
     }
 
     /// <summary>
@@ -842,7 +916,10 @@ public sealed class SnapshotBuilder
             0,
             ReadOnlyMemory<byte>.Empty,
             error,
-            _hint);
+            _hint)
+        {
+            Zone = _zone.Id,
+        };
     }
 
     private SnapshotFlowHint ComputeHint(ObserverInterest observer)
@@ -973,6 +1050,8 @@ public sealed class SnapshotBuilder
     /// <param name="Pending">The aliases whose deferred change must keep an older freshness.</param>
     /// <param name="Despawns">The despawned aliases.</param>
     /// <param name="Spawned">The handles whose pending spawn is now reported.</param>
+    /// <param name="Encoded">The aliases the snapshot carried or retired.</param>
+    /// <param name="Deferred">The aliases the bandwidth budget postponed.</param>
     private readonly record struct SnapshotDraft(
         SnapshotBuildResult Result,
         uint Sequence,
@@ -981,7 +1060,9 @@ public sealed class SnapshotBuilder
         (EntityHandle Handle, WireEntityId Alias)[] Spawns,
         WireEntityId[] Pending,
         WireEntityId[] Despawns,
-        EntityHandle[] Spawned)
+        EntityHandle[] Spawned,
+        WireEntityId[] Encoded,
+        WireEntityId[] Deferred)
     {
         /// <summary>Gets the build status of the draft.</summary>
         public SnapshotBuildStatus Status => Result.Status;
@@ -990,6 +1071,6 @@ public sealed class SnapshotBuilder
         /// <param name="result">The invariant failure.</param>
         /// <returns>The failed draft.</returns>
         public static SnapshotDraft Failed(SnapshotBuildResult result) =>
-            new(result, 0, 0, false, [], [], [], []);
+            new(result, 0, 0, false, [], [], [], [], [], []);
     }
 }

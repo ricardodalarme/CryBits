@@ -262,6 +262,7 @@ public sealed class ServerTickHost :
         _logger = loggerFactory.CreateLogger<ServerTickHost>();
 
         var rate = _options.CreateTickRate();
+        _ = _options.CreateSnapshotRate();
         _aliasCapacity = aliasCapacity ?? InterestManager.DefaultAliasCapacity;
         _eventBatchCapacity = eventBatchCapacity ?? TickEventAccumulator.DefaultCapacity;
         _presence = presence;
@@ -1136,7 +1137,7 @@ public sealed class ServerTickHost :
     /// <inheritdoc />
     public void Replicate(ZoneTickPlan plan, Tick tick)
     {
-        if (!_builders.TryGetValue(plan.Zone.Id, out var builder))
+        if (!_builders.TryGetValue(plan.Zone.Id, out var builder) || !IsSnapshotTick(tick))
         {
             return;
         }
@@ -1993,7 +1994,29 @@ public sealed class ServerTickHost :
             return;
         }
 
-        SendSnapshot(entry, result);
+        SendSnapshot(entry, result, keyframe: result.IsKeyframe);
+    }
+
+    /// <summary>Returns whether the configured snapshot cadence builds a snapshot on this tick.</summary>
+    /// <param name="tick">The tick about to replicate.</param>
+    /// <returns><see langword="true"/> when a snapshot is due.</returns>
+    /// <remarks>
+    /// The cadence is integer-only and independent of the tick rate. A tick boundary belongs to the
+    /// snapshot stream when the accumulated snapshot count advances, so 20 Hz on a 30 Hz tick builds two
+    /// of every three ticks and 10 Hz builds one in three. Snapshots never run faster than ticks.
+    /// </remarks>
+    private bool IsSnapshotTick(Tick tick)
+    {
+        if (_options.SnapshotRate >= _options.TickRate)
+        {
+            return true;
+        }
+
+        long current = checked(tick.Value * (long)_options.SnapshotRate) / _options.TickRate;
+        long previous = tick.Value <= 0
+            ? -1
+            : checked((tick.Value - 1) * (long)_options.SnapshotRate) / _options.TickRate;
+        return current != previous;
     }
 
     /// <summary>Answers a pending keyframe request at the observer's current zone.</summary>
@@ -2625,9 +2648,20 @@ public sealed class ServerTickHost :
     }
 
     /// <summary>Queues one built snapshot without waiting for the client.</summary>
-    private void SendSnapshot(ServerObserverReplication entry, in SnapshotBuildResult result)
+    /// <param name="entry">The observer's replication state.</param>
+    /// <param name="result">The snapshot the builder produced.</param>
+    /// <param name="keyframe">
+    /// Whether this is a full keyframe, which travels reliably on the bulk channel when the transport can
+    /// lose snapshot payloads.
+    /// </param>
+    private void SendSnapshot(
+        ServerObserverReplication entry,
+        in SnapshotBuildResult result,
+        bool keyframe = false)
     {
-        var send = entry.Sender.SendAsync(result);
+        ValueTask<bool> send = keyframe
+            ? entry.Sender.SendKeyframeAsync(result)
+            : entry.Sender.SendAsync(result);
 
         _metrics.SnapshotsSent(1);
 

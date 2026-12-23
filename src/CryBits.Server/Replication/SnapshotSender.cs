@@ -1,6 +1,7 @@
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Commands;
 using CryBits.Networking.Errors;
+using CryBits.Networking.Messages;
 using CryBits.Server.Sessions;
 
 namespace CryBits.Server.Replication;
@@ -10,9 +11,16 @@ namespace CryBits.Server.Replication;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A plain snapshot is one complete payload on <see cref="ChannelKind.Snapshots"/> (ADR-039): it is not
-/// fragmented, not framed twice, and carries its own <c>snapshot_seq</c> in the W5-D header. A keyframe
-/// response is the declared generated message <c>10</c>, so it travels framed through
+/// A plain snapshot is one complete payload on <see cref="ChannelKind.Snapshots"/> (ADR-039a/ADR-075):
+/// it is not fragmented, not framed twice, and carries its own <c>snapshot_seq</c> in the W5-D header.
+/// When the transport carries unreliable snapshots, steady-state deltas use
+/// <see cref="DeliveryMode.UnreliableSequenced"/> so one lost packet costs one update and never delays
+/// later snapshots; a transport without datagrams keeps them reliable ordered.
+/// </para>
+/// <para>
+/// A keyframe (the first view of a session or a map warp) is sent reliably on the bulk channel as the
+/// generated keyframe response, so the client receives a full map view without loss. A keyframe response
+/// to a client request is also the declared generated message <c>10</c>, so it travels framed through
 /// <see cref="ISessionFrames"/>, which owns the single per-channel sequence authority.
 /// </para>
 /// <para>
@@ -58,12 +66,57 @@ public sealed class SnapshotSender
             return ValueTask.FromResult(false);
         }
 
+        DeliveryMode delivery = _snapshots.SupportsUnreliableSnapshots
+            ? DeliveryMode.UnreliableSequenced
+            : DeliveryMode.ReliableOrdered;
         var send = _snapshots.SendAsync(
             result.Payload,
             ChannelKind.Snapshots,
-            DeliveryMode.ReliableOrdered,
+            delivery,
             cancellationToken);
 
+        return CompleteAsync(send);
+    }
+
+    /// <summary>Sends a keyframe over the reliable bulk channel when the snapshot lane can lose payloads.</summary>
+    /// <param name="result">The keyframe the builder produced.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when a payload was queued.</returns>
+    /// <remarks>
+    /// A transport that can lose snapshots would otherwise lose a whole map view on one dropped packet,
+    /// so a keyframe (the first view and a map warp) is carried reliably as the generated keyframe response
+    /// (message <c>10</c>) on the bulk channel. A transport without unreliable snapshots keeps the snapshot
+    /// channel path, which is already reliable and coalesced.
+    /// </remarks>
+    public ValueTask<bool> SendKeyframeAsync(
+        in SnapshotBuildResult result,
+        CancellationToken cancellationToken = default)
+    {
+        if (!result.HasPayload || !result.IsKeyframe || !_snapshots.SupportsUnreliableSnapshots)
+        {
+            return SendAsync(result, cancellationToken);
+        }
+
+        if (result.Zone.IsEmpty)
+        {
+            return ValueTask.FromResult(false);
+        }
+
+        var response = new KeyframeResponse(result.Zone.Value, result.SnapshotSequence, result.Payload);
+        if (!GameplayEventSender.Instance.TryEncodeKeyframe(
+                GameplayMessageIds.KeyframeResponse,
+                response,
+                out ReadOnlyMemory<byte> payload,
+                out _))
+        {
+            return ValueTask.FromResult(false);
+        }
+
+        ValueTask send = _frames.SendAsync(
+            GameplayMessageIds.KeyframeResponse,
+            GameplayChannels.KeyframeResponse,
+            payload,
+            cancellationToken);
         return CompleteAsync(send);
     }
 
