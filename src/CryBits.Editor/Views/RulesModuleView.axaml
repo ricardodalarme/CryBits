@@ -2,26 +2,123 @@
     x:Class="CryBits.Editor.Views.RulesModuleView"
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:formulas="using:CryBits.Content.Formulas"
     xmlns:properties="using:CryBits.Editor.Panels.Properties"
     xmlns:rules="using:CryBits.Editor.Panels.Rules"
     x:DataType="rules:RulesEditorViewModel">
     <Grid Margin="16" RowDefinitions="Auto,*" RowSpacing="10">
-        <StackPanel Spacing="4">
+        <StackPanel Spacing="6">
             <TextBlock Text="Rules" FontSize="24" FontWeight="SemiBold" />
             <TextBlock Text="{Binding Description}" Opacity="0.75" TextWrapping="Wrap" />
             <TextBlock Text="{Binding Status}" Opacity="0.85" TextWrapping="Wrap" />
-            <Grid ColumnDefinitions="140,260,*" Margin="0,6,0,0">
-                <TextBlock Text="Combat" Opacity="0.6" VerticalAlignment="Center" />
-                <StackPanel Grid.Column="1">
-                    <TextBlock Text="Damage formula (empty: use the numbers)" VerticalAlignment="Center" TextWrapping="Wrap" />
-                    <TextBlock Text="base, strength, level, target.endurance, random(1,6)" FontSize="11" Opacity="0.6" TextWrapping="Wrap" />
+
+            <Border BorderThickness="1" CornerRadius="6" Padding="12" Margin="0,4,0,0">
+                <StackPanel Spacing="8">
+                    <Grid ColumnDefinitions="140,260,*,Auto" ColumnSpacing="8">
+                        <TextBlock Text="Combat" Opacity="0.6" VerticalAlignment="Center" />
+                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                            <TextBlock Text="Damage formula (empty: use the numbers)" TextWrapping="Wrap" />
+                            <TextBlock Text="base, strength, level, target.endurance, party.size, var.*, world.*" FontSize="11" Opacity="0.6" TextWrapping="Wrap" />
+                        </StackPanel>
+                        <TextBox
+                            x:Name="DamageFormulaBox"
+                            Grid.Column="2"
+                            AutomationProperties.Name="Damage formula"
+                            Text="{Binding DamageFormulaInput, Mode=TwoWay}"
+                            KeyDown="OnFormulaKeyDown"
+                            LostFocus="OnFormulaLostFocus" />
+                        <Button
+                            Grid.Column="3"
+                            Content="Apply"
+                            AutomationProperties.Name="Apply damage formula"
+                            Click="OnApplyFormulaClick" />
+                    </Grid>
+
+                    <TextBlock
+                        Text="{Binding FormulaErrorMessage}"
+                        IsVisible="{Binding HasFormulaError}"
+                        FontWeight="SemiBold"
+                        TextWrapping="Wrap" />
+
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <TextBlock Text="Insert:" Opacity="0.6" VerticalAlignment="Center" FontSize="12" />
+                        <ItemsControl ItemsSource="{Binding SuggestedCompletions}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="formulas:FormulaCompletion">
+                                    <Button
+                                        Margin="0,0,4,4"
+                                        Padding="6,2"
+                                        FontSize="12"
+                                        Content="{Binding Name}"
+                                        ToolTip.Tip="{Binding Description}"
+                                        AutomationProperties.Name="{Binding Name}"
+                                        Click="OnCompletionClick" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </StackPanel>
+
+                    <Grid ColumnDefinitions="*,300" ColumnSpacing="16">
+                        <StackPanel Spacing="6">
+                            <TextBlock Text="Test formula" FontWeight="SemiBold" FontSize="13" />
+                            <WrapPanel Orientation="Horizontal">
+                                <StackPanel Width="110" Margin="0,0,8,4">
+                                    <TextBlock Text="Level" FontSize="11" Opacity="0.7" />
+                                    <properties:WholeNumberField
+                                        AutomationProperties.Name="Test level"
+                                        Value="{Binding TestLevel, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Width="110" Margin="0,0,8,4">
+                                    <TextBlock Text="Strength" FontSize="11" Opacity="0.7" />
+                                    <properties:WholeNumberField
+                                        AutomationProperties.Name="Test strength"
+                                        Value="{Binding TestStrength, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Width="120" Margin="0,0,8,4">
+                                    <TextBlock Text="Target endurance" FontSize="11" Opacity="0.7" />
+                                    <properties:WholeNumberField
+                                        AutomationProperties.Name="Test target endurance"
+                                        Value="{Binding TestTargetEndurance, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Width="100" Margin="0,0,8,4">
+                                    <TextBlock Text="Party size" FontSize="11" Opacity="0.7" />
+                                    <properties:WholeNumberField
+                                        AutomationProperties.Name="Test party size"
+                                        Value="{Binding TestPartySize, Mode=TwoWay}" />
+                                </StackPanel>
+                            </WrapPanel>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="Result:" Opacity="0.7" VerticalAlignment="Center" />
+                                <TextBlock
+                                    Text="{Binding TestResultText}"
+                                    AutomationProperties.Name="Formula test result"
+                                    FontWeight="SemiBold"
+                                    VerticalAlignment="Center" />
+                            </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Spacing="4">
+                            <TextBlock Text="Level curve (Lv 1 to max)" FontWeight="SemiBold" FontSize="13" />
+                            <rules:FormulaCurveControl
+                                Height="72"
+                                AutomationProperties.Name="Damage formula graph"
+                                Points="{Binding CurvePoints}" />
+                            <TextBlock
+                                Text="{Binding CurveSummary}"
+                                AutomationProperties.Name="Damage formula graph summary"
+                                FontSize="11"
+                                Opacity="0.75" />
+                        </StackPanel>
+                    </Grid>
                 </StackPanel>
-                <TextBox
-                    Grid.Column="2"
-                    AutomationProperties.Name="Damage formula"
-                    Text="{Binding DamageFormula, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
-            </Grid>
+            </Border>
         </StackPanel>
+
         <ScrollViewer Grid.Row="1">
             <ItemsControl ItemsSource="{Binding Fields}">
                 <ItemsControl.ItemTemplate>
