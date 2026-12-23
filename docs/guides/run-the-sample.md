@@ -85,7 +85,9 @@ python3 eng/play.py observe '{"player": "Alice"}'
 
 1. In the village, walk to Bruno the trader, press **E** and choose **Trade**. Buy a health potion.
 2. Follow the road east to the door at the right edge and walk through it to the Old wilds.
-3. Fight spiders, pick up their drops, and keep fighting until Alice reaches level 2.
+3. Fight spiders, pick up their drops, and keep fighting until Alice reaches level 2. Press **F** to pick
+   up a nearby ground item and **Q** to drop one from the selected bag slot (or use the agent tools
+   `pick_up` and `drop_item`); a dropped item is saved back to the owner when the server stops.
 4. Log out and back in, or restart the server, and the character returns where it was with its
    experience, gold and bag.
 
