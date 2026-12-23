@@ -6,7 +6,7 @@ namespace CryBits.Content.Definitions;
 /// The neighbour bit order shared by autotile rules.
 /// </summary>
 /// <remarks>
-/// The eight bits run clockwise from the top, the same order as the standard blob and Tiled wang
+/// The eight bits run clockwise from the top, the same order as the standard blob and wang tile
 /// layouts: north 1, north-east 2, east 4, south-east 8, south 16, south-west 32, west 64, north-west
 /// 128.
 /// </remarks>

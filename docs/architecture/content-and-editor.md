@@ -101,10 +101,11 @@ Players get new content when they connect, and the game program updates itself. 
 version per section and are upgraded when loaded. Removing an item asks for a replacement.
 See [ADR-083](../decisions/0083-live-games-can-be-updated.md).
 
-## Importing
+## Creating content
 
-PNG sheets in RPG Maker layouts and Tiled maps are planned first, because many people
-already have them. Import is one-way.
+People create content in our editor: maps, tilesets, autotiles, definitions, localization
+and rules. There are no importers from other editors. Assets are our own PNG image and
+sound file intake and stay in the game folder.
 
 ## Download and export
 
