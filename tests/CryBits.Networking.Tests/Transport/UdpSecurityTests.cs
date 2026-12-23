@@ -104,11 +104,45 @@ public sealed class UdpSecurityTests
             waiting.Add(await silent.ConnectAsync(rig.Listener.LocalAddress, Ct));
         }
 
-        // Only one may wait at this size, so the three others are turned away.
-        using IssuedConnectToken issued = rig.Issue(IPAddress.Loopback);
-        Assert.True(SpinWait.SpinUntil(() => waiting.Count(static peer => peer.CloseReason is null) <= 1, TestSessions.Timeout));
-        Assert.Equal(1, rig.Listener.PendingHandshakes);
-        Assert.Equal(1, waiting.Count(static peer => peer.CloseReason is null));
+        // One address may hold at most two pending handshakes, so the other two are turned away
+        // while player slots stay untouched.
+        Assert.True(SpinWait.SpinUntil(() => waiting.Count(static peer => peer.CloseReason is null) <= 2, TestSessions.Timeout));
+        Assert.Equal(2, rig.Listener.PendingHandshakes);
+        Assert.Equal(2, waiting.Count(static peer => peer.CloseReason is null));
+    }
+
+    [Fact]
+    public async Task A_valid_token_is_refused_when_all_player_slots_are_full()
+    {
+        await using var rig = new Rig(maxSessions: 2);
+
+        using IssuedConnectToken firstToken = rig.Issue(IPAddress.Loopback);
+        var firstAccept = rig.Listener.AcceptAsync(Ct).AsTask();
+        await using ISessionChannel firstClient = await rig.Client
+            .ConnectSecureAsync(rig.Listener.LocalAddress, Credential(firstToken), Ct);
+        await using ISessionChannel firstServer = await firstAccept.WaitAsync(TestSessions.Timeout, Ct);
+
+        using IssuedConnectToken secondToken = rig.Issue(IPAddress.Loopback);
+        var secondAccept = rig.Listener.AcceptAsync(Ct).AsTask();
+        await using ISessionChannel secondClient = await rig.Client
+            .ConnectSecureAsync(rig.Listener.LocalAddress, Credential(secondToken), Ct);
+        await using ISessionChannel secondServer = await secondAccept.WaitAsync(TestSessions.Timeout, Ct);
+
+        // Both player slots are now full; one more peer with a valid token must be refused
+        // without displacing existing players or being accepted.
+        using IssuedConnectToken thirdToken = rig.Issue(IPAddress.Loopback);
+        using var acceptDeadline = CancellationTokenSource.CreateLinkedTokenSource(Ct);
+        acceptDeadline.CancelAfter(TimeSpan.FromMilliseconds(400));
+        var thirdAccept = rig.Listener.AcceptAsync(acceptDeadline.Token).AsTask();
+
+        await using ISessionChannel thirdClient = await rig.Client
+            .ConnectSecureAsync(rig.Listener.LocalAddress, Credential(thirdToken), Ct);
+
+        Assert.True(SpinWait.SpinUntil(() => thirdClient.CloseReason is not null, TestSessions.Timeout));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            async () => await thirdAccept.WaitAsync(TestSessions.Timeout, Ct));
+        Assert.Null(firstClient.CloseReason);
+        Assert.Null(secondClient.CloseReason);
     }
 
     [Fact]

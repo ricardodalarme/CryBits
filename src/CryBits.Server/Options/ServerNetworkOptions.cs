@@ -99,7 +99,7 @@ public sealed record ServerNetworkOptions
     public int MaxPendingSecureHandshakes { get; init; } = 512;
 
     /// <summary>The most pending handshakes one canonical client address may hold.</summary>
-    public int MaxPendingSecureHandshakesPerAddress { get; init; } = 8;
+    public int MaxPendingSecureHandshakesPerAddress { get; init; } = 2;
 
     /// <summary>The most unexpired token-history entries.</summary>
     public int MaxTokenHistory { get; init; } = 4096;
