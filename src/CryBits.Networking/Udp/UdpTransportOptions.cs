@@ -1,4 +1,5 @@
 using CryBits.Networking.Channels;
+using CryBits.Networking.Security;
 
 namespace CryBits.Networking.Udp;
 
@@ -38,4 +39,28 @@ public sealed record UdpTransportOptions
 
     /// <summary>How long a silent peer stays connected.</summary>
     public TimeSpan DisconnectTimeout { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>
+    /// Enables the local loopback trusted path: loopback-only sessions may connect without TLS or a
+    /// connect token. A listener bound to a non-loopback address refuses this option.
+    /// </summary>
+    public bool AllowLoopbackTrusted { get; init; }
+
+    /// <summary>How long an inbound token handshake may take before the session is refused.</summary>
+    public TimeSpan SecureHandshakeTimeout { get; init; } = TimeSpan.FromSeconds(5);
+
+    /// <summary>The most pending connect-token handshakes the listener holds.</summary>
+    public int MaxPendingSecureHandshakes { get; init; } = 512;
+
+    /// <summary>The most pending handshakes one canonical client address may hold.</summary>
+    public int MaxPendingSecureHandshakesPerAddress { get; init; } = 8;
+
+    /// <summary>The random source for client salts and server nonces, or <see langword="null"/> for the system generator.</summary>
+    public ISecureRandomSource? RandomSource { get; init; }
+
+    /// <summary>The wall clock used for token expiry checks.</summary>
+    public TimeProvider TimeProvider { get; init; } = TimeProvider.System;
+
+    /// <summary>The monotonic clock in milliseconds used for handshake timeouts, or <see langword="null"/> for the system timestamp.</summary>
+    public Func<long>? MonotonicMilliseconds { get; init; }
 }

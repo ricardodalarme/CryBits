@@ -206,8 +206,9 @@ public sealed class UdpTransportTests
     [Fact]
     public async Task Connect_WithAnotherProtocolKey_IsRefused()
     {
-        await using var listener = new UdpTransportListener(new TransportAddress("127.0.0.1", 0));
-        await using var client = new UdpTransportClient(new UdpTransportOptions { ProtocolKey = "other game" });
+        var trusted = new UdpTransportOptions { AllowLoopbackTrusted = true };
+        await using var listener = new UdpTransportListener(new TransportAddress("127.0.0.1", 0), trusted);
+        await using var client = new UdpTransportClient(trusted with { ProtocolKey = "other game" });
 
         var error = await Assert.ThrowsAsync<TransportException>(
             async () => await client.ConnectAsync(listener.LocalAddress, Ct));
@@ -235,8 +236,9 @@ public sealed class UdpTransportTests
 
         public static async Task<Pair> CreateAsync(UdpTransportOptions? options = null)
         {
-            var listener = new UdpTransportListener(new TransportAddress("127.0.0.1", 0), options);
-            var client = new UdpTransportClient(options);
+            UdpTransportOptions trusted = (options ?? new UdpTransportOptions()) with { AllowLoopbackTrusted = true };
+            var listener = new UdpTransportListener(new TransportAddress("127.0.0.1", 0), trusted);
+            var client = new UdpTransportClient(trusted);
             var session = await client.ConnectAsync(listener.LocalAddress, Ct).AsTask().WaitAsync(TestSessions.Timeout, Ct);
             var server = await listener.AcceptAsync(Ct).AsTask().WaitAsync(TestSessions.Timeout, Ct);
 

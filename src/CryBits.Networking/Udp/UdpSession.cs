@@ -59,6 +59,18 @@ internal sealed class UdpSession : ISessionChannel
 
     public string? RemoteAddress => _peer.Address.ToString();
 
+    /// <summary>The source endpoint including the UDP port, used for pending-owner binding.</summary>
+    internal string RemoteEndPoint => $"{_peer.Address}:{_peer.Port}";
+
+    /// <summary>The peer's IP address, used to classify loopback sources.</summary>
+    internal System.Net.IPAddress PeerAddress => _peer.Address;
+
+    /// <inheritdoc />
+    public bool IsTrustedLoopback { get; private set; }
+
+    /// <summary>Marks this session as the local loopback trusted path.</summary>
+    internal void MarkTrustedLoopback() => IsTrustedLoopback = true;
+
     public TransportCloseReason? CloseReason
     {
         get
