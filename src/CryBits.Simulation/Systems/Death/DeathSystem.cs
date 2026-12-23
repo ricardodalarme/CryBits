@@ -91,14 +91,13 @@ namespace CryBits.Simulation.Systems.Death;
 public sealed class DeathSystem : ISystem
 {
     /// <summary>
-    /// The number of ticks a player stays dead before respawning at the class start.
+    /// How long a player stays dead before respawning at the class start, in seconds.
     /// </summary>
     /// <remarks>
-    /// Player death has no configurable delay rule in <c>GameRules</c> yet. The package uses one tick,
-    /// the smallest delay that keeps death observable as a completed state transition; W4-K or a later
-    /// content rule can replace the constant when a respawn timer is authored.
+    /// Long enough to see the death animation: a death clip longer than this is cut off by the respawn.
+    /// Other characters are not affected, and a dead character's commands are refused meanwhile.
     /// </remarks>
-    public const int PlayerRespawnDelayTicks = 1;
+    public const int PlayerRespawnDelaySeconds = 2;
 
     private readonly IPartyQuery? _parties;
     private MapCatalogCollision? _collision;
@@ -294,7 +293,7 @@ public sealed class DeathSystem : ISystem
         }
 
         var tick = context.Tick.Tick.Value;
-        var respawnAt = DelayTicks(tick, PlayerRespawnDelayTicks);
+        var respawnAt = RespawnTick(tick, PlayerRespawnDelaySeconds, context.Tick.Rate.Hertz);
 
         ResolveDeath(context, world, handle, damage);
         SchedulePlayerRespawn(context, world, handle, respawnAt);

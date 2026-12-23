@@ -36,4 +36,21 @@ public sealed class WorldAnimationCuesTests
 
         Assert.Null(cues.CueFor(Self));
     }
+
+    /// <summary>A respawn stops a death clip that is still running, but an early death event is kept.</summary>
+    [Fact]
+    public void A_death_cue_ends_when_the_entity_comes_back_to_life()
+    {
+        var cues = new WorldAnimationCues();
+        cues.Record(ClientEvent.EntityDied(1, Self, Spider), tick: 10);
+
+        cues.Observe(Self, dead: false);
+        Assert.NotNull(cues.CueFor(Self));
+
+        cues.Observe(Self, dead: true);
+        Assert.NotNull(cues.CueFor(Self));
+
+        cues.Observe(Self, dead: false);
+        Assert.Null(cues.CueFor(Self));
+    }
 }

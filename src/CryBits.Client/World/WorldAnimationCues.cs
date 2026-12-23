@@ -22,6 +22,7 @@ namespace CryBits.Client.World;
 public sealed class WorldAnimationCues
 {
     private readonly Dictionary<EntityKey, CharacterAnimationCue> _cues = [];
+    private readonly HashSet<EntityKey> _dead = [];
 
     /// <summary>Records the cue a replicated client event starts at the animation clock tick.</summary>
     /// <param name="raised">The event to interpret.</param>
@@ -38,11 +39,36 @@ public sealed class WorldAnimationCues
                 _cues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Death, tick);
                 break;
             case ClientEventKind.EntityDespawned:
+                _dead.Remove(raised.Subject);
                 _cues.Remove(raised.Subject);
                 break;
             case ClientEventKind.ReplicaReset:
                 _cues.Clear();
+                _dead.Clear();
                 break;
+        }
+    }
+
+    /// <summary>
+    /// Follows an entity's health, so a death clip still running when it comes back to life stops.
+    /// </summary>
+    /// <remarks>
+    /// Only a change from dead to alive drops the cue: the death event may arrive before the snapshot that
+    /// shows the empty health pool.
+    /// </remarks>
+    /// <param name="entity">The durable entity identity.</param>
+    /// <param name="dead">Whether the replica currently shows the entity without health.</param>
+    public void Observe(EntityKey entity, bool dead)
+    {
+        if (dead)
+        {
+            _dead.Add(entity);
+        }
+        else if (_dead.Remove(entity)
+            && _cues.TryGetValue(entity, out CharacterAnimationCue cue)
+            && cue.Animation == CharacterAnimation.Death)
+        {
+            _cues.Remove(entity);
         }
     }
 
