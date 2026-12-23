@@ -658,12 +658,42 @@ internal sealed partial class CryBitsGame : Game
             return (MovementInput.ToHeading(rawX, rawY, 0f, 0f), rawRun);
         }
 
-        int x = (_inputState.IsDown(InputAction.MoveRight) ? 1 : 0)
-            - (_inputState.IsDown(InputAction.MoveLeft) ? 1 : 0);
-        int y = (_inputState.IsDown(InputAction.MoveDown) ? 1 : 0)
-            - (_inputState.IsDown(InputAction.MoveUp) ? 1 : 0);
+        int x = DigitalAxis(InputAction.MoveRight) - DigitalAxis(InputAction.MoveLeft);
+        int y = DigitalAxis(InputAction.MoveDown) - DigitalAxis(InputAction.MoveUp);
         bool run = _inputState.IsDown(InputAction.Run);
-        return (MovementInput.ToHeading(x, y, 0f, 0f), run);
+        InputSample sample = _inputState.Current;
+        return (MovementInput.ToHeading(x, y, sample.LeftStickX, sample.LeftStickY), run);
+    }
+
+    /// <summary>Whether a key, D-pad, or mouse binding of one movement action is active.</summary>
+    /// <param name="action">The movement action.</param>
+    /// <returns>One when a digital binding is held, otherwise zero.</returns>
+    /// <remarks>
+    /// The stick directions are left to <see cref="MovementInput"/>, which turns the analog axes into a
+    /// heading with every angle instead of collapsing them to the four cardinal actions.
+    /// </remarks>
+    private int DigitalAxis(InputAction action)
+    {
+        InputActionMap map = _inputState.Map;
+        InputSample sample = _inputState.Current;
+        foreach (InputBinding binding in map[action])
+        {
+            InputControl control = binding.Control;
+            if (control is InputControl.GamepadLeftStickUp
+                or InputControl.GamepadLeftStickDown
+                or InputControl.GamepadLeftStickLeft
+                or InputControl.GamepadLeftStickRight)
+            {
+                continue;
+            }
+
+            if (sample.IsActive(control, map.Deadzone))
+            {
+                return 1;
+            }
+        }
+
+        return 0;
     }
 
     private void Talk()
