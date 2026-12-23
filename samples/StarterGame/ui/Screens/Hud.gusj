@@ -6336,7 +6336,7 @@
           "Name": "TradeWindow.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 230.0
+          "ValueAsFloat": 0.0
         },
         {
           "Name": "TradeWindow.Y",
