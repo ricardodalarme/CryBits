@@ -249,7 +249,7 @@ public sealed partial class ClientScreens
             {
                 if (entity.Kind == CryBits.Contracts.Events.EntityKind.Player && entity.Key != _player.Key)
                 {
-                    nearbyHash = HashCode.Combine(nearbyHash, entity.Key, entity.Profile);
+                    nearbyHash = HashCode.Combine(nearbyHash, entity.Key, entity.Profile, entity.Vitals);
                 }
             }
         }
