@@ -9,75 +9,82 @@ using ModelContextProtocol.Server;
 namespace CryBits.Cli.Mcp;
 
 /// <summary>The editor tools. Their names are a public interface (ADR-084).</summary>
+/// <remarks>
+/// Tool objects are created per request by the MCP server, so every open editor lives in the shared
+/// <see cref="EditorSessionRegistry"/>. Calls without a project use the most recently opened one; pass
+/// <c>project</c> to act on another open project.
+/// </remarks>
 [McpServerToolType]
-public sealed class EditorTools(Repository repository)
+public sealed class EditorTools
 {
-    private readonly SemaphoreSlim _gate = new(1, 1);
-    private EditorProcess? _editor;
-    private string? _project;
-    private int _pictures;
+    private readonly EditorSessionRegistry _sessions;
+
+    /// <summary>Creates the tools over the shared session registry.</summary>
+    /// <param name="repository">The checkout that holds the editor.</param>
+    /// <param name="sessions">The shared editor sessions.</param>
+    public EditorTools(Repository repository, EditorSessionRegistry sessions)
+    {
+        ArgumentNullException.ThrowIfNull(repository);
+        ArgumentNullException.ThrowIfNull(sessions);
+        _ = repository;
+        _sessions = sessions;
+    }
+
+    /// <summary>Creates the tools with their own registry.</summary>
+    /// <param name="repository">The checkout that holds the editor.</param>
+    public EditorTools(Repository repository)
+        : this(repository, new EditorSessionRegistry(repository))
+    {
+    }
 
     /// <summary>Opens a project in a fresh headless editor process.</summary>
     /// <param name="path">The project folder, relative to the checkout or absolute.</param>
     /// <param name="cancellationToken">Cancels starting the editor.</param>
     /// <returns>The snapshot after the project opens.</returns>
-    [McpServerTool(Name = "editor_open_project"), Description("Open a CryBits project in a headless instance of the real editor. Returns the full snapshot. Later editor tools act on this project until editor_close.")]
+    [McpServerTool(Name = "editor_open_project"), Description("Open a CryBits project in a headless instance of the real editor. Returns the full snapshot. Later editor tools act on this project, or on the most recently opened one when project is omitted.")]
     public Task<string> OpenProject(
         [Description("Project folder path")] string path,
         CancellationToken cancellationToken = default) => Run(async () =>
     {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            string full = Resolve(path);
-            await CloseCoreAsync().ConfigureAwait(false);
-            EditorProcess editor = await EditorProcess.StartAsync(repository, cancellationToken).ConfigureAwait(false);
-            try
-            {
-                JsonNode result = await editor.RequestAsync(
-                    new JsonObject { ["command"] = "open", ["path"] = full },
-                    cancellationToken).ConfigureAwait(false);
-                _editor = editor;
-                _project = full;
-                return FormatSnapshot(result);
-            }
-            catch
-            {
-                await editor.DisposeAsync().ConfigureAwait(false);
-                throw;
-            }
-        }
-        finally
-        {
-            _gate.Release();
-        }
+        JsonNode result = await _sessions.OpenAsync(path, cancellationToken).ConfigureAwait(false);
+        return FormatSnapshot(result);
     });
 
     /// <summary>Reads the full current snapshot.</summary>
+    /// <param name="project">Optional project folder when more than one is open.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>The snapshot text.</returns>
-    [McpServerTool(Name = "editor_snapshot"), Description("Return the full editor snapshot: project state, validation, and every visible semantic control with its stable name, text, value, enabled flag and rectangle.")]
-    public Task<string> Snapshot(CancellationToken cancellationToken = default) => Run(async () =>
+    [McpServerTool(Name = "editor_snapshot"), Description("Return the full editor snapshot: project state, validation, and every visible semantic control with its stable name, text, value, enabled flag and rectangle. Pass project when more than one project is open.")]
+    public Task<string> Snapshot(
+        CancellationToken cancellationToken = default,
+        [Description("Optional project folder to target")] string project = "") => Run(async () =>
     {
-        JsonNode result = await RequestAsync(new JsonObject { ["command"] = "snapshot" }, cancellationToken).ConfigureAwait(false);
+        JsonNode result = await _sessions.RequestAsync(
+            project,
+            new JsonObject { ["command"] = "snapshot" },
+            cancellationToken).ConfigureAwait(false);
         return FormatSnapshot(result);
     });
 
     /// <summary>Clicks a control with the mouse.</summary>
     /// <param name="name">The control name.</param>
+    /// <param name="project">Optional project folder.</param>
     /// <param name="cancellationToken">Cancels the click.</param>
     /// <returns>Only what changed.</returns>
-    [McpServerTool(Name = "editor_click"), Description("Click a named control in the editor, wait until it is idle, and return only what changed. Errors say not found, disabled or hidden.")]
+    [McpServerTool(Name = "editor_click"), Description("Click a named control in the editor, wait until it is idle, and return only what changed. Errors say not found, disabled or hidden. Pass project when more than one project is open.")]
     public Task<string> Click(
         [Description("Control name from the snapshot")] string name,
-        CancellationToken cancellationToken = default) => ActAsync(
+        CancellationToken cancellationToken = default,
+        [Description("Optional project folder to target")] string project = "") => ActAsync(
         new JsonObject { ["command"] = "click", ["name"] = name },
+        project,
         cancellationToken);
 
     /// <summary>Types text into a control.</summary>
     /// <param name="text">The text.</param>
     /// <param name="name">The control name, or empty for the focused field.</param>
     /// <param name="commit">Whether to commit the value with Enter.</param>
+    /// <param name="project">Optional project folder.</param>
     /// <param name="cancellationToken">Cancels the typing.</param>
     /// <returns>Only what changed.</returns>
     [McpServerTool(Name = "editor_type"), Description("Type text into a named control (or the focused field). Set commit=true to commit a property cell with Enter. Returns only what changed.")]
@@ -85,40 +92,49 @@ public sealed class EditorTools(Repository repository)
         [Description("Text to type")] string text,
         [Description("Control name; empty uses the focused field")] string name = "",
         [Description("Commit the value with Enter")] bool commit = false,
-        CancellationToken cancellationToken = default) => ActAsync(
+        CancellationToken cancellationToken = default,
+        [Description("Optional project folder to target")] string project = "") => ActAsync(
         new JsonObject { ["command"] = "type", ["text"] = text, ["name"] = name, ["commit"] = commit },
+        project,
         cancellationToken);
 
     /// <summary>Chooses an option in a combo box, list or tab control.</summary>
     /// <param name="name">The control name.</param>
     /// <param name="value">The option text or its 1-based position.</param>
+    /// <param name="project">Optional project folder.</param>
     /// <param name="cancellationToken">Cancels the action.</param>
     /// <returns>Only what changed.</returns>
     [McpServerTool(Name = "editor_choose"), Description("Choose an option in a named combo box, list or tab control by its text (or 1-based position). Returns only what changed.")]
     public Task<string> Choose(
         [Description("Control name")] string name,
         [Description("Option text or 1-based position")] string value,
-        CancellationToken cancellationToken = default) => ActAsync(
+        CancellationToken cancellationToken = default,
+        [Description("Optional project folder to target")] string project = "") => ActAsync(
         new JsonObject { ["command"] = "choose", ["name"] = name, ["value"] = value },
+        project,
         cancellationToken);
 
     /// <summary>Presses a key.</summary>
     /// <param name="key">The key name, such as Enter or Ctrl+S.</param>
     /// <param name="modifiers">Optional modifiers, such as Ctrl or Shift.</param>
+    /// <param name="project">Optional project folder.</param>
     /// <param name="cancellationToken">Cancels the key.</param>
     /// <returns>Only what changed.</returns>
     [McpServerTool(Name = "editor_press_key"), Description("Press a key (Enter, Escape, Tab, F5, S, or Ctrl+S / Meta+S). Returns only what changed.")]
     public Task<string> PressKey(
         [Description("Key name, or Key with + modifiers such as Ctrl+S")] string key,
         [Description("Optional modifiers such as Ctrl, Shift, Alt, Meta")] string modifiers = "",
-        CancellationToken cancellationToken = default) => ActAsync(
+        CancellationToken cancellationToken = default,
+        [Description("Optional project folder to target")] string project = "") => ActAsync(
         new JsonObject { ["command"] = "press", ["key"] = key, ["modifiers"] = modifiers },
+        project,
         cancellationToken);
 
     /// <summary>Scrolls a control's scroll area.</summary>
     /// <param name="name">The control name.</param>
     /// <param name="delta">Wheel steps; positive scrolls down or right.</param>
     /// <param name="horizontal">Whether to scroll horizontally.</param>
+    /// <param name="project">Optional project folder.</param>
     /// <param name="cancellationToken">Cancels the scroll.</param>
     /// <returns>Only what changed.</returns>
     [McpServerTool(Name = "editor_scroll"), Description("Scroll the area around a named control. Positive delta scrolls down (or right with horizontal=true). Returns only what changed.")]
@@ -126,8 +142,10 @@ public sealed class EditorTools(Repository repository)
         [Description("Control name")] string name,
         [Description("Wheel steps; positive scrolls down or right")] int delta = 1,
         [Description("Scroll horizontally")] bool horizontal = false,
-        CancellationToken cancellationToken = default) => ActAsync(
+        CancellationToken cancellationToken = default,
+        [Description("Optional project folder to target")] string project = "") => ActAsync(
         new JsonObject { ["command"] = "scroll", ["name"] = name, ["delta"] = delta, ["horizontal"] = horizontal },
+        project,
         cancellationToken);
 
     /// <summary>Waits for a control or text to appear or disappear.</summary>
@@ -135,6 +153,7 @@ public sealed class EditorTools(Repository repository)
     /// <param name="text">Optional text.</param>
     /// <param name="absent">Whether to wait for it to disappear.</param>
     /// <param name="seconds">How long to wait.</param>
+    /// <param name="project">Optional project folder.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns>Only what changed.</returns>
     [McpServerTool(Name = "editor_wait_for"), Description("Wait until a named control or some text appears (or disappears with absent=true), then return only what changed.")]
@@ -143,111 +162,52 @@ public sealed class EditorTools(Repository repository)
         [Description("Text the control shows, optional")] string text = "",
         [Description("Wait for it to disappear instead")] bool absent = false,
         [Description("Seconds to wait")] double seconds = 30,
-        CancellationToken cancellationToken = default) => ActAsync(
+        CancellationToken cancellationToken = default,
+        [Description("Optional project folder to target")] string project = "") => ActAsync(
         new JsonObject { ["command"] = "wait", ["name"] = name, ["text"] = text, ["absent"] = absent, ["seconds"] = seconds },
+        project,
         cancellationToken);
 
     /// <summary>Takes a picture of the editor window.</summary>
+    /// <param name="project">Optional project folder.</param>
     /// <param name="cancellationToken">Cancels the picture.</param>
     /// <returns>The picture and its path.</returns>
     [McpServerTool(Name = "editor_picture"), Description("Capture a PNG of the headless editor window and return the picture. Look at it to check layout and cut-off controls.")]
-    public Task<IEnumerable<ContentBlock>> Picture(CancellationToken cancellationToken = default) => Run(async () =>
+    public Task<IEnumerable<ContentBlock>> Picture(
+        CancellationToken cancellationToken = default,
+        [Description("Optional project folder to target")] string project = "") => Run(async () =>
     {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            EditorProcess editor = Require();
-            string folder = Path.Combine(repository.Root, "artifacts", "play");
-            Directory.CreateDirectory(folder);
-            string path = Path.Combine(folder, FormattableString.Invariant($"editor-{++_pictures}.png"));
-            await editor.RequestAsync(
-                new JsonObject { ["command"] = "picture", ["path"] = path },
-                cancellationToken).ConfigureAwait(false);
-            byte[] bytes = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
-            return (IEnumerable<ContentBlock>)
-            [
-                new TextContentBlock { Text = "picture: " + path },
-                ImageContentBlock.FromBytes(bytes, "image/png"),
-            ];
-        }
-        finally
-        {
-            _gate.Release();
-        }
+        string path = _sessions.NextPicturePath();
+        await _sessions.RequestAsync(
+            project,
+            new JsonObject { ["command"] = "picture", ["path"] = path },
+            cancellationToken).ConfigureAwait(false);
+        byte[] bytes = await File.ReadAllBytesAsync(path, cancellationToken).ConfigureAwait(false);
+        return (IEnumerable<ContentBlock>)
+        [
+            new TextContentBlock { Text = "picture: " + path },
+            ImageContentBlock.FromBytes(bytes, "image/png"),
+        ];
     });
 
     /// <summary>Closes the headless editor.</summary>
+    /// <param name="project">Optional project folder; empty closes every open editor.</param>
     /// <param name="cancellationToken">Cancels closing.</param>
     /// <returns>A short confirmation.</returns>
-    [McpServerTool(Name = "editor_close"), Description("Close the headless editor process and discard unsaved changes.")]
-    public Task<string> Close(CancellationToken cancellationToken = default) => Run(async () =>
+    [McpServerTool(Name = "editor_close"), Description("Close the headless editor process and discard unsaved changes. Pass project to close one project, or omit it to close every open editor.")]
+    public Task<string> Close(
+        CancellationToken cancellationToken = default,
+        [Description("Optional project folder to close; empty closes all")] string project = "") => Run(async () =>
     {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            await CloseCoreAsync().ConfigureAwait(false);
-            return "closed";
-        }
-        finally
-        {
-            _gate.Release();
-        }
+        await _sessions.CloseAsync(project, cancellationToken).ConfigureAwait(false);
+        return "closed";
     });
 
-    private Task<string> ActAsync(JsonObject request, CancellationToken cancellationToken) => Run(async () =>
+    private Task<string> ActAsync(JsonObject request, string project, CancellationToken cancellationToken) => Run(async () =>
     {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            EditorProcess editor = Require();
-            JsonNode result = await editor.RequestAsync(request, cancellationToken).ConfigureAwait(false);
-            return FormatDiff(result);
-        }
-        finally
-        {
-            _gate.Release();
-        }
+        JsonNode result = await _sessions.RequestAsync(project, request, cancellationToken).ConfigureAwait(false);
+        return FormatDiff(result);
     });
-
-    private Task<JsonNode> RequestAsync(JsonObject request, CancellationToken cancellationToken) => Run(async () =>
-    {
-        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        try
-        {
-            EditorProcess editor = Require();
-            return await editor.RequestAsync(request, cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            _gate.Release();
-        }
-    });
-
-    private EditorProcess Require() =>
-        _editor ?? throw new InvalidOperationException("No project is open in the editor. Call editor_open_project first.");
-
-    private async Task CloseCoreAsync()
-    {
-        if (_editor is not { } editor)
-        {
-            return;
-        }
-
-        _editor = null;
-        _project = null;
-        await editor.DisposeAsync().ConfigureAwait(false);
-    }
-
-    private string Resolve(string path)
-    {
-        if (string.IsNullOrWhiteSpace(path))
-        {
-            throw new InvalidOperationException("A project folder path is required.");
-        }
-
-        string full = Path.IsPathRooted(path) ? Path.GetFullPath(path) : Path.GetFullPath(Path.Combine(repository.Root, path));
-        return Directory.Exists(full) ? full : throw new InvalidOperationException($"Project folder '{full}' does not exist.");
-    }
 
     private static string FormatSnapshot(JsonNode node)
     {

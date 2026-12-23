@@ -55,6 +55,22 @@ public sealed class EditorProcess : IAsyncDisposable
         return new EditorProcess(process);
     }
 
+    /// <summary>Whether the editor process is still running.</summary>
+    public bool IsRunning
+    {
+        get
+        {
+            try
+            {
+                return !_disposed && !_process.HasExited;
+            }
+            catch (InvalidOperationException)
+            {
+                return false;
+            }
+        }
+    }
+
     /// <summary>The newest lines the editor wrote.</summary>
     /// <param name="lines">How many lines.</param>
     /// <returns>The text.</returns>
