@@ -44,4 +44,10 @@ public enum SessionCloseReason
 
     /// <summary>The account's credentials or existence changed; every session of the account ends.</summary>
     AccountSecurityChanged = 11,
+
+    /// <summary>An administrator kicked the session.</summary>
+    Kicked = 12,
+
+    /// <summary>The account, character or address was banned by an administrator.</summary>
+    Banned = 13,
 }

@@ -4,6 +4,7 @@ using CryBits.Networking.Messages;
 using CryBits.Persistence;
 using CryBits.Persistence.Models;
 using CryBits.Server.Options;
+using CryBits.Server.Admin;
 using CryBits.Server.Persistence;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -75,6 +76,7 @@ public sealed class RegistrationService : IRegistrationService
     private readonly string[] _inviteCodes;
     private readonly AttemptLimiter _limiter;
     private readonly AttemptLimiter _addressLimiter;
+    private readonly IBanService? _bans;
     private readonly ILogger<RegistrationService> _logger;
 
     /// <summary>Creates the service.</summary>
@@ -106,6 +108,7 @@ public sealed class RegistrationService : IRegistrationService
     /// <param name="inviteCodes">The accepted invite codes when <paramref name="mode"/> is invite-only.</param>
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
+    /// <param name="bans">The persistent ban checker, or <see langword="null"/> when bans are not enforced.</param>
     /// <exception cref="ArgumentException">Invite-only mode has no invite codes.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="mode"/> is not a defined registration mode.</exception>
     public RegistrationService(
@@ -114,7 +117,8 @@ public sealed class RegistrationService : IRegistrationService
         RegistrationMode mode,
         IEnumerable<string>? inviteCodes = null,
         TimeProvider? timeProvider = null,
-        ILogger<RegistrationService>? logger = null)
+        ILogger<RegistrationService>? logger = null,
+        IBanService? bans = null)
     {
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
         _passwordHasher = passwordHasher ?? throw new ArgumentNullException(nameof(passwordHasher));
@@ -132,6 +136,7 @@ public sealed class RegistrationService : IRegistrationService
 
         _time = timeProvider ?? TimeProvider.System;
         _logger = logger ?? NullLogger<RegistrationService>.Instance;
+        _bans = bans;
         _limiter = new AttemptLimiter(AttemptsPerMinute, TimeSpan.FromMinutes(1), _time);
         _addressLimiter = new AttemptLimiter(AttemptsPerAddressPerMinute, TimeSpan.FromMinutes(1), _time);
     }
@@ -150,10 +155,18 @@ public sealed class RegistrationService : IRegistrationService
         }
 
         // Count before validation, hashing, invite comparison or a database lookup. The server-wide budget
-        // is checked first, so a refused request does not consume the address's budget.
-        if (!_limiter.TryTake(string.Empty) || (address is not null && !_addressLimiter.TryTake(address)))
+        // is checked first, so a refused request does not consume the address's budget. A banned address
+        // still spends its budget, so it cannot issue unbounded ban lookups either.
+        var addressKey = address is null ? null : AttemptLimiter.AddressKey(address);
+        if (!_limiter.TryTake(string.Empty)
+            || (addressKey is not null && !_addressLimiter.TryTake(addressKey)))
         {
             return RegistrationResult.Failed(AccountError.TooManyAttempts);
+        }
+
+        if (_bans is not null && await _bans.IsAddressBannedAsync(address, cancellationToken).ConfigureAwait(false))
+        {
+            return RegistrationResult.Failed(AccountError.RegistrationClosed);
         }
 
         if (_mode == RegistrationMode.InviteOnly && !IsInviteValid(inviteCode))

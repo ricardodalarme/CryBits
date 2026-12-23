@@ -1,4 +1,5 @@
 using CryBits.Persistence.EntityFrameworkCore.Entities;
+using CryBits.Persistence.Models;
 using CryBits.Persistence.Outbox;
 using Microsoft.EntityFrameworkCore;
 
@@ -34,6 +35,8 @@ internal static class CryBitsModel
         ConfigureAccounts(modelBuilder, types);
         ConfigureCharacters(modelBuilder, types);
         ConfigureParties(modelBuilder);
+        ConfigureBans(modelBuilder, types);
+        ConfigureAdminAudit(modelBuilder, types);
         ConfigureContentRevisions(modelBuilder, types);
         ConfigureOutbox(modelBuilder, types);
     }
@@ -148,6 +151,67 @@ internal static class CryBitsModel
             .HasDatabaseName("ux_party_members_character_id");
         member.HasIndex(value => value.PartyId)
             .HasDatabaseName("ix_party_members_party_id");
+    }
+
+
+    private static void ConfigureBans(ModelBuilder modelBuilder, ColumnTypes types)
+    {
+        var entity = modelBuilder.Entity<BanEntity>();
+        entity.ToTable("bans", table =>
+        {
+            table.HasCheckConstraint(
+                "ck_bans_kind",
+                "\"Kind\" IN (0, 1, 2)");
+            table.HasCheckConstraint(
+                "ck_bans_target",
+                "length(\"Target\") > 0");
+            table.HasCheckConstraint(
+                "ck_bans_banned_by",
+                "length(\"BannedBy\") > 0");
+        });
+
+        entity.HasKey(ban => ban.Id).HasName("pk_bans");
+        entity.Property(ban => ban.Id).ValueGeneratedNever();
+        entity.Property(ban => ban.Kind);
+        entity.Property(ban => ban.Target).HasMaxLength(BanRecord.MaxTargetLength).IsRequired();
+        entity.Property(ban => ban.Reason).HasMaxLength(BanRecord.MaxReasonLength);
+        entity.Property(ban => ban.BannedBy).HasMaxLength(BanRecord.MaxTargetLength).IsRequired();
+        entity.Property(ban => ban.CreatedAt).HasColumnType(types.Timestamp);
+
+        entity.HasIndex(ban => new { ban.Kind, ban.Target })
+            .IsUnique()
+            .HasDatabaseName("ux_bans_kind_target");
+    }
+
+    private static void ConfigureAdminAudit(ModelBuilder modelBuilder, ColumnTypes types)
+    {
+        var entity = modelBuilder.Entity<AdminAuditEntity>();
+        entity.ToTable("admin_audit", table =>
+        {
+            table.HasCheckConstraint(
+                "ck_admin_audit_requester",
+                "length(\"Requester\") > 0");
+            table.HasCheckConstraint(
+                "ck_admin_audit_command",
+                "length(\"Command\") > 0");
+            table.HasCheckConstraint(
+                "ck_admin_audit_outcome",
+                "length(\"Outcome\") > 0");
+        });
+
+        entity.HasKey(entry => entry.Id).HasName("pk_admin_audit");
+        entity.Property(entry => entry.Id).ValueGeneratedNever();
+        entity.Property(entry => entry.OccurredAt).HasColumnType(types.Timestamp);
+        entity.Property(entry => entry.Requester).HasMaxLength(AdminAuditRecord.MaxTextLength).IsRequired();
+        entity.Property(entry => entry.RequesterAccountId);
+        entity.Property(entry => entry.Role);
+        entity.Property(entry => entry.Command).HasMaxLength(AdminAuditRecord.MaxTextLength).IsRequired();
+        entity.Property(entry => entry.Target).HasMaxLength(AdminAuditRecord.MaxTextLength).IsRequired();
+        entity.Property(entry => entry.Outcome).HasMaxLength(AdminAuditRecord.MaxTextLength).IsRequired();
+        entity.Property(entry => entry.ErrorCode).HasMaxLength(AdminAuditRecord.MaxTextLength).IsRequired();
+
+        entity.HasIndex(entry => new { entry.OccurredAt, entry.Id })
+            .HasDatabaseName("ix_admin_audit_occurred_at");
     }
 
     private static void ConfigureContentRevisions(ModelBuilder modelBuilder, ColumnTypes types)

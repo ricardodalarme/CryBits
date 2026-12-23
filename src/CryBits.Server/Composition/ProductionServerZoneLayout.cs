@@ -1,5 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
+using CryBits.Server.Admin;
 using CryBits.Server.Options;
 using CryBits.Server.Ticking;
 using CryBits.Contracts.Components;
@@ -554,6 +555,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         IItemCustodyJournal? custody)
     {
         var effectSystem = new EffectSystem(trades, effectHandlers ?? modules?.EffectHandlers);
+        IChatModerationQuery? moderation = services?.GetService(typeof(ModerationCache)) as IChatModerationQuery;
         ISystem[] systems =
         [
             new MovementSystem(),
@@ -568,7 +570,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
             new ShopSystem(trades),
             new DialogueSystem(trades),
             new QuestSystem(parties),
-            new ChatSystem(routing: new ServerChatRoutingQuery(parties, trades)),
+            new ChatSystem(moderation, new ServerChatRoutingQuery(parties, trades)),
             new GroundItemSystem(trades, groundItemDespawnTicks, custody),
             new NpcSpawnSystem(),
             new LevelingSystem(),

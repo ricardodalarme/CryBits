@@ -1,4 +1,5 @@
 using CryBits.Core.Ids;
+using CryBits.Networking.Messages;
 
 namespace CryBits.Client.Session;
 
@@ -172,6 +173,24 @@ public interface IClientSessionCommands
 
     /// <summary>Sends a chat line to nearby players.</summary>
     Task<ClientCommandResult> SendChatAsync(string message, CancellationToken cancellationToken = default);
+
+    /// <summary>Sends an administrative command to the server.</summary>
+    /// <param name="action">The administrative action.</param>
+    /// <param name="target">The player, account, character or address named by the action.</param>
+    /// <param name="text">The reason or announcement text.</param>
+    /// <param name="map">The destination map for a teleport.</param>
+    /// <param name="x">The destination tile X for a teleport.</param>
+    /// <param name="y">The destination tile Y for a teleport.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the control frame was sent; the server's authorization check decides the result.</returns>
+    Task<ClientCommandResult> SendAdminCommandAsync(
+        AdminActionKind action,
+        string target = "",
+        string text = "",
+        Guid map = default,
+        int x = 0,
+        int y = 0,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Drops the connection and connects again.</summary>
     Task<ClientCommandResult> ReconnectAsync(CancellationToken cancellationToken = default);

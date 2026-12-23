@@ -116,6 +116,13 @@ public sealed record ServerOptions
     /// <summary>The password-hashing cost and concurrency settings.</summary>
     public PasswordHashingOptions PasswordHashing { get; init; } = new();
 
+    /// <summary>
+    /// Optional OpenTelemetry-compatible admin and lifecycle activities/counters for the
+    /// <c>CryBits.Server.Telemetry</c> meter and trace source, switched off by default. The built-in
+    /// server metrics and <c>/metrics</c> endpoint are always on and independent of this switch.
+    /// </summary>
+    public ServerTelemetryOptions Telemetry { get; init; } = new();
+
     /// <summary>Builds a validated tick rate from <see cref="TickRate"/>.</summary>
     /// <returns>The tick rate.</returns>
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>

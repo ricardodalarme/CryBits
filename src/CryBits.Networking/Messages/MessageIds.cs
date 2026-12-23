@@ -77,4 +77,6 @@ public static class MessageIds
     public const ushort DeleteAccount = 112;
     public const ushort DeleteAccountWithToken = 113;
     public const ushort AccountActionResult = 114;
+    public const ushort AdminCommandRequest = 115;
+    public const ushort AdminCommandResult = 116;
 }

@@ -2,6 +2,7 @@ using CryBits.Networking.Abstractions;
 using CryBits.Contracts.Modules;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
+using CryBits.Server.Admin;
 using CryBits.Server.Observability;
 using CryBits.Server.Sessions;
 using CryBits.Server.World;
@@ -36,6 +37,8 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
     private readonly CharacterClaims? _claims;
     private readonly GameModel? _game;
     private readonly AccountSessionGate _accountGate;
+    private readonly Func<IAdminService?> _admin;
+    private readonly IBanService? _bans;
 
     /// <summary>Creates the factory.</summary>
     /// <param name="clock">The monotonic clock.</param>
@@ -61,6 +64,11 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
     /// The gate shared with the session manager that serializes identity publication against credential
     /// changes, or <see langword="null"/> to create a private gate.
     /// </param>
+    /// <param name="admin">
+    /// Resolves the administrative command service when a session is created, or <see langword="null"/> when
+    /// in-game administration is unavailable.
+    /// </param>
+    /// <param name="bans">The persistent ban checker, or <see langword="null"/> when bans are not enforced.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public ServerSessionActorFactory(
         IServerClock clock,
@@ -79,8 +87,12 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
         CharacterClaims? claims = null,
         GameModel? game = null,
         Func<IAccountRecoveryService?>? recovery = null,
-        AccountSessionGate? accountGate = null)
+        AccountSessionGate? accountGate = null,
+        Func<IAdminService?>? admin = null,
+        IBanService? bans = null)
     {
+        _admin = admin ?? (static () => null);
+        _bans = bans;
         _claims = claims;
         _game = game;
         _registration = registration;
@@ -121,8 +133,10 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
             _claims,
             AttemptLimiter.AddressKey(channel.RemoteAddress),
             _game,
-            _recovery());
+            _recovery(),
+            _bans);
 
+        var remoteAddress = AttemptLimiter.AddressKey(channel.RemoteAddress);
         var actor = new SessionActor(
             channel.Id,
             _clock,
@@ -137,7 +151,9 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
             transport,
             handshake,
             _spawnRequests,
-            _accountGate);
+            _accountGate,
+            remoteAddress,
+            _admin());
 
         _metrics.SessionAccepted();
         actor.Disconnected += OnDisconnected;

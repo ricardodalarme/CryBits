@@ -206,6 +206,66 @@ public sealed class TickCharacterPersistenceTests
     }
 
     [Fact]
+    public async Task SaveAll_writes_the_freshest_raw_record_twice_without_consuming_the_projection()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var record = PersistenceTestKit.Record();
+        persistence.BindCharacter(PersistenceTestKit.Key, record);
+
+        persistence.BeginTick(new Tick(10));
+        var fresh = PersistenceTestKit.Snapshot(hp: 17);
+        Assert.True(persistence.TryEnqueue(in fresh));
+
+        var spawn = CharacterStateMapper.ToSpawn(record, PersistenceTestKit.Key, accessLevel: 0);
+        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
+        var selection = CharacterStateMapper.ToSnapshot(spawn.Value);
+
+        var first = await persistence.SaveAllAsync([selection], TimeSpan.FromSeconds(1), ct);
+        Assert.True(first.Flushed);
+        Assert.Equal(17, worker.Enqueued[^1].Record.State.Vitals.Hp);
+
+        var second = await persistence.SaveAllAsync([selection], TimeSpan.FromSeconds(1), ct);
+        Assert.True(second.Flushed);
+        Assert.Equal(17, worker.Enqueued[^1].Record.State.Vitals.Hp);
+
+        // The drain still owns consuming the projection: a disconnect before the next tick must not fall
+        // back to the selection-time record after a save-all.
+        Assert.True(persistence.UnbindCharacter(PersistenceTestKit.Key));
+        Assert.True(persistence.RequestSave(selection, CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(30)).Enqueued);
+        Assert.Equal(17, worker.Enqueued[^1].Record.State.Vitals.Hp);
+    }
+
+    [Fact]
+    public async Task SaveAll_then_disconnect_before_the_next_tick_keeps_the_fresh_projection()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var record = PersistenceTestKit.Record();
+        persistence.BindCharacter(PersistenceTestKit.Key, record);
+
+        persistence.BeginTick(new Tick(10));
+        var fresh = PersistenceTestKit.Snapshot(hp: 23);
+        Assert.True(persistence.TryEnqueue(in fresh));
+
+        var spawn = CharacterStateMapper.ToSpawn(record, PersistenceTestKit.Key, accessLevel: 0);
+        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
+        var selection = CharacterStateMapper.ToSnapshot(spawn.Value);
+
+        var saved = await persistence.SaveAllAsync([selection], TimeSpan.FromSeconds(1), ct);
+        Assert.True(saved.Flushed);
+        Assert.Equal(23, worker.Enqueued[^1].Record.State.Vitals.Hp);
+
+        Assert.True(persistence.UnbindCharacter(PersistenceTestKit.Key));
+        Assert.True(persistence.RequestSave(selection, CharacterSavePriority.Disconnect));
+        Assert.Equal(1, persistence.Pump(new Tick(30)).Enqueued);
+        Assert.Equal(23, worker.Enqueued[^1].Record.State.Vitals.Hp);
+    }
+
+    [Fact]
     public void AProjectionFailureIsCountedAndDoesNotQueueARow()
     {
         var worker = new FakeWorker();

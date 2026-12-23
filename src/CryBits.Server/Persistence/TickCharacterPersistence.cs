@@ -528,6 +528,61 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         }
     }
 
+    /// <summary>
+    /// Queues the freshest retained raw record for an administrative save-all without consuming the drain
+    /// projection.
+    /// </summary>
+    /// <param name="snapshot">The active session snapshot that names the character.</param>
+    /// <returns><see langword="true"/> when the record was queued.</returns>
+    /// <remarks>
+    /// Save-all is a checkpoint of the durable state that already exists in custody, not the disconnect
+    /// save. It therefore writes the entry's retained raw record (with played time and owned ground stacks
+    /// overlaid) but leaves <see cref="CharacterEntry.ProjectionConsumed"/> unset: a second save-all still
+    /// sees the fresh record, and a later drain still consumes the projection as its own save. A character
+    /// that was never bound falls back to the snapshot's record.
+    /// </remarks>
+    public bool RequestSaveAll(Characters.CharacterSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        lock (_stateGate)
+        {
+            _entriesByKey.TryGetValue(snapshot.Key, out var entry);
+            if (entry is null)
+            {
+                _entriesByCharacter.TryGetValue(snapshot.CharacterId, out entry);
+            }
+
+            var raw = entry?.Raw ?? snapshot.Record;
+            if (entry is not null)
+            {
+                long total;
+                if (entry.Played is { } clock)
+                {
+                    var elapsed = _tick.Value - clock.SavedAtTick;
+                    total = elapsed > 0 ? clock.TotalTicks + elapsed : clock.TotalTicks;
+                }
+                else
+                {
+                    total = raw.State.PlayedTicks;
+                }
+
+                raw = WithPlayedTicks(raw, Math.Max(total, entry.Raw.State.PlayedTicks));
+            }
+
+            var characterId = entry?.CharacterId ?? raw.Id;
+            if (!TryOverlayStacksCore(raw, GetOwnerStacksLocked(characterId), excluded: null, out var record, logFailure: true))
+            {
+                _metrics?.Rejected();
+                return false;
+            }
+
+            // Deliberately do not touch ProjectionConsumed, Raw, Played, or custody stacks: the drain owns
+            // consuming the projection, and a checkpoint must be repeatable and leave that state intact.
+            return TryEnqueueRecord(record, CharacterSavePriority.Disconnect);
+        }
+    }
+
     /// <inheritdoc />
     public void BeginTick(Tick tick)
     {
@@ -2584,6 +2639,82 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         }
 
         return complete;
+    }
+
+
+    /// <summary>
+    /// Queues the current snapshots of active characters and waits for the persistence worker to write them,
+    /// without sealing the persistence boundary.
+    /// </summary>
+    /// <param name="snapshots">The active character snapshots to save.</param>
+    /// <param name="timeout">The flush deadline.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>The requested, rejected and still-pending counts.</returns>
+    /// <remarks>
+    /// This is the administrative save-all path. Unlike <see cref="FlushAsync"/>, it leaves the boundary
+    /// open so the server keeps running: snapshots are queued at disconnect priority, handed to the worker,
+    /// and the call waits until the worker reports no pending write for each character or the deadline
+    /// expires.
+    /// </remarks>
+    public async Task<CharacterSaveAllResult> SaveAllAsync(
+        IReadOnlyCollection<Characters.CharacterSnapshot> snapshots,
+        TimeSpan timeout,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(snapshots);
+
+        var ids = new HashSet<Guid>();
+        var requested = 0;
+        var rejected = 0;
+
+        foreach (var snapshot in snapshots)
+        {
+            requested++;
+            if (!RequestSaveAll(snapshot))
+            {
+                rejected++;
+                continue;
+            }
+
+            ids.Add(snapshot.CharacterId);
+        }
+
+        if (ids.Count == 0)
+        {
+            return new CharacterSaveAllResult(requested, rejected, 0, Flushed: rejected == 0);
+        }
+
+        lock (_handoverGate)
+        {
+            DrainQueueIntoWorker();
+        }
+
+        var deadline = _timeProvider.GetUtcNow() + (timeout < TimeSpan.Zero ? TimeSpan.Zero : timeout);
+        while (true)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+
+            var pending = 0;
+            foreach (var id in ids)
+            {
+                if (_queue.Contains(id) || _worker.HasPending(id))
+                {
+                    pending++;
+                }
+            }
+
+            if (pending == 0)
+            {
+                return new CharacterSaveAllResult(requested, rejected, 0, Flushed: rejected == 0);
+            }
+
+            if (_timeProvider.GetUtcNow() >= deadline)
+            {
+                return new CharacterSaveAllResult(requested, rejected, pending, Flushed: false);
+            }
+
+            await Task.Delay(TimeSpan.FromMilliseconds(10), _timeProvider, cancellationToken).ConfigureAwait(false);
+        }
     }
 
     /// <summary>Marks stored pairs done and logs a pair that stays unstored past the threshold.</summary>

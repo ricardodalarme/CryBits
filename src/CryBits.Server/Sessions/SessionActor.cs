@@ -4,7 +4,9 @@ using CryBits.Networking.Abstractions;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
+using CryBits.Server.Admin;
 using CryBits.Server.Characters;
+using CryBits.Server.Ingress;
 using CryBits.Server.Observability;
 using CryBits.Server.Options;
 using CryBits.Server.World;
@@ -64,6 +66,12 @@ public sealed class SessionActor : IAsyncDisposable
     private readonly ISessionHandshake? _handshake;
     private readonly ICharacterSpawnRequestSink? _spawnRequests;
     private readonly AccountSessionGate? _accountGate;
+    private readonly IAdminService? _adminCommands;
+    private readonly ServerIngressOptions _adminIngressOptions;
+    private int _adminTokens;
+    private long _adminRefillRemainder;
+    private long _adminRefillStamp;
+    private uint _adminLastSequence;
     private readonly SessionInbox _inbox;
     private readonly SessionStateMachine _machine;
     private readonly SemaphoreSlim _processGate = new(1, 1);
@@ -118,6 +126,12 @@ public sealed class SessionActor : IAsyncDisposable
     /// The gate that serializes identity publication against credential changes, or <see langword="null"/>
     /// when the actor is driven directly without a session manager.
     /// </param>
+    /// <param name="remoteAddress">The normalized peer address, or <see langword="null"/> when unknown.</param>
+    /// <param name="adminCommands">The administrative command service, or <see langword="null"/> when unavailable.</param>
+    /// <param name="ingressOptions">
+    /// The per-session ingress budget the administrative frame guard applies, or <see langword="null"/> for
+    /// the same defaults <see cref="ServerIngress"/> uses.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="inboxCapacity"/> is not positive.</exception>
     public SessionActor(
@@ -134,7 +148,10 @@ public sealed class SessionActor : IAsyncDisposable
         ISessionTransport? snapshots = null,
         ISessionHandshake? handshake = null,
         ICharacterSpawnRequestSink? spawnRequests = null,
-        AccountSessionGate? accountGate = null)
+        AccountSessionGate? accountGate = null,
+        string? remoteAddress = null,
+        IAdminService? adminCommands = null,
+        ServerIngressOptions? ingressOptions = null)
     {
         if (id.IsEmpty)
         {
@@ -153,12 +170,21 @@ public sealed class SessionActor : IAsyncDisposable
         _handshake = handshake;
         _spawnRequests = spawnRequests;
         _accountGate = accountGate;
+        RemoteAddress = remoteAddress;
+        _adminCommands = adminCommands;
+        _adminIngressOptions = ingressOptions ?? new ServerIngressOptions();
+        _adminIngressOptions.Validate();
+        _adminTokens = _adminIngressOptions.BurstCapacity;
+        _adminRefillStamp = clock.NowMilliseconds;
         _inbox = new SessionInbox(inboxCapacity);
         _machine = new SessionStateMachine(timeouts ?? throw new ArgumentNullException(nameof(timeouts)));
     }
 
     /// <summary>The session identity.</summary>
     public SessionId Id { get; }
+
+    /// <summary>The normalized peer address, or <see langword="null"/> when the transport did not report one.</summary>
+    public string? RemoteAddress { get; }
 
     /// <summary>The current lifecycle state.</summary>
     public SessionState State => _machine.State;
@@ -180,6 +206,9 @@ public sealed class SessionActor : IAsyncDisposable
 
     /// <summary>The selected character, or <see cref="Guid.Empty"/> before selection.</summary>
     public Guid CharacterId => _characterId;
+
+    /// <summary>The account access level published at login, or zero before login.</summary>
+    public byte AccessLevel => Volatile.Read(ref _identity)?.AccessLevel ?? 0;
 
     /// <summary>The zone-local handle of the spawned character, or <see cref="EntityHandle.None"/> before zone entry.</summary>
     public EntityHandle SpawnHandle => _spawnHandle;
@@ -606,7 +635,7 @@ public sealed class SessionActor : IAsyncDisposable
                 break;
 
             case SessionMessage.AuthenticationSucceeded succeeded:
-                if (!TryPublishIdentity(succeeded.AccountId, succeeded.CredentialVersion))
+                if (!TryPublishIdentity(succeeded.AccountId, succeeded.CredentialVersion, succeeded.AccessLevel))
                 {
                     await CloseLocalAsync(
                             SessionCloseReason.AccountSecurityChanged,
@@ -835,6 +864,251 @@ public sealed class SessionActor : IAsyncDisposable
             .ConfigureAwait(false);
     }
 
+    private static bool TryReadAdminCommand(
+        ReadOnlyMemory<byte> payload,
+        out AdminCommandRequest request,
+        out uint sequence)
+    {
+        request = default;
+        sequence = 0;
+        FrameReadResult frame;
+        try
+        {
+            frame = FrameCodec.Read(new ReadOnlySequence<byte>(payload));
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            return false;
+        }
+
+        if (!frame.Success
+            || frame.Header.MessageId != MessageIds.AdminCommandRequest
+            || frame.Header.Channel != MessageChannel.Control)
+        {
+            return false;
+        }
+
+        byte[] body = frame.Payload.IsSingleSegment
+            ? frame.Payload.FirstSpan.ToArray()
+            : frame.Payload.ToArray();
+        if (!MessageRegistry.TryRead(MessageIds.AdminCommandRequest, body, out object? decoded)
+            || decoded is not AdminCommandRequest typed)
+        {
+            return false;
+        }
+
+        request = typed;
+        sequence = frame.Header.Sequence;
+        return true;
+    }
+
+    /// <summary>Refills the administrative frame budget from elapsed server time.</summary>
+    private void RefillAdminBudget()
+    {
+        var now = _clock.NowMilliseconds;
+        if (now <= _adminRefillStamp)
+        {
+            return;
+        }
+
+        var elapsed = Math.Min(now - _adminRefillStamp, 60_000);
+        _adminRefillStamp = now;
+        var numerator = (elapsed * _adminIngressOptions.CommandsPerSecond) + _adminRefillRemainder;
+        var added = numerator / 1000;
+        _adminRefillRemainder = numerator % 1000;
+        if (added > 0)
+        {
+            _adminTokens = (int)Math.Min(
+                _adminIngressOptions.BurstCapacity,
+                _adminTokens + Math.Min(added, int.MaxValue));
+        }
+    }
+
+    private AdminFrameAdmission AdmitAdminFrame(uint sequence)
+    {
+        RefillAdminBudget();
+        if (_adminTokens <= 0)
+        {
+            _metrics?.CommandsRejected(1);
+            _logger.LogDebug(
+                "Session {SessionId} admin frame was rate limited.",
+                Id);
+            return AdminFrameAdmission.RateLimited;
+        }
+
+        _adminTokens--;
+        if (sequence == 0 || sequence <= _adminLastSequence)
+        {
+            _metrics?.CommandsRejected(1);
+            _logger.LogDebug(
+                "Session {SessionId} admin frame sequence {Sequence} is zero, repeated, or regressed.",
+                Id,
+                sequence);
+            return AdminFrameAdmission.InvalidSequence;
+        }
+
+        _adminLastSequence = sequence;
+        _metrics?.CommandsAccepted(1);
+        return AdminFrameAdmission.Admitted;
+    }
+
+    private async ValueTask SendAdminFrameSequenceErrorAsync(CancellationToken cancellationToken)
+    {
+        _metrics?.ProtocolError((ushort)ProtocolErrorCode.InvalidState);
+        try
+        {
+            await _frames.SendProtocolErrorAsync(
+                    ProtocolErrorCode.InvalidState,
+                    "The frame sequence is zero, repeated, or regressed.",
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _logger.LogDebug(
+                exception,
+                "Sending the admin frame sequence error for session {SessionId} failed.",
+                Id);
+        }
+    }
+
+    private enum AdminFrameAdmission
+    {
+        Admitted = 0,
+        RateLimited = 1,
+        InvalidSequence = 2,
+    }
+
+    private async ValueTask HandleAdminCommandAsync(
+        AdminCommandRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (_adminCommands is null)
+        {
+            await SendAdminResultAsync(
+                    4,
+                    "Administration is not available on this server.",
+                    cancellationToken)
+                .ConfigureAwait(false);
+            return;
+        }
+
+        var accountId = AccountId;
+        var requestedBy = accountId == Guid.Empty
+            ? "session:" + Id.Value.ToString("D", System.Globalization.CultureInfo.InvariantCulture)
+            : "account:" + accountId.ToString("D", System.Globalization.CultureInfo.InvariantCulture);
+        var command = BuildAdminCommand(request, requestedBy, accountId, AccessLevel);
+        var result = await _adminCommands.ExecuteAsync(command, cancellationToken).ConfigureAwait(false);
+        if (result.IsSuccess)
+        {
+            await SendAdminResultAsync(0, result.Value.Message, cancellationToken).ConfigureAwait(false);
+        }
+        else
+        {
+            await SendAdminResultAsync(
+                    AdminWireErrors.CodeFor(result.Error.Code),
+                    result.Error.Message,
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+    }
+
+    private static AdminCommand BuildAdminCommand(
+        AdminCommandRequest request,
+        string requestedBy,
+        Guid accountId,
+        byte accessLevel)
+    {
+        var arguments = request.Action switch
+        {
+            AdminActionKind.Kick or AdminActionKind.Ban =>
+                string.IsNullOrEmpty(request.Text)
+                    ? new[] { request.Target }
+                    : new[] { request.Target, request.Text },
+            AdminActionKind.Unban or AdminActionKind.Mute or AdminActionKind.Unmute =>
+                new[] { request.Target },
+            AdminActionKind.Teleport =>
+                new[]
+                {
+                    request.Target,
+                    request.Map.ToString("D", System.Globalization.CultureInfo.InvariantCulture),
+                    request.X.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    request.Y.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                },
+            AdminActionKind.Announce => new[] { request.Text },
+            _ => Array.Empty<string>(),
+        };
+        var name = request.Action switch
+        {
+            AdminActionKind.Kick => "kick",
+            AdminActionKind.Ban => "ban",
+            AdminActionKind.Unban => "unban",
+            AdminActionKind.Mute => "mute",
+            AdminActionKind.Unmute => "unmute",
+            AdminActionKind.Teleport => "teleport",
+            AdminActionKind.Announce => "announce",
+            AdminActionKind.SaveAll => "save-all",
+            AdminActionKind.ReloadContent => "reload-content",
+            _ => "unknown",
+        };
+        return new AdminCommand(name, arguments, requestedBy)
+        {
+            RequesterAccountId = accountId,
+            AccessLevel = accessLevel,
+        };
+    }
+
+    private async ValueTask SendAdminResultAsync(
+        ushort errorCode,
+        string message,
+        CancellationToken cancellationToken)
+    {
+        byte[] payload;
+        try
+        {
+            var writer = new ArrayBufferWriter<byte>(128);
+            if (!MessageRegistry.TryWrite(
+                    MessageIds.AdminCommandResult,
+                    new CryBits.Networking.Messages.AdminCommandResult(errorCode, message),
+                    writer))
+            {
+                return;
+            }
+
+            payload = writer.WrittenSpan.ToArray();
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _logger.LogDebug(exception, "Encoding the admin command result for session {SessionId} failed.", Id);
+            return;
+        }
+
+        try
+        {
+            await _frames
+                .SendAsync(MessageIds.AdminCommandResult, MessageChannel.Control, payload, cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException and not OperationCanceledException)
+        {
+            _logger.LogDebug(exception, "Sending the admin command result for session {SessionId} failed.", Id);
+        }
+    }
+
+    private static class AdminWireErrors
+    {
+        public static ushort CodeFor(string code) => code switch
+        {
+            AdminErrors.Unauthorized => 2,
+            AdminErrors.NotFound or AdminErrors.UnknownCommand => 3,
+            AdminErrors.Unavailable or AdminErrors.ReloadUnavailable => 4,
+            AdminErrors.PersistenceFailed => 5,
+            AdminErrors.SaveFailed => 6,
+            AdminErrors.ReloadFailed => 7,
+            _ => 1,
+        };
+    }
+
     private async ValueTask HandleCommandAsync(
         SessionMessage.CommandPayload payload,
         CancellationToken cancellationToken)
@@ -845,6 +1119,26 @@ public sealed class SessionActor : IAsyncDisposable
                 .ReceiveAsync(payload.Channel, payload.Payload, cancellationToken)
                 .ConfigureAwait(false);
             await ApplyHandshakeOutcomeAsync(outcome, cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        if (State == SessionState.Active
+            && payload.Channel == ChannelKind.Control
+            && TryReadAdminCommand(payload.Payload, out var adminRequest, out var adminSequence))
+        {
+            _machine.Touch(_clock.NowMilliseconds);
+            switch (AdmitAdminFrame(adminSequence))
+            {
+                case AdminFrameAdmission.Admitted:
+                    await HandleAdminCommandAsync(adminRequest, cancellationToken).ConfigureAwait(false);
+                    break;
+                case AdminFrameAdmission.InvalidSequence:
+                    await SendAdminFrameSequenceErrorAsync(cancellationToken).ConfigureAwait(false);
+                    break;
+                default:
+                    break;
+            }
+
             return;
         }
 
@@ -964,7 +1258,10 @@ public sealed class SessionActor : IAsyncDisposable
                     return;
                 }
 
-                if (!TryPublishIdentity(authenticated.AccountId, authenticated.CredentialVersion))
+                if (!TryPublishIdentity(
+                        authenticated.AccountId,
+                        authenticated.CredentialVersion,
+                        authenticated.AccessLevel))
                 {
                     // A credential change superseded this login while it was authenticating. Closing here
                     // without publishing the identity means no live session survives the race.
@@ -1347,14 +1644,14 @@ public sealed class SessionActor : IAsyncDisposable
         }
     }
 
-    private bool TryPublishIdentity(Guid accountId, long credentialVersion)
+    private bool TryPublishIdentity(Guid accountId, long credentialVersion, byte accessLevel = 0)
     {
         if (accountId == Guid.Empty)
         {
             return true;
         }
 
-        var identity = new AuthenticatedIdentity(accountId, credentialVersion);
+        var identity = new AuthenticatedIdentity(accountId, credentialVersion, accessLevel);
         var gate = _accountGate;
         if (gate is null)
         {
@@ -1368,7 +1665,7 @@ public sealed class SessionActor : IAsyncDisposable
             () => Volatile.Write(ref _identity, identity));
     }
 
-    private sealed record AuthenticatedIdentity(Guid AccountId, long CredentialVersion);
+    private sealed record AuthenticatedIdentity(Guid AccountId, long CredentialVersion, byte AccessLevel);
 
     private static void CancelDrain(CancellationTokenSource cancellation)
     {

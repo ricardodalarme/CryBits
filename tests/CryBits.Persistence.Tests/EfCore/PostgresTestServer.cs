@@ -131,6 +131,8 @@ internal sealed class PostgresTestDatabase : ProviderTestDatabase, IAsyncDisposa
         await context.Database.ExecuteSqlRawAsync(
             """
             DELETE FROM outbox_messages;
+            DELETE FROM admin_audit;
+            DELETE FROM bans;
             DELETE FROM party_members;
             DELETE FROM parties;
             DELETE FROM characters;

@@ -1,6 +1,7 @@
 using System.Buffers;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
+using CryBits.Networking.Errors;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Server.Characters;
@@ -276,6 +277,105 @@ public sealed class SessionActorTests
         Assert.Equal(ChannelKind.Commands, command.Channel);
         Assert.Equal(0u, command.Sequence);
         Assert.Equal(new byte[] { 7, 8 }, command.Payload.ToArray());
+    }
+
+    [Fact]
+    public async Task Admin_frames_use_the_ingress_sequence_and_budget()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var clock = new FakeServerClock();
+        var transport = new RecordingTransport();
+        var admin = new FakeAdminService();
+        var actor = TestActorFactory.Create(
+            clock,
+            transport,
+            admin: admin,
+            ingressOptions: new CryBits.Server.Ingress.ServerIngressOptions
+            {
+                CommandsPerSecond = 1,
+                BurstCapacity = 1,
+            });
+        await ActivateAsync(actor);
+
+        actor.TryEnqueue(SessionMessage.CommandPayload.CopyOf(ChannelKind.Control, AdminFrame(5)));
+        await actor.ProcessAllAsync(ct);
+        Assert.Equal(1, admin.Calls);
+        var first = Assert.Single(transport.Sent);
+        Assert.Equal(MessageIds.AdminCommandResult, Decode(first.Payload).Header.MessageId);
+
+        // The single-token burst is spent: a second frame at the same time is dropped silently.
+        actor.TryEnqueue(SessionMessage.CommandPayload.CopyOf(ChannelKind.Control, AdminFrame(6)));
+        await actor.ProcessAllAsync(ct);
+        Assert.Equal(1, admin.Calls);
+        Assert.Single(transport.Sent);
+
+        // After the clock refills the budget a replayed sequence is refused before execute.
+        clock.Advance(1_000);
+        actor.TryEnqueue(SessionMessage.CommandPayload.CopyOf(ChannelKind.Control, AdminFrame(5)));
+        await actor.ProcessAllAsync(ct);
+        Assert.Equal(1, admin.Calls);
+        Assert.Equal(2, transport.Sent.Count);
+        var sequenceError = Decode(transport.Sent[1].Payload);
+        Assert.Equal(MessageIds.ProtocolError, sequenceError.Header.MessageId);
+        var payload = sequenceError.Payload.ToArray();
+        Assert.Equal(
+            (ushort)ProtocolErrorCode.InvalidState,
+            Assert.IsType<WireProtocolError>(Read(MessageIds.ProtocolError, payload)).Code);
+
+        // The invalid frame spent its token too, like ingress; refill then accept the next sequence.
+        clock.Advance(1_000);
+        actor.TryEnqueue(SessionMessage.CommandPayload.CopyOf(ChannelKind.Control, AdminFrame(6)));
+        await actor.ProcessAllAsync(ct);
+        Assert.Equal(2, admin.Calls);
+        Assert.Equal(3, transport.Sent.Count);
+    }
+
+    [Fact]
+    public async Task Admin_frame_refreshes_the_active_idle_deadline()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var clock = new FakeServerClock();
+        var admin = new FakeAdminService();
+        var actor = TestActorFactory.Create(
+            clock,
+            activeIdleTimeout: 1_000,
+            admin: admin);
+        await ActivateAsync(actor);
+
+        clock.Advance(900);
+        actor.TryEnqueue(SessionMessage.CommandPayload.CopyOf(ChannelKind.Control, AdminFrame(1)));
+        await actor.ProcessAllAsync(ct);
+        Assert.Equal(1, admin.Calls);
+        Assert.Equal(SessionState.Active, actor.State);
+
+        clock.Advance(900);
+        await actor.PollTimeoutAsync(ct);
+        Assert.Equal(SessionState.Active, actor.State);
+
+        clock.Advance(200);
+        await actor.PollTimeoutAsync(ct);
+        Assert.Equal(SessionState.Closed, actor.State);
+        Assert.Equal(SessionCloseReason.Timeout, actor.CloseReason);
+    }
+
+    [Fact]
+    public async Task Admin_frame_sequence_rejects_a_replay_without_closing_the_session()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var transport = new RecordingTransport();
+        var admin = new FakeAdminService();
+        var actor = TestActorFactory.Create(transport: transport, admin: admin);
+        await ActivateAsync(actor);
+
+        actor.TryEnqueue(SessionMessage.CommandPayload.CopyOf(ChannelKind.Control, AdminFrame(1)));
+        actor.TryEnqueue(SessionMessage.CommandPayload.CopyOf(ChannelKind.Control, AdminFrame(1)));
+        await actor.ProcessAllAsync(ct);
+
+        Assert.Equal(1, admin.Calls);
+        Assert.Equal(SessionState.Active, actor.State);
+        Assert.Equal(2, transport.Sent.Count);
+        Assert.Equal(MessageIds.AdminCommandResult, Decode(transport.Sent[0].Payload).Header.MessageId);
+        Assert.Equal(MessageIds.ProtocolError, Decode(transport.Sent[1].Payload).Header.MessageId);
     }
 
     [Fact]
@@ -617,5 +717,28 @@ public sealed class SessionActorTests
     {
         Assert.True(MessageRegistry.TryRead(messageId, payload, out object? message));
         return message!;
+    }
+
+    private static FrameReadResult Decode(byte[] payload) =>
+        FrameCodec.Read(new ReadOnlySequence<byte>(payload));
+
+    private static byte[] AdminFrame(uint sequence, AdminActionKind action = AdminActionKind.Kick)
+    {
+        var body = new ArrayBufferWriter<byte>(64);
+        Assert.True(MessageRegistry.TryWrite(
+            MessageIds.AdminCommandRequest,
+            new AdminCommandRequest(action, "Alice", string.Empty, Guid.Empty, 0, 0),
+            body));
+        var framed = new ArrayBufferWriter<byte>(128);
+        FrameCodec.Write(
+            framed,
+            FrameCodec.CreateHeader(
+                MessageIds.AdminCommandRequest,
+                FrameFlags.None,
+                MessageChannel.Control,
+                sequence,
+                body.WrittenSpan),
+            body.WrittenSpan);
+        return framed.WrittenMemory.ToArray();
     }
 }
