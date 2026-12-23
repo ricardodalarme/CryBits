@@ -4,6 +4,7 @@ using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Server.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Data.Sqlite;
 
 namespace CryBits.Server.Backup;
 
@@ -152,7 +153,13 @@ public sealed class ServerBackupService
             exclusions.Add(request.CopyTo);
         }
 
-        var fingerprint = BackupService.FingerprintGameFolder(request.GameFolder ?? string.Empty, exclusions);
+        var databaseFile = request.Provider == PersistenceProvider.Sqlite
+            ? new SqliteConnectionStringBuilder(request.Database).DataSource
+            : null;
+        var fingerprint = BackupService.FingerprintGameFolder(
+            request.GameFolder ?? string.Empty,
+            exclusions,
+            string.IsNullOrWhiteSpace(databaseFile) ? null : databaseFile);
         var existing = BackupService.List(request.OutputFolder);
         if (existing.Length > 0)
         {

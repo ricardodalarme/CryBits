@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
+using CryBits.Core.Results;
 using CryBits.Core.Ids;
 using CryBits.Persistence.Backup;
 using CryBits.Persistence.EntityFrameworkCore;
@@ -561,6 +562,83 @@ public sealed class BackupServiceTests
         await using var safety = EfPersistenceStore.CreateSqlite(Connection(applied.Value.SafetyCopyPath!));
         var kept = await safety.Accounts.GetAsync(TestData.AccountId, TestContext.Current.CancellationToken);
         Assert.True(kept.IsSuccess, "The account committed in the log is missing from the safety copy.");
+    }
+
+    [Fact]
+    public async Task A_database_and_its_held_lock_inside_the_game_folder_stay_out_of_the_backup()
+    {
+        using var workspace = new Workspace();
+        var game = Path.Combine(workspace.Root, "game");
+        await WriteGameAsync(workspace.Root, "game");
+        var database = Path.Combine(game, "single-player.db");
+        var connection = $"Data Source={database}";
+        await MigrateAsync(connection);
+        var aria = TestData.Character(id: TestData.CharacterId, nameNormalized: "ARIA", nameDisplay: "Aria");
+        await SeedAsync(connection, aria);
+        var service = new BackupService();
+        var alone = BackupService.FingerprintGameFolder(game, databaseFile: database);
+
+        Result<BackupResult> created;
+        using (var server = ServerDatabaseLock.TryAcquire(connection, PersistenceProvider.Sqlite))
+        {
+            Assert.NotNull(server);
+            Assert.Equal(alone, BackupService.FingerprintGameFolder(game, databaseFile: database));
+            created = await service.CreateAsync(
+                new BackupRequest { Database = connection, GameFolder = game, OutputFolder = Path.Combine(workspace.Root, "backups") },
+                TestContext.Current.CancellationToken);
+        }
+
+        Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
+        Assert.DoesNotContain(
+            created.Value.Verification.Manifest.Files,
+            file => file.Path.StartsWith("game/single-player.db", StringComparison.Ordinal));
+        Assert.Equal(alone, created.Value.Verification.Manifest.GameFingerprint);
+
+        var restored = await service.RestoreInPlaceAsync(
+            new RestoreInPlaceRequest
+            {
+                BackupPath = created.Value.Path,
+                TargetDatabase = connection,
+                TargetGameFolder = game,
+                Force = true,
+            },
+            TestContext.Current.CancellationToken);
+        Assert.True(restored.IsSuccess, restored.IsFailure ? restored.Error.Message : null);
+    }
+
+    [Fact]
+    public async Task A_database_file_in_the_backed_up_game_folder_never_replaces_the_restored_database()
+    {
+        using var workspace = new Workspace();
+        var game = Path.Combine(workspace.Root, "game");
+        await WriteGameAsync(workspace.Root, "game");
+        // A raw file of that name in the package, as older backups hold for a database in the game folder.
+        var database = Path.Combine(game, "single-player.db");
+        await File.WriteAllTextAsync(database, "stale", TestContext.Current.CancellationToken);
+        var elsewhere = Connection(Path.Combine(workspace.Root, "server.db"));
+        await MigrateAsync(elsewhere);
+        var aria = TestData.Character(id: TestData.CharacterId, nameNormalized: "ARIA", nameDisplay: "Aria");
+        await SeedAsync(elsewhere, aria);
+        var service = new BackupService();
+        var created = await service.CreateAsync(
+            new BackupRequest { Database = elsewhere, GameFolder = game, OutputFolder = Path.Combine(workspace.Root, "backups") },
+            TestContext.Current.CancellationToken);
+        Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
+
+        File.Delete(database);
+        var restored = await service.RestoreInPlaceAsync(
+            new RestoreInPlaceRequest
+            {
+                BackupPath = created.Value.Path,
+                TargetDatabase = Connection(database),
+                TargetGameFolder = game,
+                Force = true,
+            },
+            TestContext.Current.CancellationToken);
+        Assert.True(restored.IsSuccess, restored.IsFailure ? restored.Error.Message : null);
+
+        await using var store = EfPersistenceStore.CreateSqlite(Connection(database));
+        Assert.True((await store.Characters.GetAsync(aria.Id, TestContext.Current.CancellationToken)).IsSuccess);
     }
 
     private static readonly ContentId<ItemDefinition> SecondItem =
