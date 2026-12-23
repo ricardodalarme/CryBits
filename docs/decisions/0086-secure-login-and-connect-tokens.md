@@ -28,10 +28,14 @@ otherwise `Pinned`. Only single player runs without a login and unencrypted.
 The game client takes the pin as `--pin`. A field on the login screen is still to be built;
 until then a player on a remote pinned server starts the client from that command.
 
-**Before a token is proven.** Pending handshakes have their own limit and take no player
-slot, one address holds at most 4 login connections and 8 pending handshakes, oversized or
-silent connections are closed, and a bad token gets no reply. LiteNetLib accepts a UDP
-connection before our token exchange, so we do not verify source addresses ourselves.
+**Before a token is proven.** Pending handshakes have their own pool of up to `MaxSessions`
+slots over and above the player slots (capped by `MaxPendingSecureHandshakes = 512`) and take
+no player slot; one canonical address holds at most 4 login connections and 2 pending
+handshakes. Oversized or silent connections are closed, and a bad token gets no reply.
+LiteNetLib accepts a UDP connection before our token exchange without an address-validation
+cookie, so forged source addresses can still fill the pending pool and delay new joins (while
+existing players keep their slots); stopping spoofed floods requires an address cookie or a
+firewall in front of the server.
 
 **Token key lifecycle.** The login endpoint and game listener share one process and one
 in-memory token key ring; there is no remote login service or shared key file. Every server

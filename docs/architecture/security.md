@@ -71,8 +71,8 @@ The certificate mode is an explicit configuration value,
 `Server:Network:LoginTls:Mode`, an enum with exactly two values: `Ca` and `Pinned`. The
 mode is never guessed at run time from file presence; when the option is omitted, startup
 validation resolves it once and logs the resolved mode: `Ca` when certificate files are
-configured, otherwise `Pinned`. Both modes are supported; this is the recommendation in the
-still-proposed ADR-086, adopted for E05-03 planning pending owner acceptance.
+configured, otherwise `Pinned`. Both modes are supported, as decided in
+[ADR-086](../decisions/0086-secure-login-and-connect-tokens.md).
 
 | Mode | When to use | Server | Client |
 |---|---|---|---|
@@ -168,8 +168,9 @@ mismatched pin to prove validation is not skipped.
   validates the new certificate.
 - `Pinned` mode: the fingerprint is the identity. Replacing the certificate changes it.
   The player sees "server identity changed", must get the new fingerprint from the owner,
-  and explicitly reset the saved pin. The client never updates a pin automatically. Existing
-  game sessions continue with their derived keys; new logins need the new pin.
+  and pass it explicitly (with `--pin`, which replaces the saved pin for that endpoint).
+  The client never updates a pin automatically from the server. Existing game sessions
+  continue with their derived keys; new logins need the new pin.
 
 ### Client trust mode and pin entry
 
@@ -212,9 +213,10 @@ the server's certificate or accepted from a server message.
 - **Mode transitions are explicit:** switching `Pinned` to `Ca` requires an explicit user
   action that clears the pin and records `Ca`; switching `Ca` to `Pinned` requires entering a
   pin explicitly. A failed pinned check never offers CA fallback; a failed CA check never
-  offers pin fallback. Configuration that disagrees with the stored record fails closed and
-  asks for an explicit reset. Changing host or port is a different record and never inherits
-  the old trust.
+  offers pin fallback. Passing `--pin` with a new owner-provided fingerprint explicitly
+  replaces the saved pin for that `host:loginport`; other configuration that disagrees with
+  the stored record fails closed and asks for an explicit reset. Changing host or port is a
+  different record and never inherits the old trust.
 - **Tests:** first-connect `Pinned` (no record) rejects request bytes, accepts only the
   owner-provided matching fingerprint, stores the pin, and succeeds on a fresh handshake;
   first-connect `Ca` with an explicit `Ca` setting and trusted chain succeeds without a pin
@@ -815,12 +817,15 @@ is also the answer to network loss and address change.
 ## Denial of service and abuse limits
 
 - **Before a token is proven:** pending handshakes are limited separately from accepted
-  sessions (the lower of `MaxPendingSecureHandshakes = 512` and a quarter of `MaxSessions`,
-  at least one; 8 per canonical address) and do not take player slots. A connection that
-  sends a message larger than any handshake record is closed, and a silent one times out in
-  5 seconds. A bad token gets no reply. A player slot is checked again once the handshake
-  succeeds. LiteNetLib accepts the UDP connection before our token exchange, so we do not
-  verify the source address ourselves; these limits are what bounds a flood.
+  sessions (the lower of `MaxPendingSecureHandshakes = 512` and `MaxSessions`, over and above
+  the `MaxSessions` player slots; at most 2 per canonical address) and do not take player
+  slots. A connection that sends a message larger than any handshake record is closed, and a
+  silent one times out in 5 seconds. A bad token gets no reply. A player slot is checked
+  again once the handshake succeeds. LiteNetLib accepts the UDP connection before our token
+  exchange without an address-validation cookie, so forged source addresses can fill the
+  pending pool and block new joins until those pending entries time out (existing players
+  keep their slots). Stopping source-address spoofing requires a stateless address cookie or
+  a firewall/scrubbing layer in front of the server.
 - **Login connections:** at most 4 open at once from one address, within the total of 64.
 - **After a token is proven:** existing `MaxSessions`, per-channel send queues, inbound
   capacity and command rate limits apply. A session whose token is refused or whose address
@@ -840,7 +845,7 @@ Tested on one computer, so this shows the limits work, not how much traffic a ho
 | Attack or bad link | What happens | Test |
 |---|---|---|
 | Loss 2.5 %, 20 % duplicates, 30 % reordered, and all together | Two players finish the slice, restart and return | `OnlineTwoPlayerTests` (seeded; a failure prints the seed) |
-| Connections that never show a token | They take no player slot | `UdpSecurityTests` |
+| Connections that never show a token | They take no player slot (pending pool is `MaxSessions` extra, 2 per address); spoofed source addresses can still fill the pending pool and need a firewall or address cookie | `UdpSecurityTests` |
 | A large message before the token | The connection is closed | `UdpSecurityTests` |
 | One address opening many sign-ins | At most 4 at once; 30 a minute | `LoginEndpointTests` |
 | Many movement inputs | At most 4 per message and one step per tick | `MovementFastChannelTests` |
