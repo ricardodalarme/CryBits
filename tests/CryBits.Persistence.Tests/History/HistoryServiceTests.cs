@@ -195,10 +195,9 @@ public sealed class HistoryServiceTests
             Assert.Contains(audits.Value, audit => audit.Command == "history undo-trade" && audit.Requester == "reviewer");
         }
 
-        // A second undo fails cleanly because Bruna no longer holds the sword to give back.
         var again = await service.UndoTradeAsync(connection, PersistenceProvider.Sqlite, 55, apply: true, requester: "reviewer");
         Assert.True(again.IsFailure);
-        Assert.Equal(HistoryErrors.InsufficientItems, again.Error.Code);
+        Assert.Equal(HistoryErrors.Conflict, again.Error.Code);
 
         var give = await service.GiveAsync(connection, PersistenceProvider.Sqlite, "Aria", Sword, 2, isMoney: false, "reviewer");
         Assert.True(give.IsSuccess, give.IsFailure ? give.Error.Message : null);

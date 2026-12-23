@@ -657,6 +657,11 @@ public sealed class ProductionZoneLayoutTests
                 options.ConnectionString, PersistenceProvider.Sqlite, reference, apply: true, "reviewer", TestContext.Current.CancellationToken);
             Assert.True(undone.IsSuccess, undone.IsFailure ? undone.Error.Message : null);
 
+            // Both still hold enough to move again, so only the recorded repair can stop a second run.
+            var again = await service.UndoTradeAsync(
+                options.ConnectionString, PersistenceProvider.Sqlite, reference, apply: true, "reviewer", TestContext.Current.CancellationToken);
+            Assert.Equal(HistoryErrors.Conflict, again.Error.Code);
+
             await using (var store = EfPersistenceStore.CreateSqlite(options.ConnectionString))
             {
                 foreach (var id in new[] { AttackerKey.Value, VictimKey.Value })

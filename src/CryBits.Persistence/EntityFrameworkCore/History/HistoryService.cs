@@ -421,6 +421,11 @@ public sealed class HistoryService
             return Result<UndoTradeResult>.Fail(HistoryErrors.PersistenceFailedError(entries.Error.Message));
         }
 
+        if (entries.Value.Any(row => row.Reason == ItemHistoryReason.Repair))
+        {
+            return Result<UndoTradeResult>.Fail(AlreadyUndone(reference));
+        }
+
         var moves = new List<(RepairMove Move, Guid TraceId)>();
         foreach (var row in entries.Value)
         {
@@ -550,6 +555,19 @@ public sealed class HistoryService
         }
 
         await using var transaction = begun.Value;
+
+        // Asked again under the transaction: another administrator may have undone it meanwhile.
+        var current = await store.History.ListByReferenceAsync(reference, cancellationToken).ConfigureAwait(false);
+        if (current.IsFailure)
+        {
+            return Result<UndoTradeResult>.Fail(HistoryErrors.PersistenceFailedError(current.Error.Message));
+        }
+
+        if (current.Value.Any(row => row.Reason == ItemHistoryReason.Repair))
+        {
+            return Result<UndoTradeResult>.Fail(AlreadyUndone(reference));
+        }
+
         foreach (var (id, value) in records)
         {
             var updated = value.Record.WithState(
@@ -751,6 +769,10 @@ public sealed class HistoryService
 
         return net;
     }
+
+    private static Error AlreadyUndone(long reference) =>
+        HistoryErrors.ConflictError(
+            $"Trade {reference.ToString(CultureInfo.InvariantCulture)} was already undone.");
 
     private static AdminAuditRecord AuditRow(
         DateTimeOffset now,
