@@ -6,8 +6,8 @@ and quests are modules. So is anything a game adds. Both use the same API.
 > The API is approved. The `Modules` folders of `CryBits.Contracts`, `CryBits.Simulation` and
 > `CryBits.Client` hold it, and `samples/StarterGame/modules/MiningModule` uses it. The server and
 > client programs load a game folder's `modules` folder at startup and run its module systems and
-> handlers; the editor reads module effects and has no module
-> forms yet. [Still open](#still-open) lists what else is missing.
+> handlers; the editor reads module effects and generates forms from the module's definition types.
+> [Still open](#still-open) lists what else is missing.
 
 ## Parts of a feature
 
@@ -282,7 +282,8 @@ output folder that overlaps a source folder.
   persisted or replicated; the ore node is visible because the sample gives it the ordinary NPC
   content definition.
 - **Definitions in the bundle** (E03-05). The compiler and `--game` output skip module definitions;
-  `--modules` copies them beside the bundle instead. The editor has no forms for them.
+  `--modules` copies them beside the bundle instead. The editor reads and writes
+  `definitions/<name>/*.json` and generates their forms, but the bundle does not carry them yet.
 - **Systems that write what built-in systems write.** A module system cannot write `InventoryState` in
   the simulation phase: it has no order against the built-in inventory system, so startup fails. The
   sample uses the pre-simulation phase.
