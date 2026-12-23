@@ -46,8 +46,10 @@ event system.
 
 ## What the player sees
 
-The default HUD draws every content-defined vital bar inside the Vitals container. A maker can add, hide
-or restyle a bar in Gum by using these binding names on any widget:
+The default HUD lists every content-defined vital as a bar in the health panel, in the vital's colour, two to a row when there are several.
+The list is the `VitalBars` container, bound with `ListName` `player.vitals`; the bars use the game's
+`Controls/ProgressBar` and `Controls/Label` components. A maker who wants one vital somewhere else can
+use these binding names on any widget:
 
 - `vital.<key>.value` for a label such as `Stamina 100/100`;
 - `vital.<key>.percent` for a progress bar fill from 0 to 100;

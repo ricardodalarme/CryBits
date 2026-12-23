@@ -739,6 +739,7 @@ public sealed partial class ClientScreens
         b.Lists[HotbarGrid] = HotbarRows;
         b.Lists[ShopGrid] = ShopRows;
         b.Lists[CharacterStatsList] = CharacterStatRows;
+        b.Lists["player.vitals"] = VitalRows;
         b.GridDrops[InventoryGrid] = drop => ApplyGridDrop(drop);
         b.GridDrops[EquipmentGrid] = drop => ApplyGridDrop(drop);
         b.GridDrops[HotbarGrid] = drop => ApplyGridDrop(drop);

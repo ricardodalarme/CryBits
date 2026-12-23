@@ -250,6 +250,7 @@ public static class InterfaceBindingNames
         "keybindings.actions",
         "party.members",
         "party.nearby",
+        "player.vitals",
         "shop.stock",
         "trade.inventory",
         "trade.nearby",
