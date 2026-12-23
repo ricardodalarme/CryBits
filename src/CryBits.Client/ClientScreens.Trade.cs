@@ -384,6 +384,7 @@ public sealed partial class ClientScreens
             _tradePartnerOffers.Add(new TradeOfferLine(offer.InventorySlot, offer.Item, offer.Amount));
         }
 
+        bool invitedByMe = _tradeInviteUnconfirmed;
         _tradeWaiting = false;
         _tradeInviteUnconfirmed = false;
         _tradePendingOffer = null;
@@ -395,7 +396,9 @@ public sealed partial class ClientScreens
                 TradeOpen = true;
                 _tradeMessage = _tradePartner.IsEmpty
                     ? Local("ui.trade.invited_unknown", "A trade invitation arrived.")
-                    : Format("ui.trade.invited", "{0} wants to trade. Offer items or confirm.", NameOfKey(_tradePartner));
+                    : invitedByMe
+                        ? Format("ui.trade.invite_sent", "Invite sent to {0}. Waiting for an answer.", NameOfKey(_tradePartner))
+                        : Format("ui.trade.invited", "{0} wants to trade. Offer items or confirm.", NameOfKey(_tradePartner));
                 break;
 
             case TradeChangeKind.OfferChanged:

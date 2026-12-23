@@ -163,6 +163,34 @@ public sealed class PartyTradeScreenTests
     }
 
     [Fact]
+    public async Task An_inviter_sees_the_invitation_sent_not_the_partner_inviting_them()
+    {
+        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
+        ClientScreens screens = fixture.Screens;
+
+        Assert.True(screens.InviteToTrade(SocialScreenFixture.Other));
+        _ = await fixture.SingleSentAsync(MessageIds.TradeInvite);
+        await fixture.PumpUntilAsync(() => !screens.TradeWaiting, "the trade invite never completed");
+
+        fixture.Runtime.Publish(ClientEvent.TradeUpdated(
+            1,
+            SocialScreenFixture.Local,
+            SocialScreenFixture.Other,
+            CryBits.Client.Events.TradeChangeKind.Invited,
+            0,
+            false,
+            false,
+            [],
+            []));
+        screens.Update();
+
+        Assert.True(screens.TradeOpen);
+        string status = screens.Bindings.Values["trade.status"]();
+        Assert.Contains("Invite sent to Friend", status, StringComparison.Ordinal);
+        Assert.DoesNotContain("wants to trade", status, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Trade_invite_offer_confirm_and_cancel_encode_each_command()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
