@@ -195,6 +195,7 @@ internal sealed partial class CryBitsGame : Game
             if (screen == "Register")
             {
                 _screens.ConfirmPassword = () => _interface.PasswordBox("Confirm").Password ?? string.Empty;
+                _screens.RegistrationEmail = () => _interface.TextBox("Email").Text ?? string.Empty;
             }
 
             _interface.TextBox("Username").IsFocused = true;

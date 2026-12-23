@@ -54,6 +54,41 @@ public sealed class RecoveryScreenTests
     }
 
     [Fact]
+    public async Task Register_screen_validates_and_sends_an_optional_recovery_email()
+    {
+        var factory = new ScriptedConnectionFactory();
+        FakeClientConnection connection = factory.Enqueue();
+        connection.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHello());
+        connection.Enqueue(MessageIds.RegisterResult, MessageChannel.Control, new RegisterResult(0, "CODE-1"));
+
+        ClientScreens screens = Screens(HostTestKit.Session(HostTestKit.OnlineOptions(), factory));
+        screens.Credentials = () => ("hero", "password-1");
+        screens.ConfirmPassword = () => "password-1";
+        screens.Bindings.Actions["client.show_register"]();
+        screens.RegistrationEmail = () => "hero@";
+        screens.Bindings.Actions["client.register"]();
+        Assert.Contains("valid email", screens.Status, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Register", screens.Screen);
+        Assert.Empty(connection.Sends);
+
+        screens.RegistrationEmail = () => " hero@example.test ";
+        screens.Bindings.Actions["client.register"]();
+        await PumpUntilAsync(
+            screens,
+            () => screens.Screen == "Login" && screens.Status.Contains("CODE-1", StringComparison.Ordinal),
+            "the registration never finished");
+
+        FakeClientConnection.SentFrame sent = Assert.Single(
+            connection.Sends,
+            frame => frame.MessageId == MessageIds.Register);
+        Assert.True(MessageRegistry.TryRead(MessageIds.Register, sent.Payload, out object? decoded));
+        var register = Assert.IsType<Register>(decoded);
+        Assert.Equal("hero", register.Username);
+        Assert.Equal("password-1", register.Password);
+        Assert.Equal("hero@example.test", register.Email);
+    }
+
+    [Fact]
     public async Task Recover_with_a_code_requests_a_reset_and_sets_the_new_password()
     {
         var factory = new ScriptedConnectionFactory();

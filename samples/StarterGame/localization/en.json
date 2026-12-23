@@ -425,6 +425,8 @@
     "ui.account.need_delete_password": "Type your password first.",
     "ui.account.confirm_delete": "Press Delete account again to remove the account and its data for good.",
     "ui.account.deleting": "Deleting the account...",
-    "ui.account.deleted": "The account was deleted."
+    "ui.account.deleted": "The account was deleted.",
+    "ui.screen.register.email": "Email for recovery (optional)",
+    "ui.register.email": "Type a valid email address, or leave it blank."
   }
 }

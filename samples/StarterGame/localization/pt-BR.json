@@ -425,6 +425,8 @@
     "ui.account.need_delete_password": "Digite sua senha primeiro.",
     "ui.account.confirm_delete": "Pressione Excluir conta novamente para remover a conta e seus dados para sempre.",
     "ui.account.deleting": "Excluindo a conta...",
-    "ui.account.deleted": "A conta foi excluída."
+    "ui.account.deleted": "A conta foi excluída.",
+    "ui.screen.register.email": "E-mail para recuperação (opcional)",
+    "ui.register.email": "Digite um e-mail válido, ou deixe em branco."
   }
 }

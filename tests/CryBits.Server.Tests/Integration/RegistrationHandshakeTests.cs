@@ -42,6 +42,30 @@ public sealed class RegistrationHandshakeTests
     }
 
     [Fact]
+    public async Task Sign_up_stores_an_optional_recovery_email_and_refuses_a_malformed_one()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var harness = new OnlineServerHarness();
+        harness.Registration = new RegistrationService(
+            harness.StoreFactory,
+            harness.PasswordHasher);
+        var client = await ConnectAtAuthenticateAsync(harness, ct);
+
+        var invalid = await RegisterAsync(harness, client, "hero", "password-1", ct, "hero@");
+        Assert.Equal(AccountError.InvalidEmail, (AccountError)invalid.ErrorCode);
+        Assert.DoesNotContain(
+            harness.Accounts.Accounts.Values,
+            account => account.UsernameNormalized == "HERO");
+
+        var created = await RegisterAsync(harness, client, "hero", "password-1", ct, " hero@example.test ");
+        Assert.Equal(AccountError.None, (AccountError)created.ErrorCode);
+        var account = Assert.Single(
+            harness.Accounts.Accounts.Values,
+            account => account.UsernameNormalized == "HERO");
+        Assert.Equal("hero@example.test", account.Email);
+    }
+
+    [Fact]
     public async Task Recovery_code_is_returned_only_once()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -143,12 +167,13 @@ public sealed class RegistrationHandshakeTests
         OnlineServerHarness.OnlineClient client,
         string username,
         string password,
-        CancellationToken ct)
+        CancellationToken ct,
+        string email = "")
     {
         await harness.SendHandshakeAsync(
             client.Channel,
             MessageIds.Register,
-            new Register(username, password),
+            new Register(username, password, email),
             ct);
         var response = await harness.ReadControlAsync(client.Channel, ct);
         Assert.Equal(MessageIds.RegisterResult, response.MessageId);

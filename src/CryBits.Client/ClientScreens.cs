@@ -72,6 +72,9 @@ public sealed partial class ClientScreens
     /// <summary>The password typed a second time on the register screen.</summary>
     public Func<string> ConfirmPassword { get; set; } = () => string.Empty;
 
+    /// <summary>The optional recovery email address typed on the register screen.</summary>
+    public Func<string> RegistrationEmail { get; set; } = () => string.Empty;
+
     /// <summary>The values typed on the recover screen: user name, recovery code (blank for email), new password, repeated password.</summary>
     public Func<(string User, string Code, string Password, string Again)> RecoveryInputs { get; set; } =
         () => (string.Empty, string.Empty, string.Empty, string.Empty);

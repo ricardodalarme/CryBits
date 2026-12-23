@@ -65,6 +65,17 @@ public sealed partial class ClientScreens
             : password != again ? NewAccountProblem.Mismatch
             : NewAccountProblem.None;
 
+    private static bool IsValidEmail(string email)
+    {
+        var at = email.IndexOf('@');
+        return email.Length <= 254
+            && at > 0
+            && at == email.LastIndexOf('@')
+            && at < email.Length - 1
+            && email.Contains('.', StringComparison.Ordinal)
+            && !email.Any(static character => char.IsWhiteSpace(character) || char.IsControl(character));
+    }
+
     /// <summary>Does what Enter means on the screen on display.</summary>
     public void Submit()
     {
@@ -204,6 +215,8 @@ public sealed partial class ClientScreens
         b.Values["screen.register.password"] = () =>
             Local("ui.screen.register.password", "Password (8 or more characters)");
         b.Values["screen.register.confirm"] = () => Local("ui.screen.register.confirm", "Password again");
+        b.Values["screen.register.email"] = () =>
+            Local("ui.screen.register.email", "Email for recovery (optional)");
         b.Values["screen.register.create"] = () => Local("ui.screen.register.create", "Create");
         b.Values["screen.register.back"] = () => Local("ui.screen.register.back", "Back");
         b.Values["screen.characters.title"] = () =>
@@ -389,11 +402,18 @@ public sealed partial class ClientScreens
             return;
         }
 
+        var email = RegistrationEmail().Trim();
+        if (email.Length > 0 && !IsValidEmail(email))
+        {
+            Status = Local("ui.register.email", "Type a valid email address, or leave it blank.");
+            return;
+        }
+
         Run(async () =>
         {
             Status = Local("ui.register.creating", "Creating the account...");
             IClientSessionCommands commands = _session;
-            ClientCommandResult result = await commands.RegisterAsync(user, password);
+            ClientCommandResult result = await commands.RegisterAsync(user, password, email);
             if (!result.Succeeded)
             {
                 Status = Friendly(result.Error!);

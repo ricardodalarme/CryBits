@@ -38,6 +38,46 @@ public sealed class RegistrationServiceTests
     }
 
     [Fact]
+    public async Task Optional_recovery_email_is_stored_trimmed_and_can_be_left_blank()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (service, accounts, _) = Create();
+
+        var withEmail = await service.RegisterAsync(
+            "hero",
+            "password-1",
+            email: "  hero@example.test  ",
+            cancellationToken: ct);
+        var withoutEmail = await service.RegisterAsync("second", "password-2", cancellationToken: ct);
+
+        Assert.Equal(AccountError.None, withEmail.Error);
+        Assert.Equal(AccountError.None, withoutEmail.Error);
+        Assert.Contains(accounts.Accounts.Values, account => account.UsernameNormalized == "HERO"
+            && account.Email == "hero@example.test");
+        Assert.Contains(accounts.Accounts.Values, account => account.UsernameNormalized == "SECOND"
+            && account.Email is null);
+    }
+
+    [Theory]
+    [InlineData("not-an-email")]
+    [InlineData("@example.test")]
+    [InlineData("hero@")]
+    [InlineData("hero@example")]
+    [InlineData("two@@example.test")]
+    [InlineData("hero name@example.test")]
+    public async Task Invalid_recovery_email_is_refused_and_no_account_is_created(string email)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var (service, accounts, _) = Create();
+
+        var result = await service.RegisterAsync("hero", "password-1", email: email, cancellationToken: ct);
+
+        Assert.Equal(AccountError.InvalidEmail, result.Error);
+        Assert.Null(result.RecoveryCode);
+        Assert.Empty(accounts.Accounts);
+    }
+
+    [Fact]
     public async Task Closed_mode_refuses_every_registration()
     {
         var ct = TestContext.Current.CancellationToken;
