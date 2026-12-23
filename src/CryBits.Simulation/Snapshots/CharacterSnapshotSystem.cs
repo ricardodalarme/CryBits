@@ -7,6 +7,7 @@ using CryBits.Contracts.Modules;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Variables;
 using System.Collections.Immutable;
 using System.Diagnostics;
 
@@ -426,6 +427,7 @@ public sealed class CharacterSnapshotSystem : ISystem
     private readonly ICharacterSnapshotSink _sink;
     private readonly IPartyQuery? _partyQuery;
     private readonly ICharacterSnapshotDiagnostics? _diagnostics;
+    private readonly VariableStore? _variables;
     private readonly CharacterSnapshotOptions _options;
     private readonly TrackedCharacter[] _tracked;
 
@@ -445,6 +447,10 @@ public sealed class CharacterSnapshotSystem : ISystem
     /// <param name="diagnostics">
     /// The diagnostics port, or <see langword="null"/> when the host only reads the system counters.
     /// </param>
+    /// <param name="variables">
+    /// The variable store whose character variables are captured into the <c>rpg.variables</c> save section,
+    /// or <see langword="null"/> when variables are unused.
+    /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="sink"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentNullException">
     /// The options require a party query and <paramref name="partyQuery"/> is <see langword="null"/>.
@@ -453,7 +459,8 @@ public sealed class CharacterSnapshotSystem : ISystem
         ICharacterSnapshotSink sink,
         IPartyQuery? partyQuery = null,
         CharacterSnapshotOptions? options = null,
-        ICharacterSnapshotDiagnostics? diagnostics = null)
+        ICharacterSnapshotDiagnostics? diagnostics = null,
+        VariableStore? variables = null)
     {
         ArgumentNullException.ThrowIfNull(sink);
 
@@ -470,6 +477,7 @@ public sealed class CharacterSnapshotSystem : ISystem
         _partyQuery = partyQuery;
         _options = resolved;
         _diagnostics = diagnostics;
+        _variables = variables;
         _tracked = new TrackedCharacter[resolved.TrackedPlayerCapacity];
     }
 
@@ -892,6 +900,10 @@ public sealed class CharacterSnapshotSystem : ISystem
             ? view.Id
             : PartyId.Empty;
         var sections = world.Components.CaptureSaved(world, handle);
+        if (_variables?.CaptureCharacterSection(key) is { } variableSection)
+        {
+            sections = sections.IsDefaultOrEmpty ? [variableSection] : sections.Add(variableSection);
+        }
         var progression = world.Read<Progression>(handle);
         var statValues = CaptureStats(context.Content, progression);
         var equipment = world.Read<EquipmentState>(handle);
