@@ -2,6 +2,8 @@ using CryBits.Persistence.EntityFrameworkCore.Schema;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Outbox;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 #pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
 
@@ -42,6 +44,72 @@ public sealed class PostgresProviderTests
         await database.MigrateAsync();
         var again = await context.Database.GetAppliedMigrationsAsync();
         Assert.Equal([.. applied], [.. again]);
+    }
+
+    [Fact]
+    public async Task Migrations_AddBansAndAdminAuditToAFilledDatabaseWithoutLosingRows()
+    {
+        await using var database = await PostgresTestDatabase.CreateAsync();
+        await using (var context = database.CreateContext())
+        {
+            await context.Database.ExecuteSqlRawAsync(
+                "DROP SCHEMA public CASCADE; CREATE SCHEMA public;");
+        }
+
+        await using (var context = database.CreateContext())
+        {
+            await context.GetService<IMigrator>()
+                .MigrateAsync("20261223000113_AddAccountEmailAndResetToken");
+        }
+
+        var account = TestData.Account();
+        await using (var store = database.CreateStore())
+        {
+            var stored = await store.Accounts.CreateAsync(account);
+            Assert.True(stored.IsSuccess, stored.IsFailure ? stored.Error.Message : null);
+        }
+
+        await using (var context = database.CreateContext())
+        {
+            await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
+        }
+
+        await using (var context = database.CreateContext())
+        {
+            var tables = await context.Database
+                .SqlQueryRaw<string>(
+                    "SELECT table_name AS \"Value\" FROM information_schema.tables WHERE table_schema = 'public'")
+                .ToListAsync();
+            Assert.Contains("bans", tables);
+            Assert.Contains("admin_audit", tables);
+        }
+
+        await using (var store = database.CreateStore())
+        {
+            var loaded = await store.Accounts.GetAsync(account.Id);
+            Assert.True(loaded.IsSuccess, loaded.IsFailure ? loaded.Error.Message : null);
+            Assert.Equal(account.UsernameDisplay, loaded.Value.UsernameDisplay);
+
+            var ban = new BanRecord(
+                Guid.NewGuid(),
+                BanKind.Account,
+                account.Id.ToString("D"),
+                "migrated",
+                "host",
+                TestData.Created);
+            Assert.True((await store.Bans.CreateAsync(ban)).IsSuccess);
+            var audit = new AdminAuditRecord(
+                Guid.NewGuid(),
+                TestData.Created,
+                "host",
+                Guid.Empty,
+                3,
+                "ban",
+                "alice",
+                "succeeded",
+                string.Empty);
+            Assert.True((await store.AdminAudit.RecordAsync(audit)).IsSuccess);
+        }
     }
 
     [Fact]

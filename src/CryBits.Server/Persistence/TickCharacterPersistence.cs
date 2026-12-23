@@ -528,6 +528,61 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         }
     }
 
+    /// <summary>
+    /// Queues the freshest retained raw record for an administrative save-all without consuming the drain
+    /// projection.
+    /// </summary>
+    /// <param name="snapshot">The active session snapshot that names the character.</param>
+    /// <returns><see langword="true"/> when the record was queued.</returns>
+    /// <remarks>
+    /// Save-all is a checkpoint of the durable state that already exists in custody, not the disconnect
+    /// save. It therefore writes the entry's retained raw record (with played time and owned ground stacks
+    /// overlaid) but leaves <see cref="CharacterEntry.ProjectionConsumed"/> unset: a second save-all still
+    /// sees the fresh record, and a later drain still consumes the projection as its own save. A character
+    /// that was never bound falls back to the snapshot's record.
+    /// </remarks>
+    public bool RequestSaveAll(Characters.CharacterSnapshot snapshot)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+
+        lock (_stateGate)
+        {
+            _entriesByKey.TryGetValue(snapshot.Key, out var entry);
+            if (entry is null)
+            {
+                _entriesByCharacter.TryGetValue(snapshot.CharacterId, out entry);
+            }
+
+            var raw = entry?.Raw ?? snapshot.Record;
+            if (entry is not null)
+            {
+                long total;
+                if (entry.Played is { } clock)
+                {
+                    var elapsed = _tick.Value - clock.SavedAtTick;
+                    total = elapsed > 0 ? clock.TotalTicks + elapsed : clock.TotalTicks;
+                }
+                else
+                {
+                    total = raw.State.PlayedTicks;
+                }
+
+                raw = WithPlayedTicks(raw, Math.Max(total, entry.Raw.State.PlayedTicks));
+            }
+
+            var characterId = entry?.CharacterId ?? raw.Id;
+            if (!TryOverlayStacksCore(raw, GetOwnerStacksLocked(characterId), excluded: null, out var record, logFailure: true))
+            {
+                _metrics?.Rejected();
+                return false;
+            }
+
+            // Deliberately do not touch ProjectionConsumed, Raw, Played, or custody stacks: the drain owns
+            // consuming the projection, and a checkpoint must be repeatable and leave that state intact.
+            return TryEnqueueRecord(record, CharacterSavePriority.Disconnect);
+        }
+    }
+
     /// <inheritdoc />
     public void BeginTick(Tick tick)
     {
@@ -2615,13 +2670,13 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         foreach (var snapshot in snapshots)
         {
             requested++;
-            if (!RequestSave(snapshot, CharacterSavePriority.Disconnect))
+            if (!RequestSaveAll(snapshot))
             {
                 rejected++;
                 continue;
             }
 
-            ids.Add(snapshot.Spawn.CharacterId);
+            ids.Add(snapshot.CharacterId);
         }
 
         if (ids.Count == 0)

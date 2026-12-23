@@ -591,9 +591,25 @@ public sealed class ServerTickHost :
                     continue;
                 }
 
+                if (!source.World.Has<Movement>(spawned.Handle)
+                    || !source.World.Has<Combat>(spawned.Handle))
+                {
+                    _logger.LogWarning(
+                        "Admin teleport of character {CharacterId} skipped at tick {Tick}: the character is missing movement or combat state.",
+                        request.CharacterId,
+                        tick.Value);
+                    continue;
+                }
+
+                var originalMovement = source.World.Read<Movement>(spawned.Handle);
+                var originalCombat = source.World.Read<Combat>(spawned.Handle);
+                var spatialRemoved = false;
+                var spatialAdded = false;
                 try
                 {
                     source.Spatial.Remove(spawned.Handle);
+                    spatialRemoved = true;
+
                     using (var position = source.World.Write<Position>(spawned.Handle))
                     {
                         position.Value = destination;
@@ -613,12 +629,19 @@ public sealed class ServerTickHost :
                     }
 
                     source.Spatial.Add(spawned.Handle, destination, collidable: false);
+                    spatialAdded = true;
                 }
                 catch (Exception exception) when (exception is not OutOfMemoryException)
                 {
-                    _logger.LogWarning(
+                    RollbackSameZoneTeleport(
+                        source,
+                        spawned.Handle,
+                        current,
+                        originalMovement,
+                        originalCombat,
+                        spatialRemoved,
+                        spatialAdded,
                         exception,
-                        "Admin teleport of character {CharacterId} at tick {Tick} failed; the character stays in its source position.",
                         request.CharacterId,
                         tick.Value);
                 }
@@ -639,6 +662,83 @@ public sealed class ServerTickHost :
 
             _ = session;
         }
+    }
+
+    /// <summary>Restores a same-zone admin teleport that failed after mutating components or the spatial index.</summary>
+    private void RollbackSameZoneTeleport(
+        CryBits.Simulation.Zones.ZoneState zone,
+        EntityHandle handle,
+        Position originalPosition,
+        Movement originalMovement,
+        Combat originalCombat,
+        bool spatialRemoved,
+        bool spatialAdded,
+        Exception source,
+        Guid characterId,
+        long tick)
+    {
+        try
+        {
+            if (zone.World.Entities.IsAlive(handle))
+            {
+                using (var position = zone.World.Write<Position>(handle))
+                {
+                    position.Value = originalPosition;
+                }
+
+                using (var movement = zone.World.Write<Movement>(handle))
+                {
+                    movement.Value = originalMovement;
+                }
+
+                using (var combat = zone.World.Write<Combat>(handle))
+                {
+                    combat.Value = originalCombat;
+                }
+            }
+        }
+        catch (Exception rollback) when (rollback is not OutOfMemoryException)
+        {
+            _logger.LogError(
+                rollback,
+                "Rolling back the admin teleport components of character {CharacterId} at tick {Tick} failed.",
+                characterId,
+                tick);
+        }
+
+        if (!spatialRemoved)
+        {
+            _logger.LogWarning(
+                source,
+                "Admin teleport of character {CharacterId} at tick {Tick} failed; the character stays in its source position.",
+                characterId,
+                tick);
+            return;
+        }
+
+        try
+        {
+            if (spatialAdded)
+            {
+                zone.Spatial.Remove(handle);
+            }
+
+            zone.Spatial.Add(handle, originalPosition, collidable: false);
+        }
+        catch (Exception rollback) when (rollback is not OutOfMemoryException)
+        {
+            _logger.LogError(
+                rollback,
+                "Restoring the spatial entry of character {CharacterId} after a failed admin teleport at tick {Tick} failed.",
+                characterId,
+                tick);
+        }
+
+        _logger.LogWarning(
+            source,
+            "Admin teleport of character {CharacterId} at tick {Tick} failed; the character was restored to its source position.",
+            characterId,
+            tick);
     }
 
     /// <summary>

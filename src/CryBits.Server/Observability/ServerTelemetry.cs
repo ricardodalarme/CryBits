@@ -10,9 +10,13 @@ namespace CryBits.Server.Observability;
 /// <remarks>
 /// <para>
 /// Telemetry is inert when disabled: no <see cref="ActivitySource"/> and no <see cref="Meter"/> are created,
-/// so a deployment that leaves <see cref="ServerTelemetryOptions.Enabled"/> off pays neither allocation nor
-/// listener overhead. When enabled, the engine emits activities and counters on the names below; an
-/// OpenTelemetry SDK in the host process can subscribe to them to export traces and metrics.
+/// so a deployment that leaves <see cref="ServerTelemetryOptions.Enabled"/> off creates no optional
+/// <c>CryBits.Server.Telemetry</c> instruments and records no admin or lifecycle activities/counters. The
+/// built-in <see cref="Observability.ServerMetrics"/>, <c>TickMetrics</c> and <c>PersistenceMetrics</c>
+/// recorders and the <c>/metrics</c> scrape endpoint are the always-on server diagnostics; they are separate
+/// from this optional export layer. When enabled, the engine emits additional activities and counters on
+/// the names below; an OpenTelemetry SDK in the host process can subscribe to them to export traces and
+/// metrics.
 /// </para>
 /// <para>
 /// No exporter package is referenced by the engine. The host configures export; the engine only emits

@@ -3,6 +3,8 @@ using System.Net;
 using System.Text;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
+using CryBits.Contracts.Movement.Collision;
+using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Collections;
 using CryBits.Core.Results;
 using CryBits.Networking.Messages;
@@ -217,8 +219,12 @@ public interface IAdminService
 public sealed class AdminService : IAdminService
 {
     private static readonly TimeSpan SaveAllTimeout = TimeSpan.FromSeconds(5);
+    private const int MaxRecentAuditKeys = 32;
+    private static readonly TimeSpan AuditCoalesceWindow = TimeSpan.FromMinutes(1);
 
     private readonly ISessionManager _sessions;
+    private readonly Lock _auditCoalesceGate = new();
+    private readonly Dictionary<(string Requester, string Bucket, string ErrorCode), DateTimeOffset> _recentAudits = [];
     private readonly IWorldRuntime _world;
     private readonly IAccountRecoveryService? _recovery;
     private readonly IAdminAuthorization _authorization;
@@ -305,16 +311,26 @@ public sealed class AdminService : IAdminService
                 command.RequestedBy,
                 AdminErrors.InvalidArguments,
                 message);
-            await AuditAsync(command, role, "invalid", AdminErrors.InvalidArguments, cancellationToken)
+            return await AuditFailureAwareAsync(
+                    command,
+                    role,
+                    "invalid",
+                    AdminErrors.InvalidArguments,
+                    Result<AdminCommandResult>.Fail(AdminErrors.InvalidArgumentsError(message)),
+                    cancellationToken)
                 .ConfigureAwait(false);
-            return Result<AdminCommandResult>.Fail(AdminErrors.InvalidArgumentsError(message));
         }
 
         if (command.ArgumentError is not null)
         {
-            await AuditAsync(command, role, "invalid", AdminErrors.InvalidArguments, cancellationToken)
+            return await AuditFailureAwareAsync(
+                    command,
+                    role,
+                    "invalid",
+                    AdminErrors.InvalidArguments,
+                    Result<AdminCommandResult>.Fail(AdminErrors.InvalidArgumentsError(command.ArgumentError)),
+                    cancellationToken)
                 .ConfigureAwait(false);
-            return Result<AdminCommandResult>.Fail(AdminErrors.InvalidArgumentsError(command.ArgumentError));
         }
 
         var authorized = _authorization.Authorize(command);
@@ -326,9 +342,14 @@ public sealed class AdminService : IAdminService
                 TargetOf(command),
                 command.RequestedBy,
                 authorized.Error.Code);
-            await AuditAsync(command, role, "denied", authorized.Error.Code, cancellationToken)
+            return await AuditFailureAwareAsync(
+                    command,
+                    role,
+                    "denied",
+                    authorized.Error.Code,
+                    Result<AdminCommandResult>.Fail(authorized.Error),
+                    cancellationToken)
                 .ConfigureAwait(false);
-            return Result<AdminCommandResult>.Fail(authorized.Error);
         }
 
         using var activity = _telemetry?.StartAdminActivity(name, command.RequestedBy);
@@ -373,8 +394,26 @@ public sealed class AdminService : IAdminService
                 errorCode);
         }
 
-        await AuditAsync(command, role, outcome, errorCode, cancellationToken).ConfigureAwait(false);
+        result = await AuditFailureAwareAsync(command, role, outcome, errorCode, result, cancellationToken)
+            .ConfigureAwait(false);
         _telemetry?.RecordAdminCommand(name, outcome, errorCode, activity);
+        return result;
+    }
+
+    private async Task<Result<AdminCommandResult>> AuditFailureAwareAsync(
+        AdminCommand command,
+        AdminRole role,
+        string outcome,
+        string errorCode,
+        Result<AdminCommandResult> result,
+        CancellationToken cancellationToken)
+    {
+        Result audited = await AuditAsync(command, role, outcome, errorCode, cancellationToken).ConfigureAwait(false);
+        if (audited.IsFailure && result.IsSuccess)
+        {
+            return Result<AdminCommandResult>.Fail(audited.Error);
+        }
+
         return result;
     }
 
@@ -696,6 +735,16 @@ public sealed class AdminService : IAdminService
                 AdminErrors.InvalidArgumentsError($"The tile ({x}, {y}) is outside map '{mapGuid:D}'."));
         }
 
+        if (!FreeMovementKernel.Fits(
+                new MapWalls(new MapCatalogCollision(content.Maps), mapId),
+                tile.ToWorldCenter(),
+                CharacterBody.Box))
+        {
+            return Result<AdminCommandResult>.Fail(
+                AdminErrors.InvalidArgumentsError(
+                    $"The destination tile ({x}, {y}) on map '{mapGuid:D}' is blocked."));
+        }
+
         if (_world.FindZone(map.Definition.Zone) is null)
         {
             return Result<AdminCommandResult>.Fail(
@@ -795,7 +844,7 @@ public sealed class AdminService : IAdminService
 
         foreach (var actor in _sessions.Sessions)
         {
-            if (actor.State is SessionState.Closed or SessionState.Draining || actor.HasDisconnected)
+            if (actor.State != SessionState.Active || actor.HasDisconnected)
             {
                 continue;
             }
@@ -895,13 +944,10 @@ public sealed class AdminService : IAdminService
         var loaded = await _reloadSource.LoadAsync(cancellationToken).ConfigureAwait(false);
         if (loaded.IsFailure)
         {
-            var detail = loaded.Error.Code == AdminErrors.ReloadUnavailable
-                ? loaded.Error.Message
-                : loaded.Error.Message;
             return Result<AdminCommandResult>.Fail(
                 loaded.Error.Code == AdminErrors.ReloadUnavailable
                     ? loaded.Error
-                    : AdminErrors.ReloadFailedError(detail));
+                    : AdminErrors.ReloadFailedError(loaded.Error.Message));
         }
 
         _contentState.Publish(loaded.Value);
@@ -1001,7 +1047,7 @@ public sealed class AdminService : IAdminService
 
         if (forcedKind == BanKind.Address || (forcedKind is null && IPAddress.TryParse(value, out _)))
         {
-            return Result<BanTarget>.Ok(new BanTarget(BanKind.Address, value.ToLowerInvariant()));
+            return Result<BanTarget>.Ok(new BanTarget(BanKind.Address, BanService.Normalize(BanKind.Address, value)));
         }
 
         if (forcedKind == BanKind.Character)
@@ -1062,7 +1108,7 @@ public sealed class AdminService : IAdminService
 
         if (forcedKind == BanKind.Address || (forcedKind is null && IPAddress.TryParse(value, out _)))
         {
-            return Result<BanTarget>.Ok(new BanTarget(BanKind.Address, value.ToLowerInvariant()));
+            return Result<BanTarget>.Ok(new BanTarget(BanKind.Address, BanService.Normalize(BanKind.Address, value)));
         }
 
         if (forcedKind == BanKind.Character)
@@ -1225,7 +1271,7 @@ public sealed class AdminService : IAdminService
         return builder.ToString();
     }
 
-    private async Task AuditAsync(
+    private async Task<Result> AuditAsync(
         AdminCommand command,
         AdminRole role,
         string outcome,
@@ -1239,13 +1285,20 @@ public sealed class AdminService : IAdminService
             command.RequesterAccountId,
             (byte)role,
             Truncate(string.IsNullOrWhiteSpace(command.Name) ? "unknown" : command.Name.Trim(), AdminAuditRecord.MaxTextLength),
-            Truncate(TargetOf(command), AdminAuditRecord.MaxTextLength),
+            TargetOf(command),
             outcome,
             Truncate(errorCode ?? string.Empty, AdminAuditRecord.MaxTextLength));
 
         if (_store is null)
         {
-            return;
+            return Result.Ok();
+        }
+
+        var coalesced = string.Equals(outcome, "denied", StringComparison.Ordinal)
+            || string.Equals(errorCode, AdminErrors.UnknownCommand, StringComparison.Ordinal);
+        if (coalesced && !TryReserveCoalescedAudit(record, outcome))
+        {
+            return Result.Ok();
         }
 
         try
@@ -1259,7 +1312,12 @@ public sealed class AdminService : IAdminService
                     record.Command,
                     record.Requester,
                     written.Error.Code);
+                return Result.Fail(
+                    AdminErrors.PersistenceFailedError(
+                        $"The admin audit could not be recorded: {written.Error.Code}."));
             }
+
+            return Result.Ok();
         }
         catch (OperationCanceledException)
         {
@@ -1272,13 +1330,80 @@ public sealed class AdminService : IAdminService
                 "Recording the admin audit for {Command} requested by {Requester} threw.",
                 record.Command,
                 record.Requester);
+            return Result.Fail(
+                AdminErrors.PersistenceFailedError("The admin audit could not be recorded."));
         }
     }
 
-    private static string TargetOf(AdminCommand command) =>
-        command.Arguments.Count > 0 && !string.IsNullOrWhiteSpace(command.Arguments[0])
-            ? command.Arguments[0].Trim()
-            : string.Empty;
+    private bool TryReserveCoalescedAudit(AdminAuditRecord record, string outcome)
+    {
+        var now = _timeProvider.GetUtcNow();
+        var key = (
+            record.Requester,
+            string.Equals(record.ErrorCode, AdminErrors.UnknownCommand, StringComparison.Ordinal)
+                ? "unknown"
+                : record.Command,
+            record.ErrorCode);
+
+        lock (_auditCoalesceGate)
+        {
+            List<(string Requester, string Bucket, string ErrorCode)>? expired = null;
+            foreach (var pair in _recentAudits)
+            {
+                if (now - pair.Value >= AuditCoalesceWindow)
+                {
+                    expired ??= [];
+                    expired.Add(pair.Key);
+                }
+            }
+
+            if (expired is not null)
+            {
+                foreach (var stale in expired)
+                {
+                    _recentAudits.Remove(stale);
+                }
+            }
+
+            if (_recentAudits.ContainsKey(key))
+            {
+                _logger.LogDebug(
+                    "Coalesced the {Outcome} admin audit for {Command} requested by {Requester}.",
+                    outcome,
+                    record.Command,
+                    record.Requester);
+                return false;
+            }
+
+            if (_recentAudits.Count >= MaxRecentAuditKeys)
+            {
+                _logger.LogWarning(
+                    "Suppressed the {Outcome} admin audit for {Command} requested by {Requester}; the audit coalescing table is full.",
+                    outcome,
+                    record.Command,
+                    record.Requester);
+                return false;
+            }
+
+            _recentAudits[key] = now;
+            return true;
+        }
+    }
+
+    private static string TargetOf(AdminCommand command)
+    {
+        if (command.Arguments.Count == 0)
+        {
+            return string.Empty;
+        }
+
+        var joined = string.Join(
+            ' ',
+            command.Arguments
+                .Where(static argument => !string.IsNullOrWhiteSpace(argument))
+                .Select(static argument => argument.Trim()));
+        return Truncate(joined, AdminAuditRecord.MaxTextLength);
+    }
 
     private static string Truncate(string value, int maxLength) =>
         value.Length <= maxLength ? value : value[..maxLength];

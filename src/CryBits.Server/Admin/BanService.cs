@@ -2,6 +2,7 @@ using CryBits.Core.Results;
 using CryBits.Persistence;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Repositories;
+using CryBits.Server.Auth;
 using CryBits.Server.Persistence;
 
 namespace CryBits.Server.Admin;
@@ -41,19 +42,25 @@ public interface IBanService
     /// <summary>Returns whether a peer address is banned.</summary>
     /// <param name="address">The peer address, or <see langword="null"/> when unknown.</param>
     /// <param name="cancellationToken">Cancels the database call.</param>
-    /// <returns><see langword="true"/> when banned.</returns>
+    /// <returns>
+    /// <see langword="true"/> when banned or when storage cannot prove the subject is not banned.
+    /// </returns>
     Task<bool> IsAddressBannedAsync(string? address, CancellationToken cancellationToken = default);
 
     /// <summary>Returns whether an account is banned.</summary>
     /// <param name="accountId">The account identity.</param>
     /// <param name="cancellationToken">Cancels the database call.</param>
-    /// <returns><see langword="true"/> when banned.</returns>
+    /// <returns>
+    /// <see langword="true"/> when banned or when storage cannot prove the subject is not banned.
+    /// </returns>
     Task<bool> IsAccountBannedAsync(Guid accountId, CancellationToken cancellationToken = default);
 
     /// <summary>Returns whether a character is banned.</summary>
     /// <param name="characterId">The character identity.</param>
     /// <param name="cancellationToken">Cancels the database call.</param>
-    /// <returns><see langword="true"/> when banned.</returns>
+    /// <returns>
+    /// <see langword="true"/> when banned or when storage cannot prove the subject is not banned.
+    /// </returns>
     Task<bool> IsCharacterBannedAsync(Guid characterId, CancellationToken cancellationToken = default);
 
     /// <summary>Stores a ban, keeping an existing ban for the same subject.</summary>
@@ -107,6 +114,11 @@ public sealed class BanService : IBanService
     /// <param name="target">The raw subject key.</param>
     /// <returns>The normalized subject key.</returns>
     /// <exception cref="ArgumentException">The target is blank.</exception>
+    /// <remarks>
+    /// An address ban uses the same grouping key as the attempt limiters: IPv4-mapped IPv6 addresses map
+    /// to their IPv4 form and a native IPv6 address collapses to its /64, so a ban written from any address
+    /// in that range matches every login, sign-up, selection and active-session lookup for that range.
+    /// </remarks>
     public static string Normalize(BanKind kind, string target)
     {
         if (string.IsNullOrWhiteSpace(target))
@@ -115,7 +127,13 @@ public sealed class BanService : IBanService
         }
 
         var trimmed = target.Trim();
-        return kind == BanKind.Address ? trimmed.ToLowerInvariant() : trimmed;
+        if (kind != BanKind.Address)
+        {
+            return trimmed;
+        }
+
+        var canonical = AttemptLimiter.AddressKey(trimmed) ?? trimmed;
+        return canonical.ToLowerInvariant();
     }
 
     /// <summary>Returns the stored subject key for an account identity.</summary>
@@ -255,6 +273,13 @@ public sealed class BanService : IBanService
     {
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
         var found = await scope.Bans.GetAsync(kind, target, cancellationToken).ConfigureAwait(false);
-        return found.IsSuccess;
+        if (found.IsSuccess)
+        {
+            return true;
+        }
+
+        // Fail closed: a storage error must not turn a banned subject into an allowed one. NotFound is the
+        // only negative answer the repository can prove; every other failure is treated as banned.
+        return found.Error.Code != PersistenceErrors.NotFound;
     }
 }

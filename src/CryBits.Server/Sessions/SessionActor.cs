@@ -6,6 +6,7 @@ using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Server.Admin;
 using CryBits.Server.Characters;
+using CryBits.Server.Ingress;
 using CryBits.Server.Observability;
 using CryBits.Server.Options;
 using CryBits.Server.World;
@@ -66,6 +67,11 @@ public sealed class SessionActor : IAsyncDisposable
     private readonly ICharacterSpawnRequestSink? _spawnRequests;
     private readonly AccountSessionGate? _accountGate;
     private readonly IAdminService? _adminCommands;
+    private readonly ServerIngressOptions _adminIngressOptions;
+    private int _adminTokens;
+    private long _adminRefillRemainder;
+    private long _adminRefillStamp;
+    private uint _adminLastSequence;
     private readonly SessionInbox _inbox;
     private readonly SessionStateMachine _machine;
     private readonly SemaphoreSlim _processGate = new(1, 1);
@@ -122,6 +128,10 @@ public sealed class SessionActor : IAsyncDisposable
     /// </param>
     /// <param name="remoteAddress">The normalized peer address, or <see langword="null"/> when unknown.</param>
     /// <param name="adminCommands">The administrative command service, or <see langword="null"/> when unavailable.</param>
+    /// <param name="ingressOptions">
+    /// The per-session ingress budget the administrative frame guard applies, or <see langword="null"/> for
+    /// the same defaults <see cref="ServerIngress"/> uses.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="inboxCapacity"/> is not positive.</exception>
     public SessionActor(
@@ -140,7 +150,8 @@ public sealed class SessionActor : IAsyncDisposable
         ICharacterSpawnRequestSink? spawnRequests = null,
         AccountSessionGate? accountGate = null,
         string? remoteAddress = null,
-        IAdminService? adminCommands = null)
+        IAdminService? adminCommands = null,
+        ServerIngressOptions? ingressOptions = null)
     {
         if (id.IsEmpty)
         {
@@ -161,6 +172,10 @@ public sealed class SessionActor : IAsyncDisposable
         _accountGate = accountGate;
         RemoteAddress = remoteAddress;
         _adminCommands = adminCommands;
+        _adminIngressOptions = ingressOptions ?? new ServerIngressOptions();
+        _adminIngressOptions.Validate();
+        _adminTokens = _adminIngressOptions.BurstCapacity;
+        _adminRefillStamp = clock.NowMilliseconds;
         _inbox = new SessionInbox(inboxCapacity);
         _machine = new SessionStateMachine(timeouts ?? throw new ArgumentNullException(nameof(timeouts)));
     }
@@ -851,9 +866,11 @@ public sealed class SessionActor : IAsyncDisposable
 
     private static bool TryReadAdminCommand(
         ReadOnlyMemory<byte> payload,
-        out AdminCommandRequest request)
+        out AdminCommandRequest request,
+        out uint sequence)
     {
         request = default;
+        sequence = 0;
         FrameReadResult frame;
         try
         {
@@ -881,7 +898,85 @@ public sealed class SessionActor : IAsyncDisposable
         }
 
         request = typed;
+        sequence = frame.Header.Sequence;
         return true;
+    }
+
+    /// <summary>Refills the administrative frame budget from elapsed server time.</summary>
+    private void RefillAdminBudget()
+    {
+        var now = _clock.NowMilliseconds;
+        if (now <= _adminRefillStamp)
+        {
+            return;
+        }
+
+        var elapsed = Math.Min(now - _adminRefillStamp, 60_000);
+        _adminRefillStamp = now;
+        var numerator = (elapsed * _adminIngressOptions.CommandsPerSecond) + _adminRefillRemainder;
+        var added = numerator / 1000;
+        _adminRefillRemainder = numerator % 1000;
+        if (added > 0)
+        {
+            _adminTokens = (int)Math.Min(
+                _adminIngressOptions.BurstCapacity,
+                _adminTokens + Math.Min(added, int.MaxValue));
+        }
+    }
+
+    private AdminFrameAdmission AdmitAdminFrame(uint sequence)
+    {
+        RefillAdminBudget();
+        if (_adminTokens <= 0)
+        {
+            _metrics?.CommandsRejected(1);
+            _logger.LogDebug(
+                "Session {SessionId} admin frame was rate limited.",
+                Id);
+            return AdminFrameAdmission.RateLimited;
+        }
+
+        _adminTokens--;
+        if (sequence == 0 || sequence <= _adminLastSequence)
+        {
+            _metrics?.CommandsRejected(1);
+            _logger.LogDebug(
+                "Session {SessionId} admin frame sequence {Sequence} is zero, repeated, or regressed.",
+                Id,
+                sequence);
+            return AdminFrameAdmission.InvalidSequence;
+        }
+
+        _adminLastSequence = sequence;
+        _metrics?.CommandsAccepted(1);
+        return AdminFrameAdmission.Admitted;
+    }
+
+    private async ValueTask SendAdminFrameSequenceErrorAsync(CancellationToken cancellationToken)
+    {
+        _metrics?.ProtocolError((ushort)ProtocolErrorCode.InvalidState);
+        try
+        {
+            await _frames.SendProtocolErrorAsync(
+                    ProtocolErrorCode.InvalidState,
+                    "The frame sequence is zero, repeated, or regressed.",
+                    cancellationToken)
+                .ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _logger.LogDebug(
+                exception,
+                "Sending the admin frame sequence error for session {SessionId} failed.",
+                Id);
+        }
+    }
+
+    private enum AdminFrameAdmission
+    {
+        Admitted = 0,
+        RateLimited = 1,
+        InvalidSequence = 2,
     }
 
     private async ValueTask HandleAdminCommandAsync(
@@ -1029,9 +1124,21 @@ public sealed class SessionActor : IAsyncDisposable
 
         if (State == SessionState.Active
             && payload.Channel == ChannelKind.Control
-            && TryReadAdminCommand(payload.Payload, out var adminRequest))
+            && TryReadAdminCommand(payload.Payload, out var adminRequest, out var adminSequence))
         {
-            await HandleAdminCommandAsync(adminRequest, cancellationToken).ConfigureAwait(false);
+            _machine.Touch(_clock.NowMilliseconds);
+            switch (AdmitAdminFrame(adminSequence))
+            {
+                case AdminFrameAdmission.Admitted:
+                    await HandleAdminCommandAsync(adminRequest, cancellationToken).ConfigureAwait(false);
+                    break;
+                case AdminFrameAdmission.InvalidSequence:
+                    await SendAdminFrameSequenceErrorAsync(cancellationToken).ConfigureAwait(false);
+                    break;
+                default:
+                    break;
+            }
+
             return;
         }
 

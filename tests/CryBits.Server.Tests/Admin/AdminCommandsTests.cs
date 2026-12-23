@@ -89,7 +89,7 @@ public sealed class AdminCommandsTests
 
         var audit = Assert.Single(Audits(harness));
         Assert.Equal("kick", audit.Command);
-        Assert.Equal("Alice", audit.Target);
+        Assert.Equal("Alice no", audit.Target);
         Assert.Equal("denied", audit.Outcome);
         Assert.Equal(AdminErrors.Unauthorized, audit.ErrorCode);
         Assert.NotEqual(Guid.Empty, audit.RequesterAccountId);
@@ -138,7 +138,7 @@ public sealed class AdminCommandsTests
 
         var audit = Assert.Single(Audits(harness));
         Assert.Equal("ban", audit.Command);
-        Assert.Equal("Alice", audit.Target);
+        Assert.Equal("Alice cheating", audit.Target);
         Assert.Equal("succeeded", audit.Outcome);
         Assert.Equal("account:" + account.Id.ToString("D"), audit.Requester);
     }
@@ -195,7 +195,7 @@ public sealed class AdminCommandsTests
         Assert.Equal(SessionCloseReason.Kicked, actor.CloseReason);
         var audit = Assert.Single(Audits(harness));
         Assert.Equal("kick", audit.Command);
-        Assert.Equal("Alice", audit.Target);
+        Assert.Equal("Alice spam", audit.Target);
         Assert.Equal("succeeded", audit.Outcome);
     }
 
@@ -491,6 +491,202 @@ public sealed class AdminCommandsTests
         Assert.Equal(SessionCloseReason.Banned, actor.CloseReason);
         Assert.Single(((FakeBanRepository)harness.StoreFactory.Bans).Bans,
             ban => ban.Kind == BanKind.Address && ban.Target == "203.0.113.5");
+    }
+
+    [Fact]
+    public async Task Blocked_teleport_is_refused_at_queue_time()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var harness = new OnlineServerHarness(
+            contentSnapshot: OnlineServerHarness.BuildContent([new TilePosition(10, 12)]));
+        var admin = CreateAdmin(harness);
+        SessionActor actor = await harness.CompleteHandshakeAsync(ct);
+        Position before = harness.Zone.World.Read<Position>(actor.SpawnHandle);
+
+        var result = await admin.ExecuteAsync(
+            new AdminCommand("teleport", ["Alice", TestData.Map.Value.ToString("D"), "10", "12"]),
+            ct);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(AdminErrors.InvalidArguments, result.Error.Code);
+        Assert.Equal(0, harness.AdminTeleports.Count);
+        _ = harness.Tick();
+        Assert.Equal(before, harness.Zone.World.Read<Position>(actor.SpawnHandle));
+    }
+
+    [Fact]
+    public async Task Same_zone_teleport_leaves_position_and_spatial_when_state_is_missing()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var harness = new OnlineServerHarness();
+        var admin = CreateAdmin(harness);
+        SessionActor actor = await harness.CompleteHandshakeAsync(ct);
+        Position before = harness.Zone.World.Read<Position>(actor.SpawnHandle);
+        Assert.True(harness.Zone.World.Remove<Combat>(actor.SpawnHandle));
+
+        var result = await admin.ExecuteAsync(
+            new AdminCommand("teleport", ["Alice", TestData.Map.Value.ToString("D"), "10", "12"]),
+            ct);
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
+
+        harness.Host.ExecuteSpawnRequests(new Tick(100));
+
+        Assert.Equal(before, harness.Zone.World.Read<Position>(actor.SpawnHandle));
+        Assert.Equal(1, harness.Zone.Spatial.Count);
+    }
+
+    [Fact]
+    public async Task Announce_skips_sessions_that_are_not_active()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var harness = new OnlineServerHarness();
+        var admin = CreateAdmin(harness);
+        SessionActor active = await harness.CompleteHandshakeAsync(ct);
+        OnlineServerHarness.OnlineClient connecting = await harness.ConnectClientAsync(ct);
+
+        var result = await admin.ExecuteAsync(new AdminCommand("announce", ["Server", "soon"]), ct);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
+        Assert.Equal("1", result.Value.Values["delivered"]);
+        Assert.Equal(SessionState.Active, active.State);
+        Assert.DoesNotContain(MessageIds.ChatMessage, harness.SentControlMessageIds(connecting.Channel));
+        var frame = await harness.ReadControlAsync(ct);
+        Assert.Equal(MessageIds.ChatMessage, frame.MessageId);
+    }
+
+    [Fact]
+    public async Task Address_ban_normalization_covers_ipv6_ranges_and_mapped_ipv4()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var harness = new OnlineServerHarness(withBans: true);
+        var bans = harness.Bans!;
+
+        var ipv6 = await bans.BanAsync(BanKind.Address, "2001:db8:1:2:aaaa::1", "range", "host", ct);
+        Assert.True(ipv6.IsSuccess, ipv6.IsFailure ? ipv6.Error.Message : null);
+        Assert.Equal("2001:db8:1:2::/64", ipv6.Value.Target);
+        Assert.True(await bans.IsAddressBannedAsync("2001:db8:1:2:bbbb::2", ct));
+        Assert.False(await bans.IsAddressBannedAsync("2001:db8:1:3::1", ct));
+
+        var mapped = await bans.BanAsync(BanKind.Address, "::ffff:203.0.113.9", null, "host", ct);
+        Assert.True(mapped.IsSuccess, mapped.IsFailure ? mapped.Error.Message : null);
+        Assert.Equal("203.0.113.9", mapped.Value.Target);
+        Assert.True(await bans.IsAddressBannedAsync("203.0.113.9", ct));
+
+        var auth = new AuthenticationService(harness.StoreFactory, harness.PasswordHasher, bans: bans);
+        var refusedMapped = await auth.AuthenticateAsync(harness.Username, harness.Password, "203.0.113.9", ct);
+        Assert.True(refusedMapped.IsFailure);
+        Assert.Equal(AuthenticationErrors.AccountBanned, refusedMapped.Error.Code);
+        var refusedV6 = await auth.AuthenticateAsync(harness.Username, harness.Password, "2001:db8:1:2:cccc::3", ct);
+        Assert.True(refusedV6.IsFailure);
+        Assert.Equal(AuthenticationErrors.AccountBanned, refusedV6.Error.Code);
+    }
+
+    [Fact]
+    public async Task Ipv6_address_ban_disconnects_an_active_session_in_the_range()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        await using var harness = new OnlineServerHarness(
+            withBans: true,
+            remoteAddress: "2001:db8:1:2:bbbb::2");
+        var admin = CreateAdmin(harness);
+        SessionActor actor = await harness.CompleteHandshakeAsync(ct);
+
+        var result = await admin.ExecuteAsync(
+            new AdminCommand("ban", ["address:2001:db8:1:2:aaaa::1", "flood"]),
+            ct);
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
+        Assert.Equal("2001:db8:1:2::/64", result.Value.Values["target"]);
+        await Wait.UntilAsync(() => actor.State == SessionState.Closed, "the banned IPv6 session to close");
+        Assert.Equal(SessionCloseReason.Banned, actor.CloseReason);
+    }
+
+    [Fact]
+    public async Task Denied_and_unknown_audit_spam_is_coalesced_and_bounded()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var audits = new FakeAdminAuditRepository();
+        var store = new FakePersistenceStoreFactory(
+            new FakeAccountRepository(),
+            new FakeCharacterRepository(),
+            new FakePartyRepository(),
+            adminAudit: audits);
+        var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime(), store: store);
+        var requesterAccount = Guid.Parse("aaaaaaaa-0000-4000-8000-000000000001");
+
+        for (var index = 0; index < 40; index++)
+        {
+            var denied = await admin.ExecuteAsync(
+                new AdminCommand("kick", [$"target-{index}"], "account:player")
+                {
+                    AccessLevel = 0,
+                    RequesterAccountId = requesterAccount,
+                },
+                ct);
+            Assert.True(denied.IsFailure);
+            Assert.Equal(AdminErrors.Unauthorized, denied.Error.Code);
+
+            var unknown = await admin.ExecuteAsync(
+                new AdminCommand($"unknown-{index}", ["Alice"], "account:player"),
+                ct);
+            Assert.True(unknown.IsFailure);
+            Assert.Equal(AdminErrors.UnknownCommand, unknown.Error.Code);
+        }
+
+        Assert.Equal(2, audits.Records.Count);
+        Assert.Contains(audits.Records, record => record.Command == "kick" && record.Outcome == "denied");
+        Assert.Contains(audits.Records, record => record.Command == "unknown-0" && record.ErrorCode == AdminErrors.UnknownCommand);
+    }
+
+    [Fact]
+    public async Task Audit_records_every_argument_not_only_the_first()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var audits = new FakeAdminAuditRepository();
+        var store = new FakePersistenceStoreFactory(
+            new FakeAccountRepository(),
+            new FakeCharacterRepository(),
+            new FakePartyRepository(),
+            adminAudit: audits);
+        var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime(), store: store);
+
+        var result = await admin.ExecuteAsync(new AdminCommand("kick", ["Alice", "spam", "reason"]), ct);
+
+        Assert.True(result.IsFailure);
+        var audit = Assert.Single(audits.Records);
+        Assert.Equal("kick", audit.Command);
+        Assert.Equal("Alice spam reason", audit.Target);
+    }
+
+    [Fact]
+    public async Task Audit_persistence_failure_is_reported_instead_of_success()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var store = new FakePersistenceStoreFactory(
+            new FakeAccountRepository(),
+            new FakeCharacterRepository(),
+            new FakePartyRepository(),
+            adminAudit: new FailingAdminAuditRepository());
+        var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime(), store: store);
+
+        var result = await admin.ExecuteAsync(new AdminCommand("status", []), ct);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(AdminErrors.PersistenceFailed, result.Error.Code);
+    }
+
+    private sealed class FailingAdminAuditRepository : CryBits.Persistence.Repositories.IAdminAuditRepository
+    {
+        public Task<Result> RecordAsync(
+            AdminAuditRecord record,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(Result.Fail(CryBits.Persistence.PersistenceErrors.InvalidStateError("audit store down")));
+
+        public Task<Result<ImmutableArray<AdminAuditRecord>>> ListRecentAsync(
+            int limit,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(Result<ImmutableArray<AdminAuditRecord>>.Fail(
+                CryBits.Persistence.PersistenceErrors.InvalidStateError("audit store down")));
     }
 
     private static AdminService CreateAdmin(

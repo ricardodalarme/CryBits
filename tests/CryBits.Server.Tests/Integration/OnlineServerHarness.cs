@@ -895,7 +895,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             pipeline,
             SpawnRequests,
             AccountGate,
-            RemoteAddress,
+            AttemptLimiter.AddressKey(RemoteAddress),
             Admin);
         _created.Add(actor);
         return actor;
@@ -938,7 +938,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             pipeline,
             SpawnRequests,
             AccountGate,
-            RemoteAddress,
+            AttemptLimiter.AddressKey(RemoteAddress),
             Admin);
         _created.Add(actor);
         Actor = actor;
@@ -959,7 +959,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             NullLogger<SessionHandshakePipeline>.Instance,
             _registration,
             Claims,
-            remoteAddress: RemoteAddress,
+            remoteAddress: AttemptLimiter.AddressKey(RemoteAddress),
             recovery: Recovery,
             bans: Bans);
 

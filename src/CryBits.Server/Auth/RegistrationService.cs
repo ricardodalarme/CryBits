@@ -154,16 +154,19 @@ public sealed class RegistrationService : IRegistrationService
             return RegistrationResult.Failed(AccountError.RegistrationClosed);
         }
 
+        // Count before validation, hashing, invite comparison or a database lookup. The server-wide budget
+        // is checked first, so a refused request does not consume the address's budget. A banned address
+        // still spends its budget, so it cannot issue unbounded ban lookups either.
+        var addressKey = address is null ? null : AttemptLimiter.AddressKey(address);
+        if (!_limiter.TryTake(string.Empty)
+            || (addressKey is not null && !_addressLimiter.TryTake(addressKey)))
+        {
+            return RegistrationResult.Failed(AccountError.TooManyAttempts);
+        }
+
         if (_bans is not null && await _bans.IsAddressBannedAsync(address, cancellationToken).ConfigureAwait(false))
         {
             return RegistrationResult.Failed(AccountError.RegistrationClosed);
-        }
-
-        // Count before validation, hashing, invite comparison or a database lookup. The server-wide budget
-        // is checked first, so a refused request does not consume the address's budget.
-        if (!_limiter.TryTake(string.Empty) || (address is not null && !_addressLimiter.TryTake(address)))
-        {
-            return RegistrationResult.Failed(AccountError.TooManyAttempts);
         }
 
         if (_mode == RegistrationMode.InviteOnly && !IsInviteValid(inviteCode))

@@ -77,6 +77,19 @@ public sealed class ServerTelemetryTests
     }
 
     [Fact]
+    public void Built_in_metrics_stay_on_when_optional_telemetry_is_disabled()
+    {
+        using var telemetry = new ServerTelemetry(new ServerTelemetryOptions { Enabled = false });
+        using var metrics = new ServerMetrics();
+
+        metrics.CommandsRejected(1);
+
+        Assert.False(telemetry.Enabled);
+        Assert.Equal(1, metrics.CommandsRejectedCount);
+        Assert.NotEqual(ServerTelemetry.MeterName, ServerMetrics.MeterName);
+    }
+
+    [Fact]
     public async Task Admin_service_records_telemetry_only_when_enabled()
     {
         var ct = TestContext.Current.CancellationToken;

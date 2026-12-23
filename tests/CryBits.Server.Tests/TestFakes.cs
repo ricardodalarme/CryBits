@@ -452,12 +452,17 @@ internal sealed class RecordingCommandIngress : ISessionCommandIngress
 
 internal sealed class FakeAdminService : Admin.IAdminService
 {
+    public int Calls { get; private set; }
+
     public Task<CryBits.Core.Results.Result<Admin.AdminCommandResult>> ExecuteAsync(
         Admin.AdminCommand command,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(
+        CancellationToken cancellationToken = default)
+    {
+        Calls++;
+        return Task.FromResult(
             CryBits.Core.Results.Result<Admin.AdminCommandResult>.Ok(
                 new Admin.AdminCommandResult("ok", new Dictionary<string, string>())));
+    }
 }
 
 internal static class TestActorFactory
@@ -470,7 +475,9 @@ internal static class TestActorFactory
         RecordingCommandSink? commands = null,
         int capacity = 8,
         int authenticatingTimeout = 10_000,
-        int activeIdleTimeout = 120_000)
+        int activeIdleTimeout = 120_000,
+        Admin.IAdminService? admin = null,
+        CryBits.Server.Ingress.ServerIngressOptions? ingressOptions = null)
     {
         return new SessionActor(
             new SessionId(Guid.CreateVersion7()),
@@ -484,7 +491,9 @@ internal static class TestActorFactory
                 AuthenticatingMilliseconds = authenticatingTimeout,
                 ActiveIdleMilliseconds = activeIdleTimeout,
             },
-            capacity);
+            capacity,
+            adminCommands: admin,
+            ingressOptions: ingressOptions);
     }
 
     public static readonly Guid ZoneA = Guid.Parse("11111111-1111-1111-1111-111111111111");

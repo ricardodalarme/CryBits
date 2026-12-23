@@ -142,9 +142,10 @@ public sealed class AuthenticationService : IAuthenticationService
 
         // A locked name gets the same answer as a wrong password, whether or not it exists. Every attempt
         // is counted before it is checked and given back when it did not fail.
+        var addressKey = address is null ? null : AttemptLimiter.AddressKey(address);
         if (normalized.Length > NameRules.MaxUsernameLength
             || password.Length > NameRules.MaxPasswordLength
-            || (address is not null && !_addressFailures.TryTake(address))
+            || (addressKey is not null && !_addressFailures.TryTake(addressKey))
             || !_failures.TryTake(normalized))
         {
             return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.InvalidCredentialsError());
@@ -152,7 +153,7 @@ public sealed class AuthenticationService : IAuthenticationService
 
         if (_bans is not null && await _bans.IsAddressBannedAsync(address, cancellationToken).ConfigureAwait(false))
         {
-            Refund(normalized, address);
+            Refund(normalized, addressKey);
             return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.AccountBannedError());
         }
 
@@ -171,7 +172,7 @@ public sealed class AuthenticationService : IAuthenticationService
                 return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.InvalidCredentialsError());
             }
 
-            Refund(normalized, address);
+            Refund(normalized, addressKey);
             return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.PersistenceFailedError(found.Error));
         }
 
@@ -184,7 +185,7 @@ public sealed class AuthenticationService : IAuthenticationService
             return Result<AuthenticatedAccount>.Fail(AuthenticationErrors.InvalidCredentialsError());
         }
 
-        Refund(normalized, address);
+        Refund(normalized, addressKey);
 
         // Status is only surfaced after the password is proven. A disabled account therefore cannot be
         // distinguished from a wrong password by a caller that does not know the credentials.
@@ -219,12 +220,12 @@ public sealed class AuthenticationService : IAuthenticationService
             new AuthenticatedAccount(stored.IsSuccess ? stored.Value : account, stored.IsSuccess));
     }
 
-    private void Refund(string name, string? address)
+    private void Refund(string name, string? addressKey)
     {
         _failures.Refund(name);
-        if (address is not null)
+        if (addressKey is not null)
         {
-            _addressFailures.Refund(address);
+            _addressFailures.Refund(addressKey);
         }
     }
 }
