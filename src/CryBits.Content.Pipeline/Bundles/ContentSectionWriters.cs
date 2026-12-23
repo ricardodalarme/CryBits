@@ -101,6 +101,7 @@ internal static class ContentSectionWriters
             WriteOptionalGuid(writer, definition.DamageType?.Value);
             WriteStatModifiers(writer, definition.StatModifiers);
             WriteResistances(writer, definition.Resistances);
+            writer.WriteString(ConditionJson.SerializeList(definition.UseConditions));
         }
 
         writer.WriteUInt32(checked((uint)definitions.Npcs.Count));
@@ -174,7 +175,7 @@ internal static class ContentSectionWriters
             }
         }
 
-        WriteDialogues(writer, definitions.Get<DialogueDefinition>());
+        WriteDialogues(writer, definitions.Get<DialogueDefinition>(), registry);
         WriteQuests(writer, definitions.Get<QuestDefinition>());
         foreach (var definition in definitions.Npcs.All)
         {
@@ -671,7 +672,7 @@ internal static class ContentSectionWriters
         return writer.ToArray();
     }
 
-    private static void WriteDialogues(SectionWriter writer, DefinitionCatalog<DialogueDefinition> dialogues)
+    private static void WriteDialogues(SectionWriter writer, DefinitionCatalog<DialogueDefinition> dialogues, EffectRegistry registry)
     {
         writer.WriteUInt32(checked((uint)dialogues.Count));
         foreach (var definition in dialogues.All)
@@ -683,11 +684,19 @@ internal static class ContentSectionWriters
                 writer.WriteString(node.Key);
                 writer.WriteString(node.Text.Value);
                 WriteCondition(writer, node.When);
+                writer.WriteString(ConditionJson.SerializeList(node.Conditions));
                 writer.WriteUInt32(checked((uint)node.Choices.Length));
                 foreach (var choice in node.Choices)
                 {
                     writer.WriteString(choice.Text.Value);
                     WriteCondition(writer, choice.When);
+                    writer.WriteString(ConditionJson.SerializeList(choice.Conditions));
+                    writer.WriteUInt32(checked((uint)choice.Effects.Length));
+                    foreach (var effect in choice.Effects)
+                    {
+                        WriteEffect(writer, effect, registry);
+                    }
+
                     writer.WriteBool(choice.Next is not null);
                     writer.WriteString(choice.Next ?? string.Empty);
                     writer.WriteBool(choice.OpensShop);

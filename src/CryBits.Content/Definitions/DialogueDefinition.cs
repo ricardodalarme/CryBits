@@ -28,6 +28,7 @@ public sealed record DialogueDefinition : Definition<DialogueDefinition>
 public sealed record DialogueNode
 {
     private readonly ImmutableArray<DialogueChoice> _choices = [];
+    private readonly ImmutableArray<Condition> _conditions = [];
 
     /// <summary>The name choices use to reach this node.</summary>
     public required string Key { get; init; }
@@ -37,6 +38,13 @@ public sealed record DialogueNode
 
     /// <summary>What must hold for a conversation to start here.</summary>
     public DialogueCondition When { get; init; }
+
+    /// <summary>Additional shared conditions that must hold for a conversation to start here.</summary>
+    public ImmutableArray<Condition> Conditions
+    {
+        get => _conditions;
+        init => _conditions = ContentArrays.Normalize(value);
+    }
 
     /// <summary>The answers. A node without choices only closes.</summary>
     public ImmutableArray<DialogueChoice> Choices
@@ -49,11 +57,28 @@ public sealed record DialogueNode
 /// <summary>One answer a player can give.</summary>
 public sealed record DialogueChoice
 {
+    private readonly ImmutableArray<Condition> _conditions = [];
+    private readonly ImmutableArray<Effect> _effects = [];
+
     /// <summary>The words of the answer.</summary>
     public required LocalizationKey Text { get; init; }
 
     /// <summary>What must hold for the answer to be offered.</summary>
     public DialogueCondition When { get; init; }
+
+    /// <summary>Additional shared conditions that must hold for the answer to be offered.</summary>
+    public ImmutableArray<Condition> Conditions
+    {
+        get => _conditions;
+        init => _conditions = ContentArrays.Normalize(value);
+    }
+
+    /// <summary>Shared effects applied when the player chooses this answer.</summary>
+    public ImmutableArray<Effect> Effects
+    {
+        get => _effects;
+        init => _effects = ContentArrays.Normalize(value);
+    }
 
     /// <summary>The key of the node said next, or <see langword="null"/> to end the conversation.</summary>
     public string? Next { get; init; }

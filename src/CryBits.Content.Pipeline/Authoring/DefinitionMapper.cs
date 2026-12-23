@@ -143,7 +143,7 @@ internal static class DefinitionMapper
             for (var i = 0; i < dialogueDtos.Count; i++)
             {
                 var source = CompileSources.Entry(relativePath, FormattableString.Invariant($"dialogues[{i}]"));
-                if (TryMap(source, diagnostics, () => MapDialogue(dialogueDtos[i], source, diagnostics), out var mapped))
+                if (TryMap(source, diagnostics, () => MapDialogue(dialogueDtos[i], source, diagnostics, registry), out var mapped))
                 {
                     dialogues.Add(mapped);
                 }
@@ -735,6 +735,7 @@ internal static class DefinitionMapper
             PotionExperience = dto.PotionExperience ?? 0,
             Modifiers = MapModifiers(diagnostics, dto.Modifiers, source),
             Effects = MapEffects(diagnostics, dto.Effects, source, effects),
+            UseConditions = MapConditions(diagnostics, dto.UseConditions, source, "useConditions"),
             Appearance = MapItemAppearance(diagnostics, dto.Appearance, source),
         };
     }
@@ -787,7 +788,8 @@ internal static class DefinitionMapper
     private static DialogueDefinition? MapDialogue(
         DialogueDto? dto,
         string source,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics,
+        EffectRegistry effects)
     {
         if (dto is null)
         {
@@ -812,6 +814,8 @@ internal static class DefinitionMapper
                 {
                     Text = new LocalizationKey(AuthoringValues.Text(diagnostics, choice?.Text, choiceSource, "text")),
                     When = MapCondition(diagnostics, choice?.When, choiceSource),
+                    Conditions = MapConditions(diagnostics, choice?.Conditions, choiceSource, "conditions"),
+                    Effects = MapEffects(diagnostics, choice?.Effects, choiceSource, effects),
                     Next = AuthoringValues.OptionalText(choice?.Next),
                     OpensShop = choice?.OpensShop ?? false,
                     StartsQuest = OptionalId<QuestDefinition>(diagnostics, choice?.StartsQuest, choiceSource, "startsQuest"),
@@ -824,6 +828,7 @@ internal static class DefinitionMapper
                 Key = AuthoringValues.Text(diagnostics, node?.Key, nodeSource, "key"),
                 Text = new LocalizationKey(AuthoringValues.Text(diagnostics, node?.Text, nodeSource, "text")),
                 When = MapCondition(diagnostics, node?.When, nodeSource),
+                Conditions = MapConditions(diagnostics, node?.Conditions, nodeSource, "conditions"),
                 Choices = [.. choices],
             });
         }
@@ -834,6 +839,38 @@ internal static class DefinitionMapper
             Name = LocalizationKey.Empty,
             Nodes = [.. nodes],
         };
+    }
+
+    private static ImmutableArray<Condition> MapConditions(
+        CompileDiagnosticBag diagnostics,
+        List<JsonElement>? entries,
+        string source,
+        string fieldName)
+    {
+        if (entries is null || entries.Count == 0)
+        {
+            return ImmutableArray<Condition>.Empty;
+        }
+
+        var builder = ImmutableArray.CreateBuilder<Condition>(entries.Count);
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var entrySource = CompileSources.Entry(source, FormattableString.Invariant($"{fieldName}[{i}]"));
+            if (ConditionJson.TryReadOne(entries[i], 0, out var condition, out var error))
+            {
+                builder.Add(condition!);
+            }
+            else
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    error ?? "Invalid condition.",
+                    entrySource,
+                    "Fix the condition object fields.");
+            }
+        }
+
+        return builder.ToImmutable();
     }
 
     private static DialogueCondition MapCondition(

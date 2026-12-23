@@ -1,0 +1,202 @@
+using System.Collections.Immutable;
+using System.Globalization;
+using CryBits.Core.Ids;
+
+namespace CryBits.Content.Definitions;
+
+/// <summary>Checks the character's level against <see cref="Value"/>.</summary>
+public sealed record LevelCondition(int Value, ComparisonOperator Operator = ComparisonOperator.GreaterOrEqual) : Condition
+{
+    /// <inheritdoc />
+    public override string Type => ConditionTypes.Level;
+
+    /// <inheritdoc />
+    public override string Describe() =>
+        $"Level {DescribeOperator(Operator)} {Value.ToString(CultureInfo.InvariantCulture)}";
+}
+
+/// <summary>Checks whether the character belongs to <see cref="ClassId"/>.</summary>
+public sealed record ClassCondition(ContentId<ClassDefinition> ClassId) : Condition
+{
+    /// <inheritdoc />
+    public override string Type => ConditionTypes.Class;
+
+    /// <inheritdoc />
+    public override string Describe() => $"Class is {ClassId.Value}";
+}
+
+/// <summary>Checks one of the character's stats or attributes.</summary>
+public sealed record StatCondition(
+    string StatKey,
+    int Value,
+    ComparisonOperator Operator = ComparisonOperator.GreaterOrEqual) : Condition
+{
+    /// <inheritdoc />
+    public override string Type => ConditionTypes.Stat;
+
+    /// <inheritdoc />
+    public override string Describe() =>
+        $"Stat '{StatKey}' {DescribeOperator(Operator)} {Value.ToString(CultureInfo.InvariantCulture)}";
+}
+
+/// <summary>Checks a character's vital pool percentage (0..100).</summary>
+public sealed record VitalPercentCondition(
+    VitalKind Vital,
+    int Percent,
+    ComparisonOperator Operator = ComparisonOperator.GreaterOrEqual) : Condition
+{
+    /// <inheritdoc />
+    public override string Type => ConditionTypes.VitalPercent;
+
+    /// <inheritdoc />
+    public override string Describe() =>
+        $"{Vital} {DescribeOperator(Operator)} {Percent.ToString(CultureInfo.InvariantCulture)}%";
+}
+
+/// <summary>Checks whether the character carries at least <see cref="Amount"/> of <see cref="Item"/>.</summary>
+public sealed record HasItemCondition(ContentId<ItemDefinition> Item, int Amount = 1) : Condition
+{
+    /// <inheritdoc />
+    public override string Type => ConditionTypes.HasItem;
+
+    /// <inheritdoc />
+    public override string Describe() =>
+        $"Has {Amount.ToString(CultureInfo.InvariantCulture)}x item {Item.Value}";
+}
+
+/// <summary>Checks whether the character currently has <see cref="Item"/> equipped.</summary>
+public sealed record ItemEquippedCondition(ContentId<ItemDefinition> Item) : Condition
+{
+    /// <inheritdoc />
+    public override string Type => ConditionTypes.ItemEquipped;
+
+    /// <inheritdoc />
+    public override string Describe() => $"Item {Item.Value} is equipped";
+}
+
+/// <summary>Checks whether the character has at least <see cref="Slots"/> empty inventory slots.</summary>
+public sealed record FreeBagSlotsCondition(int Slots) : Condition
+{
+    /// <inheritdoc />
+    public override string Type => ConditionTypes.FreeBagSlots;
+
+    /// <inheritdoc />
+    public override string Describe() =>
+        $"Has at least {Slots.ToString(CultureInfo.InvariantCulture)} free bag slot(s)";
+}
+
+/// <summary>Checks whether a quest is in <see cref="State"/>.</summary>
+public sealed record QuestStateCondition(ContentId<QuestDefinition> Quest, QuestState State) : Condition
+{
+    /// <inheritdoc />
+    public override string Type => ConditionTypes.QuestState;
+
+    /// <inheritdoc />
+    public override string Describe() => $"Quest {Quest.Value} is {State}";
+}
+
+/// <summary>
+/// Compares a character or world variable (or switch, where true=1 and false=0) against
+/// <see cref="Value"/> or against another variable named by <see cref="OtherKey"/>.
+/// </summary>
+public sealed record VariableCondition(
+    string Key,
+    VariableScope Scope = VariableScope.Character,
+    ComparisonOperator Operator = ComparisonOperator.Equal,
+    long Value = 1,
+    string? OtherKey = null,
+    VariableScope? OtherScope = null) : Condition
+{
+    /// <inheritdoc />
+    public override string Type => ConditionTypes.Variable;
+
+    /// <inheritdoc />
+    public override string Describe()
+    {
+        var lhs = Scope == VariableScope.World ? $"world.{Key}" : Key;
+        var rhs = OtherKey is not null
+            ? ((OtherScope ?? Scope) == VariableScope.World ? $"world.{OtherKey}" : OtherKey)
+            : Value.ToString(CultureInfo.InvariantCulture);
+        return $"Variable '{lhs}' {DescribeOperator(Operator)} {rhs}";
+    }
+}
+
+/// <summary>Checks whether the character is currently on <see cref="Map"/>.</summary>
+public sealed record MapCondition(MapId Map) : Condition
+{
+    /// <inheritdoc />
+    public override string Type => ConditionTypes.Map;
+
+    /// <inheritdoc />
+    public override string Describe() => $"On map {Map.Value}";
+}
+
+/// <summary>Checks the number of members in the character's party (1 when solo).</summary>
+public sealed record PartySizeCondition(int Size, ComparisonOperator Operator = ComparisonOperator.GreaterOrEqual) : Condition
+{
+    /// <inheritdoc />
+    public override string Type => ConditionTypes.PartySize;
+
+    /// <inheritdoc />
+    public override string Describe() =>
+        $"Party size {DescribeOperator(Operator)} {Size.ToString(CultureInfo.InvariantCulture)}";
+}
+
+/// <summary>Passes with a deterministic seeded <see cref="Percent"/> (0..100) probability.</summary>
+public sealed record ChanceCondition(int Percent) : Condition
+{
+    /// <inheritdoc />
+    public override string Type => ConditionTypes.Chance;
+
+    /// <inheritdoc />
+    public override string Describe() => $"{Percent.ToString(CultureInfo.InvariantCulture)}% chance";
+}
+
+/// <summary>Evaluates an integer <see cref="Formulas.Formula"/> and passes when the result is non-zero.</summary>
+public sealed record FormulaCondition(string Expression) : Condition
+{
+    /// <inheritdoc />
+    public override string Type => ConditionTypes.Formula;
+
+    /// <inheritdoc />
+    public override string Describe() => $"Formula ({Expression}) holds";
+}
+
+/// <summary>Passes only when every child condition passes.</summary>
+public sealed record AllCondition(ImmutableArray<Condition> Conditions) : Condition
+{
+    /// <inheritdoc />
+    public override string Type => ConditionTypes.All;
+
+    /// <inheritdoc />
+    public override string Describe() =>
+        Conditions.IsDefaultOrEmpty
+            ? "Always"
+            : string.Join(" and ", Conditions.Select(static c => c.Describe()));
+}
+
+/// <summary>Passes when at least one child condition passes.</summary>
+public sealed record AnyCondition(ImmutableArray<Condition> Conditions) : Condition
+{
+    /// <inheritdoc />
+    public override string Type => ConditionTypes.Any;
+
+    /// <inheritdoc />
+    public override string Describe() =>
+        Conditions.IsDefaultOrEmpty
+            ? "Never"
+            : string.Join(" or ", Conditions.Select(static c => c.Describe()));
+}
+
+/// <summary>Passes only when no child condition passes.</summary>
+public sealed record NoneCondition(ImmutableArray<Condition> Conditions) : Condition
+{
+    /// <inheritdoc />
+    public override string Type => ConditionTypes.None;
+
+    /// <inheritdoc />
+    public override string Describe() =>
+        Conditions.IsDefaultOrEmpty
+            ? "Always"
+            : $"Not ({string.Join(" or ", Conditions.Select(static c => c.Describe()))})";
+}

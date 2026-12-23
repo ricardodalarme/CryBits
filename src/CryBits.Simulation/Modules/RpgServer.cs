@@ -217,7 +217,9 @@ public sealed class RpgServer : IServerModule
             static s => s.AddSystem(
                 services => new InventorySystem(
                     Require<TradeRegistry>(services),
-                    Optional<IItemHistoryJournal>(services)),
+                    Optional<IItemHistoryJournal>(services),
+                    Optional<VariableStore>(services),
+                    Require<PartyRegistry>(services)),
                 name: "rpg.inventory"),
             static s => s.AddSystem(
                 services => new EffectSystem(
@@ -236,7 +238,9 @@ public sealed class RpgServer : IServerModule
             static s => s.AddSystem(
                 services => new DialogueSystem(
                     Require<TradeRegistry>(services),
-                    Optional<IItemHistoryJournal>(services)),
+                    Optional<IItemHistoryJournal>(services),
+                    Optional<VariableStore>(services),
+                    Require<PartyRegistry>(services)),
                 name: "rpg.dialogue"),
             static s => s.AddSystem(
                 services => new QuestSystem(Require<PartyRegistry>(services)),

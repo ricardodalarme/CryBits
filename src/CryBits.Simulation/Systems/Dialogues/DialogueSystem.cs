@@ -6,13 +6,17 @@ using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Conditions;
 using CryBits.Simulation.Domain.History;
+using CryBits.Simulation.Domain.Party;
+using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Chat;
 using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Systems.Progression;
 using CryBits.Simulation.Systems.Quests;
 using CryBits.Simulation.Systems.Shops;
+using CryBits.Simulation.Variables;
 using ProgressionComponent = CryBits.Contracts.Components.Progression;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
@@ -60,14 +64,24 @@ public sealed class DialogueSystem : ISystem
 
     private readonly IInventoryReservationQuery? _reservations;
     private readonly IItemHistoryJournal? _history;
+    private readonly VariableStore? _variables;
+    private readonly IPartyQuery? _parties;
 
     /// <summary>Initializes the system.</summary>
     /// <param name="reservations">The trade reservations, so a hand-in cannot take an offered item.</param>
     /// <param name="history">The item history port, or <see langword="null"/> when history is off.</param>
-    public DialogueSystem(IInventoryReservationQuery? reservations = null, IItemHistoryJournal? history = null)
+    /// <param name="variables">Optional variable store for dialogue conditions.</param>
+    /// <param name="parties">Optional party query for dialogue conditions.</param>
+    public DialogueSystem(
+        IInventoryReservationQuery? reservations = null,
+        IItemHistoryJournal? history = null,
+        VariableStore? variables = null,
+        IPartyQuery? parties = null)
     {
         _reservations = reservations;
         _history = history;
+        _variables = variables;
+        _parties = parties;
     }
 
     /// <inheritdoc />
@@ -94,7 +108,7 @@ public sealed class DialogueSystem : ISystem
         }
     }
 
-    private static void Interact(in SystemContext context, in InteractCommand command)
+    private void Interact(in SystemContext context, in InteractCommand command)
     {
         var world = context.World;
         var actor = command.Actor;
@@ -128,7 +142,7 @@ public sealed class DialogueSystem : ISystem
         {
             for (var node = 0; node < dialogue.Nodes.Length; node++)
             {
-                if (QuestRules.Holds(world, context.Content, actor, dialogue.Nodes[node].When))
+                if (NodeHolds(context, actor, dialogue.Nodes[node]))
                 {
                     Show(context, actor, npc, speaker.Id, dialogue, node);
                     return;
@@ -177,7 +191,7 @@ public sealed class DialogueSystem : ISystem
         if (command.Node != session.Node
             || (uint)session.Node >= (uint)dialogue.Nodes.Length
             || (uint)command.Choice >= (uint)dialogue.Nodes[session.Node].Choices.Length
-            || !QuestRules.Holds(world, context.Content, actor, dialogue.Nodes[session.Node].Choices[command.Choice].When))
+            || !ChoiceHolds(context, actor, dialogue.Nodes[session.Node].Choices[command.Choice]))
         {
             Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
@@ -222,6 +236,14 @@ public sealed class DialogueSystem : ISystem
             context.Events?.Emit(new ExperienceAwardedEvent(actor, experience, context.Tick.Tick));
         }
 
+        if (!choice.Effects.IsDefaultOrEmpty && context.Commands is { } commandBuffer)
+        {
+            for (var effectIndex = 0; effectIndex < choice.Effects.Length; effectIndex++)
+            {
+                commandBuffer.Add(new EffectRequest(actor, actor, choice.Effects[effectIndex]));
+            }
+        }
+
         var speaker = session.Speaker;
         if (choice.OpensShop)
         {
@@ -243,7 +265,7 @@ public sealed class DialogueSystem : ISystem
         Close(context, actor);
     }
 
-    private static void Show(
+    private void Show(
         in SystemContext context,
         EntityHandle actor,
         EntityHandle npc,
@@ -256,7 +278,7 @@ public sealed class DialogueSystem : ISystem
         var offered = 0;
         for (var index = 0; index < choices.Length; index++)
         {
-            if (QuestRules.Holds(world, context.Content, actor, choices[index].When))
+            if (ChoiceHolds(context, actor, choices[index]))
             {
                 offered |= 1 << index;
             }
@@ -451,6 +473,48 @@ public sealed class DialogueSystem : ISystem
                 Close(context, actor);
             }
         }
+    }
+
+    private bool NodeHolds(in SystemContext context, EntityHandle actor, DialogueNode node)
+    {
+        if (!QuestRules.Holds(context.World, context.Content, actor, node.When))
+        {
+            return false;
+        }
+
+        if (node.Conditions.IsDefaultOrEmpty)
+        {
+            return true;
+        }
+
+        var condCtx = new ConditionContext(
+            context.World,
+            context.Content,
+            actor,
+            variables: _variables,
+            parties: _parties);
+        return ConditionEvaluator.EvaluateAll(in condCtx, node.Conditions).Passed;
+    }
+
+    private bool ChoiceHolds(in SystemContext context, EntityHandle actor, DialogueChoice choice)
+    {
+        if (!QuestRules.Holds(context.World, context.Content, actor, choice.When))
+        {
+            return false;
+        }
+
+        if (choice.Conditions.IsDefaultOrEmpty)
+        {
+            return true;
+        }
+
+        var condCtx = new ConditionContext(
+            context.World,
+            context.Content,
+            actor,
+            variables: _variables,
+            parties: _parties);
+        return ConditionEvaluator.EvaluateAll(in condCtx, choice.Conditions).Passed;
     }
 
     private static void Close(in SystemContext context, EntityHandle actor)
