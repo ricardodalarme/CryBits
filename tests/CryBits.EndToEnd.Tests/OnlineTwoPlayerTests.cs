@@ -363,9 +363,9 @@ public sealed class OnlineTwoPlayerTests
         await client.InteractAsync(keeper.Key, ct);
         ClientEvent dialogue = await NextAsync(client, events, ClientEventKind.DialogueShown, ct);
         Assert.Equal(0, dialogue.Amount);
-        Assert.Equal(0b111, dialogue.Detail);
+        Assert.Equal(0b1111, dialogue.Detail);
 
-        // The merchant offers Trade, Ask about the ring and Goodbye; Trade opens the shop.
+        // The merchant offers Trade, Ask about the ring, a newcomer gift and Goodbye; Trade opens the shop.
         await client.ChooseDialogueAsync(dialogue.Amount, 0, ct);
         ContentId<ShopDefinition> shop = (await NextAsync(client, events, ClientEventKind.ShopOpened, ct)).ShopId;
         var potion = new ContentId<ItemDefinition>(Guid.Parse("3f3fbc82-1cc1-57c1-8981-958a3893510d"));

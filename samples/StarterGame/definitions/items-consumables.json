@@ -35,6 +35,27 @@
           "amount": 120
         }
       ]
+    },
+    {
+      "id": "7a3b9c10-0000-4000-8000-000000000001",
+      "name": "item.vampire_potion.name",
+      "description": "item.vampire_potion.description",
+      "icon": "8783096b-6510-536a-b9c4-f967ffafdf08",
+      "kind": "consumable",
+      "stackable": true,
+      "maxStack": 20,
+      "price": 30,
+      "potionExperience": 0,
+      "modifiers": [],
+      "effects": [
+        {
+          "type": "drain",
+          "amount": 10,
+          "healPercent": 100,
+          "target": "AreaEnemies",
+          "areaRadiusTiles": 2
+        }
+      ]
     }
   ]
 }

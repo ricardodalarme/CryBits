@@ -6,6 +6,11 @@
       "description": "shop.general.description",
       "items": [
         {
+          "item": "7a3b9c10-0000-4000-8000-000000000001",
+          "buyPrice": 30,
+          "sellPrice": 15
+        },
+        {
           "item": "3f3fbc82-1cc1-57c1-8981-958a3893510d",
           "buyPrice": 15,
           "sellPrice": 7
