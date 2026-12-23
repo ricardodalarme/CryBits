@@ -33,11 +33,11 @@ dotnet build samples/StarterGame/modules/MiningModule/Mining.Shared/Mining.Share
 dotnet build samples/StarterGame/modules/MiningModule/Mining.Server/Mining.Server.csproj
 dotnet build samples/StarterGame/modules/MiningModule/Mining.Client/Mining.Client.csproj
 rm -rf artifacts/modules
-mkdir -p artifacts/modules/definitions
+mkdir -p artifacts/modules
 cp artifacts/bin/Mining.Shared/debug/Mining.Shared.dll artifacts/modules/
 cp artifacts/bin/Mining.Server/debug/Mining.Server.dll artifacts/modules/
 cp artifacts/bin/Mining.Client/debug/Mining.Client.dll artifacts/modules/
-cp -R samples/StarterGame/modules/MiningModule/content/definitions/mygame.ore artifacts/modules/definitions/
+cp -R samples/StarterGame/modules/MiningModule/content/. artifacts/modules/
 dotnet run --project src/CryBits.Cli -- build samples/StarterGame \
   --output artifacts/game --modules artifacts/modules
 ```

@@ -44,6 +44,11 @@ namespace CryBits.Content.Pipeline;
 /// Folders whose <c>definitions/*.json</c> and <c>localization/*.json</c> documents are compiled together with
 /// the authoring root's, such as the content a module brings, or <see langword="null"/> for none.
 /// </param>
+/// <param name="ModuleDefinitionTypes">
+/// The definition types the game's modules register. Their <c>definitions/&lt;name&gt;/*.json</c> files are
+/// checked and put in the bundle, and a folder no module reads is refused. <see langword="null"/> when the
+/// caller does not load modules: those folders are then left out.
+/// </param>
 public sealed record ContentCompileRequest(
     string AuthoringRoot,
     string AssetRoot,
@@ -52,7 +57,8 @@ public sealed record ContentCompileRequest(
     bool Strict = true,
     string? OutputPath = null,
     EffectRegistry? Effects = null,
-    IReadOnlyList<string>? Overlays = null);
+    IReadOnlyList<string>? Overlays = null,
+    IReadOnlyList<Type>? ModuleDefinitionTypes = null);
 
 /// <summary>The outcome of one deterministic content compile.</summary>
 /// <param name="Success">Whether the bundle was emitted.</param>
@@ -144,6 +150,18 @@ public static class ContentCompiler
         if (compilation is null)
         {
             return Failure(request, schemaHash, diagnostics);
+        }
+
+        if (request.ModuleDefinitionTypes is { } moduleTypes)
+        {
+            compilation = compilation with
+            {
+                Snapshot = ModuleDefinitionCompiler.Compile(
+                    [request.AuthoringRoot, .. request.Overlays ?? []],
+                    moduleTypes,
+                    compilation.Snapshot,
+                    diagnostics),
+            };
         }
 
         var report = ContentValidator.Validate(compilation.Snapshot, request.Effects ?? EffectRegistry.BuiltIn);

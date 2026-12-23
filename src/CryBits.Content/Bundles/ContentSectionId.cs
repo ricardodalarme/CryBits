@@ -39,4 +39,7 @@ public enum ContentSectionId : ushort
 
     /// <summary>The client-only Gum interface project files, images and fonts.</summary>
     UiFiles = 8,
+
+    /// <summary>The definitions modules add, one JSON document each.</summary>
+    ModuleDefinitions = 9,
 }

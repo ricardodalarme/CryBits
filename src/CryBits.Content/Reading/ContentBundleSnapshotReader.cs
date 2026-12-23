@@ -136,6 +136,15 @@ public static class ContentBundleSnapshotReader
                 Payload(sections, current),
                 effects ?? EffectRegistry.BuiltIn);
 
+            if (sections.ContainsKey(ContentSectionId.ModuleDefinitions))
+            {
+                current = ContentSectionId.ModuleDefinitions;
+                definitions = definitions with
+                {
+                    ModuleDocuments = ModuleDefinitionsSectionReader.Read(Payload(sections, current)),
+                };
+            }
+
             current = ContentSectionId.Maps;
             var maps = MapSectionReader.Read(Payload(sections, current));
 

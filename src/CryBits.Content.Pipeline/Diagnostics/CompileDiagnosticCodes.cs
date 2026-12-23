@@ -110,6 +110,12 @@ public static class CompileDiagnosticCodes
     /// <summary>A Gum screen names a binding no built-in value, action, flag or list provides.</summary>
     public const string UnknownUiBinding = "content.compile.ui.unknown-binding";
 
+    /// <summary>A module definition file is wrong.</summary>
+    public const string InvalidModuleDefinition = "content.compile.module.invalid-definition";
+
+    /// <summary>A folder under definitions is read by no module of the game.</summary>
+    public const string UnknownDefinitionFolder = "content.compile.module.unknown-folder";
+
     /// <summary>The bundle cannot be assembled or written.</summary>
     public const string BundleFailed = "content.compile.bundle-failed";
 

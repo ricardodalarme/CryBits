@@ -51,7 +51,7 @@ public sealed class ContentBuildService
     public ContentBuildOutcome Validate(string authoringRoot, string assetRoot, ContentRevision revision)
     {
         var effective = revision.IsEmpty ? ContentRevision.New() : revision;
-        if (!TryLoadEffects(Path.Combine(authoringRoot, ModuleFolder.Name), out var effects, out var broken))
+        if (!TryLoadModules(Path.Combine(authoringRoot, ModuleFolder.Name), out var effects, out var types, out var broken))
         {
             return Failed(effective, broken);
         }
@@ -63,7 +63,8 @@ public sealed class ContentBuildService
                 effective,
                 ContentSchemaVersion.Current,
                 Strict: false,
-                Effects: effects));
+                Effects: effects,
+                ModuleDefinitionTypes: types));
 
         var success = result.Success;
         return new ContentBuildOutcome(
@@ -83,9 +84,8 @@ public sealed class ContentBuildService
     /// <param name="modulesDirectory">
     /// A folder of module assemblies to copy into the game folder's <c>modules</c> folder, or
     /// <see langword="null"/> for the authoring root's own <c>modules/*.dll</c>. In a folder given here,
-    /// <c>definitions/*.json</c> and <c>localization/*.json</c> are compiled with the game's content, and each
-    /// folder under <c>definitions</c> is copied into the game folder. The module assemblies run with full
-    /// trust while the game is built.
+    /// <c>definitions</c> and <c>localization</c> files are compiled with the game's content into the bundle.
+    /// The module assemblies run with full trust while the game is built.
     /// </param>
     /// <returns>The outcome.</returns>
     public ContentBuildOutcome Build(
@@ -146,8 +146,7 @@ public sealed class ContentBuildService
         var ownModules = Path.Combine(authoringRoot, ModuleFolder.Name);
         var assemblies = modulesDirectory
             ?? (Directory.Exists(ownModules) && Directory.GetFiles(ownModules, "*.dll").Length > 0 ? ownModules : null);
-        var definitions = modulesDirectory is null ? authoringRoot : modulesDirectory;
-        if (!TryLoadEffects(assemblies, out var effects, out var broken))
+        if (!TryLoadModules(assemblies, out var effects, out var types, out var broken))
         {
             return Failed(effective, broken);
         }
@@ -161,7 +160,8 @@ public sealed class ContentBuildService
                 Strict: true,
                 OutputPath: outputPath,
                 Effects: effects,
-                Overlays: modulesDirectory is null ? null : [modulesDirectory]));
+                Overlays: modulesDirectory is null ? null : [modulesDirectory],
+                ModuleDefinitionTypes: types));
 
         if (result.Success)
         {
@@ -190,7 +190,7 @@ public sealed class ContentBuildService
                 + "(ADR-074). Only use modules whose source you trust.",
                 "modules")];
         if (result.Success && assemblies is not null
-            && CopyModules(assemblies, Path.Combine(definitions, "definitions"), outputDirectory) is { } copied)
+            && CopyModules(assemblies, outputDirectory) is { } copied)
         {
             return new ContentBuildOutcome(
                 copied.Severity != DiagnosticSeverity.Error,
@@ -213,10 +213,18 @@ public sealed class ContentBuildService
     private static ContentBuildOutcome Failed(ContentRevision revision, Diagnostic diagnostic) =>
         new(false, 1, revision, ContentHash.Empty, null, [diagnostic]);
 
-    /// <summary>Loads the effect kinds the modules in a folder register; the engine's when there is none.</summary>
-    private static bool TryLoadEffects(string? modulesDirectory, out EffectRegistry effects, out Diagnostic failure)
+    /// <summary>
+    /// Loads what the modules in a folder add to content: effect kinds and definition types; the engine's when
+    /// there is none.
+    /// </summary>
+    private static bool TryLoadModules(
+        string? modulesDirectory,
+        out EffectRegistry effects,
+        out IReadOnlyList<Type> definitionTypes,
+        out Diagnostic failure)
     {
         effects = EffectRegistry.BuiltIn;
+        definitionTypes = [];
         failure = default;
         if (modulesDirectory is null)
         {
@@ -225,7 +233,9 @@ public sealed class ContentBuildService
 
         try
         {
-            effects = ModuleFolder.LoadEffectsFrom(modulesDirectory);
+            var model = ModuleFolder.LoadSharedFrom(modulesDirectory);
+            effects = model?.Effects ?? EffectRegistry.BuiltIn;
+            definitionTypes = model?.Definitions.Types ?? [];
             return true;
         }
         catch (ModuleException exception)
@@ -323,17 +333,13 @@ public sealed class ContentBuildService
     }
 
     /// <summary>
-    /// Copies module DLLs and definitions into a game folder. Only files an earlier build copied are replaced
+    /// Copies module DLLs into a game folder. Only files an earlier build copied are replaced
     /// or removed; anything else in the game folder stays.
     /// </summary>
     /// <param name="modulesDirectory">The folder holding the module DLLs.</param>
-    /// <param name="sourceDefinitions">The folder whose subfolders hold module definitions.</param>
-    /// <param name="outputDirectory">The game folder that receives <c>modules</c> and <c>definitions</c>.</param>
+    /// <param name="outputDirectory">The game folder that receives <c>modules</c>.</param>
     /// <returns>An error when the copy failed, a warning about module files kept, or <see langword="null"/>.</returns>
-    private static Diagnostic? CopyModules(
-        string modulesDirectory,
-        string sourceDefinitions,
-        string outputDirectory)
+    private static Diagnostic? CopyModules(string modulesDirectory, string outputDirectory)
     {
         try
         {
@@ -342,16 +348,6 @@ public sealed class ContentBuildService
             foreach (var file in Directory.GetFiles(modulesDirectory, "*.dll"))
             {
                 files.Add($"{ModuleFolder.Name}/{Path.GetFileName(file)}", file);
-            }
-
-            // Files directly in definitions/ are engine content and are already in the bundle.
-            foreach (var folder in Directory.Exists(sourceDefinitions) ? Directory.GetDirectories(sourceDefinitions) : [])
-            {
-                foreach (var file in Directory.GetFiles(folder, "*.json", SearchOption.AllDirectories))
-                {
-                    var relative = Path.GetRelativePath(sourceDefinitions, file).Replace('\\', '/');
-                    files.Add($"definitions/{relative}", file);
-                }
             }
 
             outputDirectory = ContentPaths.ResolveRealPath(outputDirectory);
