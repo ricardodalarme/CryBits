@@ -1,0 +1,197 @@
+using CryBits.Content.Assets;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Rendering.DrawLists;
+using CryBits.Rendering.Views;
+
+namespace CryBits.Rendering.Animation;
+
+/// <summary>
+/// One drawable layer of an entity's composed look.
+/// </summary>
+/// <param name="Sheet">The sprite sheet asset drawn by the layer.</param>
+/// <param name="Role">The look role of the layer.</param>
+/// <param name="Destination">The destination rectangle in draw-list space.</param>
+/// <param name="Source">The source frame rectangle, or <see langword="null"/> for a whole texture.</param>
+/// <param name="Tint">The colour multiplied into the layer.</param>
+/// <param name="Order">The effective sort order for the entity's facing.</param>
+public readonly record struct ResolvedLookLayer(
+    AssetId Sheet,
+    LookLayerRole Role,
+    RectF Destination,
+    RectF? Source,
+    Rgba Tint,
+    int Order);
+
+/// <summary>
+/// Resolves an entity's avatar into ordered layers, applying the chosen look and worn equipment.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The server sends the look identity and what the character wears; this resolver reads the content
+/// definitions to compose the layers. Equipment hides roles first and then adds its layers, so a
+/// helmet can remove the hair layer and a sword can add a weapon layer. Layers are sorted by their
+/// effective order for the entity's facing direction, with the authored order breaking ties.
+/// </para>
+/// <para>
+/// A player without a resolvable look falls back to the appearance's sprite; an NPC has no look and
+/// draws its definition sprite as a single body layer. When no layer resolves, the result is empty
+/// and the caller draws nothing.
+/// </para>
+/// </remarks>
+public static class CharacterLookResolver
+{
+    /// <summary>Resolves every drawable layer of an entity at a shared tick.</summary>
+    /// <param name="entity">The entity to draw.</param>
+    /// <param name="assets">The asset catalog used to resolve layer sheets.</param>
+    /// <param name="definitions">The content definitions used for looks and equipment, or <see langword="null"/> for the sprite fallback.</param>
+    /// <param name="cue">A transient event animation, when one is active for the entity.</param>
+    /// <param name="tick">The shared animation clock tick.</param>
+    /// <param name="shown">The world position the entity is drawn at.</param>
+    /// <param name="worldUnitsPerPixel">How many world units one art pixel covers.</param>
+    /// <returns>The layers in draw order.</returns>
+    /// <exception cref="ArgumentNullException">
+    /// <paramref name="entity"/> or <paramref name="assets"/> is <see langword="null"/>.
+    /// </exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="worldUnitsPerPixel"/> is not positive.</exception>
+    public static ResolvedLookLayer[] ResolveLayers(
+        ReplicaEntity entity,
+        AssetCatalog assets,
+        DefinitionSet? definitions,
+        CharacterAnimationCue? cue,
+        ulong tick,
+        WorldPosition shown,
+        int worldUnitsPerPixel)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        ArgumentNullException.ThrowIfNull(assets);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(worldUnitsPerPixel);
+
+        List<LayerSource> layers = CollectLayers(entity, definitions);
+        if (layers.Count == 0)
+        {
+            return [];
+        }
+
+        Direction facing = Facing(entity);
+        layers.Sort((left, right) =>
+        {
+            int comparison = left.Layer.OrderFor(facing).CompareTo(right.Layer.OrderFor(facing));
+            return comparison != 0 ? comparison : left.Sequence.CompareTo(right.Sequence);
+        });
+
+        var resolved = new List<ResolvedLookLayer>(layers.Count);
+        foreach (LayerSource source in layers)
+        {
+            if (!assets.TryGet(source.Layer.Sheet, out AssetDescriptor? descriptor)
+                || descriptor is null
+                || descriptor.Width <= 0
+                || descriptor.Height <= 0)
+            {
+                continue;
+            }
+
+            RectF? frame = CharacterAnimationPlayer.ResolveFrame(
+                entity,
+                descriptor,
+                cue,
+                tick,
+                shown,
+                worldUnitsPerPixel);
+            if (frame is null && descriptor.Kind == AssetKind.SpriteSheet)
+            {
+                // A sheet whose frame cannot be resolved must not draw as one oversized sprite.
+                continue;
+            }
+
+            var destination = new RectF(
+                shown.X - (int)((long)descriptor.PivotX * worldUnitsPerPixel),
+                shown.Y - (int)((long)descriptor.PivotY * worldUnitsPerPixel),
+                (int)((long)(frame?.Width ?? descriptor.Width) * worldUnitsPerPixel),
+                (int)((long)(frame?.Height ?? descriptor.Height) * worldUnitsPerPixel));
+            var tint = source.Layer.Tint is { } colour
+                ? new Rgba(colour.R, colour.G, colour.B, colour.A)
+                : Rgba.White;
+            resolved.Add(new ResolvedLookLayer(
+                source.Layer.Sheet,
+                source.Layer.Role,
+                destination,
+                frame,
+                tint,
+                source.Layer.OrderFor(facing)));
+        }
+
+        return [.. resolved];
+    }
+
+    private static List<LayerSource> CollectLayers(ReplicaEntity entity, DefinitionSet? definitions)
+    {
+        var layers = new List<LayerSource>();
+        ClassDefinition? characterClass = null;
+        if (definitions is not null
+            && entity.Profile is { } profile
+            && definitions.Classes.TryGet(profile.Class, out ClassDefinition? found))
+        {
+            characterClass = found;
+        }
+
+        LookDefinition? look = null;
+        if (characterClass is not null
+            && entity.Appearance.HasLook
+            && characterClass.TryGetLook(entity.Appearance.Look.Value, out LookDefinition? foundLook))
+        {
+            look = foundLook;
+        }
+
+        if (look is not null)
+        {
+            foreach (LookLayer layer in look.Layers)
+            {
+                layers.Add(new LayerSource(layer, layers.Count));
+            }
+        }
+        else if (!entity.Appearance.Sprite.IsEmpty)
+        {
+            layers.Add(new LayerSource(
+                new LookLayer
+                {
+                    Role = LookLayerRole.Body,
+                    Sheet = entity.Appearance.Sprite,
+                },
+                0));
+        }
+
+        if (definitions is not null && entity.Equipment is { } equipment)
+        {
+            for (var slot = 0; slot < equipment.Slots.Length; slot++)
+            {
+                InventorySlotView worn = equipment[slot];
+                if (worn.IsEmpty
+                    || !definitions.Items.TryGet(worn.Item, out ItemDefinition? item)
+                    || item.Appearance is not { } appearance)
+                {
+                    continue;
+                }
+
+                foreach (LookLayerRole hidden in appearance.HideRoles)
+                {
+                    layers.RemoveAll(candidate => candidate.Layer.Role == hidden);
+                }
+
+                foreach (LookLayer layer in appearance.AddLayers)
+                {
+                    layers.Add(new LayerSource(layer, layers.Count));
+                }
+            }
+        }
+
+        return layers;
+    }
+
+    private static Direction Facing(ReplicaEntity entity) =>
+        entity.Position.Facing == Direction.None ? Direction.Down : entity.Position.Facing;
+
+    private readonly record struct LayerSource(LookLayer Layer, int Sequence);
+}

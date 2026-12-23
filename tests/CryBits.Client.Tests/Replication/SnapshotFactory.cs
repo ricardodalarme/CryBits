@@ -150,14 +150,15 @@ internal static class SnapshotFactory
 
     public static byte[] Movement(byte heading, bool moving) => [heading, 0, moving ? (byte)1 : (byte)0];
 
-    public static byte[] Appearance(Guid sprite, int palette, byte gender, byte hair, byte body)
+    public static byte[] Appearance(Guid sprite, int palette, byte gender, byte hair, byte body, Guid? look = null)
     {
-        var bytes = new byte[23];
+        var bytes = new byte[39];
         sprite.TryWriteBytes(bytes);
         BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(16), palette);
         bytes[20] = gender;
         bytes[21] = hair;
         bytes[22] = body;
+        (look ?? Guid.Empty).TryWriteBytes(bytes.AsSpan(23));
         return bytes;
     }
 

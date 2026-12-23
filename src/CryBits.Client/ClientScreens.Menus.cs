@@ -16,6 +16,7 @@ public sealed partial class ClientScreens
     }
 
     private int _class;
+    private int _look;
     private string? _confirmDelete;
 
     /// <summary>What is wrong with a new account, or <see langword="null"/> when the server may be asked.</summary>
@@ -130,7 +131,22 @@ public sealed partial class ClientScreens
             }))];
         b.Lists["client.classes"] = () => [.. Classes.Select((c, index) => new ListEntry(
             $"{(index == _class ? "> " : string.Empty)}{Text(c.Name)}",
-            () => _class = index))];
+            () =>
+            {
+                _class = index;
+                _look = 0;
+            }))];
+        b.Lists["client.looks"] = () =>
+        {
+            if (SelectedClass is not { Looks.Length: > 0 } chosen)
+            {
+                return [new ListEntry(Local("ui.characters.no_look", "Default look"), () => { })];
+            }
+
+            return [.. chosen.Looks.Select((look, index) => new ListEntry(
+                $"{(index == _look ? "> " : string.Empty)}{Text(look.Name)}",
+                () => _look = index))];
+        };
         b.Values["client.class_info"] = () => SelectedClass is { } chosen
             ? (chosen.Description is { } about ? Text(about) + "\n" : string.Empty)
                 + Format(
@@ -162,6 +178,7 @@ public sealed partial class ClientScreens
             Local("ui.screen.characters.new_title", "New character");
         b.Values["screen.characters.name"] = () => Local("ui.screen.characters.name", "Name");
         b.Values["screen.characters.class"] = () => Local("ui.screen.characters.class", "Class");
+        b.Values["screen.characters.look"] = () => Local("ui.screen.characters.look", "Look");
         b.Values["screen.characters.create"] = () =>
             Local("ui.screen.characters.create", "Create character");
         b.Values["screen.characters.logout"] = () => Local("ui.screen.characters.logout", "Log out");
@@ -170,6 +187,11 @@ public sealed partial class ClientScreens
     private IReadOnlyList<ClassDefinition> Classes => [.. Content.Definitions.Classes.All];
 
     private ClassDefinition? SelectedClass => Classes.ElementAtOrDefault(_class);
+
+    private LookDefinition? SelectedLook =>
+        SelectedClass is { } chosen && _look >= 0 && _look < chosen.Looks.Length
+            ? chosen.Looks[_look]
+            : null;
 
     private string ClassName(string id) =>
         Classes.FirstOrDefault(c => c.Id.Value.ToString("D") == id) is { } found
@@ -230,7 +252,10 @@ public sealed partial class ClientScreens
 
         Run(async () =>
         {
-            ClientCommandResult result = await _session.CreateCharacterAsync(name, SelectedClass?.Id.Value ?? Guid.Empty);
+            ClientCommandResult result = await _session.CreateCharacterAsync(
+                name,
+                SelectedClass?.Id.Value ?? Guid.Empty,
+                SelectedLook?.Id.Value ?? Guid.Empty);
             Status = result.Succeeded
                 ? Format("ui.characters.ready", "{0} is ready. Press Play.", name)
                 : result.Error!;

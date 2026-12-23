@@ -59,7 +59,10 @@ internal sealed partial class WorldView : IDisposable
         images = new WithFontPage(images, page);
         _content = content;
         _replica = replica;
-        _scenes = new SceneBuilder(new MapSceneBuilder(content.Assets, content.Rules.TileSize), content.Assets);
+        _scenes = new SceneBuilder(
+            new MapSceneBuilder(content.Assets, content.Rules.TileSize),
+            content.Assets,
+            content.Definitions);
         _batch = new SpriteBatch(device);
         _adapter = new SpriteBatchAdapter(_batch);
         _textures = new TextureCache(images, new MonoGameTextureFactory(device));

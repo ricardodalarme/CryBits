@@ -77,6 +77,22 @@ public sealed class StarterGameContentTests
             Assert.True(game.Localization.HasKey(new LocalizationKey("quest.spiders.name")));
             Assert.True(game.Localization.HasKey(new LocalizationKey("dialogue.shopkeeper.start")));
             Assert.True(game.Localization.HasKey(new LocalizationKey("dialogue.elder.offer")));
+
+            Assert.All(game.Definitions.Classes.Items, static characterClass =>
+            {
+                Assert.True(characterClass.Looks.Length >= 2, $"{characterClass.Name.Value} should offer at least two looks.");
+                Assert.All(characterClass.Looks, static look => Assert.NotEmpty(look.Layers));
+            });
+            Assert.True(game.Localization.HasKey(new LocalizationKey("look.knight.ember.name")));
+
+            ItemDefinition sword = game.Definitions.Items.Get(
+                new ContentId<ItemDefinition>(Guid.Parse("0b1de99b-9414-59df-a0c0-9fbb9833456c")));
+            Assert.NotNull(sword.Appearance);
+            Assert.Equal(LookLayerRole.Weapon, Assert.Single(sword.Appearance!.AddLayers).Role);
+            ItemDefinition helmet = game.Definitions.Items.Get(
+                new ContentId<ItemDefinition>(Guid.Parse("d06bf496-4ac8-573d-9ff6-e8b71eee1afc")));
+            Assert.NotNull(helmet.Appearance);
+            Assert.Contains(LookLayerRole.Hair, helmet.Appearance!.HideRoles);
         }
         finally
         {

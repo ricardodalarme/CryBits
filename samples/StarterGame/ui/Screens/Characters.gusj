@@ -698,7 +698,7 @@
           "Name": "ClassList.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 100.0
+          "ValueAsFloat": 74.0
         },
         {
           "Name": "ClassList.HeightUnits",
@@ -740,7 +740,7 @@
           "Name": "ClassInfo.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 212.0
+          "ValueAsFloat": 262.0
         },
         {
           "Name": "ClassInfo.XUnits",
@@ -794,7 +794,7 @@
           "Name": "ClassInfo.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 66.0
+          "ValueAsFloat": 54.0
         },
         {
           "Name": "ClassInfo.HeightUnits",
@@ -818,7 +818,7 @@
           "Name": "CreateButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 286.0
+          "ValueAsFloat": 322.0
         },
         {
           "Name": "CreateButton.XUnits",
@@ -860,7 +860,7 @@
           "Name": "CreateButton.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 36.0
+          "ValueAsFloat": 32.0
         },
         {
           "Name": "CreateButton.HeightUnits",
@@ -896,7 +896,7 @@
           "Name": "Status.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 336.0
+          "ValueAsFloat": 360.0
         },
         {
           "Name": "Status.XUnits",
@@ -950,7 +950,7 @@
           "Name": "Status.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 36.0
+          "ValueAsFloat": 28.0
         },
         {
           "Name": "Status.HeightUnits",
@@ -980,7 +980,7 @@
           "Name": "LogoutButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 378.0
+          "ValueAsFloat": 388.0
         },
         {
           "Name": "LogoutButton.XUnits",
@@ -1022,7 +1022,7 @@
           "Name": "LogoutButton.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 30.0
+          "ValueAsFloat": 26.0
         },
         {
           "Name": "LogoutButton.HeightUnits",
@@ -1089,6 +1089,144 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "screen.characters.logout"
+        },
+        {
+          "Name": "LookCaption.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "LookCaption.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 350.0
+        },
+        {
+          "Name": "LookCaption.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 184.0
+        },
+        {
+          "Name": "LookCaption.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "LookCaption.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "LookCaption.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "LookCaption.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "LookCaption.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "LookCaption.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.characters.look"
+        },
+        {
+          "Name": "LookList.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "LookList.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 350.0
+        },
+        {
+          "Name": "LookList.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 204.0
+        },
+        {
+          "Name": "LookList.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "LookList.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "LookList.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "LookList.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "LookList.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 290.0
+        },
+        {
+          "Name": "LookList.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "LookList.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 52.0
+        },
+        {
+          "Name": "LookList.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "LookList.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "LookList.StackSpacing",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 6.0
+        },
+        {
+          "Name": "LookList.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "client.looks"
         }
       ]
     }
@@ -1132,6 +1270,14 @@
     },
     {
       "Name": "ClassList",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "LookCaption",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "LookList",
       "BaseType": "Container"
     },
     {
