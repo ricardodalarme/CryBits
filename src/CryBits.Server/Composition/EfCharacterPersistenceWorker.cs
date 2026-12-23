@@ -86,18 +86,23 @@ public sealed class EfCharacterPersistenceWorker : ICharacterPersistenceWorker
     public bool CanEnqueueTrades(int count) => _worker.CanEnqueueTogether(count);
 
     /// <inheritdoc />
-    public bool TryEnqueueTrade(
+    public bool TryEnqueueJointSave(
         CryBits.Persistence.Models.CharacterRecord first,
         CryBits.Persistence.Models.CharacterRecord second,
-        string tradeJson)
+        string changeType,
+        string changeJson,
+        Guid changeId)
     {
         var now = _timeProvider.GetUtcNow();
         return _worker.TryEnqueueTogether(
             first,
             second,
             new CryBits.Persistence.Outbox.OutboxMessage(
-                Guid.CreateVersion7(now), "trade.committed", tradeJson, now, ProcessedAt: null, Attempts: 0));
+                changeId, changeType, changeJson, now, ProcessedAt: null, Attempts: 0));
     }
+
+    /// <inheritdoc />
+    public bool IsJointSavePending(Guid changeId) => _worker.IsJointSavePending(changeId);
 
     /// <inheritdoc />
     public async Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)

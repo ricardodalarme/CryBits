@@ -61,6 +61,7 @@ namespace CryBits.Simulation.Systems.GroundItems;
         typeof(VitalsComponent),
         typeof(NpcState),
         typeof(InventoryState),
+        typeof(EquipmentState),
         typeof(PlayerProfile),
     ],
     Writes = [typeof(InventoryState), typeof(GroundItem), typeof(Position)],
@@ -167,7 +168,7 @@ public sealed class GroundItemSystem : ISystem
             return;
         }
 
-        if (!context.Content.Definitions.Items.TryGet(stack.Item, out _))
+        if (!context.Content.Definitions.Items.TryGet(stack.Item, out var itemDefinition))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
@@ -205,6 +206,7 @@ public sealed class GroundItemSystem : ISystem
                 OwnerEquipment = world.Has<EquipmentState>(command.Actor)
                     ? world.Read<EquipmentState>(command.Actor)
                     : null,
+                MaxStack = itemDefinition.Stackable ? Math.Max(1, itemDefinition.MaxStack) : 1,
             };
 
             if (!_custody.TryRecordDrop(in drop))

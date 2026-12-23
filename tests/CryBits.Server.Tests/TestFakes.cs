@@ -329,10 +329,14 @@ internal sealed class RecordingPersistenceWorker : Persistence.ICharacterPersist
 
     public bool CanEnqueueTrades(int count) => true;
 
-    public bool TryEnqueueTrade(
+    public bool TryEnqueueJointSave(
         CryBits.Persistence.Models.CharacterRecord first,
         CryBits.Persistence.Models.CharacterRecord second,
-        string tradeJson) => true;
+        string changeType,
+        string changeJson,
+        Guid changeId) => true;
+
+    public bool IsJointSavePending(Guid changeId) => false;
 
     public Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)
     {

@@ -5,6 +5,7 @@ using CryBits.Core.Results;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Repositories;
 using CryBits.Server.Characters;
+using CryBits.Server.Persistence;
 using CryBits.Server.Sessions;
 
 namespace CryBits.Server.Tests.Characters;
@@ -202,6 +203,27 @@ public sealed class CharacterServiceTests
     }
 
     [Fact]
+    public async Task Select_removes_a_live_ground_escrow_before_building_the_spawn_components()
+    {
+        var repository = new FakeCharacterRepository();
+        var record = TestData.Character();
+        repository.Characters[record.Id] = record;
+        var escrow = new RecordingLiveEscrow(record.Id);
+        var service = Service(repository, new FakePartyMembershipService(), escrow);
+
+        var result = await service.SelectAsync(
+            record.AccountId,
+            record.Id,
+            accessLevel: 0,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal(1, escrow.Calls);
+        Assert.Equal(0, result.Value.Components.Inventory.UsedSlotCount);
+        Assert.Empty(result.Value.Record.State.Inventory);
+    }
+
+    [Fact]
     public async Task Rejects_a_character_owned_by_another_account()
     {
         var repository = new FakeCharacterRepository();
@@ -275,10 +297,29 @@ public sealed class CharacterServiceTests
 
     private static CharacterService Service(
         ICharacterRepository repository,
-        IPartyService parties) =>
+        IPartyService parties,
+        ILiveItemCustodyLoad? liveEscrow = null) =>
         new(
             new FakePersistenceStoreFactory(new FakeAccountRepository(), repository, new FakePartyRepository()),
-            parties);
+            parties,
+            liveEscrow: liveEscrow);
+}
+
+/// <summary>A live-escrow load stub that removes the whole fixture inventory once.</summary>
+internal sealed class RecordingLiveEscrow(Guid expectedCharacterId) : ILiveItemCustodyLoad
+{
+    public int Calls { get; private set; }
+
+    public CharacterRecord ExcludeLiveEscrow(CharacterRecord record)
+    {
+        Assert.Equal(expectedCharacterId, record.Id);
+        Calls++;
+        return record.WithState(
+            record.State with { Inventory = [] },
+            record.ContentRevision,
+            record.UpdatedAt,
+            record.LastSeenAt);
+    }
 }
 
 /// <summary>Verifies the drain-time party leave and trade cancellation.</summary>

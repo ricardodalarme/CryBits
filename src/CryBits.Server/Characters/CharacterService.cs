@@ -25,6 +25,7 @@ public sealed class CharacterService : ICharacterService
     private readonly IPartyService _parties;
     private readonly TimeProvider _timeProvider;
     private readonly CharacterClaims _claims;
+    private readonly ILiveItemCustodyLoad? _liveEscrow;
 
     // One server owns the database, so counting and inserting under one lock keeps the cap.
     private readonly SemaphoreSlim _createGate = new(1, 1);
@@ -34,17 +35,23 @@ public sealed class CharacterService : ICharacterService
     /// <param name="parties">The party membership service.</param>
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
     /// <param name="claims">The registry of characters in use, shared with the sessions.</param>
+    /// <param name="liveEscrow">
+    /// The adjustment that removes stacks still live on the ground from the loaded record, or
+    /// <see langword="null"/> when the host keeps no durable item custody.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public CharacterService(
         IPersistenceStoreFactory storeFactory,
         IPartyService parties,
         TimeProvider? timeProvider = null,
-        CharacterClaims? claims = null)
+        CharacterClaims? claims = null,
+        ILiveItemCustodyLoad? liveEscrow = null)
     {
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
         _parties = parties ?? throw new ArgumentNullException(nameof(parties));
         _timeProvider = timeProvider ?? TimeProvider.System;
         _claims = claims ?? new CharacterClaims();
+        _liveEscrow = liveEscrow;
     }
 
     /// <inheritdoc />
@@ -237,6 +244,14 @@ public sealed class CharacterService : ICharacterService
         {
             return Result<CharacterSpawnRequest>.Fail(
                 CharacterErrors.PersistenceFailedError(party.Error));
+        }
+
+        // A dropped stack still live on the ground is held in the durable record too, so it must be removed
+        // here, before the spawn components and the session snapshot are built, or the reconnect would see
+        // it on both sides and the next save would overlay it again.
+        if (_liveEscrow is not null)
+        {
+            record = _liveEscrow.ExcludeLiveEscrow(record);
         }
 
         if (party.Value is not null)

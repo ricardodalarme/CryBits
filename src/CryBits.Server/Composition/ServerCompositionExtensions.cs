@@ -17,6 +17,7 @@ using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Modules;
+using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Simulation.Snapshots;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -189,6 +190,8 @@ public static class ServerCompositionExtensions
         // repository wiring is the persistence worker's job, and the tick must never block on storage. They
         // are registered as singletons so a drain step can be attached without re-composing the layout.
         services.TryAddSingleton<ITradeJournal>(provider => provider.GetRequiredService<TickCharacterPersistence>());
+        services.TryAddSingleton<IItemCustodyJournal>(provider => provider.GetRequiredService<TickCharacterPersistence>());
+        services.TryAddSingleton<ILiveItemCustodyLoad>(provider => provider.GetRequiredService<TickCharacterPersistence>());
         services.TryAddSingleton(static _ => new BoundedPartyStore());
         services.TryAddSingleton<IPartyStore>(provider => provider.GetRequiredService<BoundedPartyStore>());
 
@@ -213,7 +216,8 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<ContentReadinessState>().Snapshot,
                 effectHandlers: provider.GetService<EffectHandlerRegistry>(),
                 modules: provider.GetRequiredService<GameModel>().Server(),
-                services: provider));
+                services: provider,
+                itemCustody: provider.GetRequiredService<IItemCustodyJournal>()));
         services.TryAddSingleton<IServerZoneLayout>(provider =>
             provider.GetRequiredService<ProductionServerZoneLayout>());
 

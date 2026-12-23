@@ -143,6 +143,17 @@ public sealed class CharacterPersistenceWorker
         }
     }
 
+    /// <summary>Whether the joint save with this exact change identity has not been stored yet.</summary>
+    /// <param name="changeId">The outbox message identity of the pair.</param>
+    /// <returns><see langword="true"/> while that pair is still waiting or being written.</returns>
+    public bool IsJointSavePending(Guid changeId)
+    {
+        lock (_gate)
+        {
+            return _groups.Exists(group => group.Change.Id == changeId);
+        }
+    }
+
     /// <summary>Queues a snapshot for durable storage.</summary>
     /// <param name="snapshot">The immutable record the server captured.</param>
     /// <param name="priority">The urgency of the write.</param>

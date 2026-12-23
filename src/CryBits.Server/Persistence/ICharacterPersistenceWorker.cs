@@ -31,7 +31,7 @@ public interface ICharacterPersistenceWorker
     /// <returns><see langword="true"/> while a write is waiting or running.</returns>
     bool HasPending(Guid characterId);
 
-    /// <summary>Whether a number of joint trade saves would still fit the worker's queue.</summary>
+    /// <summary>Whether a number of joint saves would still fit the worker's queue.</summary>
     /// <param name="count">The number of joint saves about to be staged.</param>
     /// <returns>
     /// <see langword="true"/> when the worker is still accepting snapshots and that many joint saves fit
@@ -39,15 +39,28 @@ public interface ICharacterPersistenceWorker
     /// </returns>
     bool CanEnqueueTrades(int count);
 
-    /// <summary>Queues two characters that traded, to be written in one transaction with the trade record.</summary>
-    /// <param name="first">The first character after the trade.</param>
-    /// <param name="second">The second character after the trade.</param>
-    /// <param name="tradeJson">The trade record.</param>
+    /// <summary>Queues two characters that changed together, to be written in one transaction with the change record.</summary>
+    /// <param name="first">The first character after the change.</param>
+    /// <param name="second">The second character after the change.</param>
+    /// <param name="changeType">The stable outbox type of the change record that describes the pair.</param>
+    /// <param name="changeJson">The opaque change record written in the same transaction.</param>
+    /// <param name="changeId">The identity of the change record, used to query whether this exact pair is stored.</param>
     /// <returns><see langword="true"/> when the pair was accepted.</returns>
-    bool TryEnqueueTrade(
+    bool TryEnqueueJointSave(
         CryBits.Persistence.Models.CharacterRecord first,
         CryBits.Persistence.Models.CharacterRecord second,
-        string tradeJson);
+        string changeType,
+        string changeJson,
+        Guid changeId);
+
+    /// <summary>Whether the joint save with this exact change identity is still pending.</summary>
+    /// <param name="changeId">The identity supplied when the pair was enqueued.</param>
+    /// <returns><see langword="true"/> while that pair has not been stored or given up.</returns>
+    /// <remarks>
+    /// This is the explicit pair-stored completion signal: a poll of <see cref="HasPending"/> could match a
+    /// different save of the same character and release the trade fact too early.
+    /// </remarks>
+    bool IsJointSavePending(Guid changeId);
 
     /// <summary>Stops accepting snapshots and flushes everything already queued.</summary>
     /// <param name="timeout">The flush deadline, or <see langword="null"/> for the configured default.</param>

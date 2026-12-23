@@ -111,7 +111,14 @@ internal sealed class RepositoryWriteWorker : ICharacterPersistenceWorker
     public bool CanEnqueueTrades(int count) => true;
 
     /// <inheritdoc />
-    public bool TryEnqueueTrade(CharacterRecord first, CharacterRecord second, string tradeJson) => false;
+    public bool TryEnqueueJointSave(
+        CharacterRecord first,
+        CharacterRecord second,
+        string changeType,
+        string changeJson,
+        Guid changeId) => false;
+
+    public bool IsJointSavePending(Guid changeId) => false;
 
     /// <inheritdoc />
     public async Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)

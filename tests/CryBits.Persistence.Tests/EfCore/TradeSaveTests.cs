@@ -20,6 +20,34 @@ public sealed class TradeSaveTests
     }
 
     [Fact]
+    public async Task A_joint_save_reports_pending_by_its_change_identity_and_keeps_its_outbox_type()
+    {
+        var gateway = new FakeCharacterPersistenceGateway();
+        var (giver, taker) = Pair();
+        var worker = new CharacterPersistenceWorker(
+            gateway,
+            new CharacterPersistenceWorkerOptions { IdlePollInterval = TimeSpan.FromMilliseconds(1) });
+        var change = new OutboxMessage(
+            Guid.CreateVersion7(),
+            "item.custody.pickup",
+            "{\"schema\":1}",
+            TestData.Updated,
+            ProcessedAt: null,
+            Attempts: 0);
+
+        Assert.False(worker.IsJointSavePending(change.Id));
+        Assert.True(worker.TryEnqueueTogether(giver, taker, change));
+        Assert.True(worker.IsJointSavePending(change.Id));
+        Assert.False(worker.IsJointSavePending(Guid.CreateVersion7()));
+
+        var flush = await worker.FlushAsync(TimeSpan.FromSeconds(10));
+
+        Assert.True(flush.IsComplete);
+        Assert.False(worker.IsJointSavePending(change.Id));
+        Assert.Equal("item.custody.pickup", Assert.Single(Assert.Single(gateway.JointChanges)).Type);
+    }
+
+    [Fact]
     public async Task A_failed_trade_save_is_retried_as_a_pair_with_the_newest_state()
     {
         var gateway = new FakeCharacterPersistenceGateway { FailJointSaves = 2 };

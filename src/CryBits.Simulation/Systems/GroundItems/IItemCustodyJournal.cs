@@ -62,6 +62,12 @@ public readonly record struct ItemDropCustody(
 {
     /// <summary>The owner's equipment at the drop, or <see langword="null"/> when it has none.</summary>
     public EquipmentState? OwnerEquipment { get; init; }
+
+    /// <summary>
+    /// The item's stack cap at the drop, or zero when the caller supplies none. The durable overlay uses it
+    /// so a returned or escrowed stack is never merged past the authored cap.
+    /// </summary>
+    public int MaxStack { get; init; }
 }
 
 /// <summary>

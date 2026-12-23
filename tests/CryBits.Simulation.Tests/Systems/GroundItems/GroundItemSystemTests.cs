@@ -196,6 +196,36 @@ public sealed class GroundItemSystemTests
         Assert.Equal(groundKey, discarded);
     }
 
+    /// <summary>The system declares every component it reads, including equipment, and the graph validates.</summary>
+    [Fact]
+    public void The_system_declares_equipment_as_a_read_and_the_graph_validates()
+    {
+        var descriptor = SystemDescriptor.FromInstance(new GroundItemSystem());
+
+        Assert.Contains(typeof(EquipmentState), descriptor.Reads);
+        Assert.Contains(typeof(InventoryState), descriptor.Writes);
+        Assert.Contains(typeof(GroundItem), descriptor.Writes);
+
+        var zone = new GroundZone(GroundItemTestKit.NewContent());
+
+        Assert.NotNull(zone.Graph);
+    }
+
+    /// <summary>A drop carries the authored stack cap so a durable overlay never merges past it.</summary>
+    [Fact]
+    public void A_drop_records_the_item_stack_cap()
+    {
+        var custody = new RecordingCustody();
+        var zone = new GroundZone(GroundItemTestKit.NewContent(), custody: custody);
+        var owner = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 4)));
+
+        zone.AddCommand(new DropItemCommand(owner, 1, 0, 2));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        var drop = Assert.Single(custody.Drops);
+        Assert.Equal(5, drop.MaxStack);
+    }
+
     private sealed class RecordingCustody : IItemCustodyJournal
     {
         public bool AcceptDrops { get; set; } = true;
