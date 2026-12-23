@@ -45,7 +45,8 @@ What we do.
 **Costs.** What gets worse, and what would make us change our mind.
 ```
 
-One page at most. Only the owner accepts an ADR that changes what players or game makers get.
+One page at most. The orchestrator accepts ADRs (delegated by the owner on 2026-12-23)
+and lists them in its report.
 Never rewrite an accepted one: add a new one and mark the old one as replaced.
 
 ## Documentation

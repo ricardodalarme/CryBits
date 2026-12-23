@@ -1,18 +1,18 @@
 ---
 name: implementing-tickets
-description: Takes one CryBits ticket from claim to a reviewed, committed lane, using an isolated worktree, small steps, gates and an evidence-based report. Use when implementing, fixing or continuing any ticket in .work or any change under src or tests.
+description: Takes a CryBits pack or ticket from claim to a played, committed lane, using an isolated worktree, small steps, checks and an evidence-based report. Use when implementing, fixing or continuing any ticket in .work or any change under src or tests.
 ---
 
-# Implementing a ticket
+# Implementing a pack or ticket
 
 ```text
 - [ ] 1 Read the ticket, its epic, the architecture page and the ADRs it names
 - [ ] 2 Confirm the problem still exists in the code
 - [ ] 3 Work in the lane's worktree
 - [ ] 4 Write the failing test first when behaviour changes
-- [ ] 5 Make the smallest change that meets "Accept when"
-- [ ] 6 Use the feature the way a player or game maker would
-- [ ] 7 Run ./eng/gates.sh
+- [ ] 5 Get the smallest playable version through all layers, then add the rest of the ticket
+- [ ] 6 Play it with ./eng/play.py and look at the pictures
+- [ ] 7 Run ./eng/gates-fast.sh new-architecture
 - [ ] 8 Commit in logical steps, then report
 ```
 
@@ -31,19 +31,19 @@ edit in the main checkout.
 
 ## While working
 
-- Build and test only the affected project while you iterate. Run the full gates at the end.
+- Build and test only the affected project while you iterate. Landing runs everything.
+- `eng/play.py stop` after changing code; the next call builds and starts it again.
 - Search for an existing type before adding one. This codebase already has most basics.
 - Replace what the ticket replaces. Do not leave the old path beside the new one unless the
   ticket asks for both.
 - Found another problem? Write it in the ticket log. Do not fix it here.
-- Two failed attempts at the same problem: stop, write down what you know, and look at the
-  design or the library's documentation.
+- Two failed attempts at the same problem: write down what you know, read the design or the
+  library's documentation, and take another approach. If that fails too, leave it out and say so.
 
 ## Not allowed to make a build pass
 
 Skipping or weakening a test, raising a budget, adding a retry or sleep, suppressing a
-warning without a reason, catching and ignoring an exception, or editing a shared file your
-ticket does not list.
+warning without a reason, or catching and ignoring an exception.
 
 ## Report
 
