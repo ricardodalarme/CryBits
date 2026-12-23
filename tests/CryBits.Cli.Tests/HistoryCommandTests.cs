@@ -37,6 +37,12 @@ public sealed class HistoryCommandTests
             Assert.Equal("Shop", entries[0].GetProperty("reason").GetString());
             Assert.Equal("Created", entries[0].GetProperty("kind").GetString());
             var traceId = entries[0].GetProperty("traceId").GetString()!;
+            Assert.Equal("Aria", followJson.RootElement.GetProperty("names").GetProperty(CharacterId.ToString("D")).GetString());
+
+            var followText = await RunAsync(ct, "history", "follow", traceId, "--database", connection);
+            Assert.Equal(0, followText.ExitCode);
+            Assert.Contains("Aria", followText.Output, StringComparison.Ordinal);
+            Assert.DoesNotContain(CharacterId.ToString("D"), followText.Output, StringComparison.Ordinal);
 
             var byTrace = await RunAsync(ct, "history", "follow", traceId, "--database", connection, "--json");
             Assert.Equal(0, byTrace.ExitCode);

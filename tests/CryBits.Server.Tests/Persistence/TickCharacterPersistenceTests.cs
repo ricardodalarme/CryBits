@@ -1493,7 +1493,7 @@ public sealed class TickCharacterPersistenceTests
     }
 
     [Fact]
-    public void A_stale_pre_drop_projection_does_not_bring_back_a_dropped_stack()
+    public void A_stale_pre_drop_projection_is_refused_and_the_returned_stack_is_saved_once()
     {
         var worker = new FakeWorker();
         var persistence = NewPersistence(worker, metrics: null);
@@ -1507,6 +1507,7 @@ public sealed class TickCharacterPersistenceTests
 
         var snapshot = PersistenceTestKit.Snapshot(tick: 10);
         var item = snapshot.Inventory.GetSlot(3).Item;
+        var originalTotal = TotalItems(snapshot.Inventory);
         var afterDrop = snapshot.Inventory.WithAmount(3, 1);
         var groundKey = new EntityKey(Guid.CreateVersion7());
         var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
@@ -1517,19 +1518,21 @@ public sealed class TickCharacterPersistenceTests
             item,
             1,
             new Tick(20),
-            afterDrop);
+            afterDrop)
+        {
+            MaxStack = 10,
+        };
         Assert.True(persistence.TryRecordDrop(in drop));
 
         // A stale projection for an older tick is refused after the drop.
         Assert.False(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 15)));
 
+        // Tearing the zone down returns the stack; the queued pre-drop save is replaced, not added to.
         persistence.ForgetZoneGround(owner.State.Zone);
-        persistence.BeginTick(new Tick(30));
-        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 30, inventoryOverride: afterDrop)));
         Assert.Equal(1, persistence.Pump(new Tick(60)).Enqueued);
 
-        var saved = worker.Enqueued[0].Record;
-        Assert.Equal(1, saved.State.Inventory.Sum(slot => slot.Amount));
+        var saved = Assert.Single(worker.Enqueued).Record;
+        Assert.Equal(originalTotal, saved.State.Inventory.Sum(slot => slot.Amount));
     }
 
     [Fact]
