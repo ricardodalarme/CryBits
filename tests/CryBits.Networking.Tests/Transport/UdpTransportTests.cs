@@ -105,6 +105,19 @@ public sealed class UdpTransportTests
     }
 
     [Fact]
+    public async Task A_reader_that_falls_far_behind_is_disconnected()
+    {
+        var options = new UdpTransportOptions { SendQueue = new ChannelQueueOptions(1, BackpressurePolicy.Await) };
+        await using var pair = await Pair.CreateAsync(options);
+
+        Task[] sends = [.. Enumerable.Range(0, 100).Select(value =>
+            pair.Server.SendAsync(TestSessions.Payload(value), TestSessions.Send(ChannelKind.Control), Ct).AsTask())];
+
+        await Assert.ThrowsAsync<TransportException>(() => Task.WhenAll(sends).WaitAsync(TestSessions.Timeout, Ct));
+        Assert.NotNull(pair.Server.CloseReason);
+    }
+
+    [Fact]
     public async Task ReliableMessageNobodyCanHold_ClosesTheSession()
     {
         await using var pair = await Pair.CreateAsync(new UdpTransportOptions { InboundCapacity = 1 });

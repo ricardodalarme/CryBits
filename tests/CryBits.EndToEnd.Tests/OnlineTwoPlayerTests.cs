@@ -821,6 +821,8 @@ public sealed class OnlineTwoPlayerTests
         LiveClientSession? bruno = null;
         long proxyDropped = 0;
         long proxyForwarded = 0;
+        long proxyDuplicated = 0;
+        long proxyReordered = 0;
         try
         {
             server = await Server.StartAsync(folder, ct, deleteFolder: false);
@@ -996,6 +998,8 @@ public sealed class OnlineTwoPlayerTests
             {
                 proxyDropped += proxy.Dropped;
                 proxyForwarded += proxy.Forwarded;
+                proxyDuplicated += proxy.Duplicated;
+                proxyReordered += proxy.Reordered;
                 await proxy.DisposeAsync();
                 proxy = null;
             }
@@ -1019,6 +1023,8 @@ public sealed class OnlineTwoPlayerTests
             {
                 proxyDropped += proxy.Dropped;
                 proxyForwarded += proxy.Forwarded;
+                proxyDuplicated += proxy.Duplicated;
+                proxyReordered += proxy.Reordered;
                 Assert.True(proxyForwarded > 0, "the proxy forwarded traffic");
                 if (profile.LossPermille > 0)
                 {
@@ -1028,6 +1034,9 @@ public sealed class OnlineTwoPlayerTests
                 {
                     Assert.Equal(0, proxyDropped);
                 }
+
+                Assert.Equal(profile.DuplicationPermille > 0, proxyDuplicated > 0);
+                Assert.Equal(profile.ReorderPermille > 0, proxyReordered > 0);
             }
         }
         finally

@@ -833,6 +833,21 @@ is also the answer to network loss and address change.
   layer cannot stop a saturated link; these limits bound server CPU, memory and session
   amplification.
 
+### What a server owner can expect
+
+Tested on one computer, so this shows the limits work, not how much traffic a host can take.
+
+| Attack or bad link | What happens | Test |
+|---|---|---|
+| Loss 2.5 %, 20 % duplicates, 30 % reordered, and all together | Two players finish the slice, restart and return | `OnlineTwoPlayerTests` (seeded; a failure prints the seed) |
+| Connections that never show a token | They take no player slot | `UdpSecurityTests` |
+| A large message before the token | The connection is closed | `UdpSecurityTests` |
+| One address opening many sign-ins | At most 4 at once; 30 a minute | `LoginEndpointTests` |
+| Many movement inputs | At most 4 per message and one step per tick | `MovementFastChannelTests` |
+| A client that reads nothing | The tick and other players are not held up; it is dropped once it is about 2,300 reliable messages behind on one channel, or after LiteNetLib's silence timeout | `SnapshotTransportAndRateTests`, `UdpTransportTests` |
+
+A flood larger than the server's network connection still needs a firewall or host that filters it.
+
 ## Implementation seams and determinism
 
 Product code adds no wall-clock, unseeded random or id calls:
