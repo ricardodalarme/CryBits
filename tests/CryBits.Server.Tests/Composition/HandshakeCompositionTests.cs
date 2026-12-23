@@ -84,6 +84,8 @@ public sealed class HandshakeCompositionTests
         services.AddSingleton<IAuthenticationService>(authentication);
         services.RemoveAll<ICharacterService>();
         services.AddSingleton<ICharacterService>(characters);
+        services.RemoveAll<CryBits.Server.Admin.IBanService>();
+        services.AddSingleton<CryBits.Server.Admin.IBanService>(new NoBans());
 
         await using ServiceProvider provider = services.BuildServiceProvider();
         var content = OnlineServerHarness.BuildContent();
@@ -174,6 +176,38 @@ public sealed class HandshakeCompositionTests
             body.WrittenSpan);
         channel.Push(ChannelKind.Control, framed.WrittenMemory.ToArray());
         await Task.CompletedTask;
+    }
+
+    private sealed class NoBans : CryBits.Server.Admin.IBanService
+    {
+        public Task<bool> IsAddressBannedAsync(string? address, CancellationToken cancellationToken = default) =>
+            Task.FromResult(false);
+
+        public Task<bool> IsAccountBannedAsync(Guid accountId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(false);
+
+        public Task<bool> IsCharacterBannedAsync(Guid characterId, CancellationToken cancellationToken = default) =>
+            Task.FromResult(false);
+
+        public Task<Result<BanRecord>> BanAsync(
+            BanKind kind,
+            string target,
+            string? reason,
+            string bannedBy,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(Result<BanRecord>.Fail(CryBits.Server.Admin.BanErrors.PersistenceFailedError(
+                CryBits.Persistence.PersistenceErrors.InvalidStateError("bans disabled"))));
+
+        public Task<Result> UnbanAsync(
+            BanKind kind,
+            string target,
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(Result.Fail(CryBits.Server.Admin.BanErrors.PersistenceFailedError(
+                CryBits.Persistence.PersistenceErrors.InvalidStateError("bans disabled"))));
+
+        public Task<Result<System.Collections.Generic.IReadOnlyList<BanRecord>>> ListAsync(
+            CancellationToken cancellationToken = default) =>
+            Task.FromResult(Result<System.Collections.Generic.IReadOnlyList<BanRecord>>.Ok([]));
     }
 
     private sealed class FixedAuthenticationService : IAuthenticationService
