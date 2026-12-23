@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using CryBits.Networking.Abstractions;
+using CryBits.Networking.Security;
 using CryBits.Server.Composition;
 using CryBits.Server.Options;
 using CryBits.Server.Sessions;
@@ -19,11 +20,15 @@ internal sealed class ReplayPorts : IServerTransportFactory, ISessionCommandSink
     /// <summary>Where the server listens.</summary>
     public TransportAddress Address { get; private set; }
 
+    /// <summary>The connect-token authority shared with the in-process login endpoint.</summary>
+    public ConnectTokenAuthority? Authority { get; set; }
+
     public async ValueTask<ITransportListener> CreateAsync(CancellationToken cancellationToken)
     {
         ITransportListener listener = await new UdpServerTransportFactory(
             new ServerNetworkOptions { ListenPort = 0 },
-            maxSessions: 64).CreateAsync(cancellationToken).ConfigureAwait(false);
+            maxSessions: 64,
+            authority: Authority).CreateAsync(cancellationToken).ConfigureAwait(false);
         Address = listener.LocalAddress;
         return new Listener(listener, NextSessions);
     }
@@ -54,6 +59,10 @@ internal sealed class ReplayPorts : IServerTransportFactory, ISessionCommandSink
         public ConnectionMetrics Metrics => inner.Metrics;
 
         public TransportCloseReason? CloseReason => inner.CloseReason;
+
+        public SecureSessionClaims? SecureClaims => inner.SecureClaims;
+
+        public bool IsTrustedLoopback => inner.IsTrustedLoopback;
 
         public ValueTask SendAsync(ReadOnlyMemory<byte> payload, SendOptions options, CancellationToken ct) =>
             inner.SendAsync(payload, options, ct);
