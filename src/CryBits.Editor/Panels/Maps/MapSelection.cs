@@ -1,4 +1,5 @@
 using CryBits.Content.Assets;
+using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
@@ -26,11 +27,19 @@ public sealed record MapPaletteEntry(int Index, AssetId Asset, AssetDescriptor? 
     /// <summary>The tile flags the paint tool writes.</summary>
     public TileFlags Flags { get; init; }
 
+    /// <summary>The tileset that owns the autotile rule, or <see langword="null"/> for a plain asset entry.</summary>
+    public TilesetDefinition? Tileset { get; init; }
+
+    /// <summary>The autotile rule this palette entry paints, or <see langword="null"/> for a plain tile.</summary>
+    public AutotileDefinition? Autotile { get; init; }
+
     /// <summary>Whether the slot is an intentional empty tile.</summary>
     public bool IsEmpty => Asset.IsEmpty;
 
     /// <summary>The label shown by the palette picker.</summary>
-    public string DisplayText => Name is { } name
+    public string DisplayText => Autotile is { } autotile
+        ? FormattableString.Invariant($"{Name ?? "autotile"} · {autotile.Name} ({autotile.Layout})")
+        : Name is { } name
         ? name
         : IsEmpty
         ? FormattableString.Invariant($"{Index}: empty")

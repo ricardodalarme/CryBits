@@ -165,6 +165,62 @@ public static class AutotileRules
         return mask;
     }
 
+    /// <summary>Builds the raw eight-neighbour mask from a membership test.</summary>
+    /// <param name="matches">
+    /// Answers whether the tile at an offset relative to the centre belongs to the same autotile. The
+    /// offsets are passed in the <see cref="AutotileNeighbors"/> order, starting with north and moving
+    /// clockwise.
+    /// </param>
+    /// <returns>The raw eight-neighbour mask.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="matches"/> is <see langword="null"/>.</exception>
+    public static byte NeighborMask(Func<int, int, bool> matches)
+    {
+        ArgumentNullException.ThrowIfNull(matches);
+
+        var mask = 0;
+        if (matches(0, -1))
+        {
+            mask |= (byte)AutotileNeighbors.North;
+        }
+
+        if (matches(1, -1))
+        {
+            mask |= (byte)AutotileNeighbors.NorthEast;
+        }
+
+        if (matches(1, 0))
+        {
+            mask |= (byte)AutotileNeighbors.East;
+        }
+
+        if (matches(1, 1))
+        {
+            mask |= (byte)AutotileNeighbors.SouthEast;
+        }
+
+        if (matches(0, 1))
+        {
+            mask |= (byte)AutotileNeighbors.South;
+        }
+
+        if (matches(-1, 1))
+        {
+            mask |= (byte)AutotileNeighbors.SouthWest;
+        }
+
+        if (matches(-1, 0))
+        {
+            mask |= (byte)AutotileNeighbors.West;
+        }
+
+        if (matches(-1, -1))
+        {
+            mask |= (byte)AutotileNeighbors.NorthWest;
+        }
+
+        return (byte)mask;
+    }
+
     /// <summary>Resolves a raw eight-neighbour mask to a pattern slot.</summary>
     /// <param name="layout">The autotile layout.</param>
     /// <param name="rawMask">The raw neighbour bits.</param>
