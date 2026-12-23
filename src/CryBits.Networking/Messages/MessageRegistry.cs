@@ -75,6 +75,13 @@ public static class MessageRegistry
         Define<SnapshotAck>(MessageIds.SnapshotAck, MessageChannel.Control),
         Define<ModuleCommand>(MessageIds.ModuleCommand, MessageChannel.Commands),
         Define<ModuleEvent>(MessageIds.ModuleEvent, MessageChannel.Control),
+        Define<RequestPasswordReset>(MessageIds.RequestPasswordReset, MessageChannel.Control),
+        Define<PasswordResetRequested>(MessageIds.PasswordResetRequested, MessageChannel.Control),
+        Define<ResetPassword>(MessageIds.ResetPassword, MessageChannel.Control),
+        Define<ChangePassword>(MessageIds.ChangePassword, MessageChannel.Control),
+        Define<DeleteAccount>(MessageIds.DeleteAccount, MessageChannel.Control),
+        Define<DeleteAccountWithToken>(MessageIds.DeleteAccountWithToken, MessageChannel.Control),
+        Define<AccountActionResult>(MessageIds.AccountActionResult, MessageChannel.Control),
     }.ToFrozenDictionary(entry => entry.Id);
 
     private delegate bool Writer(object message, IBufferWriter<byte> output);

@@ -264,8 +264,56 @@ public sealed class GeneratedHandshakeMessageTests
         // A message, channel or component change is a deliberate protocol break: update this literal in the
         // same commit, never to make an accidental drift pass.
         Assert.Equal(
-            "22be22debc6bfe75e1685ef4e3a755ead4c63dd75b9fa134ae9fd821d81b3b01",
+            "6316edf2c5598be3abfdf56a0f757b67e7d22f6243b3599ff10914a37ff7955e",
             NetworkContract.Hash.ToHex());
+    }
+
+    [Fact]
+    public void Recovery_messages_RoundTrip_AndRedactSecrets()
+    {
+        var request = new RequestPasswordReset("hero", "ABCD-EFGH-JKMN-PQRS");
+        RequestPasswordReset decodedRequest =
+            RequestPasswordReset.ReadFrom(Encode(writer => request.WriteTo(writer)));
+        Assert.Equal("hero", decodedRequest.Username);
+        Assert.Equal("ABCD-EFGH-JKMN-PQRS", decodedRequest.RecoveryCode);
+        Assert.DoesNotContain("ABCD-EFGH-JKMN-PQRS", request.ToString(), StringComparison.Ordinal);
+
+        var requested = new PasswordResetRequested(0, "reset-token", "ABCD-EFGH-JKMN-PQRS");
+        PasswordResetRequested decodedRequested =
+            PasswordResetRequested.ReadFrom(Encode(writer => requested.WriteTo(writer)));
+        Assert.Equal("reset-token", decodedRequested.ResetToken);
+        Assert.Equal("ABCD-EFGH-JKMN-PQRS", decodedRequested.NewRecoveryCode);
+        Assert.DoesNotContain("reset-token", requested.ToString(), StringComparison.Ordinal);
+        Assert.DoesNotContain("ABCD-EFGH-JKMN-PQRS", requested.ToString(), StringComparison.Ordinal);
+
+        var reset = new ResetPassword("hero", "reset-token", "new-password");
+        ResetPassword decodedReset = ResetPassword.ReadFrom(Encode(writer => reset.WriteTo(writer)));
+        Assert.Equal("reset-token", decodedReset.ResetToken);
+        Assert.Equal("new-password", decodedReset.NewPassword);
+        Assert.Equal(nameof(ResetPassword), reset.ToString());
+
+        var change = new ChangePassword("old-password", "new-password");
+        ChangePassword decodedChange = ChangePassword.ReadFrom(Encode(writer => change.WriteTo(writer)));
+        Assert.Equal("old-password", decodedChange.CurrentPassword);
+        Assert.Equal("new-password", decodedChange.NewPassword);
+        Assert.Equal(nameof(ChangePassword), change.ToString());
+
+        var delete = new DeleteAccount("old-password");
+        DeleteAccount decodedDelete = DeleteAccount.ReadFrom(Encode(writer => delete.WriteTo(writer)));
+        Assert.Equal("old-password", decodedDelete.Password);
+        Assert.Equal(nameof(DeleteAccount), delete.ToString());
+
+        var deleteToken = new DeleteAccountWithToken("hero", "reset-token");
+        DeleteAccountWithToken decodedDeleteToken =
+            DeleteAccountWithToken.ReadFrom(Encode(writer => deleteToken.WriteTo(writer)));
+        Assert.Equal("hero", decodedDeleteToken.Username);
+        Assert.Equal("reset-token", decodedDeleteToken.ResetToken);
+        Assert.Equal(nameof(DeleteAccountWithToken), deleteToken.ToString());
+
+        var action = new AccountActionResult(0);
+        AccountActionResult decodedAction = AccountActionResult.ReadFrom(Encode(writer => action.WriteTo(writer)));
+        Assert.Equal((ushort)0, decodedAction.ErrorCode);
+        Assert.Contains("ErrorCode=0", action.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]

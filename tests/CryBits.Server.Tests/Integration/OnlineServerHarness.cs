@@ -420,6 +420,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         set => _registration = value;
     }
 
+    public IAccountRecoveryService? Recovery { get; set; }
+
     public CharacterRecord Character { get; }
 
     public PartyService PartyService { get; }
@@ -917,7 +919,9 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             Readiness,
             NullLogger<SessionHandshakePipeline>.Instance,
             _registration,
-            Claims);
+            Claims,
+            remoteAddress: null,
+            recovery: Recovery);
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()

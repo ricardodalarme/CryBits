@@ -355,6 +355,210 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
         }
     }
 
+    /// <summary>
+    /// Requests a password reset token with a recovery code, or by email when the code is blank.
+    /// </summary>
+    /// <param name="username">The account name.</param>
+    /// <param name="recoveryCode">The typed recovery code, or <see langword="null"/> for email recovery.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>The reset token and rotated recovery code, or why the request was refused.</returns>
+    public async Task<ClientPasswordResetRequest> RequestPasswordResetAsync(
+        string username,
+        string? recoveryCode,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(username))
+        {
+            return ClientPasswordResetRequest.Fail("A username is required.");
+        }
+
+        if (_session.State >= ClientSessionState.CharacterSelect)
+        {
+            return ClientPasswordResetRequest.Fail("Log out before recovering an account.");
+        }
+
+        try
+        {
+            await ConnectAsync(cancellationToken).ConfigureAwait(false);
+            using var deadline = CreateDeadline(cancellationToken);
+            await SendAsync(
+                    MessageIds.RequestPasswordReset,
+                    new RequestPasswordReset(username, recoveryCode ?? string.Empty),
+                    deadline.Token)
+                .ConfigureAwait(false);
+            PasswordResetRequested result = await ReadAsync<PasswordResetRequested>(
+                    MessageIds.PasswordResetRequested,
+                    deadline.Token)
+                .ConfigureAwait(false);
+            return result.ErrorCode == 0
+                ? ClientPasswordResetRequest.Ok(
+                    string.IsNullOrEmpty(result.ResetToken) ? null : result.ResetToken,
+                    string.IsNullOrEmpty(result.NewRecoveryCode) ? null : result.NewRecoveryCode)
+                : ClientPasswordResetRequest.Fail(Describe((AccountError)result.ErrorCode));
+        }
+        catch (ClientProtocolException exception)
+        {
+            return ClientPasswordResetRequest.Fail(exception.Message);
+        }
+        finally
+        {
+            await DisconnectAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Sets a new password using a single-use reset token.</summary>
+    /// <param name="username">The account name.</param>
+    /// <param name="resetToken">The reset token from a recovery, email or admin request.</param>
+    /// <param name="newPassword">The new password.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>Success, or why the reset was refused.</returns>
+    public async Task<ClientCommandResult> ResetPasswordAsync(
+        string username,
+        string resetToken,
+        string newPassword,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(resetToken))
+        {
+            return ClientCommandResult.Fail("A username and reset token are required.");
+        }
+
+        if (_session.State >= ClientSessionState.CharacterSelect)
+        {
+            return ClientCommandResult.Fail("Log out before resetting a password.");
+        }
+
+        try
+        {
+            await ConnectAsync(cancellationToken).ConfigureAwait(false);
+            using var deadline = CreateDeadline(cancellationToken);
+            await SendAsync(
+                    MessageIds.ResetPassword,
+                    new ResetPassword(username, resetToken, newPassword),
+                    deadline.Token)
+                .ConfigureAwait(false);
+            AccountActionResult result = await ReadAsync<AccountActionResult>(
+                    MessageIds.AccountActionResult,
+                    deadline.Token)
+                .ConfigureAwait(false);
+            return result.ErrorCode == 0
+                ? ClientCommandResult.Ok()
+                : ClientCommandResult.Fail(Describe((AccountError)result.ErrorCode));
+        }
+        catch (ClientProtocolException exception)
+        {
+            return ClientCommandResult.Fail(exception.Message);
+        }
+        finally
+        {
+            await DisconnectAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    /// <summary>Changes the password of the signed-in account and signs out.</summary>
+    /// <param name="currentPassword">The current password.</param>
+    /// <param name="newPassword">The new password.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>Success, or why the change was refused.</returns>
+    public Task<ClientCommandResult> ChangePasswordAsync(
+        string currentPassword,
+        string newPassword,
+        CancellationToken cancellationToken = default) =>
+        SendAccountActionAsync(
+            MessageIds.ChangePassword,
+            new ChangePassword(currentPassword, newPassword),
+            cancellationToken);
+
+    /// <summary>Deletes the signed-in account and its data and signs out.</summary>
+    /// <param name="password">The current password.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>Success, or why the deletion was refused.</returns>
+    public Task<ClientCommandResult> DeleteAccountAsync(
+        string password,
+        CancellationToken cancellationToken = default) =>
+        SendAccountActionAsync(MessageIds.DeleteAccount, new DeleteAccount(password), cancellationToken);
+
+    /// <summary>Deletes an account and its data using a single-use reset token.</summary>
+    /// <param name="username">The account name.</param>
+    /// <param name="resetToken">The reset token from a recovery, email or admin request.</param>
+    /// <param name="cancellationToken">Cancels the request.</param>
+    /// <returns>Success, or why the deletion was refused.</returns>
+    public async Task<ClientCommandResult> DeleteAccountWithTokenAsync(
+        string username,
+        string resetToken,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(resetToken))
+        {
+            return ClientCommandResult.Fail("A username and reset token are required.");
+        }
+
+        if (_session.State >= ClientSessionState.CharacterSelect)
+        {
+            return ClientCommandResult.Fail("Log out before deleting the account this way.");
+        }
+
+        try
+        {
+            await ConnectAsync(cancellationToken).ConfigureAwait(false);
+            using var deadline = CreateDeadline(cancellationToken);
+            await SendAsync(
+                    MessageIds.DeleteAccountWithToken,
+                    new DeleteAccountWithToken(username, resetToken),
+                    deadline.Token)
+                .ConfigureAwait(false);
+            AccountActionResult result = await ReadAsync<AccountActionResult>(
+                    MessageIds.AccountActionResult,
+                    deadline.Token)
+                .ConfigureAwait(false);
+            return result.ErrorCode == 0
+                ? ClientCommandResult.Ok()
+                : ClientCommandResult.Fail(Describe((AccountError)result.ErrorCode));
+        }
+        catch (ClientProtocolException exception)
+        {
+            return ClientCommandResult.Fail(exception.Message);
+        }
+        finally
+        {
+            await DisconnectAsync(cancellationToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task<ClientCommandResult> SendAccountActionAsync<T>(
+        ushort messageId,
+        T request,
+        CancellationToken cancellationToken)
+        where T : struct
+    {
+        if (_handshake is null || _session.State < ClientSessionState.CharacterSelect)
+        {
+            return ClientCommandResult.Fail("Log in before changing account settings.");
+        }
+
+        try
+        {
+            using var deadline = CreateDeadline(cancellationToken);
+            await SendAsync(messageId, request, deadline.Token).ConfigureAwait(false);
+            AccountActionResult result = await ReadAsync<AccountActionResult>(
+                    MessageIds.AccountActionResult,
+                    deadline.Token)
+                .ConfigureAwait(false);
+            if (result.ErrorCode != 0)
+            {
+                return ClientCommandResult.Fail(Describe((AccountError)result.ErrorCode));
+            }
+
+            // The server ends every session of the account after a credential change or deletion.
+            await DisconnectAsync(cancellationToken).ConfigureAwait(false);
+            return ClientCommandResult.Ok();
+        }
+        catch (ClientProtocolException exception)
+        {
+            return ClientCommandResult.Fail(exception.Message);
+        }
+    }
+
     /// <inheritdoc />
     public Task<ClientCommandResult> CreateCharacterAsync(
         string name,
@@ -444,6 +648,12 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
         AccountError.UnknownClass => "The game has no such class.",
         AccountError.CharacterNotFound => "That character no longer exists.",
         AccountError.CharacterInUse => "That character is playing right now.",
+        AccountError.InvalidRecoveryCode => "That recovery code is not valid.",
+        AccountError.InvalidResetToken => "That reset code is not valid or was already used.",
+        AccountError.ResetTokenExpired => "That reset code has expired. Request a new one.",
+        AccountError.InvalidCurrentPassword => "That password is not correct.",
+        AccountError.EmailRecoveryUnavailable => "Email recovery is not available on this server.",
+        AccountError.AccountNotFound => "That account does not exist.",
         _ => "The server could not complete the request.",
     };
 

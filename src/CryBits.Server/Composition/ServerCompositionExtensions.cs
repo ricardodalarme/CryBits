@@ -162,7 +162,24 @@ public static class ServerCompositionExtensions
             var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
             return new UdpServerTransportFactory(options.Network, options.MaxSessions);
         });
-        services.TryAddSingleton<ISessionActorFactory, ServerSessionActorFactory>();
+        services.TryAddSingleton<ISessionActorFactory>(provider =>
+            new ServerSessionActorFactory(
+                provider.GetRequiredService<IServerClock>(),
+                provider.GetRequiredService<ISessionDrainSteps>(),
+                provider.GetRequiredService<ISessionCommandSink>(),
+                provider.GetRequiredService<IWorldEntryGate>(),
+                provider.GetRequiredService<IAuthenticationService>(),
+                provider.GetRequiredService<ICharacterService>(),
+                provider.GetRequiredService<IWorldRuntime>(),
+                provider.GetRequiredService<IContentReadiness>(),
+                provider.GetRequiredService<ICharacterSpawnRequestSink>(),
+                provider.GetRequiredService<IOptions<ServerOptions>>(),
+                provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>(),
+                provider.GetRequiredService<ServerMetrics>(),
+                provider.GetRequiredService<IRegistrationService>(),
+                provider.GetRequiredService<CharacterClaims>(),
+                provider.GetRequiredService<GameModel>(),
+                () => provider.GetRequiredService<IAccountRecoveryService>()));
         services.TryAddSingleton(provider =>
         {
             var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;

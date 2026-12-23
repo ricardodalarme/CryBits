@@ -131,3 +131,66 @@ public readonly partial record struct CharacterList(ushort ErrorCode, ImmutableA
 /// <summary>The newest snapshot the client applied.</summary>
 [Message("net.snapshot_ack")]
 public readonly partial record struct SnapshotAck(Guid ZoneId, uint SnapshotSequence);
+
+/// <summary>Requests a password reset token with a recovery code, or by email when the code is blank.</summary>
+[Message("net.request_password_reset")]
+public readonly partial record struct RequestPasswordReset(string Username, string RecoveryCode = "")
+{
+    /// <summary>Names the type only, so a recovery code never reaches a log.</summary>
+    public override string ToString() => nameof(RequestPasswordReset);
+}
+
+/// <summary>
+/// Outcome of a password reset request. The reset token is returned for the recovery-code path; the new
+/// recovery code is returned once when a recovery code was consumed. Email recovery returns neither.
+/// </summary>
+[Message("net.password_reset_requested")]
+public readonly partial record struct PasswordResetRequested(
+    ushort ErrorCode,
+    string ResetToken = "",
+    string NewRecoveryCode = "")
+{
+    /// <summary>Names the error only, so no token or code reaches a log.</summary>
+    public override string ToString() =>
+        $"{nameof(PasswordResetRequested)}({nameof(ErrorCode)}={ErrorCode})";
+}
+
+/// <summary>Sets a new password using a single-use reset token.</summary>
+[Message("net.reset_password")]
+public readonly partial record struct ResetPassword(string Username, string ResetToken, string NewPassword)
+{
+    /// <summary>Names the type only, so no token or password reaches a log.</summary>
+    public override string ToString() => nameof(ResetPassword);
+}
+
+/// <summary>Changes the password of an authenticated account.</summary>
+[Message("net.change_password")]
+public readonly partial record struct ChangePassword(string CurrentPassword, string NewPassword)
+{
+    /// <summary>Names the type only, so no password reaches a log.</summary>
+    public override string ToString() => nameof(ChangePassword);
+}
+
+/// <summary>Deletes the authenticated account and its data.</summary>
+[Message("net.delete_account")]
+public readonly partial record struct DeleteAccount(string Password)
+{
+    /// <summary>Names the type only, so no password reaches a log.</summary>
+    public override string ToString() => nameof(DeleteAccount);
+}
+
+/// <summary>Deletes an account and its data using a single-use reset token.</summary>
+[Message("net.delete_account_with_token")]
+public readonly partial record struct DeleteAccountWithToken(string Username, string ResetToken)
+{
+    /// <summary>Names the type only, so no token reaches a log.</summary>
+    public override string ToString() => nameof(DeleteAccountWithToken);
+}
+
+/// <summary>Outcome of a password change, password reset or account deletion.</summary>
+[Message("net.account_action_result")]
+public readonly partial record struct AccountActionResult(ushort ErrorCode)
+{
+    /// <summary>Names the error only.</summary>
+    public override string ToString() => $"{nameof(AccountActionResult)}({nameof(ErrorCode)}={ErrorCode})";
+}

@@ -32,6 +32,7 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
     private readonly ILoggerFactory _loggerFactory;
     private readonly ServerMetrics _metrics;
     private readonly IRegistrationService? _registration;
+    private readonly Func<IAccountRecoveryService?> _recovery;
     private readonly CharacterClaims? _claims;
     private readonly GameModel? _game;
 
@@ -51,6 +52,10 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
     /// <param name="registration">The account creation service, or <see langword="null"/> to refuse sign-up.</param>
     /// <param name="claims">The registry that keeps a character to one session.</param>
     /// <param name="game">The frozen game model whose module contract the handshake compares, or <see langword="null"/>.</param>
+    /// <param name="recovery">
+    /// Resolves the account recovery service when a session is created. A delegate breaks the construction
+    /// cycle between the session manager, this factory and the recovery service, which ends sessions.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public ServerSessionActorFactory(
         IServerClock clock,
@@ -67,11 +72,13 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
         ServerMetrics metrics,
         IRegistrationService? registration = null,
         CharacterClaims? claims = null,
-        GameModel? game = null)
+        GameModel? game = null,
+        Func<IAccountRecoveryService?>? recovery = null)
     {
         _claims = claims;
         _game = game;
         _registration = registration;
+        _recovery = recovery ?? (static () => null);
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _drainSteps = drainSteps ?? throw new ArgumentNullException(nameof(drainSteps));
         _commands = commands ?? throw new ArgumentNullException(nameof(commands));
@@ -106,7 +113,8 @@ public sealed class ServerSessionActorFactory : ISessionActorFactory
             _registration,
             _claims,
             AttemptLimiter.AddressKey(channel.RemoteAddress),
-            _game);
+            _game,
+            _recovery());
 
         var actor = new SessionActor(
             channel.Id,

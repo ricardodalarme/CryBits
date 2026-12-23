@@ -39,6 +39,30 @@ public sealed class ClientCommandResult
     }
 }
 
+/// <summary>The outcome of requesting a password reset.</summary>
+/// <param name="Succeeded">Whether the request was accepted.</param>
+/// <param name="Error">The player-safe failure, or <see langword="null"/>.</param>
+/// <param name="ResetToken">The single-use reset token for the recovery-code path, or <see langword="null"/>.</param>
+/// <param name="NewRecoveryCode">The rotated recovery code, or <see langword="null"/>.</param>
+public sealed record ClientPasswordResetRequest(
+    bool Succeeded,
+    string? Error,
+    string? ResetToken,
+    string? NewRecoveryCode)
+{
+    /// <summary>Creates a successful result.</summary>
+    /// <param name="resetToken">The reset token, when the server returned one.</param>
+    /// <param name="newRecoveryCode">The rotated recovery code, when the server returned one.</param>
+    /// <returns>The result.</returns>
+    public static ClientPasswordResetRequest Ok(string? resetToken, string? newRecoveryCode) =>
+        new(true, null, resetToken, newRecoveryCode);
+
+    /// <summary>Creates a failed result.</summary>
+    /// <param name="error">The player-safe message.</param>
+    /// <returns>The result.</returns>
+    public static ClientPasswordResetRequest Fail(string error) => new(false, error, null, null);
+}
+
 /// <summary>One character of the account.</summary>
 /// <param name="Id">The stable character identity.</param>
 /// <param name="Name">The display name.</param>
@@ -88,6 +112,41 @@ public interface IClientSessionCommands
 
     /// <summary>Lists the account's characters.</summary>
     Task<CharacterListResult> ListCharactersAsync(CancellationToken cancellationToken = default);
+
+    /// <summary>Requests a password reset token with a recovery code, or by email when the code is blank.</summary>
+    Task<ClientPasswordResetRequest> RequestPasswordResetAsync(
+        string username,
+        string? recoveryCode,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(ClientPasswordResetRequest.Fail("This server cannot recover accounts yet."));
+
+    /// <summary>Sets a new password using a single-use reset token.</summary>
+    Task<ClientCommandResult> ResetPasswordAsync(
+        string username,
+        string resetToken,
+        string newPassword,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(ClientCommandResult.Fail("This server cannot reset passwords yet."));
+
+    /// <summary>Changes the password of the signed-in account.</summary>
+    Task<ClientCommandResult> ChangePasswordAsync(
+        string currentPassword,
+        string newPassword,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(ClientCommandResult.Fail("This server cannot change passwords yet."));
+
+    /// <summary>Deletes the signed-in account and its data.</summary>
+    Task<ClientCommandResult> DeleteAccountAsync(
+        string password,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(ClientCommandResult.Fail("This server cannot delete accounts yet."));
+
+    /// <summary>Deletes an account and its data using a single-use reset token.</summary>
+    Task<ClientCommandResult> DeleteAccountWithTokenAsync(
+        string username,
+        string resetToken,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(ClientCommandResult.Fail("This server cannot delete accounts yet."));
 
     /// <summary>Creates a character.</summary>
     Task<ClientCommandResult> CreateCharacterAsync(string name, CancellationToken cancellationToken = default);

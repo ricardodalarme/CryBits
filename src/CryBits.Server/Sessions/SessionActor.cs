@@ -899,7 +899,12 @@ public sealed class SessionActor : IAsyncDisposable
             or MessageIds.SelectCharacter
             or MessageIds.ContentManifest
             or MessageIds.ZoneReady
-            or MessageIds.ProtocolError;
+            or MessageIds.ProtocolError
+            or MessageIds.RequestPasswordReset
+            or MessageIds.ResetPassword
+            or MessageIds.ChangePassword
+            or MessageIds.DeleteAccount
+            or MessageIds.DeleteAccountWithToken;
     }
 
     private async ValueTask ApplyHandshakeOutcomeAsync(

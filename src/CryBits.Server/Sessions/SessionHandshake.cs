@@ -145,6 +145,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
 {
     private const int CharacterSlotCount = CharacterService.MaxPerAccount;
     private const int MaxRegistrationsPerSession = 5;
+    private const int MaxRecoveryActionsPerSession = 10;
 
     private readonly SessionId _sessionId;
     private readonly IServerClock _clock;
@@ -152,6 +153,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     private readonly ServerOptions _options;
     private readonly IAuthenticationService _authentication;
     private readonly IRegistrationService? _registration;
+    private readonly IAccountRecoveryService? _recovery;
     private readonly CharacterClaims? _claims;
     private readonly string? _remoteAddress;
     private IDisposable? _claim;
@@ -170,6 +172,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     private byte _accessLevel;
     private CharacterSpawnRequest? _selected;
     private int _registrations;
+    private int _recoveryActions;
 
     /// <summary>Creates a pipeline for one accepted session.</summary>
     /// <param name="sessionId">The transport session identity; its value is the handshake session token.</param>
@@ -189,6 +192,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     /// The frozen game model whose module contract is part of the handshake identity, or <see langword="null"/>
     /// for the engine contract alone.
     /// </param>
+    /// <param name="recovery">The account recovery service, or <see langword="null"/> to refuse recovery.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public SessionHandshakePipeline(
         SessionId sessionId,
@@ -204,7 +208,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         IRegistrationService? registration = null,
         CharacterClaims? claims = null,
         string? remoteAddress = null,
-        GameModel? game = null)
+        GameModel? game = null,
+        IAccountRecoveryService? recovery = null)
     {
         if (sessionId.IsEmpty)
         {
@@ -222,6 +227,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         _content = content ?? throw new ArgumentNullException(nameof(content));
         _logger = logger ?? NullLogger<SessionHandshakePipeline>.Instance;
         _registration = registration;
+        _recovery = recovery;
         _claims = claims;
         _remoteAddress = remoteAddress;
         _contractHash = game is null ? NetworkContract.Hash : NetworkContract.HashFor(game);
@@ -290,6 +296,16 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
                 await AcceptCreateCharacterAsync(create, cancellationToken).ConfigureAwait(false),
             MessageIds.DeleteCharacter when decoded is DeleteCharacter delete =>
                 await AcceptDeleteCharacterAsync(delete, cancellationToken).ConfigureAwait(false),
+            MessageIds.RequestPasswordReset when decoded is RequestPasswordReset request =>
+                await AcceptRequestPasswordResetAsync(request, cancellationToken).ConfigureAwait(false),
+            MessageIds.ResetPassword when decoded is ResetPassword reset =>
+                await AcceptResetPasswordAsync(reset, cancellationToken).ConfigureAwait(false),
+            MessageIds.ChangePassword when decoded is ChangePassword change =>
+                await AcceptChangePasswordAsync(change, cancellationToken).ConfigureAwait(false),
+            MessageIds.DeleteAccount when decoded is DeleteAccount deleteAccount =>
+                await AcceptDeleteAccountAsync(deleteAccount, cancellationToken).ConfigureAwait(false),
+            MessageIds.DeleteAccountWithToken when decoded is DeleteAccountWithToken deleteToken =>
+                await AcceptDeleteAccountWithTokenAsync(deleteToken, cancellationToken).ConfigureAwait(false),
             MessageIds.SelectCharacter when decoded is SelectCharacter selection =>
                 await AcceptSelectCharacterAsync(selection, cancellationToken).ConfigureAwait(false),
             MessageIds.ZoneReady when decoded is ZoneReady ready =>
@@ -591,6 +607,180 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             };
         return await SendCharacterListAsync(error, cancellationToken).ConfigureAwait(false);
     }
+
+    private async ValueTask<SessionHandshakeOutcome> AcceptRequestPasswordResetAsync(
+        RequestPasswordReset request,
+        CancellationToken cancellationToken)
+    {
+        if (_handshake.State != ServerHandshakeState.AwaitingAuthenticate)
+        {
+            return Reject(ProtocolErrorCode.InvalidState, "Recovery is only accepted before login.");
+        }
+
+        if (_recovery is null)
+        {
+            return SendPasswordResetRequested(AccountError.Internal, null, null);
+        }
+
+        if (!TryTakeRecoveryAction())
+        {
+            return SendPasswordResetRequested(AccountError.TooManyAttempts, null, null);
+        }
+
+        var result = await _recovery
+            .RequestPasswordResetAsync(
+                request.Username,
+                request.RecoveryCode,
+                _remoteAddress,
+                cancellationToken)
+            .ConfigureAwait(false);
+        return result.IsSuccess
+            ? SendPasswordResetRequested(
+                AccountError.None,
+                result.Value.ResetToken,
+                result.Value.NewRecoveryCode)
+            : SendPasswordResetRequested(RecoveryErrorMapping.ToAccountError(result.Error), null, null);
+    }
+
+    private async ValueTask<SessionHandshakeOutcome> AcceptResetPasswordAsync(
+        ResetPassword reset,
+        CancellationToken cancellationToken)
+    {
+        if (_handshake.State != ServerHandshakeState.AwaitingAuthenticate)
+        {
+            return Reject(ProtocolErrorCode.InvalidState, "A password reset is only accepted before login.");
+        }
+
+        if (_recovery is null)
+        {
+            return SendAccountActionResult(AccountError.Internal);
+        }
+
+        if (!TryTakeRecoveryAction())
+        {
+            return SendAccountActionResult(AccountError.TooManyAttempts);
+        }
+
+        var result = await _recovery
+            .ResetPasswordAsync(
+                reset.Username,
+                reset.ResetToken,
+                reset.NewPassword,
+                _remoteAddress,
+                cancellationToken)
+            .ConfigureAwait(false);
+        return SendAccountActionResult(
+            result.IsSuccess ? AccountError.None : RecoveryErrorMapping.ToAccountError(result.Error));
+    }
+
+    private async ValueTask<SessionHandshakeOutcome> AcceptChangePasswordAsync(
+        ChangePassword change,
+        CancellationToken cancellationToken)
+    {
+        if (_accountId == Guid.Empty)
+        {
+            return Reject(ProtocolErrorCode.InvalidState, "Log in before changing the password.");
+        }
+
+        if (_recovery is null)
+        {
+            return SendAccountActionResult(AccountError.Internal);
+        }
+
+        if (!TryTakeRecoveryAction())
+        {
+            return SendAccountActionResult(AccountError.TooManyAttempts);
+        }
+
+        var result = await _recovery
+            .ChangePasswordAsync(
+                _accountId,
+                change.CurrentPassword,
+                change.NewPassword,
+                _remoteAddress,
+                cancellationToken)
+            .ConfigureAwait(false);
+        return SendAccountActionResult(
+            result.IsSuccess ? AccountError.None : RecoveryErrorMapping.ToAccountError(result.Error));
+    }
+
+    private async ValueTask<SessionHandshakeOutcome> AcceptDeleteAccountAsync(
+        DeleteAccount delete,
+        CancellationToken cancellationToken)
+    {
+        if (_accountId == Guid.Empty)
+        {
+            return Reject(ProtocolErrorCode.InvalidState, "Log in before deleting the account.");
+        }
+
+        if (_recovery is null)
+        {
+            return SendAccountActionResult(AccountError.Internal);
+        }
+
+        if (!TryTakeRecoveryAction())
+        {
+            return SendAccountActionResult(AccountError.TooManyAttempts);
+        }
+
+        var result = await _recovery
+            .DeleteAccountAsync(_accountId, delete.Password, _remoteAddress, cancellationToken)
+            .ConfigureAwait(false);
+        return SendAccountActionResult(
+            result.IsSuccess ? AccountError.None : RecoveryErrorMapping.ToAccountError(result.Error));
+    }
+
+    private async ValueTask<SessionHandshakeOutcome> AcceptDeleteAccountWithTokenAsync(
+        DeleteAccountWithToken delete,
+        CancellationToken cancellationToken)
+    {
+        if (_handshake.State != ServerHandshakeState.AwaitingAuthenticate)
+        {
+            return Reject(ProtocolErrorCode.InvalidState, "Token account deletion is only accepted before login.");
+        }
+
+        if (_recovery is null)
+        {
+            return SendAccountActionResult(AccountError.Internal);
+        }
+
+        if (!TryTakeRecoveryAction())
+        {
+            return SendAccountActionResult(AccountError.TooManyAttempts);
+        }
+
+        var result = await _recovery
+            .DeleteAccountWithTokenAsync(
+                delete.Username,
+                delete.ResetToken,
+                _remoteAddress,
+                cancellationToken)
+            .ConfigureAwait(false);
+        return SendAccountActionResult(
+            result.IsSuccess ? AccountError.None : RecoveryErrorMapping.ToAccountError(result.Error));
+    }
+
+    private bool TryTakeRecoveryAction() => ++_recoveryActions <= MaxRecoveryActionsPerSession;
+
+    private static SessionHandshakeOutcome SendPasswordResetRequested(
+        AccountError error,
+        string? resetToken,
+        string? newRecoveryCode) =>
+        new SessionHandshakeOutcome.Send(
+            MessageIds.PasswordResetRequested,
+            new PasswordResetRequested(
+                (ushort)error,
+                resetToken ?? string.Empty,
+                newRecoveryCode ?? string.Empty),
+            CloseAfterSend: false,
+            SessionCloseReason.None);
+
+    private static SessionHandshakeOutcome SendAccountActionResult(AccountError error) =>
+        new SessionHandshakeOutcome.Send(
+            MessageIds.AccountActionResult,
+            new AccountActionResult((ushort)error),
+            CloseAfterSend: false,
+            SessionCloseReason.None);
 
     private async ValueTask<SessionHandshakeOutcome> SendCharacterListAsync(
         AccountError error,
