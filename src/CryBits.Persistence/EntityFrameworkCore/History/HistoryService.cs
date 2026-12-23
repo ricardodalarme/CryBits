@@ -442,6 +442,7 @@ public sealed class HistoryService
                 row.IsMoney), row.TraceId));
         }
 
+        moves = Net(moves);
         if (moves.Count == 0)
         {
             return Result<UndoTradeResult>.Fail(
@@ -723,6 +724,32 @@ public sealed class HistoryService
                     before,
                     after,
                     row));
+    }
+
+    /// <summary>
+    /// Offsets moves of one item that went both ways between the same two characters, such as money and its
+    /// change, so the reversal never asks a character for more than the trade left them.
+    /// </summary>
+    private static List<(RepairMove Move, Guid TraceId)> Net(List<(RepairMove Move, Guid TraceId)> moves)
+    {
+        var net = new List<(RepairMove Move, Guid TraceId)>(moves.Count);
+        foreach (var group in moves.GroupBy(entry =>
+                     entry.Move.FromCharacterId.CompareTo(entry.Move.ToCharacterId) < 0
+                         ? (entry.Move.ItemId, Low: entry.Move.FromCharacterId, High: entry.Move.ToCharacterId)
+                         : (entry.Move.ItemId, Low: entry.Move.ToCharacterId, High: entry.Move.FromCharacterId)))
+        {
+            var amount = group.Sum(entry =>
+                entry.Move.FromCharacterId == group.Key.Low ? entry.Move.Amount : -entry.Move.Amount);
+            if (amount == 0)
+            {
+                continue;
+            }
+
+            var first = group.First(entry => (entry.Move.FromCharacterId == group.Key.Low) == (amount > 0));
+            net.Add((first.Move with { Amount = Math.Abs(amount) }, first.TraceId));
+        }
+
+        return net;
     }
 
     private static AdminAuditRecord AuditRow(
