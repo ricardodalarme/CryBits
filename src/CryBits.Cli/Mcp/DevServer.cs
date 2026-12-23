@@ -34,6 +34,12 @@ public sealed class DevServer : IDisposable
     /// <summary>The development world seed the server was started with.</summary>
     public ulong Seed { get; private set; } = 1;
 
+    /// <summary>The game project the server was built from.</summary>
+    public string Game { get; private init; } = string.Empty;
+
+    /// <summary>The revision that project was compiled as.</summary>
+    public ContentRevision Revision { get; private init; }
+
     /// <summary>Whether the development tick loop is paused.</summary>
     public bool IsPaused { get; private set; }
 
@@ -85,11 +91,12 @@ public sealed class DevServer : IDisposable
         CancellationToken cancellationToken)
     {
         string folder = Directory.CreateTempSubdirectory("crybits-mcp-").FullName;
-        BuildGame(game, folder);
+        ContentRevision revision = ContentRevision.New();
+        BuildGame(game, folder, revision);
         string program = await repository.BuildAsync("CryBits.Server.App", cancellationToken).ConfigureAwait(false);
         int port = FreeUdpPort();
         Process process = Launch(folder, program, port, seed);
-        var server = new DevServer(folder, program, process, port) { Seed = seed };
+        var server = new DevServer(folder, program, process, port) { Seed = seed, Game = game, Revision = revision };
         server.Hook(process);
         await server.WaitForStartAsync(process, cancellationToken).ConfigureAwait(false);
         return server;
@@ -232,6 +239,7 @@ public sealed class DevServer : IDisposable
             "--urls", "http://127.0.0.1:0",
             "--development", "true",
             "--seed", seed.ToString(CultureInfo.InvariantCulture),
+            "--record", Path.Combine(folder, "recording.jsonl"),
             "--exit-on-eof",
         ];
         foreach (string argument in arguments)
@@ -351,13 +359,13 @@ public sealed class DevServer : IDisposable
         }
     }
 
-    private static void BuildGame(string source, string output)
+    private static void BuildGame(string source, string output, ContentRevision revision)
     {
         ContentBuildOutcome result = new ContentBuildService().Build(
             source,
             ContentBuildService.DefaultAssetRoot(source),
             output,
-            ContentRevision.New());
+            revision);
         if (!result.Success)
         {
             throw new InvalidOperationException(

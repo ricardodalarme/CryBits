@@ -662,23 +662,40 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         _ => null,
     };
 
+    /// <summary>Takes over a player joined elsewhere, as a replay does.</summary>
+    /// <param name="player">The joined player.</param>
+    public void Adopt(Player player)
+    {
+        ArgumentNullException.ThrowIfNull(player);
+        lock (_lock)
+        {
+            _players[player.Name] = player;
+            Content = player.Content.Snapshot ?? Content;
+        }
+    }
+
+    /// <summary>Applies what the server sent to every player.</summary>
+    public void Pump()
+    {
+        lock (_lock)
+        {
+            foreach (Player player in _players.Values)
+            {
+                foreach (ReplicaEntity entity in player.World.Entities)
+                {
+                    _names[entity.Key] = Label(entity);
+                }
+
+                player.Pump(Describe);
+            }
+        }
+    }
+
     private async Task PumpAsync(CancellationToken cancellationToken)
     {
         while (!cancellationToken.IsCancellationRequested)
         {
-            lock (_lock)
-            {
-                foreach (Player player in _players.Values)
-                {
-                    foreach (ReplicaEntity entity in player.World.Entities)
-                    {
-                        _names[entity.Key] = Label(entity);
-                    }
-
-                    player.Pump(Describe);
-                }
-            }
-
+            Pump();
             try
             {
                 await Task.Delay(15, cancellationToken).ConfigureAwait(false);

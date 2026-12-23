@@ -7,10 +7,14 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Replaying a recording runs the real server inside the tools. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Spectre.Console" />
     <PackageReference Include="Spectre.Console.Cli" />
     <PackageReference Include="ModelContextProtocol" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" />
   </ItemGroup>
 
   <ItemGroup>
@@ -21,6 +25,8 @@
     <ProjectReference Include="../CryBits.Core/CryBits.Core.csproj" />
     <ProjectReference Include="../CryBits.Rendering/CryBits.Rendering.csproj" />
     <ProjectReference Include="../CryBits.Persistence/CryBits.Persistence.csproj" />
+    <ProjectReference Include="../CryBits.Networking/CryBits.Networking.csproj" />
+    <ProjectReference Include="../CryBits.Server/CryBits.Server.csproj" />
   </ItemGroup>
 
 </Project>

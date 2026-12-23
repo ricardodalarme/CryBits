@@ -51,6 +51,25 @@ sequenceDiagram
 - A recording holds the content version, seed and commands. Replaying it gives the same
   result.
 
+## Recording and tests
+
+A development server writes down what its simulation receives: who entered with which saved
+state, every command frame with the tick that took it, who left, and hashes of the state.
+
+| Tool | Does |
+|---|---|
+| `save_recording` | Keeps the running game, with optional checks |
+| `replay` | Runs it again on a server inside the tools, tick by tick, and compares the hashes |
+| `make_test` | Saves it under `tests/CryBits.Cli.Tests/Recordings/` |
+
+A check is `Name has text` or `Name lacks text`, matched against what that player observes. Write
+checks for the **correct** behaviour: the test fails while the bug is there and passes when it is
+fixed. The tests compare checks, not hashes, because a fix changes the state.
+
+A recording starts at `start_game` or `set_seed`. It does not hold server restarts or kills,
+operator commands, or anything that depends on how fast the database answered, so a bug that needs
+one of those cannot be replayed yet.
+
 ## The real window
 
 Headless players prove rules; only the window shows what a person sees. After `start_game`,

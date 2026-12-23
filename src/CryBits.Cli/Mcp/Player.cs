@@ -26,7 +26,7 @@ public sealed class Player : IAsyncDisposable
     public string Name { get; }
 
     /// <summary>The account name.</summary>
-    public string Account => "agent_" + Name.ToLowerInvariant();
+    public string Account { get; private init; } = string.Empty;
 
     /// <summary>The live session.</summary>
     public LiveClientSession Session { get; private set; } = null!;
@@ -73,19 +73,36 @@ public sealed class Player : IAsyncDisposable
     /// <param name="register">Whether the account is new.</param>
     /// <param name="cancellationToken">Cancels the join.</param>
     /// <returns>The joined player. The caller pumps it until <see cref="Self"/> arrives.</returns>
-    public static async Task<Player> JoinAsync(string name, DevServer server, bool register, CancellationToken cancellationToken)
+    public static Task<Player> JoinAsync(string name, DevServer server, bool register, CancellationToken cancellationToken) =>
+        JoinAsync(name, "agent_" + name.ToLowerInvariant(), server.Port, server.Folder, register, cancellationToken);
+
+    /// <summary>Logs an account in to a server on this computer and enters with one of its characters.</summary>
+    /// <param name="name">The character name.</param>
+    /// <param name="account">The account name.</param>
+    /// <param name="port">The server's port.</param>
+    /// <param name="folder">The compiled game the server runs.</param>
+    /// <param name="register">Whether the account is new.</param>
+    /// <param name="cancellationToken">Cancels the join.</param>
+    /// <returns>The joined player.</returns>
+    public static async Task<Player> JoinAsync(
+        string name,
+        string account,
+        int port,
+        string folder,
+        bool register,
+        CancellationToken cancellationToken)
     {
-        var player = new Player(name);
+        var player = new Player(name) { Account = account };
         var options = new ClientCompositionOptions
         {
-            Connection = new ClientConnectionOptions { Port = server.Port },
+            Connection = new ClientConnectionOptions { Port = port },
         };
         var cache = new ContentCache();
-        var modules = ClientModuleHost.Load(server.Folder);
+        var modules = ClientModuleHost.Load(folder);
         var runtime = new ClientRuntime(new ReplicaSynchronizer(new ReplicaWorld(), ZoneId.Empty), prediction: null, new ClientEventStream());
         player.Session = new LiveClientSession(
             new UdpClientConnectionFactory(options.Connection),
-            GameFolder.Open(server.Folder, cache, modules.Model),
+            GameFolder.Open(folder, cache, modules.Model),
             runtime,
             new ClientUiLocalPlayer(),
             options,
@@ -115,7 +132,7 @@ public sealed class Player : IAsyncDisposable
                 list = await player.Session.ListCharactersAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            Check(await player.Session.SelectCharacterAsync(list.Characters[0].Id, cancellationToken).ConfigureAwait(false));
+            Check(await player.Session.SelectCharacterAsync((list.Characters.FirstOrDefault(c => c.Name == name) ?? list.Characters[0]).Id, cancellationToken).ConfigureAwait(false));
             return player;
         }
         catch

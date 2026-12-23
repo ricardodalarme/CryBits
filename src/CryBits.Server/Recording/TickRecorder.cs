@@ -1,0 +1,114 @@
+using System.Text;
+using System.Text.Json;
+using CryBits.Core.Time;
+using CryBits.Networking.Abstractions;
+using CryBits.Persistence.EntityFrameworkCore.Json;
+using CryBits.Persistence.Models;
+using CryBits.Server.Sessions;
+using CryBits.Server.Ticking;
+
+namespace CryBits.Server.Recording;
+
+/// <summary>
+/// Writes what a development server's simulation received, one JSON line each, so the run can be played again.
+/// Everything here runs on the tick thread; each line reaches the file at once, so a killed server keeps it.
+/// </summary>
+public sealed class TickRecorder : IDisposable
+{
+    /// <summary>A hash is written this often, and after every tick that received something.</summary>
+    public const int HashEveryTicks = 30;
+
+    private readonly StreamWriter _output;
+    private readonly HashSet<Guid> _joined = [];
+    private long _tick;
+    private bool _eventful;
+
+    /// <summary>Starts a new file.</summary>
+    /// <param name="path">The file to write.</param>
+    public TickRecorder(string path) =>
+        _output = new StreamWriter(path, append: false, new UTF8Encoding(false)) { AutoFlush = true };
+
+    /// <summary>Returns a command source that records what the tick takes from <paramref name="source"/>.</summary>
+    /// <param name="source">The real queue.</param>
+    public ISessionCommandSource Record(ISessionCommandSource source) => new Source(this, source);
+
+    internal void BeginTick(Tick tick)
+    {
+        _tick = tick.Value;
+        _eventful = false;
+    }
+
+    internal void Joined(SessionId session, CharacterRecord character)
+    {
+        _joined.Add(session.Value);
+        Write(new RecordedJoin(
+            _tick,
+            session.Value,
+            character.AccountId,
+            character.Id,
+            character.NameDisplay,
+            CharacterStateJson.Serialize(character.State)));
+    }
+
+    internal void Left(SessionId session)
+    {
+        if (_joined.Remove(session.Value))
+        {
+            Write(new RecordedLeave(_tick, session.Value));
+        }
+    }
+
+    internal void EndTick(IReadOnlyList<ZoneTickPlan> zones)
+    {
+        if (_eventful || _tick % HashEveryTicks == 0)
+        {
+            Write(new RecordedHash(_tick, ZoneStateHash.Compute(zones)));
+        }
+    }
+
+    /// <inheritdoc />
+    public void Dispose() => _output.Dispose();
+
+    private void Write(RecordingEvent happened)
+    {
+        _eventful |= happened is not RecordedHash;
+        _output.WriteLine(JsonSerializer.Serialize(happened, RecordingEvent.Json));
+    }
+
+    private sealed class Source(TickRecorder recorder, ISessionCommandSource inner) : ISessionCommandSource
+    {
+        public int Capacity => inner.Capacity;
+
+        public int Count => inner.Count;
+
+        public IReadOnlyCollection<SessionId> QueuedSessions => inner.QueuedSessions;
+
+        public int Remove(SessionId sessionId) => inner.Remove(sessionId);
+
+        public bool TryDequeue(out SessionCommand command) => Keep(inner.TryDequeue(out command), command);
+
+        public bool TryDequeue(SessionId sessionId, out SessionCommand command) =>
+            Keep(inner.TryDequeue(sessionId, out command), command);
+
+        public ValueTask<SessionCommand?> ReadAsync(CancellationToken cancellationToken = default) =>
+            inner.ReadAsync(cancellationToken);
+
+        public ValueTask<SessionCommand?> ReadAsync(SessionId sessionId, CancellationToken cancellationToken = default) =>
+            inner.ReadAsync(sessionId, cancellationToken);
+
+        private bool Keep(bool taken, in SessionCommand command)
+        {
+            if (taken)
+            {
+                recorder.Write(new RecordedCommand(
+                    recorder._tick,
+                    command.SessionId.Value,
+                    (int)command.Channel,
+                    command.Sequence,
+                    command.Payload.ToArray()));
+            }
+
+            return taken;
+        }
+    }
+}

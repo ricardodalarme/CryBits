@@ -98,6 +98,9 @@ public sealed record ServerOptions
     /// </remarks>
     public bool Development { get; init; }
 
+    /// <summary>A file a development server records its simulation inputs into, for replay; empty for none.</summary>
+    public string Record { get; init; } = "";
+
     /// <summary>The listener address.</summary>
     public ServerNetworkOptions Network { get; init; } = new();
 
