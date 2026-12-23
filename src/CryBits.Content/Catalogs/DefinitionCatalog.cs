@@ -93,6 +93,9 @@ public sealed class DefinitionCatalog<T> : IDefinitionCatalog
     /// <inheritdoc />
     IReadOnlyList<object> IDefinitionCatalog.Definitions => _items;
 
+    /// <inheritdoc />
+    public bool Contains(Guid id) => _byId.ContainsKey(new ContentId<T>(id));
+
     /// <summary>The number of definitions in the catalog.</summary>
     public int Count => _sorted.Length;
 

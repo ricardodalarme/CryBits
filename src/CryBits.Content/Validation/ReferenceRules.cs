@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
@@ -55,10 +56,32 @@ internal static class ReferenceRules
         }
 
         ValidateQuestCycles(context);
+        ValidateModuleDefinitions(context);
 
         foreach (var map in context.Maps.All)
         {
             ValidateMap(context, map);
+        }
+    }
+
+    private static void ValidateModuleDefinitions(ValidationContext context)
+    {
+        foreach (var catalog in context.Definitions.ModuleCatalogs)
+        {
+            var idProperty = catalog.DefinitionType.GetProperty("Id")!;
+            foreach (var definition in catalog.Definitions)
+            {
+                var id = idProperty.GetValue(definition)!;
+                var value = (Guid)id.GetType().GetProperty(nameof(ContentId<ItemDefinition>.Value))!.GetValue(id)!;
+                foreach (var missing in ModuleReferences.FindMissing(definition, context.Definitions))
+                {
+                    context.Error(
+                        ValidationCodes.MissingModuleReference,
+                        FormattableString.Invariant(
+                            $"The field '{missing.Field}' refers to {missing.Target.Name} {missing.Id:D}, which does not exist."),
+                        ValidationSources.Definition(catalog.DefinitionType.Name, value));
+                }
+            }
         }
     }
 

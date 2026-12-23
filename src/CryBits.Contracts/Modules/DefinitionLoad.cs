@@ -1,5 +1,3 @@
-using System.Collections;
-using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CryBits.Content.Catalogs;
@@ -24,15 +22,6 @@ internal sealed class DefinitionLoad(string gameFolder, DefinitionSet content)
 
     private readonly List<string> _errors = [];
     private readonly List<(string File, object Definition)> _loaded = [];
-    private readonly Dictionary<Type, Func<Guid, bool>> _exists = new()
-    {
-        [typeof(ClassDefinition)] = id => content.Classes.TryGet(new(id), out _),
-        [typeof(ItemDefinition)] = id => content.Items.TryGet(new(id), out _),
-        [typeof(NpcDefinition)] = id => content.Npcs.TryGet(new(id), out _),
-        [typeof(ShopDefinition)] = id => content.Shops.TryGet(new(id), out _),
-        [typeof(TilesetDefinition)] = id => content.Tilesets.TryGet(new(id), out _),
-    };
-
     private DefinitionSet _set = content;
 
     public void Read<T>(string name)
@@ -71,7 +60,6 @@ internal sealed class DefinitionLoad(string gameFolder, DefinitionSet content)
         }
 
         _set = _set.With(new DefinitionCatalog<T>(definitions.Values));
-        _exists[typeof(T)] = id => definitions.ContainsKey(new(id));
     }
 
     /// <summary>Checks rules and references once every catalog is read.</summary>
@@ -84,72 +72,11 @@ internal sealed class DefinitionLoad(string gameFolder, DefinitionSet content)
                 _errors.AddRange(validated.Validate().Select(problem => $"{file}: {problem}"));
             }
 
-            CheckReferences(file, "", definition, 0);
+            _errors.AddRange(ModuleReferences.FindMissing(definition, _set).Select(missing =>
+                $"{file}: field '{missing.Field}' refers to {missing.Target.Name} {missing.Id}, which does not exist."));
         }
 
         return _errors.Count == 0 ? _set : throw new ModuleException(string.Join(Environment.NewLine, _errors));
-    }
-
-    /// <summary>Follows every record, list and dictionary of a definition to the ids inside it.</summary>
-    private void CheckReferences(string file, string path, object? value, int depth)
-    {
-        if (value is null or string || depth > 32)
-        {
-            return;
-        }
-
-        var type = value.GetType();
-        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ContentId<>))
-        {
-            var target = type.GetGenericArguments()[0];
-            var id = (Guid)type.GetProperty(nameof(ContentId<ItemDefinition>.Value))!.GetValue(value)!;
-            if (_exists.TryGetValue(target, out var exists) && !exists(id))
-            {
-                _errors.Add($"{file}: field '{path}' refers to {target.Name} {id}, which does not exist.");
-            }
-
-            return;
-        }
-
-        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(KeyValuePair<,>))
-        {
-            CheckReferences(file, $"{path} (key)", type.GetProperty("Key")!.GetValue(value), depth + 1);
-            CheckReferences(file, path, type.GetProperty("Value")!.GetValue(value), depth + 1);
-            return;
-        }
-
-        if (value is IEnumerable list)
-        {
-            // A default ImmutableArray has no entries and throws when enumerated.
-            if (type.IsValueType && value.Equals(Activator.CreateInstance(type)))
-            {
-                return;
-            }
-
-            var index = 0;
-            foreach (var item in list)
-            {
-                CheckReferences(file, $"{path}[{index++}]", item, depth + 1);
-            }
-
-            return;
-        }
-
-        if (type.IsPrimitive || type.IsEnum || type.Namespace?.StartsWith("System", StringComparison.Ordinal) == true)
-        {
-            return;
-        }
-
-        foreach (var property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public))
-        {
-            if (property.GetIndexParameters().Length > 0 || (depth == 0 && property.Name == "Id"))
-            {
-                continue;
-            }
-
-            var name = JsonNamingPolicy.CamelCase.ConvertName(property.Name);
-            CheckReferences(file, depth == 0 ? name : $"{path}.{name}", property.GetValue(value), depth + 1);
-        }
     }
 
     private sealed class LocalizationKeyConverter : JsonConverter<LocalizationKey>

@@ -81,6 +81,9 @@ public static class ValidationCodes
     /// <summary>A map reference does not exist in the map catalog.</summary>
     public const string MissingMap = "content.reference.missing-map";
 
+    /// <summary>A module definition names an id that does not exist.</summary>
+    public const string MissingModuleReference = "content.reference.missing-module-reference";
+
     /// <summary>An asset reference does not exist in the asset catalog.</summary>
     public const string MissingAsset = "content.reference.missing-asset";
 

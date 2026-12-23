@@ -148,6 +148,27 @@ public sealed record DefinitionSet
         type == typeof(DamageTypeDefinition) ||
         type == typeof(RarityDefinition);
 
+    /// <summary>Whether an id exists; <see langword="null"/> when the set has no catalog of the type.</summary>
+    internal bool? Knows(Type definitionType, Guid id)
+    {
+        IDefinitionCatalog? catalog =
+            definitionType == typeof(ClassDefinition) ? Classes
+            : definitionType == typeof(ItemDefinition) ? Items
+            : definitionType == typeof(NpcDefinition) ? Npcs
+            : definitionType == typeof(ShopDefinition) ? Shops
+            : definitionType == typeof(TilesetDefinition) ? Tilesets
+            : definitionType == typeof(DialogueDefinition) ? Dialogues
+            : definitionType == typeof(QuestDefinition) ? Quests
+            : definitionType == typeof(StatDefinition) ? Stats
+            : definitionType == typeof(VitalDefinition) ? Vitals
+            : definitionType == typeof(EquipmentSlotDefinition) ? EquipmentSlots
+            : definitionType == typeof(ItemCategoryDefinition) ? ItemCategories
+            : definitionType == typeof(DamageTypeDefinition) ? DamageTypes
+            : definitionType == typeof(RarityDefinition) ? Rarities
+            : GetModuleCatalog(definitionType);
+        return catalog?.Contains(id);
+    }
+
     private DefinitionCatalog<T>? BuiltIn<T>()
         where T : Definition<T> =>
         (object)Classes as DefinitionCatalog<T>

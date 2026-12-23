@@ -19,4 +19,8 @@ public interface IDefinitionCatalog
 
     /// <summary>The definitions in ascending identity order.</summary>
     IReadOnlyList<object> Definitions { get; }
+
+    /// <summary>Whether a definition has the identity.</summary>
+    /// <param name="id">The identity, without its type.</param>
+    bool Contains(Guid id);
 }
