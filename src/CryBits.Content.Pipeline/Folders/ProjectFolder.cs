@@ -37,17 +37,26 @@ public sealed class ProjectFolder
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
     };
 
-    private static readonly JsonDocumentOptions Lenient = new() { CommentHandling = JsonCommentHandling.Skip };
+    private static readonly JsonDocumentOptions Lenient = new()
+    {
+        CommentHandling = JsonCommentHandling.Skip,
+        AllowTrailingCommas = true,
+    };
 
     private Dictionary<string, ContentHash> _seen;
     private readonly EffectRegistry _effects;
+
+    // Which file each module definition was read from. Saving never guesses again.
+    private readonly Dictionary<(Type Type, Guid Id), string> _moduleFiles;
 
     private ProjectFolder(
         string path,
         ContentSnapshot snapshot,
         Dictionary<string, ContentHash> seen,
-        EffectRegistry effects)
+        EffectRegistry effects,
+        Dictionary<(Type Type, Guid Id), string> moduleFiles)
     {
+        _moduleFiles = moduleFiles;
         Path = path;
         Snapshot = snapshot;
         _seen = seen;
@@ -129,12 +138,13 @@ public sealed class ProjectFolder
             }
 
             var snapshot = read.Snapshot!;
+            var moduleFiles = new Dictionary<(Type Type, Guid Id), string>();
             if (moduleDefinitionTypes is { Count: > 0 })
             {
-                snapshot = LoadModuleDefinitions(root, snapshot, moduleDefinitionTypes);
+                snapshot = LoadModuleDefinitions(root, snapshot, moduleDefinitionTypes, moduleFiles);
             }
 
-            return new ProjectFolder(root, snapshot, seen, registry);
+            return new ProjectFolder(root, snapshot, seen, registry, moduleFiles);
         }
         finally
         {
@@ -202,7 +212,8 @@ public sealed class ProjectFolder
         var documents = new Dictionary<string, Document>(StringComparer.Ordinal);
         var removedModuleFiles = new HashSet<string>(StringComparer.Ordinal);
         SaveDefinitions(draft, documents);
-        SaveModuleDefinitions(draft, documents, removedModuleFiles);
+        var created = new Dictionary<(Type Type, Guid Id), string>();
+        SaveModuleDefinitions(draft, documents, removedModuleFiles, created);
         SaveLocalization(draft.Localization, documents);
         SaveRules(draft.Rules, documents);
         var maps = ChangedMaps(draft.Maps);
@@ -258,6 +269,16 @@ public sealed class ProjectFolder
             _seen.Remove(file);
         }
 
+        foreach (var key in _moduleFiles.Where(pair => removedModuleFiles.Contains(pair.Value)).Select(pair => pair.Key).ToArray())
+        {
+            _moduleFiles.Remove(key);
+        }
+
+        foreach (var (key, file) in created)
+        {
+            _moduleFiles[key] = file;
+        }
+
         Snapshot = draft;
         return [.. documents.Keys.Concat(maps.Keys).Concat(removedModuleFiles).Order(StringComparer.Ordinal)];
     }
@@ -265,7 +286,8 @@ public sealed class ProjectFolder
     private static ContentSnapshot LoadModuleDefinitions(
         string root,
         ContentSnapshot snapshot,
-        IReadOnlyList<Type> moduleDefinitionTypes)
+        IReadOnlyList<Type> moduleDefinitionTypes,
+        Dictionary<(Type Type, Guid Id), string> moduleFiles)
     {
         var errors = new List<string>();
         var definitions = snapshot.Definitions;
@@ -321,6 +343,7 @@ public sealed class ProjectFolder
                     continue;
                 }
 
+                moduleFiles[(type, id)] = relative;
                 foreach (var problem in ModuleDefinitionJson.Validate(definition))
                 {
                     errors.Add($"{relative}: {problem}");
@@ -344,7 +367,8 @@ public sealed class ProjectFolder
     private void SaveModuleDefinitions(
         ContentSnapshot draft,
         Dictionary<string, Document> documents,
-        HashSet<string> removed)
+        HashSet<string> removed,
+        Dictionary<(Type Type, Guid Id), string> createdFiles)
     {
         var types = new HashSet<Type>(
             Snapshot.Definitions.ModuleCatalogs.Select(static catalog => catalog.DefinitionType));
@@ -363,10 +387,9 @@ public sealed class ProjectFolder
                 continue;
             }
 
-            var files = ModuleDefinitionFiles(name);
             foreach (var id in before.Keys.Where(id => !after.ContainsKey(id)))
             {
-                if (files.TryGetValue(id, out var file) && File.Exists(Full(file)))
+                if (ModuleFile(type, id) is { } file)
                 {
                     removed.Add(file);
                 }
@@ -384,9 +407,10 @@ public sealed class ProjectFolder
                     continue;
                 }
 
-                if (files.TryGetValue(id, out var file))
+                if (ModuleFile(type, id) is { } file)
                 {
                     var document = Load(documents, file);
+                    document.IgnoreNameCase = true;
                     document.Merge(beforeJson, afterJson, document.Root, []);
                     continue;
                 }
@@ -395,6 +419,7 @@ public sealed class ProjectFolder
                 var newDocument = new Document(null, new JsonObject());
                 newDocument.Merge(new JsonObject(), afterJson, newDocument.Root, []);
                 documents[created] = newDocument;
+                createdFiles[(type, id)] = created;
             }
         }
     }
@@ -415,31 +440,18 @@ public sealed class ProjectFolder
         return definitions;
     }
 
-    private Dictionary<Guid, string> ModuleDefinitionFiles(string name)
+    private string? ModuleFile(Type type, Guid id)
     {
-        var files = new Dictionary<Guid, string>();
-        var directory = Full($"definitions/{name}");
-        if (!Directory.Exists(directory))
+        if (!_moduleFiles.TryGetValue((type, id), out var file))
         {
-            return files;
+            return null;
         }
 
-        foreach (var path in Directory.GetFiles(directory, "*.json").Order(StringComparer.Ordinal))
-        {
-            try
-            {
-                var node = JsonNode.Parse(File.ReadAllBytes(path), documentOptions: Lenient) as JsonObject;
-                if (Guid.TryParse((string?)node?["id"], out var id))
-                {
-                    files.TryAdd(id, $"definitions/{name}/{System.IO.Path.GetFileName(path)}");
-                }
-            }
-            catch (Exception exception) when (exception is JsonException or IOException or UnauthorizedAccessException)
-            {
-            }
-        }
-
-        return files;
+        // Writing a second file with the same id would stop the project from opening.
+        return File.Exists(Full(file))
+            ? file
+            : throw new ProjectFolderException(
+                $"{file} was removed or renamed outside the editor. Open the project again.");
     }
 
     private string NewModuleFile(
@@ -912,6 +924,9 @@ public sealed class ProjectFolder
 
         public bool IsEmpty => Root.All(static property => property.Value is JsonArray { Count: 0 });
 
+        /// <summary>Whether a field a person wrote with other casing is the same field.</summary>
+        public bool IgnoreNameCase { get; set; }
+
         public void Restructured() => _restructured = true;
 
         /// <summary>The named object of the root, added when the file has none.</summary>
@@ -938,8 +953,12 @@ public sealed class ProjectFolder
                     continue;
                 }
 
-                object[] child = [.. path, name];
-                var existing = target[name];
+                var written = IgnoreNameCase
+                    ? target.Select(static p => p.Key)
+                        .FirstOrDefault(key => string.Equals(key, name, StringComparison.OrdinalIgnoreCase)) ?? name
+                    : name;
+                object[] child = [.. path, written];
+                var existing = target[written];
                 if (old is JsonObject oldObject && value is JsonObject newObject && existing is JsonObject fileObject)
                 {
                     Merge(oldObject, newObject, fileObject, child);
@@ -955,13 +974,13 @@ public sealed class ProjectFolder
                 }
                 else if (value is null)
                 {
-                    target.Remove(name);
+                    target.Remove(written);
                     _restructured = true;
                 }
                 else
                 {
                     _restructured |= existing is null || existing is not JsonValue || value is not JsonValue;
-                    target[name] = value.DeepClone();
+                    target[written] = value.DeepClone();
                     _values.Add((child, value.ToJsonString(Format)));
                 }
             }
