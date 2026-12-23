@@ -283,15 +283,35 @@ public sealed class SocialEventsIntegrationTests
             0,
             1));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
+        Queue(harness, bobSession, 2, MessageIds.TradeOffer, new TradeOffer(
+            OwnAlias(harness, bobSession, bob).Value,
+            2,
+            AliasOf(harness, bobSession, alice).Value,
+            0,
+            1));
+        Assert.Equal(1, harness.Tick().CommandsAccepted);
+        Queue(harness, aliceSession, 4, MessageIds.TradeConfirm, new TradeConfirm(
+            OwnAlias(harness, aliceSession, alice).Value,
+            4,
+            AliasOf(harness, aliceSession, bob).Value));
+        Assert.Equal(1, harness.Tick().CommandsAccepted);
+        Queue(harness, bobSession, 3, MessageIds.TradeConfirm, new TradeConfirm(
+            OwnAlias(harness, bobSession, bob).Value,
+            3,
+            AliasOf(harness, bobSession, alice).Value));
+        Assert.Equal(1, harness.Tick().CommandsAccepted);
 
         // The participant sessions got their events; the bystander saw none of the addressed ones.
         Assert.NotEmpty(PartyEvents(aliceSession));
         Assert.NotEmpty(PartyEvents(bobSession));
         Assert.NotEmpty(SocialEvents<PartyRoster>(aliceSession, MessageIds.PartyRoster));
         Assert.NotEmpty(SocialEvents<TradeUpdated>(aliceSession, MessageIds.TradeUpdated));
+        Assert.Single(SocialEvents<TradeCommitted>(aliceSession, MessageIds.TradeCommitted));
+        Assert.Single(SocialEvents<TradeCommitted>(bobSession, MessageIds.TradeCommitted));
         Assert.Empty(SocialEvents<PartyChanged>(charlieSession, MessageIds.PartyChanged));
         Assert.Empty(SocialEvents<PartyRoster>(charlieSession, MessageIds.PartyRoster));
         Assert.Empty(SocialEvents<TradeUpdated>(charlieSession, MessageIds.TradeUpdated));
+        Assert.Empty(SocialEvents<TradeCommitted>(charlieSession, MessageIds.TradeCommitted));
     }
 
     [Fact]

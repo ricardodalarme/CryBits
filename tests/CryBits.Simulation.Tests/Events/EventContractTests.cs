@@ -22,6 +22,7 @@ public sealed class EventContractTests
     private static readonly EntityHandle Entity = new(3, 1);
     private static readonly EntityHandle Other = new(4, 1);
     private static readonly EntityKey Key = new(Guid.Parse("018f0000-0000-7000-8000-000000000010"));
+    private static readonly EntityKey OtherKey = new(Guid.Parse("018f0000-0000-7000-8000-00000000001a"));
     private static readonly MapId Map = new(Guid.Parse("018f0000-0000-7000-8000-000000000011"));
     private static readonly ContentId<ItemDefinition> Item = new(Guid.Parse("018f0000-0000-7000-8000-000000000012"));
 
@@ -218,13 +219,15 @@ public sealed class EventContractTests
     public void Social_events_preserve_the_participants()
     {
         var party = new PartyChangedEvent(Key, PartyChangeKind.LeaderChanged, Key, Tick);
-        var trade = new TradeCommittedEvent(Entity, Other, Tick);
+        var trade = new TradeCommittedEvent(Entity, Other, Key, OtherKey, Tick);
 
         Assert.Equal(Key, party.Entity);
         Assert.Equal(PartyChangeKind.LeaderChanged, party.Kind);
         Assert.Equal(Key, party.Leader);
         Assert.Equal(Entity, trade.A);
         Assert.Equal(Other, trade.B);
+        Assert.Equal(Key, trade.ParticipantA);
+        Assert.Equal(OtherKey, trade.ParticipantB);
         Assert.Equal(Tick, party.Tick);
         Assert.Equal(Tick, trade.Tick);
     }
@@ -324,7 +327,7 @@ public sealed class EventContractTests
         new ShopSaleEvent(Entity, Item, 1, 5, Tick),
         new PartyChangedEvent(Key, PartyChangeKind.Joined, Key, Tick),
         CreatePartyRoster(),
-        new TradeCommittedEvent(Entity, Other, Tick),
+        new TradeCommittedEvent(Entity, Other, Key, OtherKey, Tick),
         CreateTradeUpdate(),
         new EffectAppliedEvent(Entity, Other, FixedString64.From("heal"), 5, 0, Tick),
     ];

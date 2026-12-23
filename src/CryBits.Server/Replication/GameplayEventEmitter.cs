@@ -620,6 +620,15 @@ public sealed class GameplayEventEmitter
     /// <returns><see langword="true"/> when the event was framed.</returns>
     public ValueTask<bool> EmitAsync(in TradeCommittedEvent fact, CancellationToken cancellationToken = default)
     {
+        // The fact is addressed to the two participants; an observer that is neither must never see it,
+        // even when it can resolve both aliases of the committed trade.
+        bool localIsA = !_characterKey.IsEmpty && fact.ParticipantA.Equals(_characterKey);
+
+        if (!localIsA && (_characterKey.IsEmpty || !fact.ParticipantB.Equals(_characterKey)))
+        {
+            return Skipped();
+        }
+
         if (!TryResolve(fact.A, out WireEntityId first) || !TryResolve(fact.B, out WireEntityId second))
         {
             return Skipped();

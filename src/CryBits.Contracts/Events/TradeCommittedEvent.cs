@@ -12,5 +12,16 @@ namespace CryBits.Contracts.Events;
 /// </remarks>
 /// <param name="A">The zone-local handle of the first participant.</param>
 /// <param name="B">The zone-local handle of the second participant.</param>
+/// <param name="ParticipantA">The durable identity of the first participant.</param>
+/// <param name="ParticipantB">The durable identity of the second participant.</param>
 /// <param name="Tick">The tick at which the trade committed.</param>
-public readonly record struct TradeCommittedEvent(EntityHandle A, EntityHandle B, Tick Tick);
+/// <remarks>
+/// The durable identities gate delivery to the two participants; the handles only let each participant's
+/// observer resolve the partner alias the wire payload names.
+/// </remarks>
+public readonly record struct TradeCommittedEvent(
+    EntityHandle A,
+    EntityHandle B,
+    EntityKey ParticipantA,
+    EntityKey ParticipantB,
+    Tick Tick);

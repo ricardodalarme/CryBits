@@ -779,10 +779,15 @@ public sealed class TradeRegistry : IInventoryReservationQuery
             return false;
         }
 
-        var committedEvent = new TradeCommittedEvent(session.HandleA, session.HandleB, tick);
         var committedTrade = session.Id;
         var participantA = session.ParticipantA;
         var participantB = session.ParticipantB;
+        var committedEvent = new TradeCommittedEvent(
+            session.HandleA,
+            session.HandleB,
+            participantA,
+            participantB,
+            tick);
 
         session.State = TradeState.Committed;
         session.Failure = TradeFailure.None;

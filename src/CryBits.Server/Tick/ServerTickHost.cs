@@ -1351,7 +1351,13 @@ public sealed class ServerTickHost :
         var trade = batch.Read<TradeCommittedEvent>();
         for (var index = 0; index < trade.Length; index++)
         {
-            EmitFact(entry, trade[index]);
+            var committed = trade[index];
+
+            if (committed.ParticipantA.Equals(entry.CharacterKey)
+                || committed.ParticipantB.Equals(entry.CharacterKey))
+            {
+                EmitFact(entry, committed);
+            }
         }
 
         if (_moduleEvents is not null && entry.Observer is { } observer)

@@ -226,7 +226,12 @@ public sealed class GameplayEventEmissionTests
             PartyChangeKind.Joined,
             localKey,
             tick)));
-        Assert.True(await emitter.EmitAsync(new TradeCommittedEvent(harness.LocalPlayer, npc, tick)));
+        Assert.True(await emitter.EmitAsync(new TradeCommittedEvent(
+            harness.LocalPlayer,
+            npc,
+            localKey,
+            otherKey,
+            tick)));
         var rosterMembers = default(CryBits.Contracts.PartyMemberList);
         rosterMembers[0] = new CryBits.Contracts.PartyMemberState(
             localKey,
@@ -305,6 +310,43 @@ public sealed class GameplayEventEmissionTests
         Assert.False(await emitter.EmitAsync(fact));
         Assert.Empty(frames.Sent);
         Assert.Equal(1, emitter.SkippedEventCount);
+    }
+
+    [Fact]
+    public async Task ATradeCommitForOtherParticipantsNeverReachesABystander()
+    {
+        var bystanderKey = new EntityKey(Guid.Parse("e5000000-0000-4000-8000-000000000015"));
+        var participantA = new EntityKey(Guid.Parse("e5000000-0000-4000-8000-000000000016"));
+        var participantB = new EntityKey(Guid.Parse("e5000000-0000-4000-8000-000000000017"));
+        var harness = new ReplicationHarness(localPlayerKey: bystanderKey);
+        var npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        harness.Sync();
+
+        var frames = new RecordingFrames();
+        var bystander = new GameplayEventEmitter(frames, harness.Observer, characterKey: bystanderKey);
+
+        Assert.False(await bystander.EmitAsync(new TradeCommittedEvent(
+            harness.LocalPlayer,
+            npc,
+            participantA,
+            participantB,
+            new Tick(8))));
+        Assert.Empty(frames.Sent);
+        Assert.Equal(1, bystander.SkippedEventCount);
+
+        var participantFrames = new RecordingFrames();
+        var participant = new GameplayEventEmitter(
+            participantFrames,
+            harness.Observer,
+            characterKey: participantA);
+
+        Assert.True(await participant.EmitAsync(new TradeCommittedEvent(
+            harness.LocalPlayer,
+            npc,
+            participantA,
+            participantB,
+            new Tick(8))));
+        Assert.Single(participantFrames.Sent);
     }
 
     [Fact]
