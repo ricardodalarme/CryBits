@@ -738,7 +738,7 @@ public sealed class DefinitionForm : ViewModelBase
                     DisplayName = column.DisplayName,
                     ValueType = column.ValueType,
                     Options = options,
-                    DefaultValue = options.FirstOrDefault(),
+                    DefaultValue = column.DefaultValue ?? options.FirstOrDefault(),
                 };
             }
 
