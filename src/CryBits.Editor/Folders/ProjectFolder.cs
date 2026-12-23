@@ -46,10 +46,13 @@ public sealed class ProjectFolder
     public static ProjectFolder Open(string path, EffectRegistry? effects)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var fullPath = System.IO.Path.GetFullPath(path);
         EffectRegistry registry;
+        IReadOnlyList<Type> moduleDefinitionTypes;
         try
         {
-            registry = effects ?? ModuleFolder.LoadEffects(System.IO.Path.GetFullPath(path));
+            registry = effects ?? ModuleFolder.LoadEffects(fullPath);
+            moduleDefinitionTypes = ModuleFolder.LoadDefinitionTypes(fullPath);
         }
         catch (ModuleException exception)
         {
@@ -58,7 +61,8 @@ public sealed class ProjectFolder
 
         try
         {
-            return new ProjectFolder(CryBits.Content.Pipeline.Folders.ProjectFolder.Open(path, registry));
+            return new ProjectFolder(
+                CryBits.Content.Pipeline.Folders.ProjectFolder.Open(path, registry, moduleDefinitionTypes));
         }
         catch (CryBits.Content.Pipeline.Folders.ProjectFolderException exception)
         {

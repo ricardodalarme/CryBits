@@ -2,6 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Logging;
 using Avalonia.VisualTree;
+using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Editor.Composition;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Localization;
@@ -231,11 +232,11 @@ public sealed class ShellHeadlessTests
             Assert.Equal(index, module.SelectedKindIndex);
             Assert.Equal(kind, module.SelectedKind);
             Assert.True(
-                kind switch
+                kind.BuiltIn switch
                 {
-                    DefinitionEditorKind.Class => module.IsClassKind && module.ClassForm.Id == expectedId,
-                    DefinitionEditorKind.Item => module.IsItemKind && module.ItemForm.Id == expectedId,
-                    DefinitionEditorKind.Shop => module.IsShopKind && module.ShopForm.Id == expectedId,
+                    DefinitionKind.Class => module.IsClassKind && module.ClassForm.Id == expectedId,
+                    DefinitionKind.Item => module.IsItemKind && module.ItemForm.Id == expectedId,
+                    DefinitionKind.Shop => module.IsShopKind && module.ShopForm.Id == expectedId,
                     _ => module.IsNpcKind && module.NpcForm.Id == expectedId,
                 },
                 FormattableString.Invariant(

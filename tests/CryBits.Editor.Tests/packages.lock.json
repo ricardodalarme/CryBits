@@ -369,6 +369,12 @@
           "CryBits.Core": "[1.0.0, )"
         }
       },
+      "mining.shared": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Contracts": "[1.0.0, )"
+        }
+      },
       "Avalonia": {
         "type": "CentralTransitive",
         "requested": "[12.2.2, )",

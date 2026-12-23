@@ -16,12 +16,12 @@
             <Border Grid.Column="0" Padding="10" CornerRadius="6" Background="{DynamicResource PanelBackground2}">
                 <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
                     <TextBlock Text="Definition kind" FontWeight="SemiBold" />
-                    <!-- Tab order must match DefinitionEditorViewModel.Kinds. -->
                     <TabControl
+                        x:Name="DefinitionKinds"
                         Grid.Row="1"
                         AutomationProperties.Name="Definition kinds"
                         TabStripPlacement="Left"
-                        SelectedIndex="{Binding SelectedKindIndex, Mode=TwoWay}">
+                        SelectedIndex="{Binding SelectedKindIndex, Mode=OneWay}">
                         <TabItem Header="Classes" />
                         <TabItem Header="Items" />
                         <TabItem Header="NPCs" />

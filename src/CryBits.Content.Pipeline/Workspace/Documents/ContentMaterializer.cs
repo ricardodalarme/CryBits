@@ -68,6 +68,8 @@ internal static class ContentMaterializer
             Rarities = MaterializeCatalog(definitions.Rarities, DefinitionKind.Rarity, overlay),
         };
 
+        materializedDefinitions = MaterializeModuleCatalogs(definitions, materializedDefinitions, overlay);
+
         return new ContentSnapshot(
             revision,
             baseSnapshot.SchemaVersion,
@@ -107,6 +109,25 @@ internal static class ContentMaterializer
             DamageTypes = BuildCatalog<DamageTypeDefinition>(documents, DefinitionKind.DamageType),
             Rarities = BuildCatalog<RarityDefinition>(documents, DefinitionKind.Rarity),
         };
+
+        foreach (var catalog in source.Definitions.ModuleCatalogs)
+        {
+            var name = DefinitionTypeNames.Of(catalog.DefinitionType);
+            var items = new List<object>();
+            foreach (var pair in documents.Documents)
+            {
+                if (pair.Key.Kind == DocumentKind.Definition &&
+                    pair.Key.DefinitionKind == DefinitionKind.Module &&
+                    string.Equals(pair.Key.DefinitionName, name, StringComparison.Ordinal) &&
+                    pair.Value is not null)
+                {
+                    items.Add(pair.Value);
+                }
+            }
+
+            definitions = definitions.WithModuleCatalog(
+                ModuleDefinitionCatalogs.Create(catalog.DefinitionType, items));
+        }
 
         var maps = new List<MapContent>();
         var definitionsById = new Dictionary<MapId, MapDefinition>();
@@ -149,6 +170,53 @@ internal static class ContentMaterializer
             source.Assets,
             rules,
             BuildLocalization(source.Localization.FallbackLocale, documents));
+    }
+
+    private static DefinitionSet MaterializeModuleCatalogs(
+        DefinitionSet baseDefinitions,
+        DefinitionSet materialized,
+        IReadOnlyDictionary<DocumentPath, object?> overlay)
+    {
+        var result = materialized;
+        foreach (var catalog in baseDefinitions.ModuleCatalogs)
+        {
+            var name = DefinitionTypeNames.Of(catalog.DefinitionType);
+            var changed = false;
+            var definitions = new List<object>(catalog.Definitions);
+            foreach (var pair in overlay)
+            {
+                if (pair.Key.Kind != DocumentKind.Definition ||
+                    pair.Key.DefinitionKind != DefinitionKind.Module ||
+                    !string.Equals(pair.Key.DefinitionName, name, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                changed = true;
+                definitions.RemoveAll(definition => ModuleDefinitionCatalogs.IdOf(definition) == pair.Key.Id);
+                if (pair.Value is null)
+                {
+                    continue;
+                }
+
+                if (!catalog.DefinitionType.IsInstanceOfType(pair.Value))
+                {
+                    throw new InvalidOperationException(
+                        FormattableString.Invariant(
+                            $"The overlay value for '{pair.Key}' is not a '{catalog.DefinitionType.Name}'."));
+                }
+
+                definitions.Add(pair.Value);
+            }
+
+            if (changed)
+            {
+                result = result.WithModuleCatalog(
+                    ModuleDefinitionCatalogs.Create(catalog.DefinitionType, definitions));
+            }
+        }
+
+        return result;
     }
 
     private static DefinitionCatalog<T> MaterializeCatalog<T>(

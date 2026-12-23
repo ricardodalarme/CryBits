@@ -159,6 +159,50 @@ public static class ModuleFolder
         return builder.Build().Effects;
     }
 
+    /// <summary>
+    /// The content definition types the game's modules register, in registration order.
+    /// </summary>
+    /// <param name="gameFolder">The folder that holds <c>modules</c>.</param>
+    /// <returns>The definition types; empty when the game has no modules.</returns>
+    /// <exception cref="ModuleException">A module file or registration is wrong.</exception>
+    public static IReadOnlyList<Type> LoadDefinitionTypes(string gameFolder)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(gameFolder);
+        return LoadDefinitionTypesFrom(Path.Combine(gameFolder, Name));
+    }
+
+    /// <summary>
+    /// <see cref="LoadDefinitionTypes"/> for a folder that holds the module assemblies itself, under any
+    /// name.
+    /// </summary>
+    /// <param name="modulesFolder">The folder of module DLLs.</param>
+    /// <returns>The definition types; empty when the folder has no shared module parts.</returns>
+    /// <exception cref="ModuleException">A module file or registration is wrong.</exception>
+    public static IReadOnlyList<Type> LoadDefinitionTypesFrom(string modulesFolder)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(modulesFolder);
+        var assemblies = LoadFolder(
+            Path.GetFullPath(modulesFolder),
+            null,
+            "CryBits.Client",
+            "CryBits.Rendering",
+            "CryBits.Simulation",
+            "CryBits.Server",
+            "CryBits.Persistence");
+        if (assemblies.Count == 0)
+        {
+            return [];
+        }
+
+        var builder = new GameBuilder().Add<RpgShared>();
+        foreach (var module in Create<IGameModule>(assemblies))
+        {
+            builder.Add(module);
+        }
+
+        return builder.Build().Definitions.Types;
+    }
+
     /// <summary>One of each public class that implements <typeparamref name="T"/> and needs no settings.</summary>
     /// <exception cref="ModuleException">A module assembly or type could not be read or created.</exception>
     public static IEnumerable<T> Create<T>(IEnumerable<Assembly> assemblies)

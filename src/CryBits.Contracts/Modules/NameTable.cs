@@ -12,13 +12,18 @@ public sealed class NameTable
     internal NameTable(string kind, IReadOnlyCollection<(string Name, Type Type, ushort Number)> entries)
     {
         _kind = kind;
-        Names = [.. entries.OrderBy(e => e.Number).Select(e => e.Name)];
+        var ordered = entries.OrderBy(e => e.Number).ToArray();
+        Names = [.. ordered.Select(e => e.Name)];
+        Types = [.. ordered.Select(e => e.Type)];
         _numbers = entries.ToDictionary(e => e.Type, e => e.Number);
         _names = entries.ToDictionary(e => e.Number, e => e.Name);
     }
 
     /// <summary>Every name, in number order.</summary>
     public ImmutableArray<string> Names { get; }
+
+    /// <summary>Every registered type, in number order.</summary>
+    public IReadOnlyList<Type> Types { get; }
 
     /// <summary>Whether a type was registered.</summary>
     public bool Contains(Type type) => _numbers.ContainsKey(type);

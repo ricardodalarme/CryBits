@@ -1343,7 +1343,7 @@ public sealed class DefinitionForm : ViewModelBase
             : value.ToString() ?? string.Empty;
     }
 
-    private static Guid ReadId(object definition)
+    internal static Guid ReadId(object definition)
     {
         var property = definition.GetType().GetProperty("Id")
             ?? throw new InvalidOperationException(
@@ -1358,7 +1358,7 @@ public sealed class DefinitionForm : ViewModelBase
         return guidProperty?.GetValue(value) is Guid id ? id : Guid.Empty;
     }
 
-    private static LocalizationKey ReadName(object definition)
+    internal static LocalizationKey ReadName(object definition)
     {
         var property = definition.GetType().GetProperty("Name");
         return property?.GetValue(definition) is LocalizationKey key ? key : LocalizationKey.Empty;

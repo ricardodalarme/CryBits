@@ -53,6 +53,9 @@ public enum DefinitionKind : byte
 
     /// <summary>A <see cref="RarityDefinition"/>.</summary>
     Rarity = 13,
+
+    /// <summary>A definition type a module adds, identified by its content name.</summary>
+    Module = 14,
 }
 
 /// <summary>
@@ -81,8 +84,7 @@ internal static class DefinitionKinds
             var type when type == typeof(ItemCategoryDefinition) => DefinitionKind.ItemCategory,
             var type when type == typeof(DamageTypeDefinition) => DefinitionKind.DamageType,
             var type when type == typeof(RarityDefinition) => DefinitionKind.Rarity,
-            _ => throw new InvalidOperationException(
-                FormattableString.Invariant($"Unknown definition type '{typeof(T).FullName}'.")),
+            _ => DefinitionKind.Module,
         };
 
     /// <summary>Resolves the definition type of a discriminator.</summary>

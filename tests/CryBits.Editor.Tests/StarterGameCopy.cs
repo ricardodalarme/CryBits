@@ -24,6 +24,24 @@ internal static class StarterGameCopy
         return target;
     }
 
+    /// <summary>A throwaway copy of the starter game with the sample mining module's shared DLL and ore definitions.</summary>
+    public static string CreateWithMiningModule()
+    {
+        var target = Create();
+        var modules = Directory.CreateDirectory(Path.Combine(target, "modules")).FullName;
+        File.Copy(
+            Path.Combine(AppContext.BaseDirectory, "Mining.Shared.dll"),
+            Path.Combine(modules, "Mining.Shared.dll"));
+        var source = Path.Combine(Source(), "modules", "MiningModule", "content", "definitions", "mygame.ore");
+        var definitions = Directory.CreateDirectory(Path.Combine(target, "definitions", "mygame.ore")).FullName;
+        foreach (var file in Directory.GetFiles(source, "*.json"))
+        {
+            File.Copy(file, Path.Combine(definitions, Path.GetFileName(file)));
+        }
+
+        return target;
+    }
+
     private static string Source()
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)

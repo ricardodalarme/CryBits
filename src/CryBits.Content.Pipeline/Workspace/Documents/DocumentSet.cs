@@ -65,6 +65,17 @@ internal sealed class DocumentSet
             }
         }
 
+        foreach (var catalog in snapshot.Definitions.ModuleCatalogs)
+        {
+            var name = DefinitionTypeNames.Of(catalog.DefinitionType);
+            foreach (var definition in catalog.Definitions)
+            {
+                documents.Add(
+                    DocumentPath.ForDefinition(DefinitionKind.Module, ModuleDefinitionCatalogs.IdOf(definition), name),
+                    definition);
+            }
+        }
+
         documents.Add(DocumentPath.Rules(), snapshot.Rules);
 
         foreach (var locale in snapshot.Localization.SortedLocales)

@@ -39,7 +39,8 @@ public sealed record DefinitionSet
         Tilesets = tilesets;
     }
 
-    private ImmutableDictionary<Type, object> ModuleCatalogs { get; init; } = ImmutableDictionary<Type, object>.Empty;
+    private ImmutableDictionary<Type, IDefinitionCatalog> ModuleCatalogByType { get; init; } =
+        ImmutableDictionary<Type, IDefinitionCatalog>.Empty;
 
     /// <summary>The catalog of content-defined stats, such as Luck and Stamina.</summary>
     public DefinitionCatalog<StatDefinition> Stats { get; init; } = DefinitionCatalog<StatDefinition>.Empty;
@@ -68,9 +69,22 @@ public sealed record DefinitionSet
     public DefinitionCatalog<T> Get<T>()
         where T : Definition<T> =>
         BuiltIn<T>()
-        ?? (ModuleCatalogs.TryGetValue(typeof(T), out var catalog)
+        ?? (ModuleCatalogByType.TryGetValue(typeof(T), out var catalog)
             ? (DefinitionCatalog<T>)catalog
             : DefinitionCatalog<T>.Empty);
+
+    /// <summary>The catalogs of definition types modules add, in ordinal type-name order.</summary>
+    public IEnumerable<IDefinitionCatalog> ModuleCatalogs =>
+        ModuleCatalogByType.Values.OrderBy(static catalog => catalog.DefinitionType.FullName, StringComparer.Ordinal);
+
+    /// <summary>The catalog of a definition type a module adds.</summary>
+    /// <param name="definitionType">The definition type.</param>
+    /// <returns>The catalog, or <see langword="null"/> when the set holds none of that type.</returns>
+    public IDefinitionCatalog? GetModuleCatalog(Type definitionType)
+    {
+        ArgumentNullException.ThrowIfNull(definitionType);
+        return ModuleCatalogByType.TryGetValue(definitionType, out var catalog) ? catalog : null;
+    }
 
     /// <summary>A copy of this set that also holds the catalog of a definition type a module adds.</summary>
     /// <typeparam name="T">The definition type.</typeparam>
@@ -85,8 +99,41 @@ public sealed record DefinitionSet
             throw new ArgumentException($"{typeof(T).Name} has its own property on the set.", nameof(catalog));
         }
 
-        return this with { ModuleCatalogs = ModuleCatalogs.SetItem(typeof(T), catalog) };
+        return this with { ModuleCatalogByType = ModuleCatalogByType.SetItem(typeof(T), catalog) };
     }
+
+    /// <summary>A copy of this set that also holds the catalog of a definition type a module adds.</summary>
+    /// <param name="catalog">The catalog, replacing any earlier one of its definition type.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="catalog"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">
+    /// The catalog is not for a definition type a module adds, or its type is one of the engine's own
+    /// catalogs.
+    /// </exception>
+    public DefinitionSet WithModuleCatalog(IDefinitionCatalog catalog)
+    {
+        ArgumentNullException.ThrowIfNull(catalog);
+        if (IsBuiltInType(catalog.DefinitionType))
+        {
+            throw new ArgumentException(
+                $"{catalog.DefinitionType.Name} has its own property on the set.",
+                nameof(catalog));
+        }
+
+        return this with { ModuleCatalogByType = ModuleCatalogByType.SetItem(catalog.DefinitionType, catalog) };
+    }
+
+    private static bool IsBuiltInType(Type type) =>
+        type == typeof(ClassDefinition) ||
+        type == typeof(ItemDefinition) ||
+        type == typeof(NpcDefinition) ||
+        type == typeof(ShopDefinition) ||
+        type == typeof(TilesetDefinition) ||
+        type == typeof(StatDefinition) ||
+        type == typeof(VitalDefinition) ||
+        type == typeof(EquipmentSlotDefinition) ||
+        type == typeof(ItemCategoryDefinition) ||
+        type == typeof(DamageTypeDefinition) ||
+        type == typeof(RarityDefinition);
 
     private DefinitionCatalog<T>? BuiltIn<T>()
         where T : Definition<T> =>

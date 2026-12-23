@@ -35,7 +35,8 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
         ChunkCoord chunkCoord,
         bool hasChunkCoord,
         string locale,
-        LocalizationKey key)
+        LocalizationKey key,
+        string definitionName = "")
     {
         Kind = kind;
         DefinitionKind = definitionKind;
@@ -44,6 +45,7 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
         HasChunkCoord = hasChunkCoord;
         Locale = locale;
         Key = key;
+        DefinitionName = definitionName;
     }
 
     /// <summary>The kind of document this path addresses.</summary>
@@ -54,6 +56,12 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
     /// <see cref="DefinitionKind.None"/>.
     /// </summary>
     public DefinitionKind DefinitionKind { get; }
+
+    /// <summary>
+    /// The content name of a module definition, such as <c>mygame.ore</c>, when
+    /// <see cref="DefinitionKind"/> is <see cref="DefinitionKind.Module"/>; otherwise the empty string.
+    /// </summary>
+    public string DefinitionName { get; }
 
     /// <summary>
     /// The stable identity of the document: a definition identity, a map identity, or a UI document
@@ -79,7 +87,7 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
     /// <returns>The definition path.</returns>
     public static DocumentPath Definition<T>(ContentId<T> id)
         where T : Definition<T> =>
-        ForDefinition(DefinitionKinds.Of<T>(), id.Value);
+        ForDefinition(DefinitionKinds.Of<T>(), id.Value, DefinitionTypeNames.Of(typeof(T)));
 
     /// <summary>Creates the path of one map metadata document.</summary>
     /// <param name="id">The map identity.</param>
@@ -124,12 +132,32 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
     public static DocumentPath UiDocument(UiDocumentId id) =>
         new(DocumentKind.UiDocument, DefinitionKind.None, id.Value, default, false, string.Empty, default);
 
+    /// <summary>Creates the path of one definition document a module adds.</summary>
+    /// <param name="definitionType">The definition type.</param>
+    /// <param name="id">The definition identity.</param>
+    /// <returns>The module definition path.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="definitionType"/> is <see langword="null"/>.</exception>
+    public static DocumentPath ModuleDefinition(Type definitionType, Guid id)
+    {
+        ArgumentNullException.ThrowIfNull(definitionType);
+        return ForDefinition(DefinitionKind.Module, id, DefinitionTypeNames.Of(definitionType));
+    }
+
     /// <summary>Creates a definition path from its runtime discriminator.</summary>
     /// <param name="kind">The definition kind.</param>
     /// <param name="id">The definition identity.</param>
+    /// <param name="definitionName">The content name when the kind is <see cref="DefinitionKind.Module"/>.</param>
     /// <returns>The definition path.</returns>
-    internal static DocumentPath ForDefinition(DefinitionKind kind, Guid id) =>
-        new(DocumentKind.Definition, kind, id, default, false, string.Empty, default);
+    internal static DocumentPath ForDefinition(DefinitionKind kind, Guid id, string definitionName = "") =>
+        new(
+            DocumentKind.Definition,
+            kind,
+            id,
+            default,
+            false,
+            string.Empty,
+            default,
+            kind == DefinitionKind.Module ? definitionName : string.Empty);
 
     /// <inheritdoc />
     public int CompareTo(DocumentPath other)
@@ -141,6 +169,12 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
         }
 
         result = DefinitionKind.CompareTo(other.DefinitionKind);
+        if (result != 0)
+        {
+            return result;
+        }
+
+        result = string.CompareOrdinal(DefinitionName, other.DefinitionName);
         if (result != 0)
         {
             return result;
@@ -173,6 +207,8 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
     public override string ToString() =>
         Kind switch
         {
+            DocumentKind.Definition when DefinitionKind == DefinitionKind.Module => FormattableString.Invariant(
+                $"{DefinitionName}/{Id:D}"),
             DocumentKind.Definition => FormattableString.Invariant(
                 $"{KindName(DefinitionKind)}/{Id:D}"),
             DocumentKind.Map => FormattableString.Invariant($"map/{Id:D}"),
