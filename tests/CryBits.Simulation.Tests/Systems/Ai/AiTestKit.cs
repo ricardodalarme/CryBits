@@ -78,12 +78,20 @@ internal static class AiTestKit
     /// <param name="placements">The authored NPC placements, or <see langword="null"/> for none.</param>
     /// <param name="includeSecondMap">Whether the catalog also publishes <see cref="SecondMap"/>.</param>
     /// <param name="secondPlacements">The authored placements of the second map, or <see langword="null"/>.</param>
+    /// <param name="bounds">The map bounds, or <see langword="null"/> for eight by eight tiles.</param>
+    /// <param name="movement">The movement rules, or <see langword="null"/> for the default fast walk.</param>
+    /// <param name="npcSpeed">The walking speed of the aggressive fixture NPC.</param>
+    /// <param name="aggroRangeTiles">The aggro range of the aggressive fixture NPC.</param>
     /// <returns>The pinned content snapshot.</returns>
     internal static ContentSnapshot NewContent(
         Func<TilePosition, bool>? blocked = null,
         ImmutableArray<NpcPlacement>? placements = null,
         bool includeSecondMap = false,
-        ImmutableArray<NpcPlacement>? secondPlacements = null)
+        ImmutableArray<NpcPlacement>? secondPlacements = null,
+        TileRect? bounds = null,
+        MovementRules? movement = null,
+        int npcSpeed = 64,
+        int aggroRangeTiles = 4)
     {
         var classes = new DefinitionCatalog<ClassDefinition>(
         [
@@ -103,14 +111,14 @@ internal static class AiTestKit
 
         var npcs = new DefinitionCatalog<NpcDefinition>(
         [
-            Npc(AggressiveNpc, NpcBehavior.Aggressive),
+            Npc(AggressiveNpc, NpcBehavior.Aggressive, npcSpeed, aggroRangeTiles),
             Npc(WanderNpc, NpcBehavior.Wander),
             Npc(FleeNpc, NpcBehavior.Flee),
             Npc(IdleNpc, NpcBehavior.Idle),
         ]);
 
         var rules = new GameRules(
-            new MovementRules(1024, 1024, 3, 2),
+            movement ?? new MovementRules(1024, 1024, 3, 2),
             GameRules.Default.Combat,
             new VitalsRules(0, 0, 0),
             GameRules.Default.Progression,
@@ -126,14 +134,18 @@ internal static class AiTestKit
                 npcs,
                 DefinitionCatalog<ShopDefinition>.Empty,
                 DefinitionCatalog<TilesetDefinition>.Empty),
-            NewMapCatalog(blocked, placements, includeSecondMap, secondPlacements),
+            NewMapCatalog(blocked, placements, includeSecondMap, secondPlacements, bounds),
             AssetCatalog.Empty,
             rules,
             LocalizationSet.Empty);
     }
 
     /// <summary>Creates one NPC definition with the requested behaviour.</summary>
-    private static NpcDefinition Npc(ContentId<NpcDefinition> id, NpcBehavior behavior) => new()
+    private static NpcDefinition Npc(
+        ContentId<NpcDefinition> id,
+        NpcBehavior behavior,
+        int speed = 64,
+        int aggroRangeTiles = 4) => new()
     {
         Id = id,
         Name = new LocalizationKey("npc.ai.name"),
@@ -141,8 +153,8 @@ internal static class AiTestKit
         Behavior = behavior,
         Stats = new StatBlock(1, 1, 1, 1, 1),
         Vitals = new ContentVitals(20, 0, 20, 0),
-        AggroRangeTiles = 4,
-        MovementSpeed = 64,
+        AggroRangeTiles = aggroRangeTiles,
+        MovementSpeed = speed,
         ExperienceReward = 10,
         RespawnSeconds = 2,
     };
@@ -152,18 +164,20 @@ internal static class AiTestKit
     /// <param name="placements">The authored NPC placements, or <see langword="null"/> for none.</param>
     /// <param name="includeSecondMap">Whether the catalog also publishes <see cref="SecondMap"/>.</param>
     /// <param name="secondPlacements">The authored placements of the second map, or <see langword="null"/>.</param>
+    /// <param name="bounds">The map bounds, or <see langword="null"/> for eight by eight tiles.</param>
     /// <returns>The map catalog.</returns>
     internal static MapCatalog NewMapCatalog(
         Func<TilePosition, bool>? blocked = null,
         ImmutableArray<NpcPlacement>? placements = null,
         bool includeSecondMap = false,
-        ImmutableArray<NpcPlacement>? secondPlacements = null)
+        ImmutableArray<NpcPlacement>? secondPlacements = null,
+        TileRect? bounds = null)
     {
-        var maps = new List<MapContent> { CreateMap(Map, Zone, "ai-kit-chunk", blocked, placements) };
+        var maps = new List<MapContent> { CreateMap(Map, Zone, "ai-kit-chunk", blocked, placements, bounds) };
 
         if (includeSecondMap)
         {
-            maps.Add(CreateMap(SecondMap, OtherZone, "ai-kit-chunk-2", blocked: null, secondPlacements));
+            maps.Add(CreateMap(SecondMap, OtherZone, "ai-kit-chunk-2", blocked: null, secondPlacements, bounds));
         }
 
         return new MapCatalog(maps);
@@ -175,9 +189,10 @@ internal static class AiTestKit
         ZoneId zone,
         string hashSeed,
         Func<TilePosition, bool>? blocked,
-        ImmutableArray<NpcPlacement>? placements)
+        ImmutableArray<NpcPlacement>? placements,
+        TileRect? mapBounds)
     {
-        var bounds = new TileRect(0, 0, 8, 8);
+        var bounds = mapBounds ?? new TileRect(0, 0, 8, 8);
         var coordinate = new ChunkCoord(0, 0);
         var collision = CollisionMask.Empty;
 
@@ -371,8 +386,10 @@ internal sealed class AiZone
     /// <summary>Runs the pre-simulation and simulation phases of a tick.</summary>
     internal void RunGameplay(long tick)
     {
-        RunPhase(SystemPhase.PreSimulation, tick);
-        RunPhase(SystemPhase.Simulation, tick);
+        var context = Context(tick);
+        Graph.ExecutePhase(SystemPhase.PreSimulation, in context);
+        Graph.ExecutePhase(SystemPhase.Simulation, in context);
+        Boundary.Commands.Clear();
     }
 
     /// <summary>Builds the tick context shared by the systems of one tick.</summary>
