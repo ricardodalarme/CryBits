@@ -1,0 +1,349 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using Avalonia.Controls;
+using Avalonia.Headless;
+using Avalonia.Threading;
+using CryBits.Editor.Composition;
+using CryBits.Editor.Services;
+using CryBits.Editor.ViewModels;
+using CryBits.Editor.Views;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace CryBits.Editor.Agent;
+
+/// <summary>
+/// The headless editor process: a private JSON-lines pipe on standard input and output (ADR-084).
+/// </summary>
+/// <remarks>
+/// Standard output carries only replies prefixed with <c>@editor </c>; every other line goes to standard
+/// error. One process serves one project, so two agents can work at the same time on different projects.
+/// </remarks>
+public static class EditorAgentHost
+{
+    private const string ReplyPrefix = "@editor ";
+
+    private static readonly JsonSerializerOptions Json = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull,
+    };
+
+    /// <summary>Runs the editor agent until its input closes or it receives <c>close</c>.</summary>
+    /// <param name="args">The command line.</param>
+    /// <returns>The process exit code.</returns>
+    public static async Task<int> RunAsync(string[] args)
+    {
+        TextWriter replies = Console.Out;
+        Console.SetOut(Console.Error);
+        HeadlessUnitTestSession session = HeadlessUnitTestSession.StartNew(
+            typeof(EditorHeadlessEntryPoint),
+            AvaloniaTestIsolationLevel.PerAssembly);
+        HostState? state = null;
+        try
+        {
+            state = await session.Dispatch(CreateState, CancellationToken.None).ConfigureAwait(false);
+            while (true)
+            {
+                string? line = await Console.In.ReadLineAsync().ConfigureAwait(false);
+                if (line is null)
+                {
+                    break;
+                }
+
+                if (string.IsNullOrWhiteSpace(line))
+                {
+                    continue;
+                }
+
+                JsonDocument request;
+                try
+                {
+                    request = JsonDocument.Parse(line);
+                }
+                catch (JsonException exception)
+                {
+                    Write(replies, new JsonObject { ["ok"] = false, ["error"] = "Invalid JSON request: " + exception.Message });
+                    continue;
+                }
+
+                using (request)
+                {
+                    try
+                    {
+                        string command = request.RootElement.TryGetProperty("command", out var commandElement)
+                            ? commandElement.GetString() ?? string.Empty
+                            : string.Empty;
+                        if (string.Equals(command, "picture", StringComparison.Ordinal))
+                        {
+                            string path = request.RootElement.TryGetProperty("path", out var pathElement)
+                                ? pathElement.GetString() ?? string.Empty
+                                : string.Empty;
+                            if (string.IsNullOrWhiteSpace(path))
+                            {
+                                throw new InvalidOperationException("picture: a path is required.");
+                            }
+
+                            byte[] bytes = await session.Dispatch(() => state.Agent.Picture(), CancellationToken.None).ConfigureAwait(false);
+                            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+                            await File.WriteAllBytesAsync(path, bytes).ConfigureAwait(false);
+                            Write(replies, new JsonObject { ["ok"] = true, ["result"] = new JsonObject { ["path"] = Path.GetFullPath(path) } });
+                            continue;
+                        }
+
+                        if (string.Equals(command, "close", StringComparison.Ordinal))
+                        {
+                            Write(replies, new JsonObject { ["ok"] = true, ["result"] = new JsonObject { ["closed"] = true } });
+                            break;
+                        }
+
+                        JsonNode result = await session.Dispatch(() => state.ExecuteAsync(command, request.RootElement), CancellationToken.None).ConfigureAwait(false);
+                        Write(replies, new JsonObject { ["ok"] = true, ["result"] = result });
+                    }
+                    catch (Exception exception) when (exception is InvalidOperationException
+                        or TimeoutException
+                        or IOException
+                        or UnauthorizedAccessException
+                        or ArgumentException)
+                    {
+                        Write(replies, new JsonObject { ["ok"] = false, ["error"] = exception.Message });
+                    }
+                }
+            }
+        }
+        finally
+        {
+            if (state is not null)
+            {
+                await session.Dispatch(state.Dispose, CancellationToken.None).ConfigureAwait(false);
+            }
+
+            replies.Flush();
+        }
+
+        return 0;
+    }
+
+    private static HostState CreateState()
+    {
+        var dialogs = new EditorAgentDialogs();
+        var options = new EditorShellOptions
+        {
+            RecentProjectsFile = null,
+            ValidationDebounce = TimeSpan.FromMilliseconds(50),
+        };
+        ServiceProvider provider = EditorComposition.Build(options, dialogs);
+        ShellViewModel shell = provider.GetRequiredService<ShellViewModel>();
+        ShellWindow window = provider.GetRequiredService<ShellWindow>();
+        window.Show();
+        Dispatcher.UIThread.RunJobs();
+        AvaloniaHeadlessPlatform.ForceRenderTimerTick();
+        Dispatcher.UIThread.RunJobs();
+        return new HostState(provider, window, shell, dialogs, new EditorAgent(window, shell, dialogs));
+    }
+
+    private static void Write(TextWriter output, JsonNode reply)
+    {
+        output.WriteLine(ReplyPrefix + reply.ToJsonString());
+        output.Flush();
+    }
+
+    private sealed class HostState : IDisposable
+    {
+        private readonly ServiceProvider _provider;
+        private readonly ShellWindow _window;
+        private readonly ShellViewModel _shell;
+        private readonly EditorAgentDialogs _dialogs;
+        private EditorSnapshot? _last;
+
+        public HostState(
+            ServiceProvider provider,
+            ShellWindow window,
+            ShellViewModel shell,
+            EditorAgentDialogs dialogs,
+            EditorAgent agent)
+        {
+            _provider = provider;
+            _window = window;
+            _shell = shell;
+            _dialogs = dialogs;
+            Agent = agent;
+        }
+
+        public EditorAgent Agent { get; }
+
+        public async Task<JsonNode> ExecuteAsync(string command, JsonElement request)
+        {
+            switch (command)
+            {
+                case "open":
+                    {
+                        string path = OptionalString(request, "path")
+                            ?? throw new InvalidOperationException("open_project: a path is required.");
+                        EditorSnapshot snapshot = await Agent.OpenAsync(path).ConfigureAwait(true);
+                        _last = snapshot;
+                        return Serialize(snapshot);
+                    }
+                case "snapshot":
+                    {
+                        EditorSnapshot snapshot = await Agent.SnapshotAsync().ConfigureAwait(true);
+                        _last = snapshot;
+                        return Serialize(snapshot);
+                    }
+                case "click":
+                    {
+                        EditorSnapshot snapshot = await Agent.ClickAsync(
+                            OptionalString(request, "name")
+                                ?? throw new InvalidOperationException("click: a control name is required.")).ConfigureAwait(true);
+                        return Diff(_last, snapshot);
+                    }
+                case "type":
+                    {
+                        string text = OptionalString(request, "text") ?? string.Empty;
+                        string? name = OptionalString(request, "name");
+                        bool commit = OptionalBool(request, "commit");
+                        EditorSnapshot snapshot = await Agent.TypeAsync(text, name, commit).ConfigureAwait(true);
+                        return Diff(_last, snapshot);
+                    }
+                case "choose":
+                    {
+                        EditorSnapshot snapshot = await Agent.ChooseAsync(
+                            OptionalString(request, "name") ?? throw new InvalidOperationException("choose: a control name is required."),
+                            OptionalString(request, "value") ?? throw new InvalidOperationException("choose: a value is required.")).ConfigureAwait(true);
+                        return Diff(_last, snapshot);
+                    }
+                case "press":
+                    {
+                        EditorSnapshot snapshot = await Agent.PressAsync(
+                            OptionalString(request, "key") ?? throw new InvalidOperationException("press_key: a key is required."),
+                            OptionalString(request, "modifiers")).ConfigureAwait(true);
+                        return Diff(_last, snapshot);
+                    }
+                case "scroll":
+                    {
+                        int delta = OptionalInt(request, "delta");
+                        bool horizontal = OptionalBool(request, "horizontal");
+                        EditorSnapshot snapshot = await Agent.ScrollAsync(
+                            OptionalString(request, "name") ?? throw new InvalidOperationException("scroll: a control name is required."),
+                            delta,
+                            horizontal).ConfigureAwait(true);
+                        return Diff(_last, snapshot);
+                    }
+                case "wait":
+                    {
+                        double seconds = OptionalDouble(request, "seconds", 30);
+                        EditorSnapshot snapshot = await Agent.WaitForAsync(
+                            OptionalString(request, "name"),
+                            OptionalString(request, "text"),
+                            OptionalBool(request, "absent"),
+                            seconds).ConfigureAwait(true);
+                        return Diff(_last, snapshot);
+                    }
+                default:
+                    throw new InvalidOperationException($"Unknown editor command '{command}'.");
+            }
+        }
+
+        public void Dispose()
+        {
+            try
+            {
+                _window.Close();
+                Dispatcher.UIThread.RunJobs();
+            }
+            catch (InvalidOperationException)
+            {
+            }
+
+            _provider.Dispose();
+            _ = _shell;
+            _ = _dialogs;
+        }
+
+        private JsonObject Diff(EditorSnapshot? previous, EditorSnapshot current)
+        {
+            _last = current;
+            var changed = new JsonObject();
+            if (previous is null)
+            {
+                changed["state"] = JsonSerializer.SerializeToNode(current.State, Json);
+                changed["added"] = JsonSerializer.SerializeToNode(current.Controls, Json);
+                changed["removed"] = new JsonArray();
+                changed["updated"] = new JsonArray();
+                return changed;
+            }
+
+            JsonObject newState = JsonSerializer.SerializeToNode(current.State, Json)!.AsObject();
+            JsonObject oldState = JsonSerializer.SerializeToNode(previous.State, Json)!.AsObject();
+            var stateChanges = new JsonObject();
+            foreach (var pair in newState)
+            {
+                if (!JsonNode.DeepEquals(oldState[pair.Key], pair.Value))
+                {
+                    stateChanges[pair.Key] = pair.Value?.DeepClone();
+                }
+            }
+
+            if (stateChanges.Count > 0)
+            {
+                changed["state"] = stateChanges;
+            }
+
+            Dictionary<string, EditorControl> oldControls = previous.Controls.ToDictionary(static c => c.Name, StringComparer.Ordinal);
+            Dictionary<string, EditorControl> newControls = current.Controls.ToDictionary(static c => c.Name, StringComparer.Ordinal);
+            var added = new JsonArray();
+            foreach (EditorControl control in current.Controls.Where(control => !oldControls.ContainsKey(control.Name)))
+            {
+                added.Add(JsonSerializer.SerializeToNode(control, Json));
+            }
+
+            var removed = new JsonArray();
+            foreach (EditorControl control in previous.Controls.Where(control => !newControls.ContainsKey(control.Name)))
+            {
+                removed.Add(new JsonObject { ["name"] = control.Name, ["kind"] = control.Kind });
+            }
+
+            var updated = new JsonArray();
+            foreach (EditorControl control in current.Controls)
+            {
+                if (oldControls.TryGetValue(control.Name, out EditorControl? before) && !before.Equals(control))
+                {
+                    updated.Add(JsonSerializer.SerializeToNode(control, Json));
+                }
+            }
+
+            if (added.Count > 0)
+            {
+                changed["added"] = added;
+            }
+
+            if (removed.Count > 0)
+            {
+                changed["removed"] = removed;
+            }
+
+            if (updated.Count > 0)
+            {
+                changed["updated"] = updated;
+            }
+
+            return changed;
+        }
+
+        private static JsonNode Serialize(EditorSnapshot snapshot) =>
+            JsonSerializer.SerializeToNode(snapshot, Json) ?? new JsonObject();
+
+        private static string? OptionalString(JsonElement request, string name) =>
+            request.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+                ? value.GetString()
+                : null;
+
+        private static bool OptionalBool(JsonElement request, string name) =>
+            request.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.True;
+
+        private static int OptionalInt(JsonElement request, string name) =>
+            request.TryGetProperty(name, out var value) && value.TryGetInt32(out int number) ? number : 0;
+
+        private static double OptionalDouble(JsonElement request, string name, double fallback) =>
+            request.TryGetProperty(name, out var value) && value.TryGetDouble(out double number) ? number : fallback;
+    }
+}

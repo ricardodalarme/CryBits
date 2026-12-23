@@ -1,0 +1,110 @@
+using System.Text;
+using Avalonia.Headless;
+using CryBits.Editor.Agent;
+using CryBits.Editor.Composition;
+using CryBits.Editor.Services;
+using CryBits.Editor.ViewModels;
+using CryBits.Editor.Views;
+using Microsoft.Extensions.DependencyInjection;
+using Xunit;
+
+namespace CryBits.Editor.Tests;
+
+/// <summary>The headless editor agent opens, clicks, types, chooses, saves and reports clear errors.</summary>
+public sealed class EditorAgentTests
+{
+    [Fact]
+    public Task An_agent_changes_an_item_price_and_saves_the_project() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        string folder = StarterGameCopy.Create();
+        try
+        {
+            var dialogs = new EditorAgentDialogs();
+            using var provider = EditorComposition.Build(
+                new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
+                dialogs);
+            ShellViewModel shell = provider.GetRequiredService<ShellViewModel>();
+            ShellWindow window = provider.GetRequiredService<ShellWindow>();
+            window.Show();
+            AvaloniaTestHost.Pump();
+            var agent = new EditorAgent(window, shell, dialogs);
+
+            EditorSnapshot opened = await agent.OpenAsync(folder, TestContext.Current.CancellationToken);
+            Assert.Equal(folder, opened.State.Project);
+            EditorSnapshot again = await agent.SnapshotAsync(TestContext.Current.CancellationToken);
+            Assert.Equal(
+                opened.Controls.Select(static c => c.Name).Where(name => name is "Save" or "Open" or "Modules"),
+                again.Controls.Select(static c => c.Name).Where(name => name is "Save" or "Open" or "Modules"));
+
+            await agent.ChooseAsync("Modules", "Definitions", TestContext.Current.CancellationToken);
+            await agent.ClickAsync("Items", TestContext.Current.CancellationToken);
+            await agent.ClickAsync("Health potion", TestContext.Current.CancellationToken);
+            EditorSnapshot typed = await agent.TypeAsync("42", "Price", commit: true, TestContext.Current.CancellationToken);
+            Assert.True(typed.State.Dirty);
+            Assert.Contains(typed.Controls, static c => c.Name == "Price" && c.Value == "42");
+            EditorSnapshot saved = await agent.ClickAsync("Save", TestContext.Current.CancellationToken);
+            Assert.Equal("Saved.", saved.State.Status);
+            Assert.False(saved.State.Dirty);
+
+            string items = File.ReadAllText(Path.Combine(folder, "definitions", "items-consumables.json"));
+            Assert.Contains("\"price\": 42", items, StringComparison.Ordinal);
+
+            byte[] picture = agent.Picture();
+            Assert.True(picture.Length > 10_000);
+            Assert.Equal([0x89, 0x50, 0x4E, 0x47], picture[..4]);
+
+            CancellationToken ct = TestContext.Current.CancellationToken;
+            Assert.StartsWith("not found:", (await Assert.ThrowsAsync<InvalidOperationException>(() => agent.ClickAsync("Does not exist", ct))).Message, StringComparison.Ordinal);
+            Assert.StartsWith("disabled:", (await Assert.ThrowsAsync<InvalidOperationException>(() => agent.ClickAsync("Undo", ct))).Message, StringComparison.Ordinal);
+            Assert.StartsWith("hidden:", (await Assert.ThrowsAsync<InvalidOperationException>(() => agent.ClickAsync("Play output", ct))).Message, StringComparison.Ordinal);
+
+            window.Close();
+            AvaloniaTestHost.Pump();
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+        }
+    });
+
+    [Fact]
+    public Task An_agent_waits_for_text_that_appears_after_an_action() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        string folder = StarterGameCopy.Create();
+        try
+        {
+            var dialogs = new EditorAgentDialogs();
+            using var provider = EditorComposition.Build(
+                new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
+                dialogs);
+            ShellViewModel shell = provider.GetRequiredService<ShellViewModel>();
+            ShellWindow window = provider.GetRequiredService<ShellWindow>();
+            window.Show();
+            AvaloniaTestHost.Pump();
+            var agent = new EditorAgent(window, shell, dialogs);
+            await agent.OpenAsync(folder, TestContext.Current.CancellationToken);
+            EditorSnapshot snapshot = await agent.WaitForAsync(null, "Project opened.", absent: false, 5, TestContext.Current.CancellationToken);
+            Assert.Contains(snapshot.Controls, static c => c.Text?.Contains("Project opened.", StringComparison.Ordinal) == true);
+            await Assert.ThrowsAsync<TimeoutException>(() =>
+                agent.WaitForAsync(null, "Never shown here", absent: false, 0.2, TestContext.Current.CancellationToken));
+            window.Close();
+            AvaloniaTestHost.Pump();
+        }
+        finally
+        {
+            try
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+            catch (IOException)
+            {
+            }
+        }
+    });
+}

@@ -36,6 +36,17 @@
           "Avalonia": "12.2.2"
         }
       },
+      "Avalonia.Headless": {
+        "type": "Direct",
+        "requested": "[12.2.2, )",
+        "resolved": "12.2.2",
+        "contentHash": "JKdnNJGdzOYXmrEIXOhzcvR2BVgY7MXpfsIIC0pW44ZjbKw9h8tBNVFAGLg0i7WX/1VOGrrAFjzP1GRXwXNf4g==",
+        "dependencies": {
+          "Avalonia": "12.2.2",
+          "Avalonia.Fonts.Inter": "12.2.2",
+          "Avalonia.HarfBuzz": "12.2.2"
+        }
+      },
       "Avalonia.Skia": {
         "type": "Direct",
         "requested": "[12.2.2, )",

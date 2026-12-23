@@ -348,6 +348,7 @@
           "Avalonia": "[12.2.2, )",
           "Avalonia.Desktop": "[12.2.2, )",
           "Avalonia.Fonts.Inter": "[12.2.2, )",
+          "Avalonia.Headless": "[12.2.2, )",
           "Avalonia.Skia": "[12.2.2, )",
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Content.Pipeline": "[1.0.0, )",

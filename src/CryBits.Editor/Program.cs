@@ -5,9 +5,17 @@ namespace CryBits.Editor;
 /// </summary>
 internal static class Program
 {
-    /// <summary>Starts the Avalonia editor application.</summary>
+    /// <summary>Starts the desktop editor, or the headless agent host with <c>--agent</c>.</summary>
     /// <param name="args">The process arguments.</param>
     /// <returns>The process exit code.</returns>
     [STAThread]
-    public static int Main(string[] args) => EditorApplication.Run(args);
+    public static async Task<int> Main(string[] args)
+    {
+        if (args.Contains("--agent", StringComparer.Ordinal))
+        {
+            return await Agent.EditorAgentHost.RunAsync(args).ConfigureAwait(false);
+        }
+
+        return EditorApplication.Run(args);
+    }
 }
