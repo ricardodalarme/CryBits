@@ -7,6 +7,7 @@
 | Know what works today and what comes next | [Roadmap](roadmap.md) |
 | Know why something is the way it is | [Decisions](decisions/README.md) |
 | Contribute code | [AGENTS.md](../AGENTS.md), then the [skills](../.agents/README.md) |
+| Run the sample game | [Run the sample](guides/run-the-sample.md) |
 
 Guides for making a game (first map, first item, first module) will be written once
 the steps work from start to finish.
