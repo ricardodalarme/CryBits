@@ -78,8 +78,6 @@ internal sealed class ItemGrid
         _clicked = clicked;
         _drop = drop;
         _waiting = waiting;
-        _container.ChildrenLayout = ChildrenLayout.Regular;
-        _container.WrapsChildren = false;
         _model = new ItemGridModel(CreateLayout());
     }
 
@@ -106,6 +104,11 @@ internal sealed class ItemGrid
     public void Show(IReadOnlyList<ListEntry> entries)
     {
         _entries = entries;
+
+        // Cells are placed absolutely. Set on every refresh: before the first rows arrive the same
+        // list counts as a button list, which gets the screen file's stacked layout back.
+        _container.ChildrenLayout = ChildrenLayout.Regular;
+        _container.WrapsChildren = false;
         _model.Layout = CreateLayout();
         _model.Update(entries.Count);
         _model.SetBusy(_waiting?.Invoke() ?? false);
