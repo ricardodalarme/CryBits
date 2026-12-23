@@ -38,3 +38,71 @@ public sealed class BuildSettings : ValidateSettings
     [CommandOption("--modules <PATH>")]
     public string? Modules { get; set; }
 }
+
+/// <summary>Options of <c>backup</c>.</summary>
+public sealed class BackupSettings : LocalCommandSettings
+{
+    /// <summary>The compiled game folder to include, or empty for the database only.</summary>
+    [CommandOption("--game <PATH>")]
+    public string? Game { get; set; }
+
+    /// <summary>The database connection string.</summary>
+    [CommandOption("--database <CONNECTION>")]
+    public string Database { get; set; } = "Data Source=crybits.db";
+
+    /// <summary>The database provider: <c>sqlite</c> or <c>postgres</c>, or empty to infer it.</summary>
+    [CommandOption("--provider <PROVIDER>")]
+    public string? Provider { get; set; }
+
+    /// <summary>The folder that receives the backup.</summary>
+    [CommandOption("--to <FOLDER>")]
+    public string To { get; set; } = "backups";
+
+    /// <summary>How many backups to keep in the output folder.</summary>
+    [CommandOption("--keep <COUNT>")]
+    public int Keep { get; set; } = CryBits.Persistence.Backup.BackupRequest.DefaultKeep;
+
+    /// <summary>An optional second folder that receives an identical copy.</summary>
+    [CommandOption("--copy-to <FOLDER>")]
+    public string? CopyTo { get; set; }
+
+    /// <summary>An optional password that encrypts the backup; <c>CRYBITS_BACKUP_PASSWORD</c> is used when absent.</summary>
+    [CommandOption("--password <PASSWORD>")]
+    public string? Password { get; set; }
+}
+
+/// <summary>Options of <c>restore</c>.</summary>
+public sealed class RestoreSettings : LocalCommandSettings
+{
+    /// <summary>The backup file to restore.</summary>
+    [CommandArgument(0, "<backup>")]
+    public string Backup { get; set; } = string.Empty;
+
+    /// <summary>The folder of a new test server to restore the database and game folder into.</summary>
+    [CommandOption("--to <FOLDER>")]
+    public string? To { get; set; }
+
+    /// <summary>The target database connection string for an in-place or single-character restore.</summary>
+    [CommandOption("--database <CONNECTION>")]
+    public string? Database { get; set; }
+
+    /// <summary>The database provider: <c>sqlite</c> or <c>postgres</c>, or empty to infer it.</summary>
+    [CommandOption("--provider <PROVIDER>")]
+    public string? Provider { get; set; }
+
+    /// <summary>The target game folder for an in-place restore, or empty to restore only the database.</summary>
+    [CommandOption("--game <FOLDER>")]
+    public string? Game { get; set; }
+
+    /// <summary>Restore one character by name or identity instead of the whole database.</summary>
+    [CommandOption("--character <CHARACTER>")]
+    public string? Character { get; set; }
+
+    /// <summary>The backup password; <c>CRYBITS_BACKUP_PASSWORD</c> is used when absent.</summary>
+    [CommandOption("--password <PASSWORD>")]
+    public string? Password { get; set; }
+
+    /// <summary>Confirm an in-place restore or a single-character write; without it the differences are only shown.</summary>
+    [CommandOption("--force")]
+    public bool Force { get; set; }
+}

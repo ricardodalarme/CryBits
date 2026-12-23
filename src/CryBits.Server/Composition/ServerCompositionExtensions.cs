@@ -1,4 +1,5 @@
 using CryBits.Server.Admin;
+using CryBits.Server.Backup;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
 using CryBits.Server.Ingress;
@@ -149,6 +150,19 @@ public static class ServerCompositionExtensions
                 provider.GetService<Microsoft.Extensions.Logging.ILogger<RegistrationService>>(),
                 provider.GetRequiredService<IBanService>());
         });
+        services.TryAddSingleton<BackupStatusTracker>();
+        services.TryAddSingleton<IBackupStatusSource>(provider => provider.GetRequiredService<BackupStatusTracker>());
+        services.TryAddSingleton(provider =>
+            new ServerBackupService(
+                provider.GetRequiredService<IOptions<ServerOptions>>().Value,
+                provider.GetRequiredService<BackupStatusTracker>(),
+                provider.GetService<Microsoft.Extensions.Logging.ILogger<ServerBackupService>>(),
+                provider.GetRequiredService<TimeProvider>()));
+        services.AddHostedService(provider => new BackupScheduler(
+            provider.GetRequiredService<ServerBackupService>(),
+            provider.GetRequiredService<IOptions<ServerOptions>>().Value,
+            provider.GetService<Microsoft.Extensions.Logging.ILogger<BackupScheduler>>(),
+            provider.GetRequiredService<TimeProvider>()));
         services.TryAddSingleton<IPartyService, PartyService>();
         services.TryAddSingleton(provider =>
             new CharacterClaims(provider.GetRequiredService<TickCharacterPersistence>().HasPendingSave));

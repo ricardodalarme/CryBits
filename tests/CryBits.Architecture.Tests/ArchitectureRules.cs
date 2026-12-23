@@ -30,7 +30,7 @@ public sealed class ArchitectureRules
             ["CryBits.Client"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Networking", "CryBits.Rendering"],
             ["CryBits.Client.App"] = ["CryBits.Client"],
             ["CryBits.Editor"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Pipeline", "CryBits.Contracts", "CryBits.Rendering"],
-            ["CryBits.Cli"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Pipeline", "CryBits.Contracts", "CryBits.Rendering", "CryBits.Client"],
+            ["CryBits.Cli"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Pipeline", "CryBits.Contracts", "CryBits.Rendering", "CryBits.Client", "CryBits.Persistence"],
         };
 
     // Which projects may use each third-party stack, by the start of its assembly name.

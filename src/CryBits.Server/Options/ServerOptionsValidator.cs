@@ -52,6 +52,7 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
 
         ValidateNetwork(failures, options.Network);
         ValidatePersistence(failures, options.Persistence);
+        ValidateBackup(failures, options.Backup);
         ValidateTimeouts(failures, options.SessionTimeouts);
         ValidatePasswordHashing(failures, options.PasswordHashing);
         ValidateZones(failures, options.ZoneIds);
@@ -144,6 +145,31 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
         if (persistence.FlushTimeoutSeconds <= 0)
         {
             failures.Add($"{nameof(ServerPersistenceOptions.FlushTimeoutSeconds)} must be greater than zero.");
+        }
+    }
+
+    private static void ValidateBackup(List<string> failures, ServerBackupOptions backup)
+    {
+        ArgumentNullException.ThrowIfNull(backup);
+
+        if (!backup.Enabled)
+        {
+            return;
+        }
+
+        if (backup.IntervalHours < 1)
+        {
+            failures.Add($"{nameof(ServerBackupOptions.IntervalHours)} must be at least 1.");
+        }
+
+        if (backup.Keep < 1)
+        {
+            failures.Add($"{nameof(ServerBackupOptions.Keep)} must be at least 1.");
+        }
+
+        if (backup.Folder is null || backup.CopyTo is null || backup.Password is null)
+        {
+            failures.Add($"{nameof(ServerOptions.Backup)} text options must not be null; leave them empty instead.");
         }
     }
 
