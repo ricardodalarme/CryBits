@@ -145,9 +145,13 @@ public sealed class ServerTickHost :
     private readonly List<SessionActor> _sessionScratch = [];
     private readonly List<EntityHandle> _visibleScratch = [];
     private readonly Dictionary<SessionId, SpawnedCharacter> _spawned = [];
+    private readonly Dictionary<EntityKey, SpawnedCharacter> _lingering = [];
     private readonly HashSet<EntityKey> _unavailableTransferWarnings = [];
     private readonly List<CharacterSpawnTicket> _spawnTickets = [];
     private readonly List<SessionId> _spawnScratch = [];
+    private readonly List<EntityKey> _lingeringScratch = [];
+
+    private readonly Func<Guid, bool> _isClaimed;
     private SessionActor[] _tickSessions = [];
     private int _tickSessionCount;
 
@@ -218,6 +222,10 @@ public sealed class ServerTickHost :
     /// <param name="recorder">
     /// Records the simulation's inputs on a development server, or <see langword="null"/> to record nothing.
     /// </param>
+    /// <param name="claims">
+    /// The characters held by sessions, so a lingering one stays while a login loads it, or
+    /// <see langword="null"/> when no session claims characters.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
     /// <exception cref="ArgumentException">The declared zone layout is not usable.</exception>
@@ -247,8 +255,10 @@ public sealed class ServerTickHost :
         ModuleEventDispatcher? moduleEvents = null,
         PartyRegistry? parties = null,
         AdminTeleportQueue? adminTeleports = null,
-        TickRecorder? recorder = null)
+        TickRecorder? recorder = null,
+        CharacterClaims? claims = null)
     {
+        _isClaimed = claims is null ? static _ => false : claims.IsClaimed;
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
         _world = world ?? throw new ArgumentNullException(nameof(world));
         _content = content ?? throw new ArgumentNullException(nameof(content));
@@ -797,6 +807,28 @@ public sealed class ServerTickHost :
         }
 
         _spawnScratch.Clear();
+
+        // A character without a session travels too: its respawn may be in another zone.
+        _lingeringScratch.Clear();
+        foreach (var pair in _lingering)
+        {
+            if (_world.FindZone(pair.Value.Zone) is { } zone
+                && zone.World.Entities.IsAlive(pair.Value.Handle)
+                && zone.World.Has<ZoneTransfer>(pair.Value.Handle)
+                && zone.World.Read<ZoneTransfer>(pair.Value.Handle).HasTarget)
+            {
+                _lingeringScratch.Add(pair.Key);
+            }
+        }
+
+        _lingeringScratch.Sort(static (left, right) => left.Value.CompareTo(right.Value));
+
+        foreach (var key in _lingeringScratch)
+        {
+            Transfer(null, _lingering[key], tick);
+        }
+
+        _lingeringScratch.Clear();
     }
 
     /// <summary>Finds the authored warp, tile or area, under the entity to the exact target the component names.</summary>
@@ -915,7 +947,7 @@ public sealed class ServerTickHost :
         clear.Value = default;
     }
 
-    private void Transfer(SessionId session, SpawnedCharacter spawned, Tick tick)
+    private void Transfer(SessionId? session, SpawnedCharacter spawned, Tick tick)
     {
         var source = _world.FindZone(spawned.Zone)!;
         var transfer = source.World.Read<ZoneTransfer>(spawned.Handle);
@@ -937,7 +969,8 @@ public sealed class ServerTickHost :
 
         _unavailableTransferWarnings.Remove(spawned.Key);
 
-        if (!_sessions.TryGet(session, out var actor))
+        SessionActor? actor = null;
+        if (session is { } owner && !_sessions.TryGet(owner, out actor))
         {
             ClearTransfer(source, spawned.Handle);
             _logger.LogWarning(
@@ -1051,7 +1084,15 @@ public sealed class ServerTickHost :
 
             using (var write = target.World.Write<Combat>(handle))
             {
-                write.Value = new Combat(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks);
+                // A door does not end a fight, and the new place gives a moment of protection.
+                var left = write.Value;
+                write.Value = new Combat(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks)
+                {
+                    FightUntilTick = left.FightUntilTick,
+                    AggressionTick = left.AggressionTick,
+                    ProtectedUntilTick = tick.Value
+                        + ((long)content.Rules.FairPlay.ProtectionSeconds * _options.TickRate),
+                };
             }
 
             using (var write = target.World.Write<ShopSession>(handle))
@@ -1080,19 +1121,27 @@ public sealed class ServerTickHost :
 
         source.Spatial.Remove(spawned.Handle);
         _ = source.World.Destroy(spawned.Handle);
-        _spawned[session] = new SpawnedCharacter(target.Id, spawned.Key, handle);
+
+        var moved = new SpawnedCharacter(target.Id, spawned.Key, handle);
+        if (session is not { } id || actor is null)
+        {
+            _lingering[spawned.Key] = moved;
+            return;
+        }
+
+        _spawned[id] = moved;
 
         // The observer leaves with its aliases; replication registers it again in the new zone and the
         // client gets a full snapshot. The persistence binding stays: it is the same character.
-        if (_observers.Remove(session, out var detached))
+        if (_observers.Remove(id, out var detached))
         {
             RemoveObserverKey(detached);
         }
 
-        _keyframeRequests.Remove(session);
-        _partyRosters.Remove(session);
-        _ = _interest.UnregisterObserver(session);
-        ReleaseBuilders(session);
+        _keyframeRequests.Remove(id);
+        _partyRosters.Remove(id);
+        _ = _interest.UnregisterObserver(id);
+        ReleaseBuilders(id);
         actor.Observer.EnterZone(target.Id);
     }
 
@@ -1811,6 +1860,29 @@ public sealed class ServerTickHost :
 
         _sessionScratch.Clear();
 
+        if (_lingering.Count > 0)
+        {
+            _lingeringScratch.Clear();
+            foreach (var pair in _lingering)
+            {
+                if (pair.Value.Zone == id)
+                {
+                    _lingeringScratch.Add(pair.Key);
+                }
+            }
+
+            for (var index = 0; index < _lingeringScratch.Count; index++)
+            {
+                var key = _lingeringScratch[index];
+                if (_lingering.Remove(key, out var entry))
+                {
+                    DespawnEntity(entry.Zone, entry.Key, entry.Handle, tick);
+                }
+            }
+
+            _lingeringScratch.Clear();
+        }
+
         // The zone world owns its ground entities, so its stacks cannot stay on the ground: they become
         // released custody overlays that keep the items durable until the next load consumes them.
         _persistence.ForgetZoneGround(id);
@@ -2252,6 +2324,40 @@ public sealed class ServerTickHost :
             return;
         }
 
+        if (_lingering.Remove(ticket.Spawn.Key, out var lingering))
+        {
+            if (_world.FindZone(lingering.Zone) is { } lingeringZone
+                && lingeringZone.World.Entities.IsAlive(lingering.Handle))
+            {
+                if (!_persistence.Return(lingering.Key))
+                {
+                    _ = _persistence.EnsureCharacterBound(lingering.Key, ticket.Spawn.Record);
+                }
+
+                _spawned[ticket.SessionId] = new SpawnedCharacter(lingering.Zone, lingering.Key, lingering.Handle);
+                _recorder?.Joined(ticket.SessionId, ticket.Spawn.Record);
+
+                if (!actor.TryEnqueue(new SessionMessage.CharacterSpawned(lingering.Zone, lingering.Handle, lingering.Key)))
+                {
+                    _spawned.Remove(ticket.SessionId);
+                    _recorder?.Left(ticket.SessionId);
+                    if (ShouldLinger(lingering.Zone, lingering.Handle, tick))
+                    {
+                        Linger(lingering);
+                    }
+                    else
+                    {
+                        DespawnEntity(lingering.Zone, lingering.Key, lingering.Handle, tick);
+                    }
+                }
+
+                return;
+            }
+
+            _persistence.UnbindCharacter(lingering.Key);
+            _presence?.SessionReleased(lingering.Key, tick);
+        }
+
         if (TryFindLiveEntityKey(ticket.Spawn.Key, out _))
         {
             DeliverSpawnFailure(
@@ -2270,6 +2376,7 @@ public sealed class ServerTickHost :
         }
 
         EntityHandle handle = spawned.Value;
+        Protect(zone, handle, ticket.Content, tick);
         _ = _persistence.EnsureCharacterBound(spawn.Key, spawn.Record);
         _spawned[ticket.SessionId] = new SpawnedCharacter(ticket.Zone, ticket.Spawn.Key, handle);
         _recorder?.Joined(ticket.SessionId, ticket.Spawn.Record);
@@ -2281,6 +2388,21 @@ public sealed class ServerTickHost :
                 "Session {SessionId} closed before its character spawn result could be delivered; the spawn was rolled back.",
                 ticket.SessionId);
         }
+    }
+
+    /// <summary>Gives a character that just entered the world a moment that players cannot hit.</summary>
+    private void Protect(ZoneState zone, EntityHandle handle, ContentSnapshot content, Tick tick)
+    {
+        if (!zone.World.Has<Combat>(handle))
+        {
+            return;
+        }
+
+        using var write = zone.World.Write<Combat>(handle);
+        write.Value = write.Value with
+        {
+            ProtectedUntilTick = tick.Value + ((long)content.Rules.FairPlay.ProtectionSeconds * _options.TickRate),
+        };
     }
 
     private void DeliverSpawnFailure(CharacterSpawnTicket ticket, string code, string detail)
@@ -2322,58 +2444,129 @@ public sealed class ServerTickHost :
 
     private void PruneReleasedSpawns(Tick tick)
     {
-        if (_spawned.Count == 0)
+        if (_spawned.Count > 0)
+        {
+            _spawnScratch.Clear();
+            foreach (var pair in _spawned)
+            {
+                if (!_sessions.TryGet(pair.Key, out var actor)
+                    || actor.HasDisconnected
+                    || actor.State is SessionState.Draining or SessionState.Closed
+                    || actor.AbortReason != SessionCloseReason.None)
+                {
+                    _spawnScratch.Add(pair.Key);
+                }
+            }
+
+            for (var index = 0; index < _spawnScratch.Count; index++)
+            {
+                var session = _spawnScratch[index];
+                if (_spawned.TryGetValue(session, out var entry))
+                {
+                    if (ShouldLinger(entry.Zone, entry.Handle, tick))
+                    {
+                        _spawned.Remove(session);
+                        _recorder?.Left(session);
+                        Linger(entry);
+                    }
+                    else
+                    {
+                        DespawnSpawned(session, entry.Zone, entry.Key, entry.Handle, tick);
+                    }
+                }
+            }
+
+            _spawnScratch.Clear();
+        }
+
+        if (_lingering.Count == 0)
         {
             return;
         }
 
-        _spawnScratch.Clear();
-        foreach (var pair in _spawned)
+        _lingeringScratch.Clear();
+        foreach (var pair in _lingering)
         {
-            if (!_sessions.TryGet(pair.Key, out var actor)
-                || actor.HasDisconnected
-                || actor.State is SessionState.Draining or SessionState.Closed
-                || actor.AbortReason != SessionCloseReason.None)
+            if (!ShouldLinger(pair.Value.Zone, pair.Value.Handle, tick))
             {
-                _spawnScratch.Add(pair.Key);
+                _lingeringScratch.Add(pair.Key);
             }
         }
 
-        for (var index = 0; index < _spawnScratch.Count; index++)
+        for (var index = 0; index < _lingeringScratch.Count; index++)
         {
-            var session = _spawnScratch[index];
-            if (_spawned.TryGetValue(session, out var entry))
+            var key = _lingeringScratch[index];
+            if (_persistence.TryReleaseLingering(key, _isClaimed) && _lingering.Remove(key, out var entry))
             {
-                DespawnSpawned(session, entry.Zone, entry.Key, entry.Handle, tick);
+                DespawnEntity(entry.Zone, entry.Key, entry.Handle, tick);
             }
         }
 
-        _spawnScratch.Clear();
+        _lingeringScratch.Clear();
+    }
+
+    /// <summary>Whether a disconnected character must remain in the world because it is still in combat.</summary>
+    private bool ShouldLinger(ZoneId zoneId, EntityHandle handle, Tick tick)
+    {
+        if (_world.FindZone(zoneId) is not { } zone || !zone.World.Entities.IsAlive(handle))
+        {
+            return false;
+        }
+
+        // Wait one tick for DeathSystem to respawn a corpse that died while lingering, then despawn it cleanly.
+        if (zone.World.Has<Vitals>(handle) && zone.World.Read<Vitals>(handle).IsDead)
+        {
+            return true;
+        }
+
+        return zone.Content.Rules.FairPlay.LingerInCombat
+            && zone.World.Has<Combat>(handle)
+            && zone.World.Read<Combat>(handle).FightUntilTick > tick.Value;
     }
 
     private void ReleaseAllSpawns()
     {
-        if (_spawned.Count == 0)
+        if (_spawned.Count > 0)
+        {
+            _spawnScratch.Clear();
+            foreach (var session in _spawned.Keys)
+            {
+                _spawnScratch.Add(session);
+            }
+
+            for (var index = 0; index < _spawnScratch.Count; index++)
+            {
+                var session = _spawnScratch[index];
+                if (_spawned.TryGetValue(session, out var entry))
+                {
+                    DespawnSpawned(session, entry.Zone, entry.Key, entry.Handle, LastTick);
+                }
+            }
+
+            _spawnScratch.Clear();
+        }
+
+        if (_lingering.Count == 0)
         {
             return;
         }
 
-        _spawnScratch.Clear();
-        foreach (var session in _spawned.Keys)
+        _lingeringScratch.Clear();
+        foreach (var key in _lingering.Keys)
         {
-            _spawnScratch.Add(session);
+            _lingeringScratch.Add(key);
         }
 
-        for (var index = 0; index < _spawnScratch.Count; index++)
+        for (var index = 0; index < _lingeringScratch.Count; index++)
         {
-            var session = _spawnScratch[index];
-            if (_spawned.TryGetValue(session, out var entry))
+            var key = _lingeringScratch[index];
+            if (_lingering.Remove(key, out var entry))
             {
-                DespawnSpawned(session, entry.Zone, entry.Key, entry.Handle, LastTick);
+                DespawnEntity(entry.Zone, entry.Key, entry.Handle, LastTick);
             }
         }
 
-        _spawnScratch.Clear();
+        _lingeringScratch.Clear();
     }
 
     private void DespawnSpawned(
@@ -2385,6 +2578,15 @@ public sealed class ServerTickHost :
     {
         _spawned.Remove(session);
         _recorder?.Left(session);
+        DespawnEntity(zoneId, key, handle, tick);
+    }
+
+    private void DespawnEntity(
+        ZoneId zoneId,
+        EntityKey key,
+        EntityHandle handle,
+        Tick tick)
+    {
         _unavailableTransferWarnings.Remove(key);
 
         if (_world.FindZone(zoneId) is { } zone && zone.World.Entities.IsAlive(handle))
@@ -2401,8 +2603,14 @@ public sealed class ServerTickHost :
             _ = zone.World.Destroy(handle);
         }
 
-        _persistence.UnbindCharacter(key);
+        _persistence.Release(key);
         _presence?.SessionReleased(key, tick);
+    }
+
+    private void Linger(SpawnedCharacter character)
+    {
+        _lingering[character.Key] = character;
+        _persistence.Linger(character.Key);
     }
 
     /// <summary>Drains the party registry's facts and tells every entitled player.</summary>
@@ -2640,6 +2848,15 @@ public sealed class ServerTickHost :
         if (_observers.Remove(session, out var entry))
         {
             RemoveObserverKey(entry);
+
+            // A character that stays in the world keeps its binding and its place in its party.
+            if (KeepsCharacter(session, entry.CharacterKey))
+            {
+                _ = _interest.UnregisterObserver(session);
+                ReleaseBuilders(session);
+                return;
+            }
+
             _persistence.UnbindCharacter(entry.CharacterKey);
 
             // The character leaves the world: the presence seam tells the world-scoped aggregates (the party
@@ -2651,6 +2868,11 @@ public sealed class ServerTickHost :
         _ = _interest.UnregisterObserver(session);
         ReleaseBuilders(session);
     }
+
+    /// <summary>Whether a session's character stays in the world after the session goes.</summary>
+    private bool KeepsCharacter(SessionId session, EntityKey key) =>
+        _lingering.ContainsKey(key)
+        || (_spawned.TryGetValue(session, out var spawned) && ShouldLinger(spawned.Zone, spawned.Handle, LastTick));
 
     /// <summary>Queues one built snapshot without waiting for the client.</summary>
     /// <param name="entry">The observer's replication state.</param>

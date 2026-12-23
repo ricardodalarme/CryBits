@@ -30,18 +30,22 @@ internal sealed class DamageEffectHandler : IEffectHandler<DamageEffect>
             return false;
         }
 
-        var remaining = Math.Max(0L, (long)vitals.Hp - effect.Amount);
+        // Effects between players obey the same rule as swords.
+        if (!FightRules.MayHurt(context.Content, world, context.Tick, context.Source, context.Target, context.Parties, out _))
+        {
+            return false;
+        }
+
+        var amount = FightRules.ScaleDamage(
+            context.Content.Rules.FairPlay, world, context.Source, context.Target, effect.Amount);
+        var remaining = Math.Max(0L, (long)vitals.Hp - amount);
         var applied = (int)(vitals.Hp - remaining);
         using (var write = world.Write<Vitals>(context.Target))
         {
             write.Value = vitals with { Hp = (int)remaining };
         }
 
-        if (world.Has<Combat>(context.Target))
-        {
-            using var write = world.Write<Combat>(context.Target);
-            write.Value = write.Value with { LastHitTick = context.Tick.Tick.Value };
-        }
+        FightRules.RecordHit(context.Content, world, context.Tick, context.Source, context.Target);
 
         context.Events?.Emit(
             new DamageDealtEvent(context.Source, context.Target, applied, false, context.Tick.Tick));
@@ -69,6 +73,7 @@ internal sealed class HealEffectHandler : IEffectHandler<HealEffect>
             write.Value = vitals with { Hp = (int)raised };
         }
 
+        FightRules.RecordAid(world, context.Tick, context.Source, context.Target);
         return true;
     }
 }

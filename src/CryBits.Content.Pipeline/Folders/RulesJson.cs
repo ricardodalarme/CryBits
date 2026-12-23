@@ -43,6 +43,28 @@ internal static class RulesJson
         {
             ["globalChanceMultiplierPerMille"] = rules.Loot.GlobalChanceMultiplierPerMille,
         },
+        ["fairPlay"] = new JsonObject
+        {
+            ["playersCanFight"] = rules.FairPlay.PlayersCanFight,
+            ["partyCanHurt"] = rules.FairPlay.PartyCanHurt,
+            ["protectedBelowLevel"] = rules.FairPlay.ProtectedBelowLevel,
+            ["protectionSeconds"] = rules.FairPlay.ProtectionSeconds,
+            ["combatSeconds"] = rules.FairPlay.CombatSeconds,
+            ["lootOwnerSeconds"] = rules.FairPlay.LootOwnerSeconds,
+            ["dropOwnerSeconds"] = rules.FairPlay.DropOwnerSeconds,
+            ["groundSeconds"] = rules.FairPlay.GroundSeconds,
+            ["maxGroundItems"] = rules.FairPlay.MaxGroundItems,
+            ["playerCombatSeconds"] = rules.FairPlay.PlayerCombatSeconds,
+            ["lingerInCombat"] = rules.FairPlay.LingerInCombat,
+            ["tradeInCombat"] = rules.FairPlay.TradeInCombat,
+            ["equipInCombat"] = rules.FairPlay.EquipInCombat,
+            ["useItemsInCombat"] = rules.FairPlay.UseItemsInCombat,
+            ["teleportInCombat"] = rules.FairPlay.TeleportInCombat,
+            ["regenInCombat"] = rules.FairPlay.RegenInCombat,
+            ["maxLevelDifference"] = rules.FairPlay.MaxLevelDifference,
+            ["playerDamagePercent"] = rules.FairPlay.PlayerDamagePercent,
+            ["protectWhileBusy"] = rules.FairPlay.ProtectWhileBusy,
+        },
         ["shops"] = new JsonObject
         {
             ["buyMultiplierPerMille"] = rules.Shops.BuyMultiplierPerMille,

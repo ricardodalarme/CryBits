@@ -9,8 +9,10 @@ using CryBits.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Domain.History;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Simulation.Systems.Spawning;
+using CombatComponent = CryBits.Contracts.Components.Combat;
 using ItemDefinition = CryBits.Content.Definitions.ItemDefinition;
 using TradeVitals = CryBits.Contracts.Components.Vitals;
 
@@ -63,6 +65,7 @@ namespace CryBits.Simulation.Domain.Trade;
 [System(
     Phase = SystemPhase.GlobalDomain,
     Reads = [
+        typeof(CombatComponent),
         typeof(EquipmentState),
         typeof(InventoryState),
         typeof(PlayerProfile),
@@ -167,6 +170,14 @@ public sealed class TradeSystem : ISystem
             return;
         }
 
+        if (!context.Content.Rules.FairPlay.TradeInCombat
+            && (FightRules.InCombat(context.World, context.Tick, command.Actor)
+                || FightRules.InCombat(context.World, context.Tick, command.Target)))
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InCombat, tick);
+            return;
+        }
+
         if (!_registry.TryInvite(
                 tick,
                 actorKey,
@@ -217,6 +228,14 @@ public sealed class TradeSystem : ISystem
             || !TryResolvePlayer(context, command.Target, out var targetKey, out reason))
         {
             Reject(context, command.Actor, command.Sequence, reason, tick);
+            return;
+        }
+
+        if (!context.Content.Rules.FairPlay.TradeInCombat
+            && (FightRules.InCombat(context.World, context.Tick, command.Actor)
+                || FightRules.InCombat(context.World, context.Tick, command.Target)))
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InCombat, tick);
             return;
         }
 

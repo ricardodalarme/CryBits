@@ -196,7 +196,9 @@ public sealed class RpgServer : IServerModule
         [
             static s => s.AddSystem<MovementSystem>(name: "rpg.movement"),
             static s => s.AddSystem<MapAreaSystem>(name: "rpg.map_area"),
-            static s => s.AddSystem<CombatSystem>(name: "rpg.combat"),
+            static s => s.AddSystem(
+                services => new CombatSystem(Require<PartyRegistry>(services)),
+                name: "rpg.combat"),
             static s => s.AddSystem<AggroSystem>(name: "rpg.aggro"),
             static s => s.AddSystem<NpcBrainSystem>(name: "rpg.npc_brain"),
             static s => s.AddSystem<VitalsRegenSystem>(name: "rpg.vitals_regen"),
@@ -210,7 +212,8 @@ public sealed class RpgServer : IServerModule
             static s => s.AddSystem(
                 services => new EffectSystem(
                     Require<TradeRegistry>(services),
-                    Optional<EffectHandlerRegistry>(services)),
+                    Optional<EffectHandlerRegistry>(services),
+                    parties: Require<PartyRegistry>(services)),
                 name: "rpg.effects"),
             static s => s.AddSystem(
                 services => new EquipmentSystem(Require<TradeRegistry>(services)),
@@ -238,7 +241,8 @@ public sealed class RpgServer : IServerModule
                     Require<TradeRegistry>(services),
                     Optional<GroundItemOptions>(services)?.DespawnTicks ?? GroundItemSystem.DefaultDespawnTicks,
                     Optional<IItemCustodyJournal>(services),
-                    Optional<IItemHistoryJournal>(services)),
+                    Optional<IItemHistoryJournal>(services),
+                    Require<PartyRegistry>(services)),
                 name: "rpg.ground_items"),
             static s => s.AddSystem<NpcSpawnSystem>(name: "rpg.npc_spawn"),
             static s => s.AddSystem<LevelingSystem>(name: "rpg.progression"),

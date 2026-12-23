@@ -30,7 +30,7 @@ public sealed class GroundItemContractTests
 
         Assert.Equal(nameof(GroundItem), schema.Name);
         Assert.Equal(Unsafe.SizeOf<GroundItem>(), schema.Size);
-        Assert.Equal(32, schema.Size);
+        Assert.Equal(56, schema.Size);
     }
 
     /// <summary>Identity 17 is stable and registered as replicated, non-persistent ephemeral state.</summary>
@@ -58,5 +58,12 @@ public sealed class GroundItemContractTests
         Assert.True(item.IsExpiredAt(120));
         Assert.True(item.IsExpiredAt(121));
         Assert.False(new GroundItem(Rock, 1, 0).IsExpiredAt(long.MaxValue));
+        Assert.False(item.HasOwnerAt(0));
+
+        var owner = new EntityKey(Guid.Parse("20000000-0000-4000-8000-000000000001"));
+        var owned = new GroundItem(Rock, 2, 300, owner, 90);
+        Assert.True(owned.HasOwnerAt(89));
+        Assert.False(owned.HasOwnerAt(90));
+        Assert.False(owned.HasOwnerAt(91));
     }
 }

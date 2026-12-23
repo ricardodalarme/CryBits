@@ -33,6 +33,25 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
             Levels("Highest level", p => p.MaxLevel, (p, v) => new(p.BaseExperience, p.ExperienceGrowthPerMille, v, p.StatPointsPerLevel, p.PartySharePercent)),
             Levels("Stat points per level", p => p.StatPointsPerLevel, (p, v) => new(p.BaseExperience, p.ExperienceGrowthPerMille, p.MaxLevel, v, p.PartySharePercent)),
             Levels("Party share (percent)", p => p.PartySharePercent, (p, v) => new(p.BaseExperience, p.ExperienceGrowthPerMille, p.MaxLevel, p.StatPointsPerLevel, v)),
+            Fair("Players can fight (1 yes, 0 no)", f => f.PlayersCanFight ? 1 : 0, (f, v) => f with { PlayersCanFight = Flag(v) }),
+            Fair("Party members can hurt each other (1 yes, 0 no)", f => f.PartyCanHurt ? 1 : 0, (f, v) => f with { PartyCanHurt = Flag(v) }),
+            Fair("No player combat below level (0 = off)", f => f.ProtectedBelowLevel, (f, v) => f with { ProtectedBelowLevel = v }),
+            Fair("Protection after respawn or map change (seconds)", f => f.ProtectionSeconds, (f, v) => f with { ProtectionSeconds = v }),
+            Fair("In combat with monsters for (seconds, 0 = off)", f => f.CombatSeconds, (f, v) => f with { CombatSeconds = v }),
+            Fair("Monster loot belongs to the killer (seconds, 0 = free)", f => f.LootOwnerSeconds, (f, v) => f with { LootOwnerSeconds = v }),
+            Fair("Dropped items stay yours (seconds, 0 = free)", f => f.DropOwnerSeconds, (f, v) => f with { DropOwnerSeconds = v }),
+            Fair("Items disappear from the ground after (seconds)", f => f.GroundSeconds, (f, v) => f with { GroundSeconds = v }),
+            Fair("Most item stacks on the ground per zone", f => f.MaxGroundItems, (f, v) => f with { MaxGroundItems = v }),
+            Fair("In combat with players for (seconds, 0 = off)", f => f.PlayerCombatSeconds, (f, v) => f with { PlayerCombatSeconds = v }),
+            Fair("A character in combat stays in the world (1 yes, 0 no)", f => f.LingerInCombat ? 1 : 0, (f, v) => f with { LingerInCombat = Flag(v) }),
+            Fair("Trade while in combat (1 yes, 0 no)", f => f.TradeInCombat ? 1 : 0, (f, v) => f with { TradeInCombat = Flag(v) }),
+            Fair("Change equipment while in combat (1 yes, 0 no)", f => f.EquipInCombat ? 1 : 0, (f, v) => f with { EquipInCombat = Flag(v) }),
+            Fair("Use items while in combat (1 yes, 0 no)", f => f.UseItemsInCombat ? 1 : 0, (f, v) => f with { UseItemsInCombat = Flag(v) }),
+            Fair("Use teleport items while in combat (1 yes, 0 no)", f => f.TeleportInCombat ? 1 : 0, (f, v) => f with { TeleportInCombat = Flag(v) }),
+            Fair("Regenerate while in combat (1 yes, 0 no)", f => f.RegenInCombat ? 1 : 0, (f, v) => f with { RegenInCombat = Flag(v) }),
+            Fair("Largest level gap for player combat (0 = any)", f => f.MaxLevelDifference, (f, v) => f with { MaxLevelDifference = v }),
+            Fair("Damage between players (percent)", f => f.PlayerDamagePercent, (f, v) => f with { PlayerDamagePercent = v }),
+            Fair("Protect players who are talking or shopping (1 yes, 0 no)", f => f.ProtectWhileBusy ? 1 : 0, (f, v) => f with { ProtectWhileBusy = Flag(v) }),
             Field("Screen", "Tile size (pixels)", r => r.TileSize, (r, v) => r with { TileSize = v }),
             Field("Loot and shops", "Drop chance (per mille)", r => r.Loot.GlobalChanceMultiplierPerMille, (r, v) => r with { Loot = new LootRules(v) }),
             Field("Loot and shops", "Buy price (per mille)", r => r.Shops.BuyMultiplierPerMille, (r, v) => r with { Shops = new ShopRules(v, r.Shops.SellMultiplierPerMille) }),
@@ -93,6 +112,16 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
 
     private RuleField Field(string group, string label, Func<GameRules, int> read, Func<GameRules, int, GameRules> write) =>
         new(group, label, read, write, Apply);
+
+    private RuleField Fair(string label, Func<FairPlayRules, int> read, Func<FairPlayRules, int, FairPlayRules> write) =>
+        Field("Fair play", label, r => read(r.FairPlay), (r, v) => r with { FairPlay = write(r.FairPlay, v) });
+
+    private static bool Flag(int value) => value switch
+    {
+        0 => false,
+        1 => true,
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, "Type 1 for yes or 0 for no."),
+    };
 
     private RuleField Movement(string label, Func<MovementRules, int> read, Func<MovementRules, int, MovementRules> write) =>
         Field("Movement", label, r => read(r.Movement), (r, v) => r with { Movement = write(r.Movement, v) });

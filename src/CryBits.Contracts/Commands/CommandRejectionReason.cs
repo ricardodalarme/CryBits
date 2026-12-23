@@ -54,4 +54,19 @@ public enum CommandRejectionReason
     /// in a slot whose requirement it no longer meets.
     /// </summary>
     RequirementNotMet = 13,
+
+    /// <summary>Players cannot hurt each other at this place.</summary>
+    SafeArea = 14,
+
+    /// <summary>One of the two players is protected from player combat, by level or for a moment.</summary>
+    TargetProtected = 15,
+
+    /// <summary>The target is in the attacker's party.</summary>
+    SameParty = 16,
+
+    /// <summary>The action is not allowed while in combat.</summary>
+    InCombat = 17,
+
+    /// <summary>The item on the ground still belongs to someone else.</summary>
+    NotYourLoot = 18,
 }

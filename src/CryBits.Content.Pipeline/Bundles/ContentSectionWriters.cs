@@ -396,6 +396,25 @@ internal static class ContentSectionWriters
         writer.WriteInt32(rules.Shops.BuyMultiplierPerMille);
         writer.WriteInt32(rules.Shops.SellMultiplierPerMille);
         writer.WriteInt32(rules.TileSize);
+        writer.WriteBool(rules.FairPlay.PlayersCanFight);
+        writer.WriteBool(rules.FairPlay.PartyCanHurt);
+        writer.WriteInt32(rules.FairPlay.ProtectedBelowLevel);
+        writer.WriteInt32(rules.FairPlay.ProtectionSeconds);
+        writer.WriteInt32(rules.FairPlay.CombatSeconds);
+        writer.WriteInt32(rules.FairPlay.LootOwnerSeconds);
+        writer.WriteInt32(rules.FairPlay.DropOwnerSeconds);
+        writer.WriteInt32(rules.FairPlay.GroundSeconds);
+        writer.WriteInt32(rules.FairPlay.MaxGroundItems);
+        writer.WriteInt32(rules.FairPlay.PlayerCombatSeconds);
+        writer.WriteBool(rules.FairPlay.LingerInCombat);
+        writer.WriteBool(rules.FairPlay.TradeInCombat);
+        writer.WriteBool(rules.FairPlay.EquipInCombat);
+        writer.WriteBool(rules.FairPlay.UseItemsInCombat);
+        writer.WriteBool(rules.FairPlay.TeleportInCombat);
+        writer.WriteBool(rules.FairPlay.RegenInCombat);
+        writer.WriteInt32(rules.FairPlay.MaxLevelDifference);
+        writer.WriteInt32(rules.FairPlay.PlayerDamagePercent);
+        writer.WriteBool(rules.FairPlay.ProtectWhileBusy);
         return writer.ToArray();
     }
 
@@ -528,6 +547,7 @@ internal static class ContentSectionWriters
             writer.WriteInt32(definition.Bounds.Y);
             writer.WriteInt32(definition.Bounds.Width);
             writer.WriteInt32(definition.Bounds.Height);
+            writer.WriteByte((byte)definition.FightRule);
             WriteOptionalGuid(writer, definition.Environment.Music?.Value);
             writer.WriteInt32(definition.Environment.AmbientLight);
             writer.WriteUInt16((ushort)definition.Environment.Weather);

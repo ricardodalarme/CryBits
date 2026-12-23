@@ -55,6 +55,7 @@ internal static class MapMapper
                 : AuthoringValues.RequiredGuid(diagnostics, document.Zone, source, "zone")),
             Name = new LocalizationKey(AuthoringValues.Text(diagnostics, document.Name, source, "name")),
             Bounds = MapBounds(diagnostics, document.Bounds, source),
+            FightRule = FightRule(diagnostics, document.FightRule, source),
             Environment = MapEnvironment(diagnostics, document.Environment, source),
             AssetPalette = MapPalette(diagnostics, document.AssetPalette, source),
             Spawns = MapSpawns(diagnostics, document.Spawns, source),
@@ -69,6 +70,26 @@ internal static class MapMapper
             : [];
 
         return new MapDraft(definition, chunks, relativePath);
+    }
+
+    private static MapFightRule FightRule(CompileDiagnosticBag diagnostics, string? text, string source)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return MapFightRule.Game;
+        }
+
+        if (Enum.TryParse<MapFightRule>(text, ignoreCase: true, out var rule) && Enum.IsDefined(rule))
+        {
+            return rule;
+        }
+
+        diagnostics.Error(
+            CompileDiagnosticCodes.InvalidValue,
+            FormattableString.Invariant($"The map fight rule '{text}' is not known."),
+            CompileSources.Entry(source, "fightRule"),
+            "Use game, safe or free.");
+        return MapFightRule.Game;
     }
 
     /// <summary>Maps the optional asset palette of a map.</summary>

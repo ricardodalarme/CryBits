@@ -609,6 +609,24 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
             $"bounds {map.Definition.Bounds.Width}x{map.Definition.Bounds.Height} at {map.Definition.Bounds.X},{map.Definition.Bounds.Y} · zone {Short(map.Definition.Zone.Value)}")
         : "No map open";
 
+    /// <summary>The choices of the map's player combat rule, in <see cref="MapFightRule"/> order.</summary>
+    public static IReadOnlyList<string> FightRuleOptions { get; } =
+        ["Follow the game's rule", "Safe: players cannot hurt each other", "Free: everyone can attack"];
+
+    /// <summary>Whether players can hurt each other on the open map.</summary>
+    public int FightRuleIndex
+    {
+        get => (int)(_map?.Definition.FightRule ?? MapFightRule.Game);
+        set
+        {
+            // The combo box reports -1 while its items reload.
+            if (_map is { } map && value >= 0 && value < FightRuleOptions.Count && value != (int)map.Definition.FightRule)
+            {
+                _ = Apply(new SetMapFightRuleEdit(map.Definition.Id, (MapFightRule)value), coalesce: false);
+            }
+        }
+    }
+
     /// <summary>A readable environment summary.</summary>
     public string EnvironmentSummary => _map is { } map
         ? FormattableString.Invariant(
@@ -1878,6 +1896,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         RemoveAreaCommand?.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(MapSummary));
         OnPropertyChanged(nameof(EnvironmentSummary));
+        OnPropertyChanged(nameof(FightRuleIndex));
         LoadMapChoices(snapshot.Assets);
         RefreshMapProperties(snapshot.Assets);
         FrameInvalidated?.Invoke(this, EventArgs.Empty);

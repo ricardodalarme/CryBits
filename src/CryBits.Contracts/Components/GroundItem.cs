@@ -25,10 +25,14 @@ namespace CryBits.Contracts.Components;
 /// <param name="Item">The item definition held by the stack.</param>
 /// <param name="Amount">The number of items in the stack; always positive.</param>
 /// <param name="DespawnTick">The tick the stack expires on, or zero when it never expires.</param>
+/// <param name="Owner">The character that earned or dropped this stack, or <see cref="EntityKey.Empty"/> when free for all.</param>
+/// <param name="OwnedUntilTick">The tick at which ownership ends and anyone may take the stack, or zero for free for all.</param>
 public readonly record struct GroundItem(
     ContentId<ItemDefinition> Item,
     int Amount,
-    long DespawnTick)
+    long DespawnTick,
+    EntityKey Owner = default,
+    long OwnedUntilTick = 0)
 {
     /// <summary>Gets a value indicating whether this stack has expired at a tick.</summary>
     /// <param name="tick">The tick to test against.</param>
@@ -37,4 +41,12 @@ public readonly record struct GroundItem(
     /// <paramref name="tick"/>.
     /// </returns>
     public bool IsExpiredAt(long tick) => DespawnTick > 0 && DespawnTick <= tick;
+
+    /// <summary>Gets a value indicating whether this stack is still reserved for its owner at a tick.</summary>
+    /// <param name="tick">The tick to test against.</param>
+    /// <returns>
+    /// <see langword="true"/> when <see cref="Owner"/> is non-empty and <see cref="OwnedUntilTick"/> is
+    /// strictly later than <paramref name="tick"/>.
+    /// </returns>
+    public bool HasOwnerAt(long tick) => !Owner.IsEmpty && OwnedUntilTick > tick;
 }

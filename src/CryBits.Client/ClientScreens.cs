@@ -460,6 +460,7 @@ public sealed partial class ClientScreens
                 break;
             case ClientEventKind.Damage when raised.Subject == self:
                 SelectTarget(raised.Target);
+                RecordCombat(raised.Target);
                 Log(Format("ui.chat.hit_dealt", "You hit {0} for {1}.", NameOf(raised.Target), raised.Amount));
                 break;
             case ClientEventKind.Damage when raised.Target == self:
@@ -468,6 +469,7 @@ public sealed partial class ClientScreens
                     SelectTarget(raised.Subject);
                 }
 
+                RecordCombat(raised.Subject);
                 Log(Format("ui.chat.hit_taken", "{0} hits you for {1}.", NameOf(raised.Subject), raised.Amount));
                 break;
             case ClientEventKind.ShopOpened when raised.Subject == self:
@@ -532,9 +534,11 @@ public sealed partial class ClientScreens
                 ClearPendingHotbar();
                 ResetTradeOnZoneChange();
                 ClearTarget();
+                ClearCombat();
                 break;
             case ClientEventKind.EntityDied when raised.Subject == self:
                 ClearTarget();
+                ClearCombat();
                 Log(Local("ui.chat.defeated", "You were defeated."));
                 Announce(Local(
                     "ui.notice.defeated",
@@ -567,6 +571,11 @@ public sealed partial class ClientScreens
         CommandRejectionReason.Unauthorized => "ui.refusal.unauthorized",
         CommandRejectionReason.UnknownTarget => "ui.refusal.unknown_target",
         CommandRejectionReason.RequirementNotMet => "ui.refusal.requirement_not_met",
+        CommandRejectionReason.SafeArea => "ui.refusal.safe_area",
+        CommandRejectionReason.TargetProtected => "ui.refusal.target_protected",
+        CommandRejectionReason.SameParty => "ui.refusal.same_party",
+        CommandRejectionReason.InCombat => "ui.refusal.in_combat",
+        CommandRejectionReason.NotYourLoot => "ui.refusal.not_your_loot",
         _ => null,
     };
 
@@ -584,6 +593,11 @@ public sealed partial class ClientScreens
         CommandRejectionReason.Unauthorized => "You cannot do that.",
         CommandRejectionReason.UnknownTarget => "That is no longer there.",
         CommandRejectionReason.RequirementNotMet => "Your level or stats do not meet what a slot needs.",
+        CommandRejectionReason.SafeArea => "Players cannot fight here.",
+        CommandRejectionReason.TargetProtected => "That player is protected right now.",
+        CommandRejectionReason.SameParty => "You cannot hurt your own party.",
+        CommandRejectionReason.InCombat => "Not while you are in combat.",
+        CommandRejectionReason.NotYourLoot => "That is not yours yet.",
         _ => null,
     };
 
@@ -625,6 +639,7 @@ public sealed partial class ClientScreens
         BindMenus(bindings);
         BindLabels(bindings);
         BindPlayer(bindings);
+        BindFight(bindings);
         BindTarget(bindings);
         BindDialogue(bindings);
         BindQuests(bindings);

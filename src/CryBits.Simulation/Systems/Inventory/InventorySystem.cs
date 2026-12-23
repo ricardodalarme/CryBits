@@ -4,6 +4,7 @@ using CryBits.Core.Ids;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
+using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Domain.History;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
@@ -65,6 +66,7 @@ namespace CryBits.Simulation.Systems.Inventory;
         typeof(EquipmentState),
         typeof(Position),
         typeof(VitalsComponent),
+        typeof(CryBits.Contracts.Components.Combat),
     ],
     Writes = [typeof(InventoryState)],
     After = [typeof(Vitals.VitalsRegenSystem)],
@@ -219,6 +221,10 @@ public sealed class InventorySystem : ISystem
 
         switch (definition.Kind)
         {
+            case ItemKind.Consumable when IsBlockedByCombat(context, world, command.Actor, definition):
+                Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InCombat);
+                return;
+
             case ItemKind.Consumable:
                 Consume(context, world, command, inventory, stack, definition);
                 return;
@@ -231,6 +237,15 @@ public sealed class InventorySystem : ISystem
                 Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
                 return;
         }
+    }
+
+    private static bool IsBlockedByCombat(
+        in SystemContext context, World world, EntityHandle actor, ItemDefinition definition)
+    {
+        var rules = context.Content.Rules.FairPlay;
+        var restricted = !rules.UseItemsInCombat
+            || (!rules.TeleportInCombat && definition.Effects.Any(static effect => effect is WarpEffect));
+        return restricted && FightRules.InCombat(world, context.Tick, actor);
     }
 
     /// <summary>Consumes one unit, forwards its effects, and awards its experience.</summary>

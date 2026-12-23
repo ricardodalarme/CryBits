@@ -341,7 +341,11 @@ internal static class InventoryTestKit
             new VitalsRules(0, 0, 0),
             GameRules.Default.Progression,
             GameRules.Default.Loot,
-            GameRules.Default.Shops);
+            GameRules.Default.Shops)
+        {
+            // These fixtures hit players on purpose.
+            FairPlay = new FairPlayRules { PlayersCanFight = true, ProtectionSeconds = 0 },
+        };
 
     /// <summary>Builds an inventory whose slots hold the supplied stacks, from slot zero.</summary>
     /// <param name="stacks">The stacks to place, in slot order.</param>

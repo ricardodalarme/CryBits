@@ -77,6 +77,7 @@ internal static class CoreSystemTestKit
     /// <param name="warpsBack">The warps of the second map.</param>
     /// <param name="warpMapZone">The zone of the second map, or <see langword="null"/> for <see cref="Zone"/>.</param>
     /// <param name="areas">The rectangular areas of the primary map.</param>
+    /// <param name="fightRule">Whether players fight on the primary map.</param>
     /// <returns>The pinned content snapshot.</returns>
     internal static ContentSnapshot NewContent(
         GameRules? rules = null,
@@ -88,7 +89,8 @@ internal static class CoreSystemTestKit
         ImmutableArray<WarpEdge> warps = default,
         ImmutableArray<WarpEdge> warpsBack = default,
         ZoneId? warpMapZone = null,
-        ImmutableArray<MapArea> areas = default)
+        ImmutableArray<MapArea> areas = default,
+        MapFightRule fightRule = MapFightRule.Game)
     {
         var start = classStart ?? ClassStart;
         var classes = new DefinitionCatalog<ClassDefinition>(
@@ -133,7 +135,7 @@ internal static class CoreSystemTestKit
                 npcs,
                 DefinitionCatalog<ShopDefinition>.Empty,
                 DefinitionCatalog<TilesetDefinition>.Empty),
-            NewMapCatalog(blocked, attributes, includeWarpMap, warps, warpsBack, warpMapZone, areas),
+            NewMapCatalog(blocked, attributes, includeWarpMap, warps, warpsBack, warpMapZone, areas, fightRule),
             AssetCatalog.Empty,
             rules ?? GameRules.Default,
             LocalizationSet.Empty);
@@ -147,6 +149,7 @@ internal static class CoreSystemTestKit
     /// <param name="warpsBack">The warps of the second map.</param>
     /// <param name="warpMapZone">The zone of the second map, or <see langword="null"/> for <see cref="Zone"/>.</param>
     /// <param name="areas">The rectangular areas of the primary map.</param>
+    /// <param name="fightRule">Whether players fight on the primary map.</param>
     /// <returns>The map catalog.</returns>
     internal static MapCatalog NewMapCatalog(
         Func<TilePosition, bool>? blocked = null,
@@ -155,9 +158,11 @@ internal static class CoreSystemTestKit
         ImmutableArray<WarpEdge> warps = default,
         ImmutableArray<WarpEdge> warpsBack = default,
         ZoneId? warpMapZone = null,
-        ImmutableArray<MapArea> areas = default)
+        ImmutableArray<MapArea> areas = default,
+        MapFightRule fightRule = MapFightRule.Game)
     {
         var maps = new List<MapContent> { CreateMap(Map, "core-system-chunk", blocked, attributes, warps, areas: areas) };
+        maps[0] = new MapContent(maps[0].Definition with { FightRule = fightRule }, maps[0].Chunks);
         if (includeWarpMap)
         {
             maps.Add(

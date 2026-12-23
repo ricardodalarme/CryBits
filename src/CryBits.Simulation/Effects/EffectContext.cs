@@ -1,6 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
+using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Systems.Inventory;
@@ -75,8 +76,10 @@ public readonly ref struct EffectContext
         EffectDispatch dispatch,
         CryBits.Core.Ids.EntityHandle source,
         CryBits.Core.Ids.EntityHandle target,
-        int depth)
+        int depth,
+        IPartyQuery? parties = null)
     {
+        Parties = parties;
         World = world;
         Content = content;
         Tick = tick;
@@ -88,6 +91,9 @@ public readonly ref struct EffectContext
         Target = target;
         Depth = depth;
     }
+
+    /// <summary>The parties, or <see langword="null"/> when the host has none.</summary>
+    public IPartyQuery? Parties { get; }
 
     /// <summary>The world the effect changes.</summary>
     public World World { get; }

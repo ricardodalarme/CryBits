@@ -346,6 +346,9 @@ public static class CanonicalStateHasher
         hasher.Append(value.LastAttackTick);
         hasher.Append(value.CooldownTicks);
         hasher.Append(value.LastHitTick);
+        hasher.Append(value.FightUntilTick);
+        hasher.Append(value.AggressionTick);
+        hasher.Append(value.ProtectedUntilTick);
     }
 
     /// <summary>Appends the progression fields.</summary>
@@ -435,6 +438,8 @@ public static class CanonicalStateHasher
         AppendGuid(ref hasher, value.Item.Value);
         hasher.Append(value.Amount);
         hasher.Append(value.DespawnTick);
+        AppendGuid(ref hasher, value.Owner.Value);
+        hasher.Append(value.OwnedUntilTick);
     }
 
     /// <summary>Appends the conversation fields.</summary>

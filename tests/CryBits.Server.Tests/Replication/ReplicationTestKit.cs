@@ -102,7 +102,8 @@ internal static class ReplicationTestKit
                 DefinitionCatalog<TilesetDefinition>.Empty),
             OpenMaps(mapChunks),
             AssetCatalog.Empty,
-            GameRules.Default,
+            // These fixtures hit players on purpose.
+            GameRules.Default with { FairPlay = new FairPlayRules { PlayersCanFight = true, ProtectionSeconds = 0 } },
             LocalizationSet.Empty);
     }
 

@@ -512,6 +512,17 @@ public sealed class DeathSystem : ISystem
 
         RefillDeadlyPools(context, world, handle);
 
+        if (world.Has<CombatComponent>(handle))
+        {
+            using var write = world.Write<CombatComponent>(handle);
+            write.Value = write.Value with
+            {
+                FightUntilTick = 0,
+                AggressionTick = 0,
+                ProtectedUntilTick = FightRules.ProtectionEnd(context.Content.Rules.FairPlay, context.Tick),
+            };
+        }
+
         var respawned = new Position(map, tile.ToWorldCenter(), facing);
         using (var write = world.Write<Position>(handle))
         {

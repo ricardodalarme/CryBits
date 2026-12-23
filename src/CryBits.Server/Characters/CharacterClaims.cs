@@ -15,6 +15,7 @@ public sealed class CharacterClaims
 
     private readonly ConcurrentDictionary<Guid, Claim> _held = [];
     private readonly Func<Guid, bool> _hasPendingSave;
+    private readonly Func<Guid, bool> _isLingering;
     private readonly int _retries;
 
     /// <summary>Creates the registry.</summary>
@@ -23,11 +24,26 @@ public sealed class CharacterClaims
     /// <see langword="null"/> when nothing saves characters.
     /// </param>
     /// <param name="saveWait">How long a claim waits for a pending save; five seconds by default.</param>
-    public CharacterClaims(Func<Guid, bool>? hasPendingSave = null, TimeSpan? saveWait = null)
+    /// <param name="isLingering">
+    /// Whether a character is still in the world without a session, or <see langword="null"/> when none can be.
+    /// </param>
+    public CharacterClaims(
+        Func<Guid, bool>? hasPendingSave = null,
+        TimeSpan? saveWait = null,
+        Func<Guid, bool>? isLingering = null)
     {
+        _isLingering = isLingering ?? (static _ => false);
         _hasPendingSave = hasPendingSave ?? (static _ => false);
         _retries = (int)((saveWait ?? TimeSpan.FromSeconds(5)).TotalMilliseconds / RetryMilliseconds);
     }
+
+    /// <summary>Whether a session or an operation holds a character.</summary>
+    /// <param name="characterId">The character.</param>
+    public bool IsClaimed(Guid characterId) => _held.ContainsKey(characterId);
+
+    /// <summary>Whether a character is in the world without a session, so it cannot be removed yet.</summary>
+    /// <param name="characterId">The character.</param>
+    public bool IsLingering(Guid characterId) => _isLingering(characterId);
 
     /// <summary>Claims a character.</summary>
     /// <param name="characterId">The character.</param>

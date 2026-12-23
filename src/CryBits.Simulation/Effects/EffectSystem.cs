@@ -5,6 +5,7 @@ using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
+using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Equipment;
@@ -66,6 +67,9 @@ namespace CryBits.Simulation.Effects;
         typeof(InventoryState),
         typeof(Progression),
         typeof(Combat),
+        typeof(PlayerProfile),
+        typeof(DialogueSession),
+        typeof(ShopSession),
     ],
     Writes = [
         typeof(Position),
@@ -85,6 +89,7 @@ public sealed class EffectSystem : ISystem
     public const int DefaultMaxApplicationsPerTick = EffectLimits.MaxApplicationsPerTick;
 
     private readonly IInventoryReservationQuery? _reservations;
+    private readonly IPartyQuery? _parties;
     private readonly EffectHandlerRegistry _handlers;
     private readonly EffectDispatch _dispatch;
     private readonly List<(EntityHandle Actor, ConsumedItem Consumed)> _spent = [];
@@ -105,6 +110,7 @@ public sealed class EffectSystem : ISystem
     /// <param name="maxApplicationsPerTick">
     /// The maximum requests applied in one tick, including roots and follow-ups; must be positive.
     /// </param>
+    /// <param name="parties">The parties, so effects between members follow the same rule as swords.</param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="maxChainDepth"/> is negative or <paramref name="maxApplicationsPerTick"/> is not positive.
     /// </exception>
@@ -112,8 +118,10 @@ public sealed class EffectSystem : ISystem
         IInventoryReservationQuery? reservations = null,
         EffectHandlerRegistry? handlers = null,
         int maxChainDepth = DefaultMaxChainDepth,
-        int maxApplicationsPerTick = DefaultMaxApplicationsPerTick)
+        int maxApplicationsPerTick = DefaultMaxApplicationsPerTick,
+        IPartyQuery? parties = null)
     {
+        _parties = parties;
         ArgumentOutOfRangeException.ThrowIfNegative(maxChainDepth);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxApplicationsPerTick);
 
@@ -273,7 +281,8 @@ public sealed class EffectSystem : ISystem
             _dispatch,
             request.Source,
             request.Target,
-            request.Depth);
+            request.Depth,
+            _parties);
 
         if (!handler.Apply(effectContext, request.Effect))
         {

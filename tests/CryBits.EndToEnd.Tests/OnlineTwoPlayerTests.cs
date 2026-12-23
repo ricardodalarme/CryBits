@@ -169,19 +169,23 @@ public sealed class OnlineTwoPlayerTests
         }
 
         var item = drop.GroundItem!.Value.Item;
-        var before = Count(first, item);
-        while (Count(first, item) == before)
+        var beforeFirst = Count(first, item);
+        var beforeSecond = Count(second, item);
+        while (Count(first, item) == beforeFirst && Count(second, item) == beforeSecond)
         {
             deadline.Token.ThrowIfCancellationRequested();
-            if (first.Runtime.Synchronizer.World.TryGet(drop.Key, out ReplicaEntity? lying))
+            foreach (LiveClientSession client in new[] { first, second })
             {
-                if (Distance(Self(first), lying) > 700)
+                if (client.Runtime.Synchronizer.World.TryGet(drop.Key, out ReplicaEntity? lying))
                 {
-                    await StepAsync(first, lying.Position.World, ct);
-                }
-                else if (ticks % 6 == 0)
-                {
-                    await first.PickUpAsync(drop.Key, ct);
+                    if (Distance(Self(client), lying) > 700)
+                    {
+                        await StepAsync(client, lying.Position.World, ct);
+                    }
+                    else if (ticks % 6 == 0)
+                    {
+                        await client.PickUpAsync(drop.Key, ct);
+                    }
                 }
             }
 
@@ -929,15 +933,16 @@ public sealed class OnlineTwoPlayerTests
 
             Assert.True((Self(alice).Progression?.Level ?? 0) >= 2);
 
-            // Pick up the first drop on the ground.
+            // Pick up a drop. It belongs to whoever earned it for a while, so both players try.
             using (var lootDeadline = CancellationTokenSource.CreateLinkedTokenSource(ct))
             {
                 lootDeadline.CancelAfter(TimeSpan.FromSeconds(90));
+                LiveClientSession[] players = [alice, bruno];
                 ReplicaEntity? drop = null;
                 while (drop is null)
                 {
                     lootDeadline.Token.ThrowIfCancellationRequested();
-                    drop = Nearest(alice, EntityKind.GroundItem);
+                    drop = Nearest(alice, EntityKind.GroundItem) ?? Nearest(bruno, EntityKind.GroundItem);
                     if (drop is null)
                     {
                         await Task.Delay(33, lootDeadline.Token);
@@ -947,18 +952,35 @@ public sealed class OnlineTwoPlayerTests
                 }
 
                 ContentId<ItemDefinition> lootItem = drop.GroundItem!.Value.Item;
-                int lootBefore = Count(alice, lootItem);
+                int amount = drop.GroundItem!.Value.Amount;
+                int aliceBefore = Count(alice, lootItem);
+                int brunoBefore = Count(bruno, lootItem);
                 var ticks = 0;
-                while (alice.Runtime.Synchronizer.World.TryGet(drop.Key, out ReplicaEntity? lying) && lying is not null)
+                while (Count(alice, lootItem) == aliceBefore && Count(bruno, lootItem) == brunoBefore)
                 {
                     lootDeadline.Token.ThrowIfCancellationRequested();
-                    if (Distance(Self(alice), lying) > 700)
+                    foreach (LiveClientSession client in players)
                     {
-                        await StepTowardAsync(alice, content, lying.Position.World, lootDeadline.Token);
-                    }
-                    else if (ticks % 6 == 0)
-                    {
-                        await alice.PickUpAsync(drop.Key, lootDeadline.Token);
+                        // Someone who died while waiting walks back to the stack.
+                        if (client.Runtime.Synchronizer.World.CurrentMap != wilds)
+                        {
+                            await WalkThroughDoorAsync(client, content, village, new TilePosition(39, 14), 60, lootDeadline.Token);
+                            continue;
+                        }
+
+                        if (!client.Runtime.Synchronizer.World.TryGet(drop.Key, out ReplicaEntity? lying) || lying is null)
+                        {
+                            continue;
+                        }
+
+                        if (Distance(Self(client), lying) > 700)
+                        {
+                            await StepTowardAsync(client, content, lying.Position.World, lootDeadline.Token);
+                        }
+                        else if (ticks % 6 == 0)
+                        {
+                            await client.PickUpAsync(drop.Key, lootDeadline.Token);
+                        }
                     }
 
                     await Task.Delay(33, lootDeadline.Token);
@@ -967,7 +989,13 @@ public sealed class OnlineTwoPlayerTests
                     ticks++;
                 }
 
-                Assert.True(Count(alice, lootItem) > lootBefore);
+                // The stack leaving the ground and the bag filling can arrive in different messages.
+                await WaitUntilAsync(
+                    () => players.All(player => !player.Runtime.Synchronizer.World.TryGet(drop.Key, out _)),
+                    () => alice.Pump() + bruno.Pump(),
+                    lootDeadline.Token);
+                int[] gained = [Count(alice, lootItem) - aliceBefore, Count(bruno, lootItem) - brunoBefore];
+                Assert.Equal([0, amount], gained.Order());
             }
 
             // Walk back to the village so both characters log out together in a quiet zone.
