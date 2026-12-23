@@ -53,6 +53,8 @@ public static class ContentSchema
         ["weathers"] = typeof(WeatherDefinition),
         ["variable"] = typeof(VariableDefinition),
         ["variables"] = typeof(VariableDefinition),
+        ["status"] = typeof(StatusDefinition),
+        ["statuses"] = typeof(StatusDefinition),
         ["map"] = typeof(MapDefinition),
         ["maps"] = typeof(MapDefinition),
         ["rules"] = typeof(GameRules),

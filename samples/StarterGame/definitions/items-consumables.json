@@ -56,6 +56,84 @@
           "areaRadiusTiles": 2
         }
       ]
+    },
+    {
+      "id": "e2203100-0000-4000-8000-000000000001",
+      "name": "item.swiftness_elixir.name",
+      "description": "item.swiftness_elixir.description",
+      "icon": "6dfbfefe-61eb-5582-bd32-7021a60f1618",
+      "kind": "consumable",
+      "stackable": true,
+      "maxStack": 20,
+      "price": 25,
+      "potionExperience": 0,
+      "modifiers": [],
+      "effects": [
+        {
+          "type": "apply_status",
+          "status": "swiftness",
+          "durationTicks": 300
+        }
+      ]
+    },
+    {
+      "id": "e2203100-0000-4000-8000-000000000002",
+      "name": "item.aegis_scroll.name",
+      "description": "item.aegis_scroll.description",
+      "icon": "6dfbfefe-61eb-5582-bd32-7021a60f1618",
+      "kind": "consumable",
+      "stackable": true,
+      "maxStack": 20,
+      "price": 35,
+      "potionExperience": 0,
+      "modifiers": [],
+      "effects": [
+        {
+          "type": "apply_status",
+          "status": "aegis_ward",
+          "durationTicks": 400
+        }
+      ]
+    },
+    {
+      "id": "e2203100-0000-4000-8000-000000000003",
+      "name": "item.antidote.name",
+      "description": "item.antidote.description",
+      "icon": "6dfbfefe-61eb-5582-bd32-7021a60f1618",
+      "kind": "consumable",
+      "stackable": true,
+      "maxStack": 20,
+      "price": 20,
+      "potionExperience": 0,
+      "modifiers": [],
+      "effects": [
+        {
+          "type": "remove_status",
+          "status": "",
+          "category": "poison"
+        }
+      ]
+    },
+    {
+      "id": "e2203100-0000-4000-8000-000000000004",
+      "name": "item.venom_vial.name",
+      "description": "item.venom_vial.description",
+      "icon": "8783096b-6510-536a-b9c4-f967ffafdf08",
+      "kind": "consumable",
+      "stackable": true,
+      "maxStack": 20,
+      "price": 30,
+      "potionExperience": 0,
+      "modifiers": [],
+      "effects": [
+        {
+          "type": "apply_status",
+          "status": "venom",
+          "durationTicks": 200,
+          "target": "AreaEnemies",
+          "areaRadiusTiles": 3
+        }
+      ]
     }
   ]
 }

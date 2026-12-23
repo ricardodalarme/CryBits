@@ -48,6 +48,8 @@ public sealed class RpgShared : IGameModule
         visitor.Component<QuestLog>("rpg.quest_log", ComponentId.QuestLog, 4608, ComponentFlags.Replicated | ComponentFlags.Persistent);
         visitor.Component<CustomVitals>("rpg.custom_vitals", ComponentId.CustomVitals, 112, ComponentFlags.Replicated | ComponentFlags.Persistent);
         visitor.Component<MapAreaContact>("rpg.map_area_contact", ComponentId.MapAreaContact, 4, ComponentFlags.ServerOnly);
+        visitor.Component<ActiveStatuses>("rpg.active_statuses", ComponentId.ActiveStatuses, 896, ComponentFlags.Replicated | ComponentFlags.Persistent);
+        visitor.Component<StatusImmunity>("rpg.status_immunity", ComponentId.StatusImmunity, 128, ComponentFlags.ServerOnly);
     }
 
     private sealed class BuilderSink(GameBuilder game) : IComponentSchemaVisitor

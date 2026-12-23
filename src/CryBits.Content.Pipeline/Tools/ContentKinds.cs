@@ -22,6 +22,7 @@ public static class ContentKinds
         (DefinitionKind.Rarity, "rarity"),
         (DefinitionKind.Weather, "weather"),
         (DefinitionKind.Variable, "variable"),
+        (DefinitionKind.Status, "status"),
     ];
 
     /// <summary>The singular tool names of every built-in definition kind.</summary>

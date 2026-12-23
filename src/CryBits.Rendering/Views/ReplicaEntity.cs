@@ -62,6 +62,9 @@ public sealed class ReplicaEntity
     /// <summary>The latest authoritative content-defined vital pools.</summary>
     public CustomVitalsView CustomVitals { get; private set; } = CustomVitalsView.Empty;
 
+    /// <summary>The latest authoritative active status effects.</summary>
+    public ActiveStatusesView ActiveStatuses { get; private set; } = ActiveStatusesView.Empty;
+
     /// <summary>The latest authoritative avatar description.</summary>
     public AppearanceView Appearance { get; private set; }
 
@@ -303,5 +306,6 @@ public sealed class ReplicaEntity
         QuestLog = components.QuestLog ?? QuestLog;
         Hotbar = components.Hotbar ?? Hotbar;
         CustomVitals = components.CustomVitals ?? CustomVitals;
+        ActiveStatuses = components.ActiveStatuses ?? ActiveStatuses;
     }
 }

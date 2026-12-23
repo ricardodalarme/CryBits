@@ -127,5 +127,53 @@ internal static class ComponentValueHash
         BinaryPrimitives.WriteInt32LittleEndian(destination[GuidSize..], (int)slot.Type);
     }
 
+    private const int StatusInstanceSize = GuidSize + GuidSize + 8 + 8 + 4 + 1;
+    private const int StatusDrEntrySize = 1 + 1 + 8;
+
+    /// <summary>Hashes one status instance.</summary>
+    public static int HashStatusInstance(StatusInstance instance)
+    {
+        Span<byte> buffer = stackalloc byte[StatusInstanceSize];
+        WriteStatusInstance(buffer, instance);
+        return ToHash(buffer);
+    }
+
+    /// <summary>Hashes an ordered sequence of status instances.</summary>
+    public static int HashStatusInstances(ReadOnlySpan<StatusInstance> instances)
+    {
+        Span<byte> buffer = stackalloc byte[instances.Length * StatusInstanceSize];
+        for (var i = 0; i < instances.Length; i++)
+        {
+            WriteStatusInstance(buffer[(i * StatusInstanceSize)..], instances[i]);
+        }
+
+        return ToHash(buffer);
+    }
+
+    /// <summary>Hashes an ordered sequence of diminishing-returns entries.</summary>
+    public static int HashStatusDrEntries(ReadOnlySpan<StatusDrEntry> entries)
+    {
+        Span<byte> buffer = stackalloc byte[entries.Length * StatusDrEntrySize];
+        for (var i = 0; i < entries.Length; i++)
+        {
+            var dst = buffer[(i * StatusDrEntrySize)..];
+            dst[0] = (byte)entries[i].Category;
+            dst[1] = entries[i].Applications;
+            BinaryPrimitives.WriteInt64LittleEndian(dst[2..], entries[i].WindowEndsAtTick);
+        }
+
+        return ToHash(buffer);
+    }
+
+    private static void WriteStatusInstance(Span<byte> dst, StatusInstance instance)
+    {
+        instance.StatusId.Value.TryWriteBytes(dst);
+        instance.Caster.Value.TryWriteBytes(dst[GuidSize..]);
+        BinaryPrimitives.WriteInt64LittleEndian(dst[(2 * GuidSize)..], instance.ExpiresAtTick);
+        BinaryPrimitives.WriteInt64LittleEndian(dst[(2 * GuidSize + 8)..], instance.NextPulseTick);
+        BinaryPrimitives.WriteInt32LittleEndian(dst[(2 * GuidSize + 16)..], instance.ShieldRemaining);
+        dst[2 * GuidSize + 20] = instance.Stacks;
+    }
+
     private static int ToHash(ReadOnlySpan<byte> buffer) => unchecked((int)XxHash64.Hash(buffer));
 }

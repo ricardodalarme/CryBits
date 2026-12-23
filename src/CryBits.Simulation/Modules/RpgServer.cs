@@ -18,6 +18,7 @@ using CryBits.Simulation.Systems.Progression;
 using CryBits.Simulation.Systems.Quests;
 using CryBits.Simulation.Systems.Shops;
 using CryBits.Simulation.Systems.Spawning;
+using CryBits.Simulation.Systems.Statuses;
 using CryBits.Simulation.Systems.Vitals;
 using CryBits.Simulation.Variables;
 
@@ -204,6 +205,7 @@ public sealed class RpgServer : IServerModule
 
         Action<ServerBuilder>[] registrations =
         [
+            static s => s.AddSystem<StatusSystem>(name: "rpg.statuses"),
             static s => s.AddSystem(
                 services => new MovementSystem(Optional<VariableStore>(services), Require<PartyRegistry>(services)),
                 name: "rpg.movement"),

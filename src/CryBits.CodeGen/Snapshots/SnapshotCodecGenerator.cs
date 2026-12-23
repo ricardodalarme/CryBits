@@ -37,6 +37,7 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
         ("CryBits.Contracts.Components.HotbarState", ["Capacity", "Slots"]),
         ("CryBits.Contracts.Components.QuestLog", ["Capacity"]),
         ("CryBits.Contracts.Components.CustomVitals", ["Capacity", "Current", "Maximum"]),
+        ("CryBits.Contracts.Components.ActiveStatuses", ["Capacity", "ActiveCount", "Slots"]),
         ("CryBits.Contracts.Components.Progression", ["Experience", "Level", "StatPoints", "Strength", "Endurance", "Intelligence", "Agility", "Will", "CustomStats"]),
         ("CryBits.Contracts.Components.Combat", ["LastAttackTick", "CooldownTicks", "FightUntilTick", "LastHitTick"]),
         ("CryBits.Contracts.Components.Aggro", ["Threat", "LastUpdatedTick"]),
@@ -218,6 +219,13 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
             /// <summary>The size of a <c>CustomVitals</c> body.</summary>
             public const int CustomVitalsBodySize = CustomVitals.Capacity * 2 * sizeof(int);
 
+            /// <summary>The size of one active status wire entry: statusId(16) + caster(16) + expiresAtTick(8) + shield(4) + stacks(1) = 45 bytes.</summary>
+            public const int ActiveStatusEntrySize = GuidSize + GuidSize + sizeof(long) + sizeof(int) + 1;
+
+            /// <summary>Returns the exact encoded byte size of an <see cref="ActiveStatuses"/> body.</summary>
+            public static int ActiveStatusesBodySize(in ActiveStatuses value) =>
+                1 + (value.ActiveCount * ActiveStatusEntrySize);
+
             /// <summary>The size of a <c>Combat</c> body.</summary>
             public const int CombatBodySize = sizeof(int) + (5 * sizeof(long));
 
@@ -379,6 +387,74 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
                 }
 
                 value = pools;
+                return true;
+            }
+
+            /// <summary>Writes the compact variable-length body of an <see cref="ActiveStatuses"/> component.</summary>
+            public static void WriteActiveStatuses(IBufferWriter<byte> writer, in ActiveStatuses value)
+            {
+                ArgumentNullException.ThrowIfNull(writer);
+                var count = value.ActiveCount;
+                var size = 1 + (count * ActiveStatusEntrySize);
+                Span<byte> body = writer.GetSpan(size);
+                body[0] = (byte)count;
+
+                var offset = 1;
+                var slots = value.Slots;
+                for (var i = 0; i < slots.Length; i++)
+                {
+                    var slot = slots[i];
+                    if (slot.IsEmpty)
+                    {
+                        continue;
+                    }
+
+                    slot.StatusId.Value.TryWriteBytes(body.Slice(offset, GuidSize));
+                    offset += GuidSize;
+                    slot.Caster.Value.TryWriteBytes(body.Slice(offset, GuidSize));
+                    offset += GuidSize;
+                    BinaryPrimitives.WriteInt64LittleEndian(body.Slice(offset), slot.ExpiresAtTick);
+                    offset += sizeof(long);
+                    BinaryPrimitives.WriteInt32LittleEndian(body.Slice(offset), slot.ShieldRemaining);
+                    offset += sizeof(int);
+                    body[offset++] = slot.Stacks;
+                }
+
+                writer.Advance(size);
+            }
+
+            /// <summary>Reads the body of an <see cref="ActiveStatuses"/> component.</summary>
+            public static bool TryReadActiveStatuses(ReadOnlySpan<byte> body, out ActiveStatuses value)
+            {
+                value = ActiveStatuses.Empty;
+                if (body.Length < 1)
+                {
+                    return false;
+                }
+
+                var count = body[0];
+                if (count > ActiveStatuses.Capacity || body.Length != 1 + (count * ActiveStatusEntrySize))
+                {
+                    return false;
+                }
+
+                var offset = 1;
+                var result = ActiveStatuses.Empty;
+                for (var i = 0; i < count; i++)
+                {
+                    var statusId = new ContentId<StatusDefinition>(new Guid(body.Slice(offset, GuidSize)));
+                    offset += GuidSize;
+                    var caster = new EntityKey(new Guid(body.Slice(offset, GuidSize)));
+                    offset += GuidSize;
+                    var expiresAt = BinaryPrimitives.ReadInt64LittleEndian(body.Slice(offset));
+                    offset += sizeof(long);
+                    var shield = BinaryPrimitives.ReadInt32LittleEndian(body.Slice(offset));
+                    offset += sizeof(int);
+                    var stacks = body[offset++];
+                    result = result.WithSlot(i, new StatusInstance(statusId, caster, expiresAt, 0, shield, stacks));
+                }
+
+                value = result;
                 return true;
             }
 

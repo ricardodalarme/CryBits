@@ -19,7 +19,7 @@ public static class GameplayCommandIds
     public const ushort First = MessageIds.Move;
 
     /// <summary>Wire id of the last gameplay command.</summary>
-    public const ushort Last = MessageIds.DialogueChoose;
+    public const ushort Last = MessageIds.CancelStatus;
 
     /// <summary>Wire id of a command.</summary>
     /// <param name="kind">Command kind.</param>
@@ -50,6 +50,7 @@ public static class GameplayCommandIds
         GameplayCommandKind.MoveItem => MessageIds.MoveItem,
         GameplayCommandKind.BindHotbar => MessageIds.BindHotbar,
         GameplayCommandKind.DialogueChoose => MessageIds.DialogueChoose,
+        GameplayCommandKind.CancelStatus => MessageIds.CancelStatus,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "The command kind is not declared by the gameplay schema."),
     };
 
@@ -134,6 +135,9 @@ public static class GameplayCommandIds
                 return true;
             case MessageIds.DialogueChoose:
                 kind = GameplayCommandKind.DialogueChoose;
+                return true;
+            case MessageIds.CancelStatus:
+                kind = GameplayCommandKind.CancelStatus;
                 return true;
             default:
                 kind = default;

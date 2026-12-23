@@ -72,9 +72,10 @@ public sealed record ApplyStatusEffect(string Status, int DurationTicks) : Effec
     public override string Type => EffectTypes.ApplyStatus;
 }
 
-/// <summary>Removes a named status from a target.</summary>
-/// <param name="Status">The non-empty status name.</param>
-public sealed record RemoveStatusEffect(string Status) : Effect
+/// <summary>Removes a named status (or all statuses of a <see cref="Category"/>) from a target.</summary>
+/// <param name="Status">The status key to remove, or empty when removing by <paramref name="Category"/>.</param>
+/// <param name="Category">Optional status category to remove (e.g. <see cref="StatusCategory.Poison"/>).</param>
+public sealed record RemoveStatusEffect(string Status, StatusCategory Category = StatusCategory.None) : Effect
 {
     /// <inheritdoc />
     public override string Type => EffectTypes.RemoveStatus;

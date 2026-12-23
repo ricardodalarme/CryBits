@@ -113,6 +113,9 @@ public sealed class ReplicaWorld
     /// <summary>The sequence of the last applied snapshot; zero means none.</summary>
     public uint LastSnapshotSequence { get; private set; }
 
+    /// <summary>The authoritative server tick of the last applied snapshot; zero means none.</summary>
+    public ulong LastServerTick { get; private set; }
+
     /// <summary>The last client command sequence the applied snapshots acknowledged.</summary>
     public uint LastAckedInputSequence { get; private set; }
 
@@ -257,6 +260,7 @@ public sealed class ReplicaWorld
         _reusable.Clear();
 
         LastSnapshotSequence = snapshot.SnapshotSequence;
+        LastServerTick = snapshot.ServerTick;
         LastAckedInputSequence = MaxSequence(LastAckedInputSequence, snapshot.AckInputSequence);
 
         return new ReplicaApplyResult(
@@ -321,6 +325,7 @@ public sealed class ReplicaWorld
         _reusable.Clear();
 
         LastSnapshotSequence = snapshot.SnapshotSequence;
+        LastServerTick = snapshot.ServerTick;
         LastAckedInputSequence = snapshot.AckInputSequence;
 
         return new ReplicaApplyResult(

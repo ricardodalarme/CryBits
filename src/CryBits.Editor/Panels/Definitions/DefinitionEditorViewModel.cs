@@ -110,6 +110,10 @@ public readonly record struct DefinitionEditorKind
     public static readonly DefinitionEditorKind Variable =
         new("Variables", "variable", "variable", typeof(VariableDefinition), DefinitionKind.Variable);
 
+    /// <summary>A status effect (buff, debuff, poison, stun, shield).</summary>
+    public static readonly DefinitionEditorKind Status =
+        new("Statuses", "status", "status", typeof(StatusDefinition), DefinitionKind.Status);
+
     /// <summary>The kind of a definition type a module adds.</summary>
     /// <param name="definitionType">The definition type the module registered.</param>
     /// <returns>The kind named by the type's definition attribute, or its type name.</returns>
@@ -154,6 +158,7 @@ public readonly record struct DefinitionEditorKind
             DefinitionKind.Rarity => Rarity,
             DefinitionKind.Weather => Weather,
             DefinitionKind.Variable => Variable,
+            DefinitionKind.Status => Status,
             _ => null,
         };
 
@@ -205,6 +210,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DefinitionEditorKind.Rarity,
         DefinitionEditorKind.Weather,
         DefinitionEditorKind.Variable,
+        DefinitionEditorKind.Status,
     ];
 
     private readonly ObservableCollection<DefinitionListEntry> _definitions = [];
@@ -252,6 +258,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         RarityForm = new DefinitionForm(typeof(RarityDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         WeatherForm = new DefinitionForm(typeof(WeatherDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         VariableForm = new DefinitionForm(typeof(VariableDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
+        StatusForm = new DefinitionForm(typeof(StatusDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         DialogueForm = new DialogueEditorForm();
         foreach (var form in GeneratedForms)
         {
@@ -397,6 +404,9 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     /// <summary>The variable and switch form.</summary>
     public DefinitionForm VariableForm { get; }
 
+    /// <summary>The status effect form.</summary>
+    public DefinitionForm StatusForm { get; }
+
     /// <summary>The dialogue node and choice editor.</summary>
     public DialogueEditorForm DialogueForm { get; }
 
@@ -419,6 +429,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DefinitionKind.Rarity => RarityForm,
         DefinitionKind.Weather => WeatherForm,
         DefinitionKind.Variable => VariableForm,
+        DefinitionKind.Status => StatusForm,
         DefinitionKind.Module => ModuleFormFor(_kind.DefinitionType),
         _ => null,
     };
@@ -434,7 +445,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         new[]
         {
             ClassForm, ItemForm, NpcForm, ShopForm, QuestForm, StatForm, VitalForm, EquipmentSlotForm,
-            ItemCategoryForm, DamageTypeForm, RarityForm, WeatherForm, VariableForm,
+            ItemCategoryForm, DamageTypeForm, RarityForm, WeatherForm, VariableForm, StatusForm,
         }.Concat(_moduleForms.Values);
 
     private DefinitionForm? ModuleFormFor(Type definitionType) =>
@@ -987,6 +998,13 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                 }
 
                 break;
+            case DefinitionKind.Status:
+                foreach (var definition in draft.Definitions.Statuses.Items)
+                {
+                    AddEntry(DefinitionEditorKind.Status, definition.Id.Value, definition.Name);
+                }
+
+                break;
 
             default:
                 foreach (var definition in draft.Definitions.Items.Items)
@@ -1080,6 +1098,10 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             case DefinitionKind.Variable:
                 return _draft.Definitions.Variables.TryGet(new ContentId<VariableDefinition>(entry.Id), out var variable)
                     ? variable
+                    : null;
+            case DefinitionKind.Status:
+                return _draft.Definitions.Statuses.TryGet(new ContentId<StatusDefinition>(entry.Id), out var status)
+                    ? status
                     : null;
             default:
                 return _draft.Definitions.Items.TryGet(new ContentId<ItemDefinition>(entry.Id), out var item)

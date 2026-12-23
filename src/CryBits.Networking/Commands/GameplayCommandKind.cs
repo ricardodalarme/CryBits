@@ -79,4 +79,7 @@ public enum GameplayCommandKind : byte
 
     /// <summary>Answer or leave an open conversation (<c>DialogueChooseCommand</c>).</summary>
     DialogueChoose = 23,
+
+    /// <summary>Cancel one of your own positive status effects (<c>CancelStatusCommand</c>).</summary>
+    CancelStatus = 24,
 }

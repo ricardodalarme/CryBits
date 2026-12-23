@@ -330,5 +330,6 @@ public sealed class EventContractTests
         new TradeCommittedEvent(Entity, Other, Key, OtherKey, Tick),
         CreateTradeUpdate(),
         new EffectAppliedEvent(Entity, Other, FixedString64.From("heal"), 5, 0, Tick),
+        new StatusChangedEvent(Entity, Other, new ContentId<StatusDefinition>(Guid.Parse("018f0000-0000-7000-8000-000000000003")), StatusChangeKind.Applied, 1, Tick),
     ];
 }

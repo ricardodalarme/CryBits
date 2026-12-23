@@ -57,6 +57,9 @@ public enum DefinitionKind : byte
     /// <summary>A <see cref="VariableDefinition"/>.</summary>
     Variable = 15,
 
+    /// <summary>A <see cref="StatusDefinition"/>.</summary>
+    Status = 16,
+
     /// <summary>A definition type a module adds, identified by its content name.</summary>
     Module = 14,
 
@@ -92,6 +95,7 @@ internal static class DefinitionKinds
             var type when type == typeof(RarityDefinition) => DefinitionKind.Rarity,
             var type when type == typeof(WeatherDefinition) => DefinitionKind.Weather,
             var type when type == typeof(VariableDefinition) => DefinitionKind.Variable,
+            var type when type == typeof(StatusDefinition) => DefinitionKind.Status,
             _ => DefinitionKind.Module,
         };
 
@@ -117,6 +121,7 @@ internal static class DefinitionKinds
             DefinitionKind.Rarity => typeof(RarityDefinition),
             DefinitionKind.Weather => typeof(WeatherDefinition),
             DefinitionKind.Variable => typeof(VariableDefinition),
+            DefinitionKind.Status => typeof(StatusDefinition),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(kind),
                 kind,

@@ -35,6 +35,7 @@ internal static class ContentDocumentCodec
         [DefinitionKind.Rarity] = ("rarities", typeof(RarityDto)),
         [DefinitionKind.Weather] = ("weathers", typeof(WeatherDto)),
         [DefinitionKind.Variable] = ("variables", typeof(VariableDto)),
+        [DefinitionKind.Status] = ("statuses", typeof(StatusDto)),
     };
 
     private static readonly Dictionary<Type, Dictionary<string, Type>> FieldCache = [];
@@ -98,6 +99,7 @@ internal static class ContentDocumentCodec
             DefinitionKind.Rarity => mapped.Rarities.Cast<object>().ToArray(),
             DefinitionKind.Weather => mapped.Weathers.Cast<object>().ToArray(),
             DefinitionKind.Variable => mapped.Variables.Cast<object>().ToArray(),
+            DefinitionKind.Status => mapped.Statuses.Cast<object>().ToArray(),
             _ => [],
         };
         return values.Length == 1

@@ -81,6 +81,9 @@ public sealed record DefinitionSet
     /// <summary>The catalog of named game variables and switches.</summary>
     public DefinitionCatalog<VariableDefinition> Variables { get; init; } = DefinitionCatalog<VariableDefinition>.Empty;
 
+    /// <summary>The catalog of status effects (buffs, debuffs, poisons, stuns, shields).</summary>
+    public DefinitionCatalog<StatusDefinition> Statuses { get; init; } = DefinitionCatalog<StatusDefinition>.Empty;
+
     /// <summary>The catalog of one definition type, including the types modules add.</summary>
     /// <typeparam name="T">The definition type.</typeparam>
     /// <returns>The catalog, empty when the content holds none of that type.</returns>
@@ -159,7 +162,8 @@ public sealed record DefinitionSet
         type == typeof(DamageTypeDefinition) ||
         type == typeof(RarityDefinition) ||
         type == typeof(WeatherDefinition) ||
-        type == typeof(VariableDefinition);
+        type == typeof(VariableDefinition) ||
+        type == typeof(StatusDefinition);
 
     /// <summary>Whether an id exists; <see langword="null"/> when the set has no catalog of the type.</summary>
     internal bool? Knows(Type definitionType, Guid id)
@@ -180,6 +184,7 @@ public sealed record DefinitionSet
             : definitionType == typeof(RarityDefinition) ? Rarities
             : definitionType == typeof(WeatherDefinition) ? Weathers
             : definitionType == typeof(VariableDefinition) ? Variables
+            : definitionType == typeof(StatusDefinition) ? Statuses
             : GetModuleCatalog(definitionType);
         return catalog?.Contains(id);
     }
@@ -200,7 +205,8 @@ public sealed record DefinitionSet
         ?? (object)DamageTypes as DefinitionCatalog<T>
         ?? (object)Rarities as DefinitionCatalog<T>
         ?? (object)Weathers as DefinitionCatalog<T>
-        ?? (object)Variables as DefinitionCatalog<T>;
+        ?? (object)Variables as DefinitionCatalog<T>
+        ?? (object)Statuses as DefinitionCatalog<T>;
 
     /// <summary>A set whose catalogs are all empty.</summary>
     public static DefinitionSet Empty { get; } = new(

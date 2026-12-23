@@ -512,6 +512,26 @@
     "dialogue.shopkeeper.donate_bridge": "Donate 10 gold for bridge timber",
     "dialogue.shopkeeper.bridge_celebrate": "How is the repaired bridge holding up?",
     "dialogue.shopkeeper.bridge_thanks.text": "Thank you! That brings the village timber stock closer to repairing the bridge.",
-    "dialogue.shopkeeper.bridge_done.text": "Thanks to everyone's donations, the village bridge is solid and open for all!"
+    "dialogue.shopkeeper.bridge_done.text": "Thanks to everyone's donations, the village bridge is solid and open for all!",
+    "ui.refusal.status_prevented": "A status effect prevents that right now.",
+    "ui.status.shield": "Shield: {0}",
+    "ui.status.remaining": "{0}s remaining",
+    "ui.status.cancel_hint": "Click to cancel",
+    "status.venom.name": "Venom",
+    "status.venom.description": "Deals poison damage every second. Stacks up to 5 times.",
+    "status.swiftness.name": "Swiftness",
+    "status.swiftness.description": "Increases movement speed by 35%.",
+    "status.aegis_ward.name": "Aegis Ward",
+    "status.aegis_ward.description": "Absorbs up to 40 damage and grants +2 Endurance.",
+    "status.concussion.name": "Concussion",
+    "status.concussion.description": "Stunned: cannot move, attack, talk, or use items.",
+    "item.swiftness_elixir.name": "Swiftness Elixir",
+    "item.swiftness_elixir.description": "Grants Swiftness (+35% movement speed) for 15 seconds.",
+    "item.aegis_scroll.name": "Aegis Scroll",
+    "item.aegis_scroll.description": "Grants Aegis Ward (40 shield HP and +2 Endurance) for 20 seconds.",
+    "item.antidote.name": "Antidote",
+    "item.antidote.description": "Cures all poison status effects.",
+    "item.venom_vial.name": "Venom Vial",
+    "item.venom_vial.description": "Inflicts stackable Venom on nearby enemies."
   }
 }

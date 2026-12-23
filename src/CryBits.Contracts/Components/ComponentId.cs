@@ -78,4 +78,10 @@ public static class ComponentId
 
     /// <summary>Identifies <c>MapAreaContact</c>: the rectangular map area an entity is inside.</summary>
     public const ushort MapAreaContact = 21;
+
+    /// <summary>Identifies <c>ActiveStatuses</c>: active status effects (buffs/debuffs) on an entity.</summary>
+    public const ushort ActiveStatuses = 22;
+
+    /// <summary>Identifies <c>StatusImmunity</c>: server-only diminishing-returns and immunity timers.</summary>
+    public const ushort StatusImmunity = 23;
 }

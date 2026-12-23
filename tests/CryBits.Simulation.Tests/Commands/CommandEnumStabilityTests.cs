@@ -45,7 +45,8 @@ public sealed class CommandEnumStabilityTests
         Assert.Equal(17, (int)CommandRejectionReason.InCombat);
         Assert.Equal(18, (int)CommandRejectionReason.NotYourLoot);
         Assert.Equal(19, (int)CommandRejectionReason.ShopClosed);
-        Assert.Equal(20, Enum.GetValues<CommandRejectionReason>().Length);
+        Assert.Equal(20, (int)CommandRejectionReason.StatusPrevented);
+        Assert.Equal(21, Enum.GetValues<CommandRejectionReason>().Length);
     }
 
     /// <summary>The reasons stay distinct, so no two causes share one wire value.</summary>

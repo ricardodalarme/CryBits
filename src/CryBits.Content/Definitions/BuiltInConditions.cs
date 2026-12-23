@@ -162,6 +162,28 @@ public sealed record FormulaCondition(string Expression) : Condition
     public override string Describe() => $"Formula ({Expression}) holds";
 }
 
+/// <summary>Checks whether the character currently has an active status effect with at least <see cref="MinStacks"/> stacks.</summary>
+/// <param name="Status">The status key to check (or empty when checking by <paramref name="Category"/>).</param>
+/// <param name="MinStacks">Minimum stack count required; defaults to 1.</param>
+/// <param name="Category">Optional status category to match when <paramref name="Status"/> is empty.</param>
+public sealed record HasStatusCondition(
+    string Status,
+    int MinStacks = 1,
+    StatusCategory Category = StatusCategory.None) : Condition
+{
+    /// <inheritdoc />
+    public override string Type => ConditionTypes.HasStatus;
+
+    /// <inheritdoc />
+    public override string Describe()
+    {
+        var label = !string.IsNullOrWhiteSpace(Status) ? $"status '{Status}'" : $"any {Category} status";
+        return MinStacks > 1
+            ? $"Has {label} (x{MinStacks.ToString(CultureInfo.InvariantCulture)}+)"
+            : $"Has {label}";
+    }
+}
+
 /// <summary>Passes only when every child condition passes.</summary>
 public sealed record AllCondition(ImmutableArray<Condition> Conditions) : Condition
 {

@@ -78,6 +78,9 @@ public readonly struct CharacterSnapshot
     /// The current values of the game's content-defined vital pools, or a default array when the game
     /// defines none.
     /// </param>
+    /// <param name="activeStatuses">
+    /// Active status effects persisted for this character, or a default array when none are active.
+    /// </param>
     public CharacterSnapshot(
         EntityKey key,
         EntityHandle handle,
@@ -101,7 +104,8 @@ public readonly struct CharacterSnapshot
         ImmutableArray<ModuleSaveSection> sections = default,
         ImmutableArray<StatSaveValue> stats = default,
         ImmutableArray<EquipmentSaveSlot> customEquipment = default,
-        ImmutableArray<VitalSaveValue> customVitals = default)
+        ImmutableArray<VitalSaveValue> customVitals = default,
+        ImmutableArray<StatusSaveValue> activeStatuses = default)
     {
         Key = key;
         Handle = handle;
@@ -126,6 +130,7 @@ public readonly struct CharacterSnapshot
         Stats = stats.IsDefault ? ImmutableArray<StatSaveValue>.Empty : stats;
         CustomEquipment = customEquipment.IsDefault ? ImmutableArray<EquipmentSaveSlot>.Empty : customEquipment;
         CustomVitals = customVitals.IsDefault ? ImmutableArray<VitalSaveValue>.Empty : customVitals;
+        ActiveStatuses = activeStatuses.IsDefault ? ImmutableArray<StatusSaveValue>.Empty : activeStatuses;
     }
 
     /// <summary>Gets the durable identity of the character.</summary>
@@ -196,6 +201,9 @@ public readonly struct CharacterSnapshot
 
     /// <summary>Gets the current values of the game's content-defined vital pools.</summary>
     public ImmutableArray<VitalSaveValue> CustomVitals { get; }
+
+    /// <summary>Gets the active status effects persisted for this character.</summary>
+    public ImmutableArray<StatusSaveValue> ActiveStatuses { get; }
 }
 
 /// <summary>
@@ -419,6 +427,7 @@ public readonly record struct CharacterSnapshotOptions
         typeof(HotbarState),
         typeof(QuestLog),
         typeof(ZoneTransfer),
+        typeof(ActiveStatuses),
     ],
     Writes = [],
     Cadence = 1)]
@@ -760,7 +769,27 @@ public sealed class CharacterSnapshotSystem : ISystem
         || !SameSections(previous.Sections, current.Sections)
         || !SameStats(previous.Stats, current.Stats)
         || !SameVitals(previous.CustomVitals, current.CustomVitals)
-        || !SameEquipment(previous.CustomEquipment, current.CustomEquipment);
+        || !SameEquipment(previous.CustomEquipment, current.CustomEquipment)
+        || !SameStatuses(previous.ActiveStatuses, current.ActiveStatuses);
+
+    /// <summary>Compares the saved active statuses in order.</summary>
+    private static bool SameStatuses(ImmutableArray<StatusSaveValue> left, ImmutableArray<StatusSaveValue> right)
+    {
+        if (left.Length != right.Length)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < left.Length; index++)
+        {
+            if (!left[index].Equals(right[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
 
     /// <summary>Compares the saved content-defined vital values in order.</summary>
     private static bool SameVitals(ImmutableArray<VitalSaveValue> left, ImmutableArray<VitalSaveValue> right)
@@ -912,6 +941,12 @@ public sealed class CharacterSnapshotSystem : ISystem
             ? world.Read<CustomVitals>(handle)
             : default;
         var customVitals = CaptureCustomVitals(context.Content, customPools);
+        var activeStatuses = CaptureActiveStatuses(
+            context.Content,
+            world.Components.TryGet<ActiveStatuses>(out _) && world.Has<ActiveStatuses>(handle)
+                ? world.Read<ActiveStatuses>(handle)
+                : default,
+            context.Tick.Tick.Value);
 
         return new CharacterSnapshot(
             key,
@@ -936,7 +971,47 @@ public sealed class CharacterSnapshotSystem : ISystem
             sections,
             statValues,
             customEquipment,
-            customVitals);
+            customVitals,
+            activeStatuses);
+    }
+
+    /// <summary>Captures active statuses that survive logout, keyed by status key with remaining ticks.</summary>
+    private static ImmutableArray<StatusSaveValue> CaptureActiveStatuses(
+        ContentSnapshot content,
+        in ActiveStatuses statuses,
+        long currentTick)
+    {
+        if (statuses.IsEmpty)
+        {
+            return ImmutableArray<StatusSaveValue>.Empty;
+        }
+
+        var builder = ImmutableArray.CreateBuilder<StatusSaveValue>();
+        var slots = statuses.Slots;
+        for (var i = 0; i < slots.Length; i++)
+        {
+            var slot = slots[i];
+            if (slot.IsEmpty || !content.Definitions.Statuses.TryGet(slot.StatusId, out var def))
+            {
+                continue;
+            }
+
+            if ((def.EndTriggers & CryBits.Content.Definitions.StatusEndTrigger.Logout) != 0)
+            {
+                continue;
+            }
+
+            var remaining = slot.ExpiresAtTick > 0 ? Math.Max(1L, slot.ExpiresAtTick - currentTick) : 0L;
+            builder.Add(new StatusSaveValue(
+                def.Key,
+                slot.Caster,
+                remaining,
+                slot.ShieldRemaining,
+                slot.Stacks,
+                def.CountsOffline));
+        }
+
+        return builder.Count == 0 ? ImmutableArray<StatusSaveValue>.Empty : builder.ToImmutable();
     }
 
     /// <summary>Captures every content-defined equipment slot, worn or empty, by its stable key.</summary>

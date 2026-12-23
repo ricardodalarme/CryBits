@@ -123,6 +123,20 @@ public static class ConditionJson
                 obj["expression"] = c.Expression;
                 break;
 
+            case HasStatusCondition c:
+                obj["status"] = c.Status;
+                if (c.MinStacks > 1)
+                {
+                    obj["minStacks"] = c.MinStacks;
+                }
+
+                if (c.Category != StatusCategory.None)
+                {
+                    obj["category"] = c.Category.ToString();
+                }
+
+                break;
+
             case AllCondition c:
                 obj["conditions"] = WriteArray(c.Conditions);
                 break;
@@ -386,6 +400,23 @@ public static class ConditionJson
                 }
 
                 parsed = new FormulaCondition(expr!);
+                break;
+            }
+
+            case ConditionTypes.HasStatus:
+            {
+                var status = ReadString(element, "status") ?? string.Empty;
+                var category = ReadEnum(element, "category", StatusCategory.None);
+                if (string.IsNullOrWhiteSpace(status) && category == StatusCategory.None)
+                {
+                    error = "Condition 'has_status' requires a non-empty 'status' key or a 'category'.";
+                    return false;
+                }
+
+                parsed = new HasStatusCondition(
+                    status,
+                    Math.Max(1, ReadInt(element, "minStacks", 1)),
+                    category);
                 break;
             }
 

@@ -61,6 +61,7 @@ internal static class DefinitionSectionReader
         var rarities = ReadRarityDefinitions(ref reader);
         var weathers = ReadWeatherDefinitions(ref reader);
         var variables = ReadVariableDefinitions(ref reader);
+        var statuses = ReadStatusDefinitions(ref reader, registry);
 
         reader.EnsureEnd();
 
@@ -86,6 +87,7 @@ internal static class DefinitionSectionReader
                 Rarities = new DefinitionCatalog<RarityDefinition>(rarities),
                 Weathers = new DefinitionCatalog<WeatherDefinition>(weathers),
                 Variables = new DefinitionCatalog<VariableDefinition>(variables),
+                Statuses = new DefinitionCatalog<StatusDefinition>(statuses),
             };
         }
         catch (ArgumentException exception)
@@ -494,12 +496,15 @@ internal static class DefinitionSectionReader
         if (effectType == typeof(RemoveStatusEffect))
         {
             var status = reader.ReadString();
-            if (string.IsNullOrWhiteSpace(status))
+            var category = ReadEnumValue<StatusCategory>(reader.ReadByte(), "remove status category", reader.Offset);
+            if (string.IsNullOrWhiteSpace(status) && category == StatusCategory.None)
             {
-                throw new SectionDecodeException("A remove status effect needs a non-empty status name.", reader.Offset);
+                throw new SectionDecodeException(
+                    "A remove status effect needs a non-empty status name or a status category.",
+                    reader.Offset);
             }
 
-            return new RemoveStatusEffect(status);
+            return new RemoveStatusEffect(status, category);
         }
 
         if (effectType == typeof(SetVariableEffect))
@@ -1216,6 +1221,99 @@ internal static class DefinitionSectionReader
                 ClientVisible = clientVisible,
                 TrackLeaderboard = trackLeaderboard,
             });
+        }
+
+        return builder.MoveToImmutable();
+    }
+
+    private static ImmutableArray<StatusDefinition> ReadStatusDefinitions(
+        ref SectionPayloadReader reader,
+        EffectRegistry registry)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 32);
+        var builder = ImmutableArray.CreateBuilder<StatusDefinition>(checked((int)count));
+        for (var i = 0; i < count; i++)
+        {
+            var (id, name, description) = ReadCommon(ref reader);
+            var key = reader.ReadString();
+            var icon = new AssetId(reader.ReadGuid());
+            var polarity = ReadEnumValue<StatusPolarity>(reader.ReadByte(), "status polarity", reader.Offset);
+            var category = ReadEnumValue<StatusCategory>(reader.ReadByte(), "status category", reader.Offset);
+            var preset = ReadEnumValue<StatusPreset>(reader.ReadByte(), "status preset", reader.Offset);
+            LookTint? tint = reader.ReadBool() ? ReadTint(ref reader) : null;
+            var durationTicks = reader.ReadInt32();
+            var countsOffline = reader.ReadBool();
+            var endTriggers = (StatusEndTrigger)reader.ReadUInt16();
+            var stacking = ReadEnumValue<StatusStackRule>(reader.ReadByte(), "status stacking", reader.Offset);
+            var maxStacks = reader.ReadInt32();
+            var maxDurationTicks = reader.ReadInt32();
+            var restrictions = (StatusRestriction)reader.ReadUInt16();
+            var moveSpeedPercent = reader.ReadInt32();
+            var shieldAmount = reader.ReadInt32();
+            var periodicIntervalTicks = reader.ReadInt32();
+            var periodicDamage = reader.ReadInt32();
+            var periodicHeal = reader.ReadInt32();
+            var lightRadiusTiles = reader.ReadInt32();
+            var resistStatKey = reader.ReadString();
+            var resistPerPointPerMille = reader.ReadInt32();
+            var diminishingReturns = reader.ReadBool();
+            var modifiers = ReadAttributeModifiers(ref reader);
+            var statModifiers = ReadStatModifiers(ref reader);
+            var onStart = ReadEffectList(ref reader, registry);
+            var onEnd = ReadEffectList(ref reader, registry);
+            var onMaxStack = ReadEffectList(ref reader, registry);
+            var onHit = ReadEffectList(ref reader, registry);
+            var whenHit = ReadEffectList(ref reader, registry);
+
+            builder.Add(new StatusDefinition
+            {
+                Id = new ContentId<StatusDefinition>(RequireIdentity(id, "status")),
+                Name = name,
+                Description = description,
+                Key = key,
+                Icon = icon,
+                Polarity = polarity,
+                Category = category,
+                Preset = preset,
+                Tint = tint,
+                DurationTicks = durationTicks,
+                CountsOffline = countsOffline,
+                EndTriggers = endTriggers,
+                Stacking = stacking,
+                MaxStacks = maxStacks,
+                MaxDurationTicks = maxDurationTicks,
+                Restrictions = restrictions,
+                MoveSpeedPercent = moveSpeedPercent,
+                ShieldAmount = shieldAmount,
+                PeriodicIntervalTicks = periodicIntervalTicks,
+                PeriodicDamage = periodicDamage,
+                PeriodicHeal = periodicHeal,
+                LightRadiusTiles = lightRadiusTiles,
+                ResistStatKey = resistStatKey,
+                ResistPerPointPerMille = resistPerPointPerMille,
+                DiminishingReturns = diminishingReturns,
+                Modifiers = modifiers,
+                StatModifiers = statModifiers,
+                OnStartEffects = onStart,
+                OnEndEffects = onEnd,
+                OnMaxStackEffects = onMaxStack,
+                OnHitEffects = onHit,
+                WhenHitEffects = whenHit,
+            });
+        }
+
+        return builder.MoveToImmutable();
+    }
+
+    private static ImmutableArray<Effect> ReadEffectList(ref SectionPayloadReader reader, EffectRegistry registry)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 4);
+        var builder = ImmutableArray.CreateBuilder<Effect>(checked((int)count));
+        for (var i = 0; i < count; i++)
+        {
+            builder.Add(ReadEffect(ref reader, registry));
         }
 
         return builder.MoveToImmutable();

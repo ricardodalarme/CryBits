@@ -49,6 +49,74 @@ internal sealed class DefinitionDocumentDto
 
     public List<WeatherDto>? Weathers { get; set; }
     public List<VariableDto>? Variables { get; set; }
+    public List<StatusDto>? Statuses { get; set; }
+}
+
+internal sealed class StatusDto
+{
+    public string? Id { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? Description { get; set; }
+
+    public string? Key { get; set; }
+
+    public string? Icon { get; set; }
+
+    public string? Polarity { get; set; }
+
+    public string? Category { get; set; }
+
+    public string? Preset { get; set; }
+
+    public ColorDto? Tint { get; set; }
+
+    public int? DurationTicks { get; set; }
+
+    public bool? CountsOffline { get; set; }
+
+    public List<string>? EndTriggers { get; set; }
+
+    public string? Stacking { get; set; }
+
+    public int? MaxStacks { get; set; }
+
+    public int? MaxDurationTicks { get; set; }
+
+    public List<string>? Restrictions { get; set; }
+
+    public int? MoveSpeedPercent { get; set; }
+
+    public int? ShieldAmount { get; set; }
+
+    public int? PeriodicIntervalTicks { get; set; }
+
+    public int? PeriodicDamage { get; set; }
+
+    public int? PeriodicHeal { get; set; }
+
+    public int? LightRadiusTiles { get; set; }
+
+    public string? ResistStatKey { get; set; }
+
+    public int? ResistPerPointPerMille { get; set; }
+
+    public bool? DiminishingReturns { get; set; }
+
+    public List<ModifierDto>? Modifiers { get; set; }
+
+    public List<StatModifierDto>? StatModifiers { get; set; }
+
+    public List<JsonElement>? OnStartEffects { get; set; }
+
+    public List<JsonElement>? OnEndEffects { get; set; }
+
+    public List<JsonElement>? OnMaxStackEffects { get; set; }
+
+    public List<JsonElement>? OnHitEffects { get; set; }
+
+    public List<JsonElement>? WhenHitEffects { get; set; }
 }
 
 internal sealed class VariableDto

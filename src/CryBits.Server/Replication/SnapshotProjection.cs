@@ -375,6 +375,14 @@ public sealed class SnapshotProjection
 
                 break;
 
+            case SnapshotComponentId.ActiveStatuses:
+                if (Has<ActiveStatuses>(zone, handle))
+                {
+                    _writer.WriteActiveStatuses(zone.World.Read<ActiveStatuses>(handle));
+                }
+
+                break;
+
             case SnapshotComponentId.QuestLog:
                 if (Has<QuestLog>(zone, handle))
                 {

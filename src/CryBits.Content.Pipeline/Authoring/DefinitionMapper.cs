@@ -42,6 +42,7 @@ internal static class DefinitionMapper
     /// <param name="Rarities">The mapped rarities.</param>
     /// <param name="Weathers">The mapped weathers.</param>
     /// <param name="Variables">The mapped variables.</param>
+    /// <param name="Statuses">The mapped statuses.</param>
     internal readonly record struct Definitions(
         List<ClassDefinition> Classes,
         List<ItemDefinition> Items,
@@ -57,7 +58,8 @@ internal static class DefinitionMapper
         List<DamageTypeDefinition> DamageTypes,
         List<RarityDefinition> Rarities,
         List<WeatherDefinition> Weathers,
-        List<VariableDefinition> Variables);
+        List<VariableDefinition> Variables,
+        List<StatusDefinition> Statuses);
 
     /// <summary>Maps one definition document.</summary>
     /// <param name="relativePath">The root-relative document path.</param>
@@ -175,6 +177,7 @@ internal static class DefinitionMapper
         var rarities = MapList(document.Rarities, relativePath, "rarities", diagnostics, MapRarity);
         var weathers = MapList(document.Weathers, relativePath, "weathers", diagnostics, MapWeather);
         var variables = MapList(document.Variables, relativePath, "variables", diagnostics, MapVariable);
+        var statuses = MapList(document.Statuses, relativePath, "statuses", diagnostics, (dto, src, diag) => MapStatus(dto, src, diag, registry));
 
         return new Definitions(
             classes,
@@ -191,7 +194,8 @@ internal static class DefinitionMapper
             damageTypes,
             rarities,
             weathers,
-            variables);
+            variables,
+            statuses);
     }
 
     private static List<T> MapList<TDto, T>(
@@ -570,6 +574,108 @@ internal static class DefinitionMapper
             MaxValue = dto.MaxValue,
             ClientVisible = dto.ClientVisible ?? false,
             TrackLeaderboard = dto.TrackLeaderboard ?? false,
+        };
+    }
+
+    private static StatusDefinition? MapStatus(
+        StatusDto? dto,
+        string source,
+        CompileDiagnosticBag diagnostics,
+        EffectRegistry registry)
+    {
+        if (dto is null)
+        {
+            throw new InvalidOperationException("A status entry is null.");
+        }
+
+        var id = AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id");
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        var key = AuthoringValues.Text(diagnostics, dto.Key, source, "key");
+        if (!StatusDefinition.IsValidKey(key))
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                FormattableString.Invariant($"Status key '{key}' must be lowercase letters, digits, underscores, or dots."),
+                CompileSources.Entry(source, "key"),
+                "Use a key like 'poison', 'haste', or 'stun'.");
+            return null;
+        }
+
+        var icon = AuthoringValues.OptionalGuid(diagnostics, dto.Icon, source, "icon");
+        var endTriggers = StatusEndTrigger.None;
+        if (dto.EndTriggers is not null)
+        {
+            foreach (var trigger in dto.EndTriggers)
+            {
+                if (!string.IsNullOrWhiteSpace(trigger))
+                {
+                    endTriggers |= AuthoringValues.Enum<StatusEndTrigger>(diagnostics, trigger, source, "endTriggers");
+                }
+            }
+        }
+        else
+        {
+            endTriggers = StatusEndTrigger.Death;
+        }
+
+        var restrictions = StatusRestriction.None;
+        if (dto.Restrictions is not null)
+        {
+            foreach (var restriction in dto.Restrictions)
+            {
+                if (!string.IsNullOrWhiteSpace(restriction))
+                {
+                    restrictions |= AuthoringValues.Enum<StatusRestriction>(diagnostics, restriction, source, "restrictions");
+                }
+            }
+        }
+
+        return new StatusDefinition
+        {
+            Id = new ContentId<StatusDefinition>(id),
+            Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
+            Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
+            Key = key,
+            Icon = icon is { } iconId ? new AssetId(iconId) : AssetId.Empty,
+            Polarity = string.IsNullOrWhiteSpace(dto.Polarity)
+                ? StatusPolarity.Negative
+                : AuthoringValues.Enum<StatusPolarity>(diagnostics, dto.Polarity, source, "polarity"),
+            Category = string.IsNullOrWhiteSpace(dto.Category)
+                ? StatusCategory.None
+                : AuthoringValues.Enum<StatusCategory>(diagnostics, dto.Category, source, "category"),
+            Preset = string.IsNullOrWhiteSpace(dto.Preset)
+                ? StatusPreset.Custom
+                : AuthoringValues.Enum<StatusPreset>(diagnostics, dto.Preset, source, "preset"),
+            Tint = dto.Tint is not null ? MapColor(diagnostics, dto.Tint, source) : null,
+            DurationTicks = dto.DurationTicks ?? 100,
+            CountsOffline = dto.CountsOffline ?? false,
+            EndTriggers = endTriggers,
+            Stacking = string.IsNullOrWhiteSpace(dto.Stacking)
+                ? StatusStackRule.Refresh
+                : AuthoringValues.Enum<StatusStackRule>(diagnostics, dto.Stacking, source, "stacking"),
+            MaxStacks = dto.MaxStacks ?? 1,
+            MaxDurationTicks = dto.MaxDurationTicks ?? 0,
+            Restrictions = restrictions,
+            MoveSpeedPercent = dto.MoveSpeedPercent ?? 0,
+            ShieldAmount = dto.ShieldAmount ?? 0,
+            PeriodicIntervalTicks = dto.PeriodicIntervalTicks ?? 0,
+            PeriodicDamage = dto.PeriodicDamage ?? 0,
+            PeriodicHeal = dto.PeriodicHeal ?? 0,
+            LightRadiusTiles = dto.LightRadiusTiles ?? 0,
+            ResistStatKey = dto.ResistStatKey ?? string.Empty,
+            ResistPerPointPerMille = dto.ResistPerPointPerMille ?? 0,
+            DiminishingReturns = dto.DiminishingReturns ?? false,
+            Modifiers = MapModifiers(diagnostics, dto.Modifiers, source),
+            StatModifiers = MapStatModifiers(diagnostics, dto.StatModifiers, source),
+            OnStartEffects = MapEffects(diagnostics, dto.OnStartEffects, source, registry),
+            OnEndEffects = MapEffects(diagnostics, dto.OnEndEffects, source, registry),
+            OnMaxStackEffects = MapEffects(diagnostics, dto.OnMaxStackEffects, source, registry),
+            OnHitEffects = MapEffects(diagnostics, dto.OnHitEffects, source, registry),
+            WhenHitEffects = MapEffects(diagnostics, dto.WhenHitEffects, source, registry),
         };
     }
 
@@ -1438,7 +1544,19 @@ internal static class DefinitionMapper
 
         if (effectType == typeof(RemoveStatusEffect))
         {
-            return new RemoveStatusEffect(EffectText(diagnostics, dto, "status", source));
+            var status = dto.TryGetProperty("status", out var stEl) && stEl.ValueKind == JsonValueKind.String
+                ? stEl.GetString() ?? string.Empty
+                : string.Empty;
+            var category = dto.TryGetProperty("category", out var catEl) && catEl.ValueKind == JsonValueKind.String
+                && Enum.TryParse<StatusCategory>(catEl.GetString(), ignoreCase: true, out var parsedCat)
+                ? parsedCat
+                : StatusCategory.None;
+            if (string.IsNullOrWhiteSpace(status) && category == StatusCategory.None)
+            {
+                status = EffectText(diagnostics, dto, "status", source);
+            }
+
+            return new RemoveStatusEffect(status, category);
         }
 
         if (effectType == typeof(SetVariableEffect))

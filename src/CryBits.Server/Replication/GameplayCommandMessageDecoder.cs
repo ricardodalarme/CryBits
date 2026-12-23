@@ -333,6 +333,10 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
                     : new AllocateStatCommand(actor, decoded.Sequence, allocate.Stat));
                 return true;
 
+            case GameplayCommandKind.CancelStatus when decoded.Payload is CancelStatus cancel:
+                destination.Add(new CancelStatusCommand(actor, decoded.Sequence, new ContentId<StatusDefinition>(cancel.StatusId)));
+                return true;
+
             case GameplayCommandKind.PartyLeave when decoded.Payload is PartyLeave:
                 destination.Add(new PartyLeaveCommand(actor, decoded.Sequence));
                 return true;

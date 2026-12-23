@@ -20,6 +20,7 @@ internal enum ConditionKind
     PartySize,
     Chance,
     Formula,
+    HasStatus,
 
     /// <summary>A nested group or a module condition; kept exactly as authored.</summary>
     Other,
@@ -74,6 +75,8 @@ internal sealed record ConditionRow
 
     public MapId? Map { get; init; }
 
+    public StatusCategory StatusCategory { get; init; }
+
     public string Message { get; init; } = string.Empty;
 
     public bool Hidden { get; init; }
@@ -126,6 +129,10 @@ internal sealed record ConditionRow
             PartySizeCondition c => row with { Kind = ConditionKind.PartySize, Compare = c.Operator, Value = c.Size },
             ChanceCondition c => row with { Kind = ConditionKind.Chance, Value = c.Percent },
             FormulaCondition c => row with { Kind = ConditionKind.Formula, Text = c.Expression },
+            HasStatusCondition c => row with
+            {
+                Kind = ConditionKind.HasStatus, Text = c.Status, Value = c.MinStacks, StatusCategory = c.Category,
+            },
             _ => new ConditionRow { Original = condition, Kind = ConditionKind.Other },
         };
     }
@@ -161,6 +168,7 @@ internal sealed record ConditionRow
             ConditionKind.PartySize => new PartySizeCondition(number, row.Compare),
             ConditionKind.Chance => new ChanceCondition(number),
             ConditionKind.Formula => new FormulaCondition(row.Text.Trim()),
+            ConditionKind.HasStatus => new HasStatusCondition(row.Text.Trim(), Math.Max(1, number), row.StatusCategory),
             _ => new LevelCondition(number, row.Compare),
         };
         var message = string.IsNullOrWhiteSpace(row.Message) ? null : row.Message;
@@ -190,6 +198,8 @@ internal sealed record EffectRow
     public int Y { get; init; }
 
     public string Name { get; init; } = string.Empty;
+
+    public StatusCategory StatusCategory { get; init; }
 
     public VariableScope Scope { get; init; }
 
@@ -254,7 +264,7 @@ internal sealed record EffectRow
                 Max = e.MaxValue,
             },
             ApplyStatusEffect e => row with { Kind = EffectKind.ApplyStatus, Name = e.Status, Amount = e.DurationTicks },
-            RemoveStatusEffect e => row with { Kind = EffectKind.RemoveStatus, Name = e.Status },
+            RemoveStatusEffect e => row with { Kind = EffectKind.RemoveStatus, Name = e.Status, StatusCategory = e.Category },
             _ => new EffectRow { Original = effect, Kind = EffectKind.Other },
         };
     }
@@ -282,7 +292,7 @@ internal sealed record EffectRow
             EffectKind.SetVariable => new SetVariableEffect(
                 row.Name.Trim(), row.Scope, row.Operation, row.Amount, row.Max),
             EffectKind.ApplyStatus => new ApplyStatusEffect(row.Name.Trim(), amount),
-            EffectKind.RemoveStatus => new RemoveStatusEffect(row.Name.Trim()),
+            EffectKind.RemoveStatus => new RemoveStatusEffect(row.Name.Trim(), row.StatusCategory),
             _ => new ChangeVitalEffect(row.Vital, amount),
         };
         return effect with

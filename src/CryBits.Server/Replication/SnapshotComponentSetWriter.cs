@@ -165,6 +165,14 @@ public sealed class SnapshotComponentSetWriter
         SnapshotComponentBodyCodec.WriteCustomVitals(_buffer, value);
     }
 
+    /// <summary>Writes an <c>ActiveStatuses</c> entry.</summary>
+    /// <param name="value">Active status effects to encode.</param>
+    public void WriteActiveStatuses(in ActiveStatuses value)
+    {
+        Begin(SnapshotComponentId.ActiveStatuses, SnapshotComponentBodyCodec.ActiveStatusesBodySize(in value));
+        SnapshotComponentBodyCodec.WriteActiveStatuses(_buffer, value);
+    }
+
     /// <summary>Writes a <c>Progression</c> entry.</summary>
     /// <param name="value">Progression to encode.</param>
     public void WriteProgression(in Progression value)

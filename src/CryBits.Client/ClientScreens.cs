@@ -266,10 +266,15 @@ public sealed partial class ClientScreens
             self?.Hotbar,
             self?.Profile,
             self?.QuestLog,
+            self?.ActiveStatuses,
             target?.Key ?? EntityKey.Empty,
             target?.Vitals ?? VitalsView.Zero,
             target?.Progression,
             target?.Profile,
+            target?.ActiveStatuses,
+            (self is not null && !self.ActiveStatuses.IsEmpty) || (target is not null && !target.ActiveStatuses.IsEmpty)
+                ? (long)(_world.LastServerTick / 20)
+                : 0L,
             nearbyHash);
     }
 
@@ -284,10 +289,13 @@ public sealed partial class ClientScreens
         HotbarView? PlayerHotbar,
         ProfileView? PlayerProfile,
         QuestLogView? PlayerQuestLog,
+        ActiveStatusesView? PlayerStatuses,
         EntityKey TargetKey,
         VitalsView TargetVitals,
         ProgressionView? TargetProgression,
         ProfileView? TargetProfile,
+        ActiveStatusesView? TargetStatuses,
+        long StatusSecondBucket,
         int NearbyHash);
 
     // Without this the world just freezes on screen when the server closes the session.
@@ -609,6 +617,7 @@ public sealed partial class ClientScreens
         CommandRejectionReason.InCombat => "ui.refusal.in_combat",
         CommandRejectionReason.NotYourLoot => "ui.refusal.not_your_loot",
         CommandRejectionReason.ShopClosed => "ui.refusal.shop_closed",
+        CommandRejectionReason.StatusPrevented => "ui.refusal.status_prevented",
         _ => null,
     };
 
@@ -632,6 +641,7 @@ public sealed partial class ClientScreens
         CommandRejectionReason.InCombat => "Not while you are in combat.",
         CommandRejectionReason.NotYourLoot => "That is not yours yet.",
         CommandRejectionReason.ShopClosed => "The shop is closed at this hour.",
+        CommandRejectionReason.StatusPrevented => "A status effect prevents that right now.",
         _ => null,
     };
 
@@ -675,6 +685,7 @@ public sealed partial class ClientScreens
         BindPlayer(bindings);
         BindFight(bindings);
         BindTarget(bindings);
+        BindStatuses(bindings);
         BindDialogue(bindings);
         BindQuests(bindings);
         BindWindows(bindings);
