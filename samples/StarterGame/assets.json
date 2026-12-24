@@ -4109,6 +4109,36 @@
       "id": "ee3218d5-f2f4-5a04-b8f2-1b7da3147c05",
       "kind": "sound",
       "path": "audio/spell-wind.wav"
+    },
+    {
+      "id": "32d20373-3cc9-5a2b-b0f1-6324795a1746",
+      "kind": "texture",
+      "path": "icons/dagger.png"
+    },
+    {
+      "id": "6cc86109-bff4-5837-bb48-41f4cda3bb24",
+      "kind": "texture",
+      "path": "icons/bow.png"
+    },
+    {
+      "id": "411dc921-f2a0-57b4-b418-c1e12b33a022",
+      "kind": "sound",
+      "path": "audio/swing-dagger.wav"
+    },
+    {
+      "id": "2f610397-d488-53e0-96b2-e6e454b00020",
+      "kind": "sound",
+      "path": "audio/swing-spear.wav"
+    },
+    {
+      "id": "53e7c6b4-ecdd-5174-beaf-4eab2236af16",
+      "kind": "sound",
+      "path": "audio/swing-axe.wav"
+    },
+    {
+      "id": "2d9fd163-9dfa-5ada-b52d-c40bfcffe457",
+      "kind": "sound",
+      "path": "audio/bow-shot.wav"
     }
   ]
 }

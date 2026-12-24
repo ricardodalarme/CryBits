@@ -53,6 +53,25 @@ public static class AttackGeometry
         return forward > 0 && side * side <= 3 * forward * forward;
     }
 
+    /// <summary>
+    /// Determines whether a target is inside a thrust: ahead of the attacker, within reach and no
+    /// farther from the straight line than a body is wide.
+    /// </summary>
+    /// <param name="attacker">The attacker's centre.</param>
+    /// <param name="facing">The direction of the thrust.</param>
+    /// <param name="target">The target's centre.</param>
+    /// <param name="reach">The gap the thrust crosses, in world units.</param>
+    /// <returns><see langword="true"/> when the thrust hits.</returns>
+    public static bool InLine(WorldPosition attacker, Direction facing, WorldPosition target, int reach)
+    {
+        var dx = (long)target.X - attacker.X;
+        var dy = (long)target.Y - attacker.Y;
+        var delta = facing.Delta();
+        var forward = (dx * delta.X) + (dy * delta.Y);
+        var side = (dx * delta.Y) - (dy * delta.X);
+        return forward > 0 && forward <= (long)reach + (2 * BodyRadius) && Math.Abs(side) <= BodyRadius * 3 / 2;
+    }
+
     /// <summary>Determines whether no wall stands on the line between two points.</summary>
     /// <param name="collision">The walls.</param>
     /// <param name="map">The map.</param>

@@ -1,8 +1,8 @@
 {
   "locale": "pt-BR",
   "entries": {
-    "ore.copper.name": "Min\u00e9rio de cobre",
-    "ore.iron.name": "Min\u00e9rio de ferro",
+    "ore.copper.name": "Minério de cobre",
+    "ore.iron.name": "Minério de ferro",
     "item.gold.name": "Ouro",
     "item.gold.description": "A moeda das lojas.",
     "item.vampire_potion.name": "Poção vampírica",
@@ -616,6 +616,16 @@
     "item.antidote.name": "Antídoto",
     "item.antidote.description": "Cura todos os efeitos de veneno.",
     "item.venom_vial.name": "Frasco de Veneno",
-    "item.venom_vial.description": "Aplica Veneno acumulável nos inimigos próximos."
+    "item.venom_vial.description": "Aplica Veneno acumulável nos inimigos próximos.",
+    "item.dagger.name": "Adaga",
+    "item.dagger.description": "Curta e rápida: um inimigo, muitos cortes.",
+    "item.hunting_bow.name": "Arco de caça",
+    "item.hunting_bow.description": "Atira de longe, uma flecha de cada vez.",
+    "ui.item.weapon.shape.Arc": "Golpeia à frente",
+    "ui.item.weapon.shape.Line": "Estoca em linha reta",
+    "ui.item.weapon.shape.Circle": "Varre ao redor",
+    "ui.item.weapon.shape.Projectile": "Atira flechas",
+    "ui.item.weapon.reach": "Alcance {0}",
+    "ui.item.weapon.speed": "{0} ataques por segundo"
   }
 }

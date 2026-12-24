@@ -552,6 +552,25 @@ internal sealed class ItemAppearanceDto
     public List<string>? HideRoles { get; set; }
 }
 
+internal sealed class WeaponDto
+{
+    public string? Shape { get; set; }
+
+    public int? RangeTiles { get; set; }
+
+    public int? AttackTicks { get; set; }
+
+    public int? MaxTargets { get; set; }
+
+    public int? DamagePercent { get; set; }
+
+    public int? ProjectileSpeed { get; set; }
+
+    public string? ProjectileSprite { get; set; }
+
+    public string? SwingSound { get; set; }
+}
+
 internal sealed class ItemDto
 {
     public string? Id { get; set; }
@@ -598,6 +617,8 @@ internal sealed class ItemDto
     public List<JsonElement>? UseConditions { get; set; }
 
     public ItemAppearanceDto? Appearance { get; set; }
+
+    public WeaponDto? Weapon { get; set; }
 }
 
 internal sealed class NpcDto

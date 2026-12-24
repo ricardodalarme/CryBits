@@ -96,7 +96,9 @@ internal sealed partial class CryBitsGame
         // Keys answer at once, before the server does.
         if (_screens.Get<MenusWindow>().Screen == "Hud")
         {
-            _input.ReadSoundKeys((cue, varyPitch) => _sound.Play(cue, varyPitch: varyPitch));
+            _input.ReadSoundKeys(
+                (cue, varyPitch) => _sound.Play(cue, varyPitch: varyPitch),
+                asset => _sound.PlayAsset(asset, varyPitch: true));
         }
     }
 

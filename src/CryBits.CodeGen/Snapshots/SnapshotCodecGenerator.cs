@@ -553,7 +553,7 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
                         continue;
                     }
 
-                    shot.Spell.Value.TryWriteBytes(body.Slice(offset, GuidSize));
+                    shot.Source.TryWriteBytes(body.Slice(offset, GuidSize));
                     offset += GuidSize;
                     BinaryPrimitives.WriteInt32LittleEndian(body.Slice(offset), shot.X);
                     BinaryPrimitives.WriteInt32LittleEndian(body.Slice(offset + 4), shot.Y);

@@ -5,8 +5,11 @@ using CryBits.Core.Ids;
 
 namespace CryBits.Contracts.Components;
 
-/// <summary>A projectile in flight, owned by the character that threw it.</summary>
-/// <param name="Spell">The spell, or empty for a free slot.</param>
+/// <summary>A projectile of a spell or a weapon in flight, owned by the character that threw it.</summary>
+/// <param name="Source">
+/// The identity of the spell or of the weapon item that launched it, or empty for a free slot. Content
+/// identities never collide, so it names exactly one of the two.
+/// </param>
 /// <param name="Target">The character it follows, or none.</param>
 /// <param name="X">Horizontal position in world units.</param>
 /// <param name="Y">Vertical position in world units.</param>
@@ -17,7 +20,7 @@ namespace CryBits.Contracts.Components;
 /// <param name="LastHit">The character it passed through last, which is not hit again.</param>
 /// <param name="Map">The map it flies over.</param>
 public readonly record struct Projectile(
-    ContentId<SpellDefinition> Spell,
+    Guid Source,
     EntityHandle Target,
     int X,
     int Y,
@@ -29,7 +32,7 @@ public readonly record struct Projectile(
     MapId Map)
 {
     /// <summary>Whether the slot holds no projectile.</summary>
-    public bool IsEmpty => Spell.IsEmpty;
+    public bool IsEmpty => Source == Guid.Empty;
 }
 
 /// <summary>The spell a character is preparing and the projectiles it has in flight.</summary>

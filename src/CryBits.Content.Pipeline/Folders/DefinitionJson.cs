@@ -317,6 +317,22 @@ internal static class DefinitionJson
         {
             json["useConditions"] = ConditionJson.WriteArray(value.UseConditions);
         }
+        if (value.Weapon is { } weapon)
+        {
+            var profile = new JsonObject
+            {
+                ["shape"] = Name(weapon.Shape),
+                ["rangeTiles"] = weapon.RangeTiles,
+                ["attackTicks"] = weapon.AttackTicks,
+                ["maxTargets"] = weapon.MaxTargets,
+                ["damagePercent"] = weapon.DamagePercent,
+                ["projectileSpeed"] = weapon.ProjectileSpeed,
+            };
+            Optional(profile, "projectileSprite", weapon.ProjectileSprite.IsEmpty ? null : weapon.ProjectileSprite.Value.ToString("D"));
+            Optional(profile, "swingSound", weapon.SwingSound.IsEmpty ? null : weapon.SwingSound.Value.ToString("D"));
+            json["weapon"] = profile;
+        }
+
         if (value.Appearance is { } appearance)
         {
             json["appearance"] = new JsonObject

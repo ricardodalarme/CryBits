@@ -1,4 +1,5 @@
 using CryBits.Client.Commands;
+using CryBits.Content.Definitions;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Modules;
@@ -21,12 +22,17 @@ namespace CryBits.Client.Game;
 internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKeys keys)
 {
     private const int ReachUnits = 2 * 1024;
+    private const int BodyUnits = 640;
+    private const double TicksPerSecond = 30;
 
     private readonly ClientGraph _graph = graph;
     private readonly ScreenList _screens = screens;
     private readonly ScreenKeys _keys = keys;
     private readonly InputTickClock _inputTick = new(ticksPerSecond: 30);
     private bool _moving;
+    private double _attackWait;
+    private Action<string, bool> _play = static (_, _) => { };
+    private Action<AssetId> _playAsset = static _ => { };
 
     /// <summary>Whether this frame asked to switch full screen, with F11 or Alt+Enter.</summary>
     public bool WantsFullScreen =>
@@ -46,8 +52,9 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
     }
 
     /// <summary>The keys that answer at once, with a sound where there is one. A focused text box keeps them.</summary>
-    public void ReadSoundKeys(Action<string, bool> play)
+    public void ReadSoundKeys(Action<string, bool> play, Action<AssetId> playAsset)
     {
+        (_play, _playAsset) = (play, playAsset);
         if (GumInterface.HasKeyboardFocus)
         {
             return;
@@ -56,7 +63,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
         _screens.ReadAlwaysKeys(_keys);
         if (_keys.WasPressed(InputAction.Attack))
         {
-            play("swing", true);
+            Swing();
         }
 
         if (_keys.WasPressed(InputAction.Pickup))
@@ -76,6 +83,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
         }
 
         bool modal = reach == KeyReach.Modal;
+        _attackWait -= seconds;
         if (!modal)
         {
             Act();
@@ -117,10 +125,28 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
             target.Cycle();
         }
 
-        if (_keys.WasPressed(InputAction.Attack) && target.ResolveAttack(ReachUnits) is { } foe)
+        // A held key keeps attacking at the weapon's pace.
+        var pressed = _keys.WasPressed(InputAction.Attack);
+        var repeats = !pressed && _attackWait <= 0 && _keys.Input.IsDown(InputAction.Attack);
+        if (pressed || repeats)
         {
-            target.Select(foe.Key);
-            _screens.Context.Requests.Send(() => _graph.Session.AttackAsync(foe.Key));
+            var weapon = Weapon();
+            var reach = weapon is null ? ReachUnits : (weapon.RangeTiles * WorldUnits.PerTile) + BodyUnits;
+            if (target.ResolveAttack(reach) is { } foe)
+            {
+                var ticks = weapon is { AttackTicks: > 0 }
+                    ? weapon.AttackTicks
+                    : _screens.Context.Content.Rules.Combat.AttackCooldownTicks;
+
+                // One tick to spare, so a repeat does not reach the server early.
+                _attackWait = (ticks + 1) / TicksPerSecond;
+                target.Select(foe.Key);
+                _screens.Context.Requests.Send(() => _graph.Session.AttackAsync(foe.Key));
+                if (repeats)
+                {
+                    Swing();
+                }
+            }
         }
 
         if (_keys.WasPressed(InputAction.Pickup) && Nearest(EntityKind.GroundItem) is { } loot)
@@ -132,6 +158,32 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
         if (_keys.WasPressed(InputAction.Interact) && !interactConsumed)
         {
             Talk();
+        }
+    }
+
+    /// <summary>How the worn weapon attacks, or <see langword="null"/> for bare hands and plain weapons.</summary>
+    private WeaponProfile? Weapon()
+    {
+        if (_screens.Player?.Equipment is not { } equipment || equipment.Slots.Length <= (int)EquipmentSlot.Weapon)
+        {
+            return null;
+        }
+
+        var slot = equipment[(int)EquipmentSlot.Weapon];
+        return !slot.IsEmpty && _screens.Context.Content.Definitions.Items.TryGet(slot.Item, out var item)
+            ? item.Weapon
+            : null;
+    }
+
+    private void Swing()
+    {
+        if (Weapon() is { SwingSound.IsEmpty: false } weapon)
+        {
+            _playAsset(weapon.SwingSound);
+        }
+        else
+        {
+            _play("swing", true);
         }
     }
 

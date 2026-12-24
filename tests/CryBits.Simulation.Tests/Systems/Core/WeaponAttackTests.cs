@@ -1,0 +1,184 @@
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Rules;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Simulation.Scheduling;
+using CombatComponent = CryBits.Contracts.Components.Combat;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
+
+namespace CryBits.Simulation.Tests.Systems.Core;
+
+/// <summary>Fixed-seed scenarios for the reach, shape, speed and shots of weapons.</summary>
+public sealed class WeaponAttackTests
+{
+    private static readonly ContentId<ItemDefinition> Blade = new(Guid.Parse("90000000-0000-4000-8000-000000000021"));
+    private static readonly ContentId<ItemDefinition> Other = new(Guid.Parse("90000000-0000-4000-8000-000000000022"));
+
+    [Fact]
+    public void A_sweep_hits_the_nearest_up_to_its_limit_all_around()
+    {
+        var zone = Zone(new WeaponProfile { Shape = WeaponShape.Circle, MaxTargets = 3 });
+        var attacker = Armed(zone, new TilePosition(3, 3));
+        var right = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(4, 3));
+        var left = CoreSystemTestKit.AddNpc(zone, 3, new TilePosition(2, 3));
+        var below = CoreSystemTestKit.AddNpc(zone, 4, new TilePosition(3, 4));
+        var diagonal = CoreSystemTestKit.AddNpc(zone, 5, new TilePosition(4, 4));
+
+        Attack(zone, attacker, right, 5);
+
+        Assert.All([right, left, below], target => Assert.True(Hp(zone, target) < 20));
+        Assert.Equal(20, Hp(zone, diagonal));
+    }
+
+    [Fact]
+    public void A_thrust_hits_the_row_ahead_and_nothing_beside_it()
+    {
+        var zone = Zone(new WeaponProfile { Shape = WeaponShape.Line, RangeTiles = 2 });
+        var attacker = Armed(zone, new TilePosition(1, 1));
+        var near = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
+        var far = CoreSystemTestKit.AddNpc(zone, 3, new TilePosition(3, 1));
+        var beside = CoreSystemTestKit.AddNpc(zone, 4, new TilePosition(2, 2));
+
+        Attack(zone, attacker, far, 5);
+
+        Assert.True(Hp(zone, near) < 20);
+        Assert.True(Hp(zone, far) < 20);
+        Assert.Equal(20, Hp(zone, beside));
+    }
+
+    [Fact]
+    public void A_quick_weapon_hits_one_for_its_share_of_the_damage_and_recovers_sooner()
+    {
+        var zone = Zone(new WeaponProfile { MaxTargets = 1, AttackTicks = 10, DamagePercent = 50 });
+        var attacker = Armed(zone, new TilePosition(1, 1));
+        var aimed = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
+        var other = CoreSystemTestKit.AddNpc(zone, 3, new TilePosition(2, 2));
+
+        Attack(zone, attacker, aimed, 5);
+        Assert.Equal(14, Hp(zone, aimed));
+        Assert.Equal(20, Hp(zone, other));
+
+        Attack(zone, attacker, aimed, 14);
+        Assert.Equal(14, Hp(zone, aimed));
+
+        Attack(zone, attacker, aimed, 15);
+        Assert.Equal(8, Hp(zone, aimed));
+    }
+
+    [Fact]
+    public void Changing_weapon_does_not_shorten_the_recovery_of_the_swing_made()
+    {
+        var zone = Zone(new WeaponProfile { AttackTicks = 40 }, new WeaponProfile { AttackTicks = 5 });
+        var attacker = Armed(zone, new TilePosition(1, 1));
+        var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
+        Attack(zone, attacker, target, 5);
+        using (var write = zone.World.Write<EquipmentState>(attacker))
+        {
+            write.Value = write.Value.With(EquipmentSlot.Weapon, new ItemStack(Other, 1));
+        }
+
+        Attack(zone, attacker, target, 15);
+
+        var rejection = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
+        Assert.Equal(CommandRejectionReason.OnCooldown, rejection.Reason);
+    }
+
+    [Fact]
+    public void A_bow_shot_flies_and_hits_the_first_in_its_way()
+    {
+        var zone = Zone(new WeaponProfile { Shape = WeaponShape.Projectile, RangeTiles = 6, ProjectileSpeed = 512 });
+        var attacker = Armed(zone, new TilePosition(1, 1));
+        var first = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(4, 1));
+        var behind = CoreSystemTestKit.AddNpc(zone, 3, new TilePosition(6, 1));
+
+        Attack(zone, attacker, behind, 5);
+        Assert.Equal(20, Hp(zone, first));
+        Assert.False(zone.World.Read<Casting>(attacker).Projectiles[0].IsEmpty);
+
+        for (var tick = 6; tick < 20; tick++)
+        {
+            zone.RunPhase(SystemPhase.Simulation, tick);
+        }
+
+        Assert.True(Hp(zone, first) < 20);
+        Assert.Equal(20, Hp(zone, behind));
+        Assert.True(zone.World.Read<Casting>(attacker).Projectiles[0].IsEmpty);
+    }
+
+    [Fact]
+    public void A_wall_stops_a_bow_shot()
+    {
+        var zone = Zone(
+            tile => tile == new TilePosition(3, 1),
+            new WeaponProfile { Shape = WeaponShape.Projectile, RangeTiles = 6, ProjectileSpeed = 512 });
+        var attacker = Armed(zone, new TilePosition(1, 1));
+        var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(5, 1));
+
+        // Shot without a target: the way the archer faces.
+        using (var write = zone.World.Write<Position>(attacker))
+        {
+            write.Value = write.Value with { Facing = Direction.Right };
+        }
+
+        Attack(zone, attacker, EntityHandle.None, 5);
+        for (var tick = 6; tick < 20; tick++)
+        {
+            zone.RunPhase(SystemPhase.Simulation, tick);
+        }
+
+        Assert.Equal(20, Hp(zone, target));
+        Assert.True(zone.World.Read<Casting>(attacker).Projectiles[0].IsEmpty);
+    }
+
+    private static int Hp(CoreZone zone, EntityHandle entity) => zone.World.Read<VitalsComponent>(entity).Hp;
+
+    private static void Attack(CoreZone zone, EntityHandle attacker, EntityHandle target, long tick)
+    {
+        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.RunPhase(SystemPhase.Simulation, tick);
+    }
+
+    private static EntityHandle Armed(CoreZone zone, TilePosition tile)
+    {
+        var player = CoreSystemTestKit.AddPlayer(zone, 1, tile);
+        zone.World.Add(player, EquipmentState.Empty.With(EquipmentSlot.Weapon, new ItemStack(Blade, 1)));
+        zone.World.Add(player, Casting.Empty);
+        return player;
+    }
+
+    private static CoreZone Zone(params WeaponProfile[] weapons) => Zone(null, weapons);
+
+    private static CoreZone Zone(Func<TilePosition, bool>? blocked, params WeaponProfile[] weapons)
+    {
+        var rules = CoreSystemTestKit.Rules(
+            movement: new MovementRules(1024, 1024, 3, 2),
+            combat: new CombatRules(10, 0, 0, 1500, 23, 1),
+            vitals: new VitalsRules(0, 0, 0));
+        var basis = CoreSystemTestKit.NewContent(rules, blocked);
+        var items = weapons.Select((weapon, index) => new ItemDefinition
+        {
+            Id = index == 0 ? Blade : Other,
+            Name = new LocalizationKey("item.blade.name"),
+            Icon = CoreSystemTestKit.Asset,
+            Kind = ItemKind.Equipment,
+            Stackable = false,
+            MaxStack = 1,
+            EquipSlot = EquipmentSlot.Weapon,
+            Price = 1,
+            Weapon = weapon,
+        });
+        var definitions = new DefinitionSet(
+            basis.Definitions.Classes,
+            new DefinitionCatalog<ItemDefinition>([.. items]),
+            basis.Definitions.Npcs,
+            basis.Definitions.Shops,
+            basis.Definitions.Tilesets);
+        return CoreSystemTestKit.NewZone(new ContentSnapshot(
+            basis.Revision, basis.SchemaVersion, definitions, basis.Maps, basis.Assets, basis.Rules, basis.Localization));
+    }
+}

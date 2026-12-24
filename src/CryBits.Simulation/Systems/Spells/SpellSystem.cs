@@ -806,7 +806,7 @@ public sealed class SpellSystem : ISystem
         var (velocityX, velocityY) = Velocity(x, y, spell.ProjectileSpeed);
         using var write = world.Write<Casting>(caster);
         write.Value = casting.WithProjectile(free, new Projectile(
-            spell.Id,
+            spell.Id.Value,
             spell.ProjectileHoming ? target : EntityHandle.None,
             position.World.X,
             position.World.Y,
@@ -833,7 +833,8 @@ public sealed class SpellSystem : ISystem
             for (var index = 0; index < Casting.ProjectileCapacity; index++)
             {
                 var shot = casting.Projectiles[index];
-                if (shot.IsEmpty)
+                // Weapon shots belong to the combat system.
+                if (shot.IsEmpty || context.Content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(shot.Source), out _))
                 {
                     continue;
                 }
@@ -853,7 +854,7 @@ public sealed class SpellSystem : ISystem
     /// <summary>Moves one projectile for one tick; returns an empty one when it is spent.</summary>
     private Projectile Fly(in SystemContext context, World world, EntityHandle caster, Projectile shot)
     {
-        if (!context.Content.Definitions.Spells.TryGet(shot.Spell, out var spell))
+        if (!context.Content.Definitions.Spells.TryGet(new ContentId<SpellDefinition>(shot.Source), out var spell))
         {
             return default;
         }

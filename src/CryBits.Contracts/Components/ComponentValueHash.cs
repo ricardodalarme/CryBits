@@ -197,7 +197,7 @@ internal static class ComponentValueHash
         {
             var dst = buffer[(Head + (i * Entry))..];
             var shot = projectiles[i];
-            shot.Spell.Value.TryWriteBytes(dst);
+            shot.Source.TryWriteBytes(dst);
             WriteHandle(dst[GuidSize..], shot.Target);
             BinaryPrimitives.WriteInt32LittleEndian(dst[(GuidSize + 8)..], shot.X);
             BinaryPrimitives.WriteInt32LittleEndian(dst[(GuidSize + 12)..], shot.Y);

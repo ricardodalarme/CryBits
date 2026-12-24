@@ -616,6 +616,16 @@
     "item.antidote.name": "Antidote",
     "item.antidote.description": "Cures all poison status effects.",
     "item.venom_vial.name": "Venom Vial",
-    "item.venom_vial.description": "Inflicts stackable Venom on nearby enemies."
+    "item.venom_vial.description": "Inflicts stackable Venom on nearby enemies.",
+    "item.dagger.name": "Dagger",
+    "item.dagger.description": "Short and quick: one foe, many cuts.",
+    "item.hunting_bow.name": "Hunting bow",
+    "item.hunting_bow.description": "Shoots from far away, one arrow at a time.",
+    "ui.item.weapon.shape.Arc": "Strikes in front",
+    "ui.item.weapon.shape.Line": "Thrusts in a straight line",
+    "ui.item.weapon.shape.Circle": "Sweeps all around",
+    "ui.item.weapon.shape.Projectile": "Shoots arrows",
+    "ui.item.weapon.reach": "Reach {0}",
+    "ui.item.weapon.speed": "{0} attacks per second"
   }
 }

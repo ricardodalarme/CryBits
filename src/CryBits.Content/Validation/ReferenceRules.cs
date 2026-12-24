@@ -327,6 +327,19 @@ internal static class ReferenceRules
                 source);
         }
 
+        if (definition.Weapon is { } weapon)
+        {
+            if (!weapon.ProjectileSprite.IsEmpty)
+            {
+                ValidateAsset(context, weapon.ProjectileSprite, source, "projectile picture");
+            }
+
+            if (!weapon.SwingSound.IsEmpty)
+            {
+                ValidateAsset(context, weapon.SwingSound, source, "swing sound");
+            }
+        }
+
         if (definition.Appearance is { } appearance)
         {
             foreach (var layer in appearance.AddLayers)
