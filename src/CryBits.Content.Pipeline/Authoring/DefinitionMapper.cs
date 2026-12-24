@@ -741,6 +741,10 @@ internal static class DefinitionMapper
                     commands.Add(new RepeatCommand(
                         MapCommands(diagnostics, dto.Commands, at, "commands", registry, depth + 1)));
                     break;
+                case "call":
+                    commands.Add(new CallCommand(new ContentId<EventDefinition>(
+                        AuthoringValues.RequiredGuid(diagnostics, dto.Event, at, "event"))));
+                    break;
                 case "break":
                     commands.Add(new BreakCommand());
                     break;
@@ -756,7 +760,7 @@ internal static class DefinitionMapper
                         CompileDiagnosticCodes.InvalidValue,
                         FormattableString.Invariant($"The event command '{dto?.Do}' is not known."),
                         at,
-                        "Use effects, say, choices, if, repeat, break, notice, sound, wait or end.");
+                        "Use effects, say, choices, if, repeat, break, call, notice, sound, wait or end.");
                     break;
             }
         }

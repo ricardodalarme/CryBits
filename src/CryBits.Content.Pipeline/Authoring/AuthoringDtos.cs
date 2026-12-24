@@ -107,6 +107,8 @@ internal sealed class EventCommandDto
     public List<EventCommandDto>? Commands { get; set; }
 
     public string? Sound { get; set; }
+
+    public string? Event { get; set; }
 }
 
 internal sealed class EventChoiceDto

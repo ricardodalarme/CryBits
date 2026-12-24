@@ -23,6 +23,7 @@ public sealed class ReadyObjectTests : IDisposable
     [InlineData(ReadyObjectKind.LockedDoor)]
     [InlineData(ReadyObjectKind.Lever)]
     [InlineData(ReadyObjectKind.Gate)]
+    [InlineData(ReadyObjectKind.Welcome)]
     public async Task An_object_is_placed_saved_and_removed_across_reopening(ReadyObjectKind kind)
     {
         var events = Events();

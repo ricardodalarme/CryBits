@@ -35,6 +35,7 @@ The last page whose conditions hold is the one a player sees. If none holds, the
 | `break` | | Leaves the repeat. |
 | `notice` | `text` | Writes a line in the player's log without stopping. |
 | `sound` | `sound` | Plays a sound asset for the player. |
+| `call` | `event` | Runs the commands of another event's first page, so shared commands are written once. |
 | `end` | | Stops. |
 
 ## Once per player, or shared
@@ -73,6 +74,12 @@ Open **Definitions**, choose the **Events** tab and pick an event, or press **Ne
 trigger, picture and conditions. The commands read as sentences: select one to edit it below, **Add** puts
 a new one after it (or inside a selected `Then`, `Else` or answer), and **Up**, **Down** and **Remove** work
 on the selected one. Every change can be undone.
+
+## A welcome gift
+
+A page with the trigger `arrive` runs when a player arrives at the map, joining the game included. Put an
+unseen event with that trigger on the map where players start, give the gift and set a `self.` switch in one
+command, and add a second page that requires the switch. The **Welcome gift** ready object does this.
 
 ## Ready examples
 

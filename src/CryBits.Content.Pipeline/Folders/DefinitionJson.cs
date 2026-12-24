@@ -1152,6 +1152,8 @@ internal static class DefinitionJson
                     return new JsonObject { ["do"] = "repeat", ["commands"] = WriteCommands(loop.Commands, registry) };
                 case BreakCommand:
                     return new JsonObject { ["do"] = "break" };
+                case CallCommand call:
+                    return new JsonObject { ["do"] = "call", ["event"] = call.Event.Value.ToString("D") };
                 case NoticeCommand notice:
                     return new JsonObject { ["do"] = "notice", ["text"] = notice.Text.Value };
                 case SoundCommand sound:

@@ -303,7 +303,7 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
             return;
         }
 
-        var program = EventProgram.Compile(definition.Pages[seen.PromptPage].Commands);
+        var program = EventProgram.Compile(definition.Pages[seen.PromptPage].Commands, content.Definitions.Events);
         if ((uint)seen.PromptStep >= (uint)program.Length)
         {
             return;

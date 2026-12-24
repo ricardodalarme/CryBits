@@ -31,6 +31,9 @@ public enum ReadyObjectKind
 
     /// <summary>Blocks the way for everyone until its switch is on.</summary>
     Gate = 5,
+
+    /// <summary>Unseen: gives each player its item the first time they arrive at the map.</summary>
+    Welcome = 6,
 }
 
 /// <summary>What the form of a ready object was filled in with. A kind reads only the fields it needs.</summary>
@@ -82,13 +85,13 @@ public static class ReadyObjects
             return ([], FormattableString.Invariant($"A map holds at most {EventPlacement.MaxPerMap} objects."));
         }
 
-        if (form.Kind is ReadyObjectKind.Chest or ReadyObjectKind.LockedDoor
+        if (form.Kind is ReadyObjectKind.Chest or ReadyObjectKind.LockedDoor or ReadyObjectKind.Welcome
             && !content.Definitions.Items.TryGet(form.Item, out _))
         {
-            return ([], form.Kind == ReadyObjectKind.Chest ? "Choose what the chest gives." : "Choose the key item.");
+            return ([], form.Kind == ReadyObjectKind.LockedDoor ? "Choose the key item." : "Choose what is given.");
         }
 
-        if (form.Kind is ReadyObjectKind.Chest or ReadyObjectKind.Spikes && form.Amount < 1)
+        if (form.Kind is ReadyObjectKind.Chest or ReadyObjectKind.Spikes or ReadyObjectKind.Welcome && form.Amount < 1)
         {
             return ([], "The amount must be 1 or more.");
         }
@@ -135,6 +138,30 @@ public static class ReadyObjects
                     Conditions = [opened],
                     Picture = after,
                     Commands = [new SayCommand(Line(string.Empty, "It is empty.", "empty"))],
+                },
+            ],
+            ReadyObjectKind.Welcome =>
+            [
+                new EventPage
+                {
+                    Trigger = EventTrigger.Arrive,
+                    Blocks = false,
+                    Layer = EventLayer.Below,
+                    Commands =
+                    [
+                        new EffectsCommand(
+                        [
+                            new GiveItemEffect(form.Item, form.Amount),
+                            new SetVariableEffect("self.welcomed", VariableScope.Character, VariableOperation.Set, 1),
+                        ]),
+                        new SayCommand(Line(form.Text, "Welcome! Here is something to start with.", "welcome")),
+                    ],
+                },
+                new EventPage
+                {
+                    Conditions = [new VariableCondition("self.welcomed")],
+                    Blocks = false,
+                    Layer = EventLayer.Below,
                 },
             ],
             ReadyObjectKind.Sign =>
@@ -239,5 +266,10 @@ public static class ReadyObjects
 
     /// <summary>The name a kind shows in the editor.</summary>
     public static string Title(ReadyObjectKind kind) =>
-        kind == ReadyObjectKind.LockedDoor ? "Locked door" : kind.ToString();
+        kind switch
+        {
+            ReadyObjectKind.LockedDoor => "Locked door",
+            ReadyObjectKind.Welcome => "Welcome gift",
+            _ => kind.ToString(),
+        };
 }

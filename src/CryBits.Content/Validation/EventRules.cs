@@ -207,6 +207,22 @@ internal static class EventRules
         }
     }
 
+    private static bool CallsTooDeep(ValidationContext context, CallCommand call, int left) =>
+        left == 0
+        || (context.Definitions.Events.TryGet(call.Event, out var shared)
+            && shared.Pages.Length > 0
+            && Calls(shared.Pages[0].Commands).Any(inner => CallsTooDeep(context, inner, left - 1)));
+
+    private static IEnumerable<CallCommand> Calls(ImmutableArray<EventCommand> commands) =>
+        (commands.IsDefault ? [] : commands).SelectMany(static command => command switch
+        {
+            CallCommand call => [call],
+            IfCommand branch => Calls(branch.Then).Concat(Calls(branch.Else)),
+            ChoicesCommand question => question.Choices.SelectMany(static choice => Calls(choice.Commands)),
+            RepeatCommand loop => Calls(loop.Commands),
+            _ => [],
+        });
+
     private static void Commands(
         ValidationContext context,
         ImmutableArray<EventCommand> commands,
@@ -271,6 +287,13 @@ internal static class EventRules
                     ConditionRules.Validate(context, branch.Conditions, source, path + ".conditions");
                     Commands(context, branch.Then, source, path + ".then", depth + 1, ref count);
                     Commands(context, branch.Else, source, path + ".else", depth + 1, ref count);
+                    break;
+                case CallCommand call when !context.Definitions.Events.TryGet(call.Event, out _):
+                    Fail("calls an event that does not exist.");
+                    break;
+                case CallCommand call when CallsTooDeep(context, call, EventProgram.MaxCallDepth):
+                    Fail(FormattableString.Invariant(
+                        $"calls events more than {EventProgram.MaxCallDepth} deep, or in a circle."));
                     break;
                 case RepeatCommand loop:
                     Commands(context, loop.Commands, source, path + ".commands", depth + 1, ref count);
