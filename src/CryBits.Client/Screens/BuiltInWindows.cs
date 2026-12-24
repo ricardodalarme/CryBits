@@ -1,4 +1,5 @@
 using CryBits.Client.Modules;
+using CryBits.Client.Screens.CastBar;
 using CryBits.Client.Screens.Character;
 using CryBits.Client.Screens.CombatLog;
 using CryBits.Client.Screens.Dialogue;
@@ -12,6 +13,7 @@ using CryBits.Client.Screens.Party;
 using CryBits.Client.Screens.Quests;
 using CryBits.Client.Screens.Settings;
 using CryBits.Client.Screens.Shop;
+using CryBits.Client.Screens.SpellBook;
 using CryBits.Client.Screens.Statuses;
 using CryBits.Client.Screens.Target;
 using CryBits.Client.Screens.Trade;
@@ -40,6 +42,8 @@ public sealed class BuiltInWindows : IClientModule
         .AddWindow("rpg.key_bindings", context => new KeyBindingsWindow(context))
         .AddWindow("rpg.hud", context => new HudWindow(context))
         .AddWindow("rpg.quests", context => new QuestsWindow(context))
+        .AddWindow("rpg.spell_book", context => new SpellBookWindow(context))
+        .AddWindow("rpg.cast_bar", context => new CastBarWindow(context))
         .AddWindow("rpg.party", context => new PartyWindow(context))
         .AddWindow("rpg.trade", context => new TradeWindow(context))
         .AddWindow("rpg.inventory", context => new InventoryWindow(context))

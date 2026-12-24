@@ -1052,27 +1052,6 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
             cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Requests a cast of a known spell.</summary>
-    /// <param name="spellId">The spell.</param>
-    /// <param name="target">The chosen character, or <see cref="EntityHandle.None"/>.</param>
-    /// <param name="cancellationToken">Cancels the send.</param>
-    /// <returns>Success when the request was sent.</returns>
-    public async Task<ClientCommandResult> CastSpellAsync(
-        ContentId<SpellDefinition> spellId,
-        EntityHandle target,
-        CancellationToken cancellationToken = default)
-    {
-        if (!_session.CanSendCommands || _connection is null)
-        {
-            return ClientCommandResult.Fail("The session is not live.");
-        }
-
-        return await SendCommandAsync(
-            (actor, sequence) => new CastSpellCommand(actor, sequence, spellId, target),
-            "spell cast",
-            cancellationToken).ConfigureAwait(false);
-    }
-
     /// <summary>Requests that a known spell be put on a hotbar position.</summary>
     /// <param name="hotbarSlot">The hotbar position.</param>
     /// <param name="spellId">The spell.</param>

@@ -115,6 +115,7 @@ public sealed class InputActionMap
         Pickup = F
         DropItem = Q
         CombatLog = L
+        Spells = B
         """;
 
     /// <summary>Gets the controls bound to one action.</summary>

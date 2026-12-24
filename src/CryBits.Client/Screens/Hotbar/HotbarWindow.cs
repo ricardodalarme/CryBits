@@ -4,6 +4,7 @@ using CryBits.Client.Interface;
 using CryBits.Client.Screens.Shared;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
+using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 using Microsoft.Xna.Framework.Input;
 using System.Globalization;
@@ -17,6 +18,7 @@ public sealed class HotbarWindow : ClientWindow
     public const string HotbarGrid = ItemGridNames.Hotbar;
 
     private readonly ItemGrids _grids;
+    private readonly SpellCasting _spells;
     private int _pendingHotbarIndex = -1;
     private HotbarSlotView _pendingHotbar;
 
@@ -26,6 +28,7 @@ public sealed class HotbarWindow : ClientWindow
         : base(context)
     {
         _grids = ItemGrids.Of(context);
+        _spells = SpellCasting.Of(context);
         _grids.Settled += ClearPendingHotbar;
         _grids.Take(ItemGridNames.Inventory, HotbarGrid, BindFromInventory);
         _grids.Take(HotbarGrid, ItemGridNames.Inventory, UnbindFromHotbar);
@@ -83,6 +86,12 @@ public sealed class HotbarWindow : ClientWindow
             var at = index;
             var badge = HotbarKey(index);
             HotbarSlotView bound = EffectiveHotbarSlot(index);
+            if (bound.Type == HotbarSlotType.Spell && !bound.IsEmpty)
+            {
+                rows.Add(_spells.HotbarEntry(new ContentId<SpellDefinition>(bound.Item.Value), index, badge, () => ClearHotbar(at)));
+                continue;
+            }
+
             if (bound.IsEmpty || !Context.Content.Definitions.Items.TryGet(bound.Item, out var item))
             {
                 rows.Add(new ListEntry(
@@ -229,6 +238,13 @@ public sealed class HotbarWindow : ClientWindow
             _grids.Say(ItemGridKind.Hotbar, Context.Texts.Format("ui.hotbar.empty", "Hotbar {0} is empty.", slot + 1));
 
             return false;
+        }
+
+        HotbarSlotView bound = EffectiveHotbarSlot(slot);
+        if (bound.Type == HotbarSlotType.Spell)
+        {
+            _spells.Cast(new ContentId<SpellDefinition>(bound.Item.Value));
+            return true;
         }
 
         return _grids.Send([ItemGridKind.Hotbar], () => Context.Session.UseHotbarAsync(slot));

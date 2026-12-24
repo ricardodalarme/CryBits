@@ -97,6 +97,17 @@ public sealed partial class LiveClientSession
     public Task<ClientCommandResult> AttackAsync(EntityKey target, CancellationToken cancellationToken = default) =>
         SendTargetAsync(target, (actor, sequence, handle) => new AttackCommand(actor, sequence, handle), "attack", cancellationToken);
 
+    /// <summary>Casts a known spell.</summary>
+    /// <param name="spellId">The spell.</param>
+    /// <param name="target">The chosen character, or empty for none.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the request was sent.</returns>
+    public Task<ClientCommandResult> CastSpellAsync(
+        ContentId<SpellDefinition> spellId, EntityKey target, CancellationToken cancellationToken = default) =>
+        target.IsEmpty || !_runtime.Synchronizer.World.TryGet(target, out _)
+            ? SendAsync((actor, sequence) => new CastSpellCommand(actor, sequence, spellId, EntityHandle.None), "spell cast", cancellationToken)
+            : SendTargetAsync(target, (actor, sequence, handle) => new CastSpellCommand(actor, sequence, spellId, handle), "spell cast", cancellationToken);
+
     /// <summary>Picks up an item lying on the ground.</summary>
     public Task<ClientCommandResult> PickUpAsync(EntityKey groundItem, CancellationToken cancellationToken = default) =>
         SendTargetAsync(groundItem, (actor, sequence, handle) => new PickupItemCommand(actor, sequence, handle), "pickup", cancellationToken);

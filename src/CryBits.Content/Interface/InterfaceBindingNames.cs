@@ -17,6 +17,8 @@ public static class InterfaceBindingNames
     /// <summary>The built-in ValueName text names.</summary>
     public static readonly ImmutableArray<string> Values =
     [
+        "casting.label",
+        "casting.percent",
         "character.summary",
         "chat.log",
         "client.class_info",
@@ -55,6 +57,9 @@ public static class InterfaceBindingNames
         "hud.settings_scale",
         "hud.settings_weather",
         "hud.shop_title",
+        "hud.spells_bind",
+        "hud.spells_button",
+        "hud.spells_cast",
         "hud.target_title",
         "hud.trade_button",
         "inventory.filter",
@@ -136,6 +141,9 @@ public static class InterfaceBindingNames
         "settings.weather",
         "shop.filter",
         "shop.status",
+        "spells.detail",
+        "spells.hint",
+        "spells.title",
         "target.health",
         "target.health_percent",
         "target.level",
@@ -153,15 +161,17 @@ public static class InterfaceBindingNames
     /// <summary>The built-in ValueName progress-bar names, from 0 to 100.</summary>
     public static readonly ImmutableArray<string> Percents =
     [
+        "casting.percent",
         "player.experience_percent",
         "player.health_percent",
         "player.mana_percent",
-        "target.health_percent"
+        "target.health_percent",
     ];
 
     /// <summary>The built-in VisibleName flag names.</summary>
     public static readonly ImmutableArray<string> VisibleFlags =
     [
+        "casting.visible",
         "dialogue.visible",
         "dialogue.waiting",
         "equipment.waiting",
@@ -186,6 +196,7 @@ public static class InterfaceBindingNames
         "window.quest_log",
         "window.settings",
         "window.shop",
+        "window.spells",
         "window.trade",
     ];
 
@@ -206,6 +217,8 @@ public static class InterfaceBindingNames
         "client.show_login",
         "client.show_recover",
         "client.show_register",
+        "rpg.bind_selected_spell",
+        "rpg.cast_selected_spell",
         "rpg.close_combat_log",
         "rpg.close_equipment",
         "rpg.close_inventory",
@@ -214,6 +227,7 @@ public static class InterfaceBindingNames
         "rpg.close_quest_log",
         "rpg.close_settings",
         "rpg.close_shop",
+        "rpg.close_spells",
         "rpg.close_trade",
         "rpg.combat_log_filter",
         "rpg.combat_small_numbers",
@@ -253,6 +267,7 @@ public static class InterfaceBindingNames
         "rpg.toggle_party",
         "rpg.toggle_quest_log",
         "rpg.toggle_settings",
+        "rpg.toggle_spells",
         "rpg.toggle_trade",
         "rpg.trade_cancel",
         "rpg.trade_confirm",
@@ -277,11 +292,12 @@ public static class InterfaceBindingNames
         "player.statuses",
         "player.vitals",
         "shop.stock",
+        "spells.list",
         "target.statuses",
         "trade.inventory",
         "trade.nearby",
         "trade.their_offers",
-        "trade.your_offers"
+        "trade.your_offers",
     ];
 
     /// <summary>Whether a binding variable kind recognizes a name.</summary>

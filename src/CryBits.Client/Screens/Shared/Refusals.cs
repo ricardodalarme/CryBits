@@ -35,6 +35,10 @@ public static class Refusals
         CommandRejectionReason.ShopClosed => "ui.refusal.shop_closed",
         CommandRejectionReason.StatusPrevented => "ui.refusal.status_prevented",
         CommandRejectionReason.RewardWaiting => "ui.refusal.reward_waiting",
+        CommandRejectionReason.AlreadyCasting => "ui.refusal.already_casting",
+        CommandRejectionReason.MissingCostItem => "ui.refusal.missing_cost_item",
+        CommandRejectionReason.NotEnoughMana => "ui.refusal.not_enough_mana",
+        CommandRejectionReason.UnknownSpell => "ui.refusal.unknown_spell",
         _ => null,
     };
 
@@ -60,6 +64,10 @@ public static class Refusals
         CommandRejectionReason.ShopClosed => "The shop is closed at this hour.",
         CommandRejectionReason.StatusPrevented => "A status effect prevents that right now.",
         CommandRejectionReason.RewardWaiting => "Make room in your bag to receive your level reward.",
+        CommandRejectionReason.AlreadyCasting => "You are already casting.",
+        CommandRejectionReason.MissingCostItem => "You lack what that spell costs.",
+        CommandRejectionReason.NotEnoughMana => "Not enough mana.",
+        CommandRejectionReason.UnknownSpell => "You do not know that spell.",
         _ => null,
     };
 }
