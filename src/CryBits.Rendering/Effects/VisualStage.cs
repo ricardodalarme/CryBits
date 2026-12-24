@@ -27,6 +27,11 @@ public sealed class VisualStage
     /// <summary>The most particles of other characters' effects when the player asked for fewer.</summary>
     public const int FewerBudget = 500;
 
+    // Two and a half tiles, and then eight tiles for every second.
+    private const int JumpUnits = 5 * WorldUnits.PerTile / 2;
+
+    private const int RunUnitsPerSecond = 8 * WorldUnits.PerTile;
+
     // A light comes and goes slowly, however short its effect says it is, so that no run of effects can
     // strobe a dark place: up and down again takes at least as long as the gap between flashes.
     private const int LightRiseMs = 300;
@@ -137,16 +142,34 @@ public sealed class VisualStage
                 continue;
             }
 
-            if (playing.Subject != EntityKey.Empty && locate(playing.Subject) is { } now)
+            // Someone who warped or came back to life elsewhere is left behind, so nothing stretches after them.
+            if (!playing.Left && playing.Subject != EntityKey.Empty && locate(playing.Subject) is { } now)
             {
-                playing.Now = now;
+                if (Jumped(playing.Now, now, seconds))
+                {
+                    playing.Left = true;
+                    playing.From = null;
+                }
+                else
+                {
+                    playing.Now = now;
+                }
             }
 
             if (playing.From is { } shown && playing.Source != EntityKey.Empty && locate(playing.Source) is { } there)
             {
-                playing.From = shown with { Now = there };
+                playing.From = Jumped(shown.Now, there, seconds) ? null : shown with { Now = there };
             }
         }
+    }
+
+    // Farther than anyone walks, runs or dashes in this time.
+    private static bool Jumped(in VisualAnchors from, in VisualAnchors to, double seconds)
+    {
+        var limit = JumpUnits + (long)(Math.Max(0, seconds) * RunUnitsPerSecond);
+        long x = to.Feet.X - from.Feet.X;
+        long y = to.Feet.Y - from.Feet.Y;
+        return (x * x) + (y * y) > limit * limit;
     }
 
     /// <summary>Appends every playing effect that can be seen.</summary>
@@ -312,7 +335,9 @@ public sealed class VisualStage
 
     private int Rank(Playing playing) => (IsViewers(playing) ? Priorities : 0) + (int)playing.Effect.Priority;
 
-    private bool IsViewers(Playing playing) => playing.Subject != EntityKey.Empty && playing.Subject == Viewer;
+    // What the viewer did to someone else is the viewer's too.
+    private bool IsViewers(Playing playing) =>
+        Viewer != EntityKey.Empty && (playing.Subject == Viewer || playing.Source == Viewer);
 
     private sealed class Glow(VisualEffectDefinition effect, EntityKey subject, WorldPosition at)
     {
@@ -351,6 +376,8 @@ public sealed class VisualStage
         public bool? MayFlash { get; set; }
 
         public EntityKey Source { get; init; }
+
+        public bool Left { get; set; }
 
         public VisualSource? From { get; set; }
 
