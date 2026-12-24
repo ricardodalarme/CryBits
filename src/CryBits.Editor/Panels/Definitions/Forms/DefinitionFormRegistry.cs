@@ -1046,6 +1046,16 @@ internal static class BuiltInSchemas
                 },
                 new DefinitionListColumn
                 {
+                    Name = "Count",
+                    DisplayName = "Count",
+                    ValueType = typeof(int),
+                    Kind = DefinitionFieldKind.Integer,
+                    Optional = false,
+                    Minimum = 1,
+                    DefaultValue = 1,
+                },
+                new DefinitionListColumn
+                {
                     Name = "Talk",
                     DisplayName = "Talk to NPC",
                     ValueType = typeof(ContentId<NpcDefinition>?),
@@ -1075,16 +1085,6 @@ internal static class BuiltInSchemas
                     DisplayName = "Goal text (optional)",
                     ValueType = typeof(LocalizationKey),
                     Kind = DefinitionFieldKind.LocalizationText,
-                },
-                new DefinitionListColumn
-                {
-                    Name = "Count",
-                    DisplayName = "Count",
-                    ValueType = typeof(int),
-                    Kind = DefinitionFieldKind.Integer,
-                    Optional = false,
-                    Minimum = 1,
-                    DefaultValue = 1,
                 })
             .Integer(
                 "Experience", "Experience", "Rewards",
