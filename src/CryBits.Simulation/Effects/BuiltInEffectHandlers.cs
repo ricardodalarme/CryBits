@@ -20,6 +20,27 @@ using Vitals = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Effects;
 
+/// <summary>Reports that a visual effect should be shown on the target.</summary>
+internal sealed class PlayVisualEffectHandler : IEffectHandler<PlayVisualEffect>
+{
+    /// <inheritdoc />
+    public bool Apply(EffectContext context, PlayVisualEffect effect)
+    {
+        var world = context.World;
+        if (context.Events is null
+            || !world.Has<Position>(context.Target)
+            || !context.Content.Definitions.VisualEffects.TryGet(effect.Visual, out _))
+        {
+            return false;
+        }
+
+        var position = world.Read<Position>(context.Target);
+        context.Events.Emit(new VisualCueEvent(
+            context.Target, effect.Visual, position.Map, position.World, context.Tick.Tick));
+        return true;
+    }
+}
+
 /// <summary>Lowers hit points and reports the damage with the applying entity as attacker.</summary>
 internal sealed class DamageEffectHandler : IEffectHandler<DamageEffect>
 {

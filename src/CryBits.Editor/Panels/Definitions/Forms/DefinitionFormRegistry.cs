@@ -37,6 +37,7 @@ public sealed class DefinitionFormRegistry
         registry.RegisterForm<StatusDefinition>(BuiltInSchemas.Status());
         registry.RegisterForm<SpellDefinition>(BuiltInSchemas.Spell());
         registry.RegisterForm<LootTableDefinition>(BuiltInSchemas.LootTable());
+        registry.RegisterForm<VisualEffectDefinition>(BuiltInSchemas.VisualEffect());
         return registry;
     }
 
@@ -1221,6 +1222,114 @@ internal static class BuiltInSchemas
                 static definition => definition.TrackLeaderboard,
                 static (definition, value) => definition with { TrackLeaderboard = value });
         return builder.Build();
+    }
+
+    internal static DefinitionFormSchema VisualEffect()
+    {
+        var builder = new DefinitionFormSchemaBuilder<VisualEffectDefinition>();
+        builder
+            .Localized(
+                "Name", "Name", "General",
+                "The name of the effect, shown only in the editor.",
+                static definition => definition.Name,
+                static (definition, value) => definition with { Name = value ?? default },
+                "effect", "name", required: true)
+            .List(
+                "Particles", "Particles", "Particles",
+                "Groups of small pieces such as sparks or dust. Sizes are in art pixels, times in thousandths of a second.",
+                static definition => definition.Particles,
+                static (definition, value) => definition with { Particles = value },
+                ParticleColumns())
+            .OptionalAsset(
+                "Sound", "Sound", "Sound",
+                "A sound that plays once with the effect.",
+                static definition => definition.Sound,
+                static (definition, value) => definition with { Sound = value })
+            .Integer(
+                "SoundDelayMs", "Sound delay (ms)", "Sound",
+                "How long after the effect starts the sound plays.",
+                static definition => definition.SoundDelayMs,
+                static (definition, value) => definition with { SoundDelayMs = value },
+                minimum: 0, maximum: VisualEffectParticles.MaxStartMs);
+        return builder.Build();
+    }
+
+    private static DefinitionListColumn[] ParticleColumns()
+    {
+        static DefinitionListColumn Number(
+            string name, string display, int minimum, int maximum, int start) => new()
+        {
+            Name = name,
+            DisplayName = display,
+            ValueType = typeof(int),
+            Kind = DefinitionFieldKind.Integer,
+            Optional = false,
+            Minimum = minimum,
+            Maximum = maximum,
+            DefaultValue = start,
+        };
+
+        DefinitionListColumn Colour(string name, string display, LookTint start, Func<VisualEffectParticles, LookTint> get, Func<VisualEffectParticles, LookTint, VisualEffectParticles> set) => new()
+        {
+            Name = name,
+            DisplayName = display,
+            ValueType = typeof(string),
+            Kind = DefinitionFieldKind.Text,
+            DefaultValue = LookFormFields.FormatTint(start),
+            Getter = row => LookFormFields.FormatTint(get((VisualEffectParticles)row)),
+            Setter = (row, value) => set((VisualEffectParticles)row, LookFormFields.ParseTint(value as string) ?? start),
+        };
+
+        var defaults = new VisualEffectParticles();
+        var far = VisualEffectParticles.MaxDistance;
+        var fast = VisualEffectParticles.MaxSpeed;
+        return
+        [
+            new DefinitionListColumn
+            {
+                Name = "Anchor",
+                DisplayName = "Where",
+                ValueType = typeof(VisualEffectAnchor),
+                Kind = DefinitionFieldKind.Enum,
+                Optional = false,
+                DefaultValue = defaults.Anchor,
+                // Many fields: each row is a card instead of one long line.
+                VisibleFor = static _ => true,
+            },
+            Number("Count", "How many", 1, VisualEffectParticles.MaxCount, defaults.Count),
+            Number("LifeMs", "Each lives (ms)", VisualEffectParticles.MinLifeMs, VisualEffectParticles.MaxLifeMs, defaults.LifeMs),
+            Number("Speed", "Speed", 0, fast, defaults.Speed),
+            Number("Direction", "Direction (0 right, 90 down)", 0, 359, defaults.Direction),
+            Number("Spread", "Spread (360 all ways)", 0, 360, defaults.Spread),
+            Number("Gravity", "Gravity (negative rises)", -fast, fast, defaults.Gravity),
+            Number("SizeStart", "Size", 1, VisualEffectParticles.MaxSize, defaults.SizeStart),
+            Number("SizeEnd", "Size at end", 1, VisualEffectParticles.MaxSize, defaults.SizeEnd),
+            Colour("ColorStart", "Colour", defaults.ColorStart, static g => g.ColorStart, static (g, c) => g with { ColorStart = c }),
+            Colour("ColorEnd", "Colour at end", defaults.ColorEnd, static g => g.ColorEnd, static (g, c) => g with { ColorEnd = c }),
+            Number("AreaRadius", "Start area", 0, far, defaults.AreaRadius),
+            Number("OffsetX", "Right", -far, far, defaults.OffsetX),
+            Number("OffsetY", "Down", -far, far, defaults.OffsetY),
+            Number("StartMs", "Start (ms)", 0, VisualEffectParticles.MaxStartMs, defaults.StartMs),
+            Number("EmitMs", "Keeps coming (ms)", 0, VisualEffectParticles.MaxEmitMs, defaults.EmitMs),
+            new DefinitionListColumn
+            {
+                Name = "Follows",
+                DisplayName = "Moves with character",
+                ValueType = typeof(bool),
+                Kind = DefinitionFieldKind.Boolean,
+                Optional = false,
+                DefaultValue = false,
+            },
+            new DefinitionListColumn
+            {
+                Name = "Picture",
+                DisplayName = "Picture (empty: square)",
+                ValueType = typeof(AssetId?),
+                Kind = DefinitionFieldKind.Reference,
+                ReferenceKind = DefinitionReferenceKind.Asset,
+                Optional = true,
+            },
+        ];
     }
 
     internal static DefinitionFormSchema LootTable()

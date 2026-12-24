@@ -324,6 +324,7 @@ public sealed class EventContractTests
         new DialogueShownEvent(Entity, default, default, 0, 0, Tick),
         new DialogueClosedEvent(Entity, Tick),
         new EventCueEvent(Entity, default, 0, 0, Tick),
+        new VisualCueEvent(Entity, default, default, default, Tick),
         new ShopPurchaseEvent(Entity, Item, 1, 10, Tick),
         new ShopSaleEvent(Entity, Item, 1, 5, Tick),
         new PartyChangedEvent(Key, PartyChangeKind.Joined, Key, Tick),

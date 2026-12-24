@@ -1,0 +1,81 @@
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Rendering.DrawLists;
+using CryBits.Rendering.Effects;
+
+namespace CryBits.Rendering.Tests.Effects;
+
+/// <summary>An effect must look the same wherever it is drawn, and end.</summary>
+public sealed class VisualEffectFieldTests
+{
+    private static readonly VisualAnchors Anchors = VisualAnchors.Standing(new WorldPosition(10_000, 10_000), 1000);
+
+    private static readonly VisualEffectDefinition Burst = new()
+    {
+        Id = default,
+        Name = default,
+        Particles = [new VisualEffectParticles { Count = 12, LifeMs = 500, ColorEnd = new LookTint(255, 0, 0, 40) }],
+    };
+
+    [Fact]
+    public void The_same_seed_and_age_draw_the_same_particles()
+    {
+        var first = Draw(Burst, 7, 200);
+
+        Assert.Equal(12, first.Count);
+        Assert.Equal(first, Draw(Burst, 7, 200));
+        Assert.NotEqual(first, Draw(Burst, 8, 200));
+    }
+
+    [Fact]
+    public void Nothing_is_left_after_the_life_of_a_particle()
+    {
+        Assert.Empty(Draw(Burst, 7, 500));
+    }
+
+    [Fact]
+    public void A_group_that_keeps_coming_shows_more_particles_later()
+    {
+        var stream = Burst with
+        {
+            Particles = [new VisualEffectParticles { Count = 10, EmitMs = 1000, LifeMs = 2000 }],
+        };
+
+        Assert.True(Draw(stream, 1, 100).Count < Draw(stream, 1, 900).Count);
+    }
+
+    [Fact]
+    public void Only_a_following_group_moves_with_its_character()
+    {
+        var moved = VisualAnchors.Standing(new WorldPosition(20_000, 10_000), 1000);
+        var still = Draw(Burst, 3, 100);
+
+        Assert.Equal(still, Draw(Burst, 3, 100, moved));
+        var following = Burst with { Particles = [Burst.Particles[0] with { Follows = true }] };
+        Assert.NotEqual(still, Draw(following, 3, 100, moved));
+    }
+
+    [Fact]
+    public void The_stage_drops_a_finished_effect_and_never_holds_more_than_its_capacity()
+    {
+        var stage = new VisualStage();
+        for (var index = 0; index < VisualStage.Capacity + 5; index++)
+        {
+            stage.Start(Burst, (uint)index, EntityKey.Empty, Anchors);
+        }
+
+        Assert.Equal(VisualStage.Capacity, stage.Count);
+
+        stage.Advance(Burst.DurationMs / 1000.0, static _ => null);
+
+        Assert.Equal(0, stage.Count);
+    }
+
+    private static List<DrawCommand> Draw(VisualEffectDefinition effect, uint seed, double age, VisualAnchors? now = null)
+    {
+        var builder = new DrawListBuilder();
+        VisualEffectField.Add(builder, effect, seed, age, Anchors, now ?? Anchors, 100);
+        return [.. builder.Build().Commands];
+    }
+}

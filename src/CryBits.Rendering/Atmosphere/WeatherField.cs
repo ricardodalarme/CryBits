@@ -3,6 +3,7 @@ using CryBits.Core.Ids;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Scenes;
+using static CryBits.Rendering.ArtMath;
 
 namespace CryBits.Rendering.Atmosphere;
 
@@ -212,20 +213,4 @@ public static class WeatherField
             into.Add(new DrawQuad(new RectF(x + spread, y, pixel, pixel), faded, SceneLayers.Weather, 0));
         }
     }
-
-    private static uint Scramble(uint value)
-    {
-        value = (value + 1u) * 0x9E3779B1u;
-        value ^= value >> 16;
-        value *= 0x85EBCA6Bu;
-        return value ^ (value >> 13);
-    }
-
-    private static long Wrap(long value, long span)
-    {
-        var rest = value % span;
-        return rest < 0 ? rest + span : rest;
-    }
-
-    private static int Snap(long units, int pixel) => (int)((units >= 0 ? units / pixel : ~(~units / pixel)) * pixel);
 }

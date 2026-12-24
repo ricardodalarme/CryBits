@@ -72,6 +72,7 @@ internal static class ContentMaterializer
             Spells = MaterializeCatalog(definitions.Spells, DefinitionKind.Spell, overlay),
             LootTables = MaterializeCatalog(definitions.LootTables, DefinitionKind.LootTable, overlay),
             Events = MaterializeCatalog(definitions.Events, DefinitionKind.Event, overlay),
+            VisualEffects = MaterializeCatalog(definitions.VisualEffects, DefinitionKind.VisualEffect, overlay),
         };
 
         materializedDefinitions = MaterializeModuleCatalogs(definitions, materializedDefinitions, overlay);
@@ -120,6 +121,7 @@ internal static class ContentMaterializer
             Spells = BuildCatalog<SpellDefinition>(documents, DefinitionKind.Spell),
             LootTables = BuildCatalog<LootTableDefinition>(documents, DefinitionKind.LootTable),
             Events = BuildCatalog<EventDefinition>(documents, DefinitionKind.Event),
+            VisualEffects = BuildCatalog<VisualEffectDefinition>(documents, DefinitionKind.VisualEffect),
         };
 
         foreach (var catalog in source.Definitions.ModuleCatalogs)

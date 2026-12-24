@@ -60,8 +60,13 @@ public sealed class StarterGameTests
                 new ContentId<ItemDefinition>(Guid.Parse("3f3fbc82-1cc1-57c1-8981-958a3893510d")));
             var greaterPotion = game.Definitions.Items.Get(
                 new ContentId<ItemDefinition>(Guid.Parse("32e02faa-524d-5750-9661-d9718adeb94f")));
-            Assert.Equal(new HealEffect(40), Assert.Single(healthPotion.Effects));
-            Assert.Equal(new HealEffect(120), Assert.Single(greaterPotion.Effects));
+            var shimmer = new PlayVisualEffect(new ContentId<VisualEffectDefinition>(Guid.Parse("e27f0000-0000-4000-8000-000000000001")));
+            Assert.Equal([new HealEffect(40), shimmer], healthPotion.Effects);
+            Assert.Equal([new HealEffect(120), shimmer], greaterPotion.Effects);
+            var effect = game.Definitions.VisualEffects.Get(shimmer.Visual);
+            Assert.Equal([VisualEffectAnchor.Feet, VisualEffectAnchor.Center], effect.Particles.Select(static group => group.Anchor));
+            Assert.Equal(-10, effect.Particles[0].Gravity);
+            Assert.NotNull(effect.Sound);
             Assert.Equal(["en", "pt-BR"], game.Localization.SortedLocales);
 
             // The sample defines Luck and Stamina, two ring slots, fire damage and a fire-weak slime.

@@ -12,6 +12,7 @@ using CryBits.Rendering.Animation;
 using CryBits.Rendering.Assets;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
+using CryBits.Rendering.Effects;
 using CryBits.Rendering.Interpolation;
 using CryBits.Rendering.Map;
 using CryBits.Rendering.Scenes;
@@ -34,6 +35,7 @@ internal sealed partial class WorldView : IDisposable
     private readonly MonoGameRenderer _renderer;
     private readonly Dictionary<EntityKey, WorldPosition> _shown = [];
     private readonly WorldAnimationCues _animationCues = new();
+    private readonly VisualStage _visuals = new();
     private readonly ClientEventReader _events;
     private readonly WorldLabels _labels;
     private readonly Func<PredictionQueue?> _prediction;
@@ -99,9 +101,11 @@ internal sealed partial class WorldView : IDisposable
             {
                 _clockStarted = false;
                 _shown.Clear();
+                _visuals.Clear();
             }
 
             _animationCues.Record(raised, _animationTick);
+            StartVisual(raised);
             Feedback.Show(_labels, raised, player, Words, HideSmallNumbers && IsSmallHit(raised));
         }
 
@@ -147,6 +151,8 @@ internal sealed partial class WorldView : IDisposable
                 _shown[entity.Key] = entity.Position.World;
             }
         }
+
+        _visuals.Advance(seconds, Anchors);
     }
 
     public void Draw(MapContent map, EntityKey player, int width, int height)
@@ -188,6 +194,7 @@ internal sealed partial class WorldView : IDisposable
         AddTargetMark(overlays);
         AddEvents(overlays, map);
         AddProjectiles(overlays);
+        _visuals.Draw(overlays, ArtPixel);
         AddAtmosphere(overlays, map, camera);
         SceneFrame frame = _scenes.Build(new SceneBuildRequest
         {

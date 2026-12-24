@@ -80,6 +80,9 @@ public static class MessageIds
     public const ushort EventAnswer = 62;
 
     public const ushort EventCue = 63;
+
+    /// <summary>Show a visual effect.</summary>
+    public const ushort VisualCue = 64;
     public const ushort Register = 100;
     public const ushort RegisterResult = 101;
     public const ushort CreateCharacter = 102;

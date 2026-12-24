@@ -160,6 +160,7 @@ public sealed class ContentSnapshot
         definitions.Spells.Count > 0 ||
         definitions.LootTables.Count > 0 ||
         definitions.Events.Count > 0 ||
+        definitions.VisualEffects.Count > 0 ||
         maps.Count > 0 ||
         assets.Count > 0 ||
         localization.Locales.Count > 0;

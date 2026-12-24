@@ -537,6 +537,19 @@ internal static class EffectRules
                 Positive(context, statPoints.Amount, source, $"{field}.amount", typeName);
                 break;
 
+            case PlayVisualEffect visual:
+                if (context.Definitions.Knows(typeof(VisualEffectDefinition), visual.Visual.Value) == false
+                    || visual.Visual.IsEmpty)
+                {
+                    context.Error(
+                        ValidationCodes.MissingAsset,
+                        FormattableString.Invariant(
+                            $"The field '{field}.visual' references a visual effect that does not exist."),
+                        source);
+                }
+
+                break;
+
             case ChangeClassEffect changeClass:
                 if (!context.TryGetClass(changeClass.ClassId, out _))
                 {

@@ -57,6 +57,8 @@ public static class ContentSchema
         ["statuses"] = typeof(StatusDefinition),
         ["event"] = typeof(EventDefinition),
         ["events"] = typeof(EventDefinition),
+        ["visualeffect"] = typeof(VisualEffectDefinition),
+        ["visualeffects"] = typeof(VisualEffectDefinition),
         ["spell"] = typeof(SpellDefinition),
         ["spells"] = typeof(SpellDefinition),
         ["loottable"] = typeof(LootTableDefinition),

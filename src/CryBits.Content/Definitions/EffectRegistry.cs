@@ -234,7 +234,8 @@ public sealed partial class EffectRegistry
             .Register<ReviveEffect>(EffectTypes.Revive)
             .Register<GiveStatPointsEffect>(EffectTypes.GiveStatPoints)
             .Register<ChangeClassEffect>(EffectTypes.ChangeClass)
-            .Register<ResetStatsEffect>(EffectTypes.ResetStats);
+            .Register<ResetStatsEffect>(EffectTypes.ResetStats)
+            .Register<PlayVisualEffect>(EffectTypes.PlayVisual);
 
     [GeneratedRegex(@"^[a-z0-9_]+(\.[a-z0-9_]+)*$")]
     private static partial Regex NamePattern();

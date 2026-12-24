@@ -45,6 +45,7 @@ internal static class DefinitionMapper
     /// <param name="Statuses">The mapped statuses.</param>
     /// <param name="Spells">The mapped spells.</param>
     /// <param name="LootTables">The mapped loot tables.</param>
+    /// <param name="VisualEffects">The mapped visual effects.</param>
     /// <param name="Events">The mapped map events.</param>
     internal readonly record struct Definitions(
         List<ClassDefinition> Classes,
@@ -65,7 +66,8 @@ internal static class DefinitionMapper
         List<StatusDefinition> Statuses,
         List<SpellDefinition> Spells,
         List<LootTableDefinition> LootTables,
-        List<EventDefinition> Events);
+        List<EventDefinition> Events,
+        List<VisualEffectDefinition> VisualEffects);
 
     /// <summary>Maps one definition document.</summary>
     /// <param name="relativePath">The root-relative document path.</param>
@@ -206,7 +208,8 @@ internal static class DefinitionMapper
             statuses,
             spells,
             MapList(document.LootTables, relativePath, "lootTables", diagnostics, MapLootTable),
-            events);
+            events,
+            MapList(document.VisualEffects, relativePath, "visualEffects", diagnostics, MapVisualEffect));
     }
 
     private static List<T> MapList<TDto, T>(
@@ -574,6 +577,65 @@ internal static class DefinitionMapper
             LightningPerMinute = dto.LightningPerMinute ?? 0,
             Sound = Asset(dto.Sound, "sound"),
             Thunder = Asset(dto.Thunder, "thunder"),
+        };
+    }
+
+    private static VisualEffectDefinition? MapVisualEffect(
+        VisualEffectDto? dto, string source, CompileDiagnosticBag diagnostics)
+    {
+        if (dto is null)
+        {
+            throw new InvalidOperationException("A visual effect entry is null.");
+        }
+
+        var id = AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id");
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        AssetId? Asset(string? text, string field) =>
+            AuthoringValues.OptionalGuid(diagnostics, text, source, field) is { } value ? new AssetId(value) : null;
+
+        var groups = new List<VisualEffectParticles>(dto.Particles?.Count ?? 0);
+        for (var i = 0; i < (dto.Particles?.Count ?? 0); i++)
+        {
+            var row = dto.Particles![i];
+            var rowSource = CompileSources.Entry(source, FormattableString.Invariant($"particles[{i}]"));
+            var defaults = new VisualEffectParticles();
+            groups.Add(new VisualEffectParticles
+            {
+                Picture = Asset(row?.Picture, "picture"),
+                Anchor = row?.Anchor is null
+                    ? defaults.Anchor
+                    : AuthoringValues.Enum<VisualEffectAnchor>(diagnostics, row.Anchor, rowSource, "anchor"),
+                OffsetX = row?.OffsetX ?? defaults.OffsetX,
+                OffsetY = row?.OffsetY ?? defaults.OffsetY,
+                StartMs = row?.StartMs ?? defaults.StartMs,
+                EmitMs = row?.EmitMs ?? defaults.EmitMs,
+                Count = row?.Count ?? defaults.Count,
+                LifeMs = row?.LifeMs ?? defaults.LifeMs,
+                AreaRadius = row?.AreaRadius ?? defaults.AreaRadius,
+                Direction = row?.Direction ?? defaults.Direction,
+                Spread = row?.Spread ?? defaults.Spread,
+                Speed = row?.Speed ?? defaults.Speed,
+                Gravity = row?.Gravity ?? defaults.Gravity,
+                SizeStart = row?.SizeStart ?? defaults.SizeStart,
+                SizeEnd = row?.SizeEnd ?? defaults.SizeEnd,
+                ColorStart = row?.ColorStart is { } start ? MapColor(diagnostics, start, rowSource) : defaults.ColorStart,
+                ColorEnd = row?.ColorEnd is { } end ? MapColor(diagnostics, end, rowSource) : defaults.ColorEnd,
+                Follows = row?.Follows ?? false,
+            });
+        }
+
+        return new VisualEffectDefinition
+        {
+            Id = new ContentId<VisualEffectDefinition>(id),
+            Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
+            Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
+            Particles = [.. groups],
+            Sound = Asset(dto.Sound, "sound"),
+            SoundDelayMs = dto.SoundDelayMs ?? 0,
         };
     }
 
@@ -1951,6 +2013,13 @@ internal static class DefinitionMapper
             var text = EffectText(diagnostics, dto, "class", source);
             return new ChangeClassEffect(new ContentId<ClassDefinition>(
                 AuthoringValues.RequiredGuid(diagnostics, text, source, "class")));
+        }
+
+        if (effectType == typeof(PlayVisualEffect))
+        {
+            var text = EffectText(diagnostics, dto, "visual", source);
+            return new PlayVisualEffect(new ContentId<VisualEffectDefinition>(
+                AuthoringValues.RequiredGuid(diagnostics, text, source, "visual")));
         }
 
         if (effectType == typeof(ResetStatsEffect))

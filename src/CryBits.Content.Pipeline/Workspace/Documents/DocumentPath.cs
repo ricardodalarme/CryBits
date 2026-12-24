@@ -250,6 +250,7 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
             DefinitionKind.Spell => "spell",
             DefinitionKind.LootTable => "loot-table",
             DefinitionKind.Event => "event",
+            DefinitionKind.VisualEffect => "visual-effect",
             _ => "definition",
         };
 }

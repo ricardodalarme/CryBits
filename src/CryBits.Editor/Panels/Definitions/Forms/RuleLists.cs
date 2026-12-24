@@ -148,6 +148,11 @@ internal static class RuleLists
             {
                 ReferenceType = typeof(DamageTypeDefinition),
             },
+            Reference("Visual", "Visual effect", DefinitionReferenceKind.Definition,
+                typeof(ContentId<VisualEffectDefinition>?), When(EffectKind.ShowEffect)) with
+            {
+                ReferenceType = typeof(VisualEffectDefinition),
+            },
             Reference("Map", "Map", DefinitionReferenceKind.Map, typeof(MapId?), When(EffectKind.Warp)),
             Number("X", "Tile X", typeof(int), When(EffectKind.Warp)),
             Number("Y", "Tile Y", typeof(int), When(EffectKind.Warp)),

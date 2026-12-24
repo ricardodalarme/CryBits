@@ -4,6 +4,7 @@ using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
 
 namespace CryBits.Client.Events;
 
@@ -77,6 +78,9 @@ public enum ClientEventKind : byte
 
     /// <summary>A map event showed or played something.</summary>
     EventCue = 20,
+
+    /// <summary>A visual effect to show.</summary>
+    VisualCue = 21,
 }
 
 /// <summary>
@@ -254,6 +258,21 @@ public readonly record struct ClientEvent(
         var program = EventProgram.Compile(definition.Pages[Amount].Commands, content.Definitions.Events);
         return (uint)Detail < (uint)program.Length ? program[Detail].Command : null;
     }
+
+    /// <summary>The visual effect, for <see cref="ClientEventKind.VisualCue"/>.</summary>
+    public ContentId<VisualEffectDefinition> Visual { get; init; }
+
+    /// <summary>Where the effect happens, for <see cref="ClientEventKind.VisualCue"/>.</summary>
+    public WorldPosition At { get; init; }
+
+    /// <summary>Creates a visual cue.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="entity">The character it is on, or empty for a place.</param>
+    /// <param name="visual">The effect.</param>
+    /// <param name="at">Where it happens.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent VisualCue(ulong serverTick, EntityKey entity, ContentId<VisualEffectDefinition> visual, WorldPosition at) =>
+        new(ClientEventKind.VisualCue, serverTick, entity, EntityKey.Empty, 0, 0, 0, default, default, null) { Visual = visual, At = at };
 
     /// <summary>Creates a spell event. <c>Detail</c> is the kind and <c>Message</c> the spell identity.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
