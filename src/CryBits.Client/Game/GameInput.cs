@@ -1,0 +1,285 @@
+using CryBits.Client.Commands;
+using CryBits.Client.Input;
+using CryBits.Client.Modules;
+using CryBits.Client.Session;
+using CryBits.Client.Interface;
+using CryBits.Client.Screens;
+using CryBits.Client.Screens.Menus;
+using CryBits.Client.Screens.Shared;
+using CryBits.Client.Startup;
+using CryBits.Contracts.Events;
+using CryBits.Contracts.Movement.Free;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Rendering.Views;
+using Microsoft.Xna.Framework.Input;
+using Keys = Microsoft.Xna.Framework.Input.Keys;
+
+namespace CryBits.Client.Game;
+
+// What the keys do that is not a window's: walking, fighting, picking up and talking.
+internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKeys keys)
+{
+    private const int ReachUnits = 2 * 1024;
+
+    private readonly ClientGraph _graph = graph;
+    private readonly ScreenList _screens = screens;
+    private readonly ScreenKeys _keys = keys;
+    private readonly InputTickClock _inputTick = new(ticksPerSecond: 30);
+    private bool _moving;
+
+    /// <summary>Whether this frame asked to switch full screen, with F11 or Alt+Enter.</summary>
+    public bool WantsFullScreen =>
+        _keys.Pressed(Keys.F11)
+        || ((_keys.Keyboard.IsKeyDown(Keys.LeftAlt) || _keys.Keyboard.IsKeyDown(Keys.RightAlt))
+            && _keys.Pressed(Keys.Enter));
+
+    public void Reset() => _inputTick.Reset();
+
+    /// <summary>Enter sends the form of a menu screen while one of its boxes is being typed in.</summary>
+    public void ReadMenuKeys()
+    {
+        if (_keys.Pressed(Keys.Enter) && GumInterface.HasKeyboardFocus)
+        {
+            _screens.Get<MenusWindow>().Submit();
+        }
+    }
+
+    /// <summary>The keys that answer at once, with a sound where there is one. A focused text box keeps them.</summary>
+    public void ReadSoundKeys(Action<string, bool> play)
+    {
+        if (GumInterface.HasKeyboardFocus)
+        {
+            return;
+        }
+
+        _screens.ReadAlwaysKeys(_keys);
+        if (_keys.WasPressed(InputAction.Attack))
+        {
+            play("swing", true);
+        }
+
+        if (_keys.WasPressed(InputAction.Pickup))
+        {
+            play("pickup", false);
+        }
+    }
+
+    public void ReadPlayKeys(double seconds)
+    {
+        KeyReach reach = _screens.ReadKeys(_keys);
+        if (reach == KeyReach.Captured)
+        {
+            Stand();
+            _inputTick.Reset();
+            return;
+        }
+
+        bool modal = reach == KeyReach.Modal;
+        if (!modal)
+        {
+            Act();
+        }
+
+        // One movement input per server tick, including standing, so prediction and the server process
+        // the same stream of sequences.
+        if (!_inputTick.Advance(seconds))
+        {
+            return;
+        }
+
+        (Heading heading, bool run) = HeldHeading(modal);
+
+        // The server refuses a dead character's moves; predicting them would walk the body and snap it back.
+        if (_screens.Player is { Vitals: { MaxHp: > 0, Hp: <= 0 } })
+        {
+            heading = Heading.None;
+        }
+
+        _moving = heading != Heading.None;
+        _ = _graph.Session.SendMoveAsync(heading, run);
+    }
+
+    public void Stand()
+    {
+        if (_moving)
+        {
+            _moving = false;
+            _ = _graph.Session.SendMoveAsync(Heading.None, run: false);
+        }
+    }
+
+    private void Act()
+    {
+        PlayerTarget target = _screens.Get<PlayerTarget>();
+        if (_keys.WasPressed(InputAction.TargetNext))
+        {
+            target.Cycle();
+        }
+
+        if (_keys.WasPressed(InputAction.Attack) && target.ResolveAttack(ReachUnits) is { } foe)
+        {
+            target.Select(foe.Key);
+            _screens.Context.Requests.Send(() => _graph.Session.AttackAsync(foe.Key));
+        }
+
+        if (_keys.WasPressed(InputAction.Pickup) && Nearest(EntityKind.GroundItem) is { } loot)
+        {
+            _screens.Context.Requests.Send(() => _graph.Session.PickUpAsync(loot.Key));
+        }
+
+        bool interactConsumed = RunModuleBindings();
+        if (_keys.WasPressed(InputAction.Interact) && !interactConsumed)
+        {
+            Talk();
+        }
+    }
+
+    private (Heading Heading, bool Run) HeldHeading(
+        bool modal)
+    {
+        KeyboardState keyboard = _keys.Keyboard;
+        if (modal)
+        {
+            // While a window is open the arrows and pad navigate it; only WASD/Shift still walk.
+            int rawX = (keyboard.IsKeyDown(Keys.D) ? 1 : 0) - (keyboard.IsKeyDown(Keys.A) ? 1 : 0);
+            int rawY = (keyboard.IsKeyDown(Keys.S) ? 1 : 0) - (keyboard.IsKeyDown(Keys.W) ? 1 : 0);
+            bool rawRun = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
+            return (MovementInput.ToHeading(rawX, rawY, 0f, 0f), rawRun);
+        }
+
+        int x = DigitalAxis(InputAction.MoveRight) - DigitalAxis(InputAction.MoveLeft);
+        int y = DigitalAxis(InputAction.MoveDown) - DigitalAxis(InputAction.MoveUp);
+        bool run = _keys.Input.IsDown(InputAction.Run);
+        InputSample sample = _keys.Input.Current;
+        return (MovementInput.ToHeading(x, y, sample.LeftStickX, sample.LeftStickY), run);
+    }
+
+    /// <summary>Whether a key, D-pad, or mouse binding of one movement action is active.</summary>
+    /// <param name="action">The movement action.</param>
+    /// <returns>One when a digital binding is held, otherwise zero.</returns>
+    /// <remarks>
+    /// The stick directions are left to <see cref="MovementInput"/>, which turns the analog axes into a
+    /// heading with every angle instead of collapsing them to the four cardinal actions.
+    /// </remarks>
+    private int DigitalAxis(InputAction action)
+    {
+        InputActionMap map = _keys.Input.Map;
+        InputSample sample = _keys.Input.Current;
+        foreach (InputBinding binding in map[action])
+        {
+            InputControl control = binding.Control;
+            if (control is InputControl.GamepadLeftStickUp
+                or InputControl.GamepadLeftStickDown
+                or InputControl.GamepadLeftStickLeft
+                or InputControl.GamepadLeftStickRight)
+            {
+                continue;
+            }
+
+            if (sample.IsActive(control, map.Deadzone))
+            {
+                return 1;
+            }
+        }
+
+        return 0;
+    }
+
+    private void Talk()
+    {
+        if (Nearest(EntityKind.Npc) is { } npc)
+        {
+            _screens.Context.Requests.Send(() => _graph.Session.InteractAsync(npc.Key));
+        }
+    }
+
+    private bool RunModuleBindings()
+    {
+        var bindings = _graph.Modules.Client.Bindings;
+        if (bindings.Length == 0)
+        {
+            return false;
+        }
+
+        ReplicaEntity? target = Nearest(EntityKind.Npc, EntityKind.GroundItem, EntityKind.Effect);
+        var context = new InputContext(
+            target is { } found ? new EntityHandle(found.WireId.Value, 1) : EntityHandle.None,
+            target?.Kind,
+            target?.Npc);
+        var consumedInteract = false;
+
+        foreach (var binding in bindings)
+        {
+            if (TryKey(binding.Key, out Keys key)
+                && _keys.Pressed(key)
+                && binding.TryRun(in context, _graph.Session))
+            {
+                consumedInteract |= key == Keys.E;
+            }
+        }
+
+        return consumedInteract;
+    }
+
+    private static bool TryKey(InputControl control, out Keys key)
+    {
+        if (control is >= InputControl.A and <= InputControl.Z)
+        {
+            key = (Keys)((int)'A' + ((int)control - (int)InputControl.A));
+            return true;
+        }
+
+        if (control is >= InputControl.Digit0 and <= InputControl.Digit9)
+        {
+            key = (Keys)((int)'0' + ((int)control - (int)InputControl.Digit0));
+            return true;
+        }
+
+        key = control switch
+        {
+            InputControl.Space => Keys.Space,
+            InputControl.Enter => Keys.Enter,
+            InputControl.Escape => Keys.Escape,
+            InputControl.Tab => Keys.Tab,
+            InputControl.Shift => Keys.LeftShift,
+            InputControl.Control => Keys.LeftControl,
+            InputControl.Alt => Keys.LeftAlt,
+            InputControl.ArrowUp => Keys.Up,
+            InputControl.ArrowDown => Keys.Down,
+            InputControl.ArrowLeft => Keys.Left,
+            InputControl.ArrowRight => Keys.Right,
+            _ => Keys.None,
+        };
+        return key != Keys.None;
+    }
+
+    private ReplicaEntity? Nearest(params EntityKind[] kinds)
+    {
+        if (_screens.Player is not { } self)
+        {
+            return null;
+        }
+
+        ReplicaEntity? best = null;
+        long bestDistance = (long)ReachUnits * ReachUnits;
+        foreach (ReplicaEntity entity in _graph.World.Entities)
+        {
+            var corpse = entity.Kind == EntityKind.Npc && entity.Vitals is { MaxHp: > 0, Hp: <= 0 };
+            if (corpse || entity.Key == self.Key || !kinds.Contains(entity.Kind))
+            {
+                continue;
+            }
+
+            long x = entity.Position.World.X - self.Position.World.X;
+            long y = entity.Position.World.Y - self.Position.World.Y;
+            if ((x * x) + (y * y) <= bestDistance)
+            {
+                best = entity;
+                bestDistance = (x * x) + (y * y);
+            }
+        }
+
+        return best;
+    }
+}

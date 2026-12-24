@@ -1,4 +1,5 @@
 using CryBits.Client.Events;
+using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens.Character;
 using CryBits.Client.Screens.CombatLog;
@@ -23,6 +24,7 @@ using CryBits.Client.Startup;
 using CryBits.Content.Catalogs;
 using CryBits.Contracts.Commands;
 using CryBits.Rendering.Views;
+using Microsoft.Xna.Framework.Input;
 
 namespace CryBits.Client.Screens;
 
@@ -143,6 +145,92 @@ public sealed class ScreenList
         if (eventsRead || snapshotChanged || noticeExpired)
         {
             _context.Changed();
+        }
+    }
+
+    /// <summary>Gives the windows a frame's keys while playing, and opens and closes them.</summary>
+    /// <param name="keys">This frame's keys.</param>
+    public KeyReach ReadKeys(ScreenKeys keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        ClientWindow[] windows = [.. _parts.OfType<ClientWindow>()];
+        foreach (ClientWindow window in windows)
+        {
+            if (window.ReadCapturedKeys(keys))
+            {
+                return KeyReach.Captured;
+            }
+        }
+
+        foreach (ClientWindow window in windows)
+        {
+            if (window.ToggleAction != InputAction.None && keys.WasPressed(window.ToggleAction))
+            {
+                window.IsOpen = !window.IsOpen;
+            }
+        }
+
+        bool itemWindows = windows.Any(static window => window is { IsOpen: true, Kind: WindowKind.Items });
+        bool modal = itemWindows || windows.Any(static window => window is { IsOpen: true, Kind: WindowKind.Modal });
+        if (itemWindows)
+        {
+            GridKeys.Read(keys, ItemGrids.Of(_context));
+            foreach (ClientWindow window in windows)
+            {
+                window.ReadItemKeys(keys);
+            }
+        }
+        else
+        {
+            foreach (ClientWindow window in windows.Where(static window => window.IsOpen))
+            {
+                window.ReadOpenKeys(keys);
+            }
+        }
+
+        // Escape first drops a picked up item, then closes the windows.
+        if (keys.WasPressed(InputAction.Menu) && !keys.Ui.CancelGrid())
+        {
+            CloseAll();
+        }
+
+        if (modal && keys.PadPressed(Buttons.B) && !keys.Ui.CancelGrid())
+        {
+            CloseAll();
+        }
+
+        if (modal)
+        {
+            return KeyReach.Modal;
+        }
+
+        foreach (ClientWindow window in windows)
+        {
+            window.ReadWorldKeys(keys);
+        }
+
+        return KeyReach.Free;
+    }
+
+    /// <summary>Gives the windows the keys that work whenever no text box has the keyboard.</summary>
+    /// <param name="keys">This frame's keys.</param>
+    public void ReadAlwaysKeys(ScreenKeys keys)
+    {
+        foreach (ClientWindow window in _parts.OfType<ClientWindow>())
+        {
+            window.ReadAlwaysKeys(keys);
+        }
+    }
+
+    /// <summary>Closes every window that can be closed, as Escape does.</summary>
+    public void CloseAll()
+    {
+        foreach (ClientWindow window in _parts.OfType<ClientWindow>())
+        {
+            if (window.Kind != WindowKind.Fixed)
+            {
+                window.Close();
+            }
         }
     }
 

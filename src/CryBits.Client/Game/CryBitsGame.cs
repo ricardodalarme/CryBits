@@ -45,23 +45,18 @@ namespace CryBits.Client.Game;
 /// <summary>The window: it pumps the session, reads the keyboard and draws the world and interface.</summary>
 internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
 {
-    private const int ReachUnits = 2 * 1024;
-
     private readonly ClientGraph _graph;
     private readonly LaunchOptions _options;
     private readonly GraphicsDeviceManager _graphics;
-    private readonly InputTickClock _inputTick = new(ticksPerSecond: 30);
     private InputState _inputState = null!;
     private ScreenKeys _keys = null!;
+    private GameInput _input = null!;
     private ScreenList _screens = null!;
     private GumInterface _interface = null!;
     private WorldView _world = null!;
-    private KeyboardState _previous;
-    private GamePadState _previousPad;
     private double _elapsed;
     private bool _entered;
     private bool _captured;
-    private bool _moving;
 
     public CryBitsGame(ClientGraph graph, LaunchOptions options)
     {
@@ -115,6 +110,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             _screens.Preferences.WindowPositionFor,
             _screens.Preferences.RememberWindowPosition);
         _keys = new ScreenKeys(_interface, _inputState);
+        _input = new GameInput(_graph, _screens, _keys);
         _world = new WorldView(
             GraphicsDevice,
             _graph.Game,
@@ -173,9 +169,9 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         GamePadState pad = GamePad.GetState(PlayerIndex.One);
         _inputState.Sample(MonoGameInput.Sample(keyboard, pad));
         _keys.Begin(keyboard, pad);
-        if (ReadFullScreenKeys(keyboard))
+        if (_input.WantsFullScreen)
         {
-            _previous = keyboard;
+            ToggleFullScreen();
             _keys.End();
             base.Update(gameTime);
             return;
@@ -185,15 +181,15 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         {
             _world.Update(gameTime.ElapsedGameTime.TotalSeconds, _graph.Player.Key);
             _screens.Get<HudWindow>().WatchDanger(CurrentMap());
-            ReadKeys(keyboard, pad, gameTime.ElapsedGameTime.TotalSeconds);
+            _input.ReadPlayKeys(gameTime.ElapsedGameTime.TotalSeconds);
         }
         else if (_screens.Get<MenusWindow>().Screen == "Hud")
         {
             _world.Update(gameTime.ElapsedGameTime.TotalSeconds, _graph.Player.Key);
         }
-        else if (keyboard.IsKeyDown(Keys.Enter) && _previous.IsKeyUp(Keys.Enter) && GumInterface.HasKeyboardFocus)
+        else
         {
-            _screens.Get<MenusWindow>().Submit();
+            _input.ReadMenuKeys();
         }
 
         if (_screens.Get<MenusWindow>().Screen == "Hud" && CurrentMap() is { } sky)
@@ -210,8 +206,6 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         _sound.Music(
             activeMap?.Definition.Environment.Music,
             elapsed);
-        _previous = keyboard;
-        _previousPad = pad;
         _keys.End();
         base.Update(gameTime);
     }
@@ -252,7 +246,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         _screens.Shown(screen, _interface);
         if (screen == "Hud")
         {
-            _inputTick.Reset();
+            _input.Reset();
             foreach (var window in _options.Open?.Split(',') ?? [])
             {
                 if (_screens.Bindings.Actions.TryGetValue("rpg.toggle_" + window, out var toggle))
@@ -277,420 +271,16 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         return null;
     }
 
-    private void ReadKeys(KeyboardState keyboard, GamePadState pad, double seconds)
-    {
-        bool Pressed(Keys key) => keyboard.IsKeyDown(key) && _previous.IsKeyUp(key);
-        bool PadPressed(Buttons button) => pad.IsButtonDown(button) && _previousPad.IsButtonUp(button);
 
-        TextBox chat = _interface.TextBox("ChatBox");
-        if (_screens.Get<DialogueWindow>().ReadCapturedKeys(_keys))
-        {
-            Stand();
-            _inputTick.Reset();
-            return;
-        }
 
-        if (chat.IsFocused)
-        {
-            Stand();
 
-            if (Pressed(Keys.Enter) || Pressed(Keys.Escape))
-            {
-                if (Pressed(Keys.Enter) && !string.IsNullOrWhiteSpace(chat.Text))
-                {
-                    _screens.Get<HudWindow>().Say(chat.Text);
-                }
 
-                chat.Text = string.Empty;
-                chat.IsFocused = false;
-            }
 
-            return;
-        }
 
-        if (_screens.Get<KeyBindingsWindow>().ReadCapturedKeys(_keys))
-        {
-            Stand();
-            _inputTick.Reset();
-            return;
-        }
 
-        if (_inputState.WasPressed(InputAction.Chat) || Pressed(Keys.Enter))
-        {
-            chat.IsFocused = true;
-            Stand();
-            _inputTick.Reset();
-            return;
-        }
 
-        if (_inputState.WasPressed(InputAction.Inventory))
-        {
-            _screens.Get<InventoryWindow>().IsOpen = !_screens.Get<InventoryWindow>().IsOpen;
-        }
 
-        if (_inputState.WasPressed(InputAction.Character))
-        {
-            _screens.Get<CharacterWindow>().IsOpen = !_screens.Get<CharacterWindow>().IsOpen;
-        }
 
-        if (_inputState.WasPressed(InputAction.Equipment))
-        {
-            _screens.Get<EquipmentWindow>().IsOpen = !_screens.Get<EquipmentWindow>().IsOpen;
-        }
-
-        if (_inputState.WasPressed(InputAction.Quests))
-        {
-            _screens.Get<QuestsWindow>().IsOpen = !_screens.Get<QuestsWindow>().IsOpen;
-        }
-
-        if (_inputState.WasPressed(InputAction.CombatLog))
-        {
-            _screens.Get<CombatLogWindow>().IsOpen = !_screens.Get<CombatLogWindow>().IsOpen;
-        }
-
-        if (_inputState.WasPressed(InputAction.Party))
-        {
-            _screens.Get<PartyWindow>().IsOpen = !_screens.Get<PartyWindow>().IsOpen;
-        }
-
-        if (_inputState.WasPressed(InputAction.Trade))
-        {
-            _screens.Get<TradeWindow>().IsOpen = !_screens.Get<TradeWindow>().IsOpen;
-        }
-
-        if (_inputState.WasPressed(InputAction.Settings))
-        {
-            _screens.Get<SettingsWindow>().IsOpen = !_screens.Get<SettingsWindow>().IsOpen;
-        }
-
-        if (_inputState.WasPressed(InputAction.KeyBindings))
-        {
-            _screens.Get<KeyBindingsWindow>().IsOpen = !_screens.Get<KeyBindingsWindow>().IsOpen;
-        }
-
-        bool itemWindows = _screens.Get<InventoryWindow>().IsOpen || _screens.Get<EquipmentWindow>().IsOpen || _screens.Get<ShopWindow>().IsOpen;
-        bool overlayWindows = _screens.Get<QuestsWindow>().IsOpen
-            || _screens.Get<CombatLogWindow>().IsOpen
-            || _screens.Get<PartyWindow>().IsOpen
-            || _screens.Get<TradeWindow>().IsOpen
-            || _screens.Get<SettingsWindow>().IsOpen
-            || _screens.Get<KeyBindingsWindow>().IsOpen;
-        bool modal = itemWindows || overlayWindows;
-        if (itemWindows)
-        {
-            ReadItemKeys(keyboard, pad, Pressed, PadPressed);
-            _screens.Get<InventoryWindow>().ReadItemKeys(_keys);
-        }
-        else if (_screens.Get<TradeWindow>().IsOpen)
-        {
-            _screens.Get<TradeWindow>().ReadOpenKeys(_keys);
-        }
-
-        if (_inputState.WasPressed(InputAction.Menu) && !_interface.CancelGrid())
-        {
-            CloseOverlayAndItemWindows();
-        }
-
-        if (modal && PadPressed(Buttons.B) && !_interface.CancelGrid())
-        {
-            CloseOverlayAndItemWindows();
-        }
-
-        if (!modal && _inputState.WasPressed(InputAction.TargetNext))
-        {
-            _screens.Get<PlayerTarget>().Cycle();
-        }
-
-        if (!modal && _inputState.WasPressed(InputAction.Attack) && _screens.Get<PlayerTarget>().ResolveAttack(ReachUnits) is { } foe)
-        {
-            _screens.Get<PlayerTarget>().Select(foe.Key);
-            _screens.Context.Requests.Send(() => _graph.Session.AttackAsync(foe.Key));
-        }
-
-        if (!modal && _inputState.WasPressed(InputAction.Pickup) && Nearest(EntityKind.GroundItem) is { } loot)
-        {
-            _screens.Context.Requests.Send(() => _graph.Session.PickUpAsync(loot.Key));
-        }
-
-        if (!modal)
-        {
-            _screens.Get<HotbarWindow>().ReadWorldKeys(_keys);
-
-            bool interactConsumed = RunModuleBindings(keyboard);
-            if (_inputState.WasPressed(InputAction.Interact) && !interactConsumed)
-            {
-                Talk();
-            }
-        }
-
-        // One movement input per server tick, including standing, so prediction and the server process
-        // the same stream of sequences.
-        if (!_inputTick.Advance(seconds))
-        {
-            return;
-        }
-
-        (Heading heading, bool run) = HeldHeading(keyboard, pad, modal);
-
-        // The server refuses a dead character's moves; predicting them would walk the body and snap it back.
-        if (_screens.Player is { Vitals: { MaxHp: > 0, Hp: <= 0 } })
-        {
-            heading = Heading.None;
-        }
-
-        _moving = heading != Heading.None;
-        _ = _graph.Session.SendMoveAsync(heading, run);
-    }
-
-    private void ReadItemKeys(
-        KeyboardState keyboard,
-        GamePadState pad,
-        Func<Keys, bool> pressed,
-        Func<Buttons, bool> padPressed)
-    {
-        if (pressed(Keys.Tab) || padPressed(Buttons.RightShoulder))
-        {
-            _interface.NextGrid();
-        }
-
-        if (pressed(Keys.Up) || padPressed(Buttons.DPadUp))
-        {
-            _interface.NavigateGrid(ItemGridDirection.Up);
-        }
-
-        if (pressed(Keys.Down) || padPressed(Buttons.DPadDown))
-        {
-            _interface.NavigateGrid(ItemGridDirection.Down);
-        }
-
-        if (pressed(Keys.Left) || padPressed(Buttons.DPadLeft))
-        {
-            _interface.NavigateGrid(ItemGridDirection.Left);
-        }
-
-        if (pressed(Keys.Right) || padPressed(Buttons.DPadRight))
-        {
-            _interface.NavigateGrid(ItemGridDirection.Right);
-        }
-
-        if (pressed(Keys.X) || padPressed(Buttons.X))
-        {
-            _interface.BeginGridMove();
-        }
-
-        if (pressed(Keys.E))
-        {
-            _interface.EquipGrid();
-        }
-
-        if (padPressed(Buttons.Y))
-        {
-            _interface.EquipOrSplitGrid();
-        }
-
-        if (pressed(Keys.Enter) || pressed(Keys.Space) || padPressed(Buttons.A))
-        {
-            bool split = !padPressed(Buttons.A)
-                && (keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift));
-            _interface.ActivateGrid(split);
-        }
-
-        if (padPressed(Buttons.Back))
-        {
-            _interface.CancelGrid();
-        }
-
-        int hotbarSlot = _keys.PressedHotbarSlot();
-        if (hotbarSlot >= 0
-            && _interface.ActiveGridName == InventoryWindow.InventoryGrid
-            && _interface.SelectedCell >= 0)
-        {
-            _screens.Get<ItemGrids>().Apply(new ItemGridDrop(
-                InventoryWindow.InventoryGrid,
-                _interface.SelectedCell,
-                HotbarWindow.HotbarGrid,
-                hotbarSlot,
-                Split: false));
-        }
-    }
-
-    private void CloseOverlayAndItemWindows()
-    {
-        _screens.Get<QuestsWindow>().IsOpen = false;
-        _screens.Get<CombatLogWindow>().IsOpen = false;
-        _screens.Get<PartyWindow>().IsOpen = false;
-        _screens.Get<TradeWindow>().IsOpen = false;
-        _screens.Get<SettingsWindow>().IsOpen = false;
-        _screens.Get<KeyBindingsWindow>().IsOpen = false;
-        CloseItemWindows();
-    }
-
-    private void CloseItemWindows()
-    {
-        _screens.Get<ShopWindow>().IsOpen = false;
-        _screens.Get<InventoryWindow>().IsOpen = false;
-        _screens.Get<CharacterWindow>().IsOpen = false;
-        _screens.Get<EquipmentWindow>().IsOpen = false;
-    }
-
-    private void Stand()
-    {
-        if (_moving)
-        {
-            _moving = false;
-            _ = _graph.Session.SendMoveAsync(Heading.None, run: false);
-        }
-    }
-
-    private (Heading Heading, bool Run) HeldHeading(
-        KeyboardState keyboard,
-        GamePadState pad,
-        bool itemWindows)
-    {
-        if (itemWindows)
-        {
-            // While a window is open the arrows and pad navigate it; only WASD/Shift still walk.
-            int rawX = (keyboard.IsKeyDown(Keys.D) ? 1 : 0) - (keyboard.IsKeyDown(Keys.A) ? 1 : 0);
-            int rawY = (keyboard.IsKeyDown(Keys.S) ? 1 : 0) - (keyboard.IsKeyDown(Keys.W) ? 1 : 0);
-            bool rawRun = keyboard.IsKeyDown(Keys.LeftShift) || keyboard.IsKeyDown(Keys.RightShift);
-            return (MovementInput.ToHeading(rawX, rawY, 0f, 0f), rawRun);
-        }
-
-        int x = DigitalAxis(InputAction.MoveRight) - DigitalAxis(InputAction.MoveLeft);
-        int y = DigitalAxis(InputAction.MoveDown) - DigitalAxis(InputAction.MoveUp);
-        bool run = _inputState.IsDown(InputAction.Run);
-        InputSample sample = _inputState.Current;
-        return (MovementInput.ToHeading(x, y, sample.LeftStickX, sample.LeftStickY), run);
-    }
-
-    /// <summary>Whether a key, D-pad, or mouse binding of one movement action is active.</summary>
-    /// <param name="action">The movement action.</param>
-    /// <returns>One when a digital binding is held, otherwise zero.</returns>
-    /// <remarks>
-    /// The stick directions are left to <see cref="MovementInput"/>, which turns the analog axes into a
-    /// heading with every angle instead of collapsing them to the four cardinal actions.
-    /// </remarks>
-    private int DigitalAxis(InputAction action)
-    {
-        InputActionMap map = _inputState.Map;
-        InputSample sample = _inputState.Current;
-        foreach (InputBinding binding in map[action])
-        {
-            InputControl control = binding.Control;
-            if (control is InputControl.GamepadLeftStickUp
-                or InputControl.GamepadLeftStickDown
-                or InputControl.GamepadLeftStickLeft
-                or InputControl.GamepadLeftStickRight)
-            {
-                continue;
-            }
-
-            if (sample.IsActive(control, map.Deadzone))
-            {
-                return 1;
-            }
-        }
-
-        return 0;
-    }
-
-    private void Talk()
-    {
-        if (Nearest(EntityKind.Npc) is { } npc)
-        {
-            _screens.Context.Requests.Send(() => _graph.Session.InteractAsync(npc.Key));
-        }
-    }
-
-    private bool RunModuleBindings(KeyboardState keyboard)
-    {
-        var bindings = _graph.Modules.Client.Bindings;
-        if (bindings.Length == 0)
-        {
-            return false;
-        }
-
-        ReplicaEntity? target = Nearest(EntityKind.Npc, EntityKind.GroundItem, EntityKind.Effect);
-        var context = new InputContext(
-            target is { } found ? new EntityHandle(found.WireId.Value, 1) : EntityHandle.None,
-            target?.Kind,
-            target?.Npc);
-        var consumedInteract = false;
-
-        foreach (var binding in bindings)
-        {
-            if (TryKey(binding.Key, out Keys key)
-                && keyboard.IsKeyDown(key)
-                && _previous.IsKeyUp(key)
-                && binding.TryRun(in context, _graph.Session))
-            {
-                consumedInteract |= key == Keys.E;
-            }
-        }
-
-        return consumedInteract;
-    }
-
-    private static bool TryKey(InputControl control, out Keys key)
-    {
-        if (control is >= InputControl.A and <= InputControl.Z)
-        {
-            key = (Keys)((int)'A' + ((int)control - (int)InputControl.A));
-            return true;
-        }
-
-        if (control is >= InputControl.Digit0 and <= InputControl.Digit9)
-        {
-            key = (Keys)((int)'0' + ((int)control - (int)InputControl.Digit0));
-            return true;
-        }
-
-        key = control switch
-        {
-            InputControl.Space => Keys.Space,
-            InputControl.Enter => Keys.Enter,
-            InputControl.Escape => Keys.Escape,
-            InputControl.Tab => Keys.Tab,
-            InputControl.Shift => Keys.LeftShift,
-            InputControl.Control => Keys.LeftControl,
-            InputControl.Alt => Keys.LeftAlt,
-            InputControl.ArrowUp => Keys.Up,
-            InputControl.ArrowDown => Keys.Down,
-            InputControl.ArrowLeft => Keys.Left,
-            InputControl.ArrowRight => Keys.Right,
-            _ => Keys.None,
-        };
-        return key != Keys.None;
-    }
-
-    private ReplicaEntity? Nearest(params EntityKind[] kinds)
-    {
-        if (_screens.Player is not { } self)
-        {
-            return null;
-        }
-
-        ReplicaEntity? best = null;
-        long bestDistance = (long)ReachUnits * ReachUnits;
-        foreach (ReplicaEntity entity in _graph.World.Entities)
-        {
-            var corpse = entity.Kind == EntityKind.Npc && entity.Vitals is { MaxHp: > 0, Hp: <= 0 };
-            if (corpse || entity.Key == self.Key || !kinds.Contains(entity.Kind))
-            {
-                continue;
-            }
-
-            long x = entity.Position.World.X - self.Position.World.X;
-            long y = entity.Position.World.Y - self.Position.World.Y;
-            if ((x * x) + (y * y) <= bestDistance)
-            {
-                best = entity;
-                bestDistance = (x * x) + (y * y);
-            }
-        }
-
-        return best;
-    }
 
     private void Capture(string path)
     {

@@ -59,6 +59,12 @@ public abstract class ClientWindow(ScreenContext context) : ScreenPart(context)
     /// <returns><see langword="true"/> when no one else may read this frame.</returns>
     public virtual bool ReadCapturedKeys(ScreenKeys keys) => false;
 
+    /// <summary>Reads keys that work whenever playing and no text box has the keyboard.</summary>
+    /// <param name="keys">This frame's keys.</param>
+    public virtual void ReadAlwaysKeys(ScreenKeys keys)
+    {
+    }
+
     /// <summary>Reads keys while the window is open and no item window is.</summary>
     /// <param name="keys">This frame's keys.</param>
     public virtual void ReadOpenKeys(ScreenKeys keys)

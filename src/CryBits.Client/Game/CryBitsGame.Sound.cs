@@ -1,5 +1,4 @@
 using CryBits.Client.Screens.Menus;
-using CryBits.Client.Screens.Settings;
 using CryBits.Client.Audio;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
@@ -86,25 +85,10 @@ internal sealed partial class CryBitsGame
             _sound.Ambient(null, null, 0f, elapsed);
         }
 
-        // Keys answer at once, before the server does. A focused text box keeps them.
-        if (_screens.Get<MenusWindow>().Screen != "Hud" || Interface.GumInterface.HasKeyboardFocus)
+        // Keys answer at once, before the server does.
+        if (_screens.Get<MenusWindow>().Screen == "Hud")
         {
-            return;
-        }
-
-        if (_inputState.WasPressed(InputAction.Mute))
-        {
-            _screens.Get<SettingsWindow>().ToggleMute();
-        }
-
-        if (_inputState.WasPressed(InputAction.Attack))
-        {
-            _sound.Play("swing", varyPitch: true);
-        }
-
-        if (_inputState.WasPressed(InputAction.Pickup))
-        {
-            _sound.Play("pickup");
+            _input.ReadSoundKeys((cue, varyPitch) => _sound.Play(cue, varyPitch: varyPitch));
         }
     }
 

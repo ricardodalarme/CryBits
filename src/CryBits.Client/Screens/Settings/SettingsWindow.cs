@@ -67,6 +67,16 @@ public sealed class SettingsWindow(ScreenContext context) : ClientWindow(context
     });
 
     /// <inheritdoc />
+    public override void ReadAlwaysKeys(ScreenKeys keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+        if (keys.WasPressed(InputAction.Mute))
+        {
+            ToggleMute();
+        }
+    }
+
+    /// <inheritdoc />
     public override void Bind(InterfaceBindings b)
     {
         ScreenTexts texts = Context.Texts;
