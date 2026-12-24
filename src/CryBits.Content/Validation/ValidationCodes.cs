@@ -81,6 +81,9 @@ public static class ValidationCodes
     /// <summary>A reward meant for one player could be taken by two.</summary>
     public const string UnsafeSharedReward = "content.gameplay.unsafe-shared-reward";
 
+    /// <summary>A page that holds the player repeats with no way out.</summary>
+    public const string EndlessScene = "content.gameplay.endless-scene";
+
     /// <summary>A quest objective is malformed or there are too many.</summary>
     public const string InvalidQuest = "content.gameplay.invalid-quest";
 

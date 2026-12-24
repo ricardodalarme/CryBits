@@ -69,6 +69,29 @@ public sealed class SharedRewardValidationTests
         Assert.Contains(messages, static message => message.Contains("walks up, down, left or right", StringComparison.Ordinal));
     }
 
+    [Theory]
+    [InlineData(true, false, false, true)]
+    [InlineData(true, true, false, false)]
+    [InlineData(false, false, false, false)]
+    [InlineData(false, false, true, true)]
+    public void A_repeat_that_keeps_the_player_still_with_no_way_out_is_reported(
+        bool held, bool breaks, bool walks, bool warned)
+    {
+        EventCommand inside = breaks ? new BreakCommand()
+            : walks ? new WalkCommand(default, Core.Math.Direction.Up, 1)
+            : new WaitCommand(1);
+        var definition = new EventDefinition
+        {
+            Id = Shared,
+            Name = new("event.open"),
+            Pages = [new EventPage { HoldsPlayer = held, Commands = [new RepeatCommand([inside])] }],
+        };
+
+        var diagnostics = ContentValidator.Validate(ValidationTestData.CreateSnapshot(events: [definition])).Diagnostics;
+
+        Assert.Equal(warned, diagnostics.Any(static diagnostic => diagnostic.Code == ValidationCodes.EndlessScene));
+    }
+
     private static bool Warns(params EventCommand[] commands) => WarnsWith(null, commands);
 
     private static bool WarnsWith(EventDefinition? shared, params EventCommand[] commands)

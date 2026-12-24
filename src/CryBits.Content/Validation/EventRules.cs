@@ -33,6 +33,14 @@ internal static class EventRules
                 }
 
                 SharedRewards(context, definition, index, source);
+                if (Endless(Inline(context, page.Commands, EventProgram.MaxCallDepth), page.HoldsPlayer))
+                {
+                    context.Warning(
+                        ValidationCodes.EndlessScene,
+                        FormattableString.Invariant(
+                            $"'{path}' holds the player in a repeat with no way out. Add a 'Break' or 'End' inside it, or the server ends the event after two minutes."),
+                        source);
+                }
 
                 var count = 0;
                 Commands(context, page.Commands, source, path + ".commands", 0, ref count);
@@ -88,6 +96,40 @@ internal static class EventRules
             }
         }
     }
+
+    // A repeat nothing inside can leave, which keeps the player still: any on a held page, and elsewhere one
+    // that walks them.
+    private static bool Endless(ImmutableArray<EventCommand> commands, bool held) =>
+        commands.Any(command => command switch
+        {
+            RepeatCommand loop => (!Leaves(loop.Commands, inner: false) && (held || WalksPlayer(loop.Commands)))
+                || Endless(loop.Commands, held),
+            IfCommand branch => Endless(branch.Then, held) || Endless(branch.Else, held),
+            ChoicesCommand question => question.Choices.Any(choice => Endless(choice.Commands, held)),
+            _ => false,
+        });
+
+    private static bool WalksPlayer(ImmutableArray<EventCommand> commands) =>
+        !commands.IsDefault && commands.Any(static command => command switch
+        {
+            WalkCommand walk => walk.Npc.IsEmpty,
+            IfCommand branch => WalksPlayer(branch.Then) || WalksPlayer(branch.Else),
+            ChoicesCommand question => question.Choices.Any(static choice => WalksPlayer(choice.Commands)),
+            RepeatCommand loop => WalksPlayer(loop.Commands),
+            _ => false,
+        });
+
+    // A break inside a repeat of its own only leaves that one; an end leaves everything.
+    private static bool Leaves(ImmutableArray<EventCommand> commands, bool inner) =>
+        !commands.IsDefault && commands.Any(command => command switch
+        {
+            EndCommand => true,
+            BreakCommand => !inner,
+            IfCommand branch => Leaves(branch.Then, inner) || Leaves(branch.Else, inner),
+            ChoicesCommand question => question.Choices.Any(choice => Leaves(choice.Commands, inner)),
+            RepeatCommand loop => Leaves(loop.Commands, inner: true),
+            _ => false,
+        });
 
     // A reward for one player only, marked taken by a world variable a page reads, is safe only when the
     // page's first effects give it and set the variable together: only those are checked against the pages.

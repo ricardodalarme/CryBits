@@ -62,6 +62,12 @@ public sealed class EventSystem : ISystem
     /// <summary>How close to an event a player must be to use it, in world units.</summary>
     public const int InteractionRange = WorldUnits.PerTile + (WorldUnits.PerTile / 2);
 
+    /// <summary>
+    /// How long an event may keep a player still without asking them anything, in ticks. A longer one is
+    /// ended, so a mistake in it cannot lock a character up.
+    /// </summary>
+    public const int MaxHeldTicks = 30 * 120;
+
     // How often the pages a player sees are looked at again when nothing of theirs changed.
     private const int ViewCadence = 6;
 
@@ -530,6 +536,14 @@ public sealed class EventSystem : ISystem
             return;
         }
 
+        if (session.HeldSince >= 0 && context.Tick.Tick.Value - session.HeldSince > MaxHeldTicks)
+        {
+            End(key, session);
+            Write(context.World, actor, views.WithPrompt(default));
+            Reject(context, actor, 0, CommandRejectionReason.RateLimited);
+            return;
+        }
+
         for (var taken = 0; taken < StepsPerTick; taken++)
         {
             if (run.Step >= program.Length)
@@ -563,6 +577,7 @@ public sealed class EventSystem : ISystem
                     break;
                 case SayCommand:
                     Ask(context, actor, run, 0, views);
+                    session.HeldSince = -1;
                     Save(key, run);
                     session.Taken = 0;
                     return;
@@ -589,6 +604,7 @@ public sealed class EventSystem : ISystem
                     }
 
                     Ask(context, actor, run, offered, views);
+                    session.HeldSince = -1;
                     Save(key, run);
                     session.Taken = 0;
                     return;
@@ -602,7 +618,7 @@ public sealed class EventSystem : ISystem
 
                     if (now < session.ResumeAt)
                     {
-                        Pause(context, actor, run, page.HoldsPlayer, views);
+                        Pause(context, actor, session, run, page.HoldsPlayer, views);
                         Save(key, run);
                         session.Taken = 0;
                         return;
@@ -623,7 +639,7 @@ public sealed class EventSystem : ISystem
                 case FaceCommand face:
                     if (WaitsFor(context, actor, key, session, face.Npc))
                     {
-                        Pause(context, actor, run, page.HoldsPlayer, views);
+                        Pause(context, actor, session, run, page.HoldsPlayer, views);
                         Save(key, run);
                         session.Taken = 0;
                         return;
@@ -636,7 +652,7 @@ public sealed class EventSystem : ISystem
                     if (Walking(context, actor, key, session, run.Step, walk))
                     {
                         // A player being walked is held, or their own program would walk them elsewhere.
-                        Pause(context, actor, run, walk.Npc.IsEmpty || page.HoldsPlayer, views);
+                        Pause(context, actor, session, run, walk.Npc.IsEmpty || page.HoldsPlayer, views);
                         Save(key, run);
                         session.Taken = 0;
                         return;
@@ -645,7 +661,7 @@ public sealed class EventSystem : ISystem
                     run = run with { Step = run.Step + 1 };
                     break;
                 case EffectsCommand effects:
-                    Pause(context, actor, run, page.HoldsPlayer, views);
+                    Pause(context, actor, session, run, page.HoldsPlayer, views);
                     Apply(context, actor, key, session, run, effects, context.World.Read<EventViews>(actor));
                     return;
                 default:
@@ -654,14 +670,26 @@ public sealed class EventSystem : ISystem
             }
         }
 
-        Pause(context, actor, run, page.HoldsPlayer, views);
+        Pause(context, actor, session, run, page.HoldsPlayer, views);
         Save(key, run);
     }
 
     // An open prompt is what makes a player stand still; one without text shows nothing.
-    private static void Pause(in SystemContext context, EntityHandle actor, in EventRun run, bool hold, EventViews views) =>
+    private static void Pause(
+        in SystemContext context, EntityHandle actor, Session session, in EventRun run, bool hold, EventViews views)
+    {
+        if (!hold)
+        {
+            session.HeldSince = -1;
+        }
+        else if (session.HeldSince < 0)
+        {
+            session.HeldSince = context.Tick.Tick.Value;
+        }
+
         Write(context.World, actor, views.WithPrompt(
             hold ? new EventPrompt(new ContentId<EventDefinition>(run.Event), run.Page, run.Step, 0) : default));
+    }
 
     private void OpenShop(in SystemContext context, EntityHandle actor, ShopCommand command)
     {
@@ -948,6 +976,7 @@ public sealed class EventSystem : ISystem
         _stage.Release(key);
         session.WalkStep = -1;
         session.TakenSince = -1;
+        session.HeldSince = -1;
         _variables.SetText(VariableScope.Character, key.Value, EventRun.Key, string.Empty);
         session.Taken = 0;
         session.WaitStep = -1;
@@ -986,6 +1015,7 @@ public sealed class EventSystem : ISystem
         public int WalkStep = -1;
         public EntityHandle Walker;
         public long TakenSince = -1;
+        public long HeldSince = -1;
         public long ResumeAt;
         public readonly HashSet<Guid> Standing = [];
     }

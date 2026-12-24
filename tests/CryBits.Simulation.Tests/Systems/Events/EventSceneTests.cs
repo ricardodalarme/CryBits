@@ -8,6 +8,7 @@ using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Events;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Dialogues;
 using Kit = CryBits.Simulation.Tests.Systems.Dialogues.DialogueQuestTestKit;
@@ -178,6 +179,20 @@ public sealed class EventSceneTests
         game.Run(200);
 
         Assert.Equal(home, game.Position(npc));
+    }
+
+    [Fact]
+    public void A_scene_that_never_ends_lets_the_player_go_after_two_minutes()
+    {
+        var game = new Game(holds: true, new RepeatCommand([new WaitCommand(30)]));
+        var player = game.Join(1);
+        game.Use(player);
+        game.Run(EventSystem.MaxHeldTicks - 30);
+        Assert.True(game.Prompt(player).IsOpen);
+
+        game.Run(60);
+
+        Assert.False(game.Prompt(player).IsOpen);
     }
 
     [Fact]
