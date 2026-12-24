@@ -524,6 +524,15 @@ internal static class ReferenceRules
             }
         }
 
+        if (definition.Death.Respawn is { } respawn && !context.TryGetMap(respawn.Map, out _))
+        {
+            context.Error(
+                ValidationCodes.MissingMap,
+                FormattableString.Invariant(
+                    $"The respawn map '{respawn.Map.Value:D}' does not exist in the map catalog."),
+                ValidationSources.Map(definition.Id));
+        }
+
         foreach (var warp in definition.Warps)
         {
             if (!context.TryGetMap(warp.Target.Map, out _))

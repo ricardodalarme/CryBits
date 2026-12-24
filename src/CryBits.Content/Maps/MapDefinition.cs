@@ -65,6 +65,9 @@ public sealed record MapDefinition
     /// <summary>Whether players can hurt each other on this map.</summary>
     public MapFightRule FightRule { get; init; }
 
+    /// <summary>What this map changes about dying on it.</summary>
+    public MapDeathRule Death { get; init; }
+
     /// <summary>The ambient presentation settings of the map.</summary>
     public required MapEnvironment Environment { get; init; }
 

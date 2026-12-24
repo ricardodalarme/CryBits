@@ -81,6 +81,18 @@ internal static class MapSectionReader
             throw new SectionDecodeException("The map fight rule is not defined.", reader.Offset);
         }
 
+        var hasDeathPercent = reader.ReadBool();
+        var deathPercent = reader.ReadInt32();
+        WarpTarget? deathReturn = null;
+        if (reader.ReadBool())
+        {
+            deathReturn = new WarpTarget(
+                new MapId(RequireIdentity(reader.ReadGuid(), "respawn map")),
+                new TilePosition(reader.ReadInt32(), reader.ReadInt32()),
+                ReadDirection(ref reader, "respawn facing"));
+        }
+
+        var death = new MapDeathRule(hasDeathPercent ? deathPercent : null, deathReturn);
         var hasMusic = reader.ReadBool();
         var musicId = reader.ReadGuid();
         var music = hasMusic ? new AssetId(musicId) : (AssetId?)null;
@@ -240,6 +252,7 @@ internal static class MapSectionReader
             Name = name,
             Bounds = bounds,
             FightRule = fightRule,
+            Death = death,
             Environment = environment,
             AssetPalette = palette.MoveToImmutable(),
             Chunks = new ChunkIndex(entries.MoveToImmutable()),

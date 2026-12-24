@@ -68,7 +68,7 @@ public sealed class HostileNpcTests
         Assert.Equal(1, first.Deaths);
         Assert.Equal(1, first.DeathKillerMatches);
         Assert.True(first.Respawned, "the dead player must respawn.");
-        Assert.Equal(first.DeathTick + (DeathSystem.PlayerRespawnDelaySeconds * 30), first.RespawnTick);
+        Assert.Equal(first.DeathTick + (CryBits.Content.Rules.DeathRules.DefaultRespawnSeconds * 30), first.RespawnTick);
         Assert.Equal(ClassStart, first.RespawnPosition);
         Assert.Equal(AiTestKit.Map, first.RespawnMap);
         Assert.Equal(100, first.RespawnHp);

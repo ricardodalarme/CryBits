@@ -20,7 +20,7 @@ namespace CryBits.Simulation.Tests.Systems.Core;
 public sealed class DeathSystemTests
 {
     // Every scenario dies on tick 10 of a 30 Hz zone.
-    private const long RespawnAt = 10 + (DeathSystem.PlayerRespawnDelaySeconds * 30);
+    private const long RespawnAt = 10 + (CryBits.Content.Rules.DeathRules.DefaultRespawnSeconds * 30);
 
     /// <summary>Death clears combat, aggro, path, movement, and transfer state and emits the fact once.</summary>
     [Fact]
@@ -475,7 +475,7 @@ public sealed class DeathSystemTests
         }
 
         zone.RunPhase(SystemPhase.PostSimulation, RespawnAt + 1);
-        long secondRespawnAt = RespawnAt + 1 + (DeathSystem.PlayerRespawnDelaySeconds * 30);
+        long secondRespawnAt = RespawnAt + 1 + (CryBits.Content.Rules.DeathRules.DefaultRespawnSeconds * 30);
         Assert.Equal(secondRespawnAt, zone.World.Read<Spawn>(player).RespawnAtTick);
         Assert.Equal(1, zone.Events<EntityDiedEvent>().Length);
         Assert.Equal(0, zone.Events<EntityRespawnedEvent>().Length);

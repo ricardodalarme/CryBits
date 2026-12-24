@@ -386,6 +386,23 @@
                                     </StackPanel>
 
                                     <StackPanel Spacing="4">
+                                        <TextBlock Text="Dying on this map" FontWeight="SemiBold" FontSize="12" />
+                                        <TextBox
+                                            AutomationProperties.Name="Experience lost here"
+                                            PlaceholderText="Experience lost, % (empty: the game's rule)"
+                                            Text="{Binding DeathPercentText, Mode=TwoWay}" />
+                                        <ComboBox
+                                            HorizontalAlignment="Stretch"
+                                            AutomationProperties.Name="Return map"
+                                            ItemsSource="{Binding ReturnMapOptions}"
+                                            SelectedIndex="{Binding ReturnMapIndex, Mode=TwoWay}" />
+                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+                                            <TextBox AutomationProperties.Name="Return X" PlaceholderText="Tile X" Text="{Binding ReturnX, Mode=TwoWay}" />
+                                            <TextBox Grid.Column="1" AutomationProperties.Name="Return Y" PlaceholderText="Tile Y" Text="{Binding ReturnY, Mode=TwoWay}" />
+                                        </Grid>
+                                    </StackPanel>
+
+                                    <StackPanel Spacing="4">
                                         <TextBlock Text="Rectangular areas" FontWeight="SemiBold" FontSize="12" />
                                         <ListBox
                                             MaxHeight="80"

@@ -376,6 +376,19 @@ public sealed record SetMapFightRuleEdit(MapId MapId, MapFightRule Rule) : Works
         EditValidation.RequireMap(context, MapId) with { FightRule = Rule };
 }
 
+/// <summary>Sets what dying on a map costs and where it leads.</summary>
+/// <param name="MapId">The owning map identity.</param>
+/// <param name="Rule">What the map changes; the default follows the game's rule and the class start.</param>
+public sealed record SetMapDeathRuleEdit(MapId MapId, MapDeathRule Rule) : WorkspaceEdit
+{
+    /// <inheritdoc />
+    public override DocumentPath Path => DocumentPath.Map(MapId);
+
+    /// <inheritdoc />
+    internal override object? ApplyTo(IWorkspaceEditContext context, object? current) =>
+        EditValidation.RequireMap(context, MapId) with { Death = Rule };
+}
+
 /// <summary>
 /// Removes one rectangular area from a map.
 /// </summary>

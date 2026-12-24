@@ -1,3 +1,4 @@
+using CryBits.Content.Maps;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
@@ -93,15 +94,6 @@ namespace CryBits.Simulation.Systems.Death;
     Cadence = 1)]
 public sealed class DeathSystem : ISystem
 {
-    /// <summary>
-    /// How long a player stays dead before respawning at the class start, in seconds.
-    /// </summary>
-    /// <remarks>
-    /// Long enough to see the death animation: a death clip longer than this is cut off by the respawn.
-    /// Other characters are not affected, and a dead character's commands are refused meanwhile.
-    /// </remarks>
-    public const int PlayerRespawnDelaySeconds = 2;
-
     private readonly IPartyQuery? _parties;
     private MapCatalogCollision? _collision;
     private ContentSnapshot? _collisionContent;
@@ -187,7 +179,7 @@ public sealed class DeathSystem : ISystem
     }
 
     /// <summary>
-    /// Cancels a pending transfer only when it names this player's class start map and respawn tile, which
+    /// Cancels a pending transfer only when it names this player's recorded return place, which
     /// is the shape <see cref="RequestRespawnTransfer"/> writes.
     /// </summary>
     private static void CancelRespawnTransfer(in SystemContext context, World world, EntityHandle handle)
@@ -205,9 +197,15 @@ public sealed class DeathSystem : ISystem
 
         if (!context.Content.Definitions.Classes.TryGet(
                 world.Read<PlayerProfile>(handle).Class,
-                out var definition)
-            || definition.StartMap != transfer.TargetMap
-            || !IsRespawnTile(definition.StartPosition, transfer.TargetPosition)
+                out var definition))
+        {
+            return;
+        }
+
+        var ledger = world.Read<SpawnComponent>(handle);
+        var place = DeathPenalty.RecordedPlace(context.Content.Maps, definition, ledger.SpawnMap, ledger.SpawnTile);
+        if (place.Map != transfer.TargetMap
+            || !IsRespawnTile(place.Position, transfer.TargetPosition)
             || !context.Content.Maps.TryGet(transfer.TargetMap, out var targetMap)
             || targetMap.Definition.Zone != transfer.TargetZone)
         {
@@ -274,7 +272,7 @@ public sealed class DeathSystem : ISystem
         }
     }
 
-    /// <summary>Records a player death and respawns the player at the class start on the respawn tick.</summary>
+    /// <summary>Records a player death and brings the player back on the respawn tick.</summary>
     private void HandlePlayer(
         in SystemContext context,
         World world,
@@ -296,11 +294,39 @@ public sealed class DeathSystem : ISystem
         }
 
         var tick = context.Tick.Tick.Value;
-        var respawnAt = RespawnTick(tick, PlayerRespawnDelaySeconds, context.Tick.Rate.Hertz);
+        var respawnAt = RespawnTick(tick, context.Content.Rules.Death.RespawnSeconds, context.Tick.Rate.Hertz);
 
         ResolveDeath(context, world, handle, damage);
+        TakeExperience(context, world, handle);
         SchedulePlayerRespawn(context, world, handle, respawnAt);
     }
+
+    /// <summary>Takes the share of the level's experience the map's death rule asks for.</summary>
+    private static void TakeExperience(in SystemContext context, World world, EntityHandle handle)
+    {
+        if (!world.Has<ProgressionComponent>(handle))
+        {
+            return;
+        }
+
+        var progression = world.Read<ProgressionComponent>(handle);
+        context.Content.Definitions.Classes.TryGet(world.Read<PlayerProfile>(handle).Class, out var characterClass);
+        var left = DeathPenalty.ExperienceAfter(
+            context.Content.Rules.Progression,
+            characterClass,
+            progression.Level,
+            progression.Experience,
+            DeathPenalty.Percent(context.Content.Rules.Death, DeathMap(context, world, handle), progression.Level));
+        if (left != progression.Experience)
+        {
+            using var write = world.Write<ProgressionComponent>(handle);
+            write.Value = progression with { Experience = left };
+        }
+    }
+
+    // A dead character stays where it died, so its position names the map whose rules apply.
+    private static MapDefinition? DeathMap(in SystemContext context, World world, EntityHandle handle) =>
+        context.Content.Maps.TryGet(world.Read<Position>(handle).Map, out var map) ? map.Definition : null;
 
     /// <summary>Clears the transient combat state, snaps the corpse to its tile, and emits the death fact.</summary>
     private static EntityHandle? ResolveDeath(
@@ -460,22 +486,26 @@ public sealed class DeathSystem : ISystem
         EntityHandle handle,
         long respawnAt)
     {
+        // Decided here: a return place in another zone is reached after the map that chose it is left behind.
         var position = world.Read<Position>(handle);
         var spawnTile = position.Tile;
+        MapId spawnMap = default;
 
         if (world.Has<PlayerProfile>(handle)
             && context.Content.Definitions.Classes.TryGet(
                 world.Read<PlayerProfile>(handle).Class,
                 out var definition))
         {
-            spawnTile = definition.StartPosition;
+            var place = DeathPenalty.ReturnPlace(DeathMap(context, world, handle), definition);
+            spawnTile = place.Position;
+            spawnMap = place.Map;
         }
 
         if (world.Has<SpawnComponent>(handle))
         {
             var spawn = world.Read<SpawnComponent>(handle);
             using var write = world.Write<SpawnComponent>(handle);
-            write.Value = spawn with { SpawnTile = spawnTile, RespawnAtTick = respawnAt };
+            write.Value = spawn with { SpawnTile = spawnTile, RespawnAtTick = respawnAt, SpawnMap = spawnMap };
             return;
         }
 
@@ -488,7 +518,7 @@ public sealed class DeathSystem : ISystem
         structural.AddComponent(
             new AddComponentCommand<SpawnComponent>(
                 handle,
-                new SpawnComponent(ContentId<NpcDefinition>.Empty, spawnTile, 0, respawnAt)));
+                new SpawnComponent(ContentId<NpcDefinition>.Empty, spawnTile, 0, respawnAt, spawnMap)));
     }
 
     /// <summary>Restores a player at a free class-start tile and clears the death ledger.</summary>
@@ -508,9 +538,10 @@ public sealed class DeathSystem : ISystem
                 world.Read<PlayerProfile>(handle).Class,
                 out var definition))
         {
-            map = definition.StartMap;
-            tile = definition.StartPosition;
-            facing = definition.StartDirection;
+            var place = DeathPenalty.RecordedPlace(context.Content.Maps, definition, spawn.SpawnMap, spawn.SpawnTile);
+            map = place.Map;
+            tile = place.Position;
+            facing = place.Facing;
         }
 
         if (!TryFindRespawnTile(context, world, handle, map, tile, out tile))

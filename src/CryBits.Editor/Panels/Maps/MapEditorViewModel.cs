@@ -672,6 +672,89 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         }
     }
 
+    /// <summary>The share of experience a death takes here, in percent; empty follows the game's rule.</summary>
+    public string DeathPercentText
+    {
+        get => _map?.Definition.Death.ExperiencePercent?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        set
+        {
+            if (_map is not { } map)
+            {
+                return;
+            }
+
+            int? percent = null;
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var typed) || typed > 100)
+                {
+                    Status = "Type 0 to 100, or leave it empty to follow the game's rule.";
+                    return;
+                }
+
+                percent = typed;
+            }
+
+            SetDeathRule(map, map.Definition.Death with { ExperiencePercent = percent });
+        }
+    }
+
+    /// <summary>The places a death on this map can lead to: the class start, then every map.</summary>
+    public IReadOnlyList<string> ReturnMapOptions => ["The class start", .. _mapChoices];
+
+    /// <summary>The map a player who died here comes back on; zero is the class start.</summary>
+    public int ReturnMapIndex
+    {
+        get => _map?.Definition.Death.Respawn is { } respawn ? IndexOfMap(respawn.Map) + 1 : 0;
+        set
+        {
+            // The combo box reports -1 while its items reload.
+            if (_map is not { } map || value < 0 || value > _mapIds.Length || value == ReturnMapIndex)
+            {
+                return;
+            }
+
+            SetDeathRule(map, map.Definition.Death with
+            {
+                Respawn = value == 0
+                    ? null
+                    : new WarpTarget(_mapIds[value - 1], map.Definition.Death.Respawn?.Position ?? new TilePosition(1, 1), Direction.Down),
+            });
+        }
+    }
+
+    /// <summary>The column of the tile a player comes back on.</summary>
+    public string ReturnX
+    {
+        get => _map?.Definition.Death.Respawn?.Position.X.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        set => SetReturnTile(value, static (tile, x) => new TilePosition(x, tile.Y));
+    }
+
+    /// <summary>The row of the tile a player comes back on.</summary>
+    public string ReturnY
+    {
+        get => _map?.Definition.Death.Respawn?.Position.Y.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        set => SetReturnTile(value, static (tile, y) => new TilePosition(tile.X, y));
+    }
+
+    private void SetReturnTile(string text, Func<TilePosition, int, TilePosition> change)
+    {
+        if (_map is { } map
+            && map.Definition.Death.Respawn is { } respawn
+            && int.TryParse(text, NumberStyles.AllowLeadingSign, CultureInfo.InvariantCulture, out var value))
+        {
+            SetDeathRule(map, map.Definition.Death with { Respawn = respawn with { Position = change(respawn.Position, value) } });
+        }
+    }
+
+    private void SetDeathRule(MapContent map, MapDeathRule rule)
+    {
+        if (rule != map.Definition.Death)
+        {
+            _ = Apply(new SetMapDeathRuleEdit(map.Definition.Id, rule), coalesce: false);
+        }
+    }
+
     private string WeatherName(ContentId<WeatherDefinition>? id) =>
         id is not { } weather ? "none"
         : _definitions.Weathers.TryGet(weather, out var found) ? GameText.Read(_localization, found.Name)
@@ -1951,6 +2034,11 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         OnPropertyChanged(nameof(MapSummary));
         OnPropertyChanged(nameof(EnvironmentSummary));
         OnPropertyChanged(nameof(FightRuleIndex));
+        OnPropertyChanged(nameof(ReturnMapOptions));
+        OnPropertyChanged(nameof(ReturnMapIndex));
+        OnPropertyChanged(nameof(DeathPercentText));
+        OnPropertyChanged(nameof(ReturnX));
+        OnPropertyChanged(nameof(ReturnY));
         LoadMapChoices(snapshot.Assets);
         RefreshMapProperties(snapshot.Assets);
         FrameInvalidated?.Invoke(this, EventArgs.Empty);

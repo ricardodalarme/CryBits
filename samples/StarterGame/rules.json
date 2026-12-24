@@ -1,6 +1,11 @@
 {
   "fallbackLocale": "en",
   "tileSize": 16,
+  "death": {
+    "experiencePercent": 0,
+    "respawnSeconds": 10,
+    "protectedBelowLevel": 0
+  },
   "clock": {
     "dayMinutes": 24,
     "startHour": 8,

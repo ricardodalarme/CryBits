@@ -104,6 +104,28 @@ internal static class RulesMapper
             rules = rules with { Clock = MapClock(clock, source, diagnostics) };
         }
 
+        if (document.Death is { } death)
+        {
+            var mapped = new DeathRules
+            {
+                ExperiencePercent = death.ExperiencePercent ?? DeathRules.Default.ExperiencePercent,
+                RespawnSeconds = death.RespawnSeconds ?? DeathRules.Default.RespawnSeconds,
+                ProtectedBelowLevel = death.ProtectedBelowLevel ?? DeathRules.Default.ProtectedBelowLevel,
+            };
+            if (mapped.IsValid)
+            {
+                rules = rules with { Death = mapped };
+            }
+            else
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    "The 'death' group has a value out of range.",
+                    CompileSources.Entry(source, "death"),
+                    "Experience lost is 0 to 100 percent, the wait 0 to 3600 seconds, the protected level 0 or more.");
+            }
+        }
+
         return new MappedRules(rules, fallback);
     }
 

@@ -28,7 +28,7 @@ namespace CryBits.Server.Tests.Integration;
 public sealed class RespawnZoneTransferTests
 {
     // The harness server ticks at 30 Hz.
-    private const int RespawnDelayTicks = DeathSystem.PlayerRespawnDelaySeconds * 30;
+    private const int RespawnDelayTicks = CryBits.Content.Rules.DeathRules.DefaultRespawnSeconds * 30;
 
     private static readonly ZoneId SecondZone = new(Guid.Parse("12121212-1212-1212-1212-121212121212"));
     private static readonly ZoneId MissingZone = new(Guid.Parse("13131313-1313-1313-1313-131313131313"));
@@ -40,6 +40,36 @@ public sealed class RespawnZoneTransferTests
     private static readonly TilePosition VillageStart = new(4, 5);
     private static readonly TilePosition DistantRespawnTile = new(VillageStart.X + 2, VillageStart.Y);
     private static readonly EntityKey WitnessKey = new(Guid.Parse("b1000000-0000-4000-8000-0000000000aa"));
+
+    [Fact]
+    public async Task A_maps_return_place_in_another_zone_is_where_the_player_comes_back()
+    {
+        var back = new WarpTarget(TestData.Map, DistantRespawnTile, Direction.Left);
+        ContentSnapshot content = BuildContent(wildsDeath: new MapDeathRule(Respawn: back));
+        await using var harness = new OnlineServerHarness(
+            contentSnapshot: content,
+            withSecondZone: true,
+            systems: [new LevelingSystem(), new DeathSystem()]);
+        SessionActor actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
+        harness.Tick();
+        EntityKey key = harness.Zone.World.Entities.Key(actor.SpawnHandle);
+        await EnterWildsAsync(harness, actor, actor.SpawnHandle);
+        EntityHandle wildsHandle = FindByKey(harness.SecondZone!, key);
+
+        using (var write = harness.SecondZone!.World.Write<VitalsComponent>(wildsHandle))
+        {
+            write.Value = write.Value with { Hp = 0 };
+        }
+
+        harness.Tick();
+        TickUntilRespawn(harness);
+        harness.Tick();
+
+        var position = harness.Zone.World.Read<Position>(FindByKey(harness.Zone, key));
+        Assert.Equal(back.Map, position.Map);
+        Assert.Equal(back.Position, position.Tile);
+        Assert.Equal(back.Facing, position.Facing);
+    }
 
     [Fact]
     public async Task A_player_who_dies_in_the_wilds_respawns_in_the_village_zone_and_is_replicated_there()
@@ -253,7 +283,7 @@ public sealed class RespawnZoneTransferTests
         }
 
         // The corpse stays for the respawn delay, then travels.
-        for (var tick = 0; tick < (DeathSystem.PlayerRespawnDelaySeconds * 30) + 8; tick++)
+        for (var tick = 0; tick < (CryBits.Content.Rules.DeathRules.DefaultRespawnSeconds * 30) + 8; tick++)
         {
             harness.Tick();
         }
@@ -515,7 +545,8 @@ public sealed class RespawnZoneTransferTests
         MapId? classStartMap = null,
         bool includeMissingMap = false,
         bool includeInvalidRespawnWarps = false,
-        bool warpByArea = false)
+        bool warpByArea = false,
+        MapDeathRule wildsDeath = default)
     {
         ContentSnapshot basic = OnlineServerHarness.BuildContent();
         MapContent source = basic.Maps.Get(TestData.Map);
@@ -555,6 +586,7 @@ public sealed class RespawnZoneTransferTests
             Id = SecondMapId,
             Zone = SecondZone,
             Warps = wildsWarps,
+            Death = wildsDeath,
         };
         MapDefinition otherVillageDefinition = source.Definition with
         {

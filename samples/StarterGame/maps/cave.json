@@ -111,6 +111,17 @@
     }
   ],
   "revision": 1,
+  "death": {
+    "experiencePercent": 5,
+    "respawn": {
+      "map": "d998084d-88e9-5e63-a13c-64f734d2b9a5",
+      "position": {
+        "x": 30,
+        "y": 6
+      },
+      "facing": "down"
+    }
+  },
   "chunks": [
     {
       "x": 0,

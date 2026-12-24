@@ -636,6 +636,9 @@ internal static class ContentSectionWriters
         writer.WriteInt32(rules.Clock.DawnHour);
         writer.WriteInt32(rules.Clock.DuskHour);
         writer.WriteInt32(rules.Clock.NightDarkness);
+        writer.WriteInt32(rules.Death.ExperiencePercent);
+        writer.WriteInt32(rules.Death.RespawnSeconds);
+        writer.WriteInt32(rules.Death.ProtectedBelowLevel);
         return writer.ToArray();
     }
 
@@ -769,6 +772,17 @@ internal static class ContentSectionWriters
             writer.WriteInt32(definition.Bounds.Width);
             writer.WriteInt32(definition.Bounds.Height);
             writer.WriteByte((byte)definition.FightRule);
+            writer.WriteBool(definition.Death.ExperiencePercent.HasValue);
+            writer.WriteInt32(definition.Death.ExperiencePercent ?? 0);
+            writer.WriteBool(definition.Death.Respawn.HasValue);
+            if (definition.Death.Respawn is { } respawn)
+            {
+                writer.WriteGuid(respawn.Map.Value);
+                writer.WriteInt32(respawn.Position.X);
+                writer.WriteInt32(respawn.Position.Y);
+                writer.WriteByte((byte)respawn.Facing);
+            }
+
             WriteOptionalGuid(writer, definition.Environment.Music?.Value);
             writer.WriteInt32(definition.Environment.Darkness);
             WriteOptionalGuid(writer, definition.Environment.Weather?.Value);

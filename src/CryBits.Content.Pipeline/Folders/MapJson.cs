@@ -17,7 +17,8 @@ internal static class MapJson
     internal static byte[] Write(MapContent map)
     {
         var definition = map.Definition;
-        var head = Encoding.UTF8.GetString(ProjectFolder.Serialize(Head(definition))).TrimEnd('\n', '}');
+        // Only the outer brace comes off: the last property may itself be an object.
+        var head = Encoding.UTF8.GetString(ProjectFolder.Serialize(Head(definition))).TrimEnd('\n')[..^1].TrimEnd('\n');
         var chunks = map.Chunks.Values
             .OrderBy(static chunk => chunk.Coord.X)
             .ThenBy(static chunk => chunk.Coord.Y)
@@ -121,6 +122,22 @@ internal static class MapJson
         if (map.FightRule != MapFightRule.Game)
         {
             head["fightRule"] = Name(map.FightRule);
+        }
+
+        if (map.Death != default)
+        {
+            var death = new JsonObject();
+            if (map.Death.ExperiencePercent is { } percent)
+            {
+                death["experiencePercent"] = percent;
+            }
+
+            if (map.Death.Respawn is { } respawn)
+            {
+                death["respawn"] = Target(respawn);
+            }
+
+            head["death"] = death;
         }
 
         if (!map.Areas.IsEmpty)

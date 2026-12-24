@@ -57,6 +57,7 @@ internal static class MapMapper
             Name = new LocalizationKey(AuthoringValues.Text(diagnostics, document.Name, source, "name")),
             Bounds = MapBounds(diagnostics, document.Bounds, source),
             FightRule = FightRule(diagnostics, document.FightRule, source),
+            Death = Death(diagnostics, document.Death, source),
             Environment = MapEnvironment(diagnostics, document.Environment, source),
             AssetPalette = MapPalette(diagnostics, document.AssetPalette, source),
             Spawns = MapSpawns(diagnostics, document.Spawns, source),
@@ -71,6 +72,32 @@ internal static class MapMapper
             : [];
 
         return new MapDraft(definition, chunks, relativePath);
+    }
+
+    private static MapDeathRule Death(CompileDiagnosticBag diagnostics, MapDeathDto? dto, string source)
+    {
+        if (dto is null)
+        {
+            return default;
+        }
+
+        var deathSource = CompileSources.Entry(source, "death");
+        if (dto.ExperiencePercent is < 0 or > 100)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                "The experience a death takes on this map is 0 to 100 percent.",
+                CompileSources.Entry(deathSource, "experiencePercent"),
+                "Type 0 to 100, or remove it to follow the game's rule.");
+        }
+
+        WarpTarget? respawn = dto.Respawn is { } target
+            ? new WarpTarget(
+                new MapId(AuthoringValues.RequiredGuid(diagnostics, target.Map, deathSource, "respawn.map")),
+                MapPosition(diagnostics, target.Position, deathSource, "respawn.position"),
+                AuthoringValues.Enum<Direction>(diagnostics, target.Facing, deathSource, "respawn.facing"))
+            : null;
+        return new MapDeathRule(dto.ExperiencePercent, respawn);
     }
 
     private static MapFightRule FightRule(CompileDiagnosticBag diagnostics, string? text, string source)

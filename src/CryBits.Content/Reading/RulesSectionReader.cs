@@ -101,7 +101,14 @@ internal static class RulesSectionReader
             NightDarkness = reader.ReadInt32(),
         };
 
+        var death = new DeathRules
+        {
+            ExperiencePercent = reader.ReadInt32(),
+            RespawnSeconds = reader.ReadInt32(),
+            ProtectedBelowLevel = reader.ReadInt32(),
+        };
+
         reader.EnsureEnd();
-        return new GameRules(movement, combat, vitals, progression, loot, shops) { TileSize = tileSize, FairPlay = fairPlay, Clock = clock };
+        return new GameRules(movement, combat, vitals, progression, loot, shops) { TileSize = tileSize, FairPlay = fairPlay, Clock = clock, Death = death };
     }
 }
