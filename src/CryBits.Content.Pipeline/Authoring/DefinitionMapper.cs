@@ -683,6 +683,9 @@ internal static class DefinitionMapper
             FlashMs = dto.FlashMs ?? effectDefaults.FlashMs,
             Sound = Asset(dto.Sound, "sound"),
             SoundDelayMs = dto.SoundDelayMs ?? 0,
+            Priority = dto.Priority is null
+                ? effectDefaults.Priority
+                : AuthoringValues.Enum<VisualEffectPriority>(diagnostics, dto.Priority, source, "priority"),
         };
     }
 

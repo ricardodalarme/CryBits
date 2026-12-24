@@ -1195,6 +1195,11 @@ internal static class DefinitionJson
             json["flashMs"] = value.FlashMs;
         }
 
+        if (value.Priority != VisualEffectPriority.Normal)
+        {
+            json["priority"] = Name(value.Priority);
+        }
+
         Optional(json, "sound", value.Sound?.Value.ToString("D"));
         if (value.SoundDelayMs != 0)
         {

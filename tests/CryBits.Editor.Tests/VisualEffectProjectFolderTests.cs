@@ -48,6 +48,7 @@ public sealed class VisualEffectProjectFolderTests : IDisposable
             FlashOpacity = 30,
             FlashColor = new LookTint(9, 8, 7),
             FlashMs = 90,
+            Priority = VisualEffectPriority.High,
         };
 
         await Save(new AddDefinitionEdit<VisualEffectDefinition>(authored));

@@ -331,6 +331,7 @@ internal static class ContentSectionWriters
             writer.WriteInt32(definition.FlashMs);
             WriteOptionalGuid(writer, definition.Sound?.Value);
             writer.WriteInt32(definition.SoundDelayMs);
+            writer.WriteByte((byte)definition.Priority);
         }
     }
 

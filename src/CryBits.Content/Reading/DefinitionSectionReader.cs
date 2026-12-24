@@ -1307,6 +1307,7 @@ internal static class DefinitionSectionReader
                 FlashMs = reader.ReadInt32(),
                 Sound = ReadOptionalAsset(ref reader),
                 SoundDelayMs = reader.ReadInt32(),
+                Priority = ReadEnumValue<VisualEffectPriority>(reader.ReadByte(), "effect priority", reader.Offset),
             });
         }
 

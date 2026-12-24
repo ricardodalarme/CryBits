@@ -4,6 +4,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Atmosphere;
 using CryBits.Rendering.DrawLists;
+using CryBits.Rendering.Scenes;
 
 namespace CryBits.Rendering.Effects;
 
@@ -14,10 +15,13 @@ public delegate VisualAnchors? VisualLocator(EntityKey subject);
 /// <summary>The visual effects that are playing.</summary>
 public sealed class VisualStage
 {
-    /// <summary>The most effects playing at once; the oldest makes room for a new one.</summary>
+    /// <summary>
+    /// The most effects playing at once. A new one takes the place of the least important: others' before
+    /// the viewer's, then by priority, then the oldest.
+    /// </summary>
     public const int Capacity = 128;
 
-    /// <summary>The most particles of all effects drawn at once; the oldest effects lose theirs first.</summary>
+    /// <summary>The most particles of all effects drawn at once; the least important effects lose theirs first.</summary>
     public const int ParticleBudget = 2_000;
 
     /// <summary>The most particles of other characters' effects when the player asked for fewer.</summary>
@@ -71,12 +75,27 @@ public sealed class VisualStage
             return;
         }
 
+        var started = new Playing(effect, seed, subject, at) { Now = at };
         if (_playing.Count >= Capacity)
         {
-            _playing.RemoveAt(0);
+            var least = 0;
+            for (var index = 1; index < _playing.Count; index++)
+            {
+                if (Rank(_playing[index]) < Rank(_playing[least]))
+                {
+                    least = index;
+                }
+            }
+
+            if (Rank(_playing[least]) > Rank(started))
+            {
+                return;
+            }
+
+            _playing.RemoveAt(least);
         }
 
-        _playing.Add(new Playing(effect, seed, subject, at) { Now = at });
+        _playing.Add(started);
 
         // A full list drops the new light and never one that is shining.
         if (effect.LightRadius > 0 && _glows.Count < Capacity)
@@ -116,26 +135,27 @@ public sealed class VisualStage
         }
     }
 
-    /// <summary>Appends every playing effect.</summary>
+    /// <summary>Appends every playing effect that can be seen.</summary>
     /// <param name="into">The list being built.</param>
     /// <param name="pixel">The side of one art pixel in world units.</param>
     /// <param name="assets">Gives the size of each picture.</param>
-    public void Draw(DrawListBuilder into, int pixel, AssetCatalog? assets = null)
+    /// <param name="view">What is on screen, in world units; effects that cannot reach it are not drawn.</param>
+    public void Draw(DrawListBuilder into, int pixel, AssetCatalog? assets = null, RectF? view = null)
     {
         var left = ParticleBudget;
         var fewer = FewerBudget;
-        // The viewer's own effects first: they are what must not be lost.
-        for (var own = 1; own >= 0; own--)
+        // Most important first, newest first within that: they are what must not lose particles.
+        for (var rank = MaxRank; rank >= 0; rank--)
         {
             for (var index = _playing.Count - 1; index >= 0; index--)
             {
                 var playing = _playing[index];
-                if (IsViewers(playing) != (own == 1))
+                if (Rank(playing) != rank || (view is { } screen && !playing.CanReach(screen, pixel, assets)))
                 {
                     continue;
                 }
 
-                var reduced = LessEffects && own == 0;
+                var reduced = LessEffects && !IsViewers(playing);
                 var drawn = VisualEffectField.Add(
                     into, playing.Effect, playing.Seed, playing.AgeMs, playing.Origin, playing.Now, pixel, assets,
                     reduced ? Math.Min(left, fewer) : left, reduced ? 3 : 1, ReduceFlashing);
@@ -272,6 +292,12 @@ public sealed class VisualStage
             ((int)(ArtMath.Scramble(step + 7919) % span) - strength) * pixel);
     }
 
+    private const int Priorities = (int)VisualEffectPriority.High + 1;
+
+    private const int MaxRank = (2 * Priorities) - 1;
+
+    private int Rank(Playing playing) => (IsViewers(playing) ? Priorities : 0) + (int)playing.Effect.Priority;
+
     private bool IsViewers(Playing playing) => playing.Subject != EntityKey.Empty && playing.Subject == Viewer;
 
     private sealed class Glow(VisualEffectDefinition effect, EntityKey subject, WorldPosition at)
@@ -309,5 +335,20 @@ public sealed class VisualStage
         public double AgeMs { get; set; }
 
         public bool? MayFlash { get; set; }
+
+        private int? _reach;
+
+        // Both where it started and where its character is now: parts may follow or stay.
+        public bool CanReach(in RectF view, int pixel, AssetCatalog? assets)
+        {
+            var reach = (_reach ??= VisualEffectField.Reach(Effect, assets)) * pixel;
+            return Touches(view, Origin, reach) || Touches(view, Now, reach);
+        }
+
+        private static bool Touches(in RectF view, in VisualAnchors at, int reach) =>
+            at.Feet.X + reach >= view.X
+            && at.Feet.X - reach <= view.X + view.Width
+            && at.Feet.Y + reach >= view.Y
+            && at.Head.Y - reach <= view.Y + view.Height;
     }
 }

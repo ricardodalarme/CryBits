@@ -165,6 +165,73 @@ public sealed class VisualEffectFieldTests
     }
 
     [Fact]
+    public void A_full_stage_drops_the_least_important_effect_first()
+    {
+        var viewer = new EntityKey(Guid.Parse("e27f0000-0000-4000-8000-000000000010"));
+        var stage = new VisualStage { Viewer = viewer };
+        var high = Burst with { Priority = VisualEffectPriority.High, Particles = [Burst.Particles[0] with { Count = 1 }] };
+        var low = Burst with { Priority = VisualEffectPriority.Low };
+        stage.Start(high, 1, EntityKey.Empty, Anchors);
+        for (var index = 1; index < VisualStage.Capacity; index++)
+        {
+            stage.Start(Burst, (uint)index, viewer, Anchors);
+        }
+
+        // Nothing is less important than a low effect of someone else, so it does not get in.
+        stage.Start(low, 2, EntityKey.Empty, Anchors);
+
+        var into = new DrawListBuilder();
+        stage.Advance(0.1, static _ => null);
+        stage.Draw(into, 64);
+        Assert.Equal(VisualStage.Capacity, stage.Count);
+        Assert.Equal(((VisualStage.Capacity - 1) * 12) + 1, into.Build().Count);
+
+        // The viewer's own takes the place of the other's effect, high as it is.
+        stage.Start(Burst, 3, viewer, Anchors);
+        into = new DrawListBuilder();
+        stage.Advance(0, static _ => null);
+        stage.Draw(into, 64);
+        Assert.Equal(VisualStage.Capacity * 12, into.Build().Count);
+    }
+
+    [Fact]
+    public void An_effect_that_cannot_reach_the_screen_is_not_drawn()
+    {
+        var stage = new VisualStage();
+        stage.Start(Burst, 1, EntityKey.Empty, Anchors);
+        stage.Advance(0.1, static _ => null);
+
+        var away = new DrawListBuilder();
+        stage.Draw(away, 64, view: new RectF(1_000_000, 1_000_000, 10_000, 10_000));
+        var near = new DrawListBuilder();
+        stage.Draw(near, 64, view: new RectF(9_000, 9_000, 2_000, 2_000));
+
+        Assert.True(away.Build().IsEmpty);
+        Assert.False(near.Build().IsEmpty);
+        Assert.Equal(1, stage.Count);
+    }
+
+    [Fact]
+    public void The_reach_of_an_effect_covers_every_particle_it_draws()
+    {
+        var wild = Burst with
+        {
+            Particles = [new VisualEffectParticles { Count = 200, LifeMs = 1000, Speed = 300, Gravity = 500, AreaRadius = 20, OffsetX = 30 }],
+        };
+        var reach = VisualEffectField.Reach(wild) * 64;
+
+        for (var age = 0; age < 1000; age += 50)
+        {
+            foreach (var command in Draw(wild, 5, age))
+            {
+                var rect = Assert.IsType<DrawQuad>(command).Destination;
+                Assert.InRange(rect.X, Anchors.Feet.X - reach - 64, Anchors.Feet.X + reach + 64);
+                Assert.InRange(rect.Y, Anchors.Head.Y - reach - 64, Anchors.Feet.Y + reach + 64);
+            }
+        }
+    }
+
+    [Fact]
     public void A_picture_shows_its_frames_in_order_and_then_goes()
     {
         var sheet = new AssetId(Guid.Parse("e27f0000-0000-4000-8000-0000000000a1"));

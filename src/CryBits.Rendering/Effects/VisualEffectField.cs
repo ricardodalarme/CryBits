@@ -59,6 +59,39 @@ public static class VisualEffectField
         return drawn;
     }
 
+    /// <summary>
+    /// How far from its character an effect can draw, in art pixels: the longest flight of a particle or
+    /// the far edge of a picture. It never says less than the truth.
+    /// </summary>
+    /// <param name="effect">The effect.</param>
+    /// <param name="assets">Gives the size of each picture; without it pictures are left out.</param>
+    public static int Reach(VisualEffectDefinition effect, AssetCatalog? assets = null)
+    {
+        ArgumentNullException.ThrowIfNull(effect);
+        var reach = 0.0;
+        foreach (var group in effect.Particles)
+        {
+            var seconds = group.LifeMs / 1000.0;
+            var flight = (Math.Abs(group.Speed) * seconds) + (0.5 * Math.Abs(group.Gravity) * seconds * seconds);
+            var offset = Math.Max(Math.Abs(group.OffsetX), Math.Abs(group.OffsetY));
+            reach = Math.Max(reach, offset + group.AreaRadius + flight + Math.Max(group.SizeStart, group.SizeEnd));
+        }
+
+        foreach (var picture in effect.Pictures)
+        {
+            if (assets is null || !assets.TryGet(picture.Picture, out var asset))
+            {
+                continue;
+            }
+
+            var side = Math.Max(asset.Width / Math.Max(1, picture.Columns), asset.Height / Math.Max(1, picture.Rows));
+            var offset = Math.Max(Math.Abs(picture.OffsetX), Math.Abs(picture.OffsetY));
+            reach = Math.Max(reach, offset + (side * picture.ScalePercent / 200.0));
+        }
+
+        return (int)Math.Ceiling(reach);
+    }
+
     private static void AddPicture(
         DrawListBuilder into,
         VisualEffectPicture picture,
