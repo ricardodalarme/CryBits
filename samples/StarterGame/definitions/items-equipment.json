@@ -140,7 +140,16 @@
           "amount": -1
         }
       ],
-      "effects": []
+      "effects": [],
+      "weapon": {
+        "shape": "circle",
+        "rangeTiles": 1,
+        "attackTicks": 39,
+        "maxTargets": 3,
+        "damagePercent": 100,
+        "projectileSpeed": 0,
+        "swingSound": "53e7c6b4-ecdd-5174-beaf-4eab2236af16"
+      }
     },
     {
       "id": "1252967e-5cee-567b-8290-f7091dfaaea2",
@@ -159,7 +168,16 @@
           "amount": 11
         }
       ],
-      "effects": []
+      "effects": [],
+      "weapon": {
+        "shape": "line",
+        "rangeTiles": 2,
+        "attackTicks": 27,
+        "maxTargets": 0,
+        "damagePercent": 100,
+        "projectileSpeed": 0,
+        "swingSound": "2f610397-d488-53e0-96b2-e6e454b00020"
+      }
     },
     {
       "id": "7bf9051f-c3bd-5cb3-b331-d9f9f6fb33e8",
@@ -402,6 +420,86 @@
         }
       ],
       "effects": []
+    },
+    {
+      "id": "e2101000-0000-4000-8000-000000000001",
+      "name": "item.dagger.name",
+      "description": "item.dagger.description",
+      "icon": "32d20373-3cc9-5a2b-b0f1-6324795a1746",
+      "kind": "equipment",
+      "stackable": false,
+      "maxStack": 1,
+      "equipSlot": "weapon",
+      "price": 45,
+      "potionExperience": 0,
+      "modifiers": [
+        {
+          "kind": "strength",
+          "amount": 2
+        },
+        {
+          "kind": "agility",
+          "amount": 3
+        }
+      ],
+      "effects": [],
+      "weapon": {
+        "shape": "arc",
+        "rangeTiles": 1,
+        "attackTicks": 11,
+        "maxTargets": 1,
+        "damagePercent": 60,
+        "projectileSpeed": 0,
+        "swingSound": "411dc921-f2a0-57b4-b418-c1e12b33a022"
+      },
+      "category": "f4000000-0000-4000-8000-000000000002",
+      "appearance": {
+        "addLayers": [
+          {
+            "role": "weapon",
+            "sheet": "a1000000-0000-4000-8000-000000000004",
+            "order": 100,
+            "directionOrder": [
+              -1,
+              100,
+              100,
+              100
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "e2101000-0000-4000-8000-000000000002",
+      "name": "item.hunting_bow.name",
+      "description": "item.hunting_bow.description",
+      "icon": "6cc86109-bff4-5837-bb48-41f4cda3bb24",
+      "kind": "equipment",
+      "stackable": false,
+      "maxStack": 1,
+      "equipSlot": "weapon",
+      "price": 90,
+      "potionExperience": 0,
+      "modifiers": [
+        {
+          "kind": "strength",
+          "amount": 3
+        },
+        {
+          "kind": "agility",
+          "amount": 1
+        }
+      ],
+      "effects": [],
+      "weapon": {
+        "shape": "projectile",
+        "rangeTiles": 7,
+        "attackTicks": 33,
+        "maxTargets": 1,
+        "damagePercent": 80,
+        "projectileSpeed": 384,
+        "swingSound": "2d9fd163-9dfa-5ada-b52d-c40bfcffe457"
+      }
     }
   ]
 }

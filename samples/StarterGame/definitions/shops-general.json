@@ -23,6 +23,16 @@
           "sellPrice": 22
         },
         {
+          "item": "e2101000-0000-4000-8000-000000000001",
+          "buyPrice": 45,
+          "sellPrice": 22
+        },
+        {
+          "item": "e2101000-0000-4000-8000-000000000002",
+          "buyPrice": 90,
+          "sellPrice": 45
+        },
+        {
           "item": "0b1de99b-9414-59df-a0c0-9fbb9833456c",
           "buyPrice": 60,
           "sellPrice": 30
