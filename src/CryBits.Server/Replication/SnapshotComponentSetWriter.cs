@@ -189,6 +189,14 @@ public sealed class SnapshotComponentSetWriter
         SnapshotComponentBodyCodec.WriteCasting(_buffer, value);
     }
 
+    /// <summary>Writes an <c>EventViews</c> entry.</summary>
+    /// <param name="value">The event pages the player sees.</param>
+    public void WriteEventViews(in EventViews value)
+    {
+        Begin(SnapshotComponentId.EventViews, SnapshotComponentBodyCodec.EventViewsBodySize(in value));
+        SnapshotComponentBodyCodec.WriteEventViews(_buffer, value);
+    }
+
     /// <summary>Writes a <c>Progression</c> entry.</summary>
     /// <param name="value">Progression to encode.</param>
     public void WriteProgression(in Progression value)

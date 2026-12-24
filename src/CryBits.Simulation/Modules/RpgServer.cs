@@ -10,6 +10,7 @@ using CryBits.Simulation.Systems.Combat;
 using CryBits.Simulation.Systems.Death;
 using CryBits.Simulation.Systems.Dialogues;
 using CryBits.Simulation.Systems.Equipment;
+using CryBits.Simulation.Systems.Events;
 using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Simulation.Systems.Hotbar;
 using CryBits.Simulation.Systems.Inventory;
@@ -214,6 +215,9 @@ public sealed class RpgServer : IServerModule
             static s => s.AddSystem(
                 services => new MapAreaSystem(Optional<VariableStore>(services), Require<PartyRegistry>(services)),
                 name: "rpg.map_area"),
+            static s => s.AddSystem(
+                services => new EventSystem(Optional<VariableStore>(services), Require<PartyRegistry>(services)),
+                name: "rpg.events"),
             static s => s.AddSystem(
                 services => new CombatSystem(Require<PartyRegistry>(services), Optional<VariableStore>(services)),
                 name: "rpg.combat"),

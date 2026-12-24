@@ -120,8 +120,11 @@ public static class SnapshotComponentId
     /// <summary>The spell being prepared and the projectiles in flight. Public.</summary>
     public const ushort Casting = 26;
 
+    /// <summary>What a player sees of the events on their map.</summary>
+    public const ushort EventViews = 27;
+
     /// <summary>The highest id this build declares.</summary>
-    public const ushort Highest = Casting;
+    public const ushort Highest = EventViews;
 
     /// <summary>Returns whether this build declares <paramref name="id"/>.</summary>
     /// <param name="id">Component id to test.</param>

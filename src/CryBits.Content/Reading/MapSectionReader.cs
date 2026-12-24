@@ -54,7 +54,7 @@ internal static class MapSectionReader
     internal static MapCatalog Read(ReadOnlySpan<byte> payload)
     {
         var reader = new SectionPayloadReader(payload);
-        reader.ReadHeader(MapsMagic, "maps", 3);
+        reader.ReadHeader(MapsMagic, "maps", 4);
 
         var count = reader.ReadUInt32();
         reader.EnsureCount(count, 48);
@@ -176,6 +176,24 @@ internal static class MapSectionReader
             npcs.Add(new NpcPlacement(npc, position, respawn, world));
         }
 
+        var eventCount = reader.ReadUInt32();
+        reader.EnsureCount(eventCount, 42);
+        var events = ImmutableArray.CreateBuilder<EventPlacement>(checked((int)eventCount));
+        for (var i = 0; i < eventCount; i++)
+        {
+            var key = RequireIdentity(reader.ReadGuid(), "map event");
+            var definitionId = new ContentId<Definitions.EventDefinition>(RequireIdentity(reader.ReadGuid(), "map event"));
+            var position = new TilePosition(reader.ReadInt32(), reader.ReadInt32());
+            var width = reader.ReadByte();
+            var height = reader.ReadByte();
+            if (width is < 1 or > EventPlacement.MaxTiles || height is < 1 or > EventPlacement.MaxTiles)
+            {
+                throw new SectionDecodeException("A map event has an impossible size.", reader.Offset);
+            }
+
+            events.Add(new EventPlacement(key, definitionId, position, width, height));
+        }
+
         var warpCount = reader.ReadUInt32();
         reader.EnsureCount(warpCount, 29);
         var warps = ImmutableArray.CreateBuilder<WarpEdge>(checked((int)warpCount));
@@ -258,6 +276,7 @@ internal static class MapSectionReader
             Chunks = new ChunkIndex(entries.MoveToImmutable()),
             Spawns = spawns.MoveToImmutable(),
             Npcs = npcs.MoveToImmutable(),
+            Events = events.MoveToImmutable(),
             Warps = warps.MoveToImmutable(),
             Areas = areas.MoveToImmutable(),
             Revision = revision,

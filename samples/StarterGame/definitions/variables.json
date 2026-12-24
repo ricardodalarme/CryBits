@@ -31,6 +31,16 @@
       "kind": "switch",
       "scope": "character",
       "lifetime": "forever"
+    },
+    {
+      "id": "f7000000-0000-4000-8000-000000000010",
+      "name": "variable.village_gate.name",
+      "description": "variable.village_gate.description",
+      "key": "village_gate",
+      "folder": "Village",
+      "kind": "switch",
+      "scope": "world",
+      "lifetime": "forever"
     }
   ]
 }

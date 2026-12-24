@@ -93,4 +93,7 @@ public static class ComponentId
 
     /// <summary>The spell being prepared and the projectiles in flight.</summary>
     public const ushort Casting = 26;
+
+    /// <summary>What a player sees of the events on their map.</summary>
+    public const ushort EventViews = 27;
 }

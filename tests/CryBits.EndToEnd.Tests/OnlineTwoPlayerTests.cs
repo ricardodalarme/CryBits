@@ -30,6 +30,7 @@ using CryBits.Server.Composition;
 using CryBits.Server.Options;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 
 namespace CryBits.EndToEnd.Tests;
 
@@ -379,6 +380,101 @@ public sealed class OnlineTwoPlayerTests
         {
             folder.Delete(recursive: true);
         }
+    }
+
+    [Fact]
+    public async Task A_chest_pays_each_player_once_and_a_shared_gate_stays_open_over_a_relog_and_a_restart()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        DirectoryInfo folder = Directory.CreateTempSubdirectory("crybits-chest-");
+        var gold = new ContentId<ItemDefinition>(Guid.Parse("eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3"));
+
+        // The village places the chest first and the garden lever fourth.
+        const int chest = 0;
+        const int lever = 3;
+        const int gate = 4;
+        try
+        {
+            await using (var server = await Server.StartAsync(folder, ct))
+            {
+                await using (LiveClientSession client = server.Client())
+                await using (LiveClientSession other = server.Client())
+                {
+                    await JoinAsync(client, "chest_player", "Alice", ct);
+                    await JoinAsync(other, "other_player", "Bruno", ct);
+                    await WalkToAsync(client, new TilePosition(17, 13), ct);
+                    await UseAsync(client, chest, ct);
+                    await WaitUntilAsync(() => Count(client, gold) == 75, client.Pump, ct);
+                    await AnswerAsync(client, ct);
+                    await WaitUntilAsync(() => PageOf(client, chest) == 1 && PageOf(other, chest) == 0, () => client.Pump() + other.Pump(), ct);
+
+                    await WalkToAsync(client, new TilePosition(15, 21), ct);
+                    await client.UseEventAsync(lever, ct);
+                    await WaitUntilAsync(() => PageOf(client, gate) == 1, client.Pump, ct);
+                    await WaitUntilAsync(() => PageOf(other, gate) == 1, other.Pump, ct);
+                    AssertOk(await client.DisconnectAsync(ct));
+                    AssertOk(await other.DisconnectAsync(ct));
+                }
+
+                await using LiveClientSession again = server.Client();
+                await LogInAndSelectAsync(again, "chest_player", ct);
+                await WaitUntilAsync(() => PageOf(again, chest) == 1 && PageOf(again, gate) == 1, again.Pump, ct);
+                AssertOk(await again.DisconnectAsync(ct));
+            }
+
+            await using var restarted = await Server.StartAsync(folder, ct);
+            await using LiveClientSession last = restarted.Client();
+            await LogInAndSelectAsync(last, "chest_player", ct);
+            await WaitUntilAsync(() => PageOf(last, chest) == 1 && PageOf(last, gate) == 1, last.Pump, ct);
+            Assert.Equal(75, Count(last, gold));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    private static int PageOf(LiveClientSession client, int placement)
+    {
+        if (client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out ReplicaEntity? self))
+        {
+            foreach (var seen in self!.Events.Seen)
+            {
+                if (seen.Placement == placement)
+                {
+                    return seen.Page;
+                }
+            }
+        }
+
+        return -1;
+    }
+
+    private static async Task WalkToAsync(LiveClientSession client, TilePosition tile, CancellationToken ct)
+    {
+        await WaitUntilAsync(
+            () => client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out _), client.Pump, ct);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(60));
+        WorldPosition goal = tile.ToWorldCenter();
+        while (Math.Abs(Self(client).Position.World.X - goal.X) + Math.Abs(Self(client).Position.World.Y - goal.Y) > 400)
+        {
+            await StepAsync(client, goal, deadline.Token);
+            await Task.Delay(33, deadline.Token);
+            client.Pump();
+        }
+    }
+
+    private static async Task UseAsync(LiveClientSession client, int placement, CancellationToken ct)
+    {
+        await client.UseEventAsync(placement, ct);
+        await WaitUntilAsync(() => Self(client).Events.Asks, client.Pump, ct);
+    }
+
+    private static async Task AnswerAsync(LiveClientSession client, CancellationToken ct)
+    {
+        await client.AnswerEventAsync(Self(client).Events.PromptStep, -1, ct);
+        await WaitUntilAsync(() => !Self(client).Events.Asks, client.Pump, ct);
     }
 
     private static async Task LogInAndSelectAsync(LiveClientSession client, string account, CancellationToken ct)
@@ -1443,8 +1539,13 @@ public sealed class OnlineTwoPlayerTests
             await PersistenceBootstrapper.CreateIfMissingAsync(
                 provider.GetRequiredService<Microsoft.Extensions.Options.IOptions<ServerOptions>>().Value,
                 ct);
+            // Every hosted service in registration order, as the host starts them.
+            foreach (IHostedService hosted in provider.GetServices<IHostedService>())
+            {
+                await hosted.StartAsync(ct);
+            }
+
             ServerRuntime runtime = provider.GetRequiredService<ServerRuntime>();
-            await runtime.StartAsync(ct);
             return new Server(
                 provider,
                 folder,
@@ -1512,7 +1613,11 @@ public sealed class OnlineTwoPlayerTests
 
         public async ValueTask DisposeAsync()
         {
-            await _services.GetRequiredService<ServerRuntime>().StopAsync(CancellationToken.None);
+            foreach (IHostedService hosted in _services.GetServices<IHostedService>().Reverse())
+            {
+                await hosted.StopAsync(CancellationToken.None);
+            }
+
             await _services.DisposeAsync();
             if (_deleteFolder)
             {

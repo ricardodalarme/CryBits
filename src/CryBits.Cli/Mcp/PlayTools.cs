@@ -226,6 +226,48 @@ public sealed class PlayTools(PlaySession game)
         });
     });
 
+    /// <summary>Walks to a map event and uses it.</summary>
+    /// <param name="player">The character name.</param>
+    /// <param name="target">The <c>#index</c> from observe, or part of the event name.</param>
+    /// <param name="cancellationToken">Cancels the walk or the command.</param>
+    /// <returns>What the event shows, the player's state and messages.</returns>
+    [McpServerTool(Name = "use_event"), Description("Walk next to a map event (#index from observe, or part of its name) and press the talk key on it. Returns what it says or asks; answer with choose.")]
+    public Task<string> UseEvent(
+        string player,
+        [Description("#index from observe, or part of the event name")] string target,
+        CancellationToken cancellationToken = default) => Run(async () =>
+    {
+        Player who = game.Find(player);
+        (int Index, TilePosition Tile) found = game.With(() =>
+        {
+            var views = who.Self?.Events ?? EventViewsView.Empty;
+            if (game.Content.Maps.TryGet(views.Map, out var map))
+            {
+                foreach (var seen in views.Seen)
+                {
+                    var placement = map.Definition.Events[seen.Placement];
+                    if ((target == FormattableString.Invariant($"#{seen.Placement}"))
+                        || (game.Content.Definitions.Events.TryGet(placement.Event, out var definition)
+                            && game.EventName(definition).Contains(target, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        return (seen.Placement, placement.Position);
+                    }
+                }
+            }
+
+            throw new InvalidOperationException($"{who.Name} sees no event '{target}'.");
+        });
+
+        var walked = await Walking.ToAsync(game, who, () => found.Tile.ToWorldCenter(), Walking.Beside, run: false, 30, cancellationToken).ConfigureAwait(false);
+        int rejections = game.With(() => who.Rejections);
+        await game.SendAsync(() => who.Session.UseEventAsync(found.Index, cancellationToken)).ConfigureAwait(false);
+        await PlaySession.UntilAsync(
+            () => game.With(() => who.Screens.Get<DialogueWindow>().IsOpen || who.Rejections > rejections),
+            1.5,
+            cancellationToken).ConfigureAwait(false);
+        return game.With(() => $"{walked}\n{game.Dialogue(who)}\n{game.Status(who)}\n{PlaySession.News(who)}");
+    });
+
     /// <summary>Answers or leaves the open dialogue.</summary>
     /// <param name="player">The character name.</param>
     /// <param name="choice">The offered position or definition choice index.</param>
@@ -242,6 +284,31 @@ public sealed class PlayTools(PlaySession game)
         CancellationToken cancellationToken = default) => Run(async () =>
     {
         Player who = game.Find(player);
+        if (game.With(() => who.Screens.Get<DialogueWindow>().ShowsEvent))
+        {
+            string shown = game.With(() => game.Dialogue(who));
+            game.With(() =>
+            {
+                var window = who.Screens.Get<DialogueWindow>();
+                if (leave || window.DialogueChoices.Count == 0)
+                {
+                    window.ConfirmDialogue();
+                }
+                else if (ordinal)
+                {
+                    window.ChooseDialogueOrdinal(choice - 1);
+                }
+                else
+                {
+                    window.ChooseDialogue(choice);
+                }
+
+                return 0;
+            });
+            await PlaySession.UntilAsync(() => game.With(() => game.Dialogue(who) != shown), 2, cancellationToken).ConfigureAwait(false);
+            return game.With(() => $"{game.Dialogue(who)}\n{game.Status(who)}\n{PlaySession.News(who)}");
+        }
+
         (int Node, int Choice)? picked = game.With<(int Node, int Choice)?>(() =>
         {
             if (!who.Screens.Get<DialogueWindow>().IsOpen)

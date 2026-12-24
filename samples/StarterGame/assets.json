@@ -1,6 +1,51 @@
 {
   "assets": [
     {
+      "id": "a7a50000-0000-4000-8000-000000000201",
+      "kind": "texture",
+      "path": "textures/event-chest.png"
+    },
+    {
+      "id": "a7a50000-0000-4000-8000-000000000202",
+      "kind": "texture",
+      "path": "textures/event-chest-open.png"
+    },
+    {
+      "id": "a7a50000-0000-4000-8000-000000000203",
+      "kind": "texture",
+      "path": "textures/event-gate.png"
+    },
+    {
+      "id": "a7a50000-0000-4000-8000-000000000204",
+      "kind": "texture",
+      "path": "textures/event-gate-open.png"
+    },
+    {
+      "id": "a7a50000-0000-4000-8000-000000000205",
+      "kind": "texture",
+      "path": "textures/event-fence.png"
+    },
+    {
+      "id": "a7a50000-0000-4000-8000-000000000206",
+      "kind": "texture",
+      "path": "textures/event-lever-off.png"
+    },
+    {
+      "id": "a7a50000-0000-4000-8000-000000000207",
+      "kind": "texture",
+      "path": "textures/event-lever-on.png"
+    },
+    {
+      "id": "a7a50000-0000-4000-8000-000000000208",
+      "kind": "texture",
+      "path": "textures/event-spikes.png"
+    },
+    {
+      "id": "a7a50000-0000-4000-8000-000000000209",
+      "kind": "texture",
+      "path": "textures/event-sign.png"
+    },
+    {
       "id": "a7a50000-0000-4000-8000-000000000001",
       "kind": "texture",
       "path": "textures/fog.png"

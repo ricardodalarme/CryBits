@@ -507,12 +507,16 @@ internal sealed class DialogueQuestZone
             new MovementSystem(),
             new CombatSystem(),
             new VitalsRegenSystem(),
+            new CustomVitalsSystem(),
+            new CryBits.Simulation.Systems.Progression.LevelRewardSystem(),
             new LevelingSystem(),
             new DeathSystem(Parties),
             new HotbarSystem(),
             new InventorySystem(reservations, variables: Variables, parties: Parties),
             new EquipmentSystem(reservations),
             new ShopSystem(reservations),
+            new MapAreaSystem(Variables, Parties),
+            new CryBits.Simulation.Systems.Events.EventSystem(Variables, Parties),
             new DialogueSystem(reservations, variables: Variables, parties: Parties),
             new EffectSystem(reservations, variables: Variables, parties: Parties),
             new QuestSystem(Parties),
@@ -591,6 +595,7 @@ internal sealed class DialogueQuestZone
         World.Add(handle, HotbarState.Empty);
         World.Add(handle, default(ShopSession));
         World.Add(handle, default(DialogueSession));
+        World.Add(handle, default(EventViews));
         World.Add(handle, default(QuestLog));
         World.Add(handle, new CombatComponent(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));

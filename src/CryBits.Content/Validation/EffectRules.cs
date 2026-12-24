@@ -338,7 +338,7 @@ internal static class EffectRules
         }
     }
 
-    private static void ValidateEffect(
+    internal static void ValidateEffect(
         ValidationContext context,
         Effect effect,
         string source,

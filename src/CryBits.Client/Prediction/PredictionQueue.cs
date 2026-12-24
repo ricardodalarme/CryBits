@@ -243,7 +243,7 @@ public sealed class PredictionQueue
     private Position Apply(in Position origin, in PendingCommand command)
     {
         var heading = new Heading(command.Heading);
-        if (command.Heading == 0)
+        if (command.Heading == 0 || _walls is EventWalls { Held: true })
         {
             return origin;
         }

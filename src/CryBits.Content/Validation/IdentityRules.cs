@@ -28,6 +28,7 @@ internal static class IdentityRules
         ValidateUniqueIds(context, context.Definitions.LootTables, "loot table");
         ValidateUniqueIds(context, context.Definitions.Tilesets, "tileset");
         ValidateUniqueIds(context, context.Definitions.Get<DialogueDefinition>(), "dialogue");
+        ValidateUniqueIds(context, context.Definitions.Events, "event");
         ValidateUniqueIds(context, context.Definitions.Get<QuestDefinition>(), "quest");
 
         foreach (var definition in context.Definitions.Classes.All)

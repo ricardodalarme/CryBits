@@ -80,6 +80,7 @@ public record ReplicationComponentFilter
             case SnapshotComponentId.QuestLog:
             case SnapshotComponentId.CustomVitals:
             case SnapshotComponentId.Spellbook:
+            case SnapshotComponentId.EventViews:
                 return kind == EntityKind.Player && isOwner;
 
             default:

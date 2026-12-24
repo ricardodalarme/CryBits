@@ -1752,6 +1752,15 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
 
                 break;
 
+            case MessageIds.EventCue:
+                if (TryRead<EventCue>(frame, out EventCue cue))
+                {
+                    _runtime.Publish(ClientEvent.EventCue(cue.Tick, KeyFor(cue.Entity), cue.EventId, cue.Page, cue.Step));
+                    _eventCount++;
+                }
+
+                break;
+
             case MessageIds.SpellNotice:
                 if (TryRead<SpellNotice>(frame, out SpellNotice spell))
                 {

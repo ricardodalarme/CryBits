@@ -21,6 +21,7 @@ namespace CryBits.Content.Catalogs;
 /// weathers and day-and-night rules bumped it to version 10.
 /// Class growth, level rewards, NPC levels and experience scaling bumped it to version 15.
 /// Weapon attack profiles on items bumped it to version 17.
+/// Map events and their placements bumped it to version 20.
 /// </para>
 /// <para>
 /// The value carries no validation of its own so a future version can be constructed before this
@@ -32,5 +33,5 @@ namespace CryBits.Content.Catalogs;
 public readonly record struct ContentSchemaVersion(int Value)
 {
     /// <summary>The schema version produced by the current content model.</summary>
-    public static readonly ContentSchemaVersion Current = new(19);
+    public static readonly ContentSchemaVersion Current = new(20);
 }

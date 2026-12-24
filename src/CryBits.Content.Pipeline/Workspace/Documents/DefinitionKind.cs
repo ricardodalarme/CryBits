@@ -66,6 +66,9 @@ public enum DefinitionKind : byte
     /// <summary>A loot table.</summary>
     LootTable = 21,
 
+    /// <summary>A map event.</summary>
+    Event = 22,
+
     /// <summary>A definition type a module adds, identified by its content name.</summary>
     Module = 14,
 
@@ -104,6 +107,7 @@ internal static class DefinitionKinds
             var type when type == typeof(StatusDefinition) => DefinitionKind.Status,
             var type when type == typeof(SpellDefinition) => DefinitionKind.Spell,
             var type when type == typeof(LootTableDefinition) => DefinitionKind.LootTable,
+            var type when type == typeof(EventDefinition) => DefinitionKind.Event,
             _ => DefinitionKind.Module,
         };
 
@@ -132,6 +136,7 @@ internal static class DefinitionKinds
             DefinitionKind.Status => typeof(StatusDefinition),
             DefinitionKind.Spell => typeof(SpellDefinition),
             DefinitionKind.LootTable => typeof(LootTableDefinition),
+            DefinitionKind.Event => typeof(EventDefinition),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(kind),
                 kind,

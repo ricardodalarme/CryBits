@@ -1410,6 +1410,15 @@ public sealed class ServerTickHost :
         }
 
         // A conversation concerns only the player it is held with.
+        var cues = batch.Read<EventCueEvent>();
+        for (var index = 0; index < cues.Length; index++)
+        {
+            if (cues[index].Entity == entry.LocalPlayer)
+            {
+                EmitFact(entry, cues[index]);
+            }
+        }
+
         var dialogueShown = batch.Read<DialogueShownEvent>();
         for (var index = 0; index < dialogueShown.Length; index++)
         {
@@ -1533,6 +1542,9 @@ public sealed class ServerTickHost :
 
     /// <summary>Frames one shop-closed fact for its player.</summary>
     private void EmitFact(ServerObserverReplication entry, in ShopClosedEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    private void EmitFact(ServerObserverReplication entry, in EventCueEvent fact) =>
         SendEvent(entry, entry.Emitter.EmitAsync(fact));
 
     /// <summary>Frames one dialogue-shown fact for its player.</summary>

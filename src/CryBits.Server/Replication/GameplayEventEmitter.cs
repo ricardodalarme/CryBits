@@ -215,6 +215,21 @@ public sealed class GameplayEventEmitter
         return EmitAsync(GameplayEventKind.DamageDealt, payload, cancellationToken);
     }
 
+    /// <summary>Emits one event cue.</summary>
+    /// <param name="fact">The fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns>Whether the fact was queued.</returns>
+    public ValueTask<bool> EmitAsync(in EventCueEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!TryResolve(fact.Entity, out WireEntityId entity))
+        {
+            return Skipped();
+        }
+
+        var payload = new EventCue(entity.Value, fact.Event.Value, fact.Page, fact.Step, (ulong)fact.Tick.Value);
+        return EmitAsync(GameplayEventKind.EventCue, payload, cancellationToken);
+    }
+
     /// <summary>Emits one spell fact.</summary>
     /// <param name="fact">The spell fact.</param>
     /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>

@@ -40,6 +40,16 @@ internal sealed partial class CryBitsGame
 
         while (_heard.TryRead(out ClientEvent raised))
         {
+            if (raised.Kind == ClientEventKind.EventCue)
+            {
+                if (raised.Subject == self && raised.CueCommand(_graph.Game.Snapshot) is SoundCommand played)
+                {
+                    _sound.PlayAsset(played.Sound);
+                }
+
+                continue;
+            }
+
             if (raised.Kind == ClientEventKind.Spell)
             {
                 HearSpell(raised, self, listener);

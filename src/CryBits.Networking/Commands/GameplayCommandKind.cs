@@ -88,4 +88,10 @@ public enum GameplayCommandKind : byte
 
     /// <summary>Put a spell on the hotbar.</summary>
     BindSpell = 26,
+
+    /// <summary>Use a map event (<c>EventInteractCommand</c>).</summary>
+    EventInteract = 27,
+
+    /// <summary>Answer a map event (<c>EventAnswerCommand</c>).</summary>
+    EventAnswer = 28,
 }

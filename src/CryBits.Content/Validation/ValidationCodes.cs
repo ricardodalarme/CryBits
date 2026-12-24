@@ -75,6 +75,12 @@ public static class ValidationCodes
     /// <summary>A dialogue has no nodes, repeats a key, has too many choices or jumps nowhere.</summary>
     public const string InvalidDialogue = "content.gameplay.invalid-dialogue";
 
+    /// <summary>A map event or its placement cannot work.</summary>
+    public const string InvalidEvent = "content.gameplay.invalid-event";
+
+    /// <summary>A reward meant for one player could be taken by two.</summary>
+    public const string UnsafeSharedReward = "content.gameplay.unsafe-shared-reward";
+
     /// <summary>A quest objective is malformed or there are too many.</summary>
     public const string InvalidQuest = "content.gameplay.invalid-quest";
 

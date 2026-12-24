@@ -1,0 +1,54 @@
+using System.Collections.Immutable;
+using CryBits.Content.Definitions;
+using CryBits.Content.Validation;
+using CryBits.Core.Ids;
+
+namespace CryBits.Content.Tests.Validation;
+
+/// <summary>Warns when a reward meant for one player could be taken by two.</summary>
+public sealed class SharedRewardValidationTests
+{
+    private static readonly GiveItemEffect Reward = new(ValidationTestData.ItemId, 1);
+    private static readonly SetVariableEffect Mark = new("looted", VariableScope.World, VariableOperation.Set, 1);
+
+    [Fact]
+    public void A_reward_and_its_switch_in_the_first_effects_command_are_fine() =>
+        Assert.False(Warns(new SayCommand(new("event.open")), new EffectsCommand([Reward, Mark])));
+
+    [Fact]
+    public void A_switch_set_by_another_command_is_reported() =>
+        Assert.True(Warns(new EffectsCommand([Reward]), new EffectsCommand([Mark])));
+
+    [Fact]
+    public void A_reward_after_an_earlier_effects_command_is_reported() => Assert.True(Warns(
+        new EffectsCommand([new DamageEffect(1)]),
+        new WaitCommand(10),
+        new EffectsCommand([Reward, Mark])));
+
+    [Fact]
+    public void A_reward_inside_a_branch_that_comes_first_is_fine() =>
+        Assert.False(Warns(new IfCommand([], [new EffectsCommand([Reward, Mark])], [])));
+
+    [Fact]
+    public void A_private_chest_is_not_reported() => Assert.False(Warns(
+        new EffectsCommand([Reward]),
+        new EffectsCommand([new SetVariableEffect("self.opened", VariableScope.Character, VariableOperation.Set, 1)])));
+
+    private static bool Warns(params EventCommand[] commands)
+    {
+        var definition = new EventDefinition
+        {
+            Id = new ContentId<EventDefinition>(Guid.Parse("e0000000-0000-4000-8000-000000000009")),
+            Name = new("event.open"),
+            Pages =
+            [
+                new EventPage { Commands = [.. commands] },
+                new EventPage { Conditions = [new VariableCondition("looted", VariableScope.World)] },
+            ],
+        };
+        var snapshot = ValidationTestData.CreateSnapshot(events: [definition]);
+
+        return ContentValidator.Validate(snapshot).Diagnostics
+            .Any(diagnostic => diagnostic.Code == ValidationCodes.UnsafeSharedReward);
+    }
+}

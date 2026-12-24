@@ -36,7 +36,7 @@ namespace CryBits.Simulation.Systems.Movement;
 /// </remarks>
 [System(
     Phase = SystemPhase.Simulation,
-    Reads = [typeof(Position), typeof(MovementComponent), typeof(PathFollow), typeof(VitalsComponent), typeof(NpcState), typeof(PlayerProfile), typeof(ActiveStatuses)],
+    Reads = [typeof(Position), typeof(MovementComponent), typeof(PathFollow), typeof(VitalsComponent), typeof(NpcState), typeof(PlayerProfile), typeof(ActiveStatuses), typeof(EventViews)],
     Writes = [typeof(Position), typeof(MovementComponent), typeof(PathFollow), typeof(ZoneTransfer), typeof(ActiveStatuses)],
     Cadence = 1)]
 public sealed class MovementSystem : ISystem
@@ -45,6 +45,7 @@ public sealed class MovementSystem : ISystem
     public const int MaxCoastTicks = 4;
 
     private readonly HashSet<EntityHandle> _fed = [];
+    private readonly EventWalls _eventWalls = new();
 
     private readonly VariableStore? _variables;
     private readonly IPartyQuery? _parties;
@@ -78,7 +79,8 @@ public sealed class MovementSystem : ISystem
         {
             var movement = world.Read<MovementComponent>(handle);
             if ((world.Has<VitalsComponent>(handle) && world.Read<VitalsComponent>(handle).IsDead)
-                || StatusRules.HasRestriction(context.Content, world, handle, CryBits.Content.Definitions.StatusRestriction.CannotMove))
+                || StatusRules.HasRestriction(context.Content, world, handle, CryBits.Content.Definitions.StatusRestriction.CannotMove)
+                || (world.Has<EventViews>(handle) && world.Read<EventViews>(handle).Prompt.IsOpen))
             {
                 Stop(world, handle, movement);
             }
@@ -231,8 +233,14 @@ public sealed class MovementSystem : ISystem
     private bool Step(in SystemContext context, World world, EntityHandle handle, Heading heading, int speed)
     {
         var position = world.Read<Position>(handle);
+        IWallGrid walls = new MapWalls(_collision!, position.Map);
+        if (world.Has<EventViews>(handle))
+        {
+            walls = _eventWalls.Set(new MapWalls(_collision!, position.Map), context.Content, world.Read<EventViews>(handle));
+        }
+
         var result = FreeMovementKernel.Move(
-            new MapWalls(_collision!, position.Map),
+            walls,
             position.World,
             CharacterBody.Box,
             heading,

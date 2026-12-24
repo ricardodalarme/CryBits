@@ -62,6 +62,7 @@ internal static class MapMapper
             AssetPalette = MapPalette(diagnostics, document.AssetPalette, source),
             Spawns = MapSpawns(diagnostics, document.Spawns, source),
             Npcs = MapNpcs(diagnostics, document.Npcs, source),
+            Events = MapEvents(diagnostics, document.Events, source),
             Warps = MapWarps(diagnostics, document.Warps, source),
             Areas = MapAreas(diagnostics, document.Areas, source),
             Revision = AuthoringValues.Int(diagnostics, document.Revision, source, "revision"),
@@ -330,6 +331,49 @@ internal static class MapMapper
         }
 
         return [.. warps];
+    }
+
+    private static ImmutableArray<EventPlacement> MapEvents(
+        CompileDiagnosticBag diagnostics,
+        List<EventPlacementDto>? dtos,
+        string source)
+    {
+        if (dtos is not { Count: > 0 })
+        {
+            return [];
+        }
+
+        var placements = ImmutableArray.CreateBuilder<EventPlacement>(dtos.Count);
+        for (var i = 0; i < dtos.Count; i++)
+        {
+            var at = CompileSources.Entry(source, FormattableString.Invariant($"events[{i}]"));
+            var dto = dtos[i];
+            var key = AuthoringValues.RequiredGuid(diagnostics, dto?.Key, at, "key");
+            var definition = AuthoringValues.RequiredGuid(diagnostics, dto?.Event, at, "event");
+            var width = dto?.Width ?? 1;
+            var height = dto?.Height ?? 1;
+            if (width is < 1 or > EventPlacement.MaxTiles || height is < 1 or > EventPlacement.MaxTiles)
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    FormattableString.Invariant($"An event covers 1 to {EventPlacement.MaxTiles} tiles on each side."),
+                    at,
+                    "Change 'width' and 'height'.");
+                continue;
+            }
+
+            if (key != Guid.Empty)
+            {
+                placements.Add(new EventPlacement(
+                    key,
+                    new ContentId<CryBits.Content.Definitions.EventDefinition>(definition),
+                    MapPosition(diagnostics, dto?.Position, at, "position"),
+                    width,
+                    height));
+            }
+        }
+
+        return placements.ToImmutable();
     }
 
     private static ImmutableArray<MapArea> MapAreas(

@@ -103,6 +103,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
         ActiveStatusesView? activeStatuses = null;
         SpellbookView? spellbook = null;
         CastingView? casting = null;
+        EventViewsView? events = null;
 
         var offset = 0;
         while (components.Length - offset >= EntryHeaderSize)
@@ -346,6 +347,27 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 
                     break;
 
+                case SnapshotComponentId.EventViews:
+                    if (body.Length >= 42 && body.Length == 42 + (body[32] * 4))
+                    {
+                        var seen = ImmutableArray.CreateBuilder<EventSeen>(body[32]);
+                        for (var index = 0; index < body[32]; index++)
+                        {
+                            var packed = BinaryPrimitives.ReadUInt32LittleEndian(body[(42 + (index * 4))..]);
+                            seen.Add(new EventSeen((int)(packed >> 8), (int)(packed & 0xFF)));
+                        }
+
+                        events = new EventViewsView(
+                            new MapId(new Guid(body[..16])),
+                            seen.MoveToImmutable(),
+                            new ContentId<EventDefinition>(new Guid(body.Slice(16, 16))),
+                            body[33],
+                            BinaryPrimitives.ReadInt32LittleEndian(body[34..]),
+                            BinaryPrimitives.ReadInt32LittleEndian(body[38..]));
+                    }
+
+                    break;
+
                 default:
                     // Unknown component: forward compatible by design.
                     break;
@@ -366,6 +388,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
             ActiveStatuses = activeStatuses,
             Spellbook = spellbook,
             Casting = casting,
+            Events = events,
         };
     }
 

@@ -106,6 +106,30 @@ internal static class ComponentValueHash
         return ToHash(buffer);
     }
 
+    /// <summary>Hashes what a player sees of the events on a map.</summary>
+    /// <param name="map">The map.</param>
+    /// <param name="count">How many events are seen.</param>
+    /// <param name="prompt">What is asked.</param>
+    /// <param name="entries">The packed views.</param>
+    /// <returns>A process-stable 32-bit hash.</returns>
+    public static int HashEventViews(Core.Ids.MapId map, int count, EventPrompt prompt, ReadOnlySpan<uint> entries)
+    {
+        const int Head = (2 * GuidSize) + (4 * Int32Size);
+        Span<byte> buffer = stackalloc byte[Head + (entries.Length * Int32Size)];
+        map.Value.TryWriteBytes(buffer);
+        prompt.Event.Value.TryWriteBytes(buffer[GuidSize..]);
+        BinaryPrimitives.WriteInt32LittleEndian(buffer[(2 * GuidSize)..], count);
+        BinaryPrimitives.WriteInt32LittleEndian(buffer[((2 * GuidSize) + Int32Size)..], prompt.Page);
+        BinaryPrimitives.WriteInt32LittleEndian(buffer[((2 * GuidSize) + (2 * Int32Size))..], prompt.Step);
+        BinaryPrimitives.WriteInt32LittleEndian(buffer[((2 * GuidSize) + (3 * Int32Size))..], prompt.Choices);
+        for (var index = 0; index < entries.Length; index++)
+        {
+            BinaryPrimitives.WriteUInt32LittleEndian(buffer[(Head + (index * Int32Size))..], entries[index]);
+        }
+
+        return ToHash(buffer);
+    }
+
     private static void WriteQuestEntry(Span<byte> destination, QuestEntry entry)
     {
         entry.Quest.Value.TryWriteBytes(destination);
