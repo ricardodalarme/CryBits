@@ -310,6 +310,7 @@ internal static class ContentSectionWriters
         {
             WriteCommon(writer, definition.Id.Value, definition.Name, definition.Description);
             writer.WriteString(definition.Key);
+            writer.WriteByte((byte)definition.Category);
             WriteOptionalGuid(writer, definition.Icon?.Value);
             WriteTint(writer, definition.Color);
             WriteOptionalGuid(writer, definition.HitSound?.Value);
@@ -422,6 +423,7 @@ internal static class ContentSectionWriters
             writer.WriteInt32(definition.ShieldAmount);
             writer.WriteInt32(definition.PeriodicIntervalTicks);
             writer.WriteInt32(definition.PeriodicDamage);
+            WriteOptionalGuid(writer, definition.PeriodicDamageType?.Value);
             writer.WriteInt32(definition.PeriodicHeal);
             writer.WriteInt32(definition.LightRadiusTiles);
             writer.WriteString(definition.ResistStatKey);
@@ -510,6 +512,18 @@ internal static class ContentSectionWriters
         writer.WriteInt32(rules.Combat.AttackCooldownTicks);
         writer.WriteInt32(rules.Combat.AttackRangeTiles);
         writer.WriteString(rules.Combat.DamageFormula ?? string.Empty);
+        writer.WriteBool(rules.Combat.EnableAccuracy);
+        writer.WriteInt32(rules.Combat.BaseHitChancePerMille);
+        writer.WriteBool(rules.Combat.EnableDodge);
+        writer.WriteInt32(rules.Combat.DodgePerAgilityPerMille);
+        writer.WriteBool(rules.Combat.EnableBlock);
+        writer.WriteInt32(rules.Combat.BlockChancePerMille);
+        writer.WriteInt32(rules.Combat.BlockReductionPerMille);
+        writer.WriteInt32(rules.Combat.RandomSpreadPerMille);
+        writer.WriteInt32(rules.Combat.BackAttackBonusPerMille);
+        writer.WriteInt32(rules.Combat.LevelDifferenceScalePerMille);
+        writer.WriteInt32(rules.Combat.MinimumDamage);
+        writer.WriteInt32(rules.Combat.ArmorPenetrationPerMille);
         writer.WriteInt32(rules.Vitals.RegenIntervalTicks);
         writer.WriteInt32(rules.Vitals.HpPerRegen);
         writer.WriteInt32(rules.Vitals.MpPerRegen);
@@ -896,6 +910,7 @@ internal static class ContentSectionWriters
         {
             case DamageEffect damage:
                 writer.WriteInt32(damage.Amount);
+                WriteOptionalGuid(writer, damage.DamageType?.Value);
                 break;
 
             case HealEffect heal:

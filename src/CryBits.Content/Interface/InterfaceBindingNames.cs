@@ -20,6 +20,11 @@ public static class InterfaceBindingNames
         "chat.log",
         "client.class_info",
         "client.status",
+        "combat.log",
+        "combat.log.filter",
+        "combat.log.hint",
+        "combat.log.numbers",
+        "combat.log.title",
         "dialogue.speaker",
         "dialogue.status",
         "dialogue.text",
@@ -141,7 +146,7 @@ public static class InterfaceBindingNames
         "trade.title",
         "trade.your_title",
         "ui.character.confirm_stats",
-        "ui.character.undo_stats"
+        "ui.character.undo_stats",
     ];
 
     /// <summary>The built-in ValueName progress-bar names, from 0 to 100.</summary>
@@ -172,6 +177,7 @@ public static class InterfaceBindingNames
         "target.visible",
         "trade.waiting",
         "window.character",
+        "window.combat_log",
         "window.equipment",
         "window.inventory",
         "window.key_bindings",
@@ -179,7 +185,7 @@ public static class InterfaceBindingNames
         "window.quest_log",
         "window.settings",
         "window.shop",
-        "window.trade"
+        "window.trade",
     ];
 
     /// <summary>The built-in ActionName names.</summary>
@@ -199,6 +205,7 @@ public static class InterfaceBindingNames
         "client.show_login",
         "client.show_recover",
         "client.show_register",
+        "rpg.close_combat_log",
         "rpg.close_equipment",
         "rpg.close_inventory",
         "rpg.close_key_bindings",
@@ -207,6 +214,8 @@ public static class InterfaceBindingNames
         "rpg.close_settings",
         "rpg.close_shop",
         "rpg.close_trade",
+        "rpg.combat_log_filter",
+        "rpg.combat_small_numbers",
         "rpg.confirm_custom_stats",
         "rpg.dialogue_leave",
         "rpg.key_bindings_cancel",
@@ -236,6 +245,7 @@ public static class InterfaceBindingNames
         "rpg.spend_strength",
         "rpg.spend_will",
         "rpg.toggle_character",
+        "rpg.toggle_combat_log",
         "rpg.toggle_equipment",
         "rpg.toggle_inventory",
         "rpg.toggle_key_bindings",
@@ -246,7 +256,7 @@ public static class InterfaceBindingNames
         "rpg.trade_cancel",
         "rpg.trade_confirm",
         "rpg.trade_invite",
-        "rpg.undo_custom_stats"
+        "rpg.undo_custom_stats",
     ];
 
     /// <summary>The built-in ListName names.</summary>

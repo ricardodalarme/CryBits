@@ -191,6 +191,8 @@ internal sealed record EffectRow
 
     public ContentId<ItemDefinition>? Item { get; init; }
 
+    public ContentId<DamageTypeDefinition>? DamageType { get; init; }
+
     public MapId? Map { get; init; }
 
     public int X { get; init; }
@@ -245,7 +247,7 @@ internal sealed record EffectRow
         {
             ChangeVitalEffect e => row with { Kind = EffectKind.ChangeVital, Vital = e.Vital, Amount = e.Amount },
             HealEffect e => row with { Kind = EffectKind.Heal, Amount = e.Amount },
-            DamageEffect e => row with { Kind = EffectKind.Damage, Amount = e.Amount },
+            DamageEffect e => row with { Kind = EffectKind.Damage, Amount = e.Amount, DamageType = e.DamageType },
             DrainEffect e => row with { Kind = EffectKind.Drain, Amount = e.Amount, Percent = e.HealPercent },
             FullRestoreEffect => row with { Kind = EffectKind.FullRestore },
             ReviveEffect e => row with { Kind = EffectKind.Revive, Percent = e.HpPercent },
@@ -280,7 +282,7 @@ internal sealed record EffectRow
         Effect effect = row.Kind switch
         {
             EffectKind.Heal => new HealEffect(amount),
-            EffectKind.Damage => new DamageEffect(amount),
+            EffectKind.Damage => new DamageEffect(amount) { DamageType = row.DamageType },
             EffectKind.Drain => new DrainEffect(amount, row.Percent),
             EffectKind.FullRestore => new FullRestoreEffect(),
             EffectKind.Revive => new ReviveEffect(row.Percent),

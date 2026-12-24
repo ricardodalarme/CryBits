@@ -12144,6 +12144,642 @@
           "SetsValue": true,
           "ValueAsString": "4",
           "IsCustomVariable": true
+        },
+        {
+          "Name": "CombatLogWindow.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "CombatLogWindow.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "CombatLogWindow.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "CombatLogWindow.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CombatLogWindow.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 7
+        },
+        {
+          "Name": "CombatLogWindow.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CombatLogWindow.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 560.0
+        },
+        {
+          "Name": "CombatLogWindow.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogWindow.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 440.0
+        },
+        {
+          "Name": "CombatLogWindow.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogWindow.HasEvents",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "CombatLogWindow.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "window.combat_log"
+        },
+        {
+          "Name": "CombatLogWindowBack.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CombatLogWindow"
+        },
+        {
+          "Name": "CombatLogWindowBack.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "CombatLogWindowBack.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "CombatLogWindowBack.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogWindowBack.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogWindowBack.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CombatLogWindowBack.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogWindowBack.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "CombatLogWindowBack.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "CombatLogWindowBack.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "CombatLogWindowBack.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "CombatLogWindowBack.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "CombatLogWindowBack.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "CombatLogWindowBack.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 20
+        },
+        {
+          "Name": "CombatLogWindowBack.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 30
+        },
+        {
+          "Name": "CombatLogWindowBack.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 235
+        },
+        {
+          "Name": "CombatLogWindowBack.StrokeRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "CombatLogWindowBack.StrokeGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 100
+        },
+        {
+          "Name": "CombatLogWindowBack.StrokeBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "CombatLogWindowBack.StrokeWidth",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 1.0
+        },
+        {
+          "Name": "CombatLogWindowTitle.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CombatLogWindow"
+        },
+        {
+          "Name": "CombatLogWindowTitle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "CombatLogWindowTitle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "CombatLogWindowTitle.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogWindowTitle.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogWindowTitle.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CombatLogWindowTitle.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogWindowTitle.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "CombatLogWindowTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "combat.log.title"
+        },
+        {
+          "Name": "CombatLogWindowClose.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CombatLogWindow"
+        },
+        {
+          "Name": "CombatLogWindowClose.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "CombatLogWindowClose.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "CombatLogWindowClose.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "CombatLogWindowClose.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "CombatLogWindowClose.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CombatLogWindowClose.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogWindowClose.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "CombatLogWindowClose.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogWindowClose.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "CombatLogWindowClose.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogWindowClose.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "X"
+        },
+        {
+          "Name": "CombatLogWindowClose.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.close_combat_log"
+        },
+        {
+          "Name": "CombatLogText.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CombatLogWindow"
+        },
+        {
+          "Name": "CombatLogText.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "CombatLogText.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 48.0
+        },
+        {
+          "Name": "CombatLogText.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogText.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogText.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CombatLogText.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogText.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 532.0
+        },
+        {
+          "Name": "CombatLogText.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogText.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 300.0
+        },
+        {
+          "Name": "CombatLogText.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogText.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "CombatLogText.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "combat.log"
+        },
+        {
+          "Name": "CombatLogWindowHint.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CombatLogWindow"
+        },
+        {
+          "Name": "CombatLogWindowHint.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "CombatLogWindowHint.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "CombatLogWindowHint.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogWindowHint.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogWindowHint.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "CombatLogWindowHint.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "CombatLogWindowHint.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 532.0
+        },
+        {
+          "Name": "CombatLogWindowHint.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogWindowHint.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "CombatLogWindowHint.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "combat.log.hint"
+        },
+        {
+          "Name": "CombatLogFilterButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CombatLogWindow"
+        },
+        {
+          "Name": "CombatLogFilterButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "CombatLogFilterButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 356.0
+        },
+        {
+          "Name": "CombatLogFilterButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogFilterButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogFilterButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CombatLogFilterButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogFilterButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 256.0
+        },
+        {
+          "Name": "CombatLogFilterButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogFilterButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "CombatLogFilterButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogFilterButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "CombatLogFilterButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.combat_log_filter"
+        },
+        {
+          "Name": "CombatLogFilterButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "combat.log.filter"
+        },
+        {
+          "Name": "CombatLogNumbersButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CombatLogWindow"
+        },
+        {
+          "Name": "CombatLogNumbersButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 290.0
+        },
+        {
+          "Name": "CombatLogNumbersButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 356.0
+        },
+        {
+          "Name": "CombatLogNumbersButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogNumbersButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogNumbersButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CombatLogNumbersButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogNumbersButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 256.0
+        },
+        {
+          "Name": "CombatLogNumbersButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogNumbersButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "CombatLogNumbersButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CombatLogNumbersButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "CombatLogNumbersButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.combat_small_numbers"
+        },
+        {
+          "Name": "CombatLogNumbersButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "combat.log.numbers"
         }
       ]
     }
@@ -12768,6 +13404,38 @@
     {
       "Name": "TargetStatuses",
       "BaseType": "Container"
+    },
+    {
+      "Name": "CombatLogWindow",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "CombatLogWindowBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "CombatLogWindowTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "CombatLogWindowClose",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "CombatLogText",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "CombatLogWindowHint",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "CombatLogFilterButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "CombatLogNumbersButton",
+      "BaseType": "Controls/ButtonStandard"
     }
   ]
 }

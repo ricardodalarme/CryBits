@@ -6,6 +6,7 @@ using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Combat;
 using CryBits.Simulation.Systems.Ai;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Movement;
@@ -182,10 +183,21 @@ public sealed class StatusSystem : ISystem
         if (def.PeriodicDamage > 0 && !StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Invulnerable))
         {
             var rawDamage = DerivedVitals.SaturatingMultiply(def.PeriodicDamage, slot.Stacks);
-            var scaled = FightRules.ScaleDamage(context.Content.Rules.FairPlay, world, casterHandle, target, rawDamage);
 
-            // Absorb with shields inline against the local statuses copy so writes do not clash.
-            var remaining = scaled;
+            // Periodic damage goes through the shared pipeline (resistance, shields, fair play) with no
+            // avoidance rolls. Shields are drained on the local statuses copy so writes do not clash.
+            var input = DamageResolver.CreateInput(
+                context.Content,
+                world,
+                casterHandle,
+                target,
+                rawDamage,
+                def.PeriodicDamageType,
+                periodic: true,
+                shieldAvailable: statuses.TotalShield);
+            var result = DamageResolver.ResolveFixed(in input, context.Content.Rules.Combat);
+
+            var remaining = result.ShieldAbsorbed;
             for (var s = 0; s < ActiveStatuses.Capacity && remaining > 0; s++)
             {
                 var sh = statuses.GetSlot(s);
@@ -200,15 +212,9 @@ public sealed class StatusSystem : ISystem
                 statusesChanged = true;
             }
 
-            if (remaining > 0)
-            {
-                var nextHp = Math.Max(0, vitals.Hp - remaining);
-                using var write = world.Write<VitalsComponent>(target);
-                write.Value = vitals with { Hp = nextHp };
-                vitals = vitals with { Hp = nextHp };
-            }
-
-            context.Events?.Emit(new DamageDealtEvent(casterHandle, target, scaled, false, context.Tick.Tick));
+            DamageResolver.ApplyToTarget(world, target, in result, drainShields: false);
+            vitals = world.Read<VitalsComponent>(target);
+            DamageResolver.Emit(context.Events, casterHandle, target, context.Tick.Tick, in result);
         }
 
         if (def.PeriodicHeal > 0 && !vitals.IsDead)

@@ -455,6 +455,9 @@ internal static class DefinitionMapper
             Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
             Key = AuthoringValues.Text(diagnostics, dto.Key, source, "key"),
             Icon = icon is { } iconValue ? new AssetId(iconValue) : null,
+            Category = string.IsNullOrWhiteSpace(dto.Category)
+                ? DamageCategory.Physical
+                : AuthoringValues.Enum<DamageCategory>(diagnostics, dto.Category, source, "category"),
             Color = MapColor(diagnostics, dto.Color, source),
             HitSound = hitSound is { } sound ? new AssetId(sound) : null,
             HitEffect = hitEffect is { } effect ? new AssetId(effect) : null,
@@ -664,6 +667,8 @@ internal static class DefinitionMapper
             ShieldAmount = dto.ShieldAmount ?? 0,
             PeriodicIntervalTicks = dto.PeriodicIntervalTicks ?? 0,
             PeriodicDamage = dto.PeriodicDamage ?? 0,
+            PeriodicDamageType = OptionalId<DamageTypeDefinition>(
+                diagnostics, dto.PeriodicDamageType, source, "periodicDamageType"),
             PeriodicHeal = dto.PeriodicHeal ?? 0,
             LightRadiusTiles = dto.LightRadiusTiles ?? 0,
             ResistStatKey = dto.ResistStatKey ?? string.Empty,
@@ -1492,7 +1497,16 @@ internal static class DefinitionMapper
     {
         if (effectType == typeof(DamageEffect))
         {
-            return new DamageEffect(EffectAmount(diagnostics, dto, source));
+            return new DamageEffect(EffectAmount(diagnostics, dto, source))
+            {
+                DamageType = OptionalId<DamageTypeDefinition>(
+                    diagnostics,
+                    dto.TryGetProperty("damageType", out var damageType) && damageType.ValueKind == JsonValueKind.String
+                        ? damageType.GetString()
+                        : null,
+                    source,
+                    "damageType"),
+            };
         }
 
         if (effectType == typeof(HealEffect))

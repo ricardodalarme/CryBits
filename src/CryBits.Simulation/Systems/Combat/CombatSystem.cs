@@ -67,16 +67,6 @@ public sealed class CombatSystem : ISystem
     /// <summary>The parts-per-thousand denominator used by the combat rules.</summary>
     public const int PerMille = 1000;
 
-    /// <summary>
-    /// The per-mille scale applied to the attacker's strength.
-    /// </summary>
-    /// <remarks>
-    /// <see cref="CryBits.Content.Rules.CombatRules"/> does not carry a strength scale yet, so the
-    /// package fixes the neutral scale of 1000: one point of strength adds one point of raw damage.
-    /// W4-H extends the rules when equipment modifiers join the damage formula.
-    /// </remarks>
-    public const int StrengthScalePerMille = 1000;
-
     // NPC swings are not client commands; any non-zero sequence satisfies the command contract.
     private const uint NpcSequence = 1;
 
@@ -296,7 +286,8 @@ public sealed class CombatSystem : ISystem
     private static int Reach(in CryBits.Content.Rules.CombatRules rules) =>
         (int)Math.Min(rules.AttackRangeTiles * (long)WorldUnits.PerTile, 64L * WorldUnits.PerTile);
 
-    private long Mitigated(
+    /// <summary>The damage of the game's formula, or <see langword="null"/> when it has none.</summary>
+    private long? FormulaDamage(
         in SystemContext context,
         World world,
         CryBits.Core.Ids.EntityHandle attacker,
@@ -349,11 +340,7 @@ public sealed class CombatSystem : ISystem
             }
         }
 
-        var strength = StrengthOf(context, world, attacker);
-        var endurance = EnduranceOf(context, world, target);
-        return rules.BaseDamage
-            + ((long)strength * StrengthScalePerMille / PerMille)
-            - ((long)endurance * rules.DefenseScale / PerMille);
+        return null;
     }
 
     private void Hit(
@@ -364,79 +351,49 @@ public sealed class CombatSystem : ISystem
         in CryBits.Content.Rules.CombatRules rules,
         ref DeterministicRandom random)
     {
-        // A huge formula result must not overflow the critical multiplication below.
-        var mitigated = Math.Min(Mitigated(context, world, attacker, target, rules, ref random), int.MaxValue);
-        if (mitigated < 1)
-        {
-            mitigated = 1;
-        }
-
-        var critical = random.NextBool(rules.CriticalChancePerMille, PerMille);
-        var damage = critical
-            ? mitigated * rules.CriticalMultiplierPerMille / PerMille
-            : mitigated;
-
-        if (damage > int.MaxValue)
-        {
-            damage = int.MaxValue;
-        }
-
         var damageType = DamageTypeOf(context, world, attacker);
-        var resistance = ResistanceOf(context, world, target, damageType);
-        DamageMath.Apply((int)damage, resistance, out var damageAfter, out var healing);
-        damage = FightRules.ScaleDamage(context.Content.Rules.FairPlay, world, attacker, target, damageAfter);
-
-        if (StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Invulnerable))
+        var formula = FormulaDamage(context, world, attacker, target, rules, ref random);
+        var input = DamageResolver.CreateInput(
+            context.Content,
+            world,
+            attacker,
+            target,
+            (int)Math.Clamp(formula ?? rules.BaseDamage, 0, int.MaxValue),
+            damageType,
+            periodic: false);
+        if (formula is null)
         {
-            damage = 0;
-        }
-        else if (damage > 0)
-        {
-            damage = StatusRules.AbsorbDamageWithShields(world, target, (int)damage);
-        }
-
-        var vitals = world.Read<VitalsComponent>(target);
-        var hitPoints = (long)vitals.Hp - damage + healing;
-        if (hitPoints < 0)
-        {
-            hitPoints = 0;
-        }
-
-        if (hitPoints > vitals.MaxHp)
-        {
-            hitPoints = vitals.MaxHp;
+            var magical = input.Category == DamageCategory.Magical;
+            input = input with
+            {
+                UsePrecomputedBase = false,
+                AttackStat = StatOf(context, world, attacker, magical ? CombatStat.Intelligence : CombatStat.Strength),
+                DefenseStat = StatOf(context, world, target, magical ? CombatStat.Will : CombatStat.Endurance),
+            };
         }
 
-        var updated = vitals with { Hp = (int)hitPoints };
-        using (var write = world.Write<VitalsComponent>(target))
-        {
-            write.Value = updated;
-        }
+        var resolved = DamageResolver.Resolve(in input, in rules, ref random);
+        DamageResolver.ApplyToTarget(world, target, in resolved);
 
         var commands = context.Commands;
         Action<Effects.EffectRequest>? enqueue = commands is not null ? req => commands.Add(req) : null;
         StatusRules.ClearByTrigger(context.Content, world, context.Tick.Tick, attacker, StatusEndTrigger.Attack, enqueue, context.Events);
-        if (damage > 0)
+
+        var landed = resolved.Outcome is not (HitOutcome.Miss or HitOutcome.Dodge);
+        if (landed && resolved.FinalDamage > 0)
         {
             StatusRules.ClearByTrigger(context.Content, world, context.Tick.Tick, target, StatusEndTrigger.Damage, enqueue, context.Events);
         }
 
-        StatusRules.EnqueueCombatHookEffects(context.Content, world, attacker, target, onHit: true, context.Commands);
-        StatusRules.EnqueueCombatHookEffects(context.Content, world, target, attacker, onHit: false, context.Commands);
+        if (landed)
+        {
+            StatusRules.EnqueueCombatHookEffects(context.Content, world, attacker, target, onHit: true, context.Commands);
+            StatusRules.EnqueueCombatHookEffects(context.Content, world, target, attacker, onHit: false, context.Commands);
+        }
 
         FightRules.RecordHit(context.Content, world, context.Tick, attacker, target);
 
-        var events = context.Events;
-        if (events is not null)
-        {
-            events.Emit(
-                new DamageDealtEvent(
-                    attacker,
-                    target,
-                    (int)damage,
-                    critical,
-                    context.Tick.Tick));
-        }
+        DamageResolver.Emit(context.Events, attacker, target, context.Tick.Tick, in resolved);
     }
 
     private static ContentId<DamageTypeDefinition>? DamageTypeOf(
@@ -456,105 +413,47 @@ public sealed class CombatSystem : ISystem
             : null;
     }
 
-    private static int ResistanceOf(
-        in SystemContext context,
-        World world,
-        CryBits.Core.Ids.EntityHandle target,
-        ContentId<DamageTypeDefinition>? type)
+    private enum CombatStat
     {
-        if (type is null)
-        {
-            return DamageMath.NeutralPerMille;
-        }
-
-        if (world.Has<NpcState>(target)
-            && context.Content.Definitions.Npcs.TryGet(world.Read<NpcState>(target).Definition, out var npc))
-        {
-            return DamageMath.ResistanceOf(npc.Resistances, type);
-        }
-
-        if (world.Has<PlayerProfile>(target)
-            && context.Content.Definitions.Classes.TryGet(world.Read<PlayerProfile>(target).Class, out var playerClass))
-        {
-            var resistance = DamageMath.ResistanceOf(playerClass.Resistances, type);
-            if (world.Has<EquipmentState>(target))
-            {
-                var equipment = world.Read<EquipmentState>(target);
-                for (var index = 0; index < EquipmentState.Capacity; index++)
-                {
-                    var stack = equipment.Get(index);
-                    if (stack.IsEmpty
-                        || !context.Content.Definitions.Items.TryGet(stack.Item, out var item))
-                    {
-                        continue;
-                    }
-
-                    var itemResistance = DamageMath.ResistanceOf(item.Resistances, type);
-                    if (itemResistance != DamageMath.NeutralPerMille)
-                    {
-                        resistance = Math.Clamp(
-                            resistance + itemResistance,
-                            DamageResistance.MinPerMille,
-                            DamageResistance.MaxPerMille);
-                    }
-                }
-            }
-
-            return resistance;
-        }
-
-        return DamageMath.NeutralPerMille;
+        Strength,
+        Intelligence,
+        Endurance,
+        Will,
     }
 
-    /// <summary>Resolves an entity's effective strength from its class, progression, equipment, or NPC definition.</summary>
-    private static int StrengthOf(in SystemContext context, World world, CryBits.Core.Ids.EntityHandle handle)
+    /// <summary>Resolves an entity's effective attribute from its class, progression, equipment, or NPC definition.</summary>
+    private static int StatOf(in SystemContext context, World world, CryBits.Core.Ids.EntityHandle handle, CombatStat stat)
     {
         if (TryEffectiveAttributes(context, world, handle, out var attributes))
         {
-            return attributes.Strength;
+            return Pick(attributes, stat);
         }
 
         if (world.Has<ProgressionComponent>(handle))
         {
-            return world.Read<ProgressionComponent>(handle).Strength;
-        }
-
-        if (world.Has<NpcState>(handle))
-        {
-            var npc = world.Read<NpcState>(handle);
-            if (context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition))
+            var progression = world.Read<ProgressionComponent>(handle);
+            return stat switch
             {
-                return definition.Stats.Strength;
-            }
+                CombatStat.Strength => progression.Strength,
+                CombatStat.Intelligence => progression.Intelligence,
+                CombatStat.Endurance => progression.Endurance,
+                _ => progression.Will,
+            };
         }
 
-        return 0;
+        return world.Has<NpcState>(handle)
+            && context.Content.Definitions.Npcs.TryGet(world.Read<NpcState>(handle).Definition, out var definition)
+                ? Pick(definition.Stats, stat)
+                : 0;
     }
 
-    /// <summary>Resolves an entity's effective endurance from its class, progression, equipment, or NPC definition.</summary>
-    private static int EnduranceOf(in SystemContext context, World world, CryBits.Core.Ids.EntityHandle handle)
+    private static int Pick(in StatBlock stats, CombatStat stat) => stat switch
     {
-        if (TryEffectiveAttributes(context, world, handle, out var attributes))
-        {
-            return attributes.Endurance;
-        }
-
-        if (world.Has<ProgressionComponent>(handle))
-        {
-            return world.Read<ProgressionComponent>(handle).Endurance;
-        }
-
-        if (world.Has<NpcState>(handle))
-        {
-            var npc = world.Read<NpcState>(handle);
-            if (context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition))
-            {
-                return definition.Stats.Endurance;
-            }
-        }
-
-        return 0;
-    }
+        CombatStat.Strength => stats.Strength,
+        CombatStat.Intelligence => stats.Intelligence,
+        CombatStat.Endurance => stats.Endurance,
+        _ => stats.Will,
+    };
 
     /// <summary>
     /// Resolves the single class-plus-allocated-plus-equipment derivation for a player entity.
@@ -571,34 +470,8 @@ public sealed class CombatSystem : ISystem
         in SystemContext context,
         World world,
         CryBits.Core.Ids.EntityHandle handle,
-        out StatBlock attributes)
-    {
-        attributes = default;
-
-        if (!world.Has<PlayerProfile>(handle) || !world.Has<ProgressionComponent>(handle))
-        {
-            return false;
-        }
-
-        var progression = world.Read<ProgressionComponent>(handle);
-        var profile = world.Read<PlayerProfile>(handle);
-        var equipment = world.Has<EquipmentState>(handle)
-            ? world.Read<EquipmentState>(handle)
-            : EquipmentState.Empty;
-
-        List<StatChange>? statusChanges = null;
-        if (StatusRules.HasComponent(world, handle))
-        {
-            var statuses = world.Read<ActiveStatuses>(handle);
-            if (!statuses.IsEmpty)
-            {
-                statusChanges = [];
-                StatusRules.AddStatusChanges(statusChanges, context.Content, in statuses);
-            }
-        }
-
-        return DerivedVitals.TryResolveAttributes(context.Content, profile, progression, equipment, out attributes, statusChanges);
-    }
+        out StatBlock attributes) =>
+        DamageResolver.TryEffectiveAttributes(context.Content, world, handle, out attributes);
 
     /// <summary>Uses the component cooldown when a spawner set one, otherwise the rule default.</summary>
     private static int EffectiveCooldown(in CombatComponent combat, in CryBits.Content.Rules.CombatRules rules) =>

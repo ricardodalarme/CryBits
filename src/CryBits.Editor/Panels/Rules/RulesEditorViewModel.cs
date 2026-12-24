@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Content.Formulas;
 using CryBits.Content.Rules;
+using CryBits.Core.Determinism;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
@@ -24,6 +25,13 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
     private int _testTargetEndurance = 8;
     private int _testPartySize = 1;
     private string _testResultText = string.Empty;
+    private int _testTargetLevel = 10;
+    private int _testTargetAgility = 10;
+    private int _testResistance;
+    private int _testShield;
+    private bool _testFromBehind;
+    private ulong _hitSeed = 1;
+    private IReadOnlyList<string> _hitSteps = [];
     private string _curveSummary = string.Empty;
     private IReadOnlyList<FormulaSamplePoint> _curvePoints = [];
     private IReadOnlyList<FormulaCompletion> _suggestedCompletions = [];
@@ -36,12 +44,24 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
         [
             Movement("Walk speed (world units per tick)", m => m.WalkUnitsPerTick, (m, v) => new(v, m.RunUnitsPerTick, m.DiagonalCostNumerator, m.DiagonalCostDenominator)),
             Movement("Run speed (world units per tick)", m => m.RunUnitsPerTick, (m, v) => new(m.WalkUnitsPerTick, v, m.DiagonalCostNumerator, m.DiagonalCostDenominator)),
-            Combat("Base damage", c => c.BaseDamage, (c, v) => new(v, c.DefenseScale, c.CriticalChancePerMille, c.CriticalMultiplierPerMille, c.AttackCooldownTicks, c.AttackRangeTiles)),
-            Combat("Defense scale", c => c.DefenseScale, (c, v) => new(c.BaseDamage, v, c.CriticalChancePerMille, c.CriticalMultiplierPerMille, c.AttackCooldownTicks, c.AttackRangeTiles)),
-            Combat("Critical chance (per mille)", c => c.CriticalChancePerMille, (c, v) => new(c.BaseDamage, c.DefenseScale, v, c.CriticalMultiplierPerMille, c.AttackCooldownTicks, c.AttackRangeTiles)),
-            Combat("Critical damage (per mille)", c => c.CriticalMultiplierPerMille, (c, v) => new(c.BaseDamage, c.DefenseScale, c.CriticalChancePerMille, v, c.AttackCooldownTicks, c.AttackRangeTiles)),
-            Combat("Ticks between attacks", c => c.AttackCooldownTicks, (c, v) => new(c.BaseDamage, c.DefenseScale, c.CriticalChancePerMille, c.CriticalMultiplierPerMille, v, c.AttackRangeTiles)),
-            Combat("Attack range (tiles)", c => c.AttackRangeTiles, (c, v) => new(c.BaseDamage, c.DefenseScale, c.CriticalChancePerMille, c.CriticalMultiplierPerMille, c.AttackCooldownTicks, v)),
+            Combat("Base damage", c => c.BaseDamage, (c, v) => c with { BaseDamage = v }),
+            Combat("Defense scale", c => c.DefenseScale, (c, v) => c with { DefenseScale = v }),
+            Combat("Smallest damage of a hit", c => c.MinimumDamage, (c, v) => c with { MinimumDamage = v }),
+            Combat("Defence ignored by every hit (per mille)", c => c.ArmorPenetrationPerMille, (c, v) => c with { ArmorPenetrationPerMille = v }),
+            Combat("Random damage spread (per mille, 100 = 10% up or down)", c => c.RandomSpreadPerMille, (c, v) => c with { RandomSpreadPerMille = v }),
+            Combat("Critical chance (per mille, 0 = off)", c => c.CriticalChancePerMille, (c, v) => c with { CriticalChancePerMille = v }),
+            Combat("Critical damage (per mille)", c => c.CriticalMultiplierPerMille, (c, v) => c with { CriticalMultiplierPerMille = v }),
+            Combat("Bonus for hitting from behind (per mille, 0 = off)", c => c.BackAttackBonusPerMille, (c, v) => c with { BackAttackBonusPerMille = v }),
+            Combat("Damage change per level of difference (per mille, 0 = off)", c => c.LevelDifferenceScalePerMille, (c, v) => c with { LevelDifferenceScalePerMille = v }),
+            Combat("Attacks can miss (1 yes, 0 no)", c => c.EnableAccuracy ? 1 : 0, (c, v) => c with { EnableAccuracy = Flag(v) }),
+            Combat("Chance to hit (per mille)", c => c.BaseHitChancePerMille, (c, v) => c with { BaseHitChancePerMille = v }),
+            Combat("Targets can dodge (1 yes, 0 no)", c => c.EnableDodge ? 1 : 0, (c, v) => c with { EnableDodge = Flag(v) }),
+            Combat("Dodge chance per point of agility (per mille)", c => c.DodgePerAgilityPerMille, (c, v) => c with { DodgePerAgilityPerMille = v }),
+            Combat("Targets can block (1 yes, 0 no)", c => c.EnableBlock ? 1 : 0, (c, v) => c with { EnableBlock = Flag(v) }),
+            Combat("Block chance (per mille)", c => c.BlockChancePerMille, (c, v) => c with { BlockChancePerMille = v }),
+            Combat("Damage a block removes (per mille)", c => c.BlockReductionPerMille, (c, v) => c with { BlockReductionPerMille = v }),
+            Combat("Ticks between attacks", c => c.AttackCooldownTicks, (c, v) => c with { AttackCooldownTicks = v }),
+            Combat("Attack range (tiles)", c => c.AttackRangeTiles, (c, v) => c with { AttackRangeTiles = v }),
             Vitals("Ticks between regeneration", r => r.RegenIntervalTicks, (r, v) => new(v, r.HpPerRegen, r.MpPerRegen)),
             Vitals("HP regenerated", r => r.HpPerRegen, (r, v) => new(r.RegenIntervalTicks, v, r.MpPerRegen)),
             Vitals("MP regenerated", r => r.MpPerRegen, (r, v) => new(r.RegenIntervalTicks, r.HpPerRegen, v)),
@@ -192,6 +212,61 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
         }
     }
 
+    /// <summary>The target's level in the hit preview.</summary>
+    public int TestTargetLevel
+    {
+        get => _testTargetLevel;
+        set => SetHitInput(ref _testTargetLevel, Math.Clamp(value, 1, 999), nameof(TestTargetLevel));
+    }
+
+    /// <summary>Target agility used by the dodge step of the hit preview.</summary>
+    public int TestTargetAgility
+    {
+        get => _testTargetAgility;
+        set => SetHitInput(ref _testTargetAgility, Math.Clamp(value, 0, 9999), nameof(TestTargetAgility));
+    }
+
+    /// <summary>The target's resistance in the hit preview, in per mille (1000 is immune).</summary>
+    public int TestResistance
+    {
+        get => _testResistance;
+        set => SetHitInput(ref _testResistance, Math.Clamp(value, -2000, 1000), nameof(TestResistance));
+    }
+
+    /// <summary>The target's shield points in the hit preview.</summary>
+    public int TestShield
+    {
+        get => _testShield;
+        set => SetHitInput(ref _testShield, Math.Clamp(value, 0, 999_999), nameof(TestShield));
+    }
+
+    /// <summary>Whether the previewed hit comes from behind.</summary>
+    public bool TestFromBehind
+    {
+        get => _testFromBehind;
+        set
+        {
+            if (SetProperty(ref _testFromBehind, value))
+            {
+                RefreshHit();
+            }
+        }
+    }
+
+    /// <summary>The previewed hit, one line for each step of the combat rules.</summary>
+    public IReadOnlyList<string> HitSteps
+    {
+        get => _hitSteps;
+        private set => SetProperty(ref _hitSteps, value);
+    }
+
+    /// <summary>Rolls the previewed hit again with new dice.</summary>
+    public void RollHit()
+    {
+        _hitSeed++;
+        RefreshHit();
+    }
+
     /// <summary>Evaluated damage result shown in the test box.</summary>
     public string TestResultText
     {
@@ -281,8 +356,63 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
         }
     }
 
+    private void SetHitInput(ref int field, int value, string name)
+    {
+        if (SetProperty(ref field, value, name))
+        {
+            RefreshHit();
+        }
+    }
+
+    /// <summary>Runs the same pipeline as the server, with the same rules, and keeps every step.</summary>
+    private void RefreshHit()
+    {
+        var combat = _rules.Combat;
+        var input = new DamageInput
+        {
+            BaseAmount = combat.BaseDamage,
+            AttackStat = _testStrength,
+            DefenseStat = _testTargetEndurance,
+            TargetAgility = _testTargetAgility,
+            AttackerLevel = _testLevel,
+            TargetLevel = _testTargetLevel,
+            IsBackAttack = _testFromBehind,
+            ResistancePerMille = _testResistance,
+            ShieldAvailable = _testShield,
+        };
+
+        var text = string.IsNullOrWhiteSpace(_damageFormulaInput) ? null : _damageFormulaInput.Trim();
+        if (text is not null)
+        {
+            if (!Formula.TryParse(text, out var formula, out _))
+            {
+                HitSteps = ["Fix the damage formula to preview a hit."];
+                return;
+            }
+
+            var context = new FormulaContext(
+                MakeResolver(_testLevel, _testStrength, _testTargetEndurance, _testPartySize),
+                static (min, max) => min + (max - min) / 2);
+            input = input with
+            {
+                UsePrecomputedBase = true,
+                BaseAmount = (int)Math.Clamp(formula.Evaluate(in context).Value, 0, int.MaxValue),
+            };
+        }
+
+        var random = DeterministicRandom.Create(_hitSeed);
+        var result = DamagePipeline.Resolve(
+            in input,
+            in combat,
+            chance => random.NextBool(chance, DamagePipeline.PerMille),
+            spread => (int)random.NextInt64(-spread, spread + 1L),
+            recordSteps: true);
+        HitSteps = [.. result.Steps.Select(step => $"{step.Step}: {step.Summary}")];
+    }
+
     private void RefreshFormulaTools()
     {
+        RefreshHit();
         UpdateCompletions();
 
         var text = string.IsNullOrWhiteSpace(_damageFormulaInput) ? null : _damageFormulaInput.Trim();
@@ -529,7 +659,7 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
             "Combat",
             label,
             r => read(r.Combat),
-            (r, v) => r with { Combat = write(r.Combat, v) with { DamageFormula = r.Combat.DamageFormula } });
+            (r, v) => r with { Combat = write(r.Combat, v) });
 
     private RuleField Vitals(string label, Func<VitalsRules, int> read, Func<VitalsRules, int, VitalsRules> write) =>
         Field("Health and mana", label, r => read(r.Vitals), (r, v) => r with { Vitals = write(r.Vitals, v) });

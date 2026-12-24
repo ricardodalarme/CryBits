@@ -415,7 +415,7 @@ internal static class DefinitionSectionReader
         if (effectType == typeof(DamageEffect))
         {
             var amount = reader.ReadInt32();
-            return new DamageEffect(amount);
+            return new DamageEffect(amount) { DamageType = ReadOptionalId<DamageTypeDefinition>(ref reader) };
         }
 
         if (effectType == typeof(HealEffect))
@@ -1100,6 +1100,7 @@ internal static class DefinitionSectionReader
         {
             var (id, name, description) = ReadCommon(ref reader);
             var key = reader.ReadString();
+            var category = (DamageCategory)reader.ReadByte();
             var icon = ReadOptionalAsset(ref reader);
             var color = ReadTint(ref reader);
             var hitSound = ReadOptionalAsset(ref reader);
@@ -1110,6 +1111,7 @@ internal static class DefinitionSectionReader
                 Name = name,
                 Description = description,
                 Key = key,
+                Category = category,
                 Icon = icon,
                 Color = color,
                 HitSound = hitSound,
@@ -1253,6 +1255,7 @@ internal static class DefinitionSectionReader
             var shieldAmount = reader.ReadInt32();
             var periodicIntervalTicks = reader.ReadInt32();
             var periodicDamage = reader.ReadInt32();
+            var periodicDamageType = ReadOptionalId<DamageTypeDefinition>(ref reader);
             var periodicHeal = reader.ReadInt32();
             var lightRadiusTiles = reader.ReadInt32();
             var resistStatKey = reader.ReadString();
@@ -1288,6 +1291,7 @@ internal static class DefinitionSectionReader
                 ShieldAmount = shieldAmount,
                 PeriodicIntervalTicks = periodicIntervalTicks,
                 PeriodicDamage = periodicDamage,
+                PeriodicDamageType = periodicDamageType,
                 PeriodicHeal = periodicHeal,
                 LightRadiusTiles = lightRadiusTiles,
                 ResistStatKey = resistStatKey,

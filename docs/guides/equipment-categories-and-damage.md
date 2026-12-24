@@ -32,7 +32,8 @@ outside the selected category, and the shop marks filtered stock as filtered out
 
 ## Damage types and resistance
 
-**Definitions > Damage** defines a type by key, name, icon, colour, hit sound and hit effect. Classes,
+**Definitions > Damage** defines a type by key, name, category (physical, magical or pure, see
+[combat](combat.md)), icon, colour, hit sound and hit effect. Classes,
 NPCs, items and (later) status effects carry a resistance list measured in parts per thousand:
 
 - `0` is neutral, `500` halves damage, `1000` is immune.

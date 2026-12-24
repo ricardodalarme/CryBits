@@ -94,6 +94,8 @@ internal sealed class StatusDto
 
     public int? PeriodicDamage { get; set; }
 
+    public string? PeriodicDamageType { get; set; }
+
     public int? PeriodicHeal { get; set; }
 
     public int? LightRadiusTiles { get; set; }
@@ -321,6 +323,8 @@ internal sealed class DamageTypeDto
     public string? Icon { get; set; }
 
     public string? Description { get; set; }
+
+    public string? Category { get; set; }
 
     public ColorDto? Color { get; set; }
 
@@ -1031,6 +1035,30 @@ internal sealed class CombatRulesDto
     public int? AttackRangeTiles { get; set; }
 
     public string? DamageFormula { get; set; }
+
+    public bool? EnableAccuracy { get; set; }
+
+    public int? BaseHitChancePerMille { get; set; }
+
+    public bool? EnableDodge { get; set; }
+
+    public int? DodgePerAgilityPerMille { get; set; }
+
+    public bool? EnableBlock { get; set; }
+
+    public int? BlockChancePerMille { get; set; }
+
+    public int? BlockReductionPerMille { get; set; }
+
+    public int? RandomSpreadPerMille { get; set; }
+
+    public int? BackAttackBonusPerMille { get; set; }
+
+    public int? LevelDifferenceScalePerMille { get; set; }
+
+    public int? MinimumDamage { get; set; }
+
+    public int? ArmorPenetrationPerMille { get; set; }
 }
 
 internal sealed class VitalsRulesDto

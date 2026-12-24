@@ -98,6 +98,66 @@ internal static class RulesJson
             json["damageFormula"] = formula;
         }
 
+        if (combat.EnableAccuracy)
+        {
+            json["enableAccuracy"] = true;
+        }
+
+        if (combat.BaseHitChancePerMille != 950)
+        {
+            json["baseHitChancePerMille"] = combat.BaseHitChancePerMille;
+        }
+
+        if (combat.EnableDodge)
+        {
+            json["enableDodge"] = true;
+        }
+
+        if (combat.DodgePerAgilityPerMille != 10)
+        {
+            json["dodgePerAgilityPerMille"] = combat.DodgePerAgilityPerMille;
+        }
+
+        if (combat.EnableBlock)
+        {
+            json["enableBlock"] = true;
+        }
+
+        if (combat.BlockChancePerMille != 100)
+        {
+            json["blockChancePerMille"] = combat.BlockChancePerMille;
+        }
+
+        if (combat.BlockReductionPerMille != 500)
+        {
+            json["blockReductionPerMille"] = combat.BlockReductionPerMille;
+        }
+
+        if (combat.RandomSpreadPerMille != 0)
+        {
+            json["randomSpreadPerMille"] = combat.RandomSpreadPerMille;
+        }
+
+        if (combat.BackAttackBonusPerMille != 0)
+        {
+            json["backAttackBonusPerMille"] = combat.BackAttackBonusPerMille;
+        }
+
+        if (combat.LevelDifferenceScalePerMille != 0)
+        {
+            json["levelDifferenceScalePerMille"] = combat.LevelDifferenceScalePerMille;
+        }
+
+        if (combat.MinimumDamage != 1)
+        {
+            json["minimumDamage"] = combat.MinimumDamage;
+        }
+
+        if (combat.ArmorPenetrationPerMille != 0)
+        {
+            json["armorPenetrationPerMille"] = combat.ArmorPenetrationPerMille;
+        }
+
         return json;
     }
 }

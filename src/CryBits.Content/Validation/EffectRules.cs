@@ -126,6 +126,16 @@ internal static class EffectRules
                     source);
             }
 
+            if (status.PeriodicDamageType is { } periodicType
+                && !context.Definitions.DamageTypes.TryGet(periodicType, out _))
+            {
+                context.Error(
+                    ValidationCodes.InvalidEffect,
+                    FormattableString.Invariant(
+                        $"Status '{status.Key}' periodicDamageType names a damage type that does not exist."),
+                    source);
+            }
+
             ValidateEffectList(context, status.OnStartEffects, source, "onStartEffects");
             ValidateEffectList(context, status.OnEndEffects, source, "onEndEffects");
             ValidateEffectList(context, status.OnMaxStackEffects, source, "onMaxStackEffects");
@@ -292,6 +302,15 @@ internal static class EffectRules
                 ValidationCodes.InvalidEffect,
                 FormattableString.Invariant(
                     $"The field '{field}.repeatIntervalTicks' must be between 0 and {EffectLimits.MaxRepeatIntervalTicks}."),
+                source);
+        }
+
+        if (effect is DamageEffect { DamageType: { } damageType }
+            && !context.Definitions.DamageTypes.TryGet(damageType, out _))
+        {
+            context.Error(
+                ValidationCodes.InvalidEffect,
+                FormattableString.Invariant($"The field '{field}.damageType' names a damage type that does not exist."),
                 source);
         }
 

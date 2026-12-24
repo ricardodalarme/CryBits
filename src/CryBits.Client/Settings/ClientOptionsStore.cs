@@ -97,6 +97,7 @@ public sealed class ClientOptionsStore
         text.Append("ambient = ").AppendLine(normalized.AmbientVolume.ToString("R", CultureInfo.InvariantCulture));
         text.Append("reduce_flashing = ").AppendLine(normalized.ReduceFlashing ? "true" : "false");
         text.Append("less_weather = ").AppendLine(normalized.LessWeather ? "true" : "false");
+        text.Append("hide_small_numbers = ").AppendLine(normalized.HideSmallNumbers ? "true" : "false");
         text.Append("interface_scale = ").AppendLine(
             normalized.InterfaceScale.ToString(CultureInfo.InvariantCulture));
         text.AppendLine();
@@ -126,6 +127,7 @@ public sealed class ClientOptionsStore
         float ambient = ClientOptions.DefaultAmbientVolume;
         bool reduceFlashing = false;
         bool lessWeather = false;
+        bool hideSmallNumbers = false;
         int interfaceScale = Display.MinimumInterfaceScale;
         var bindingLines = new List<string>();
         WindowLayout windows = WindowLayout.Empty;
@@ -196,6 +198,9 @@ public sealed class ClientOptionsStore
                 case "less_weather":
                     lessWeather = bool.TryParse(value, out bool parsedLess) ? parsedLess : lessWeather;
                     break;
+                case "hide_small_numbers":
+                    hideSmallNumbers = bool.TryParse(value, out bool parsedSmall) ? parsedSmall : hideSmallNumbers;
+                    break;
                 case "mute":
                     mute = bool.TryParse(value, out bool parsedMute) ? parsedMute : mute;
                     break;
@@ -225,6 +230,7 @@ public sealed class ClientOptionsStore
             AmbientVolume = ambient,
             ReduceFlashing = reduceFlashing,
             LessWeather = lessWeather,
+            HideSmallNumbers = hideSmallNumbers,
             InterfaceScale = interfaceScale,
             Bindings = bindings,
             Windows = windows,

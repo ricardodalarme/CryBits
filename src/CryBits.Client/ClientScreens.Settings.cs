@@ -75,6 +75,10 @@ public sealed partial class ClientScreens
     public void ToggleLessWeather() =>
         ApplyOptions(_options with { LessWeather = !_options.LessWeather }, messageKey: "ui.settings.saved");
 
+    /// <summary>Shows every damage number, or only the ones that matter.</summary>
+    public void ToggleSmallNumbers() =>
+        ApplyOptions(_options with { HideSmallNumbers = !_options.HideSmallNumbers }, messageKey: "ui.settings.saved");
+
     /// <summary>Switches all sound off or on.</summary>
     public void ToggleMute() =>
         ApplyOptions(_options with { Mute = !_options.Mute }, messageKey: _options.Mute ? "ui.settings.unmuted" : "ui.settings.muted");
@@ -172,7 +176,7 @@ public sealed partial class ClientScreens
         return Local("ui.settings.hint", "Changes save automatically.");
     }
 
-    private string Local(string key, string fallback)
+    internal string Local(string key, string fallback)
     {
         var localizationKey = new LocalizationKey(key);
         return Content.Localization.TryGet(localizationKey, out string? text) ? text : fallback;

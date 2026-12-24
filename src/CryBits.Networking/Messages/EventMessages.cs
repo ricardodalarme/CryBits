@@ -14,9 +14,16 @@ public readonly partial record struct ChatMessage(uint Sender, ChatChannel Chann
     string? IBoundedMessage.Violation() => MessageLimits.Text(Message, 256);
 }
 
-/// <summary>Damage applied.</summary>
+/// <summary>Damage applied (or hit outcome such as miss, dodge, block, immune, shield absorb, or heal).</summary>
 [Message("rpg.damage_dealt")]
-public readonly partial record struct DamageDealt(uint Attacker, uint Victim, int Amount, bool Critical, ulong Tick);
+public readonly partial record struct DamageDealt(
+    uint Attacker,
+    uint Victim,
+    int Amount,
+    bool Critical,
+    ulong Tick,
+    HitOutcome Outcome = HitOutcome.Normal,
+    int ShieldAbsorbed = 0);
 
 /// <summary>An entity died.</summary>
 [Message("rpg.entity_died")]

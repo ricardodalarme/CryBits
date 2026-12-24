@@ -165,7 +165,22 @@ internal static class RulesMapper
             AuthoringValues.Int(diagnostics, dto.CriticalMultiplierPerMille, source, "criticalMultiplierPerMille"),
             AuthoringValues.Int(diagnostics, dto.AttackCooldownTicks, source, "attackCooldownTicks"),
             AuthoringValues.Int(diagnostics, dto.AttackRangeTiles, source, "attackRangeTiles"));
-        return string.IsNullOrWhiteSpace(dto.DamageFormula) ? rules : rules with { DamageFormula = dto.DamageFormula };
+        return rules with
+        {
+            DamageFormula = string.IsNullOrWhiteSpace(dto.DamageFormula) ? null : dto.DamageFormula,
+            EnableAccuracy = dto.EnableAccuracy ?? false,
+            BaseHitChancePerMille = dto.BaseHitChancePerMille ?? 950,
+            EnableDodge = dto.EnableDodge ?? false,
+            DodgePerAgilityPerMille = dto.DodgePerAgilityPerMille ?? 10,
+            EnableBlock = dto.EnableBlock ?? false,
+            BlockChancePerMille = dto.BlockChancePerMille ?? 100,
+            BlockReductionPerMille = dto.BlockReductionPerMille ?? 500,
+            RandomSpreadPerMille = dto.RandomSpreadPerMille ?? 0,
+            BackAttackBonusPerMille = dto.BackAttackBonusPerMille ?? 0,
+            LevelDifferenceScalePerMille = dto.LevelDifferenceScalePerMille ?? 0,
+            MinimumDamage = dto.MinimumDamage ?? 1,
+            ArmorPenetrationPerMille = dto.ArmorPenetrationPerMille ?? 0,
+        };
     }
 
     private static VitalsRules MapVitals(

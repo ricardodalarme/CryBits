@@ -174,7 +174,7 @@ public sealed class SettingsScreensTests
         Assert.Equal(0, screens.BindingPage);
         screens.Bindings.Actions["rpg.key_bindings_prev"]();
         Assert.Equal(3, screens.BindingPage);
-        Assert.Equal(2, screens.Bindings.Lists[ClientScreens.KeyBindingsList]().Count);
+        Assert.Equal(3, screens.Bindings.Lists[ClientScreens.KeyBindingsList]().Count);
         Assert.Contains("4/4", screens.Bindings.Values["keybindings.page"](), StringComparison.Ordinal);
 
         screens.Bindings.Actions["rpg.key_bindings_reset"]();

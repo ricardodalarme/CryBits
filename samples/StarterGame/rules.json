@@ -20,7 +20,16 @@
     "criticalChancePerMille": 50,
     "criticalMultiplierPerMille": 1500,
     "attackCooldownTicks": 23,
-    "attackRangeTiles": 1
+    "attackRangeTiles": 1,
+    "enableAccuracy": true,
+    "baseHitChancePerMille": 950,
+    "enableDodge": true,
+    "dodgePerAgilityPerMille": 5,
+    "enableBlock": true,
+    "blockChancePerMille": 80,
+    "blockReductionPerMille": 500,
+    "randomSpreadPerMille": 100,
+    "backAttackBonusPerMille": 250
   },
   "vitals": {
     "regenIntervalTicks": 30,
