@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Documents;
+using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CryBits.Content.Assets;
@@ -30,7 +31,13 @@ public sealed class SheetPictureControl : Control
     {
         AffectsRender<SheetPictureControl>(ImagePathProperty, AssetProperty, AnimationProperty);
         AffectsMeasure<SheetPictureControl>(ImagePathProperty);
+        FocusableProperty.OverrideDefaultValue<SheetPictureControl>(true);
     }
+
+    private PixelPoint _cursor;
+
+    /// <summary>Raised with the pixel of the image the maker picked, by click or with Enter.</summary>
+    public event EventHandler<PixelPoint>? Picked;
 
     /// <inheritdoc cref="ImagePathProperty"/>
     public string? ImagePath
@@ -69,6 +76,13 @@ public sealed class SheetPictureControl : Control
             context.DrawImage(image, new Rect(image.Size), area);
         }
 
+        if (IsFocused && Asset is { Frames: [var cell, ..] })
+        {
+            context.DrawRectangle(
+                new Pen(Brushes.White, 2),
+                new Rect(_cursor.X * zoom, _cursor.Y * zoom, cell.Width * zoom, cell.Height * zoom));
+        }
+
         if (Asset is not { SpriteSheet: { } sheet } asset || Animation is null || !sheet.TryGetAnimation(Animation, out var clip))
         {
             return;
@@ -80,6 +94,68 @@ public sealed class SheetPictureControl : Control
             var frame = asset.Frames[index];
             context.DrawRectangle(pen, new Rect(frame.X * zoom, frame.Y * zoom, frame.Width * zoom, frame.Height * zoom));
         }
+    }
+
+    /// <inheritdoc />
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        if (_image.Get(ImagePath) is not { } image)
+        {
+            return;
+        }
+
+        var at = e.GetPosition(this) / Zoom(image);
+        Focus();
+        Pick(new PixelPoint((int)at.X, (int)at.Y));
+        e.Handled = true;
+    }
+
+    /// <inheritdoc />
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (Asset is not { Frames: [var cell, ..] } asset)
+        {
+            return;
+        }
+
+        var (across, down) = e.Key switch
+        {
+            Key.Left => (-cell.Width, 0),
+            Key.Right => (cell.Width, 0),
+            Key.Up => (0, -cell.Height),
+            Key.Down => (0, cell.Height),
+            _ => (0, 0),
+        };
+        if (e.Key is Key.Enter or Key.Space)
+        {
+            Pick(_cursor);
+        }
+        else if ((across, down) != (0, 0))
+        {
+            _cursor = new PixelPoint(
+                Math.Clamp(_cursor.X + across, 0, Math.Max(0, asset.Width - cell.Width)),
+                Math.Clamp(_cursor.Y + down, 0, Math.Max(0, asset.Height - cell.Height)));
+            InvalidateVisual();
+        }
+        else
+        {
+            return;
+        }
+
+        e.Handled = true;
+    }
+
+    private void Pick(PixelPoint at)
+    {
+        if (Asset is { Frames: [var cell, ..] })
+        {
+            _cursor = new PixelPoint(at.X / cell.Width * cell.Width, at.Y / cell.Height * cell.Height);
+            InvalidateVisual();
+        }
+
+        Picked?.Invoke(this, at);
     }
 
     /// <inheritdoc />

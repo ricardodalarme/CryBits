@@ -84,6 +84,60 @@ public sealed class AnimationEditorTests : IDisposable
     });
 
     [Fact]
+    public Task A_maker_builds_an_animation_step_by_step_and_it_survives_a_reopen() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var game = StarterGameCopy.Create();
+        using var provider = Build(out var shell);
+        await shell.OpenProjectAsync(game, ct);
+        var module = shell.Modules.OfType<AnimationsViewModel>().Single();
+        module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
+        var others = SheetPatterns.Read(module.Shown!).ToDictionary(clip => clip.Name);
+
+        module.NewName = "Sit";
+        module.AddClipCommand.Execute(null);
+        module.AddStepCommand.Execute(null);
+        // The knight faces down on the third row: its third picture moves every direction to column three.
+        module.PickPicture(33, 33);
+        module.Milliseconds = 500;
+        module.EarlierCommand.Execute(null);
+        module.Repeats = false;
+
+        Assert.Equal("sit", module.SelectedClip);
+        Assert.Equal([500, 333], module.Steps.Select(step => step.Milliseconds));
+        await shell.SaveAsync(ct);
+        Assert.Equal("Saved.", shell.StatusMessage);
+
+        var saved = ProjectFolder.Open(game).Snapshot.Assets.Get(module.Shown!.Id);
+        var clips = SheetPatterns.Read(saved).ToDictionary(clip => clip.Name);
+        var sit = clips["sit"];
+        Assert.False(sit.Loop);
+        Assert.All(sit.Directions, direction => Assert.Equal([32, 0], direction.Select(frame => frame.X)));
+        Assert.All(sit.Directions, direction => Assert.Equal([15, 10], direction.Select(frame => frame.DurationTicks)));
+        // Nothing else about the sheet moved.
+        foreach (var (name, before) in others)
+        {
+            Assert.Equal(before.Loop, clips[name].Loop);
+            Assert.Equal(before.FrameTicks, clips[name].FrameTicks);
+            Assert.Equal(before.Directions.SelectMany(direction => direction), clips[name].Directions.SelectMany(direction => direction));
+        }
+
+        module.DirectionCount = 8;
+        Assert.Equal(8, module.Facings.Count);
+        module.DirectionCount = 4;
+        Assert.Equal(sit.Directions.SelectMany(direction => direction), SheetPatterns.Read(module.Shown!).Single(clip => clip.Name == "sit").Directions.SelectMany(direction => direction));
+
+        module.NewName = "rest";
+        module.RenameClipCommand.Execute(null);
+        Assert.Contains("rest", module.Clips);
+        module.DeleteClipCommand.Execute(null);
+        Assert.DoesNotContain("rest", module.Clips);
+        module.SelectedClip = "idle";
+        Assert.False(module.DeleteClipCommand.CanExecute(null));
+        Directory.Delete(game, recursive: true);
+    });
+
+    [Fact]
     public Task The_screen_shows_the_sheet_and_every_direction() => AvaloniaTestHost.RunAsync(async () =>
     {
         var ct = TestContext.Current.CancellationToken;

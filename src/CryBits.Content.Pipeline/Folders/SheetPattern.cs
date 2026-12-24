@@ -47,7 +47,12 @@ public sealed record SheetCut(ImmutableArray<AnimationFrame> Frames, SpriteSheet
 /// <param name="Name">The animation name.</param>
 /// <param name="Loop">Whether it repeats.</param>
 /// <param name="Directions">The pictures of each direction, all of the same count.</param>
-public sealed record SheetClip(string Name, bool Loop, IReadOnlyList<IReadOnlyList<AnimationFrame>> Directions);
+/// <param name="FrameTicks">One time for every picture, or <see langword="null"/> to use each picture's own.</param>
+public sealed record SheetClip(
+    string Name,
+    bool Loop,
+    IReadOnlyList<IReadOnlyList<AnimationFrame>> Directions,
+    int? FrameTicks = null);
 
 /// <summary>Cuts character sheets into named animations.</summary>
 public static class SheetPatterns
@@ -169,21 +174,36 @@ public static class SheetPatterns
         ];
     }
 
-    /// <summary>
-    /// Numbers the pictures of animations. Pictures already in <paramref name="keep"/> keep their number.
-    /// </summary>
+    /// <summary>The animations of a cut sheet as pictures: the reverse of <see cref="Build"/>.</summary>
+    /// <param name="asset">A sheet with animations.</param>
+    public static List<SheetClip> Read(AssetDescriptor asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(asset.SpriteSheet);
+        var directions = (int)asset.SpriteSheet.Directions;
+        return
+        [
+            .. asset.SpriteSheet.Animations.Select(clip =>
+            {
+                var count = clip.FramesPerDirection(asset.SpriteSheet.Directions);
+                return new SheetClip(
+                    clip.Name,
+                    clip.Loop,
+                    [.. Enumerable.Range(0, directions).Select(direction =>
+                        (IReadOnlyList<AnimationFrame>)[.. clip.FrameIndices.Skip(direction * count).Take(count).Select(index => asset.Frames[index])])],
+                    clip.FrameTicks);
+            }),
+        ];
+    }
+
+    /// <summary>Numbers the pictures of animations, each different picture once.</summary>
     /// <param name="clips">The animations, all with the same number of directions.</param>
-    /// <param name="keep">Pictures to keep in place.</param>
     /// <returns>The pictures and animations.</returns>
-    public static SheetCut Build(IReadOnlyList<SheetClip> clips, ImmutableArray<AnimationFrame> keep = default)
+    public static SheetCut Build(IReadOnlyList<SheetClip> clips)
     {
         ArgumentNullException.ThrowIfNull(clips);
-        var frames = keep.IsDefault ? [] : keep.ToList();
+        var frames = new List<AnimationFrame>();
         var numbers = new Dictionary<AnimationFrame, int>();
-        for (var index = 0; index < frames.Count; index++)
-        {
-            numbers.TryAdd(frames[index], index);
-        }
 
         int Number(AnimationFrame frame)
         {
@@ -199,7 +219,8 @@ public static class SheetPatterns
         var animations = clips.Select(clip => new SpriteSheetAnimation(
             clip.Name,
             [.. clip.Directions.SelectMany(static direction => direction).Select(Number)],
-            clip.Loop)).ToImmutableArray();
+            clip.Loop,
+            clip.FrameTicks)).ToImmutableArray();
         var directions = (SpriteSheetDirections)clips[0].Directions.Count;
         return new SheetCut([.. frames], new SpriteSheetDefinition(directions, animations));
     }

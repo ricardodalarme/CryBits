@@ -6,7 +6,6 @@ using CryBits.Core.Ids;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
-using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 
 namespace CryBits.Editor.Panels.Animations;
@@ -40,7 +39,7 @@ public sealed record OrderChoice(string Code, string Name)
 
 /// <summary>Cuts character sheets into animations and plays them.</summary>
 /// <remarks>Choosing a sheet or a pattern changes nothing: only <see cref="CutCommand"/> edits the game.</remarks>
-public sealed class AnimationsViewModel : EditorModuleViewModel
+public sealed partial class AnimationsViewModel : EditorModuleViewModel
 {
     private readonly EditorAssetImageSource _images;
     private readonly ObservableCollection<SheetEntry> _sheets = [];
@@ -73,6 +72,7 @@ public sealed class AnimationsViewModel : EditorModuleViewModel
         CutCommand = new RelayCommand(Cut, () => _session is not null && SelectedSheet is not null);
         PlayPauseCommand = new RelayCommand(() => IsPlaying = !IsPlaying);
         StepCommand = new RelayCommand(Step);
+        InitializeEditing();
     }
 
     /// <summary>Raised after an edit, so the shell validates.</summary>
@@ -196,6 +196,7 @@ public sealed class AnimationsViewModel : EditorModuleViewModel
             if (!_reloading && SetProperty(ref _clip, value))
             {
                 Tick = 0;
+                ShowSteps();
             }
         }
     }
@@ -375,6 +376,8 @@ public sealed class AnimationsViewModel : EditorModuleViewModel
         OnPropertyChanged(nameof(SelectedClip));
         OnPropertyChanged(nameof(ImagePath));
         Summary = asset?.SpriteSheet is { } sheet ? Describe(asset, sheet, note) : note;
+        ShowDirections();
+        ShowSteps();
     }
 
     private static string Describe(AssetDescriptor asset, SpriteSheetDefinition sheet, string note)
@@ -432,28 +435,22 @@ public sealed class AnimationsViewModel : EditorModuleViewModel
     {
         var kept = new List<SheetClip>();
         var dropped = new List<string>();
-        foreach (var clip in asset.SpriteSheet?.Animations ?? ImmutableArray<SpriteSheetAnimation>.Empty)
+        foreach (var clip in asset.SpriteSheet is null ? [] : SheetPatterns.Read(asset))
         {
             if (clip.Name is "idle" or "walk")
             {
                 continue;
             }
 
-            var frames = clip.FrameIndices.Select(index => asset.Frames[index]).ToArray();
-            if ((int)asset.SpriteSheet!.Directions != directions
-                || frames.Any(frame => frame.Width != cell.Width || frame.Height != cell.Height))
+            if (clip.Directions.Count != directions
+                || clip.Directions.SelectMany(static pictures => pictures)
+                    .Any(frame => frame.Width != cell.Width || frame.Height != cell.Height))
             {
                 dropped.Add(clip.Name);
                 continue;
             }
 
-            var count = frames.Length / directions;
-            kept.Add(new SheetClip(
-                clip.Name,
-                clip.Loop,
-                [.. Enumerable.Range(0, directions).Select(direction =>
-                    (IReadOnlyList<AnimationFrame>)[.. frames.Skip(direction * count).Take(count).Select(frame =>
-                        frame with { DurationTicks = clip.FrameTicks ?? frame.DurationTicks })])]));
+            kept.Add(clip);
         }
 
         return (kept, dropped);

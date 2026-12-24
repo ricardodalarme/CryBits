@@ -8,9 +8,9 @@
     <Grid Margin="16" RowDefinitions="Auto,*" RowSpacing="12">
         <StackPanel Spacing="4">
             <TextBlock Text="Animations" FontSize="24" FontWeight="SemiBold" />
-            <TextBlock Text="Pick a character sheet, pick how it is laid out, and press Cut." TextWrapping="Wrap" />
+            <TextBlock Text="Cut a sheet once. Then add animations, and click pictures on the sheet to fill their steps." TextWrapping="Wrap" />
         </StackPanel>
-        <Grid Grid.Row="1" ColumnDefinitions="220,*" ColumnSpacing="12">
+        <Grid Grid.Row="1" ColumnDefinitions="200,*,Auto" ColumnSpacing="12">
             <ListBox AutomationProperties.Name="Character sheets" ItemsSource="{Binding Sheets}" SelectedItem="{Binding SelectedSheet, Mode=TwoWay}" />
             <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Spacing="12">
@@ -34,12 +34,51 @@
                         <Button Content="{Binding PlayText}" Command="{Binding PlayPauseCommand}" />
                         <Button Content="Step" Command="{Binding StepCommand}" />
                         <CheckBox Content="Slow" IsChecked="{Binding IsSlow, Mode=TwoWay}" />
+                        <CheckBox Content="Repeats" IsChecked="{Binding Repeats, Mode=TwoWay}" />
+                        <TextBlock Text="Directions" VerticalAlignment="Center" />
+                        <ComboBox Width="70" AutomationProperties.Name="Directions" ItemsSource="{Binding DirectionCounts}" SelectedItem="{Binding DirectionCount, Mode=TwoWay}" />
                     </StackPanel>
+                    <WrapPanel ItemSpacing="8" LineSpacing="8">
+                        <TextBox Width="180" AutomationProperties.Name="Animation name" PlaceholderText="attack, cast, sit…" Text="{Binding NewName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <Button Content="Add animation" Command="{Binding AddClipCommand}" />
+                        <Button Content="Rename" Command="{Binding RenameClipCommand}" />
+                        <Button Content="Delete animation" Command="{Binding DeleteClipCommand}" />
+                    </WrapPanel>
+                    <TextBlock Text="{Binding ClipHint}" TextWrapping="Wrap" />
                     <rendering:SheetPreviewControl HorizontalAlignment="Left" Asset="{Binding Shown}" Animation="{Binding SelectedClip}" ImagePath="{Binding ImagePath}" Tick="{Binding Tick}" />
-                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                        <rendering:SheetPictureControl HorizontalAlignment="Left" Asset="{Binding Shown}" Animation="{Binding SelectedClip}" ImagePath="{Binding ImagePath}" />
-                    </ScrollViewer>
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <TextBlock Text="Steps facing" VerticalAlignment="Center" />
+                        <ComboBox Width="160" AutomationProperties.Name="Facing" ItemsSource="{Binding Facings}" SelectedItem="{Binding SelectedFacing, Mode=TwoWay}" />
+                        <CheckBox Content="Clicking a picture changes every direction" IsChecked="{Binding AllDirections, Mode=TwoWay}" />
+                    </StackPanel>
+                    <ListBox AutomationProperties.Name="Steps" ItemsSource="{Binding Steps}" SelectedIndex="{Binding SelectedStep, Mode=TwoWay}">
+                        <ListBox.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel />
+                            </ItemsPanelTemplate>
+                        </ListBox.ItemsPanel>
+                        <ListBox.ItemTemplate>
+                            <DataTemplate x:DataType="animations:StepRow">
+                                <StackPanel Spacing="2">
+                                    <Image Width="64" Height="64" Source="{Binding Picture}" RenderOptions.BitmapInterpolationMode="None" />
+                                    <TextBlock HorizontalAlignment="Center" Text="{Binding Milliseconds, StringFormat='{}{0} ms'}" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <WrapPanel ItemSpacing="8" LineSpacing="8">
+                        <Button Content="Add step" Command="{Binding AddStepCommand}" />
+                        <Button Content="Remove step" Command="{Binding RemoveStepCommand}" />
+                        <Button Content="Earlier" Command="{Binding EarlierCommand}" />
+                        <Button Content="Later" Command="{Binding LaterCommand}" />
+                        <TextBlock Text="Time (ms)" VerticalAlignment="Center" />
+                        <NumericUpDown Width="130" Minimum="33" Maximum="5000" Increment="33" FormatString="0" AutomationProperties.Name="Step time" Value="{Binding Milliseconds, Mode=TwoWay}" />
+                        <Button Content="Same time for all" Command="{Binding SameTimeCommand}" />
+                    </WrapPanel>
                 </StackPanel>
+            </ScrollViewer>
+            <ScrollViewer Grid.Column="2" MaxWidth="460" HorizontalScrollBarVisibility="Auto">
+                <rendering:SheetPictureControl x:Name="Sheet" HorizontalAlignment="Left" VerticalAlignment="Top" Asset="{Binding Shown}" Animation="{Binding SelectedClip}" ImagePath="{Binding ImagePath}" />
             </ScrollViewer>
         </Grid>
     </Grid>

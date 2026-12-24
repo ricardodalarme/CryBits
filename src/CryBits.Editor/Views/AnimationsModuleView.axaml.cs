@@ -3,6 +3,7 @@ using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using Avalonia.Threading;
 using CryBits.Editor.Panels.Animations;
+using CryBits.Editor.Rendering;
 
 namespace CryBits.Editor.Views;
 
@@ -17,6 +18,8 @@ public sealed partial class AnimationsModuleView : UserControl
     {
         AvaloniaXamlLoader.Load(this);
         _clock.Tick += (_, _) => (DataContext as AnimationsViewModel)?.Advance();
+        this.FindControl<SheetPictureControl>("Sheet")!.Picked += (_, at) =>
+            (DataContext as AnimationsViewModel)?.PickPicture(at.X, at.Y);
     }
 
     /// <inheritdoc />
