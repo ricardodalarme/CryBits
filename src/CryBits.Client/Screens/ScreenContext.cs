@@ -1,3 +1,4 @@
+using CryBits.Client.Settings;
 using CryBits.Rendering.Views;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens.Shared;
@@ -22,7 +23,7 @@ public sealed class ScreenContext
         ReplicaWorld world,
         ClientUiLocalPlayer player,
         Func<ContentSnapshot> content,
-        Settings.ClientOptionsStore? options,
+        ClientOptionsStore? options,
         InterfaceBindings bindings,
         Action<ScreenPart> added)
     {

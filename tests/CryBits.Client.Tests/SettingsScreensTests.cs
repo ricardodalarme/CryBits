@@ -1,3 +1,5 @@
+using CryBits.Client.Screens.Shared;
+using CryBits.Client.Screens.Settings;
 using CryBits.Client.Startup;
 using CryBits.Client.Game;
 using CryBits.Client;
@@ -24,11 +26,11 @@ public sealed class SettingsScreensTests
         using var fixture = new OfflineScreens();
         ClientScreens screens = fixture.Screens;
         var notified = new List<ClientOptions>();
-        screens.OptionsChanged += notified.Add;
+        screens.Preferences.Changed += notified.Add;
 
-        Assert.False(screens.SettingsOpen);
+        Assert.False(screens.Get<SettingsWindow>().IsOpen);
         screens.Bindings.Actions["rpg.toggle_settings"]();
-        Assert.True(screens.SettingsOpen);
+        Assert.True(screens.Get<SettingsWindow>().IsOpen);
         Assert.True(screens.Bindings.Flags["window.settings"]());
         Assert.Contains("70%", screens.Bindings.Values["settings.volume"](), StringComparison.Ordinal);
         Assert.Contains("50%", screens.Bindings.Values["settings.music"](), StringComparison.Ordinal);
@@ -41,11 +43,11 @@ public sealed class SettingsScreensTests
         screens.Bindings.Actions["rpg.settings_scale"]();
         screens.Bindings.Actions["rpg.settings_mute"]();
 
-        Assert.Equal(0.6f, screens.MasterVolume, 3);
-        Assert.Equal(0.6f, screens.MusicVolume, 3);
-        Assert.Equal(0.7f, screens.SoundVolume, 3);
-        Assert.Equal(2, screens.InterfaceScale);
-        Assert.True(screens.Mute);
+        Assert.Equal(0.6f, screens.Preferences.Current.MasterVolume, 3);
+        Assert.Equal(0.6f, screens.Preferences.Current.MusicVolume, 3);
+        Assert.Equal(0.7f, screens.Preferences.Current.SoundVolume, 3);
+        Assert.Equal(2, screens.Preferences.Current.InterfaceScale);
+        Assert.True(screens.Preferences.Current.Mute);
         Assert.Equal("Muted", screens.Bindings.Values["settings.mute"]());
         Assert.Contains("60%", screens.Bindings.Values["settings.volume"](), StringComparison.Ordinal);
         Assert.Contains("2x", screens.Bindings.Values["settings.scale"](), StringComparison.Ordinal);
@@ -59,12 +61,12 @@ public sealed class SettingsScreensTests
         Assert.True(saved.Mute);
 
         screens.Bindings.Actions["rpg.settings_scale"]();
-        Assert.Equal(1, screens.InterfaceScale);
+        Assert.Equal(1, screens.Preferences.Current.InterfaceScale);
         screens.Bindings.Actions["rpg.settings_mute"]();
-        Assert.False(screens.Mute);
+        Assert.False(screens.Preferences.Current.Mute);
         Assert.Equal("Sound on", screens.Bindings.Values["settings.mute"]());
         screens.Bindings.Actions["rpg.close_settings"]();
-        Assert.False(screens.SettingsOpen);
+        Assert.False(screens.Get<SettingsWindow>().IsOpen);
 
         screens.Bindings.Actions["rpg.open_key_bindings"]();
         Assert.True(screens.KeyBindingsOpen);
@@ -76,7 +78,7 @@ public sealed class SettingsScreensTests
         using var fixture = new OfflineScreens();
         ClientScreens screens = fixture.Screens;
         var notified = new List<ClientOptions>();
-        screens.OptionsChanged += notified.Add;
+        screens.Preferences.Changed += notified.Add;
 
         Assert.Contains("70%", screens.Bindings.Values["settings.ambient"](), StringComparison.Ordinal);
         Assert.Equal("Lightning: flashes", screens.Bindings.Values["settings.flashing"]());
@@ -131,7 +133,7 @@ public sealed class SettingsScreensTests
         using var fixture = new OfflineScreens();
         ClientScreens screens = fixture.Screens;
         int changes = 0;
-        screens.OptionsChanged += _ => changes++;
+        screens.Preferences.Changed += _ => changes++;
 
         Assert.False(screens.KeyBindingsOpen);
         screens.Bindings.Actions["rpg.toggle_key_bindings"]();

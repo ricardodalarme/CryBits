@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Settings;
 using CryBits.Client.Audio;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
@@ -92,7 +93,7 @@ internal sealed partial class CryBitsGame
 
         if (_inputState.WasPressed(InputAction.Mute))
         {
-            _screens.ToggleMute();
+            _screens.Get<SettingsWindow>().ToggleMute();
         }
 
         if (_inputState.WasPressed(InputAction.Attack))

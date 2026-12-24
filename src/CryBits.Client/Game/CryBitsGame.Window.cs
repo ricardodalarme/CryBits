@@ -20,7 +20,7 @@ internal sealed partial class CryBitsGame : IScriptTarget
     public string? ScriptFailure => _script?.Failure ?? _captureFailure;
 
     private int InterfaceScale =>
-        Display.InterfaceScale(GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height, _screens.Options.InterfaceScale);
+        Display.InterfaceScale(GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height, _screens.Preferences.Current.InterfaceScale);
 
     string IScriptTarget.ScreenName => _interface.ScreenName;
 
@@ -74,7 +74,7 @@ internal sealed partial class CryBitsGame : IScriptTarget
     {
         int viewportWidth = GraphicsDevice.Viewport.Width;
         int viewportHeight = GraphicsDevice.Viewport.Height;
-        int scale = Display.InterfaceScale(viewportWidth, viewportHeight, _screens.Options.InterfaceScale);
+        int scale = Display.InterfaceScale(viewportWidth, viewportHeight, _screens.Preferences.Current.InterfaceScale);
         int canvasWidth = viewportWidth / scale;
         int canvasHeight = viewportHeight / scale;
         GumService.Default.Renderer.Camera.Zoom = scale;

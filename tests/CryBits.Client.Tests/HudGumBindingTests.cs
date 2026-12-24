@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Settings;
 using CryBits.Client.Startup;
 using System.Text.Json;
 using CryBits.Client;
@@ -143,7 +144,7 @@ public sealed class HudGumBindingTests
 
         Assert.True(screens.PartyOpen);
         Assert.True(screens.TradeOpen);
-        Assert.True(screens.SettingsOpen);
+        Assert.True(screens.Get<SettingsWindow>().IsOpen);
         Assert.True(screens.KeyBindingsOpen);
         Assert.True(screens.Bindings.Flags["window.party"]());
         Assert.True(screens.Bindings.Flags["window.trade"]());
@@ -179,7 +180,7 @@ public sealed class HudGumBindingTests
         screens.Bindings.Actions["rpg.close_trade"]();
         screens.Bindings.Actions["rpg.close_settings"]();
         screens.Bindings.Actions["rpg.close_key_bindings"]();
-        Assert.False(screens.PartyOpen || screens.TradeOpen || screens.SettingsOpen || screens.KeyBindingsOpen);
+        Assert.False(screens.PartyOpen || screens.TradeOpen || screens.Get<SettingsWindow>().IsOpen || screens.KeyBindingsOpen);
     }
 
     private static Dictionary<string, string> Variables(JsonDocument document)

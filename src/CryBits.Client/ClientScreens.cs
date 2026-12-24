@@ -5,6 +5,7 @@ using CryBits.Client.Interface;
 using CryBits.Client.Settings;
 using CryBits.Client.Screens;
 using CryBits.Client.Screens.CombatLog;
+using CryBits.Client.Screens.Settings;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Screens.Statuses;
 using CryBits.Client.Screens.Target;
@@ -76,8 +77,11 @@ public sealed partial class ClientScreens
         _parts.Add(new CombatLogWindow(_context));
         _parts.Add(new StatusesWindow(_context));
         _parts.Add(new TargetWindow(_context));
+        _parts.Add(new SettingsWindow(_context));
         Bind(_bindings);
     }
+
+    private ClientOptions _options => _context.Options.Current;
 
     /// <summary>The player's options.</summary>
     public ClientPreferences Preferences => _context.Options;
@@ -229,6 +233,11 @@ public sealed partial class ClientScreens
             }
 
             Record(raised);
+        }
+
+        foreach (ScreenPart part in _parts)
+        {
+            part.Update();
         }
 
         UpdateQuestChanges();
@@ -509,17 +518,13 @@ public sealed partial class ClientScreens
                     var reason = (CommandRejectionReason)raised.Detail;
                     if (RefusalText(reason) is { } why)
                     {
-                        RefuseWaiting(why);
-                        RefusePartyWaiting(why);
-                        RefuseTradeWaiting(why);
+                        RefuseAll(why);
                         Log(why);
                     }
                     else
                     {
                         string refused = Local("ui.refusal.default", "The server refused that.");
-                        if (RefuseWaiting(refused)
-                            | RefusePartyWaiting(refused)
-                            | RefuseTradeWaiting(refused))
+                        if (RefuseAll(refused))
                         {
                             Log(refused);
                         }
@@ -548,6 +553,18 @@ public sealed partial class ClientScreens
                     "You were defeated!\nYou wake up back at the start."), 5);
                 break;
         }
+    }
+
+    // Everyone who was waiting stops, not only the first.
+    private bool RefuseAll(string why)
+    {
+        var waiting = RefuseWaiting(why) | RefusePartyWaiting(why) | RefuseTradeWaiting(why);
+        foreach (ScreenPart part in _parts)
+        {
+            waiting |= part.OnRefused(why);
+        }
+
+        return waiting;
     }
 
     /// <summary>What to tell the player about a refused request, or <see langword="null"/> to stay quiet.</summary>
@@ -625,7 +642,6 @@ public sealed partial class ClientScreens
         BindWindows(bindings);
         BindParty(bindings);
         BindTrade(bindings);
-        BindSettings(bindings);
         BindKeyBindings(bindings);
         bindings.DynamicValues = ResolveDynamicValue;
         bindings.DynamicPercents = ResolveDynamicPercent;
@@ -698,13 +714,7 @@ public sealed partial class ClientScreens
         b.Values["hud.quest_log_title"] = () => Local("ui.hud.quest_log_title", "Quest log");
         b.Values["hud.party_button"] = () => Local("ui.hud.party_button", "Party (P)");
         b.Values["hud.trade_button"] = () => Local("ui.hud.trade_button", "Trade (T)");
-        b.Values["hud.settings_button"] = () => Local("ui.hud.settings_button", "Options (O)");
         b.Values["hud.keys_button"] = () => Local("ui.hud.keys_button", "Keys (K)");
-        b.Values["hud.settings_scale"] = () => Local("ui.hud.settings_scale", "Change");
-        b.Values["hud.settings_mute"] = () => Local("ui.hud.settings_mute", "Sound on/off");
-        b.Values["hud.settings_flashing"] = () => Local("ui.hud.settings_flashing", "Reduce flashing");
-        b.Values["hud.settings_weather"] = () => Local("ui.hud.settings_weather", "Less weather");
-        b.Values["hud.settings_keys"] = () => Local("ui.hud.settings_keys", "Key bindings");
         b.Values["hud.keybindings_prev"] = () => Local("ui.hud.keybindings_prev", "Prev");
         b.Values["hud.keybindings_next"] = () => Local("ui.hud.keybindings_next", "Next");
         b.Values["hud.keybindings_reset"] = () => Local("ui.hud.keybindings_reset", "Defaults");

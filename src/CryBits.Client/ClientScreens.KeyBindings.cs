@@ -211,6 +211,7 @@ public sealed partial class ClientScreens
             CultureInfo.InvariantCulture,
             $"{Math.Clamp(_bindingPage, 0, BindingPageCount - 1) + 1}/{BindingPageCount}");
         b.Lists[KeyBindingsList] = KeyBindingRows;
+        b.Actions["rpg.open_key_bindings"] = () => KeyBindingsOpen = true;
         b.Actions["rpg.toggle_key_bindings"] = () => KeyBindingsOpen = !KeyBindingsOpen;
         b.Actions["rpg.close_key_bindings"] = () => KeyBindingsOpen = false;
         b.Actions["rpg.key_bindings_reset"] = ResetBindings;

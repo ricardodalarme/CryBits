@@ -1,0 +1,120 @@
+using CryBits.Client.Game;
+using CryBits.Client.Input;
+using CryBits.Client.Interface;
+using CryBits.Client.Screens.Shared;
+using CryBits.Client.Settings;
+
+namespace CryBits.Client.Screens.Settings;
+
+/// <summary>The settings window: volumes, interface scale, flashing and weather. Every change is saved.</summary>
+public sealed class SettingsWindow(ScreenContext context) : ClientWindow(context)
+{
+    /// <inheritdoc />
+    public override WindowKind Kind => WindowKind.Modal;
+
+    /// <inheritdoc />
+    public override InputAction ToggleAction => InputAction.Settings;
+
+    private ClientOptions Current => Context.Options.Current;
+
+    /// <summary>Changes the master volume.</summary>
+    /// <param name="volume">The new volume; clamped to 0..1.</param>
+    public void SetMasterVolume(float volume) => Context.Options.Apply(
+        Current with { MasterVolume = ClientOptions.ClampVolume(volume, Current.MasterVolume) });
+
+    /// <summary>Changes the music volume share.</summary>
+    /// <param name="volume">The new share; clamped to 0..1.</param>
+    public void SetMusicVolume(float volume) => Context.Options.Apply(
+        Current with { MusicVolume = ClientOptions.ClampVolume(volume, Current.MusicVolume) });
+
+    /// <summary>Changes the sound-effect volume share.</summary>
+    /// <param name="volume">The new share; clamped to 0..1.</param>
+    public void SetSoundVolume(float volume) => Context.Options.Apply(
+        Current with { SoundVolume = ClientOptions.ClampVolume(volume, Current.SoundVolume) });
+
+    /// <summary>Changes the volume of the sounds of places and weather.</summary>
+    /// <param name="volume">The new volume; clamped to 0..1.</param>
+    public void SetAmbientVolume(float volume) => Context.Options.Apply(
+        Current with { AmbientVolume = ClientOptions.ClampVolume(volume, Current.AmbientVolume) });
+
+    /// <summary>Switches lightning between flashes and a soft glow.</summary>
+    public void ToggleReduceFlashing() =>
+        Context.Options.Apply(Current with { ReduceFlashing = !Current.ReduceFlashing });
+
+    /// <summary>Switches weather between all of its particles and a third of them.</summary>
+    public void ToggleLessWeather() =>
+        Context.Options.Apply(Current with { LessWeather = !Current.LessWeather });
+
+    /// <summary>Switches all sound off or on.</summary>
+    public void ToggleMute() => Context.Options.Apply(
+        Current with { Mute = !Current.Mute },
+        Current.Mute ? "ui.settings.unmuted" : "ui.settings.muted");
+
+    /// <summary>Cycles the interface scale between its minimum and maximum.</summary>
+    public void CycleInterfaceScale()
+    {
+        int next = Current.InterfaceScale >= Display.MaximumInterfaceScale
+            ? Display.MinimumInterfaceScale
+            : Current.InterfaceScale + 1;
+        Context.Options.Apply(Current with { InterfaceScale = next });
+    }
+
+    /// <summary>Sets the interface scale.</summary>
+    /// <param name="scale">The preference; clamped to the supported range.</param>
+    public void SetInterfaceScale(int scale) => Context.Options.Apply(Current with
+    {
+        InterfaceScale = Math.Clamp(scale, Display.MinimumInterfaceScale, Display.MaximumInterfaceScale),
+    });
+
+    /// <inheritdoc />
+    public override void Bind(InterfaceBindings b)
+    {
+        ScreenTexts texts = Context.Texts;
+        b.Values["hud.settings_button"] = () => texts.Local("ui.hud.settings_button", "Options (O)");
+        b.Values["hud.settings_scale"] = () => texts.Local("ui.hud.settings_scale", "Change");
+        b.Values["hud.settings_mute"] = () => texts.Local("ui.hud.settings_mute", "Sound on/off");
+        b.Values["hud.settings_flashing"] = () => texts.Local("ui.hud.settings_flashing", "Reduce flashing");
+        b.Values["hud.settings_weather"] = () => texts.Local("ui.hud.settings_weather", "Less weather");
+        b.Values["hud.settings_keys"] = () => texts.Local("ui.hud.settings_keys", "Key bindings");
+        b.Flags["window.settings"] = () => IsOpen;
+        b.Values["settings.title"] = () => texts.Local("ui.settings.title", "Settings");
+        b.Values["settings.status"] = () => Context.Options.Message.Length > 0
+            ? Context.Options.Message
+            : texts.Local("ui.settings.hint", "Changes save automatically.");
+        b.Values["settings.volume"] = () => texts.Format(
+            "ui.settings.volume", "Master volume: {0}%", Percent(Current.MasterVolume));
+        b.Values["settings.music"] = () => texts.Format(
+            "ui.settings.music", "Music: {0}%", Percent(Current.MusicVolume));
+        b.Values["settings.sound"] = () => texts.Format(
+            "ui.settings.sound", "Sound: {0}%", Percent(Current.SoundVolume));
+        b.Values["settings.ambient"] = () => texts.Format(
+            "ui.settings.ambient", "Ambience: {0}%", Percent(Current.AmbientVolume));
+        b.Values["settings.scale"] = () => texts.Format(
+            "ui.settings.scale", "Interface scale: {0}x", Current.InterfaceScale);
+        b.Values["settings.mute"] = () => Current.Mute
+            ? texts.Local("ui.settings.muted_state", "Muted")
+            : texts.Local("ui.settings.sound_on", "Sound on");
+        b.Values["settings.flashing"] = () => Current.ReduceFlashing
+            ? texts.Local("ui.settings.flashing_reduced", "Lightning: soft glow")
+            : texts.Local("ui.settings.flashing_full", "Lightning: flashes");
+        b.Values["settings.weather"] = () => Current.LessWeather
+            ? texts.Local("ui.settings.weather_less", "Weather: less")
+            : texts.Local("ui.settings.weather_full", "Weather: full");
+        b.Actions["rpg.toggle_settings"] = () => IsOpen = !IsOpen;
+        b.Actions["rpg.close_settings"] = () => IsOpen = false;
+        b.Actions["rpg.settings_volume_down"] = () => SetMasterVolume(Current.MasterVolume - 0.1f);
+        b.Actions["rpg.settings_volume_up"] = () => SetMasterVolume(Current.MasterVolume + 0.1f);
+        b.Actions["rpg.settings_music_down"] = () => SetMusicVolume(Current.MusicVolume - 0.1f);
+        b.Actions["rpg.settings_music_up"] = () => SetMusicVolume(Current.MusicVolume + 0.1f);
+        b.Actions["rpg.settings_sound_down"] = () => SetSoundVolume(Current.SoundVolume - 0.1f);
+        b.Actions["rpg.settings_sound_up"] = () => SetSoundVolume(Current.SoundVolume + 0.1f);
+        b.Actions["rpg.settings_ambient_down"] = () => SetAmbientVolume(Current.AmbientVolume - 0.1f);
+        b.Actions["rpg.settings_ambient_up"] = () => SetAmbientVolume(Current.AmbientVolume + 0.1f);
+        b.Actions["rpg.settings_mute"] = ToggleMute;
+        b.Actions["rpg.settings_flashing"] = ToggleReduceFlashing;
+        b.Actions["rpg.settings_weather"] = ToggleLessWeather;
+        b.Actions["rpg.settings_scale"] = CycleInterfaceScale;
+    }
+
+    private static int Percent(float share) => (int)MathF.Round(share * 100f);
+}

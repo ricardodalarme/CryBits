@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Settings;
 using CryBits.Client.Screens.CombatLog;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Startup;
@@ -79,10 +80,10 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             _graph.Player,
             () => _graph.Game.Snapshot,
             optionsStore);
-        _inputState = new InputState(_screens.Options.Bindings);
+        _inputState = new InputState(_screens.Preferences.Current.Bindings);
         if (!hasOptions && _options.Volume != ClientOptions.DefaultMasterVolume)
         {
-            _screens.SetMasterVolume(_options.Volume);
+            _screens.Get<SettingsWindow>().SetMasterVolume(_options.Volume);
         }
 
         // The compiled bundle carries the game's interface; a game without one uses the client's default.
@@ -108,8 +109,8 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             interfaceFiles,
             () => _graph.Runtime.Prediction);
         StartSound();
-        _screens.OptionsChanged += ApplyOptions;
-        ApplyOptions(_screens.Options);
+        _screens.Preferences.Changed += ApplyOptions;
+        ApplyOptions(_screens.Preferences.Current);
         _interface.Clicked = () => _sound.Play("click");
         Show(_screens.Screen);
         if (_options.User is { } user && _options.Password is { } password)
@@ -380,7 +381,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
 
         if (_inputState.WasPressed(InputAction.Settings))
         {
-            _screens.SettingsOpen = !_screens.SettingsOpen;
+            _screens.Get<SettingsWindow>().IsOpen = !_screens.Get<SettingsWindow>().IsOpen;
         }
 
         if (_inputState.WasPressed(InputAction.KeyBindings))
@@ -393,7 +394,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             || _screens.Get<CombatLogWindow>().IsOpen
             || _screens.PartyOpen
             || _screens.TradeOpen
-            || _screens.SettingsOpen
+            || _screens.Get<SettingsWindow>().IsOpen
             || _screens.KeyBindingsOpen;
         bool modal = itemWindows || overlayWindows;
         if (itemWindows)
@@ -701,7 +702,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         _screens.Get<CombatLogWindow>().IsOpen = false;
         _screens.PartyOpen = false;
         _screens.TradeOpen = false;
-        _screens.SettingsOpen = false;
+        _screens.Get<SettingsWindow>().IsOpen = false;
         _screens.KeyBindingsOpen = false;
         CloseItemWindows();
     }
