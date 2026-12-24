@@ -78,8 +78,19 @@ public sealed class PlayToolsDevelopmentTests
             string aliceConfirmed = await tools.TradeConfirm("Alice", ct);
             Assert.Contains("confirmed", aliceConfirmed, StringComparison.OrdinalIgnoreCase);
             string brunaConfirmed = await tools.TradeConfirm("Bruna", ct);
-            Assert.Contains("trade: (none)", brunaConfirmed, StringComparison.Ordinal);
-            Assert.Contains("Trade complete", brunaConfirmed, StringComparison.Ordinal);
+            Assert.DoesNotContain("trade failed", brunaConfirmed, StringComparison.OrdinalIgnoreCase);
+            // The reply to a confirm can arrive before the server has closed the trade, and the
+            // completion notice is reported only once, so keep every reply until both show.
+            string brunaSaw = brunaConfirmed;
+            var closing = Stopwatch.StartNew();
+            while (!brunaSaw.Contains("trade: (none)", StringComparison.Ordinal)
+                || !brunaSaw.Contains("Trade complete", StringComparison.Ordinal))
+            {
+                Assert.True(closing.Elapsed < TimeSpan.FromSeconds(15), $"trade did not complete for Bruna:\n{brunaSaw}");
+                await Task.Delay(50, ct);
+                brunaSaw += await tools.Observe("Bruna");
+            }
+
             await WaitForAsync(tools, "Alice", "trade: (none)", ct);
 
             string aliceAfter = await WaitForInventoryAsync(
