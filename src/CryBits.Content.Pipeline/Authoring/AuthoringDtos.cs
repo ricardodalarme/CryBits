@@ -797,6 +797,8 @@ internal sealed class DialogueChoiceDto
     public string? StartsQuest { get; set; }
 
     public string? FinishesQuest { get; set; }
+
+    public string? LockedText { get; set; }
 }
 
 internal sealed class DialogueConditionDto

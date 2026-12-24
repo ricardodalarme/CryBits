@@ -1340,6 +1340,9 @@ internal static class DefinitionMapper
                     OpensShop = choice?.OpensShop ?? false,
                     StartsQuest = OptionalId<QuestDefinition>(diagnostics, choice?.StartsQuest, choiceSource, "startsQuest"),
                     FinishesQuest = OptionalId<QuestDefinition>(diagnostics, choice?.FinishesQuest, choiceSource, "finishesQuest"),
+                    LockedText = AuthoringValues.OptionalText(choice?.LockedText) is { } locked
+                        ? new LocalizationKey(locked)
+                        : LocalizationKey.Empty,
                 });
             }
 

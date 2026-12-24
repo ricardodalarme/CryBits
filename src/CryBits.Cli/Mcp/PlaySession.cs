@@ -436,7 +436,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         DialogueNode node = dialogue.Nodes[player.DialogueNode];
         foreach (DialogueChoiceOption choice in player.Screens.Get<DialogueWindow>().DialogueChoices)
         {
-            if ((uint)choice.Choice < (uint)node.Choices.Length && node.Choices[choice.Choice].OpensShop)
+            if (!choice.Locked && (uint)choice.Choice < (uint)node.Choices.Length && node.Choices[choice.Choice].OpensShop)
             {
                 return choice.Choice;
             }

@@ -314,9 +314,11 @@ public sealed class DialogueEditorForm : ViewModelBase
             foreach (var choiceRow in nodeRow.Choices)
             {
                 var choiceText = WriteText(choiceRow.TextKey, choiceRow.Text, "choice", edits);
+                var lockedText = WriteText(choiceRow.LockedKey, choiceRow.LockedText, "locked", edits);
                 choices.Add(new DialogueChoice
                 {
                     Text = choiceText,
+                    LockedText = lockedText,
                     When = ConditionOf(choiceRow.ConditionQuest, choiceRow.ConditionState, choiceRow.ConditionMinLevel),
                     Next = choiceRow.Next.IsNone ? null : choiceRow.Next.Id,
                     OpensShop = choiceRow.OpensShop,
@@ -370,7 +372,8 @@ public sealed class DialogueEditorForm : ViewModelBase
                 var choiceIndex = 0;
                 foreach (var choiceRow in nodeRow.Choices)
                 {
-                    choiceRow.TextKey = node.Choices[choiceIndex++].Text;
+                    choiceRow.TextKey = node.Choices[choiceIndex].Text;
+                    choiceRow.LockedKey = node.Choices[choiceIndex++].LockedText;
                 }
             }
 
@@ -478,6 +481,8 @@ public sealed class DialogueEditorForm : ViewModelBase
             {
                 TextKey = choice.Text,
                 Text = GameText.Read(_localization, choice.Text),
+                LockedKey = choice.LockedText,
+                LockedText = GameText.Read(_localization, choice.LockedText),
                 ConditionQuest = QuestChoiceFor(choice.When.Quest),
                 ConditionState = choice.When.Is,
                 ConditionMinLevel = choice.When.MinLevel,
@@ -879,6 +884,7 @@ public sealed class DialogueChoiceRow : ViewModelBase
 {
     private readonly DialogueEditorForm _form;
     private string _text = string.Empty;
+    private string _lockedText = string.Empty;
     private PropertyGridListValue _conditions = new([]);
     private PropertyGridListValue _effects = new([]);
     private ReferenceChoice _conditionQuest = ReferenceChoice.None;
@@ -905,6 +911,16 @@ public sealed class DialogueChoiceRow : ViewModelBase
 
     /// <summary>The localization key behind <see cref="Text"/>.</summary>
     public LocalizationKey? TextKey { get; internal set; }
+
+    /// <summary>Why the answer cannot be picked; empty hides it instead.</summary>
+    public string LockedText
+    {
+        get => _lockedText;
+        set => SetProperty(ref _lockedText, value ?? string.Empty);
+    }
+
+    /// <summary>The localization key behind <see cref="LockedText"/>.</summary>
+    public LocalizationKey? LockedKey { get; internal set; }
 
     /// <summary>The quest the condition asks about.</summary>
     public ReferenceChoice ConditionQuest

@@ -1,3 +1,4 @@
+using CryBits.Content.Localization;
 using CryBits.Client.Events;
 using CryBits.Client.Interface;
 using CryBits.Client.Session;
@@ -13,7 +14,8 @@ namespace CryBits.Client.Screens.Dialogue;
 /// <summary>One offered answer of the open dialogue node.</summary>
 /// <param name="Choice">The index of the choice in the node definition.</param>
 /// <param name="Text">The localized words of the answer.</param>
-public sealed record DialogueChoiceOption(int Choice, string Text);
+/// <param name="Locked">Whether it is shown but cannot be picked.</param>
+public sealed record DialogueChoiceOption(int Choice, string Text, bool Locked = false);
 
 /// <summary>The dialogue panel: what the NPC says and the answers the player can give.</summary>
 public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context)
@@ -110,7 +112,7 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
 
         for (var index = 0; index < _dialogueChoices.Count; index++)
         {
-            if (_dialogueChoices[index].Choice == choice)
+            if (_dialogueChoices[index].Choice == choice && !_dialogueChoices[index].Locked)
             {
                 _dialogueSelected = index;
                 if (_eventOpen)
@@ -234,7 +236,7 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
             _dialogueSingleLine = true;
             _dialogueNode = 0;
             _dialogueSpeakerName = speakerName;
-            _dialogueText = Context.Texts.Text(line);
+            _dialogueText = Line(line);
             _dialogueChoices.Clear();
             _dialogueSelected = -1;
             _dialogueWaiting = false;
@@ -257,18 +259,26 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
         _dialogueSingleLine = false;
         _dialogueNode = nodeIndex;
         _dialogueSpeakerName = speakerName;
-        _dialogueText = Context.Texts.Text(node.Text);
+        _dialogueText = Line(node.Text);
         _dialogueChoices.Clear();
         int mask = raised.Detail;
         for (var index = 0; index < node.Choices.Length && index < 31; index++)
         {
+            var choice = node.Choices[index];
             if ((mask & (1 << index)) != 0)
             {
-                _dialogueChoices.Add(new DialogueChoiceOption(index, Context.Texts.Text(node.Choices[index].Text)));
+                _dialogueChoices.Add(new DialogueChoiceOption(index, Line(choice.Text)));
+            }
+            else if (mask != 0 && !choice.LockedText.IsEmpty)
+            {
+                _dialogueChoices.Add(
+                    new DialogueChoiceOption(index, $"{Line(choice.Text)} ({Line(choice.LockedText)})", Locked: true));
             }
         }
 
-        _dialogueSelected = _dialogueChoices.Count > 0 ? 0 : -1;
+        _dialogueSelected = _dialogueChoices.Count > 0
+            ? Math.Max(0, _dialogueChoices.FindIndex(static option => !option.Locked))
+            : -1;
         _dialogueWaiting = false;
         base.IsOpen = true;
     }
@@ -294,6 +304,10 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
         }
     }
 
+    // Writers put {name} where the player's name belongs.
+    private string Line(LocalizationKey key) =>
+        Context.Texts.Text(key).Replace("{name}", Context.Player.Name, StringComparison.Ordinal);
+
     private void ShowEvent(EventViewsView seen)
     {
         ContentSnapshot content = Context.Content;
@@ -313,16 +327,16 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
         switch (program[seen.PromptStep].Command)
         {
             case SayCommand say:
-                _dialogueText = Context.Texts.Text(say.Text);
+                _dialogueText = Line(say.Text);
                 break;
             case ChoicesCommand question:
-                _dialogueText = Context.Texts.Text(question.Text);
+                _dialogueText = Line(question.Text);
                 for (var index = 0; index < question.Choices.Length; index++)
                 {
                     if ((seen.PromptChoices & (1 << index)) != 0)
                     {
                         _dialogueChoices.Add(
-                            new DialogueChoiceOption(index, Context.Texts.Text(question.Choices[index].Text)));
+                            new DialogueChoiceOption(index, Line(question.Choices[index].Text)));
                     }
                 }
 
@@ -334,7 +348,9 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
         _eventOpen = true;
         _dialogueSingleLine = false;
         _dialogueSpeakerName = Context.Texts.Text(definition.Name);
-        _dialogueSelected = _dialogueChoices.Count > 0 ? 0 : -1;
+        _dialogueSelected = _dialogueChoices.Count > 0
+            ? Math.Max(0, _dialogueChoices.FindIndex(static option => !option.Locked))
+            : -1;
         _dialogueWaiting = false;
         base.IsOpen = true;
     }
@@ -418,7 +434,7 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
             case ClientEventKind.EventCue when raised.Subject == self:
                 if (raised.CueCommand(Context.Content) is NoticeCommand notice)
                 {
-                    Context.Log.Add(Context.Texts.Text(notice.Text));
+                    Context.Log.Add(Line(notice.Text));
                 }
 
                 break;

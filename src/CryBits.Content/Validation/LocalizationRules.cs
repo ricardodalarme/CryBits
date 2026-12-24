@@ -127,6 +127,10 @@ internal static class LocalizationRules
                 foreach (var choice in node.Choices)
                 {
                     Add(choice.Text);
+                    if (!choice.LockedText.IsEmpty)
+                    {
+                        Add(choice.LockedText);
+                    }
                 }
             }
         }
