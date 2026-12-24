@@ -3,6 +3,7 @@
   "entries": {
     "effect.fire_burst.name": "Fire burst",
     "effect.healing.name": "Healing shimmer",
+    "effect.mending_stream.name": "Mending stream",
     "loot.common_finds.name": "Common finds",
     "loot.rare_finds.name": "Rare finds",
     "ore.copper.name": "Copper ore",

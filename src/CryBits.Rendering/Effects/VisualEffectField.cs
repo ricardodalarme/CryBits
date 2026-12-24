@@ -25,6 +25,7 @@ public static class VisualEffectField
     /// <param name="particleLimit">The most particles to draw.</param>
     /// <param name="thinning">Draws one particle in this many, for players who asked for fewer.</param>
     /// <param name="dimGlows">Whether glows are half as bright.</param>
+    /// <param name="source">Where beams start; without it they are left out.</param>
     /// <returns>How many particles were drawn.</returns>
     public static int Add(
         DrawListBuilder into,
@@ -37,7 +38,8 @@ public static class VisualEffectField
         AssetCatalog? assets = null,
         int particleLimit = int.MaxValue,
         int thinning = 1,
-        bool dimGlows = false)
+        bool dimGlows = false,
+        VisualSource? source = null)
     {
         ArgumentNullException.ThrowIfNull(into);
         ArgumentNullException.ThrowIfNull(effect);
@@ -45,7 +47,8 @@ public static class VisualEffectField
 
         foreach (var picture in effect.Pictures)
         {
-            AddPicture(into, picture, ageMs, picture.Follows ? now : origin, pixel, assets, dimGlows);
+            var beam = picture.Follows ? source?.Now : source?.Origin;
+            AddPicture(into, picture, ageMs, picture.Follows ? now : origin, beam, origin.Angle, pixel, assets, dimGlows);
         }
 
         var drawn = 0;
@@ -53,7 +56,8 @@ public static class VisualEffectField
         {
             var group = effect.Particles[index];
             drawn += AddGroup(
-                into, group, Scramble(seed + (uint)(index * 7919)), ageMs, group.Follows ? now : origin, pixel, particleLimit - drawn, Math.Max(1, thinning), dimGlows);
+                into, group, Scramble(seed + (uint)(index * 7919)), ageMs, group.Follows ? now : origin,
+                group.Follows ? source?.Now : source?.Origin, origin.Angle, pixel, particleLimit - drawn, Math.Max(1, thinning), dimGlows);
         }
 
         return drawn;
@@ -73,7 +77,7 @@ public static class VisualEffectField
         {
             var seconds = group.LifeMs / 1000.0;
             var flight = (Math.Abs(group.Speed) * seconds) + (0.5 * Math.Abs(group.Gravity) * seconds * seconds);
-            var offset = Math.Max(Math.Abs(group.OffsetX), Math.Abs(group.OffsetY));
+            var offset = double.Hypot(group.OffsetX, group.OffsetY);
             reach = Math.Max(reach, offset + group.AreaRadius + flight + Math.Max(group.SizeStart, group.SizeEnd));
         }
 
@@ -85,8 +89,8 @@ public static class VisualEffectField
             }
 
             var side = Math.Max(asset.Width / Math.Max(1, picture.Columns), asset.Height / Math.Max(1, picture.Rows));
-            var offset = Math.Max(Math.Abs(picture.OffsetX), Math.Abs(picture.OffsetY));
-            reach = Math.Max(reach, offset + (side * picture.ScalePercent / 200.0));
+            var offset = double.Hypot(picture.OffsetX, picture.OffsetY);
+            reach = Math.Max(reach, offset + (side * picture.ScalePercent * Math.Sqrt(2) / 200.0));
         }
 
         return (int)Math.Ceiling(reach);
@@ -97,6 +101,8 @@ public static class VisualEffectField
         VisualEffectPicture picture,
         double ageMs,
         in VisualAnchors anchors,
+        VisualAnchors? from,
+        int angle,
         int pixel,
         AssetCatalog? assets,
         bool dimGlows)
@@ -122,17 +128,52 @@ public static class VisualEffectField
         var high = Math.Max(1, height * picture.ScalePercent / 100) * pixel;
         var anchor = anchors.At(picture.Anchor);
         var (layer, sort) = Place(picture.Depth, picture.GlowsInDark, anchors.Feet, GlowingPictureSort);
-        var destination = new RectF(
-            Snap(anchor.X + (picture.OffsetX * pixel) - (wide / 2), pixel),
-            Snap(anchor.Y + (picture.OffsetY * pixel) - (high / 2), pixel),
-            wide,
-            high);
+        var turned = picture.Turns ? angle : 0;
+        var (offsetX, offsetY) = Turn(picture.OffsetX, picture.OffsetY, turned);
+        RectF destination;
+        if (picture.Anchor == VisualEffectAnchor.Beam)
+        {
+            // One frame stretched from the middle of one character to the middle of the other.
+            if (from is not { } start || start.Center == anchor)
+            {
+                return;
+            }
+
+            float alongX = anchor.X - start.Center.X;
+            float alongY = anchor.Y - start.Center.Y;
+            var length = MathF.Sqrt((alongX * alongX) + (alongY * alongY));
+            turned = (int)MathF.Round(MathF.Atan2(alongY, alongX) * 180 / MathF.PI);
+            destination = new RectF(
+                ((start.Center.X + anchor.X - length) / 2) + (picture.OffsetX * pixel),
+                ((start.Center.Y + anchor.Y - high) / 2f) + (picture.OffsetY * pixel),
+                length,
+                high);
+        }
+        else
+        {
+            destination = new RectF(
+                Snap(anchor.X + (offsetX * pixel) - (wide / 2), pixel),
+                Snap(anchor.Y + (offsetY * pixel) - (high / 2), pixel),
+                wide,
+                high);
+        }
+
         var tint = new Rgba(picture.Tint.R, picture.Tint.G, picture.Tint.B, (byte)(picture.Additive && dimGlows ? picture.Tint.A / 2 : picture.Tint.A));
         into.Add(new DrawSprite(picture.Picture, destination, source, layer, sort, tint, SpriteFlip.None)
         {
+            Rotation = turned,
             Additive = picture.Additive,
         });
     }
+
+    // Quarter turns only, so whole art pixels stay whole.
+    private static (int X, int Y) Turn(int x, int y, int degrees) => degrees switch
+    {
+        90 => (-y, x),
+        180 => (-x, -y),
+        270 => (y, -x),
+        _ => (x, y),
+    };
 
     // Above the dark no character can be in front, so all glowing pictures are drawn together and then all
     // glowing particles: each change between the two would cost a draw call.
@@ -158,12 +199,22 @@ public static class VisualEffectField
         uint seed,
         double ageMs,
         in VisualAnchors anchors,
+        VisualAnchors? from,
+        int angle,
         int pixel,
         int limit,
         int thinning,
         bool dimGlows)
     {
         var drawn = 0;
+        var beam = group.Anchor == VisualEffectAnchor.Beam;
+        if (beam && (from is not { } start || start.Center == anchors.Center))
+        {
+            return 0;
+        }
+
+        var turned = group.Turns ? angle : 0;
+        var (offsetX, offsetY) = Turn(group.OffsetX, group.OffsetY, turned);
         var count = Math.Clamp(group.Count, 0, VisualEffectDefinition.MaxAliveParticles);
         var life = Math.Max(1, group.LifeMs);
         var anchor = anchors.At(group.Anchor);
@@ -178,13 +229,13 @@ public static class VisualEffectField
             }
 
             var random = Scramble(seed + (uint)index);
-            var angle = (group.Direction + ((Unit(ref random) - 0.5) * Math.Clamp(group.Spread, 0, 360))) * Math.PI / 180;
+            var heading = (group.Direction + turned + ((Unit(ref random) - 0.5) * Math.Clamp(group.Spread, 0, 360))) * Math.PI / 180;
             var speed = group.Speed * (0.5 + (Unit(ref random) * 0.5));
             var radius = Math.Sqrt(Unit(ref random)) * group.AreaRadius;
             var around = Unit(ref random) * Math.Tau;
             var seconds = age / 1000;
-            var x = group.OffsetX + (Math.Cos(around) * radius) + (Math.Cos(angle) * speed * seconds);
-            var y = group.OffsetY + (Math.Sin(around) * radius) + (Math.Sin(angle) * speed * seconds)
+            var x = offsetX + (Math.Cos(around) * radius) + (Math.Cos(heading) * speed * seconds);
+            var y = offsetY + (Math.Sin(around) * radius) + (Math.Sin(heading) * speed * seconds)
                 + (0.5 * group.Gravity * seconds * seconds);
 
             var t = age / life;
@@ -201,10 +252,20 @@ public static class VisualEffectField
             }
 
             drawn++;
+            // A piece of a beam starts somewhere along it.
+            var at = anchor;
+            if (beam && from is { } source)
+            {
+                var along = Unit(ref random);
+                at = new WorldPosition(
+                    source.Center.X + (int)((anchor.X - source.Center.X) * along),
+                    source.Center.Y + (int)((anchor.Y - source.Center.Y) * along));
+            }
+
             var side = size * pixel;
             var rect = new RectF(
-                Snap(anchor.X + (long)((x * pixel) - (side / 2.0)), pixel),
-                Snap(anchor.Y + (long)((y * pixel) - (side / 2.0)), pixel),
+                Snap(at.X + (long)((x * pixel) - (side / 2.0)), pixel),
+                Snap(at.Y + (long)((y * pixel) - (side / 2.0)), pixel),
                 side,
                 side);
             if (group.Picture is { } picture)

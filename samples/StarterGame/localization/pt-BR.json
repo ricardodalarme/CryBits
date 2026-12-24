@@ -3,6 +3,7 @@
   "entries": {
     "effect.fire_burst.name": "Explosão de fogo",
     "effect.healing.name": "Brilho de cura",
+    "effect.mending_stream.name": "Fluxo de cura",
     "loot.common_finds.name": "Achados comuns",
     "loot.rare_finds.name": "Achados raros",
     "ore.copper.name": "Minério de cobre",

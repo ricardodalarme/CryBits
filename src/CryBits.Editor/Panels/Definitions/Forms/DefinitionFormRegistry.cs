@@ -1405,6 +1405,7 @@ internal static class BuiltInSchemas
             Depth(),
             Flag("GlowsInDark", "Bright at night", false),
             Flag("Follows", "Moves with character", defaults.Follows),
+            Flag("Turns", "Turns with character (draw it facing right)", false),
         ];
     }
 
@@ -1442,6 +1443,7 @@ internal static class BuiltInSchemas
             Number("StartMs", "Start (ms)", 0, VisualEffectParticles.MaxStartMs, defaults.StartMs),
             Number("EmitMs", "Keeps coming (ms)", 0, VisualEffectParticles.MaxEmitMs, defaults.EmitMs),
             Flag("Follows", "Moves with character", false),
+            Flag("Turns", "Turns with character (set it for facing right)", false),
             Flag("Additive", "Glows over (additive)", false),
             Depth(),
             Flag("GlowsInDark", "Bright at night", false),

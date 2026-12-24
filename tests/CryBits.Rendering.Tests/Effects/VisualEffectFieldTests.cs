@@ -281,6 +281,92 @@ public sealed class VisualEffectFieldTests
     }
 
     [Fact]
+    public void A_turning_group_flies_the_way_its_character_faces()
+    {
+        var spray = Burst with
+        {
+            Particles = [Burst.Particles[0] with { Turns = true, Direction = 0, Spread = 0, Speed = 100, OffsetX = 5, SizeStart = 1 }],
+        };
+        float Side(Direction facing) => Draw(spray, 3, 300, angle: VisualAnchors.AngleOf(facing))
+            .Cast<DrawQuad>().Average(static quad => quad.Destination.X) - Anchors.Center.X;
+
+        Assert.True(Side(Direction.Right) > 0);
+        Assert.True(Side(Direction.Left) < 0);
+        Assert.Equal(Draw(spray, 3, 300), Draw(spray, 3, 300, angle: VisualAnchors.AngleOf(Direction.None)));
+    }
+
+    [Fact]
+    public void A_turning_picture_turns_and_moves_its_offset_with_the_facing()
+    {
+        var (effect, assets) = Sheet(new VisualEffectPicture { Turns = true, OffsetX = 10 });
+        var down = Anchors with { Angle = 90 };
+        var builder = new DrawListBuilder();
+
+        VisualEffectField.Add(builder, effect, 1, 0, down, down, 100, assets);
+
+        var sprite = Assert.Single(builder.Build().Commands.OfType<DrawSprite>());
+        Assert.Equal(90, sprite.Rotation);
+        Assert.Equal(Anchors.Center.X, sprite.Destination.X + (sprite.Destination.Width / 2), 100f);
+        Assert.Equal(Anchors.Center.Y + 1000, sprite.Destination.Y + (sprite.Destination.Height / 2), 100f);
+    }
+
+    [Fact]
+    public void A_beam_picture_stretches_from_the_one_who_did_it_to_the_target()
+    {
+        var (effect, assets) = Sheet(new VisualEffectPicture { Anchor = VisualEffectAnchor.Beam });
+        var caster = VisualAnchors.Standing(new WorldPosition(Anchors.Feet.X, Anchors.Feet.Y - 4000), 1000);
+        var builder = new DrawListBuilder();
+
+        VisualEffectField.Add(builder, effect, 1, 0, Anchors, Anchors, 100, assets, source: new VisualSource(caster, caster));
+
+        var sprite = Assert.Single(builder.Build().Commands.OfType<DrawSprite>());
+        Assert.Equal(90, sprite.Rotation);
+        Assert.Equal(4000f, sprite.Destination.Width);
+        Assert.Equal(Anchors.Center.Y - 2000, sprite.Destination.Y + (sprite.Destination.Height / 2), 1f);
+    }
+
+    [Fact]
+    public void Beam_particles_lie_between_the_two_and_need_both()
+    {
+        var chain = Burst with
+        {
+            Particles = [Burst.Particles[0] with { Anchor = VisualEffectAnchor.Beam, Count = 100, Speed = 0, SizeStart = 1 }],
+        };
+        var caster = VisualAnchors.Standing(new WorldPosition(Anchors.Feet.X - 6000, Anchors.Feet.Y), 1000);
+        var builder = new DrawListBuilder();
+
+        VisualEffectField.Add(builder, chain, 4, 0, Anchors, Anchors, 100, source: new VisualSource(caster, caster));
+
+        var along = builder.Build().Commands.Cast<DrawQuad>().Select(static quad => quad.Destination.X).ToList();
+        Assert.InRange(along.Min(), caster.Center.X - 100, caster.Center.X + 1000);
+        Assert.InRange(along.Max(), Anchors.Center.X - 1000, Anchors.Center.X);
+        Assert.Empty(Draw(chain, 4, 0));
+    }
+
+    [Fact]
+    public void A_beam_whose_two_ends_are_off_screen_still_crosses_it()
+    {
+        var chain = Burst with { Particles = [Burst.Particles[0] with { Anchor = VisualEffectAnchor.Beam }] };
+        var stage = new VisualStage();
+        var from = VisualAnchors.Standing(new WorldPosition(0, 10_000), 1000);
+        var to = VisualAnchors.Standing(new WorldPosition(100_000, 10_000), 1000);
+        stage.Start(chain, 1, EntityKey.Empty, to, default, from);
+        stage.Advance(0.05, static _ => null);
+        var builder = new DrawListBuilder();
+
+        stage.Draw(builder, 100, null, new RectF(40_000, 8_000, 20_000, 4_000));
+
+        Assert.NotEqual(0, builder.Count);
+    }
+
+    private static (VisualEffectDefinition Effect, AssetCatalog Assets) Sheet(VisualEffectPicture picture)
+    {
+        var sheet = new AssetId(Guid.Parse("e27f0000-0000-4000-8000-0000000000a1"));
+        var assets = new AssetCatalog([new AssetDescriptor(sheet, AssetKind.Texture, ContentHash.From([1]), 16, 16, 0, 0, 0)]);
+        return (Burst with { Particles = [], Pictures = [picture with { Picture = sheet }] }, assets);
+    }
+
+    [Fact]
     public void The_scatter_of_a_cue_is_the_same_in_every_process()
     {
         Assert.Equal(200685147u, VisualStage.SeedFor(new WorldPosition(19_456, 16_384), 1234));
@@ -364,10 +450,11 @@ public sealed class VisualEffectFieldTests
         Assert.Equal(first, stage.Flash());
     }
 
-    private static List<DrawCommand> Draw(VisualEffectDefinition effect, uint seed, double age, VisualAnchors? now = null)
+    private static List<DrawCommand> Draw(
+        VisualEffectDefinition effect, uint seed, double age, VisualAnchors? now = null, int angle = 0)
     {
         var builder = new DrawListBuilder();
-        VisualEffectField.Add(builder, effect, seed, age, Anchors, now ?? Anchors, 100);
+        VisualEffectField.Add(builder, effect, seed, age, Anchors with { Angle = angle }, now ?? Anchors, 100);
         return [.. builder.Build().Commands];
     }
 }

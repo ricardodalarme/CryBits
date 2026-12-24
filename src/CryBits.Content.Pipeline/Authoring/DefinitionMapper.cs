@@ -625,6 +625,7 @@ internal static class DefinitionMapper
                 ColorStart = row?.ColorStart is { } start ? MapColor(diagnostics, start, rowSource) : defaults.ColorStart,
                 ColorEnd = row?.ColorEnd is { } end ? MapColor(diagnostics, end, rowSource) : defaults.ColorEnd,
                 Follows = row?.Follows ?? false,
+                Turns = row?.Turns ?? false,
                 Additive = row?.Additive ?? false,
                 Depth = row?.Depth is null
                     ? defaults.Depth
@@ -660,6 +661,7 @@ internal static class DefinitionMapper
                     : AuthoringValues.Enum<VisualEffectDepth>(diagnostics, row.Depth, rowSource, "depth"),
                 GlowsInDark = row?.GlowsInDark ?? false,
                 Follows = row?.Follows ?? defaults.Follows,
+                Turns = row?.Turns ?? false,
             });
         }
 

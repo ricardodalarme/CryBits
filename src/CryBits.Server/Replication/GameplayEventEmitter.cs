@@ -248,7 +248,9 @@ public sealed class GameplayEventEmitter
         }
 
         _ = TryResolve(fact.Entity, out WireEntityId entity);
-        var payload = new VisualCue(entity.Value, fact.Visual.Value, fact.At.X, fact.At.Y, (ulong)fact.Tick.Value);
+        // Someone the observer cannot see is not named, so nothing tells where they are.
+        var from = !fact.Source.IsNone && TryResolve(fact.Source, out WireEntityId source) ? source.Value : 0;
+        var payload = new VisualCue(entity.Value, fact.Visual.Value, fact.At.X, fact.At.Y, (ulong)fact.Tick.Value, from);
         return EmitAsync(GameplayEventKind.VisualCue, payload, cancellationToken);
     }
 

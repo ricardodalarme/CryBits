@@ -270,9 +270,11 @@ public readonly record struct ClientEvent(
     /// <param name="entity">The character it is on, or empty for a place.</param>
     /// <param name="visual">The effect.</param>
     /// <param name="at">Where it happens.</param>
+    /// <param name="source">The character who caused it, where a beam starts.</param>
     /// <returns>The event.</returns>
-    public static ClientEvent VisualCue(ulong serverTick, EntityKey entity, ContentId<VisualEffectDefinition> visual, WorldPosition at) =>
-        new(ClientEventKind.VisualCue, serverTick, entity, EntityKey.Empty, 0, 0, 0, default, default, null) { Visual = visual, At = at };
+    public static ClientEvent VisualCue(
+        ulong serverTick, EntityKey entity, ContentId<VisualEffectDefinition> visual, WorldPosition at, EntityKey source = default) =>
+        new(ClientEventKind.VisualCue, serverTick, entity, source, 0, 0, 0, default, default, null) { Visual = visual, At = at };
 
     /// <summary>Creates a spell event. <c>Detail</c> is the kind and <c>Message</c> the spell identity.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
