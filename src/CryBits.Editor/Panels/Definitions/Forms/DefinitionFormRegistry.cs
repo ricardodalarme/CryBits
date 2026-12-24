@@ -34,6 +34,7 @@ public sealed class DefinitionFormRegistry
         registry.RegisterForm<VariableDefinition>(BuiltInSchemas.Variable());
         registry.RegisterForm<StatusDefinition>(BuiltInSchemas.Status());
         registry.RegisterForm<SpellDefinition>(BuiltInSchemas.Spell());
+        registry.RegisterForm<LootTableDefinition>(BuiltInSchemas.LootTable());
         return registry;
     }
 
@@ -780,6 +781,12 @@ internal static class BuiltInSchemas
                     Minimum = 1,
                     DefaultValue = 1,
                 })
+            .Custom(DefinitionFormSchema.Auto(typeof(NpcDefinition)).Fields.Single(static field => field.Name == "LootTables") with
+            {
+                DisplayName = "Loot tables",
+                Category = "Rewards",
+                Description = "Shared loot tables rolled when this NPC dies.",
+            })
             .Custom(DefinitionFormSchema.Auto(typeof(NpcDefinition)).Fields.Single(static field => field.Name == "Spells") with
             {
                 DisplayName = "Spells",
@@ -1028,6 +1035,70 @@ internal static class BuiltInSchemas
                 static (definition, value) => definition with { TrackLeaderboard = value });
         return builder.Build();
     }
+
+    internal static DefinitionFormSchema LootTable()
+    {
+        var builder = new DefinitionFormSchemaBuilder<LootTableDefinition>();
+        builder
+            .Localized(
+                "Name", "Name", "General",
+                "The name of the table, shown only in the editor.",
+                static definition => definition.Name,
+                static (definition, value) => definition with { Name = value ?? default },
+                "loot", "name", required: true)
+            .Integer(
+                "Rolls", "Picks", "General",
+                "How many times one entry is picked from those that have a weight.",
+                static definition => definition.Rolls,
+                static (definition, value) => definition with { Rolls = value },
+                minimum: 0)
+            .Custom(DefinitionFormSchema.Auto(typeof(LootTableDefinition)).Fields.Single(static field => field.Name == "NoRepeats") with
+            {
+                DisplayName = "No repeats",
+                Category = "General",
+                Description = "One use never picks the same weighted entry twice.",
+            })
+            .List(
+                "Entries", "Entries", "Entries",
+                "An entry with a weight is one choice among the picks. Without a weight it rolls on its own with its chance. No item and no table means nothing.",
+                static definition => definition.Entries,
+                static (definition, value) => definition with { Entries = value },
+                new DefinitionListColumn
+                {
+                    Name = "Item",
+                    DisplayName = "Item",
+                    ValueType = typeof(ContentId<ItemDefinition>?),
+                    Kind = DefinitionFieldKind.Reference,
+                    ReferenceKind = DefinitionReferenceKind.Item,
+                    ReferenceType = typeof(ItemDefinition),
+                },
+                new DefinitionListColumn
+                {
+                    Name = "Table",
+                    DisplayName = "Or table",
+                    ValueType = typeof(ContentId<LootTableDefinition>?),
+                    Kind = DefinitionFieldKind.Reference,
+                    ReferenceKind = DefinitionReferenceKind.Definition,
+                    ReferenceType = typeof(LootTableDefinition),
+                },
+                LootNumber("Weight", "Weight", 0, 0),
+                LootNumber("ChancePerMille", "Chance ‰", 0, 1000),
+                LootNumber("MinAmount", "Min", 1, 1),
+                LootNumber("MaxAmount", "Max", 1, 1),
+                RuleLists.Conditions("Conditions", "Only when"));
+        return builder.Build();
+    }
+
+    private static DefinitionListColumn LootNumber(string name, string display, int minimum, int start) => new()
+    {
+        Name = name,
+        DisplayName = display,
+        ValueType = typeof(int),
+        Kind = DefinitionFieldKind.Integer,
+        Optional = false,
+        Minimum = minimum,
+        DefaultValue = start,
+    };
 
     internal static DefinitionFormSchema Spell()
     {

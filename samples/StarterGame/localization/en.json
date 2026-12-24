@@ -1,6 +1,8 @@
 {
   "locale": "en",
   "entries": {
+    "loot.common_finds.name": "Common finds",
+    "loot.rare_finds.name": "Rare finds",
     "ore.copper.name": "Copper ore",
     "ore.iron.name": "Iron ore",
     "item.gold.name": "Gold",

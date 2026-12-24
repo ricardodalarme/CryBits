@@ -1,0 +1,52 @@
+{
+  "lootTables": [
+    {
+      "id": "10070000-0000-4000-8000-000000000001",
+      "name": "loot.common_finds.name",
+      "rolls": 1,
+      "entries": [
+        {
+          "weight": 80,
+          "chancePerMille": 1000,
+          "minAmount": 1,
+          "maxAmount": 1
+        },
+        {
+          "item": "3f3fbc82-1cc1-57c1-8981-958a3893510d",
+          "weight": 15,
+          "chancePerMille": 1000,
+          "minAmount": 1,
+          "maxAmount": 1
+        },
+        {
+          "table": "10070000-0000-4000-8000-000000000002",
+          "weight": 5,
+          "chancePerMille": 1000,
+          "minAmount": 1,
+          "maxAmount": 1
+        }
+      ]
+    },
+    {
+      "id": "10070000-0000-4000-8000-000000000002",
+      "name": "loot.rare_finds.name",
+      "rolls": 1,
+      "entries": [
+        {
+          "item": "32e02faa-524d-5750-9661-d9718adeb94f",
+          "weight": 3,
+          "chancePerMille": 1000,
+          "minAmount": 1,
+          "maxAmount": 1
+        },
+        {
+          "item": "f7000000-0000-4000-8000-000000000001",
+          "weight": 1,
+          "chancePerMille": 1000,
+          "minAmount": 1,
+          "maxAmount": 1
+        }
+      ]
+    }
+  ]
+}

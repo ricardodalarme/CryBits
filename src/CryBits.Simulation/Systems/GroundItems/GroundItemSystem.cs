@@ -1,5 +1,8 @@
 using CryBits.Core.History;
 using CryBits.Content.Definitions;
+using CryBits.Content.Rules;
+using CryBits.Simulation.Conditions;
+using CryBits.Simulation.Variables;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -84,6 +87,8 @@ public sealed class GroundItemSystem : ISystem
     private readonly IItemCustodyJournal? _custody;
     private readonly IItemHistoryJournal? _history;
     private readonly IPartyQuery? _parties;
+    private readonly VariableStore? _variables;
+    private readonly List<LootResult> _rolled = [];
     private readonly int _despawnTicks;
     private readonly List<EntityHandle> _removing = [];
     private readonly Dictionary<EntityKey, OwnedDrop> _owners = [];
@@ -105,18 +110,21 @@ public sealed class GroundItemSystem : ISystem
     /// </param>
     /// <param name="history">The item history port, or <see langword="null"/> when history is off.</param>
     /// <param name="parties">The party query that lets party members share loot ownership, or <see langword="null"/>.</param>
+    /// <param name="variables">The variables loot conditions read, or <see langword="null"/> when the game has none.</param>
     public GroundItemSystem(
         IInventoryReservationQuery? reservations = null,
         int despawnTicks = DefaultDespawnTicks,
         IItemCustodyJournal? custody = null,
         IItemHistoryJournal? history = null,
-        IPartyQuery? parties = null)
+        IPartyQuery? parties = null,
+        VariableStore? variables = null)
     {
         _reservations = reservations;
         _despawnTicks = despawnTicks;
         _custody = custody;
         _history = history;
         _parties = parties;
+        _variables = variables;
     }
 
     /// <inheritdoc />
@@ -459,7 +467,6 @@ public sealed class GroundItemSystem : ISystem
             }
 
             var position = world.Read<Position>(death.Entity);
-            var drops = definition.Drops;
             var lootOwner = default(EntityKey);
             var lootOwnedUntil = 0L;
             var lootOwnerSeconds = context.Content.Rules.FairPlay.LootOwnerSeconds;
@@ -472,33 +479,38 @@ public sealed class GroundItemSystem : ISystem
                 lootOwnedUntil = DelayTicks(tick, (long)lootOwnerSeconds * context.Tick.Rate.Hertz);
             }
 
-            for (var entryIndex = 0; entryIndex < drops.Length; entryIndex++)
+            _rolled.Clear();
+            var conditionRandom = death.Killer is { } actor && world.Entities.IsAlive(actor)
+                ? ConditionRandom.For(context, actor, 0)
+                : default;
+            var content = context.Content;
+            var killerHandle = death.Killer;
+            LootRoller.Roll(
+                definition,
+                content.Definitions.LootTables,
+                ref random,
+                multiplier,
+                conditions => killerHandle is { } player
+                    && world.Entities.IsAlive(player)
+                    && ConditionEvaluator.EvaluateAll(
+                        new ConditionContext(world, content, player, variables: _variables, parties: _parties, random: conditionRandom),
+                        conditions).Passed,
+                _rolled);
+
+            foreach (var drop in _rolled)
             {
-                var entry = drops[entryIndex];
-                if (!context.Content.Definitions.Items.TryGet(entry.Item, out _))
+                if (!context.Content.Definitions.Items.TryGet(drop.Item, out _))
                 {
                     continue;
                 }
-
-                var chance = (int)Math.Min((long)entry.ChancePerMille * multiplier / PerMille, PerMille);
-                if (chance <= 0 || !random.NextBool(chance, PerMille))
-                {
-                    continue;
-                }
-
-                var minimum = Math.Max(entry.MinAmount, 1);
-                var maximum = Math.Max(entry.MaxAmount, minimum);
-                var amount = maximum == minimum
-                    ? minimum
-                    : minimum + (int)random.NextInt64(0, (long)maximum - minimum + 1);
 
                 var lootKey = GroundKey(context, spawnIndex);
                 Spawn(
                     context,
                     world,
                     lootKey,
-                    entry.Item,
-                    amount,
+                    drop.Item,
+                    drop.Amount,
                     position.Map,
                     position.Tile,
                     tick,

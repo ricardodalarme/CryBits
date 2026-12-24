@@ -24,6 +24,7 @@ public static class ContentKinds
         (DefinitionKind.Variable, "variable"),
         (DefinitionKind.Status, "status"),
         (DefinitionKind.Spell, "spell"),
+        (DefinitionKind.LootTable, "loot-table"),
     ];
 
     /// <summary>The singular tool names of every built-in definition kind.</summary>

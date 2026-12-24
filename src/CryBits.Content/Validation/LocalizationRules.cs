@@ -99,6 +99,12 @@ internal static class LocalizationRules
             AddOptional(definition.Dialogue, Add);
         }
 
+        foreach (var definition in context.Definitions.LootTables.All)
+        {
+            Add(definition.Name);
+            AddOptional(definition.Description, Add);
+        }
+
         foreach (var definition in context.Definitions.Shops.All)
         {
             Add(definition.Name);

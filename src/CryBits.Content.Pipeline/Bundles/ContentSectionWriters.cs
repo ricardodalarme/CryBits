@@ -158,6 +158,11 @@ internal static class ContentSectionWriters
                 writer.WriteGuid(spell.Value);
             }
 
+            writer.WriteUInt32(checked((uint)definition.LootTables.Length));
+            foreach (var table in definition.LootTables)
+            {
+                writer.WriteGuid(table.Value);
+            }
         }
 
         writer.WriteUInt32(checked((uint)definitions.Shops.Count));
@@ -227,8 +232,31 @@ internal static class ContentSectionWriters
         WriteVariables(writer, definitions.Variables);
         WriteStatuses(writer, definitions.Statuses, registry);
         WriteSpells(writer, definitions.Spells, registry);
+        WriteLootTables(writer, definitions.LootTables);
 
         return writer.ToArray();
+    }
+
+    private static void WriteLootTables(SectionWriter writer, DefinitionCatalog<LootTableDefinition> tables)
+    {
+        writer.WriteUInt32(checked((uint)tables.Count));
+        foreach (var definition in tables.All)
+        {
+            WriteCommon(writer, definition.Id.Value, definition.Name, definition.Description);
+            writer.WriteInt32(definition.Rolls);
+            writer.WriteBool(definition.NoRepeats);
+            writer.WriteUInt32(checked((uint)definition.Entries.Length));
+            foreach (var entry in definition.Entries)
+            {
+                WriteOptionalGuid(writer, entry.Item?.Value);
+                WriteOptionalGuid(writer, entry.Table?.Value);
+                writer.WriteInt32(entry.Weight);
+                writer.WriteInt32(entry.ChancePerMille);
+                writer.WriteInt32(entry.MinAmount);
+                writer.WriteInt32(entry.MaxAmount);
+                writer.WriteString(ConditionJson.SerializeList(entry.Conditions));
+            }
+        }
     }
 
     private static void WriteStats(SectionWriter writer, DefinitionCatalog<StatDefinition> stats)

@@ -70,6 +70,7 @@ internal static class ContentMaterializer
             Variables = MaterializeCatalog(definitions.Variables, DefinitionKind.Variable, overlay),
             Statuses = MaterializeCatalog(definitions.Statuses, DefinitionKind.Status, overlay),
             Spells = MaterializeCatalog(definitions.Spells, DefinitionKind.Spell, overlay),
+            LootTables = MaterializeCatalog(definitions.LootTables, DefinitionKind.LootTable, overlay),
         };
 
         materializedDefinitions = MaterializeModuleCatalogs(definitions, materializedDefinitions, overlay);
@@ -116,6 +117,7 @@ internal static class ContentMaterializer
             Variables = BuildCatalog<VariableDefinition>(documents, DefinitionKind.Variable),
             Statuses = BuildCatalog<StatusDefinition>(documents, DefinitionKind.Status),
             Spells = BuildCatalog<SpellDefinition>(documents, DefinitionKind.Spell),
+            LootTables = BuildCatalog<LootTableDefinition>(documents, DefinitionKind.LootTable),
         };
 
         foreach (var catalog in source.Definitions.ModuleCatalogs)

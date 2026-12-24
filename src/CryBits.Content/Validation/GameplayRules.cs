@@ -1,3 +1,4 @@
+using CryBits.Core.Ids;
 using CryBits.Content.Formulas;
 using CryBits.Core.Math;
 using CryBits.Content.Definitions;
@@ -35,6 +36,11 @@ internal static class GameplayRules
         foreach (var definition in context.Definitions.Items.All)
         {
             ValidateItem(context, definition);
+        }
+
+        foreach (var table in context.Definitions.LootTables.All)
+        {
+            ValidateLootTable(context, table);
         }
 
         foreach (var definition in context.Definitions.Npcs.All)
@@ -236,6 +242,17 @@ internal static class GameplayRules
     {
         var source = ValidationSources.Definition("npc", definition.Id.Value);
 
+        foreach (var table in definition.LootTables)
+        {
+            if (!context.Definitions.LootTables.TryGet(table, out _))
+            {
+                context.Error(
+                    ValidationCodes.MissingItem,
+                    FormattableString.Invariant($"The NPC references the loot table '{table.Value:D}', which does not exist."),
+                    source);
+            }
+        }
+
         foreach (var drop in definition.Drops)
         {
             if (drop.ChancePerMille is < 0 or > 1000)
@@ -256,6 +273,85 @@ internal static class GameplayRules
                     source);
             }
         }
+    }
+
+    private static void ValidateLootTable(ValidationContext context, LootTableDefinition table)
+    {
+        var source = ValidationSources.Definition("loot table", table.Id.Value);
+        Check(context, table.Rolls is >= 0 and <= LootTableDefinition.MaxRolls, source, "the picks must be 0 to 20");
+        Check(context, table.Entries.Length <= LootTableDefinition.MaxEntries, source, "a loot table holds at most 100 entries");
+
+        foreach (var entry in table.Entries)
+        {
+            if (entry.ChancePerMille is < 0 or > 1000)
+            {
+                context.Error(
+                    ValidationCodes.InvalidLootChance,
+                    FormattableString.Invariant(
+                        $"The loot chance must be between 0 and 1000 per mille, but it is {entry.ChancePerMille}."),
+                    source);
+            }
+
+            if (entry.MinAmount <= 0 || entry.MinAmount > entry.MaxAmount)
+            {
+                context.Error(
+                    ValidationCodes.InvalidLootRange,
+                    FormattableString.Invariant(
+                        $"The loot amount range {entry.MinAmount}..{entry.MaxAmount} must be positive and non-empty."),
+                    source);
+            }
+
+            Check(context, entry.Weight >= 0, source, "a loot weight must not be negative");
+            Check(context, entry.Item is null || entry.Table is null, source, "a loot entry gives an item or a table, not both");
+            if (entry.Weight == 0 && entry.ChancePerMille == 0)
+            {
+                context.Warning(
+                    ValidationCodes.InvalidLootChance,
+                    "A loot entry without a weight has a chance of zero, so it can never drop.",
+                    source);
+            }
+
+            if (entry.Item is { } item && !context.TryGetItem(item, out _))
+            {
+                context.Error(
+                    ValidationCodes.MissingItem,
+                    FormattableString.Invariant($"The loot table references the item '{item.Value:D}', which does not exist."),
+                    source);
+            }
+
+            if (entry.Table is { } nested && !context.Definitions.LootTables.TryGet(nested, out _))
+            {
+                context.Error(
+                    ValidationCodes.MissingItem,
+                    FormattableString.Invariant($"The loot table references the table '{nested.Value:D}', which does not exist."),
+                    source);
+            }
+        }
+
+        if (Contains(context, table, table.Id, depth: 0))
+        {
+            context.Error(ValidationCodes.InvalidLootRange, "A loot table contains itself.", source);
+        }
+    }
+
+    private static bool Contains(ValidationContext context, LootTableDefinition table, ContentId<LootTableDefinition> id, int depth)
+    {
+        if (depth > LootTableDefinition.MaxDepth)
+        {
+            return true;
+        }
+
+        foreach (var entry in table.Entries)
+        {
+            if (entry.Table is { } nested
+                && (nested == id
+                    || (context.Definitions.LootTables.TryGet(nested, out var inner) && Contains(context, inner, id, depth + 1))))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static void ValidateShop(ValidationContext context, ShopDefinition definition)

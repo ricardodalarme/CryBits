@@ -87,6 +87,10 @@ public sealed record DefinitionSet
     /// <summary>The spells.</summary>
     public DefinitionCatalog<SpellDefinition> Spells { get; init; } = DefinitionCatalog<SpellDefinition>.Empty;
 
+    /// <summary>The loot tables NPCs share.</summary>
+    public DefinitionCatalog<LootTableDefinition> LootTables { get; init; } =
+        DefinitionCatalog<LootTableDefinition>.Empty;
+
     /// <summary>The catalog of one definition type, including the types modules add.</summary>
     /// <typeparam name="T">The definition type.</typeparam>
     /// <returns>The catalog, empty when the content holds none of that type.</returns>
@@ -167,7 +171,8 @@ public sealed record DefinitionSet
         type == typeof(WeatherDefinition) ||
         type == typeof(VariableDefinition) ||
         type == typeof(StatusDefinition) ||
-        type == typeof(SpellDefinition);
+        type == typeof(SpellDefinition) ||
+        type == typeof(LootTableDefinition);
 
     /// <summary>Whether an id exists; <see langword="null"/> when the set has no catalog of the type.</summary>
     internal bool? Knows(Type definitionType, Guid id)
@@ -190,6 +195,7 @@ public sealed record DefinitionSet
             : definitionType == typeof(VariableDefinition) ? Variables
             : definitionType == typeof(StatusDefinition) ? Statuses
             : definitionType == typeof(SpellDefinition) ? Spells
+            : definitionType == typeof(LootTableDefinition) ? LootTables
             : GetModuleCatalog(definitionType);
         return catalog?.Contains(id);
     }
@@ -212,7 +218,8 @@ public sealed record DefinitionSet
         ?? (object)Weathers as DefinitionCatalog<T>
         ?? (object)Variables as DefinitionCatalog<T>
         ?? (object)Statuses as DefinitionCatalog<T>
-        ?? (object)Spells as DefinitionCatalog<T>;
+        ?? (object)Spells as DefinitionCatalog<T>
+        ?? (object)LootTables as DefinitionCatalog<T>;
 
     /// <summary>A set whose catalogs are all empty.</summary>
     public static DefinitionSet Empty { get; } = new(

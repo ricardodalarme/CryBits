@@ -25,6 +25,7 @@ internal static class IdentityRules
         ValidateUniqueIds(context, context.Definitions.Items, "item");
         ValidateUniqueIds(context, context.Definitions.Npcs, "npc");
         ValidateUniqueIds(context, context.Definitions.Shops, "shop");
+        ValidateUniqueIds(context, context.Definitions.LootTables, "loot table");
         ValidateUniqueIds(context, context.Definitions.Tilesets, "tileset");
         ValidateUniqueIds(context, context.Definitions.Get<DialogueDefinition>(), "dialogue");
         ValidateUniqueIds(context, context.Definitions.Get<QuestDefinition>(), "quest");
@@ -98,6 +99,11 @@ internal static class IdentityRules
         foreach (var definition in context.Definitions.Shops.All)
         {
             ValidateCommon(context, definition, "shop");
+        }
+
+        foreach (var definition in context.Definitions.LootTables.All)
+        {
+            ValidateCommon(context, definition, "loot table");
         }
 
         foreach (var definition in context.Definitions.Get<QuestDefinition>().All)

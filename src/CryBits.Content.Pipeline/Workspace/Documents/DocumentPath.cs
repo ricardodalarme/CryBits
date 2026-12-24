@@ -242,6 +242,7 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
             DefinitionKind.Variable => "variable",
             DefinitionKind.Status => "status",
             DefinitionKind.Spell => "spell",
+            DefinitionKind.LootTable => "loot-table",
             _ => "definition",
         };
 }

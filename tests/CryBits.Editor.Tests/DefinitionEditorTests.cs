@@ -483,6 +483,7 @@ public sealed class DefinitionEditorTests
                 DefinitionEditorKind.Variable,
                 DefinitionEditorKind.Status,
                 DefinitionEditorKind.Spell,
+                DefinitionEditorKind.LootTable,
             ],
             module.Kinds);
 

@@ -116,6 +116,11 @@ public sealed partial class ContentProject
             AddRows(rows, DefinitionKind.Spell, snapshot.Definitions.Spells.Items, snapshot);
         }
 
+        if (kind is null or DefinitionKind.LootTable)
+        {
+            AddRows(rows, DefinitionKind.LootTable, snapshot.Definitions.LootTables.Items, snapshot);
+        }
+
         if (kind is null or DefinitionKind.Status)
         {
             AddRows(rows, DefinitionKind.Status, snapshot.Definitions.Statuses.Items, snapshot);
@@ -298,6 +303,9 @@ public sealed partial class ContentProject
             case DefinitionKind.Variable when definitions.Variables.TryGet(new ContentId<VariableDefinition>(id), out var value):
                 definition = value;
                 return true;
+            case DefinitionKind.LootTable when definitions.LootTables.TryGet(new ContentId<LootTableDefinition>(id), out var table):
+                definition = table;
+                return true;
             case DefinitionKind.Spell when definitions.Spells.TryGet(new ContentId<SpellDefinition>(id), out var value):
                 definition = value;
                 return true;
@@ -367,6 +375,7 @@ public sealed partial class ContentProject
             DefinitionKind.Variable => new AddDefinitionEdit<VariableDefinition>((VariableDefinition)definition),
             DefinitionKind.Status => new AddDefinitionEdit<StatusDefinition>((StatusDefinition)definition),
             DefinitionKind.Spell => new AddDefinitionEdit<SpellDefinition>((SpellDefinition)definition),
+            DefinitionKind.LootTable => new AddDefinitionEdit<LootTableDefinition>((LootTableDefinition)definition),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a definition kind."),
         };
 
@@ -418,6 +427,9 @@ public sealed partial class ContentProject
             DefinitionKind.Variable => new UpdateDefinitionEdit<VariableDefinition>(
                 new ContentId<VariableDefinition>(id),
                 (VariableDefinition)definition),
+            DefinitionKind.LootTable => new UpdateDefinitionEdit<LootTableDefinition>(
+                new ContentId<LootTableDefinition>(id),
+                (LootTableDefinition)definition),
             DefinitionKind.Spell => new UpdateDefinitionEdit<SpellDefinition>(
                 new ContentId<SpellDefinition>(id),
                 (SpellDefinition)definition),
@@ -447,6 +459,7 @@ public sealed partial class ContentProject
             DefinitionKind.Variable => new RemoveDefinitionEdit<VariableDefinition>(new ContentId<VariableDefinition>(id)),
             DefinitionKind.Status => new RemoveDefinitionEdit<StatusDefinition>(new ContentId<StatusDefinition>(id)),
             DefinitionKind.Spell => new RemoveDefinitionEdit<SpellDefinition>(new ContentId<SpellDefinition>(id)),
+            DefinitionKind.LootTable => new RemoveDefinitionEdit<LootTableDefinition>(new ContentId<LootTableDefinition>(id)),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a definition kind."),
         };
 }

@@ -100,6 +100,7 @@ internal static class ContentSnapshotFactory
                     Variables = BuildCatalog(authoring.Variables, "variable", diagnostics),
                     Statuses = BuildCatalog(authoring.Statuses, "status", diagnostics),
                     Spells = BuildCatalog(authoring.Spells, "spell", diagnostics),
+                    LootTables = BuildCatalog(authoring.LootTables, "loot table", diagnostics),
                 },
                 new MapCatalog(maps.Select(static map => map.Content)),
                 new AssetCatalog(assets),

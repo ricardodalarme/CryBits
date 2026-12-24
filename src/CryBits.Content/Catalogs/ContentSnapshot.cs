@@ -158,6 +158,7 @@ public sealed class ContentSnapshot
         definitions.Variables.Count > 0 ||
         definitions.Statuses.Count > 0 ||
         definitions.Spells.Count > 0 ||
+        definitions.LootTables.Count > 0 ||
         maps.Count > 0 ||
         assets.Count > 0 ||
         localization.Locales.Count > 0;

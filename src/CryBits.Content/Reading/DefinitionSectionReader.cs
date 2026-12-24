@@ -63,6 +63,7 @@ internal static class DefinitionSectionReader
         var variables = ReadVariableDefinitions(ref reader);
         var statuses = ReadStatusDefinitions(ref reader, registry);
         var spells = ReadSpellDefinitions(ref reader, registry);
+        var lootTables = ReadLootTables(ref reader);
 
         reader.EnsureEnd();
 
@@ -90,6 +91,7 @@ internal static class DefinitionSectionReader
                 Variables = new DefinitionCatalog<VariableDefinition>(variables),
                 Statuses = new DefinitionCatalog<StatusDefinition>(statuses),
                 Spells = new DefinitionCatalog<SpellDefinition>(spells),
+                LootTables = new DefinitionCatalog<LootTableDefinition>(lootTables),
             };
         }
         catch (ArgumentException exception)
@@ -781,6 +783,14 @@ internal static class DefinitionSectionReader
                 npcSpells.Add(new ContentId<SpellDefinition>(RequireIdentity(reader.ReadGuid(), "npc spell")));
             }
 
+            var tableCount = reader.ReadUInt32();
+            reader.EnsureCount(tableCount, 16);
+            var npcTables = ImmutableArray.CreateBuilder<ContentId<LootTableDefinition>>(checked((int)tableCount));
+            for (var table = 0; table < tableCount; table++)
+            {
+                npcTables.Add(new ContentId<LootTableDefinition>(RequireIdentity(reader.ReadGuid(), "npc loot table")));
+            }
+
             builder.Add(
                 new NpcDefinition
                 {
@@ -795,6 +805,7 @@ internal static class DefinitionSectionReader
                     MovementSpeed = movementSpeed,
                     ExperienceReward = experience,
                     Drops = drops.MoveToImmutable(),
+                    LootTables = npcTables.MoveToImmutable(),
                     Dialogue = dialogue,
                     Shop = shop,
                     RespawnSeconds = respawnSeconds,
@@ -1034,6 +1045,47 @@ internal static class DefinitionSectionReader
         var quest = ReadOptionalId<QuestDefinition>(ref reader);
         var state = ReadEnumValue<QuestState>(reader.ReadByte(), "quest state", reader.Offset);
         return new DialogueCondition(quest, state, reader.ReadInt32());
+    }
+
+    private static ImmutableArray<LootTableDefinition> ReadLootTables(ref SectionPayloadReader reader)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 24);
+        var builder = ImmutableArray.CreateBuilder<LootTableDefinition>(checked((int)count));
+        for (var i = 0; i < count; i++)
+        {
+            var (id, name, description) = ReadCommon(ref reader);
+            var rolls = reader.ReadInt32();
+            var noRepeats = reader.ReadBool();
+            var entryCount = reader.ReadUInt32();
+            reader.EnsureCount(entryCount, 18);
+            var entries = ImmutableArray.CreateBuilder<LootTableEntry>(checked((int)entryCount));
+            for (var entry = 0; entry < entryCount; entry++)
+            {
+                entries.Add(new LootTableEntry
+                {
+                    Item = ReadOptionalId<ItemDefinition>(ref reader),
+                    Table = ReadOptionalId<LootTableDefinition>(ref reader),
+                    Weight = reader.ReadInt32(),
+                    ChancePerMille = reader.ReadInt32(),
+                    MinAmount = reader.ReadInt32(),
+                    MaxAmount = reader.ReadInt32(),
+                    Conditions = ReadConditionList(ref reader),
+                });
+            }
+
+            builder.Add(new LootTableDefinition
+            {
+                Id = new ContentId<LootTableDefinition>(RequireIdentity(id, "loot table")),
+                Name = name,
+                Description = description,
+                Rolls = rolls,
+                NoRepeats = noRepeats,
+                Entries = entries.MoveToImmutable(),
+            });
+        }
+
+        return builder.MoveToImmutable();
     }
 
     private static ImmutableArray<StatDefinition> ReadStatDefinitions(ref SectionPayloadReader reader)

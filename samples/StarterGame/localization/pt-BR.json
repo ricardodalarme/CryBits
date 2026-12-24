@@ -1,6 +1,8 @@
 {
   "locale": "pt-BR",
   "entries": {
+    "loot.common_finds.name": "Achados comuns",
+    "loot.rare_finds.name": "Achados raros",
     "ore.copper.name": "Minério de cobre",
     "ore.iron.name": "Minério de ferro",
     "item.gold.name": "Ouro",
