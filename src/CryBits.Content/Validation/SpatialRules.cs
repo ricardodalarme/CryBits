@@ -184,6 +184,19 @@ internal static class SpatialRules
         foreach (var placement in definition.Npcs)
         {
             var source = ValidationSources.NpcPlacement(definition.Id, placement.Position);
+            if (placement.Radius is < 0 or > NpcPlacement.MaxRadius
+                || placement.Count is < 0 or > NpcPlacement.MaxCount
+                || placement.NightCount is < 0 or > NpcPlacement.MaxCount
+                || placement.Slots < 1
+                || placement.Weight is < 1 or > NpcPlacement.MaxWeight
+                || placement.Others.Any(static other => other.Weight is < 1 or > NpcPlacement.MaxWeight))
+            {
+                context.Error(
+                    ValidationCodes.InvalidDefinition,
+                    FormattableString.Invariant(
+                        $"The NPC placement at {placement.Position} needs a radius of 0 to {NpcPlacement.MaxRadius}, counts of 0 to {NpcPlacement.MaxCount} with at least one NPC, and weights of 1 to {NpcPlacement.MaxWeight}."),
+                    source);
+            }
 
             if (!definition.Bounds.Contains(placement.Position))
             {

@@ -490,7 +490,14 @@
                                                 AutomationProperties.Name="Respawn seconds"
                                                 PlaceholderText="NPC default"
                                                 Text="{Binding SelectedRespawn, Mode=TwoWay}" />
-                                            <Button Content="Set respawn" Command="{Binding ApplyRespawnCommand}" />
+                                            <TextBlock Text="Area: radius, how many, how many at night" FontSize="11" Opacity="0.7" />
+                                            <TextBox AutomationProperties.Name="Spawn radius" PlaceholderText="Radius (this tile)" Text="{Binding SelectedRadius, Mode=TwoWay}" />
+                                            <TextBox AutomationProperties.Name="Spawn count" PlaceholderText="Count (1)" Text="{Binding SelectedCount, Mode=TwoWay}" />
+                                            <TextBox AutomationProperties.Name="Night count" PlaceholderText="Night count (same)" Text="{Binding SelectedNightCount, Mode=TwoWay}" />
+                                            <Button Content="Set spawning" Command="{Binding ApplyRespawnCommand}" />
+                                            <TextBlock Text="{Binding SelectedOtherKinds}" FontSize="11" TextWrapping="Wrap" />
+                                            <Button Content="Add picked NPC here" Command="{Binding AddSpawnKindCommand}" />
+                                            <Button Content="Only the placed NPC" Command="{Binding ClearSpawnKindsCommand}" />
                                             <Button Content="Remove NPC" Command="{Binding RemoveSelectedNpcCommand}" />
                                         </StackPanel>
                                         <Button

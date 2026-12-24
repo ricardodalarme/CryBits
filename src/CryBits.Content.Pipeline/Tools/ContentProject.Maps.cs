@@ -527,6 +527,10 @@ public sealed partial class ContentProject
     /// <param name="respawnSeconds">A non-negative respawn override, or <see langword="null"/> to inherit.</param>
     /// <param name="worldX">The exact world X position inside the tile, or <see langword="null"/> for the tile center.</param>
     /// <param name="worldY">The exact world Y position inside the tile, or <see langword="null"/> for the tile center.</param>
+    /// <param name="radius">How many tiles around the tile the NPCs appear in.</param>
+    /// <param name="count">How many are kept alive by day.</param>
+    /// <param name="nightCount">How many are kept alive by night, or <see langword="null"/> for as many as by day.</param>
+    /// <param name="also">Other kinds that appear there too, each an NPC id with an optional <c>:weight</c>.</param>
     /// <returns>The save and validation outcome.</returns>
     /// <exception cref="ContentToolException">The map, NPC, or tile is invalid or already occupied.</exception>
     public ContentEditResult PlaceNpc(
@@ -536,7 +540,11 @@ public sealed partial class ContentProject
         int y,
         int? respawnSeconds = null,
         int? worldX = null,
-        int? worldY = null)
+        int? worldY = null,
+        int radius = 0,
+        int count = 1,
+        int? nightCount = null,
+        IReadOnlyList<string>? also = null)
     {
         var snapshot = Snapshot;
         var map = RequireMap(mapId);
@@ -576,6 +584,23 @@ public sealed partial class ContentProject
                 "Give both worldX and worldY, or neither to use the tile center.");
         }
 
+        var others = new List<SpawnChoice>();
+        foreach (var entry in also ?? [])
+        {
+            var parts = entry.Split(':', 2);
+            var weight = 1;
+            if (!Guid.TryParse(parts[0], out var other)
+                || !snapshot.Definitions.Npcs.TryGet(new ContentId<NpcDefinition>(other), out _)
+                || (parts.Length == 2 && !int.TryParse(parts[1], out weight)))
+            {
+                throw new ContentToolException(
+                    "content.npc.not-found",
+                    FormattableString.Invariant($"'{entry}' is not an existing NPC id with an optional :weight."));
+            }
+
+            others.Add(new SpawnChoice(new ContentId<NpcDefinition>(other), weight));
+        }
+
         NpcPlacement placement;
         try
         {
@@ -583,7 +608,13 @@ public sealed partial class ContentProject
                 new ContentId<NpcDefinition>(npcId),
                 position,
                 respawnSeconds ?? NpcPlacement.InheritedRespawnSeconds,
-                worldX is { } wx && worldY is { } wy ? new CryBits.Core.Math.WorldPosition(wx, wy) : null);
+                worldX is { } wx && worldY is { } wy ? new CryBits.Core.Math.WorldPosition(wx, wy) : null)
+            {
+                Radius = radius,
+                Count = count,
+                NightCount = nightCount,
+                Others = [.. others],
+            };
         }
         catch (ArgumentOutOfRangeException exception)
         {

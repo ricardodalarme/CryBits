@@ -52,6 +52,14 @@ public sealed class MapToolTests
         module.ApplyRespawnCommand.Execute(null);
 
         Assert.Equal(45, module.Selection!.Npc!.RespawnSeconds);
+
+        module.SelectedRadius = "3";
+        module.SelectedCount = "4";
+        module.SelectedNightCount = "6";
+        module.ApplyRespawnCommand.Execute(null);
+
+        var area = module.Selection!.Npc!;
+        Assert.Equal((3, 4, (int?)6, 45), (area.Radius, area.Count, area.NightCount, area.RespawnSeconds));
         module.RemoveSelectedNpcCommand.Execute(null);
         Assert.False(module.HasNpcSelection);
     }
@@ -216,9 +224,15 @@ public sealed class MapToolTests
         Assert.Equal(from, placement.Position);
         Assert.Equal(SpawnKind.Npc, Chunk(session).GetAttribute(TileGeometry.LocalIndex(from)).Spawn!.Value.Kind);
 
+        module.SelectTile(from);
+        module.SelectedRadius = "3";
+        module.SelectedCount = "4";
+        module.ApplyRespawnCommand.Execute(null);
+
         Assert.True(module.MoveNpc(from, to));
         NpcPlacement moved = Assert.Single(Map(session).Definition.Npcs);
         Assert.Equal(to, moved.Position);
+        Assert.Equal((3, 4), (moved.Radius, moved.Count));
         Assert.False(Chunk(session).TryGetAttribute(TileGeometry.LocalIndex(from), out _));
         Assert.Equal(SpawnKind.Npc, Chunk(session).GetAttribute(TileGeometry.LocalIndex(to)).Spawn!.Value.Kind);
 

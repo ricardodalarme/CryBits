@@ -62,6 +62,78 @@ public sealed class NpcSpawningTests
         Assert.Single(zone.Npcs());
     }
 
+    /// <summary>Every NPC of every placement of every map has its own key.</summary>
+    [Fact]
+    public void Placed_npc_keys_never_collide()
+    {
+        var keys = new HashSet<EntityKey>();
+        foreach (var map in new[] { 0, 1, 255, 256, 512 })
+        {
+            foreach (var placement in new[] { 0, 1, 65535 })
+            {
+                for (var slot = 0; slot < NpcPlacement.MaxCount; slot++)
+                {
+                    Assert.True(keys.Add(DeterministicEntityKeys.ForPlacedNpc(
+                        AiTestKit.WorldSeed, AiTestKit.Zone, new Tick(0), map, placement, slot)));
+                }
+            }
+        }
+    }
+
+    /// <summary>With every other tile taken, an area waits instead of appearing next to a player.</summary>
+    [Fact]
+    public void Spawn_area_never_appears_beside_a_player()
+    {
+        var zone = new SpawnZone(AiTestKit.NewContent(placements:
+        [
+            new NpcPlacement(AiTestKit.IdleNpc, new TilePosition(3, 3)) { Radius = 2 },
+        ]));
+        var player = AiTestKit.AddPlayer(zone.World, zone.Spatial, 9, new TilePosition(3, 4));
+
+        zone.RunTick(0);
+
+        Assert.Empty(zone.Npcs());
+        Assert.True(zone.World.Entities.IsAlive(player));
+    }
+
+    /// <summary>An area keeps its number of several kinds around its tile, more of them at night.</summary>
+    [Fact]
+    public void Spawn_area_keeps_its_count_of_each_time_of_day()
+    {
+        var clock = new CryBits.Content.Rules.ClockRules { DayMinutes = 24, StartHour = 12, DawnHour = 6, DuskHour = 19 };
+        var zone = new SpawnZone(AiTestKit.NewContent(
+            placements:
+            [
+                new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(4, 4))
+                {
+                    Radius = 3,
+                    Count = 4,
+                    NightCount = 7,
+                    Others = [new SpawnChoice(AiTestKit.WanderNpc, 1), new SpawnChoice(AiTestKit.IdleNpc, 1)],
+                },
+            ],
+            clock: clock));
+
+        zone.RunTick(0);
+        var day = zone.Npcs().ToArray();
+        Assert.Equal(4, day.Length);
+        Assert.True(day.Select(npc => zone.World.Read<NpcState>(npc).Definition).Distinct().Count() > 1);
+        Assert.Equal(4, day.Select(npc => zone.World.Read<Position>(npc).Tile).Distinct().Count());
+        Assert.All(day, npc =>
+        {
+            var tile = zone.World.Read<Position>(npc).Tile;
+            Assert.True(Math.Abs(tile.X - 4) <= 3 && Math.Abs(tile.Y - 4) <= 3);
+            Assert.Equal(tile, zone.World.Read<SpawnComponent>(npc).SpawnTile);
+        });
+
+        zone.RunTick(7 * 1800);
+        Assert.Equal(7, zone.Npcs().Count());
+
+        zone.RunTick(19 * 1800);
+        Assert.Equal(4, zone.Npcs().Count());
+        zone.Spatial.Validate(zone.World);
+    }
+
     /// <summary>A placement is materialized once, with the placement respawn override (ADR-026).</summary>
     [Fact]
     public void Spawn_system_materializes_a_placement_once()
