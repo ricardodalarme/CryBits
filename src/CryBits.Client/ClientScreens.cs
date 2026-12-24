@@ -13,6 +13,7 @@ using CryBits.Client.Screens.Settings;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Screens.Statuses;
 using CryBits.Client.Screens.Target;
+using CryBits.Client.Screens.Trade;
 using CryBits.Client.Events;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -30,7 +31,6 @@ namespace CryBits.Client;
 public sealed partial class ClientScreens
 {
     private readonly ScreenContext _context;
-    private readonly PlayerNames _names;
     private readonly List<ScreenPart> _parts = [];
     private readonly InterfaceBindings _bindings = new();
     private readonly ClientEventReader _events;
@@ -87,7 +87,7 @@ public sealed partial class ClientScreens
         _parts.Add(new QuestsWindow(_context));
         _parts.Add(new DialogueWindow(_context));
         _parts.Add(new PartyWindow(_context));
-        _names = PlayerNames.Of(_context);
+        _parts.Add(new TradeWindow(_context));
         Bind(_bindings);
     }
 
@@ -249,7 +249,6 @@ public sealed partial class ClientScreens
         }
 
         UpdateGridWaiting();
-        UpdateTradeWaiting();
 
         bool noticeExpired = _context.Log.Expire();
 
@@ -277,7 +276,7 @@ public sealed partial class ClientScreens
         ReplicaEntity? self = Player;
         ReplicaEntity? target = _target.Entity;
         int nearbyHash = 0;
-        if (_tradeOpen || ShowsNearbyPlayers())
+        if (ShowsNearbyPlayers())
         {
             foreach (ReplicaEntity entity in _world.Entities)
             {
@@ -506,12 +505,6 @@ public sealed partial class ClientScreens
                 Log(Format("ui.chat.level_up", "You reached level {0}!", raised.Amount));
                 Announce(Format("ui.notice.level_up", "Level {0}!", raised.Amount));
                 break;
-            case ClientEventKind.Trade:
-                RecordTrade(raised);
-                break;
-            case ClientEventKind.TradeUpdated:
-                RecordTradeUpdate(raised);
-                break;
             case ClientEventKind.CommandRejected:
                 {
                     var reason = (CommandRejectionReason)raised.Detail;
@@ -536,7 +529,6 @@ public sealed partial class ClientScreens
                 break;
             case ClientEventKind.ReplicaReset:
                 ClearPendingHotbar();
-                ResetTradeOnZoneChange();
                 break;
             case ClientEventKind.EntityDied when raised.Subject == self:
                 Log(Local("ui.chat.defeated", "You were defeated."));
@@ -563,7 +555,7 @@ public sealed partial class ClientScreens
     // Everyone who was waiting stops, not only the first.
     private bool RefuseAll(string why)
     {
-        var waiting = RefuseWaiting(why) | RefuseTradeWaiting(why);
+        var waiting = RefuseWaiting(why);
         foreach (ScreenPart part in _parts)
         {
             waiting |= part.OnRefused(why);
@@ -643,7 +635,6 @@ public sealed partial class ClientScreens
         BindPlayer(bindings);
         BindFight(bindings);
         BindWindows(bindings);
-        BindTrade(bindings);
         bindings.DynamicValues = ResolveDynamicValue;
         bindings.DynamicPercents = ResolveDynamicPercent;
         bindings.DynamicFlags = ResolveDynamicFlag;
@@ -712,7 +703,6 @@ public sealed partial class ClientScreens
             "WASD move · Shift run · Space attack · F take · E talk");
         b.Values["hud.hotbar_title"] = () => Local("ui.hud.hotbar_title", "Hotbar");
         b.Values["hud.dialogue_leave"] = () => Local("ui.hud.dialogue_leave", "Close");
-        b.Values["hud.trade_button"] = () => Local("ui.hud.trade_button", "Trade (T)");
         b.Values["ui.character.confirm_stats"] = () => Local("ui.character.confirm_stats", "Confirm");
         b.Values["ui.character.undo_stats"] = () => Local("ui.character.undo_stats", "Undo");
     }

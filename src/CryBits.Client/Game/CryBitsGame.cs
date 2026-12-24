@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Trade;
 using CryBits.Client.Screens.Party;
 using CryBits.Client.Screens.Dialogue;
 using CryBits.Client.Screens.Quests;
@@ -381,7 +382,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
 
         if (_inputState.WasPressed(InputAction.Trade))
         {
-            _screens.TradeOpen = !_screens.TradeOpen;
+            _screens.Get<TradeWindow>().IsOpen = !_screens.Get<TradeWindow>().IsOpen;
         }
 
         if (_inputState.WasPressed(InputAction.Settings))
@@ -398,7 +399,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         bool overlayWindows = _screens.Get<QuestsWindow>().IsOpen
             || _screens.Get<CombatLogWindow>().IsOpen
             || _screens.Get<PartyWindow>().IsOpen
-            || _screens.TradeOpen
+            || _screens.Get<TradeWindow>().IsOpen
             || _screens.Get<SettingsWindow>().IsOpen
             || _screens.Get<KeyBindingsWindow>().IsOpen;
         bool modal = itemWindows || overlayWindows;
@@ -412,22 +413,9 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
                 _screens.DropItem(_interface.SelectedCell);
             }
         }
-        else if (_screens.TradeOpen)
+        else if (_screens.Get<TradeWindow>().IsOpen)
         {
-            if (Pressed(Keys.Up) || PadPressed(Buttons.DPadUp))
-            {
-                _screens.MoveTradePlayerSelection(-1);
-            }
-            else if (Pressed(Keys.Down) || PadPressed(Buttons.DPadDown))
-            {
-                _screens.MoveTradePlayerSelection(1);
-            }
-            else if ((Pressed(Keys.Enter) || Pressed(Keys.Space) || PadPressed(Buttons.A))
-                && _screens.TradePartner.IsEmpty
-                && !_screens.SelectedTradePlayer.IsEmpty)
-            {
-                _screens.InviteToTrade(_screens.SelectedTradePlayer);
-            }
+            _screens.Get<TradeWindow>().ReadOpenKeys(_keys);
         }
 
         if (_inputState.WasPressed(InputAction.Menu) && !_interface.CancelGrid())
@@ -590,7 +578,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         _screens.Get<QuestsWindow>().IsOpen = false;
         _screens.Get<CombatLogWindow>().IsOpen = false;
         _screens.Get<PartyWindow>().IsOpen = false;
-        _screens.TradeOpen = false;
+        _screens.Get<TradeWindow>().IsOpen = false;
         _screens.Get<SettingsWindow>().IsOpen = false;
         _screens.Get<KeyBindingsWindow>().IsOpen = false;
         CloseItemWindows();

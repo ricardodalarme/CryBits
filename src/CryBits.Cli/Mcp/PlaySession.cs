@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Trade;
 using CryBits.Client.Screens.Quests;
 using CryBits.Client.Screens.Dialogue;
 using CryBits.Contracts.Events;
@@ -365,24 +366,24 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     public string Trade(Player player)
     {
         ClientScreens screens = player.Screens;
-        if (!screens.TradeOpen &&
-            screens.TradePartner.IsEmpty &&
-            screens.TradeOffers.Count == 0 &&
-            screens.TradePartnerOffers.Count == 0)
+        if (!screens.Get<TradeWindow>().IsOpen &&
+            screens.Get<TradeWindow>().TradePartner.IsEmpty &&
+            screens.Get<TradeWindow>().TradeOffers.Count == 0 &&
+            screens.Get<TradeWindow>().TradePartnerOffers.Count == 0)
         {
             return "trade: (none)";
         }
 
-        string partner = screens.TradePartner.IsEmpty
+        string partner = screens.Get<TradeWindow>().TradePartner.IsEmpty
             ? "(none)"
-            : player.World.TryGet(screens.TradePartner, out ReplicaEntity? other)
+            : player.World.TryGet(screens.Get<TradeWindow>().TradePartner, out ReplicaEntity? other)
                 ? Label(other)
-                : screens.TradePartner.ToString();
+                : screens.Get<TradeWindow>().TradePartner.ToString();
         var text = new StringBuilder();
-        text.AppendLine($"trade: {(screens.TradeOpen ? "open" : "closed")} with {partner}");
-        text.AppendLine($"  your offers: {TradeOffers(screens.TradeOffers)}");
-        text.AppendLine($"  their offers: {TradeOffers(screens.TradePartnerOffers)}");
-        text.Append($"  confirmed: you {screens.TradeOwnConfirmed}, them {screens.TradePartnerConfirmed}");
+        text.AppendLine($"trade: {(screens.Get<TradeWindow>().IsOpen ? "open" : "closed")} with {partner}");
+        text.AppendLine($"  your offers: {TradeOffers(screens.Get<TradeWindow>().TradeOffers)}");
+        text.AppendLine($"  their offers: {TradeOffers(screens.Get<TradeWindow>().TradePartnerOffers)}");
+        text.Append($"  confirmed: you {screens.Get<TradeWindow>().TradeOwnConfirmed}, them {screens.Get<TradeWindow>().TradePartnerConfirmed}");
         return text.ToString();
     }
 

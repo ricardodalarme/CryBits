@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Trade;
 using CryBits.Client.Screens.Dialogue;
 using CryBits.Contracts.Events;
 using System.ComponentModel;
@@ -455,7 +456,7 @@ public sealed class PlayTools(PlaySession game)
         int rejections = game.With(() => who.Rejections);
         await game.SendAsync(() => who.Session.TradeInviteAsync(partner.Key, cancellationToken)).ConfigureAwait(false);
         await PlaySession.UntilAsync(
-            () => game.With(() => who.Screens.TradeOpen || who.Rejections > rejections),
+            () => game.With(() => who.Screens.Get<TradeWindow>().IsOpen || who.Rejections > rejections),
             3,
             cancellationToken).ConfigureAwait(false);
         return game.With(() => $"{game.Trade(who)}\n{game.Status(who)}\n{PlaySession.News(who)}");
@@ -475,18 +476,18 @@ public sealed class PlayTools(PlaySession game)
         CancellationToken cancellationToken = default) => Run(async () =>
     {
         Player who = game.Find(player);
-        EntityKey partner = game.With(() => who.Screens.TradePartner);
+        EntityKey partner = game.With(() => who.Screens.Get<TradeWindow>().TradePartner);
         if (partner.IsEmpty)
         {
             throw new InvalidOperationException($"{who.Name} has no open trade. Use trade_invite first.");
         }
 
         int slot = game.With(() => game.Slot(who, item));
-        int before = game.With(() => who.Screens.TradeOffers.Count);
+        int before = game.With(() => who.Screens.Get<TradeWindow>().TradeOffers.Count);
         int rejections = game.With(() => who.Rejections);
         await game.SendAsync(() => who.Session.TradeOfferAsync(partner, slot, amount, cancellationToken)).ConfigureAwait(false);
         await PlaySession.UntilAsync(
-            () => game.With(() => who.Screens.TradeOffers.Count > before || who.Rejections > rejections),
+            () => game.With(() => who.Screens.Get<TradeWindow>().TradeOffers.Count > before || who.Rejections > rejections),
             3,
             cancellationToken).ConfigureAwait(false);
         return game.With(() => $"{game.Trade(who)}\n{Inventory(who)}\n{PlaySession.News(who)}");
@@ -502,26 +503,26 @@ public sealed class PlayTools(PlaySession game)
         CancellationToken cancellationToken = default) => Run(async () =>
     {
         Player who = game.Find(player);
-        EntityKey partner = game.With(() => who.Screens.TradePartner);
+        EntityKey partner = game.With(() => who.Screens.Get<TradeWindow>().TradePartner);
         if (partner.IsEmpty)
         {
             throw new InvalidOperationException($"{who.Name} has no open trade. Use trade_invite first.");
         }
 
-        int version = game.With(() => who.Screens.TradeVersion);
+        int version = game.With(() => who.Screens.Get<TradeWindow>().TradeVersion);
         int rejections = game.With(() => who.Rejections);
-        bool completes = game.With(() => who.Screens.TradePartnerConfirmed);
+        bool completes = game.With(() => who.Screens.Get<TradeWindow>().TradePartnerConfirmed);
         await game.SendAsync(() => who.Session.TradeConfirmAsync(partner, version, cancellationToken)).ConfigureAwait(false);
 
         // The second confirmation commits, so the answer waits until the window has closed.
         await PlaySession.UntilAsync(
             () => game.With(() =>
                 who.Rejections > rejections ||
-                !who.Screens.TradeOpen ||
-                (!completes && who.Screens.TradeOwnConfirmed)),
+                !who.Screens.Get<TradeWindow>().IsOpen ||
+                (!completes && who.Screens.Get<TradeWindow>().TradeOwnConfirmed)),
             3,
             cancellationToken).ConfigureAwait(false);
-        return game.With(() => $"{game.Trade(who)}\n{(who.Screens.TradeOpen ? string.Empty : who.Screens.TradeSummary + "\n")}{Inventory(who)}\n{PlaySession.News(who)}");
+        return game.With(() => $"{game.Trade(who)}\n{(who.Screens.Get<TradeWindow>().IsOpen ? string.Empty : who.Screens.Get<TradeWindow>().TradeSummary + "\n")}{Inventory(who)}\n{PlaySession.News(who)}");
     });
 
     /// <summary>Cancels the open player trade.</summary>
@@ -534,7 +535,7 @@ public sealed class PlayTools(PlaySession game)
         CancellationToken cancellationToken = default) => Run(async () =>
     {
         Player who = game.Find(player);
-        EntityKey partner = game.With(() => who.Screens.TradePartner);
+        EntityKey partner = game.With(() => who.Screens.Get<TradeWindow>().TradePartner);
         if (partner.IsEmpty)
         {
             throw new InvalidOperationException($"{who.Name} has no open trade to cancel.");
@@ -545,7 +546,7 @@ public sealed class PlayTools(PlaySession game)
         await PlaySession.UntilAsync(
             () => game.With(() =>
                 who.Rejections > rejections ||
-                (!who.Screens.TradeOpen && who.Screens.TradePartner.IsEmpty)),
+                (!who.Screens.Get<TradeWindow>().IsOpen && who.Screens.Get<TradeWindow>().TradePartner.IsEmpty)),
             3,
             cancellationToken).ConfigureAwait(false);
         return game.With(() => $"{game.Trade(who)}\n{PlaySession.News(who)}");

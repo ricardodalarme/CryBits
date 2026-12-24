@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Trade;
 using CryBits.Client.Screens.Party;
 using CryBits.Client.Screens.KeyBindings;
 using CryBits.Client.Screens.Shared;

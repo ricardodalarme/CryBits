@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Shared;
 using System.Globalization;
 using System.Text;
 using CryBits.Client.Interface;
@@ -370,8 +371,8 @@ public sealed partial class ClientScreens
                             "ui.inventory.tooltip",
                             "{0}\nDrag to move, Shift-drag to split",
                             hint)),
-                    RarityOf(item),
-                    Accent: RarityTintOf(item)),
+                    ItemLooks.Rarity(Content, item),
+                    Accent: ItemLooks.Tint(Content, item)),
                 item.EquipSlot is not null || item.EquipSlotId is not null ? () => EquipSlot(at) : null));
         }
 
@@ -409,8 +410,8 @@ public sealed partial class ClientScreens
                         worn.Icon,
                         string.Empty,
                         Describe(worn, Local("ui.equipment.hint_take_off", "Click to take off")),
-                        RarityOf(worn),
-                        Accent: RarityTintOf(worn)),
+                        ItemLooks.Rarity(Content, worn),
+                        Accent: ItemLooks.Tint(Content, worn)),
                 worn is null ? null : unequip));
         }
 
@@ -442,8 +443,8 @@ public sealed partial class ClientScreens
                             Describe(
                                 item,
                                 Format("ui.shop.hint_buy", "Click to buy for {0} gold", price)),
-                            RarityOf(item),
-                            Accent: RarityTintOf(item))
+                            ItemLooks.Rarity(Content, item),
+                            Accent: ItemLooks.Tint(Content, item))
                         : new ItemSlot(null, price, Local("ui.item.unknown", "Unknown item"), IsEmpty: true));
             })]
             : [];
@@ -484,8 +485,8 @@ public sealed partial class ClientScreens
                         Text(item.Name),
                         index + 1,
                         badge),
-                    RarityOf(item),
-                    Accent: RarityTintOf(item))));
+                    ItemLooks.Rarity(Content, item),
+                    Accent: ItemLooks.Tint(Content, item))));
         }
 
         return rows;
@@ -529,23 +530,6 @@ public sealed partial class ClientScreens
     /// <summary>Selects the previous hotbar slot, wrapping around.</summary>
     public void PreviousHotbar() =>
         SelectedHotbar = (SelectedHotbar + HotbarView.Capacity - 1) % HotbarView.Capacity;
-
-    private ItemRarity RarityOf(ItemDefinition item) =>
-        item.Rarity is { } id && Content.Definitions.Rarities.TryGet(id, out var rarity) && rarity is not null
-            ? rarity.Key switch
-            {
-                "uncommon" => ItemRarity.Uncommon,
-                "rare" => ItemRarity.Rare,
-                "epic" => ItemRarity.Epic,
-                "legendary" => ItemRarity.Legendary,
-                _ => ItemRarity.Common,
-            }
-            : ItemRarity.Common;
-
-    private LookTint? RarityTintOf(ItemDefinition item) =>
-        item.Rarity is { } id && Content.Definitions.Rarities.TryGet(id, out var rarity) && rarity is not null
-            ? rarity.Color
-            : null;
 
     private string SlotName(EquipmentSlot place) =>
         Local("ui.equipment.slot." + place, place.ToString());

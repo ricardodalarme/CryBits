@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Trade;
 using CryBits.Client.Startup;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Events;
@@ -284,25 +285,25 @@ public sealed class OnlineTwoPlayerTests
             Frame,
             ct);
 
-        Assert.True(alice.InviteToTrade(second.LocalPlayer.Key));
-        await WaitUntilAsync(() => bruno.TradeOpen && !alice.TradeWaiting, Frame, ct);
-        Assert.True(alice.OfferItem(SlotOf(first, gold), 20));
-        await WaitUntilAsync(() => bruno.TradePartnerOffers.Count == 1 && !alice.TradeWaiting, Frame, ct);
-        Assert.True(bruno.OfferItem(SlotOf(second, potion), 2));
-        await WaitUntilAsync(() => alice.TradePartnerOffers.Count == 1 && !bruno.TradeWaiting, Frame, ct);
+        Assert.True(alice.Get<TradeWindow>().InviteToTrade(second.LocalPlayer.Key));
+        await WaitUntilAsync(() => bruno.Get<TradeWindow>().IsOpen && !alice.Get<TradeWindow>().TradeWaiting, Frame, ct);
+        Assert.True(alice.Get<TradeWindow>().OfferItem(SlotOf(first, gold), 20));
+        await WaitUntilAsync(() => bruno.Get<TradeWindow>().TradePartnerOffers.Count == 1 && !alice.Get<TradeWindow>().TradeWaiting, Frame, ct);
+        Assert.True(bruno.Get<TradeWindow>().OfferItem(SlotOf(second, potion), 2));
+        await WaitUntilAsync(() => alice.Get<TradeWindow>().TradePartnerOffers.Count == 1 && !bruno.Get<TradeWindow>().TradeWaiting, Frame, ct);
 
-        Assert.True(alice.ConfirmTrade());
-        await WaitUntilAsync(() => bruno.TradePartnerConfirmed, Frame, ct);
-        Assert.True(bruno.ConfirmTrade());
+        Assert.True(alice.Get<TradeWindow>().ConfirmTrade());
+        await WaitUntilAsync(() => bruno.Get<TradeWindow>().TradePartnerConfirmed, Frame, ct);
+        Assert.True(bruno.Get<TradeWindow>().ConfirmTrade());
 
         await WaitUntilAsync(
             () => Count(first, gold) == 30 && Count(first, potion) == 5
                 && Count(second, gold) == 70 && Count(second, potion) == 1,
             Frame,
             ct);
-        await WaitUntilAsync(() => alice.TradePartner.IsEmpty && bruno.TradePartner.IsEmpty, Frame, ct);
-        Assert.False(alice.TradeOpen);
-        Assert.False(bruno.TradeOpen);
+        await WaitUntilAsync(() => alice.Get<TradeWindow>().TradePartner.IsEmpty && bruno.Get<TradeWindow>().TradePartner.IsEmpty, Frame, ct);
+        Assert.False(alice.Get<TradeWindow>().IsOpen);
+        Assert.False(bruno.Get<TradeWindow>().IsOpen);
     }
 
     [Fact]
