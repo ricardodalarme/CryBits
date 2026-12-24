@@ -1,0 +1,69 @@
+# Map events: chests, gates, traps and signs
+
+An event is a thing on a map that does something: a chest, a lever, a gate, a trap, a sign. You make
+it from data, with no code. The sample village has one of each.
+
+## The two parts
+
+1. The **event** (`definitions/events.json`) says what it does. It has a name and one or more pages.
+2. A **placement** (in the map file) says where it is. The same event can be placed many times.
+
+## Pages
+
+A page has the conditions under which it shows, what sets it off, a picture, and the commands it runs.
+The last page whose conditions hold is the one a player sees. If none holds, the player sees nothing.
+
+| Field | Meaning |
+|---|---|
+| `conditions` | The same conditions as dialogue: variables, items, level, quests, chance. |
+| `trigger` | `talk` (the talk key, E), `enter` (walking on) or `leave` (walking off). |
+| `picture` | A texture asset, drawn on each tile the placement covers. |
+| `blocks` | Whether players can walk through it. |
+| `layer` | `below`, `same` or `above` the characters. |
+| `commands` | What happens, in order. |
+
+## Commands
+
+| `do` | Fields | What it does |
+|---|---|---|
+| `effects` | `effects` | Gives, takes, heals, hurts, sets switches. All of them happen or none does. |
+| `say` | `text` | Shows a line and waits for the player. |
+| `choices` | `text`, `choices` | Asks a question. Each choice has `text`, optional `conditions` and `commands`. |
+| `if` | `conditions`, `then`, `else` | Branches. |
+| `wait` | `ticks` | Waits (30 ticks are a second). |
+| `end` | | Stops. |
+
+## Once per player, or shared
+
+A switch or variable whose key starts with `self.` belongs to one player and one placement. A chest
+that sets `self.opened` and has a second page requiring it pays each player once, however they log
+out, lose the connection or restart the server.
+
+A variable with `world` scope is shared. A lever that sets `village_gate`, and a gate whose second
+page requires it, opens the gate for everyone.
+
+An event with `oneAtATime` refuses a second player while the first one is using it.
+
+## Ready examples
+
+Look at `samples/StarterGame/definitions/events.json`: a chest, a garden gate, a lever, spikes, a
+sign and a fence.
+
+## Place one
+
+With the content tools, `place_event` puts a copy on a map (`width` and `height` for an area) and
+`remove_event` takes it away. In a map file:
+
+```json
+"events": [
+  { "key": "e7e71000-0000-4000-8000-000000000001", "event": "e7e70000-0000-4000-8000-000000000001",
+    "position": { "x": 16, "y": 13 } }
+]
+```
+
+Each placement needs its own `key`. Keep it: what a player has done with a copy is stored under it.
+
+## Not yet
+
+Monsters and projectiles are not stopped by blocking events, events do not move, and there is no
+editor screen for them yet.
