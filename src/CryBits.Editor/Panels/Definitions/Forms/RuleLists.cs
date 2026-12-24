@@ -139,14 +139,15 @@ internal static class RuleLists
             Reference("Map", "Map", DefinitionReferenceKind.Map, typeof(MapId?), When(EffectKind.Warp)),
             Number("X", "Tile X", typeof(int), When(EffectKind.Warp)),
             Number("Y", "Tile Y", typeof(int), When(EffectKind.Warp)),
-            Text("Name", "Name", When(EffectKind.SetVariable, EffectKind.ApplyStatus, EffectKind.RemoveStatus)),
+            Text("Name", "Name", When(
+                EffectKind.SetVariable, EffectKind.ApplyStatus, EffectKind.RemoveStatus, EffectKind.LearnSpell)),
             Enum<StatusCategory>("StatusCategory", "Status category", When(EffectKind.RemoveStatus)),
             Enum<VariableScope>("Scope", "Belongs to", When(EffectKind.SetVariable)),
             Enum<VariableOperation>("Operation", "Change", When(EffectKind.SetVariable)),
             Number("Amount", "Amount", typeof(long), When(
                 EffectKind.ChangeVital, EffectKind.Heal, EffectKind.Damage, EffectKind.Drain, EffectKind.GiveItem,
                 EffectKind.TakeItem, EffectKind.GiveExperience, EffectKind.GiveStatPoints, EffectKind.SetVariable,
-                EffectKind.ApplyStatus)) with { DefaultValue = 1L },
+                EffectKind.ApplyStatus, EffectKind.Dash)) with { DefaultValue = 1L },
             Number("Max", "Highest (random)", typeof(long), When(EffectKind.SetVariable)),
             Text("Formula", "Amount formula", When(
                 EffectKind.ChangeVital, EffectKind.Heal, EffectKind.Damage, EffectKind.Drain, EffectKind.GiveItem,

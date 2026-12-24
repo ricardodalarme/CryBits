@@ -33,6 +33,7 @@ public sealed class DefinitionFormRegistry
         registry.RegisterForm<QuestDefinition>(BuiltInSchemas.Quest());
         registry.RegisterForm<VariableDefinition>(BuiltInSchemas.Variable());
         registry.RegisterForm<StatusDefinition>(BuiltInSchemas.Status());
+        registry.RegisterForm<SpellDefinition>(BuiltInSchemas.Spell());
         return registry;
     }
 
@@ -711,7 +712,13 @@ internal static class BuiltInSchemas
                     Optional = false,
                     Minimum = 1,
                     DefaultValue = 1,
-                });
+                })
+            .Custom(DefinitionFormSchema.Auto(typeof(NpcDefinition)).Fields.Single(static field => field.Name == "Spells") with
+            {
+                DisplayName = "Spells",
+                Category = "Behavior",
+                Description = "Spells the NPC casts in a fight, tried in this order.",
+            });
         return builder.Build();
     }
 
@@ -952,6 +959,170 @@ internal static class BuiltInSchemas
                 "Keep the highest values of this character number variable on a leaderboard.",
                 static definition => definition.TrackLeaderboard,
                 static (definition, value) => definition with { TrackLeaderboard = value });
+        return builder.Build();
+    }
+
+    internal static DefinitionFormSchema Spell()
+    {
+        var builder = new DefinitionFormSchemaBuilder<SpellDefinition>();
+        var classes = DefinitionFormSchema.Auto(typeof(SpellDefinition)).Fields
+            .Single(static field => field.Name == "Classes");
+        builder
+            .Localized(
+                "Name", "Name", "General",
+                "The name players read in the spell book and on the hotbar.",
+                static definition => definition.Name,
+                static (definition, value) => definition with { Name = value ?? default },
+                "spell", "name", required: true)
+            .Localized(
+                "Description", "Description", "General",
+                "A sentence that says what the spell does.",
+                static definition => definition.Description,
+                static (definition, value) => definition with { Description = value },
+                "spell", "description")
+            .Text(
+                "Key", "Key", "General",
+                "Stable lowercase name used by the learn_spell effect, scripts and saves (e.g. firebolt).",
+                static definition => definition.Key,
+                static (definition, value) => definition with { Key = value },
+                required: true)
+            .Asset(
+                "Icon", "Icon", "General",
+                "The picture in the spell book and on the hotbar.",
+                static definition => definition.Icon,
+                static (definition, value) => definition with { Icon = value })
+            .Text(
+                "School", "School", "General",
+                "Optional group name, such as fire or holy.",
+                static definition => definition.School,
+                static (definition, value) => definition with { School = value?.Trim() ?? string.Empty })
+            .Enum(
+                "Target", "Aimed at", "Targeting",
+                "Self, a chosen enemy, a chosen ally, or the direction the caster faces.",
+                static definition => definition.Target,
+                static (definition, value) => definition with { Target = value })
+            .Integer(
+                "RangeTiles", "Range (tiles)", "Targeting",
+                "How far the target may be. Zero centres the area on the caster.",
+                static definition => definition.RangeTiles,
+                static (definition, value) => definition with { RangeTiles = Math.Clamp(value, 0, SpellDefinition.MaxTiles) },
+                minimum: 0, maximum: SpellDefinition.MaxTiles)
+            .Integer(
+                "RadiusTiles", "Area radius (tiles)", "Targeting",
+                "Zero affects one target; more affects everyone around the point of impact.",
+                static definition => definition.RadiusTiles,
+                static (definition, value) => definition with { RadiusTiles = Math.Clamp(value, 0, SpellDefinition.MaxTiles) },
+                minimum: 0, maximum: SpellDefinition.MaxTiles)
+            .Integer(
+                "MaxTargets", "Most targets", "Targeting",
+                "The most characters one cast affects. Zero means no limit.",
+                static definition => definition.MaxTargets,
+                static (definition, value) => definition with { MaxTargets = Math.Max(0, value) },
+                minimum: 0)
+            .Integer(
+                "ManaCost", "Mana cost", "Cost",
+                "Mana spent when the spell goes off.",
+                static definition => definition.ManaCost,
+                static (definition, value) => definition with { ManaCost = Math.Max(0, value) },
+                minimum: 0)
+            .Integer(
+                "HealthCost", "Health cost", "Cost",
+                "Health spent when the spell goes off.",
+                static definition => definition.HealthCost,
+                static (definition, value) => definition with { HealthCost = Math.Max(0, value) },
+                minimum: 0)
+            .OptionalContent<ItemDefinition>(
+                "CostItem", "Item cost", "Cost",
+                "An item a player spends on each cast.",
+                static definition => definition.CostItem,
+                static (definition, value) => definition with { CostItem = value })
+            .Integer(
+                "CostItemCount", "Item cost amount", "Cost",
+                "How many of the item one cast spends.",
+                static definition => definition.CostItemCount,
+                static (definition, value) => definition with { CostItemCount = Math.Max(0, value) },
+                minimum: 0)
+            .Integer(
+                "CastTicks", "Cast time (ticks)", "Timing",
+                "Preparation before the spell goes off (30 ticks = 1 second). Zero casts at once.",
+                static definition => definition.CastTicks,
+                static (definition, value) => definition with { CastTicks = Math.Max(0, value) },
+                minimum: 0)
+            .Integer(
+                "CooldownTicks", "Cooldown (ticks)", "Timing",
+                "Wait before the spell can be cast again (30 ticks = 1 second).",
+                static definition => definition.CooldownTicks,
+                static (definition, value) => definition with { CooldownTicks = Math.Max(0, value) },
+                minimum: 0)
+            .Text(
+                "CooldownGroup", "Cooldown group", "Timing",
+                "Casting one spell of a group starts the cooldown of all of them.",
+                static definition => definition.CooldownGroup,
+                static (definition, value) => definition with { CooldownGroup = value?.Trim() ?? string.Empty })
+            .Boolean(
+                "MoveWhileCasting", "Can move while casting", "Timing",
+                "When off, a step cancels the cast.",
+                static definition => definition.MoveWhileCasting,
+                static (definition, value) => definition with { MoveWhileCasting = value })
+            .Boolean(
+                "InterruptedByDamage", "Damage interrupts", "Timing",
+                "When on, being hurt cancels the cast.",
+                static definition => definition.InterruptedByDamage,
+                static (definition, value) => definition with { InterruptedByDamage = value })
+            .Integer(
+                "LearnAtLevel", "Learned at level", "Learning",
+                "Players learn it unasked at this level. Zero means it must be taught by an item or a dialogue.",
+                static definition => definition.LearnAtLevel,
+                static (definition, value) => definition with { LearnAtLevel = Math.Max(0, value) },
+                minimum: 0)
+            .Custom(classes with
+            {
+                DisplayName = "Classes",
+                Category = "Learning",
+                Description = "The classes that may learn the spell. Empty means every class.",
+            })
+            .Custom(RuleLists.EffectField<SpellDefinition>(
+                "Effects", "On each target", "Effects",
+                "What happens to every target.",
+                static definition => definition.Effects,
+                static (definition, value) => definition with { Effects = value }))
+            .Custom(RuleLists.EffectField<SpellDefinition>(
+                "CasterEffects", "On the caster", "Effects",
+                "What happens to the caster, such as a dash.",
+                static definition => definition.CasterEffects,
+                static (definition, value) => definition with { CasterEffects = value }))
+            .Custom(RuleLists.ConditionField<SpellDefinition>(
+                "Conditions", "Casting requires", "Effects",
+                "What the caster needs before casting.",
+                static definition => definition.Conditions,
+                static (definition, value) => definition with { Conditions = value }))
+            .Integer(
+                "ProjectileSpeed", "Projectile speed", "Projectile",
+                "World units travelled each tick (1024 is one tile). Zero hits at once.",
+                static definition => definition.ProjectileSpeed,
+                static (definition, value) => definition with { ProjectileSpeed = Math.Max(0, value) },
+                minimum: 0)
+            .Integer(
+                "ProjectilePierce", "Pierces", "Projectile",
+                "How many further characters the projectile passes through.",
+                static definition => definition.ProjectilePierce,
+                static (definition, value) => definition with { ProjectilePierce = Math.Max(0, value) },
+                minimum: 0)
+            .Boolean(
+                "ProjectileHoming", "Follows the target", "Projectile",
+                "When on, the projectile turns towards its target.",
+                static definition => definition.ProjectileHoming,
+                static (definition, value) => definition with { ProjectileHoming = value })
+            .Asset(
+                "ProjectileSprite", "Projectile picture", "Projectile",
+                "The picture drawn in flight.",
+                static definition => definition.ProjectileSprite,
+                static (definition, value) => definition with { ProjectileSprite = value })
+            .Asset(
+                "CastSound", "Cast sound", "Presentation",
+                "The sound of a cast.",
+                static definition => definition.CastSound,
+                static (definition, value) => definition with { CastSound = value });
         return builder.Build();
     }
 

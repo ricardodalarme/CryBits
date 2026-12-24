@@ -45,6 +45,8 @@ internal enum EffectKind
     RemoveStatus,
     ChangeClass,
     ResetStats,
+    LearnSpell,
+    Dash,
 
     /// <summary>A module effect; kept exactly as authored.</summary>
     Other,
@@ -273,6 +275,8 @@ internal sealed record EffectRow
             },
             ApplyStatusEffect e => row with { Kind = EffectKind.ApplyStatus, Name = e.Status, Amount = e.DurationTicks },
             RemoveStatusEffect e => row with { Kind = EffectKind.RemoveStatus, Name = e.Status, StatusCategory = e.Category },
+            LearnSpellEffect e => row with { Kind = EffectKind.LearnSpell, Name = e.Spell },
+            DashEffect e => row with { Kind = EffectKind.Dash, Amount = e.Tiles },
             _ => new EffectRow { Original = effect, Kind = EffectKind.Other },
         };
     }
@@ -303,6 +307,8 @@ internal sealed record EffectRow
                 row.Name.Trim(), row.Scope, row.Operation, row.Amount, row.Max),
             EffectKind.ApplyStatus => new ApplyStatusEffect(row.Name.Trim(), amount),
             EffectKind.RemoveStatus => new RemoveStatusEffect(row.Name.Trim(), row.StatusCategory),
+            EffectKind.LearnSpell => new LearnSpellEffect(row.Name.Trim()),
+            EffectKind.Dash => new DashEffect(amount),
             _ => new ChangeVitalEffect(row.Vital, amount),
         };
         return effect with
