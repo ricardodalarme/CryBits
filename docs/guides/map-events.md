@@ -67,6 +67,13 @@ its gate share) and click a tile. Each is an ordinary event underneath. To take 
 and press **Remove object**. A game that names its pictures `event-<kind>.png` (and `-open`, `-on`, `-off`)
 gets them chosen for you.
 
+## The event editor
+
+Open **Definitions**, choose the **Events** tab and pick an event, or press **New**. Each page has its own
+trigger, picture and conditions. The commands read as sentences: select one to edit it below, **Add** puts
+a new one after it (or inside a selected `Then`, `Else` or answer), and **Up**, **Down** and **Remove** work
+on the selected one. Every change can be undone.
+
 ## Ready examples
 
 Look at `samples/StarterGame/definitions/events.json`: a chest, a garden gate, a lever, spikes, a

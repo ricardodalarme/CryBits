@@ -484,6 +484,7 @@ public sealed class DefinitionEditorTests
                 DefinitionEditorKind.Status,
                 DefinitionEditorKind.Spell,
                 DefinitionEditorKind.LootTable,
+                DefinitionEditorKind.Event,
             ],
             module.Kinds);
 

@@ -3,6 +3,7 @@
     xmlns="https://github.com/avaloniaui"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:def="using:CryBits.Editor.Panels.Definitions"
+    xmlns:views="using:CryBits.Editor.Views"
     xmlns:props="using:CryBits.Editor.Panels.Properties"
     xmlns:pg="clr-namespace:Avalonia.PropertyGrid.Controls;assembly=Avalonia.PropertyGrid"
     x:DataType="def:DefinitionEditorViewModel">
@@ -46,6 +47,7 @@
                         <TabItem Header="Statuses" />
                         <TabItem Header="Spells" />
                         <TabItem Header="Loot" />
+                        <TabItem Header="Events" />
                     </TabControl>
                     <ListBox
                         Grid.Row="1"
@@ -65,7 +67,11 @@
             </Border>
 
             <Grid Grid.Column="1">
-                <Grid IsVisible="{Binding !IsDialogueKind}" Margin="0,0,16,0" RowDefinitions="*,Auto,Auto">
+                <Panel IsVisible="{Binding IsEventKind}">
+                    <views:EventEditorView DataContext="{Binding EventForm}" />
+                </Panel>
+
+                <Grid IsVisible="{Binding IsGeneratedKind}" Margin="0,0,16,0" RowDefinitions="*,Auto,Auto">
                     <pg:PropertyGrid
                         x:Name="DefinitionPropertyGrid"
                         AutomationProperties.Name="Definition form"

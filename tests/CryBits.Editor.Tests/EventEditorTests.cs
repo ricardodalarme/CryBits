@@ -1,0 +1,140 @@
+using CryBits.Content.Definitions;
+using CryBits.Content.Validation;
+using CryBits.Editor.Folders;
+using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.Services;
+
+namespace CryBits.Editor.Tests;
+
+/// <summary>Events built in the event editor must be what the project folder gives back.</summary>
+public sealed class EventEditorTests : IDisposable
+{
+    private readonly string _game = StarterGameCopy.Create();
+
+    public void Dispose() => Directory.Delete(_game, recursive: true);
+
+    [Fact]
+    public async Task An_event_is_built_saved_changed_and_removed_across_reopening()
+    {
+        var events = Events().Count;
+        Guid id = default;
+
+        await Edit(module =>
+        {
+            module.StartNew();
+            var form = module.EventForm;
+            form.Name = "Old well";
+            Add(form, "Say");
+            form.Text = "Something glitters down there.";
+            Add(form, "Choices");
+            form.LineIndex = form.Lines.Count - 2;
+            form.Text = "Climb down";
+            Add(form, "Wait");
+            form.Ticks = 15;
+            form.AddPageCommand.Execute(null);
+            form.TriggerIndex = (int)EventTrigger.Enter;
+            form.Blocks = false;
+            id = form.Id;
+        });
+
+        var created = Assert.Single(Events(), e => e.Id.Value == id);
+        Assert.Equal(events + 1, Events().Count);
+        Assert.Equal(2, created.Pages.Length);
+        Assert.Equal(EventTrigger.Enter, created.Pages[1].Trigger);
+        var question = Assert.IsType<ChoicesCommand>(created.Pages[0].Commands[1]);
+        Assert.Equal(15, Assert.IsType<WaitCommand>(Assert.Single(question.Choices[0].Commands)).Ticks);
+        Assert.Equal("Climb down", Text(question.Choices[0].Text));
+        Assert.Equal("Something glitters down there.", Text(Assert.IsType<SayCommand>(created.Pages[0].Commands[0]).Text));
+
+        await Edit(module =>
+        {
+            Select(module, id);
+            var form = module.EventForm;
+            form.LineIndex = 0;
+            form.MoveLineDownCommand.Execute(null);
+            form.LineIndex = 0;
+            form.RemoveLineCommand.Execute(null);
+            form.PageIndex = 1;
+            form.RemovePageCommand.Execute(null);
+        });
+
+        var changed = Assert.Single(Events(), e => e.Id.Value == id);
+        Assert.IsType<SayCommand>(Assert.Single(Assert.Single(changed.Pages).Commands));
+
+        await Edit(module =>
+        {
+            Select(module, id);
+            module.Delete();
+        });
+
+        Assert.Equal(events, Events().Count);
+    }
+
+    [Fact]
+    public async Task Looking_at_events_changes_nothing()
+    {
+        var folder = ProjectFolder.Open(_game);
+        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        using var module = Module(session);
+
+        foreach (var entry in module.Definitions.ToList())
+        {
+            module.SelectedDefinition = entry;
+            var form = module.EventForm;
+            for (var page = 0; page < form.Pages.Count; page++)
+            {
+                form.PageIndex = page;
+                for (var line = 0; line < form.Lines.Count; line++)
+                {
+                    form.LineIndex = line;
+                    // The controls write back what they show.
+                    form.Text = form.Text;
+                    form.Conditions = form.Conditions;
+                    form.Effects = form.Effects;
+                }
+
+                form.PageConditions = form.PageConditions;
+                form.PictureIndex = form.PictureIndex;
+                form.Name = form.Name;
+            }
+        }
+
+        Assert.Empty(session.Diff().Changes);
+        await Task.CompletedTask;
+    }
+
+    private static void Add(EventEditorForm form, string kind)
+    {
+        form.NewKindIndex = form.CommandKinds.ToList().IndexOf(kind);
+        form.AddLineCommand.Execute(null);
+    }
+
+    private static DefinitionEditorViewModel Module(EditorWorkspaceSession session)
+    {
+        var module = new DefinitionEditorViewModel();
+        module.AttachSession(session);
+        module.SelectedKind = DefinitionEditorKind.Event;
+        return module;
+    }
+
+    private static void Select(DefinitionEditorViewModel module, Guid id) =>
+        module.SelectedDefinition = module.Definitions.Single(entry => entry.Id == id);
+
+    private async Task Edit(Action<DefinitionEditorViewModel> act)
+    {
+        var folder = ProjectFolder.Open(_game);
+        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        using var module = Module(session);
+        act(module);
+        var saved = await session.SaveAsync(TestContext.Current.CancellationToken);
+        Assert.True(
+            saved.Outcome == EditorSaveOutcome.Saved,
+            string.Join("; ", ContentValidator.Validate(session.TryGetDraftSnapshot(out var draft) ? draft : folder.Snapshot)
+                .Diagnostics.Select(static d => d.Message)));
+    }
+
+    private IReadOnlyList<EventDefinition> Events() => [.. ProjectFolder.Open(_game).Snapshot.Definitions.Events.Items];
+
+    private string Text(Content.Localization.LocalizationKey key) =>
+        ProjectFolder.Open(_game).Snapshot.Localization.TryGet(key, out var value) ? value : key.Value;
+}
