@@ -5,6 +5,7 @@ using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Simulation.Systems.Common;
+using CryBits.Simulation.Systems.Statuses;
 using CryBits.Simulation.Conditions;
 using CryBits.Simulation.Domain.History;
 using CryBits.Simulation.Domain.Party;
@@ -74,6 +75,7 @@ namespace CryBits.Simulation.Systems.Inventory;
         typeof(PlayerProfile),
         typeof(ProgressionComponent),
         typeof(QuestLog),
+        typeof(ActiveStatuses),
     ],
     Writes = [typeof(InventoryState)],
     After = [typeof(Vitals.VitalsRegenSystem)],
@@ -138,6 +140,12 @@ public sealed class InventorySystem : ISystem
         if (!TryGetActor(context.World, command.Actor, out var world, out var reason))
         {
             Reject(context, command.Actor, command.Sequence, reason);
+            return;
+        }
+
+        if (StatusRules.HasRestriction(context.Content, world, command.Actor, StatusRestriction.CannotUseItems))
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.StatusPrevented);
             return;
         }
 
@@ -207,6 +215,12 @@ public sealed class InventorySystem : ISystem
         if (!TryGetActor(context.World, command.Actor, out var world, out var reason))
         {
             Reject(context, command.Actor, command.Sequence, reason);
+            return;
+        }
+
+        if (StatusRules.HasRestriction(context.Content, world, command.Actor, StatusRestriction.CannotUseItems))
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.StatusPrevented);
             return;
         }
 

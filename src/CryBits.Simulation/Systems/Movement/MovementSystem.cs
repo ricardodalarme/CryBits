@@ -12,6 +12,7 @@ using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
+using CryBits.Simulation.Systems.Statuses;
 using CryBits.Simulation.Variables;
 using MovementComponent = CryBits.Contracts.Components.Movement;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
@@ -35,8 +36,8 @@ namespace CryBits.Simulation.Systems.Movement;
 /// </remarks>
 [System(
     Phase = SystemPhase.Simulation,
-    Reads = [typeof(Position), typeof(MovementComponent), typeof(PathFollow), typeof(VitalsComponent), typeof(NpcState), typeof(PlayerProfile)],
-    Writes = [typeof(Position), typeof(MovementComponent), typeof(PathFollow), typeof(ZoneTransfer)],
+    Reads = [typeof(Position), typeof(MovementComponent), typeof(PathFollow), typeof(VitalsComponent), typeof(NpcState), typeof(PlayerProfile), typeof(ActiveStatuses)],
+    Writes = [typeof(Position), typeof(MovementComponent), typeof(PathFollow), typeof(ZoneTransfer), typeof(ActiveStatuses)],
     Cadence = 1)]
 public sealed class MovementSystem : ISystem
 {
@@ -76,7 +77,8 @@ public sealed class MovementSystem : ISystem
         foreach (var handle in world.Query<Position, MovementComponent>())
         {
             var movement = world.Read<MovementComponent>(handle);
-            if (world.Has<VitalsComponent>(handle) && world.Read<VitalsComponent>(handle).IsDead)
+            if ((world.Has<VitalsComponent>(handle) && world.Read<VitalsComponent>(handle).IsDead)
+                || StatusRules.HasRestriction(context.Content, world, handle, CryBits.Content.Definitions.StatusRestriction.CannotMove))
             {
                 Stop(world, handle, movement);
             }
@@ -167,9 +169,16 @@ public sealed class MovementSystem : ISystem
         }
 
         var rules = context.Content.Rules.Movement;
-        var speed = movement.Mode == MovementMode.Run ? rules.RunUnitsPerTick : rules.WalkUnitsPerTick;
+        var baseSpeed = movement.Mode == MovementMode.Run ? rules.RunUnitsPerTick : rules.WalkUnitsPerTick;
+        var speed = StatusRules.ScaleMoveSpeed(context.Content, world, handle, baseSpeed);
         var heading = new Heading(movement.Heading);
         var moved = Step(context, world, handle, heading, speed);
+        if (moved)
+        {
+            StatusRules.ClearByTrigger(
+                context.Content, world, context.Tick.Tick, handle, CryBits.Content.Definitions.StatusEndTrigger.Move, null, context.Events);
+        }
+
         WriteMovement(world, handle, movement with { SpeedUnitsPerTick = speed, Moving = moved });
     }
 
@@ -186,7 +195,9 @@ public sealed class MovementSystem : ISystem
         var x = path.Waypoint.X - from.X;
         var y = path.Waypoint.Y - from.Y;
         var distance = IntegerMath.Sqrt(((long)x * x) + ((long)y * y));
-        var speed = (int)Math.Min(distance, Math.Min(movement.SpeedUnitsPerTick, FreeMovementKernel.MaxSpeed));
+        var baseSpeed = Math.Min(movement.SpeedUnitsPerTick, FreeMovementKernel.MaxSpeed);
+        var scaledSpeed = StatusRules.ScaleMoveSpeed(context.Content, world, handle, baseSpeed);
+        var speed = (int)Math.Min(distance, scaledSpeed);
         var heading = Heading.FromVector(x, y);
         var moved = speed > 0 && Step(context, world, handle, heading, speed);
 
@@ -221,7 +232,9 @@ public sealed class MovementSystem : ISystem
             speed,
             CharacterBody.CornerNudge);
 
-        var facing = heading.Facing;
+        var facing = StatusRules.HasRestriction(context.Content, world, handle, CryBits.Content.Definitions.StatusRestriction.CannotTurn)
+            ? Direction.None
+            : heading.Facing;
         var next = position with { World = result.Position, Facing = facing == Direction.None ? position.Facing : facing };
         if (next == position)
         {

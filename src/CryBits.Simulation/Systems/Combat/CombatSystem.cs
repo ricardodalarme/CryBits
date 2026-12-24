@@ -14,6 +14,7 @@ using CryBits.Contracts.Movement.Free;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
+using CryBits.Simulation.Systems.Statuses;
 using CryBits.Simulation.Variables;
 using CombatComponent = CryBits.Contracts.Components.Combat;
 using ProgressionComponent = CryBits.Contracts.Components.Progression;
@@ -56,8 +57,9 @@ namespace CryBits.Simulation.Systems.Combat;
         typeof(EquipmentState),
         typeof(DialogueSession),
         typeof(ShopSession),
+        typeof(ActiveStatuses),
     ],
-    Writes = [typeof(VitalsComponent), typeof(CombatComponent), typeof(Position)],
+    Writes = [typeof(VitalsComponent), typeof(CombatComponent), typeof(Position), typeof(ActiveStatuses)],
     After = [typeof(Movement.MovementSystem)],
     Cadence = 1)]
 public sealed class CombatSystem : ISystem
@@ -168,8 +170,19 @@ public sealed class CombatSystem : ISystem
             return false;
         }
 
+        if (StatusRules.HasRestriction(context.Content, world, command.Actor, StatusRestriction.CannotAttack))
+        {
+            reason = CommandRejectionReason.StatusPrevented;
+            return false;
+        }
+
         if (!command.Target.IsNone)
         {
+            if (StatusRules.HasRestriction(context.Content, world, command.Target, StatusRestriction.Untargetable))
+            {
+                reason = CommandRejectionReason.NotVisible;
+                return false;
+            }
             if (!world.Has<Position>(command.Target) || !world.Has<VitalsComponent>(command.Target))
             {
                 reason = CommandRejectionReason.UnknownTarget;
@@ -373,6 +386,15 @@ public sealed class CombatSystem : ISystem
         DamageMath.Apply((int)damage, resistance, out var damageAfter, out var healing);
         damage = FightRules.ScaleDamage(context.Content.Rules.FairPlay, world, attacker, target, damageAfter);
 
+        if (StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Invulnerable))
+        {
+            damage = 0;
+        }
+        else if (damage > 0)
+        {
+            damage = StatusRules.AbsorbDamageWithShields(world, target, (int)damage);
+        }
+
         var vitals = world.Read<VitalsComponent>(target);
         var hitPoints = (long)vitals.Hp - damage + healing;
         if (hitPoints < 0)
@@ -390,6 +412,15 @@ public sealed class CombatSystem : ISystem
         {
             write.Value = updated;
         }
+
+        StatusRules.ClearByTrigger(context.Content, world, context.Tick.Tick, attacker, StatusEndTrigger.Attack, null, context.Events);
+        if (damage > 0)
+        {
+            StatusRules.ClearByTrigger(context.Content, world, context.Tick.Tick, target, StatusEndTrigger.Damage, null, context.Events);
+        }
+
+        StatusRules.EnqueueCombatHookEffects(context.Content, world, attacker, target, onHit: true, context.Commands);
+        StatusRules.EnqueueCombatHookEffects(context.Content, world, target, attacker, onHit: false, context.Commands);
 
         FightRules.RecordHit(context.Content, world, context.Tick, attacker, target);
 
@@ -553,7 +584,18 @@ public sealed class CombatSystem : ISystem
             ? world.Read<EquipmentState>(handle)
             : EquipmentState.Empty;
 
-        return DerivedVitals.TryResolveAttributes(context.Content, profile, progression, equipment, out attributes);
+        List<StatChange>? statusChanges = null;
+        if (StatusRules.HasComponent(world, handle))
+        {
+            var statuses = world.Read<ActiveStatuses>(handle);
+            if (!statuses.IsEmpty)
+            {
+                statusChanges = [];
+                StatusRules.AddStatusChanges(statusChanges, context.Content, in statuses);
+            }
+        }
+
+        return DerivedVitals.TryResolveAttributes(context.Content, profile, progression, equipment, out attributes, statusChanges);
     }
 
     /// <summary>Uses the component cooldown when a spawner set one, otherwise the rule default.</summary>

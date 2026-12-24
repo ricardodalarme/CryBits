@@ -12,6 +12,7 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Formulas;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Quests;
+using CryBits.Simulation.Systems.Statuses;
 using CryBits.Simulation.Variables;
 using ProgressionComponent = CryBits.Contracts.Components.Progression;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
@@ -150,6 +151,7 @@ public sealed class ConditionHandlerRegistry
             [typeof(PartySizeCondition)] = static (ctx, c) => EvaluatePartySize(in ctx, (PartySizeCondition)c),
             [typeof(ChanceCondition)] = static (ctx, c) => EvaluateChance(in ctx, (ChanceCondition)c),
             [typeof(FormulaCondition)] = static (ctx, c) => EvaluateFormula(in ctx, (FormulaCondition)c),
+            [typeof(HasStatusCondition)] = static (ctx, c) => EvaluateHasStatus(in ctx, (HasStatusCondition)c),
         };
         return new ConditionHandlerRegistry(handlers);
     }
@@ -164,6 +166,9 @@ public sealed class ConditionHandlerRegistry
 
     private static bool EvaluateClass(in ConditionContext ctx, ClassCondition c) =>
         ctx.World.Has<PlayerProfile>(ctx.Actor) && ctx.World.Read<PlayerProfile>(ctx.Actor).Class == c.ClassId;
+
+    private static bool EvaluateHasStatus(in ConditionContext ctx, HasStatusCondition c) =>
+        StatusRules.HasStatus(ctx.Content, ctx.World, ctx.Actor, c.Status, c.MinStacks, c.Category);
 
     private static Formula? GetCachedFormula(Condition condition, string expression) =>
         FormulaCache.GetValue(condition, c => new CachedFormula(Formula.TryParse(expression, out var parsed, out _) ? parsed : null)).Value;

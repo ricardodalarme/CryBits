@@ -1,0 +1,267 @@
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
+using CryBits.Core.Ids;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Effects;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Common;
+using CryBits.Simulation.Systems.Movement;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
+
+namespace CryBits.Simulation.Systems.Statuses;
+
+/// <summary>
+/// Deterministic per-tick status effect system: processes <see cref="CancelStatusCommand"/>,
+/// expires timed statuses, fires periodic damage/healing pulses, and cleans up expired DR windows.
+/// </summary>
+[System(
+    Phase = SystemPhase.Simulation,
+    Reads = [
+        typeof(ActiveStatuses),
+        typeof(StatusImmunity),
+        typeof(VitalsComponent),
+        typeof(PlayerProfile),
+        typeof(Position),
+    ],
+    Writes = [
+        typeof(ActiveStatuses),
+        typeof(StatusImmunity),
+        typeof(VitalsComponent),
+    ],
+    Before = [typeof(MovementSystem)],
+    Cadence = 1)]
+public sealed class StatusSystem : ISystem
+{
+    /// <inheritdoc />
+    public void Execute(in SystemContext context)
+    {
+        var world = context.World;
+        ProcessCancelCommands(context, world);
+        TickActiveStatuses(context, world);
+        CleanExpiredImmunities(context, world);
+    }
+
+    private static void ProcessCancelCommands(in SystemContext context, World world)
+    {
+        if (context.Commands is null)
+        {
+            return;
+        }
+
+        var commands = context.Commands.Get<CancelStatusCommand>();
+        for (var i = 0; i < commands.Length; i++)
+        {
+            var cmd = commands[i];
+            if (!world.Entities.IsAlive(cmd.Actor) || !world.Has<ActiveStatuses>(cmd.Actor))
+            {
+                context.Events?.Emit(new CommandRejectedEvent(cmd.Actor, cmd.Sequence, CommandRejectionReason.InvalidState, context.Tick.Tick));
+                continue;
+            }
+
+            if (!context.Content.Definitions.Statuses.TryGet(cmd.StatusId, out var def)
+                || def.Polarity != StatusPolarity.Positive)
+            {
+                context.Events?.Emit(new CommandRejectedEvent(cmd.Actor, cmd.Sequence, CommandRejectionReason.InvalidState, context.Tick.Tick));
+                continue;
+            }
+
+            var statuses = world.Read<ActiveStatuses>(cmd.Actor);
+            var slotIndex = statuses.FindByStatus(cmd.StatusId);
+            if (slotIndex < 0)
+            {
+                context.Events?.Emit(new CommandRejectedEvent(cmd.Actor, cmd.Sequence, CommandRejectionReason.InvalidState, context.Tick.Tick));
+                continue;
+            }
+
+            using (var write = world.Write<ActiveStatuses>(cmd.Actor))
+            {
+                write.Value = statuses.ClearSlot(slotIndex);
+            }
+
+            context.Events?.Emit(new StatusChangedEvent(cmd.Actor, cmd.Actor, def.Id, StatusChangeKind.Removed, 0, context.Tick.Tick));
+            for (var e = 0; e < def.OnEndEffects.Length; e++)
+            {
+                context.Commands.Add(new EffectRequest(cmd.Actor, cmd.Actor, def.OnEndEffects[e]));
+            }
+        }
+    }
+
+    private static void TickActiveStatuses(in SystemContext context, World world)
+    {
+        var now = context.Tick.Tick.Value;
+        var content = context.Content;
+
+        foreach (var entity in world.Query<ActiveStatuses>())
+        {
+            var statuses = world.Read<ActiveStatuses>(entity);
+            if (statuses.IsEmpty)
+            {
+                continue;
+            }
+
+            var isDead = world.Has<VitalsComponent>(entity) && world.Read<VitalsComponent>(entity).IsDead;
+            var changed = false;
+
+            for (var i = 0; i < ActiveStatuses.Capacity; i++)
+            {
+                var slot = statuses.GetSlot(i);
+                if (slot.IsEmpty)
+                {
+                    continue;
+                }
+
+                if (!content.Definitions.Statuses.TryGet(slot.StatusId, out var def))
+                {
+                    statuses = statuses.ClearSlot(i);
+                    changed = true;
+                    continue;
+                }
+
+                if ((isDead && (def.EndTriggers & StatusEndTrigger.Death) != 0)
+                    || (slot.ExpiresAtTick > 0 && slot.ExpiresAtTick <= now))
+                {
+                    statuses = statuses.ClearSlot(i);
+                    changed = true;
+                    context.Events?.Emit(new StatusChangedEvent(entity, EntityHandle.None, def.Id, StatusChangeKind.Removed, 0, context.Tick.Tick));
+                    if (context.Commands is not null)
+                    {
+                        for (var e = 0; e < def.OnEndEffects.Length; e++)
+                        {
+                            context.Commands.Add(new EffectRequest(EntityHandle.None, entity, def.OnEndEffects[e]));
+                        }
+                    }
+
+                    continue;
+                }
+
+                if (!isDead && def.PeriodicIntervalTicks > 0 && slot.NextPulseTick > 0 && slot.NextPulseTick <= now)
+                {
+                    ApplyPeriodicPulse(context, world, entity, slot, def, ref statuses, ref changed);
+                    slot = statuses.GetSlot(i);
+                    if (!slot.IsEmpty)
+                    {
+                        statuses = statuses.WithSlot(i, slot.WithNextPulse(now + def.PeriodicIntervalTicks));
+                        changed = true;
+                    }
+                }
+            }
+
+            if (changed)
+            {
+                using var write = world.Write<ActiveStatuses>(entity);
+                write.Value = statuses;
+            }
+        }
+    }
+
+    private static void ApplyPeriodicPulse(
+        in SystemContext context,
+        World world,
+        EntityHandle target,
+        StatusInstance slot,
+        StatusDefinition def,
+        ref ActiveStatuses statuses,
+        ref bool statusesChanged)
+    {
+        if (!world.Has<VitalsComponent>(target))
+        {
+            return;
+        }
+
+        var vitals = world.Read<VitalsComponent>(target);
+        if (vitals.IsDead)
+        {
+            return;
+        }
+
+        var casterHandle = ResolveCaster(world, slot.Caster);
+
+        if (def.PeriodicDamage > 0 && !StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Invulnerable))
+        {
+            var rawDamage = DerivedVitals.SaturatingMultiply(def.PeriodicDamage, slot.Stacks);
+            var scaled = FightRules.ScaleDamage(context.Content.Rules.FairPlay, world, casterHandle, target, rawDamage);
+
+            // Absorb with shields inline against the local statuses copy so writes do not clash.
+            var remaining = scaled;
+            for (var s = 0; s < ActiveStatuses.Capacity && remaining > 0; s++)
+            {
+                var sh = statuses.GetSlot(s);
+                if (sh.IsEmpty || sh.ShieldRemaining <= 0)
+                {
+                    continue;
+                }
+
+                var absorbed = Math.Min(remaining, sh.ShieldRemaining);
+                remaining -= absorbed;
+                statuses = statuses.WithSlot(s, sh.WithShield(sh.ShieldRemaining - absorbed));
+                statusesChanged = true;
+            }
+
+            if (remaining > 0)
+            {
+                var nextHp = Math.Max(0, vitals.Hp - remaining);
+                using var write = world.Write<VitalsComponent>(target);
+                write.Value = vitals with { Hp = nextHp };
+                vitals = vitals with { Hp = nextHp };
+            }
+
+            context.Events?.Emit(new DamageDealtEvent(casterHandle, target, scaled, false, context.Tick.Tick));
+        }
+
+        if (def.PeriodicHeal > 0 && !vitals.IsDead)
+        {
+            var heal = DerivedVitals.SaturatingMultiply(def.PeriodicHeal, slot.Stacks);
+            var nextHp = (int)Math.Min(vitals.MaxHp, (long)vitals.Hp + heal);
+            if (nextHp != vitals.Hp)
+            {
+                using var write = world.Write<VitalsComponent>(target);
+                write.Value = vitals with { Hp = nextHp };
+            }
+        }
+    }
+
+    private static EntityHandle ResolveCaster(World world, EntityKey key)
+    {
+        if (key.IsEmpty)
+        {
+            return EntityHandle.None;
+        }
+
+        foreach (var handle in world.Query<VitalsComponent>())
+        {
+            if (world.Entities.Key(handle) == key)
+            {
+                return handle;
+            }
+        }
+
+        return EntityHandle.None;
+    }
+
+    private static void CleanExpiredImmunities(in SystemContext context, World world)
+    {
+        var now = context.Tick.Tick.Value;
+        foreach (var entity in world.Query<StatusImmunity>())
+        {
+            var immunity = world.Read<StatusImmunity>(entity);
+            var changed = false;
+            for (var i = 0; i < StatusImmunity.Capacity; i++)
+            {
+                var entry = immunity.GetEntry(i);
+                if (!entry.IsEmpty && entry.WindowEndsAtTick <= now)
+                {
+                    immunity = immunity.WithEntry(i, StatusDrEntry.Empty);
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                using var write = world.Write<StatusImmunity>(entity);
+                write.Value = immunity;
+            }
+        }
+    }
+}

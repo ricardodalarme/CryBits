@@ -6,6 +6,7 @@ using CryBits.Core.Math;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Inventory;
+using CryBits.Simulation.Systems.Statuses;
 using Combat = CryBits.Contracts.Components.Combat;
 using InventoryState = CryBits.Contracts.Components.InventoryState;
 using Position = CryBits.Contracts.Components.Position;
@@ -279,32 +280,89 @@ internal sealed class WarpEffectHandler : IEffectHandler<WarpEffect>
     }
 }
 
-/// <summary>
-/// Refuses an apply-status effect until status state exists.
-/// </summary>
-/// <remarks>
-/// Status state, stacking, and periodic effects are E07-06. Returning <see langword="false"/> keeps the
-/// system from publishing a false applied fact for a mutation that did not happen; authored status
-/// effects still validate and pass through the content pipeline, and E07-06 turns this handler into the
-/// real status write.
-/// </remarks>
+/// <summary>Applies a content-defined status effect to the target.</summary>
 internal sealed class ApplyStatusEffectHandler : IEffectHandler<ApplyStatusEffect>
 {
     /// <inheritdoc />
-    public bool Apply(EffectContext context, ApplyStatusEffect effect) => false;
+    public bool Apply(EffectContext context, ApplyStatusEffect effect)
+    {
+        var definition = StatusRules.FindByKey(context.Content, effect.Status);
+        if (definition is null)
+        {
+            return false;
+        }
+
+        var random = DeterministicRandom.Create(context.RandomSeed);
+        var source = context.Source;
+        var target = context.Target;
+        var applied = StatusRules.TryApply(
+            context.Content,
+            context.World,
+            context.Tick,
+            source,
+            target,
+            definition,
+            effect.DurationTicks,
+            context.Parties,
+            ref random,
+            enqueueEffect: null,
+            context.Events,
+            out _);
+
+        if (!applied)
+        {
+            return false;
+        }
+
+        // Enqueue OnStartEffects and OnMaxStackEffects through EffectContext so chain depth is bounded.
+        if (context.World.Has<ActiveStatuses>(target))
+        {
+            var statuses = context.World.Read<ActiveStatuses>(target);
+            var slotIndex = statuses.FindByStatus(definition.Id);
+            if (slotIndex >= 0)
+            {
+                var slot = statuses.GetSlot(slotIndex);
+                if (slot.Stacks == 1 && !definition.OnStartEffects.IsDefaultOrEmpty)
+                {
+                    for (var i = 0; i < definition.OnStartEffects.Length; i++)
+                    {
+                        context.Enqueue(target, definition.OnStartEffects[i]);
+                    }
+                }
+
+                if (definition.Stacking == StatusStackRule.Stack
+                    && slot.Stacks >= definition.MaxStacks
+                    && !definition.OnMaxStackEffects.IsDefaultOrEmpty)
+                {
+                    for (var i = 0; i < definition.OnMaxStackEffects.Length; i++)
+                    {
+                        context.Enqueue(target, definition.OnMaxStackEffects[i]);
+                    }
+                }
+            }
+        }
+
+        return true;
+    }
 }
 
-/// <summary>
-/// Refuses a remove-status effect until status state exists.
-/// </summary>
-/// <remarks>
-/// Status state is E07-06; see <see cref="ApplyStatusEffectHandler"/>. Returning <see langword="false"/>
-/// avoids reporting a removal that changed nothing.
-/// </remarks>
+/// <summary>Removes one or more active status effects by key or category.</summary>
 internal sealed class RemoveStatusEffectHandler : IEffectHandler<RemoveStatusEffect>
 {
     /// <inheritdoc />
-    public bool Apply(EffectContext context, RemoveStatusEffect effect) => false;
+    public bool Apply(EffectContext context, RemoveStatusEffect effect)
+    {
+        return StatusRules.TryRemove(
+            context.Content,
+            context.World,
+            context.Tick.Tick,
+            context.Target,
+            context.Source,
+            effect.Status,
+            effect.Category,
+            enqueueEffect: null,
+            context.Events);
+    }
 }
 
 /// <summary>Changes a character or world variable.</summary>

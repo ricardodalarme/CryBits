@@ -18,6 +18,7 @@ using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Systems.Progression;
 using CryBits.Simulation.Systems.Quests;
 using CryBits.Simulation.Systems.Shops;
+using CryBits.Simulation.Systems.Statuses;
 using CryBits.Simulation.Variables;
 using ProgressionComponent = CryBits.Contracts.Components.Progression;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
@@ -46,6 +47,7 @@ namespace CryBits.Simulation.Systems.Dialogues;
         typeof(NpcState),
         typeof(ZoneTransfer),
         typeof(ShopSession),
+        typeof(ActiveStatuses),
     ],
     Writes = [
         typeof(DialogueSession),
@@ -118,6 +120,12 @@ public sealed class DialogueSystem : ISystem
         if (!world.Entities.IsAlive(actor) || !world.Entities.IsAlive(npc))
         {
             Reject(context, actor, command.Sequence, CommandRejectionReason.UnknownTarget);
+            return;
+        }
+
+        if (StatusRules.HasRestriction(context.Content, world, actor, StatusRestriction.CannotTalk))
+        {
+            Reject(context, actor, command.Sequence, CommandRejectionReason.StatusPrevented);
             return;
         }
 

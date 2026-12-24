@@ -72,4 +72,7 @@ public enum CommandRejectionReason
 
     /// <summary>The shop is closed at this time of the day.</summary>
     ShopClosed = 19,
+
+    /// <summary>An active status effect prevents this action (e.g. stunned, silenced, disarmed).</summary>
+    StatusPrevented = 20,
 }
