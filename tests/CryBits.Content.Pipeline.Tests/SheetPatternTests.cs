@@ -63,6 +63,18 @@ public sealed class SheetPatternTests
         Assert.Equal(4, cut.Frames.Length);
     }
 
+    [Fact]
+    public void An_edge_and_gaps_are_left_out_of_the_pictures()
+    {
+        // 3 pictures of 16 and 2 gaps of 2, 4 of 16 and 3 gaps, with 1 pixel around.
+        var cut = SheetPatterns.Build(SheetPatterns.Cut(
+            54, 72, new SheetCutOptions(SheetPatternKind.Walk3x4, Edge: 1, Gap: 2)));
+
+        Assert.All(cut.Frames, frame => Assert.Equal((16, 16), (frame.Width, frame.Height)));
+        Assert.Equal((19, 37), At(cut, "walk", 2, 0));
+        Assert.Equal((1, 1, 18, 18), SheetPatterns.Grid(cut.Frames));
+    }
+
     [Theory]
     [InlineData(100, 128, SheetPatternKind.Walk3x4)]
     [InlineData(2, 2, SheetPatternKind.RpgMakerXp)]
