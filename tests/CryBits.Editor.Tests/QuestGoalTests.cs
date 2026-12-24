@@ -38,6 +38,12 @@ public sealed class QuestGoalTests : IDisposable
         added[columns.IndexOf("Label")] = "Lay the planks";
         form.SetValue("Objectives", new PropertyGridListValue([.. goals.Rows, new PropertyGridListRow(added)]));
 
+        // Removing an earlier goal must not move the words onto another goal's text key.
+        var key = Assert.IsType<QuestDefinition>(form.Record).Objectives[^1].Label;
+        var after = Assert.IsType<PropertyGridListValue>(form.GetValue("Objectives"));
+        form.SetValue("Objectives", new PropertyGridListValue([.. after.Rows.Skip(1)]));
+        Assert.Equal(key, Assert.IsType<QuestDefinition>(form.Record).Objectives[^1].Label);
+
         var saved = await session.SaveAsync(TestContext.Current.CancellationToken);
         Assert.Equal(EditorSaveOutcome.Saved, saved.Outcome);
 

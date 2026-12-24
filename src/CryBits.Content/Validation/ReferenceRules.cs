@@ -264,6 +264,17 @@ internal static class ReferenceRules
                     Fail(ValidationCodes.InvalidQuest, "A variable goal needs a variable name such as 'bridge.built'.");
                 }
 
+                // Only a number or switch of the player is read; anything else would never complete.
+                var declared = context.Definitions.Variables.Items.Where(one => one.Key == objective.Variable).ToList();
+                if (declared.Count > 0
+                    && !declared.Any(static one =>
+                        one.Scope == VariableScope.Character && one.Kind != VariableType.Text))
+                {
+                    Fail(ValidationCodes.InvalidQuest,
+                        FormattableString.Invariant(
+                            $"The goal variable '{objective.Variable}' must be a switch or number of the character."));
+                }
+
                 if (objective.Label.IsEmpty)
                 {
                     Fail(ValidationCodes.InvalidQuest, "A variable goal needs goal text, or players cannot know what to do.");

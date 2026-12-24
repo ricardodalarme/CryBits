@@ -261,6 +261,34 @@ public sealed class DialogueQuestValidationTests
     }
 
     /// <summary>A quest needs a name and non-negative level and experience limits.</summary>
+    [Theory]
+    [InlineData(VariableScope.Character, VariableType.Number, false)]
+    [InlineData(VariableScope.World, VariableType.Number, true)]
+    [InlineData(VariableScope.Character, VariableType.Text, true)]
+    public void A_variable_goal_needs_a_number_or_switch_of_the_character(
+        VariableScope scope, VariableType kind, bool refused)
+    {
+        var quest = ValidationTestData.CreateQuest() with
+        {
+            Objectives = [new QuestObjective(null, null, 1, Variable: "planks", Label: new("quest.planks"))],
+        };
+        var variable = new VariableDefinition
+        {
+            Id = new ContentId<VariableDefinition>(Guid.Parse("f0000000-0000-4000-8000-000000000001")),
+            Name = new("variable.planks"),
+            Key = "planks",
+            Scope = scope,
+            Kind = kind,
+        };
+
+        var report = ContentValidator.Validate(
+            ValidationTestData.CreateSnapshot(quests: [quest], variables: [variable]));
+
+        Assert.Equal(
+            refused,
+            report.Diagnostics.Any(static one => one.Message.Contains("goal variable", StringComparison.Ordinal)));
+    }
+
     [Fact]
     public void Quest_identity_and_limits_are_validated()
     {

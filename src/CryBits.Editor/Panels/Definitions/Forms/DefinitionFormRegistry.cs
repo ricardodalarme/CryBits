@@ -1097,6 +1097,21 @@ internal static class BuiltInSchemas
                     DisplayName = "Or a variable reaches the count",
                     ValueType = typeof(string),
                 },
+                // Never shown: the key of the goal text travels with its row when goals move or are removed.
+                new DefinitionListColumn
+                {
+                    Name = "LabelKey",
+                    DisplayName = "LabelKey",
+                    Kind = DefinitionFieldKind.Carried,
+                    ValueType = typeof(LocalizationKey),
+                    DefaultValue = LocalizationKey.Empty,
+                    VisibleFor = static _ => false,
+                    Getter = static row => ((QuestObjective)row).Label,
+                    Setter = static (row, key) => (QuestObjective)row with
+                    {
+                        Label = key is LocalizationKey kept ? kept : LocalizationKey.Empty,
+                    },
+                },
                 new DefinitionListColumn
                 {
                     Name = "Label",
