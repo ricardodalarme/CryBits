@@ -122,6 +122,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             () => _graph.Runtime.Prediction);
         var target = _screens.Get<PlayerTarget>();
         _world.Target = () => (target.Key, target.Friendly);
+        _world.QuestMark = _screens.Get<QuestsWindow>().MarkFor;
         StartSound();
         _screens.Preferences.Changed += ApplyOptions;
         ApplyOptions(_screens.Preferences.Current);

@@ -12,8 +12,9 @@ namespace CryBits.Client.World;
 /// <param name="Color">The name color.</param>
 /// <param name="Health">Health from 0 to 1, or <see langword="null"/> for no bar.</param>
 /// <param name="Title">A second, quieter line under the name, or empty.</param>
+/// <param name="Mark">A quest mark above the name, or empty.</param>
 public readonly record struct LabelSubject(
-    EntityKey Key, int X, int Top, string Name, Rgba Color, double? Health, string Title = "");
+    EntityKey Key, int X, int Top, string Name, Rgba Color, double? Health, string Title = "", string Mark = "");
 
 /// <summary>
 /// Name plates, health bars and the numbers that float up from hits. It only turns facts into draw
@@ -97,6 +98,12 @@ public sealed class WorldLabels
 
                 named.Add((subject.X, line));
                 Text(list, subject.Name, subject.X, line, subject.Color);
+                if (subject.Mark.Length > 0)
+                {
+                    // "!" and "?" differ in shape, so the colour only helps.
+                    var gold = subject.Mark == "?" ? new Rgba(150, 255, 150, 255) : new Rgba(255, 210, 60, 255);
+                    Text(list, subject.Mark, subject.X, line - _lineHeight, gold);
+                }
             }
         }
 
