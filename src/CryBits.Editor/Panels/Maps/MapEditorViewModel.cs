@@ -44,6 +44,9 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
 {
     private readonly ObservableCollection<MapPaletteEntry> _palette = [];
     private readonly ObservableCollection<string> _mapChoices = [];
+
+    // One list for the life of the panel: a combo box given a new list writes a selection of its own.
+    private readonly ObservableCollection<string> _returnChoices = [];
     private readonly ObservableCollection<string> _npcChoices = [];
     private readonly ObservableCollection<string> _inspectorLines = [];
     private readonly ImmutableArray<string> _toolNames =
@@ -700,7 +703,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
     }
 
     /// <summary>The places a death on this map can lead to: the class start, then every map.</summary>
-    public IReadOnlyList<string> ReturnMapOptions => ["The class start", .. _mapChoices];
+    public IReadOnlyList<string> ReturnMapOptions => _returnChoices;
 
     /// <summary>The map a player who died here comes back on; zero is the class start.</summary>
     public int ReturnMapIndex
@@ -861,6 +864,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         _hasSelection = false;
         _palette.Clear();
         _mapChoices.Clear();
+        _returnChoices.Clear();
         _npcChoices.Clear();
         _inspectorLines.Clear();
         _mapIds = [];
@@ -2034,7 +2038,6 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         OnPropertyChanged(nameof(MapSummary));
         OnPropertyChanged(nameof(EnvironmentSummary));
         OnPropertyChanged(nameof(FightRuleIndex));
-        OnPropertyChanged(nameof(ReturnMapOptions));
         OnPropertyChanged(nameof(ReturnMapIndex));
         OnPropertyChanged(nameof(DeathPercentText));
         OnPropertyChanged(nameof(ReturnX));
@@ -2047,11 +2050,14 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
     private void RebuildChoices()
     {
         _mapChoices.Clear();
+        _returnChoices.Clear();
+        _returnChoices.Add("The class start");
         _allMapEntries.Clear();
         foreach (MapContent map in _maps)
         {
             var name = Text(map.Definition.Name);
             _mapChoices.Add(name);
+            _returnChoices.Add(name);
             _allMapEntries.Add(new MapExplorerEntry(map.Definition.Id, name));
         }
 
