@@ -108,6 +108,9 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
         new("DURL", "Down, up, right, left"),
         new("DRUL", "Down, right, up, left"),
         new("DLUR", "Down, left, up, right"),
+        new("DUR", "Down, up, right (left is mirrored)"),
+        new("DRU", "Down, right, up (left is mirrored)"),
+        new("DUL", "Down, up, left (right is mirrored)"),
     ];
 
     /// <summary>The characters of an eight character sheet.</summary>

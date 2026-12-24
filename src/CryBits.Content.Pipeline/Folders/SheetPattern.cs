@@ -34,7 +34,8 @@ public enum SheetPatternKind
 /// <param name="Pictures">How many pictures each direction has, for the patterns that do not fix it.</param>
 /// <param name="Order">
 /// The directions in the order the sheet lists them, as the letters U, R, D and L, for the patterns
-/// that do not fix it.
+/// that do not fix it. A sheet that draws only one side names three of them, and the other side is its
+/// mirror.
 /// </param>
 /// <param name="Edge">Empty pixels around the whole sheet.</param>
 /// <param name="Gap">Empty pixels between two pictures.</param>
@@ -118,8 +119,8 @@ public static class SheetPatterns
             SheetPatternKind.Walk3x4 or SheetPatternKind.RpgMakerSingle => (3, 4),
             SheetPatternKind.RpgMakerEight => (12, 8),
             SheetPatternKind.RpgMakerXp => (4, 4),
-            SheetPatternKind.DirectionRows => (options.Pictures, 4),
-            SheetPatternKind.DirectionColumns => (4, options.Pictures),
+            SheetPatternKind.DirectionRows => (options.Pictures, options.Order.Length),
+            SheetPatternKind.DirectionColumns => (options.Order.Length, options.Pictures),
             SheetPatternKind.Strip => (options.Pictures, 1),
             _ => throw new ArgumentException("Unknown pattern.", nameof(options)),
         };
@@ -180,9 +181,10 @@ public static class SheetPatterns
         };
         var idle = options.Pattern is SheetPatternKind.RpgMakerSingle or SheetPatternKind.RpgMakerEight ? 1 : 0;
 
-        var lines = options.Pattern == SheetPatternKind.Strip ? [0] : LinesInEngineOrder(order);
-        AnimationFrame At(int line, int picture) =>
-            options.Pattern == SheetPatternKind.DirectionColumns ? Cell(line, picture) : Cell(picture, line);
+        var lines = options.Pattern == SheetPatternKind.Strip ? [(Line: 0, Mirrored: false)] : LinesInEngineOrder(order);
+        AnimationFrame At((int Line, bool Mirrored) side, int picture) =>
+            (options.Pattern == SheetPatternKind.DirectionColumns ? Cell(side.Line, picture) : Cell(picture, side.Line))
+            with { Mirrored = side.Mirrored };
 
         return
         [
@@ -263,12 +265,25 @@ public static class SheetPatterns
         return new SheetCut([.. frames], new SpriteSheetDefinition(directions, animations));
     }
 
-    // The rows or columns of the sheet for up, right, down and left.
-    private static int[] LinesInEngineOrder(string order)
+    // The row or column of the sheet for up, right, down and left, and whether it is flipped.
+    private static (int Line, bool Mirrored)[] LinesInEngineOrder(string order)
     {
-        int[] lines = [.. "URDL".Select(direction => order.IndexOf(direction, StringComparison.Ordinal))];
-        return order.Length == 4 && !lines.Contains(-1)
+        (int Line, bool Mirrored) Side(char direction)
+        {
+            var line = order.IndexOf(direction, StringComparison.Ordinal);
+            if (line >= 0)
+            {
+                return (line, false);
+            }
+
+            var other = direction switch { 'L' => 'R', 'R' => 'L', _ => ' ' };
+            return (order.IndexOf(other, StringComparison.Ordinal), true);
+        }
+
+        (int Line, bool Mirrored)[] lines = [.. "URDL".Select(Side)];
+        return order.Length is 3 or 4 && order.Distinct().Count() == order.Length && !lines.Any(static side => side.Line < 0)
             ? lines
-            : throw new ArgumentException("A direction order names U, R, D and L once each.", nameof(order));
+            : throw new ArgumentException(
+                "A direction order names U, R, D and L once each; L or R may be left out.", nameof(order));
     }
 }

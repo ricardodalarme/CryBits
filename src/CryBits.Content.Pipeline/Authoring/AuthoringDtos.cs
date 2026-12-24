@@ -1566,6 +1566,8 @@ internal sealed class SpriteSheetAnimationDto
 
 internal sealed class FrameDto
 {
+    public bool? Mirrored { get; set; }
+
     public int? X { get; set; }
 
     public int? Y { get; set; }

@@ -793,13 +793,22 @@ public sealed class ProjectFolder
 
         if (!asset.Frames.IsEmpty)
         {
-            json["frames"] = new JsonArray([.. asset.Frames.Select(static frame => (JsonNode)new JsonObject
+            json["frames"] = new JsonArray([.. asset.Frames.Select(static frame =>
             {
-                ["x"] = frame.X,
-                ["y"] = frame.Y,
-                ["width"] = frame.Width,
-                ["height"] = frame.Height,
-                ["durationTicks"] = frame.DurationTicks,
+                var written = new JsonObject
+                {
+                    ["x"] = frame.X,
+                    ["y"] = frame.Y,
+                    ["width"] = frame.Width,
+                    ["height"] = frame.Height,
+                    ["durationTicks"] = frame.DurationTicks,
+                };
+                if (frame.Mirrored)
+                {
+                    written["mirrored"] = true;
+                }
+
+                return (JsonNode)written;
             })]);
         }
 

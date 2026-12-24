@@ -10,7 +10,7 @@ namespace CryBits.Content.Tests.Assets;
 /// <summary>Verifies asset section compatibility, sheet decoding, and malformed payload handling.</summary>
 public sealed class AssetSectionCodecTests
 {
-    private const int SheetOffset = 24 + 16 + 2 + 2 + (5 * 4) + 16 + 32 + 2 + (4 * 20);
+    private const int SheetOffset = 24 + 16 + 2 + 2 + (5 * 4) + 16 + 32 + 2 + (4 * 21);
 
     /// <summary>An assets section without sprite sheet metadata round-trips byte for byte.</summary>
     [Fact]

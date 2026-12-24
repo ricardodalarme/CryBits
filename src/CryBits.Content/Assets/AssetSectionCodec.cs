@@ -166,6 +166,7 @@ public static class AssetSectionCodec
                 writer.WriteInt32(frame.Width);
                 writer.WriteInt32(frame.Height);
                 writer.WriteInt32(frame.DurationTicks);
+                writer.WriteByte(frame.Mirrored ? (byte)1 : (byte)0);
             }
 
             if (descriptor.SpriteSheet is { } sheet)
@@ -356,7 +357,8 @@ public static class AssetSectionCodec
                     reader.ReadInt32(),
                     reader.ReadInt32(),
                     reader.ReadInt32(),
-                    reader.ReadInt32());
+                    reader.ReadInt32(),
+                    reader.ReadByte() != 0);
             }
 
             if (!Enum.IsDefined(kind))

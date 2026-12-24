@@ -55,6 +55,19 @@ public sealed class SheetPatternTests
     }
 
     [Fact]
+    public void A_sheet_with_three_sides_mirrors_the_fourth()
+    {
+        var cut = SheetPatterns.Build(SheetPatterns.Cut(
+            64, 48, new SheetCutOptions(SheetPatternKind.DirectionRows, Pictures: 4, Order: "DUR")));
+
+        Assert.True(cut.Sheet.TryGetAnimation("walk", out var walk));
+        var right = walk!.FrameIndices.Skip(4).Take(4).Select(index => cut.Frames[index]).ToArray();
+        var left = walk.FrameIndices.Skip(12).Take(4).Select(index => cut.Frames[index]).ToArray();
+        Assert.Equal(right.Select(frame => frame with { Mirrored = true }), left);
+        Assert.All(right, frame => Assert.False(frame.Mirrored));
+    }
+
+    [Fact]
     public void A_strip_faces_every_way_at_once()
     {
         var cut = SheetPatterns.Build(SheetPatterns.Cut(64, 16, new SheetCutOptions(SheetPatternKind.Strip, Pictures: 4)));

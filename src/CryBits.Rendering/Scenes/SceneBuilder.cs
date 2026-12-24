@@ -271,7 +271,8 @@ public sealed class SceneBuilder
                     resolved.Destination,
                     resolved.Source,
                     resolved.Tint,
-                    index));
+                    index,
+                    resolved.Mirrored));
             }
         }
 
@@ -308,7 +309,7 @@ public sealed class SceneBuilder
                 draw.Layer,
                 draw.YSort,
                 draw.Tint,
-                SpriteFlip.None));
+                draw.Mirrored ? SpriteFlip.Horizontal : SpriteFlip.None));
         }
     }
 
@@ -344,6 +345,7 @@ public sealed class SceneBuilder
     /// <param name="Source">The frame of a character sheet, or the whole image.</param>
     /// <param name="Tint">The colour multiplied into the layer.</param>
     /// <param name="SubOrder">The layer order within one entity, breaking ties after the key.</param>
+    /// <param name="Mirrored">Whether the picture is flipped left to right.</param>
     private readonly record struct EntityDraw(
         int Layer,
         int YSort,
@@ -352,5 +354,6 @@ public sealed class SceneBuilder
         RectF Destination,
         RectF? Source,
         Rgba Tint,
-        int SubOrder);
+        int SubOrder,
+        bool Mirrored);
 }

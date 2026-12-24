@@ -13,8 +13,12 @@ namespace CryBits.Editor.Panels.Animations;
 /// <param name="Number">The place in the animation, from 1.</param>
 /// <param name="Picture">The picture, or <see langword="null"/> when the image cannot be read.</param>
 /// <param name="Milliseconds">How long it stays.</param>
-public sealed record StepRow(int Number, IImage? Picture, int Milliseconds)
+/// <param name="Mirrored">Whether the picture is flipped.</param>
+public sealed record StepRow(int Number, IImage? Picture, int Milliseconds, bool Mirrored = false)
 {
+    /// <summary>How the thumbnail is flipped.</summary>
+    public double Flip => Mirrored ? -1 : 1;
+
     /// <inheritdoc />
     public override string ToString() => FormattableString.Invariant($"Step {Number}, {Milliseconds} ms");
 }
@@ -77,6 +81,14 @@ public sealed partial class AnimationsViewModel
 
     /// <summary>Gives every step the time of the chosen one.</summary>
     public RelayCommand SameTimeCommand { get; private set; } = null!;
+
+    /// <summary>Draws the chosen side as the other one flipped, in every animation.</summary>
+    public RelayCommand MirrorCommand { get; private set; } = null!;
+
+    /// <summary>What <see cref="MirrorCommand"/> does for the chosen direction.</summary>
+    public string MirrorText => OtherSide() is { } other && SelectedFacing is { } facing
+        ? $"Make {facing.Name.ToLowerInvariant()} a mirror of {_facings[other].Name.ToLowerInvariant()}"
+        : "Mirror from the other side";
 
     /// <summary>The name for a new or renamed animation.</summary>
     public string NewName
@@ -232,6 +244,7 @@ public sealed partial class AnimationsViewModel
         AddClipCommand = new RelayCommand(AddClip, () => Shown is not null && NewName.Trim().Length > 0);
         RenameClipCommand = new RelayCommand(RenameClip, () => SelectedClip is not (null or "idle") && NewName.Trim().Length > 0);
         DeleteClipCommand = new RelayCommand(DeleteClip, () => SelectedClip is not (null or "idle"));
+        MirrorCommand = new RelayCommand(Mirror, () => OtherSide() is not null);
         AddStepCommand = new RelayCommand(
             () => ChangeSteps(static (steps, at) => steps.Insert(at + 1, steps[at]), _step + 1, "Step added."),
             () => _steps.Count > 0);
@@ -362,6 +375,32 @@ public sealed partial class AnimationsViewModel
         Write([.. SheetPatterns.Read(Shown).Where(clip => clip.Name != name)], $"Deleted {name}. Undo brings it back.");
     }
 
+    // Left and right are each other's mirror; so are the diagonals of one height.
+    private int? OtherSide() => (_facings.Count, _facing) switch
+    {
+        (4, 1 or 3) => 4 - _facing,
+        (8, 1 or 2 or 3 or 5 or 6 or 7) => 8 - _facing,
+        _ => null,
+    };
+
+    private void Mirror()
+    {
+        if (Shown?.SpriteSheet is null || OtherSide() is not { } other)
+        {
+            return;
+        }
+
+        var target = _facing;
+        Write(
+            [.. SheetPatterns.Read(Shown).Select(clip => clip with
+            {
+                Directions = [.. clip.Directions.Select((pictures, direction) => direction == target
+                    ? (IReadOnlyList<AnimationFrame>)[.. clip.Directions[other].Select(static frame => frame with { Mirrored = !frame.Mirrored })]
+                    : pictures)],
+            })],
+            $"{_facings[target].Name} is now {_facings[other].Name.ToLowerInvariant()} mirrored, in every animation.");
+    }
+
     // Rows are up, right, down, left, or clockwise from up when there are eight.
     private static IReadOnlyList<IReadOnlyList<AnimationFrame>> Turn(
         IReadOnlyList<IReadOnlyList<AnimationFrame>> from,
@@ -423,7 +462,7 @@ public sealed partial class AnimationsViewModel
                     ? null
                     : new CroppedBitmap(bitmap, new PixelRect(frame.X, frame.Y, frame.Width, frame.Height));
                 var ticks = clip.FrameTicks ?? frame.DurationTicks;
-                _steps.Add(new StepRow(step + 1, picture, (int)Math.Round(ticks * 1000d / TicksPerSecond)));
+                _steps.Add(new StepRow(step + 1, picture, (int)Math.Round(ticks * 1000d / TicksPerSecond), frame.Mirrored));
             }
         }
 
@@ -454,6 +493,8 @@ public sealed partial class AnimationsViewModel
         AddClipCommand.RaiseCanExecuteChanged();
         RenameClipCommand.RaiseCanExecuteChanged();
         DeleteClipCommand.RaiseCanExecuteChanged();
+        MirrorCommand.RaiseCanExecuteChanged();
+        OnPropertyChanged(nameof(MirrorText));
         AddStepCommand.RaiseCanExecuteChanged();
         RemoveStepCommand.RaiseCanExecuteChanged();
         EarlierCommand.RaiseCanExecuteChanged();

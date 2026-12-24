@@ -285,7 +285,7 @@ internal static class AssetManifestLoader
 
             if (valid)
             {
-                frames.Add(new AnimationFrame(x, y, width, height, duration));
+                frames.Add(new AnimationFrame(x, y, width, height, duration, dto?.Mirrored ?? false));
             }
         }
 

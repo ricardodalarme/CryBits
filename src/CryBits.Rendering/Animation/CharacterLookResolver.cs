@@ -17,13 +17,15 @@ namespace CryBits.Rendering.Animation;
 /// <param name="Source">The source frame rectangle, or <see langword="null"/> for a whole texture.</param>
 /// <param name="Tint">The colour multiplied into the layer.</param>
 /// <param name="Order">The effective sort order for the entity's facing.</param>
+/// <param name="Mirrored">Whether the frame is drawn flipped left to right.</param>
 public readonly record struct ResolvedLookLayer(
     AssetId Sheet,
     LookLayerRole Role,
     RectF Destination,
     RectF? Source,
     Rgba Tint,
-    int Order);
+    int Order,
+    bool Mirrored = false);
 
 /// <summary>
 /// Resolves an entity's avatar into ordered layers, applying the chosen look and worn equipment.
@@ -99,15 +101,18 @@ public static class CharacterLookResolver
                 cue,
                 tick,
                 shown,
-                worldUnitsPerPixel);
+                worldUnitsPerPixel,
+                out bool mirrored);
             if (frame is null && descriptor.Kind == AssetKind.SpriteSheet)
             {
                 // A sheet whose frame cannot be resolved must not draw as one oversized sprite.
                 continue;
             }
 
+            // A flipped picture stands on the same spot, so its pivot is counted from the other side.
+            long pivotX = mirrored && frame is { } flipped ? (long)flipped.Width - descriptor.PivotX : descriptor.PivotX;
             var destination = new RectF(
-                shown.X - (int)((long)descriptor.PivotX * worldUnitsPerPixel),
+                shown.X - (int)(pivotX * worldUnitsPerPixel),
                 shown.Y - (int)((long)descriptor.PivotY * worldUnitsPerPixel),
                 (int)((long)(frame?.Width ?? descriptor.Width) * worldUnitsPerPixel),
                 (int)((long)(frame?.Height ?? descriptor.Height) * worldUnitsPerPixel));
@@ -120,7 +125,8 @@ public static class CharacterLookResolver
                 destination,
                 frame,
                 tint,
-                source.Layer.OrderFor(facing)));
+                source.Layer.OrderFor(facing),
+                mirrored));
         }
 
         return [.. resolved];
