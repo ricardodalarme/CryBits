@@ -255,6 +255,52 @@ public sealed class SnapshotBuilderTests
     }
 
     [Fact]
+    public void WireComponentNumbersMatchTheSimulationNumbers()
+    {
+        // The server projects the changed simulation components straight onto wire ids.
+        foreach (var wire in typeof(SnapshotComponentId).GetFields().Where(static field => field.Name != "Highest"))
+        {
+            if (typeof(ComponentId).GetField(wire.Name) is { } simulation)
+            {
+                Assert.Equal((wire.Name, simulation.GetRawConstantValue()), (wire.Name, wire.GetRawConstantValue()));
+            }
+        }
+    }
+
+    [Fact]
+    public void AChangedSpellbookOrCastIsSentUnderItsOwnWireId()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle player = harness.LocalPlayer;
+        harness.Zone.World.Add(player, Spellbook.Empty);
+        harness.Zone.World.Add(player, Casting.Empty);
+        harness.Ack(harness.Tick().SnapshotSequence);
+        var spell = new ContentId<SpellDefinition>(Guid.Parse("e2201000-0000-4000-8000-000000000001"));
+
+        SnapshotBuildResult second = harness.Tick(zone =>
+        {
+            Assert.True(Spellbook.Empty.TryLearn(spell, out Spellbook book));
+            using var write = zone.World.Write<Spellbook>(player);
+            write.Value = book;
+        });
+        harness.Ack(second.SnapshotSequence);
+        SnapshotBuildResult third = harness.Tick(zone =>
+        {
+            using var write = zone.World.Write<Casting>(player);
+            write.Value = Casting.Empty.WithProjectile(
+                0,
+                new Projectile(spell, EntityHandle.None, 0, 0, 1, 0, 1, 1, EntityHandle.None, default));
+        });
+
+        Assert.Equal(
+            new[] { SnapshotComponentId.Spellbook },
+            EntryIds(ReplicationHarness.Decode(second).Updates.Single().Components.Span));
+        Assert.Equal(
+            new[] { SnapshotComponentId.Casting },
+            EntryIds(ReplicationHarness.Decode(third).Updates.Single().Components.Span));
+    }
+
+    [Fact]
     public void CoalescedChangesSinceTheAckedBaselineAreReplayed()
     {
         var harness = new ReplicationHarness();

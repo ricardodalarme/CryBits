@@ -111,11 +111,14 @@ public static class SnapshotComponentId
     /// <summary>Diminishing-returns and immunity timers. Server-only.</summary>
     public const ushort StatusImmunity = 23;
 
+    /// <summary>Level rewards still owed. Server-only; the number matches the simulation's.</summary>
+    public const ushort PendingLevelReward = 24;
+
     /// <summary>Known spells and their cooldowns. Sent to the owner only.</summary>
-    public const ushort Spellbook = 24;
+    public const ushort Spellbook = 25;
 
     /// <summary>The spell being prepared and the projectiles in flight. Public.</summary>
-    public const ushort Casting = 25;
+    public const ushort Casting = 26;
 
     /// <summary>The highest id this build declares.</summary>
     public const ushort Highest = Casting;
