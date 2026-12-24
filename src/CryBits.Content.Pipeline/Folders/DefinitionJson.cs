@@ -103,7 +103,7 @@ internal static class DefinitionJson
 
         foreach (var value in set.Spells.Items)
         {
-            all.Add(("statuses", value.Id.Value), Write(value, registry));
+            all.Add(("spells", value.Id.Value), Write(value, registry));
         }
 
         return all;
