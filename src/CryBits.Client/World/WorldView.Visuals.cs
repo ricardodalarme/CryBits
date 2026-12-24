@@ -21,7 +21,7 @@ internal sealed partial class WorldView
         }
 
         // The place and the tick are the same for every player, so two players see the same scatter.
-        var seed = (uint)HashCode.Combine(raised.At.X, raised.At.Y, raised.ServerTick);
+        var seed = VisualStage.SeedFor(raised.At, raised.ServerTick);
         var at = Anchors(raised.Subject) ?? VisualAnchors.Standing(raised.At, PlainHeight * ArtPixel);
         _visuals.Start(effect, seed, raised.Subject, at);
     }

@@ -1,6 +1,7 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Rendering.DrawLists;
 
 namespace CryBits.Rendering.Effects;
@@ -15,10 +16,19 @@ public sealed class VisualStage
     /// <summary>The most effects playing at once; the oldest makes room for a new one.</summary>
     public const int Capacity = 128;
 
+    /// <summary>The most particles of all effects drawn at once; the oldest effects lose theirs first.</summary>
+    public const int ParticleBudget = 2_000;
+
     private readonly List<Playing> _playing = [];
 
     /// <summary>How many effects are playing.</summary>
     public int Count => _playing.Count;
+
+    /// <summary>The scatter of an effect, the same on every computer that is told the same place and tick.</summary>
+    /// <param name="at">Where it starts.</param>
+    /// <param name="tick">When the server showed it.</param>
+    public static uint SeedFor(WorldPosition at, ulong tick) =>
+        ArtMath.Scramble(ArtMath.Scramble(ArtMath.Scramble((uint)at.X) ^ (uint)at.Y) ^ (uint)tick);
 
     /// <summary>Starts an effect.</summary>
     /// <param name="effect">The effect.</param>
@@ -73,9 +83,12 @@ public sealed class VisualStage
     /// <param name="assets">Gives the size of each picture.</param>
     public void Draw(DrawListBuilder into, int pixel, AssetCatalog? assets = null)
     {
-        foreach (var playing in _playing)
+        var left = ParticleBudget;
+        for (var index = _playing.Count - 1; index >= 0; index--)
         {
-            VisualEffectField.Add(into, playing.Effect, playing.Seed, playing.AgeMs, playing.Origin, playing.Now, pixel, assets);
+            var playing = _playing[index];
+            left -= VisualEffectField.Add(
+                into, playing.Effect, playing.Seed, playing.AgeMs, playing.Origin, playing.Now, pixel, assets, left);
         }
     }
 

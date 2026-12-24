@@ -22,7 +22,9 @@ public static class VisualEffectField
     /// <param name="now">Where the character is now.</param>
     /// <param name="pixel">The side of one art pixel in world units.</param>
     /// <param name="assets">Gives the size of each picture; without it pictures are left out.</param>
-    public static void Add(
+    /// <param name="particleLimit">The most particles to draw.</param>
+    /// <returns>How many particles were drawn.</returns>
+    public static int Add(
         DrawListBuilder into,
         VisualEffectDefinition effect,
         uint seed,
@@ -30,7 +32,8 @@ public static class VisualEffectField
         in VisualAnchors origin,
         in VisualAnchors now,
         int pixel,
-        AssetCatalog? assets = null)
+        AssetCatalog? assets = null,
+        int particleLimit = int.MaxValue)
     {
         ArgumentNullException.ThrowIfNull(into);
         ArgumentNullException.ThrowIfNull(effect);
@@ -41,11 +44,15 @@ public static class VisualEffectField
             AddPicture(into, picture, ageMs, picture.Follows ? now : origin, pixel, assets);
         }
 
+        var drawn = 0;
         for (var index = 0; index < effect.Particles.Length; index++)
         {
             var group = effect.Particles[index];
-            AddGroup(into, group, Scramble(seed + (uint)(index * 7919)), ageMs, group.Follows ? now : origin, pixel);
+            drawn += AddGroup(
+                into, group, Scramble(seed + (uint)(index * 7919)), ageMs, group.Follows ? now : origin, pixel, particleLimit - drawn);
         }
+
+        return drawn;
     }
 
     private static void AddPicture(
@@ -101,19 +108,21 @@ public static class VisualEffectField
         return (depth == VisualEffectDepth.Ground ? SceneLayers.GroundEffects : SceneLayers.Characters, sort);
     }
 
-    private static void AddGroup(
+    private static int AddGroup(
         DrawListBuilder into,
         VisualEffectParticles group,
         uint seed,
         double ageMs,
         in VisualAnchors anchors,
-        int pixel)
+        int pixel,
+        int limit)
     {
+        var drawn = 0;
         var count = Math.Clamp(group.Count, 0, VisualEffectDefinition.MaxAliveParticles);
         var life = Math.Max(1, group.LifeMs);
         var anchor = anchors.At(group.Anchor);
         var (layer, sort) = Place(group.Depth, group.GlowsInDark, anchors.Feet);
-        for (var index = 0; index < count; index++)
+        for (var index = 0; index < count && drawn < limit; index++)
         {
             var birth = group.StartMs + (group.EmitMs <= 0 ? 0 : (double)index * group.EmitMs / count);
             var age = ageMs - birth;
@@ -140,6 +149,7 @@ public static class VisualEffectField
                 continue;
             }
 
+            drawn++;
             var side = size * pixel;
             var rect = new RectF(
                 Snap(anchor.X + (long)((x * pixel) - (side / 2.0)), pixel),
@@ -155,6 +165,8 @@ public static class VisualEffectField
                 into.Add(new DrawQuad(rect, color, layer, sort) { Additive = group.Additive });
             }
         }
+
+        return drawn;
     }
 
     private static Rgba Blend(LookTint from, LookTint to, double t)

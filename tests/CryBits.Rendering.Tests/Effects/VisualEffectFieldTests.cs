@@ -98,6 +98,29 @@ public sealed class VisualEffectFieldTests
         Assert.Equal(200, effect.DurationMs);
     }
 
+    [Fact]
+    public void The_scatter_of_a_cue_is_the_same_in_every_process()
+    {
+        Assert.Equal(200685147u, VisualStage.SeedFor(new WorldPosition(19_456, 16_384), 1234));
+    }
+
+    [Fact]
+    public void Many_large_effects_stay_within_the_particle_budget()
+    {
+        var large = Burst with { Particles = [Burst.Particles[0] with { Count = VisualEffectParticles.MaxCount }] };
+        var stage = new VisualStage();
+        for (var index = 0; index < 40; index++)
+        {
+            stage.Start(large, (uint)index, EntityKey.Empty, Anchors);
+        }
+
+        stage.Advance(0.1, static _ => null);
+        var builder = new DrawListBuilder();
+        stage.Draw(builder, 100);
+
+        Assert.Equal(VisualStage.ParticleBudget, builder.Build().Count);
+    }
+
     private static List<DrawCommand> Draw(VisualEffectDefinition effect, uint seed, double age, VisualAnchors? now = null)
     {
         var builder = new DrawListBuilder();
