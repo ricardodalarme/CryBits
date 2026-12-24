@@ -480,11 +480,12 @@ public sealed class GroundItemSystem : ISystem
             }
 
             _rolled.Clear();
-            var conditionRandom = death.Killer is { } actor && world.Entities.IsAlive(actor)
-                ? ConditionRandom.For(context, actor, 0)
-                : default;
             var content = context.Content;
             var killerHandle = death.Killer;
+            var chances = death.Killer is { } actor && world.Entities.IsAlive(actor)
+                ? ConditionRandom.For(context, actor, (uint)index)
+                : default;
+            var draws = 0UL;
             LootRoller.Roll(
                 definition,
                 content.Definitions.LootTables,
@@ -493,7 +494,14 @@ public sealed class GroundItemSystem : ISystem
                 conditions => killerHandle is { } player
                     && world.Entities.IsAlive(player)
                     && ConditionEvaluator.EvaluateAll(
-                        new ConditionContext(world, content, player, variables: _variables, parties: _parties, random: conditionRandom),
+                        new ConditionContext(
+                            world,
+                            content,
+                            player,
+                            variables: _variables,
+                            parties: _parties,
+                            // Each entry rolls its own chance; one generator passed by value would repeat.
+                            random: chances.Fork(++draws)),
                         conditions).Passed,
                 _rolled);
 

@@ -17,6 +17,12 @@ public readonly record struct LootResult(ContentId<ItemDefinition> Item, int Amo
 /// </summary>
 public static class LootRoller
 {
+    /// <summary>The most stacks one use can give, whatever the tables say.</summary>
+    public const int MaxStacks = 50;
+
+    /// <summary>The most tables visited and entries picked by one use.</summary>
+    public const int MaxSteps = 500;
+
     private const int PerMille = 1000;
 
     /// <summary>Rolls one table and appends what drops.</summary>
@@ -40,7 +46,8 @@ public static class LootRoller
 
         if (chanceMultiplierPerMille > 0)
         {
-            Roll(table, tables, ref random, chanceMultiplierPerMille, holds, results, depth: 0);
+            var budget = new Budget();
+            Roll(table, tables, ref random, chanceMultiplierPerMille, holds, results, budget, depth: 0);
         }
     }
 
@@ -63,10 +70,11 @@ public static class LootRoller
         ArgumentNullException.ThrowIfNull(tables);
         ArgumentNullException.ThrowIfNull(results);
 
+        var budget = new Budget();
         foreach (var drop in npc.Drops)
         {
             var chance = (int)Math.Min((long)drop.ChancePerMille * chanceMultiplierPerMille / PerMille, PerMille);
-            if (chance > 0 && random.NextBool(chance, PerMille))
+            if (chance > 0 && random.NextBool(chance, PerMille) && budget.TakeStack())
             {
                 var minimum = Math.Max(drop.MinAmount, 1);
                 var maximum = Math.Max(drop.MaxAmount, minimum);
@@ -79,9 +87,9 @@ public static class LootRoller
 
         foreach (var id in npc.LootTables)
         {
-            if (tables.TryGet(id, out var table))
+            if (chanceMultiplierPerMille > 0 && tables.TryGet(id, out var table))
             {
-                Roll(table, tables, ref random, chanceMultiplierPerMille, holds, results);
+                Roll(table, tables, ref random, chanceMultiplierPerMille, holds, results, budget, depth: 0);
             }
         }
     }
@@ -93,9 +101,10 @@ public static class LootRoller
         int multiplier,
         Func<ImmutableArray<Condition>, bool>? holds,
         ICollection<LootResult> results,
+        Budget budget,
         int depth)
     {
-        if (depth >= LootTableDefinition.MaxDepth)
+        if (depth >= LootTableDefinition.MaxDepth || !budget.TakeStep())
         {
             return;
         }
@@ -119,14 +128,14 @@ public static class LootRoller
             }
 
             var chance = (int)Math.Min((long)entry.ChancePerMille * multiplier / PerMille, PerMille);
-            if (chance > 0 && random.NextBool(chance, PerMille))
+            if (chance > 0 && random.NextBool(chance, PerMille) && budget.TakeStep())
             {
-                Give(entry, tables, ref random, multiplier, holds, results, depth);
+                Give(entry, tables, ref random, multiplier, holds, results, budget, depth);
             }
         }
 
         var rolls = Math.Min(table.Rolls, LootTableDefinition.MaxRolls);
-        for (var roll = 0; roll < rolls && total > 0; roll++)
+        for (var roll = 0; roll < rolls && total > 0 && budget.TakeStep(); roll++)
         {
             var pick = random.NextInt64(0, total);
             for (var index = 0; index < allowed.Length; index++)
@@ -143,7 +152,7 @@ public static class LootRoller
                     continue;
                 }
 
-                Give(entry, tables, ref random, multiplier, holds, results, depth);
+                Give(entry, tables, ref random, multiplier, holds, results, budget, depth);
                 if (table.NoRepeats)
                 {
                     allowed[index] = false;
@@ -162,19 +171,20 @@ public static class LootRoller
         int multiplier,
         Func<ImmutableArray<Condition>, bool>? holds,
         ICollection<LootResult> results,
+        Budget budget,
         int depth)
     {
         if (entry.Table is { } nested)
         {
             if (tables.TryGet(nested, out var table))
             {
-                Roll(table, tables, ref random, multiplier, holds, results, depth + 1);
+                Roll(table, tables, ref random, multiplier, holds, results, budget, depth + 1);
             }
 
             return;
         }
 
-        if (entry.Item is not { } item)
+        if (entry.Item is not { } item || !budget.TakeStack())
         {
             return;
         }
@@ -185,5 +195,16 @@ public static class LootRoller
             ? minimum
             : minimum + (int)random.NextInt64(0, (long)maximum - minimum + 1);
         results.Add(new LootResult(item, amount));
+    }
+
+    // What is left of one use; shared by every table it reaches.
+    private sealed class Budget
+    {
+        private int _stacks = MaxStacks;
+        private int _steps = MaxSteps;
+
+        public bool TakeStack() => _stacks > 0 && _stacks-- > 0;
+
+        public bool TakeStep() => _steps > 0 && _steps-- > 0;
     }
 }
