@@ -45,6 +45,14 @@
         {
           "type": "heal",
           "amount": 40
+        },
+        {
+          "type": "play_visual",
+          "visual": "e27f0000-0000-4000-8000-000000000001"
+        },
+        {
+          "type": "play_visual",
+          "visual": "e27f0000-0000-4000-8000-000000000003"
         }
       ],
       "castSound": "50d75906-68e9-51ca-be4c-341a34e85273"

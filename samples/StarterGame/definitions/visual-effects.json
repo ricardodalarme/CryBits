@@ -202,6 +202,36 @@
         "a": 255
       },
       "flashMs": 180
+    },
+    {
+      "id": "e27f0000-0000-4000-8000-000000000003",
+      "name": "effect.mending_stream.name",
+      "particles": [
+        {
+          "anchor": "beam",
+          "count": 70,
+          "emitMs": 350,
+          "lifeMs": 300,
+          "areaRadius": 2,
+          "speed": 8,
+          "sizeStart": 2,
+          "sizeEnd": 1,
+          "additive": true,
+          "colorStart": {
+            "r": 210,
+            "g": 255,
+            "b": 190,
+            "a": 255
+          },
+          "colorEnd": {
+            "r": 80,
+            "g": 230,
+            "b": 130,
+            "a": 0
+          },
+          "follows": true
+        }
+      ]
     }
   ]
 }
