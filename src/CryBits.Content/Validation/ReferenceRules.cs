@@ -676,7 +676,10 @@ internal static class ReferenceRules
         }
 
         context.Assets.TryGet(layer.Sheet, out var descriptor);
-        if (descriptor?.Kind != CryBits.Content.Assets.AssetKind.SpriteSheet)
+        // A held layer can be one picture, such as a sword or a hat.
+        if (descriptor?.Kind != CryBits.Content.Assets.AssetKind.SpriteSheet
+            && !(layer.HeldAt != CryBits.Content.Assets.AnchorPoint.None
+                && descriptor?.Kind == CryBits.Content.Assets.AssetKind.Texture))
         {
             context.Error(
                 ValidationCodes.InvalidLook,

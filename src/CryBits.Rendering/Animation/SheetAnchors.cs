@@ -34,7 +34,13 @@ public static class SheetAnchors
             }
         }
 
-        return point == AnchorPoint.Head ? (frame.Width / 2, frame.Height / 6) : (frame.Width * 3 / 4, frame.Height * 2 / 3);
+        if (point == AnchorPoint.Head)
+        {
+            return (frame.Width / 2, frame.Height / 6);
+        }
+
+        var left = asset.SpriteSheet is { } drawn && FacesLeft(drawn.Directions, direction);
+        return (frame.Width * (left ? 1 : 3) / 4, frame.Height * 2 / 3);
     }
 
     /// <summary>Whether a direction row faces left, where a single held picture is flipped.</summary>
