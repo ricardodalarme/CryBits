@@ -24,6 +24,7 @@ public sealed partial class EventEditorForm : ViewModelBase
 {
     private const string NoPicture = "(no picture)";
     private const string ThePlayer = "The player";
+    private const string MapMusic = "(the map's own music)";
 
     // The order of the direction box; "towards" is offered only to a face command, last.
     private static readonly Direction[] Ways = [Direction.Up, Direction.Down, Direction.Left, Direction.Right];
@@ -43,9 +44,11 @@ public sealed partial class EventEditorForm : ViewModelBase
     private ImmutableArray<EventLine> _lines = [];
     private ImmutableArray<AssetId> _pictures = [];
     private ImmutableArray<AssetId> _sounds = [];
+    private ImmutableArray<AssetId> _tracks = [];
     private ImmutableArray<ContentId<EventDefinition>> _shared = [];
     private ImmutableArray<ContentId<ShopDefinition>> _shops = [];
     private ImmutableArray<ContentId<NpcDefinition>> _npcs = [];
+    private ImmutableArray<ContentId<VisualEffectDefinition>> _visuals = [];
 
     /// <summary>Creates the form.</summary>
     public EventEditorForm(Func<AssetId, string?>? assetName = null)
@@ -70,7 +73,7 @@ public sealed partial class EventEditorForm : ViewModelBase
 
     /// <summary>The commands that can be added.</summary>
     public IReadOnlyList<string> CommandKinds { get; } =
-        ["Say", "Choices", "Effects", "If", "Open shop", "Walk", "Face", "Wait", "Notice", "Sound", "Repeat", "Break", "Call", "End"];
+        ["Say", "Choices", "Effects", "If", "Open shop", "Walk", "Face", "Show effect", "Wait", "Notice", "Sound", "Music", "Repeat", "Break", "Call", "End"];
 
     /// <summary>What starts a page.</summary>
     public IReadOnlyList<string> Triggers { get; } = ["Talk key", "Stepping on it", "Stepping off it", "Arriving at the map"];
@@ -460,6 +463,65 @@ public sealed partial class EventEditorForm : ViewModelBase
         }
     }
 
+    /// <summary>What a music command can play; the first is the map's own.</summary>
+    public IReadOnlyList<string> MusicChoices { get; private set; } = [MapMusic];
+
+    /// <summary>Whether the selected line changes the music.</summary>
+    public bool HasMusic => Line is { IsHeader: false, Command: MusicCommand };
+
+    /// <summary>The music chosen.</summary>
+    public int MusicIndex
+    {
+        get => Line?.Command is MusicCommand music ? (music.Music.IsEmpty ? 0 : _tracks.IndexOf(music.Music) + 1) : -1;
+        set
+        {
+            if (!_loading && HasMusic && value >= 0 && value <= _tracks.Length && value != MusicIndex && Line is { } line)
+            {
+                Replace(line.Block, line.Index, new MusicCommand(value == 0 ? AssetId.Empty : _tracks[value - 1]), []);
+            }
+        }
+    }
+
+    /// <summary>The visual effects a command can show.</summary>
+    public IReadOnlyList<string> VisualChoices { get; private set; } = [];
+
+    /// <summary>Whether the selected line shows a visual effect.</summary>
+    public bool HasVisual => Line is { IsHeader: false, Command: VisualCommand };
+
+    /// <summary>The effect shown.</summary>
+    public int VisualIndex
+    {
+        get => Line?.Command is VisualCommand visual ? _visuals.IndexOf(visual.Visual) : -1;
+        set
+        {
+            if (!_loading && (uint)value < (uint)_visuals.Length && value != VisualIndex
+                && Line is { IsHeader: false, Command: VisualCommand visual } line)
+            {
+                Replace(line.Block, line.Index, visual with { Visual = _visuals[value] }, []);
+            }
+        }
+    }
+
+    /// <summary>Where an effect can play: on the player, the event, or a kind of NPC.</summary>
+    public IReadOnlyList<string> PlaceChoices { get; private set; } = [ThePlayer];
+
+    /// <summary>Where the effect plays.</summary>
+    public int PlaceIndex
+    {
+        get => Line?.Command is VisualCommand visual
+            ? visual.AtEvent ? 1 : visual.Npc.IsEmpty ? 0 : _npcs.IndexOf(visual.Npc) + 2
+            : -1;
+        set
+        {
+            if (!_loading && value >= 0 && value < _npcs.Length + 2 && value != PlaceIndex
+                && Line is { IsHeader: false, Command: VisualCommand visual } line)
+            {
+                var next = visual with { AtEvent = value == 1, Npc = value < 2 ? default : _npcs[value - 2] };
+                Replace(line.Block, line.Index, next, []);
+            }
+        }
+    }
+
     /// <summary>Whether another answer can be added.</summary>
     public bool CanAddChoice => Line?.Command is ChoicesCommand question && question.Choices.Length < EventDefinition.MaxChoices;
 
@@ -594,6 +656,9 @@ public sealed partial class EventEditorForm : ViewModelBase
         var sounds = assets.Where(static asset => asset.Kind == AssetKind.Sound).Select(Named).OrderBy(static a => a.Item2).ToList();
         _pictures = [.. pictures.Select(static picture => new AssetId(picture.Item1))];
         _sounds = [.. sounds.Select(static sound => new AssetId(sound.Item1))];
+        var tracks = assets.Where(static asset => asset.Kind == AssetKind.Music).Select(Named).OrderBy(static a => a.Item2).ToList();
+        _tracks = [.. tracks.Select(static track => new AssetId(track.Item1))];
+        MusicChoices = [MapMusic, .. tracks.Select(static track => track.Item2)];
         PictureChoices = [NoPicture, .. pictures.Select(static picture => picture.Item2)];
         SoundChoices = [.. sounds.Select(static sound => sound.Item2)];
 
@@ -610,6 +675,14 @@ public sealed partial class EventEditorForm : ViewModelBase
             .ToList();
         _npcs = [.. npcs.Select(static npc => npc.Id)];
         WhoChoices = [ThePlayer, .. npcs.Select(static npc => npc.Name)];
+        PlaceChoices = [ThePlayer, "This event", .. npcs.Select(static npc => npc.Name)];
+
+        var visuals = (draft?.Definitions.VisualEffects.Items ?? [])
+            .Select(visual => (visual.Id, Name: Read(visual.Name)))
+            .OrderBy(static visual => visual.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        _visuals = [.. visuals.Select(static visual => visual.Id)];
+        VisualChoices = [.. visuals.Select(static visual => visual.Name)];
     }
 
     private void Show()
@@ -672,6 +745,7 @@ public sealed partial class EventEditorForm : ViewModelBase
                          nameof(HasSound), nameof(SoundIndex), nameof(HasCall), nameof(CallIndex), nameof(CanAddChoice),
                          nameof(HasShop), nameof(ShopIndex), nameof(HasWho), nameof(WayChoices), nameof(WhoIndex),
                          nameof(WayIndex), nameof(HasTiles), nameof(Tiles),
+                         nameof(HasMusic), nameof(MusicIndex), nameof(HasVisual), nameof(VisualIndex), nameof(PlaceIndex),
                      })
             {
                 OnPropertyChanged(property);
@@ -832,12 +906,15 @@ public sealed partial class EventEditorForm : ViewModelBase
             "Open shop" => new ShopCommand(_shops.IsEmpty ? default : _shops[0]),
             "Walk" => new WalkCommand(default, Direction.Down, 2),
             "Face" => new FaceCommand(default, Direction.None),
+            "Music" => new MusicCommand(AssetId.Empty),
+            "Show effect" => new VisualCommand(_visuals.IsEmpty ? default : _visuals[0], AtEvent: true, default),
             "Call" => new CallCommand(_shared.IsEmpty ? default : _shared[0]),
             "Sound" => new SoundCommand(_sounds.IsEmpty ? AssetId.Empty : _sounds[0]),
             _ => new EndCommand(),
         };
         if (command is SoundCommand { Sound.IsEmpty: true } || (command is CallCommand && _shared.IsEmpty)
-            || (command is ShopCommand && _shops.IsEmpty))
+            || (command is ShopCommand && _shops.IsEmpty)
+            || (command is VisualCommand && _visuals.IsEmpty))
         {
             return;
         }
@@ -988,6 +1065,12 @@ public sealed partial class EventEditorForm : ViewModelBase
             WaitCommand wait => FormattableString.Invariant($"Wait {wait.Ticks} ticks"),
             NoticeCommand notice => $"Notice \"{Read(notice.Text)}\"",
             SoundCommand played => "Play " + (_sounds.IndexOf(played.Sound) is var at && at >= 0 ? SoundChoices[at] : "a missing sound"),
+            MusicCommand music => "Music: " + (music.Music.IsEmpty
+                ? MapMusic
+                : _tracks.IndexOf(music.Music) is var track && track >= 0 ? MusicChoices[track + 1] : "a missing track"),
+            VisualCommand visual => "Show effect "
+                + (_visuals.IndexOf(visual.Visual) is var effect && effect >= 0 ? VisualChoices[effect] : "(missing)")
+                + " on " + (visual.AtEvent ? "this event" : Cast(visual.Npc)),
             ShopCommand shop => "Open shop " + (_shops.IndexOf(shop.Shop) is var found && found >= 0 ? ShopChoices[found] : "(missing)"),
             WalkCommand walk => FormattableString.Invariant($"Walk {Cast(walk.Npc)} {walk.Tiles} tiles {walk.Direction}"),
             FaceCommand face => $"Turn {Cast(face.Npc)} " + (face.Direction == Direction.None ? "towards the other" : face.Direction.ToString()),

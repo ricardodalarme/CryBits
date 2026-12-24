@@ -631,7 +631,11 @@ public sealed class EventSystem : ISystem
                     session.WaitStep = -1;
                     run = run with { Step = run.Step + 1 };
                     break;
-                case NoticeCommand or SoundCommand:
+                case VisualCommand visual:
+                    ShowVisual(context, actor, run.Placement, visual);
+                    run = run with { Step = run.Step + 1 };
+                    break;
+                case NoticeCommand or SoundCommand or MusicCommand:
                     context.Events?.Emit(new EventCueEvent(
                         actor, new ContentId<EventDefinition>(run.Event), run.Page, run.Step, context.Tick.Tick));
                     run = run with { Step = run.Step + 1 };
@@ -715,6 +719,55 @@ public sealed class EventSystem : ISystem
         {
             Reject(context, actor, 0, reason);
         }
+    }
+
+    private static void ShowVisual(
+        in SystemContext context, EntityHandle actor, Guid placement, VisualCommand command)
+    {
+        var world = context.World;
+        if (context.Events is not { } events || !context.Content.Definitions.VisualEffects.TryGet(command.Visual, out _))
+        {
+            return;
+        }
+
+        var position = world.Read<Position>(actor);
+        var entity = actor;
+        var at = position.World;
+        if (command.AtEvent)
+        {
+            if (!TryCentre(context, position.Map, placement, out at))
+            {
+                return;
+            }
+
+            entity = EntityHandle.None;
+        }
+        else if (!command.Npc.IsEmpty)
+        {
+            if (!TryCast(context, actor, command.Npc, out entity))
+            {
+                return;
+            }
+
+            at = world.Read<Position>(entity).World;
+        }
+
+        events.Emit(new VisualCueEvent(entity, command.Visual, position.Map, at, context.Tick.Tick));
+    }
+
+    // The middle of an event copy on a map.
+    private static bool TryCentre(in SystemContext context, MapId map, Guid placement, out WorldPosition centre)
+    {
+        centre = default;
+        if (!context.Content.Maps.TryGet(map, out var content)
+            || content.Definition.Events.FirstOrDefault(one => one.Key == placement) is not { } place)
+        {
+            return false;
+        }
+
+        var area = Area(place);
+        centre = new WorldPosition(area.X + (area.Width / 2), area.Y + (area.Height / 2));
+        return true;
     }
 
     // Who a command moves: the player, or the closest living NPC of the kind on their map.
@@ -841,16 +894,9 @@ public sealed class EventSystem : ISystem
         if (facing == Direction.None)
         {
             var other = world.Read<Position>(actor).World;
-            if (cast == actor)
+            if (cast == actor && !TryCentre(context, position.Map, placement, out other))
             {
-                if (!context.Content.Maps.TryGet(position.Map, out var map)
-                    || map.Definition.Events.FirstOrDefault(one => one.Key == placement) is not { } place)
-                {
-                    return;
-                }
-
-                var area = Area(place);
-                other = new WorldPosition(area.X + (area.Width / 2), area.Y + (area.Height / 2));
+                return;
             }
 
             var x = other.X - position.World.X;

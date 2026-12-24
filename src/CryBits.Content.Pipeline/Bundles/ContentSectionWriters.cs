@@ -1246,6 +1246,16 @@ internal static class ContentSectionWriters
                     writer.WriteByte(9);
                     writer.WriteString(notice.Text.Value);
                     break;
+                case MusicCommand music:
+                    writer.WriteByte(15);
+                    writer.WriteGuid(music.Music.Value);
+                    break;
+                case VisualCommand visual:
+                    writer.WriteByte(16);
+                    writer.WriteGuid(visual.Visual.Value);
+                    writer.WriteBool(visual.AtEvent);
+                    writer.WriteGuid(visual.Npc.Value);
+                    break;
                 case SoundCommand sound:
                     writer.WriteByte(10);
                     writer.WriteGuid(sound.Sound.Value);
