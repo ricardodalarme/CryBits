@@ -1,3 +1,4 @@
+using CryBits.Client.Screens;
 using CryBits.Client.Startup;
 using System.Buffers;
 using CryBits.Client;
@@ -42,7 +43,7 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
         ReplicaWorld world,
         ClientRuntime runtime,
         ClientUiLocalPlayer player,
-        ClientScreens screens,
+        ScreenList screens,
         ClientOptionsStore optionsStore,
         DirectoryInfo directory)
     {
@@ -67,7 +68,7 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
 
     public ClientUiLocalPlayer Player { get; }
 
-    public ClientScreens Screens { get; }
+    public ScreenList Screens { get; }
 
     public ClientOptionsStore OptionsStore { get; }
 
@@ -140,7 +141,7 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
             TestContext.Current.CancellationToken);
         Assert.True(selected.Succeeded, selected.Error);
 
-        var screens = new ClientScreens(
+        var screens = new ScreenList(
             session,
             runtime,
             world,

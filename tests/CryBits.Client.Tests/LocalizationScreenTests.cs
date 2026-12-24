@@ -1,3 +1,5 @@
+using CryBits.Client.Screens.Shared;
+using CryBits.Client.Screens;
 using CryBits.Client.Screens.Menus;
 using CryBits.Client.Screens.Quests;
 using CryBits.Client.Startup;
@@ -27,7 +29,6 @@ public sealed class LocalizationScreenTests
         string client = Path.Combine(RepositoryRoot(), "src", "CryBits.Client");
         return
         [
-            .. Directory.GetFiles(client, "ClientScreens*.cs"),
             .. Directory.GetFiles(Path.Combine(client, "Screens"), "*.cs", SearchOption.AllDirectories),
         ];
     }
@@ -67,7 +68,7 @@ public sealed class LocalizationScreenTests
     public void Missing_keys_fall_back_to_safe_english_text()
     {
         var world = new ReplicaWorld();
-        var screens = new ClientScreens(
+        var screens = new ScreenList(
             HostTestKit.Session(HostTestKit.OnlineOptions()),
             new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty)),
             world,
@@ -88,10 +89,10 @@ public sealed class LocalizationScreenTests
         Assert.Equal("0 gold", screens.Bindings.Values["player.gold"]());
         Assert.Equal("Health", screens.Bindings.Values["player.health"]());
         Assert.Equal("No quests yet.", screens.Get<QuestsWindow>().QuestLogText());
-        Assert.Equal("Too far away.", ClientScreens.Refusal(CommandRejectionReason.OutOfRangeTarget));
+        Assert.Equal("Too far away.", Refusals.Refusal(CommandRejectionReason.OutOfRangeTarget));
         Assert.Equal("CryBits", screens.Bindings.Values["screen.login.title"]());
         Assert.Equal("Inventory (I)", screens.Bindings.Values["hud.inventory_button"]());
-        Assert.Equal("missing.key", screens.Text(new LocalizationKey("missing.key")));
+        Assert.Equal("missing.key", screens.Context.Texts.Text(new LocalizationKey("missing.key")));
     }
 
     [Fact]
@@ -115,14 +116,14 @@ public sealed class LocalizationScreenTests
             baseContent.Rules,
             SampleLocalization(fallback: "pt-BR"));
         var world = new ReplicaWorld();
-        var screens = new ClientScreens(
+        var screens = new ScreenList(
             HostTestKit.Session(HostTestKit.OnlineOptions()),
             new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty)),
             world,
             new ClientUiLocalPlayer { Name = "Herói" },
             () => content);
 
-        Assert.Equal("Ouro", screens.Text(new LocalizationKey("item.gold.name")));
+        Assert.Equal("Ouro", screens.Context.Texts.Text(new LocalizationKey("item.gold.name")));
         Assert.Equal("0 ouro", screens.Bindings.Values["player.gold"]());
         Assert.Equal("Vida", screens.Bindings.Values["player.health"]());
         Assert.Equal("Mochila", screens.Bindings.Values["hud.inventory_title"]());
@@ -172,7 +173,7 @@ public sealed class LocalizationScreenTests
             baseContent.Rules,
             SampleLocalization());
         var world = new ReplicaWorld();
-        var screens = new ClientScreens(
+        var screens = new ScreenList(
             HostTestKit.Session(HostTestKit.OnlineOptions()),
             new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty)),
             world,

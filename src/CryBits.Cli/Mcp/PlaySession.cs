@@ -1,3 +1,4 @@
+using CryBits.Client.Screens;
 using CryBits.Client.Screens.Shop;
 using CryBits.Client.Screens.Trade;
 using CryBits.Client.Screens.Quests;
@@ -329,7 +330,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     public string Dialogue(Player player)
     {
         var text = new StringBuilder();
-        ClientScreens screens = player.Screens;
+        ScreenList screens = player.Screens;
         if (screens.Get<DialogueWindow>().IsOpen)
         {
             text.AppendLine($"dialogue: {screens.Get<DialogueWindow>().DialogueSpeaker}: {screens.Get<DialogueWindow>().DialogueText}");
@@ -366,7 +367,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     /// <summary>The open trade window as text, or <c>trade: (none)</c>. Call inside <see cref="With{T}"/>.</summary>
     public string Trade(Player player)
     {
-        ClientScreens screens = player.Screens;
+        ScreenList screens = player.Screens;
         if (!screens.Get<TradeWindow>().IsOpen &&
             screens.Get<TradeWindow>().TradePartner.IsEmpty &&
             screens.Get<TradeWindow>().TradeOffers.Count == 0 &&

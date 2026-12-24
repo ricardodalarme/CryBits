@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Hud;
 using CryBits.Client.Screens.Menus;
 using CryBits.Client.Screens.Character;
 using CryBits.Client.Screens.Equipment;
@@ -52,7 +53,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
     private readonly InputTickClock _inputTick = new(ticksPerSecond: 30);
     private InputState _inputState = null!;
     private ScreenKeys _keys = null!;
-    private ClientScreens _screens = null!;
+    private ScreenList _screens = null!;
     private GumInterface _interface = null!;
     private WorldView _world = null!;
     private KeyboardState _previous;
@@ -86,7 +87,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         string optionsPath = Path.Combine(_graph.Game.Root, "user-options.txt");
         bool hasOptions = File.Exists(optionsPath);
         var optionsStore = new ClientOptionsStore(optionsPath);
-        _screens = new ClientScreens(
+        _screens = new ScreenList(
             _graph.Session,
             _graph.Runtime,
             _graph.World,
@@ -143,7 +144,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         _world.ReduceFlashing = options.ReduceFlashing;
         _world.LessWeather = options.LessWeather;
         _world.HideSmallNumbers = options.HideSmallNumbers;
-        _world.Words = _screens.Local;
+        _world.Words = _screens.Context.Texts.Local;
     }
 
     protected override void Update(GameTime gameTime)
@@ -183,7 +184,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         if (_screens.Get<MenusWindow>().Screen == "Hud" && (IsActive || _script is not null))
         {
             _world.Update(gameTime.ElapsedGameTime.TotalSeconds, _graph.Player.Key);
-            _screens.WatchDanger(CurrentMap());
+            _screens.Get<HudWindow>().WatchDanger(CurrentMap());
             ReadKeys(keyboard, pad, gameTime.ElapsedGameTime.TotalSeconds);
         }
         else if (_screens.Get<MenusWindow>().Screen == "Hud")
@@ -200,7 +201,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             _world.ClockOffset = _graph.Session.ClockOffset;
             _world.TickRate = _graph.Session.TickRate;
             _world.UpdateSky(gameTime.ElapsedGameTime.TotalSeconds, sky, _graph.Runtime.ServerTick);
-            _screens.TellTime(_world.MinuteOfDay);
+            _screens.Get<HudWindow>().TellTime(_world.MinuteOfDay);
         }
 
         float elapsed = (float)gameTime.ElapsedGameTime.TotalSeconds;
@@ -297,7 +298,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             {
                 if (Pressed(Keys.Enter) && !string.IsNullOrWhiteSpace(chat.Text))
                 {
-                    _screens.Say(chat.Text);
+                    _screens.Get<HudWindow>().Say(chat.Text);
                 }
 
                 chat.Text = string.Empty;
@@ -403,12 +404,12 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         if (!modal && _inputState.WasPressed(InputAction.Attack) && _screens.Get<PlayerTarget>().ResolveAttack(ReachUnits) is { } foe)
         {
             _screens.Get<PlayerTarget>().Select(foe.Key);
-            _screens.Send(() => _graph.Session.AttackAsync(foe.Key));
+            _screens.Context.Requests.Send(() => _graph.Session.AttackAsync(foe.Key));
         }
 
         if (!modal && _inputState.WasPressed(InputAction.Pickup) && Nearest(EntityKind.GroundItem) is { } loot)
         {
-            _screens.Send(() => _graph.Session.PickUpAsync(loot.Key));
+            _screens.Context.Requests.Send(() => _graph.Session.PickUpAsync(loot.Key));
         }
 
         if (!modal)
@@ -597,7 +598,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
     {
         if (Nearest(EntityKind.Npc) is { } npc)
         {
-            _screens.Send(() => _graph.Session.InteractAsync(npc.Key));
+            _screens.Context.Requests.Send(() => _graph.Session.InteractAsync(npc.Key));
         }
     }
 

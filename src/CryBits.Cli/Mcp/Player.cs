@@ -1,3 +1,4 @@
+using CryBits.Client.Screens;
 using CryBits.Client.Startup;
 using CryBits.Client;
 using CryBits.Client.Modules;
@@ -34,7 +35,7 @@ public sealed class Player : IAsyncDisposable
     public LiveClientSession Session { get; private set; } = null!;
 
     /// <summary>The headless client screen model: the dialogue, shop and quest views of this player.</summary>
-    public ClientScreens Screens { get; private set; } = null!;
+    public ScreenList Screens { get; private set; } = null!;
 
     /// <summary>The content the server announced.</summary>
     public ActiveContent Content { get; } = new();
@@ -123,7 +124,7 @@ public sealed class Player : IAsyncDisposable
             cache: cache,
             activeContent: player.Content,
             modules: modules);
-        player.Screens = new ClientScreens(
+        player.Screens = new ScreenList(
             player.Session,
             runtime,
             runtime.Synchronizer.World,

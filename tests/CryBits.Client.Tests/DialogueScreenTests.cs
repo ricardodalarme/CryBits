@@ -1,3 +1,4 @@
+using CryBits.Client.Screens;
 using CryBits.Client.Screens.Dialogue;
 using CryBits.Client.Startup;
 using System.Buffers;
@@ -27,7 +28,7 @@ public sealed class DialogueScreenTests
     [Fact]
     public void Dialogue_shown_offers_only_the_masked_choices_and_localized_text()
     {
-        (ClientScreens screens, ClientRuntime runtime) = Offline();
+        (ScreenList screens, ClientRuntime runtime) = Offline();
 
         runtime.Publish(ClientEvent.DialogueShown(
             1,
@@ -63,7 +64,7 @@ public sealed class DialogueScreenTests
     [Fact]
     public void Choice_bits_beyond_the_node_choices_are_ignored()
     {
-        (ClientScreens screens, ClientRuntime runtime) = Offline();
+        (ScreenList screens, ClientRuntime runtime) = Offline();
 
         runtime.Publish(ClientEvent.DialogueShown(
             1,
@@ -81,7 +82,7 @@ public sealed class DialogueScreenTests
     [Fact]
     public void Out_of_range_and_unknown_dialogue_events_are_ignored_safely()
     {
-        (ClientScreens screens, ClientRuntime runtime) = Offline();
+        (ScreenList screens, ClientRuntime runtime) = Offline();
 
         runtime.Publish(ClientEvent.DialogueShown(
             1,
@@ -123,7 +124,7 @@ public sealed class DialogueScreenTests
     [Fact]
     public void Single_line_dialogue_closes_with_confirm_or_cancel_without_sending()
     {
-        (ClientScreens screens, ClientRuntime runtime) = Offline();
+        (ScreenList screens, ClientRuntime runtime) = Offline();
 
         runtime.Publish(ClientEvent.DialogueShown(
             1,
@@ -200,13 +201,13 @@ public sealed class DialogueScreenTests
         Assert.True(fixture.Screens.Get<DialogueWindow>().DialogueWaiting);
     }
 
-    private static (ClientScreens Screens, ClientRuntime Runtime) Offline()
+    private static (ScreenList Screens, ClientRuntime Runtime) Offline()
     {
         var world = new ReplicaWorld();
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
         var runtime = new ClientRuntime(sync);
         var player = new ClientUiLocalPlayer { Key = Local };
-        var screens = new ClientScreens(
+        var screens = new ScreenList(
             HostTestKit.Session(HostTestKit.OnlineOptions()),
             runtime,
             world,
@@ -223,7 +224,7 @@ public sealed class DialogueScreenTests
         private DialogueScreenFixture(
             FakeClientConnection connection,
             LiveClientSession session,
-            ClientScreens screens)
+            ScreenList screens)
         {
             Connection = connection;
             _session = session;
@@ -232,7 +233,7 @@ public sealed class DialogueScreenTests
 
         public FakeClientConnection Connection { get; }
 
-        public ClientScreens Screens { get; }
+        public ScreenList Screens { get; }
 
         public static async Task<DialogueScreenFixture> StartAsync()
         {
@@ -294,7 +295,7 @@ public sealed class DialogueScreenTests
                 TestContext.Current.CancellationToken);
             Assert.True(selected.Succeeded, selected.Error);
 
-            var screens = new ClientScreens(session, runtime, world, player, () => active.Snapshot ?? content);
+            var screens = new ScreenList(session, runtime, world, player, () => active.Snapshot ?? content);
             var fixture = new DialogueScreenFixture(connection, session, screens);
             var classId = Guid.Parse("33333333-3333-3333-3333-333333333333");
             byte[] profile = [.. classId.ToByteArray(), 0, 4, .. "Hero"u8];

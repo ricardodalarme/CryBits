@@ -1,3 +1,4 @@
+using CryBits.Client.Screens;
 using CryBits.Client.Screens.Menus;
 using CryBits.Client.Screens.Trade;
 using CryBits.Client.Startup;
@@ -269,8 +270,8 @@ public sealed class OnlineTwoPlayerTests
         await using LiveClientSession second = server.Client();
         await JoinAsync(first, "first_player", "Alice", ct);
         await JoinAsync(second, "second_player", "Bruno", ct);
-        ClientScreens alice = Screens(first);
-        ClientScreens bruno = Screens(second);
+        ScreenList alice = Screens(first);
+        ScreenList bruno = Screens(second);
         int Frame()
         {
             var applied = first.Pump() + second.Pump();
@@ -319,7 +320,7 @@ public sealed class OnlineTwoPlayerTests
             AssertOk(await setup.DisconnectAsync(ct));
         }
 
-        ClientScreens screens = Screens(client);
+        ScreenList screens = Screens(client);
         screens.Get<MenusWindow>().LogIn("dropped", "password-1");
         await PumpUntilAsync(screens, () => screens.Get<MenusWindow>().Screen == "Characters", ct);
         screens.Get<MenusWindow>().Play("Alice");
@@ -671,7 +672,7 @@ public sealed class OnlineTwoPlayerTests
         }
     }
 
-    private static ClientScreens Screens(LiveClientSession client) => new(
+    private static ScreenList Screens(LiveClientSession client) => new(
         client,
         client.Runtime,
         client.Runtime.Synchronizer.World,
@@ -1298,7 +1299,7 @@ public sealed class OnlineTwoPlayerTests
     }
 
     private static async Task PumpUntilAsync(
-        ClientScreens screens,
+        ScreenList screens,
         Func<bool> done,
         CancellationToken ct)
     {

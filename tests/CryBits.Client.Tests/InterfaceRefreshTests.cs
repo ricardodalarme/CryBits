@@ -1,3 +1,4 @@
+using CryBits.Client.Screens;
 using CryBits.Client.Startup;
 using CryBits.Client;
 using CryBits.Client.Interface;
@@ -96,7 +97,7 @@ public sealed class InterfaceRefreshTests
     public void The_exported_name_list_matches_the_client_bindings()
     {
         var world = new ReplicaWorld();
-        var screens = new ClientScreens(
+        var screens = new ScreenList(
             HostTestKit.Session(HostTestKit.OnlineOptions()),
             new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty)),
             world,
@@ -117,7 +118,7 @@ public sealed class InterfaceRefreshTests
     public void Unchanged_hud_updates_and_active_notice_allocate_nothing()
     {
         var world = new ReplicaWorld();
-        var screens = new ClientScreens(
+        var screens = new ScreenList(
             HostTestKit.Session(HostTestKit.OnlineOptions()),
             new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty)),
             world,
@@ -140,7 +141,7 @@ public sealed class InterfaceRefreshTests
             refresh.AddVisible(reader, static _ => { });
         }
 
-        screens.Announce("Level 2!", seconds: 10);
+        screens.Context.Log.Announce("Level 2!", seconds: 10);
         screens.Update();
         refresh.Run(screens.Bindings.Version);
 

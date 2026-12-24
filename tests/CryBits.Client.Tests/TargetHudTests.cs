@@ -1,3 +1,4 @@
+using CryBits.Client.Screens;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Startup;
 using System.Text.Json;
@@ -79,7 +80,7 @@ public sealed class TargetHudTests
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
         var runtime = new ClientRuntime(sync);
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
-        var screens = new ClientScreens(session, runtime, world, player, () => content);
+        var screens = new ScreenList(session, runtime, world, player, () => content);
 
         Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
             1,
@@ -142,7 +143,7 @@ public sealed class TargetHudTests
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
         var runtime = new ClientRuntime(sync);
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
-        var screens = new ClientScreens(session, runtime, world, player, () => content);
+        var screens = new ScreenList(session, runtime, world, player, () => content);
 
         Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
             1,
@@ -195,7 +196,7 @@ public sealed class TargetHudTests
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
         var runtime = new ClientRuntime(sync);
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
-        var screens = new ClientScreens(session, runtime, world, player, () => content);
+        var screens = new ScreenList(session, runtime, world, player, () => content);
 
         Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
             1,
@@ -252,7 +253,7 @@ public sealed class TargetHudTests
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
         var runtime = new ClientRuntime(sync);
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
-        var screens = new ClientScreens(session, runtime, world, player, () => content);
+        var screens = new ScreenList(session, runtime, world, player, () => content);
 
         Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
             1,

@@ -1,3 +1,4 @@
+using CryBits.Client.Screens;
 using CryBits.Client.Screens.Shop;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Screens.Inventory;
@@ -403,7 +404,7 @@ public sealed class ItemGridScreenTests
     public void The_default_grid_bindings_are_known_to_the_screen_files()
     {
         var world = new ReplicaWorld();
-        var screens = new ClientScreens(
+        var screens = new ScreenList(
             HostTestKit.Session(HostTestKit.OnlineOptions()),
             new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty)),
             world,
@@ -463,7 +464,7 @@ public sealed class ItemGridScreenTests
             ReplicaWorld world,
             ClientRuntime runtime,
             ClientUiLocalPlayer player,
-            ClientScreens screens)
+            ScreenList screens)
         {
             _factory = factory;
             Connection = connection;
@@ -482,7 +483,7 @@ public sealed class ItemGridScreenTests
 
         public ClientUiLocalPlayer Player { get; }
 
-        public ClientScreens Screens { get; }
+        public ScreenList Screens { get; }
 
         public static async Task<ScreenFixture> StartAsync(
             (Guid? Item, int Amount)[] inventory,
@@ -546,7 +547,7 @@ public sealed class ItemGridScreenTests
                 TestContext.Current.CancellationToken);
             Assert.True(selected.Succeeded, selected.Error);
 
-            var screens = new ClientScreens(session, runtime, world, player, () => active.Snapshot ?? content);
+            var screens = new ScreenList(session, runtime, world, player, () => active.Snapshot ?? content);
             var fixture = new ScreenFixture(factory, connection, session, world, runtime, player, screens);
             var classId = Guid.Parse("33333333-3333-3333-3333-333333333333");
             byte[] profile = [.. classId.ToByteArray(), 0, 4, .. "Hero"u8];

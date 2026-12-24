@@ -365,6 +365,7 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
     /// <inheritdoc />
     public override void Bind(InterfaceBindings b)
     {
+        b.Values["hud.dialogue_leave"] = () => Context.Texts.Local("ui.hud.dialogue_leave", "Close");
         b.Flags["dialogue.visible"] = () => IsOpen;
         b.Flags["dialogue.waiting"] = () => _dialogueWaiting;
         b.Values["dialogue.speaker"] = () => _dialogueSpeakerName;

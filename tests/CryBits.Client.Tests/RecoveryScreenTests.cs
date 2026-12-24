@@ -1,3 +1,4 @@
+using CryBits.Client.Screens;
 using CryBits.Client.Screens.Menus;
 using CryBits.Client.Startup;
 using CryBits.Client;
@@ -18,7 +19,7 @@ public sealed class RecoveryScreenTests
     [Fact]
     public void Recover_and_account_screens_validate_inputs_before_calling_the_server()
     {
-        ClientScreens screens = Screens(HostTestKit.Session(HostTestKit.OnlineOptions()));
+        ScreenList screens = Screens(HostTestKit.Session(HostTestKit.OnlineOptions()));
 
         screens.Bindings.Actions["client.show_recover"]();
         Assert.Equal("Recover", screens.Get<MenusWindow>().Screen);
@@ -63,7 +64,7 @@ public sealed class RecoveryScreenTests
         connection.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHello());
         connection.Enqueue(MessageIds.RegisterResult, MessageChannel.Control, new RegisterResult(0, "CODE-1"));
 
-        ClientScreens screens = Screens(HostTestKit.Session(HostTestKit.OnlineOptions(), factory));
+        ScreenList screens = Screens(HostTestKit.Session(HostTestKit.OnlineOptions(), factory));
         screens.Get<MenusWindow>().Credentials = () => ("hero", "password-1");
         screens.Get<MenusWindow>().ConfirmPassword = () => "password-1";
         screens.Bindings.Actions["client.show_register"]();
@@ -104,7 +105,7 @@ public sealed class RecoveryScreenTests
         resetConnection.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHello());
         resetConnection.Enqueue(MessageIds.AccountActionResult, MessageChannel.Control, new AccountActionResult(0));
 
-        ClientScreens screens = Screens(HostTestKit.Session(HostTestKit.OnlineOptions(), factory));
+        ScreenList screens = Screens(HostTestKit.Session(HostTestKit.OnlineOptions(), factory));
         screens.Get<MenusWindow>().RecoveryInputs = () => ("hero", "ABCD-EFGH-JKMN-PQRS", "new-password", "new-password");
         screens.Bindings.Actions["client.show_recover"]();
         screens.Bindings.Actions["client.recover"]();
@@ -144,7 +145,7 @@ public sealed class RecoveryScreenTests
             MessageChannel.Control,
             new PasswordResetRequested(0));
 
-        ClientScreens screens = Screens(HostTestKit.Session(HostTestKit.OnlineOptions(), factory));
+        ScreenList screens = Screens(HostTestKit.Session(HostTestKit.OnlineOptions(), factory));
         screens.Get<MenusWindow>().RecoveryInputs = () => ("hero", string.Empty, "new-password", "new-password");
         screens.Bindings.Actions["client.show_recover"]();
         screens.Bindings.Actions["client.recover"]();
@@ -175,7 +176,7 @@ public sealed class RecoveryScreenTests
 
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions(), factory);
         Assert.True((await session.LoginAsync("hero", "old-password", TestContext.Current.CancellationToken)).Succeeded);
-        ClientScreens screens = Screens(session);
+        ScreenList screens = Screens(session);
         screens.Get<MenusWindow>().ChangePasswordInputs = () => ("old-password", "new-password", "new-password");
         screens.Bindings.Actions["client.show_account"]();
         screens.Bindings.Actions["client.change_password"]();
@@ -205,7 +206,7 @@ public sealed class RecoveryScreenTests
 
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions(), factory);
         Assert.True((await session.LoginAsync("hero", "secret-password", TestContext.Current.CancellationToken)).Succeeded);
-        ClientScreens screens = Screens(session);
+        ScreenList screens = Screens(session);
         screens.Get<MenusWindow>().DeleteAccountPassword = () => "secret-password";
         screens.Bindings.Actions["client.show_account"]();
 
@@ -227,10 +228,10 @@ public sealed class RecoveryScreenTests
         Assert.Equal("secret-password", delete.Password);
     }
 
-    private static ClientScreens Screens(LiveClientSession session)
+    private static ScreenList Screens(LiveClientSession session)
     {
         var world = new ReplicaWorld();
-        return new ClientScreens(
+        return new ScreenList(
             session,
             new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty)),
             world,
@@ -238,7 +239,7 @@ public sealed class RecoveryScreenTests
             () => ContentSnapshot.Empty);
     }
 
-    private static async Task PumpUntilAsync(ClientScreens screens, Func<bool> condition, string detail)
+    private static async Task PumpUntilAsync(ScreenList screens, Func<bool> condition, string detail)
     {
         long deadline = TimeProvider.System.GetTimestamp()
             + (long)(TimeProvider.System.TimestampFrequency * 10);

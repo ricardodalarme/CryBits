@@ -1,3 +1,4 @@
+using CryBits.Client.Screens;
 using CryBits.Client.Screens.Quests;
 using CryBits.Client.Startup;
 using System.Buffers;
@@ -25,7 +26,7 @@ public sealed class QuestScreenTests
     {
         QuestLog log = default(QuestLog)
             .With(0, new QuestEntry(ClientContentFixture.SpiderQuest, 1, 0, 0, 0, Done: false));
-        (ClientScreens screens, _) = ScreensWithLog(log);
+        (ScreenList screens, _) = ScreensWithLog(log);
 
         Assert.NotNull(screens.Get<QuestsWindow>().QuestLog);
         QuestLine quest = Assert.Single(screens.Get<QuestsWindow>().Quests());
@@ -55,7 +56,7 @@ public sealed class QuestScreenTests
     [Fact]
     public void Quest_log_window_toggles_through_its_actions()
     {
-        (ClientScreens screens, _) = ScreensWithLog(default(QuestLog));
+        (ScreenList screens, _) = ScreensWithLog(default(QuestLog));
 
         Assert.False(screens.Get<QuestsWindow>().IsOpen);
         screens.Bindings.Actions["rpg.toggle_quest_log"]();
@@ -72,7 +73,7 @@ public sealed class QuestScreenTests
     [Fact]
     public void Quest_acceptance_readiness_and_hand_in_are_logged_live()
     {
-        (ClientScreens screens, ReplicaSynchronizer sync) = ScreensWithLog(default(QuestLog));
+        (ScreenList screens, ReplicaSynchronizer sync) = ScreensWithLog(default(QuestLog));
         screens.Update();
         Assert.Empty(screens.Get<QuestsWindow>().Quests());
 
@@ -136,7 +137,7 @@ public sealed class QuestScreenTests
             });
         QuestLog log = default(QuestLog)
             .With(0, new QuestEntry(itemQuest.Id, 0, 0, 0, 0, Done: false));
-        (ClientScreens screens, _) = ScreensWithLog(log, content, [(ClientContentFixture.Potion.Value, 2)]);
+        (ScreenList screens, _) = ScreensWithLog(log, content, [(ClientContentFixture.Potion.Value, 2)]);
 
         QuestObjectiveLine objective = Assert.Single(screens.Get<QuestsWindow>().Quests()[0].Objectives);
         Assert.Equal("Potion 2/3", objective.Text);
@@ -165,7 +166,7 @@ public sealed class QuestScreenTests
             Quests = new CryBits.Content.Catalogs.DefinitionCatalog<QuestDefinition>([spiders, twice]),
         });
         QuestLog log = default(QuestLog).With(0, new QuestEntry(twice.Id, 0, 0, 0, 0, Done: false));
-        (ClientScreens screens, ReplicaSynchronizer sync) =
+        (ScreenList screens, ReplicaSynchronizer sync) =
             ScreensWithLog(log, content, [(ClientContentFixture.Potion.Value, 3)]);
         screens.Update();
 
@@ -176,7 +177,7 @@ public sealed class QuestScreenTests
         Assert.DoesNotContain("ready", screens.Bindings.Values["chat.log"](), StringComparison.OrdinalIgnoreCase);
     }
 
-    private static (ClientScreens Screens, ReplicaSynchronizer Sync) ScreensWithLog(
+    private static (ScreenList Screens, ReplicaSynchronizer Sync) ScreensWithLog(
         QuestLog log,
         ContentSnapshot? content = null,
         (Guid? Item, int Amount)[]? inventory = null)
@@ -187,7 +188,7 @@ public sealed class QuestScreenTests
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
         var runtime = new ClientRuntime(sync);
         var player = new ClientUiLocalPlayer { Key = Local };
-        var screens = new ClientScreens(
+        var screens = new ScreenList(
             HostTestKit.Session(HostTestKit.OnlineOptions()),
             runtime,
             world,

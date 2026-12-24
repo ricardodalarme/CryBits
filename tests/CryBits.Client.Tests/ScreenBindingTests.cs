@@ -1,3 +1,5 @@
+using CryBits.Client.Screens;
+using CryBits.Client.Screens.Hud;
 using CryBits.Client.Startup;
 using CryBits.Client;
 using CryBits.Client.Replication;
@@ -23,9 +25,9 @@ public sealed class ScreenBindingTests
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: PlayerKey);
         var runtime = new ClientRuntime(sync);
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
-        var screens = new ClientScreens(session, runtime, world, player, () => content);
+        var screens = new ScreenList(session, runtime, world, player, () => content);
 
-        Assert.Equal("Village", screens.MapName());
+        Assert.Equal("Village", screens.Get<HudWindow>().MapName());
         Assert.Equal("Village", screens.Bindings.Values["map.name"]());
         Assert.Equal("0 gold", screens.Bindings.Values["player.gold"]());
 
@@ -55,11 +57,11 @@ public sealed class ScreenBindingTests
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: PlayerKey);
         var runtime = new ClientRuntime(sync);
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
-        var screens = new ClientScreens(session, runtime, world, player, () => content);
+        var screens = new ScreenList(session, runtime, world, player, () => content);
 
         for (var index = 1; index <= 10; index++)
         {
-            screens.Log("line " + index);
+            screens.Context.Log.Add("line " + index);
         }
 
         string shown = screens.Bindings.Values["chat.log"]();
@@ -75,7 +77,7 @@ public sealed class ScreenBindingTests
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone);
         var runtime = new ClientRuntime(sync);
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
-        var screens = new ClientScreens(session, runtime, world, player, () => ContentSnapshot.Empty);
+        var screens = new ScreenList(session, runtime, world, player, () => ContentSnapshot.Empty);
 
         Assert.Equal(string.Empty, screens.Bindings.Values["map.name"]());
         Assert.Equal("0 gold", screens.Bindings.Values["player.gold"]());

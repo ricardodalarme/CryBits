@@ -1,3 +1,4 @@
+using CryBits.Client.Screens;
 using CryBits.Client.Screens.Trade;
 using CryBits.Client.Screens.Party;
 using CryBits.Client.Screens.KeyBindings;
@@ -80,7 +81,7 @@ public sealed class HudGumBindingTests
             basic.Rules,
             basic.Localization);
         var world = new ReplicaWorld();
-        var screens = new ClientScreens(
+        var screens = new ScreenList(
             HostTestKit.Session(HostTestKit.OnlineOptions()),
             new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty)),
             world,
@@ -106,7 +107,7 @@ public sealed class HudGumBindingTests
         string optionsPath = Path.Combine(
             Directory.CreateTempSubdirectory("crybits-hud-bindings-").FullName,
             "user-options.txt");
-        var screens = new ClientScreens(
+        var screens = new ScreenList(
             HostTestKit.Session(HostTestKit.OnlineOptions()),
             runtime,
             world,

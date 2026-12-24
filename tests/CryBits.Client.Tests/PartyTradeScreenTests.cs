@@ -1,3 +1,4 @@
+using CryBits.Client.Screens;
 using CryBits.Client.Screens.Inventory;
 using CryBits.Client.Screens.Trade;
 using CryBits.Client.Screens.Party;
@@ -24,7 +25,7 @@ public sealed class PartyTradeScreenTests
     public async Task Party_invite_sends_the_command_and_lists_live_member_health()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
 
         Assert.True(screens.Get<PartyWindow>().SelectPartyPlayer(SocialScreenFixture.Other));
         Assert.Equal(SocialScreenFixture.Other, screens.Get<PartyWindow>().SelectedPartyPlayer);
@@ -64,7 +65,7 @@ public sealed class PartyTradeScreenTests
     public async Task A_nearby_players_health_change_refreshes_the_open_lists()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
         screens.Get<TradeWindow>().IsOpen = true;
         screens.Update();
         fixture.EnqueueOtherHealth(2, 70);
@@ -86,7 +87,7 @@ public sealed class PartyTradeScreenTests
     public async Task Party_waiting_state_and_refusal_are_visible()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         fixture.Connection.CommandGate = gate;
 
@@ -112,7 +113,7 @@ public sealed class PartyTradeScreenTests
     public async Task Party_accept_is_optimistic_and_rolls_back_on_refusal()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
 
         Assert.True(screens.Get<PartyWindow>().AcceptPartyInvite(SocialScreenFixture.Other));
         FakeClientConnection.SentFrame frame =
@@ -137,7 +138,7 @@ public sealed class PartyTradeScreenTests
     public async Task Party_leave_sends_the_command_and_clears_the_roster()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
 
         fixture.Runtime.Publish(ClientEvent.Party(1, SocialScreenFixture.Local, PartyChange.Joined));
         fixture.Runtime.Publish(ClientEvent.Party(2, SocialScreenFixture.Other, PartyChange.Joined));
@@ -162,7 +163,7 @@ public sealed class PartyTradeScreenTests
     {
         var world = new CryBits.Rendering.Views.ReplicaWorld();
         var runtime = new ClientRuntime(new CryBits.Client.Replication.ReplicaSynchronizer(world, CryBits.Core.Ids.ZoneId.Empty));
-        var live = new ClientScreens(
+        var live = new ScreenList(
             HostTestKit.Session(HostTestKit.OnlineOptions()),
             runtime,
             world,
@@ -195,7 +196,7 @@ public sealed class PartyTradeScreenTests
     public async Task Dropping_an_item_sends_the_drop_command()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
 
         Assert.True(screens.Get<InventoryWindow>().DropItem(0, 2));
         FakeClientConnection.SentFrame frame = await fixture.SingleSentAsync(MessageIds.DropItem);
@@ -209,7 +210,7 @@ public sealed class PartyTradeScreenTests
     public async Task An_inviter_sees_the_invitation_sent_not_the_partner_inviting_them()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
 
         Assert.True(screens.Get<TradeWindow>().InviteToTrade(SocialScreenFixture.Other));
         _ = await fixture.SingleSentAsync(MessageIds.TradeInvite);
@@ -237,7 +238,7 @@ public sealed class PartyTradeScreenTests
     public async Task Trade_invite_offer_confirm_and_cancel_encode_each_command()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
 
         Assert.True(screens.Get<TradeWindow>().SelectTradePlayer(SocialScreenFixture.Other));
         Assert.True(screens.Get<TradeWindow>().InviteToTrade(SocialScreenFixture.Other));
@@ -291,7 +292,7 @@ public sealed class PartyTradeScreenTests
     public async Task Trade_offer_refusal_rolls_the_unconfirmed_offer_back()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
 
         Assert.True(screens.Get<TradeWindow>().InviteToTrade(SocialScreenFixture.Other));
         await fixture.PumpUntilAsync(() => !screens.Get<TradeWindow>().TradeWaiting, "the invite never completed");
@@ -310,7 +311,7 @@ public sealed class PartyTradeScreenTests
     public async Task Trade_commit_closes_the_window_and_clears_offers()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
 
         screens.Bindings.Actions["rpg.toggle_trade"]();
         Assert.True(screens.Get<TradeWindow>().IsOpen);
@@ -334,7 +335,7 @@ public sealed class PartyTradeScreenTests
     public async Task Trade_commit_leaves_the_window_closed_and_a_late_confirmed_update_cannot_reopen_it()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
-        ClientScreens live = fixture.Screens;
+        ScreenList live = fixture.Screens;
         var potion = new ContentId<ItemDefinition>(ClientContentFixture.Potion.Value);
 
         fixture.Runtime.Publish(ClientEvent.TradeUpdated(
@@ -401,7 +402,7 @@ public sealed class PartyTradeScreenTests
     public async Task Trade_invite_waits_and_displays_status()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         fixture.Connection.CommandGate = gate;
 
@@ -418,7 +419,7 @@ public sealed class PartyTradeScreenTests
     public async Task An_invite_during_an_open_trade_is_refused_and_keeps_the_trade()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
         fixture.Runtime.Publish(ClientEvent.TradeUpdated(
             1,
             SocialScreenFixture.Local,
@@ -441,7 +442,7 @@ public sealed class PartyTradeScreenTests
     public async Task A_completed_request_changes_the_screen_only_in_Update()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         fixture.Connection.CommandGate = gate;
 
@@ -472,7 +473,7 @@ public sealed class PartyTradeScreenTests
     public async Task Party_invite_and_roster_events_select_the_inviter_and_show_live_names_and_health()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
-        ClientScreens live = fixture.Screens;
+        ScreenList live = fixture.Screens;
 
         fixture.Runtime.Publish(ClientEvent.Party(1, SocialScreenFixture.Local, PartyChange.Invited, SocialScreenFixture.Other));
         live.Update();
@@ -504,7 +505,7 @@ public sealed class PartyTradeScreenTests
     public async Task Party_decline_event_clears_the_invitation_and_tells_the_inviter()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
-        ClientScreens live = fixture.Screens;
+        ScreenList live = fixture.Screens;
 
         fixture.Runtime.Publish(ClientEvent.Party(1, SocialScreenFixture.Local, PartyChange.Invited, SocialScreenFixture.Other));
         live.Update();
@@ -523,7 +524,7 @@ public sealed class PartyTradeScreenTests
     public async Task Trade_updated_events_show_partner_offers_confirmation_and_close()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
-        ClientScreens live = fixture.Screens;
+        ScreenList live = fixture.Screens;
         var potion = new ContentId<ItemDefinition>(ClientContentFixture.Potion.Value);
         var runtime = fixture.Runtime;
 
@@ -607,7 +608,7 @@ public sealed class PartyTradeScreenTests
     public async Task Wire_social_events_decode_through_the_live_session()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
 
         fixture.Connection.Enqueue(
             MessageIds.PartyChanged,
@@ -661,7 +662,7 @@ public sealed class PartyTradeScreenTests
     public async Task Four_nearby_trade_rows_all_select_by_click_and_keyboard()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
 
         EntityKey[] others =
         [

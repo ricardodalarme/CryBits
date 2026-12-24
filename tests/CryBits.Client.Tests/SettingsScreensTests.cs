@@ -1,3 +1,5 @@
+using CryBits.Client.Screens;
+using CryBits.Client.Screens.Hud;
 using CryBits.Client.Screens.Trade;
 using CryBits.Client.Screens.Party;
 using CryBits.Client.Screens.KeyBindings;
@@ -27,7 +29,7 @@ public sealed class SettingsScreensTests
     public void Settings_actions_change_values_persist_and_notify()
     {
         using var fixture = new OfflineScreens();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
         var notified = new List<ClientOptions>();
         screens.Preferences.Changed += notified.Add;
 
@@ -79,7 +81,7 @@ public sealed class SettingsScreensTests
     public void Atmosphere_settings_actions_toggle_persist_and_notify()
     {
         using var fixture = new OfflineScreens();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
         var notified = new List<ClientOptions>();
         screens.Preferences.Changed += notified.Add;
 
@@ -114,19 +116,19 @@ public sealed class SettingsScreensTests
     public void Hud_clock_updates_live_when_time_changes()
     {
         using var fixture = new OfflineScreens();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
 
         long before = screens.Bindings.Version;
-        screens.TellTime(8 * 60 + 5);
+        screens.Get<HudWindow>().TellTime(8 * 60 + 5);
         long afterFirst = screens.Bindings.Version;
         Assert.True(afterFirst > before);
 
         // Repeating the same minute does not churn bindings.
-        screens.TellTime(8 * 60 + 5);
+        screens.Get<HudWindow>().TellTime(8 * 60 + 5);
         Assert.Equal(afterFirst, screens.Bindings.Version);
 
         // Advancing a minute notifies bindings immediately.
-        screens.TellTime(8 * 60 + 6);
+        screens.Get<HudWindow>().TellTime(8 * 60 + 6);
         Assert.True(screens.Bindings.Version > afterFirst);
     }
 
@@ -134,7 +136,7 @@ public sealed class SettingsScreensTests
     public void Key_bindings_capture_rebind_reset_and_save_in_binding_file_format()
     {
         using var fixture = new OfflineScreens();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
         int changes = 0;
         screens.Preferences.Changed += _ => changes++;
 
@@ -198,7 +200,7 @@ public sealed class SettingsScreensTests
     public void Window_positions_are_remembered_per_player_and_window_size()
     {
         using var fixture = new OfflineScreens();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
 
         Assert.Null(screens.Preferences.WindowPositionFor("PartyWindow", 1280, 720));
         screens.Preferences.RememberWindowPosition("PartyWindow", 1280, 720, 120, 80);
@@ -323,7 +325,7 @@ public sealed class SettingsScreensTests
             Player = new ClientUiLocalPlayer { Key = playerKey ?? Local, Name = "Hero" };
             var world = new ReplicaWorld();
             var runtime = new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty));
-            Screens = new ClientScreens(
+            Screens = new ScreenList(
                 HostTestKit.Session(HostTestKit.OnlineOptions()),
                 runtime,
                 world,
@@ -336,7 +338,7 @@ public sealed class SettingsScreensTests
 
         public ClientUiLocalPlayer Player { get; }
 
-        public ClientScreens Screens { get; }
+        public ScreenList Screens { get; }
 
         public void Dispose()
         {
