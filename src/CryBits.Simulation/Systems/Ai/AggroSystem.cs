@@ -209,10 +209,9 @@ public sealed class AggroSystem : ISystem
         var mind = world.Read<NpcMind>(handle);
         var spawn = world.Has<Spawn>(handle) ? world.Read<Spawn>(handle) : default;
         var homeKnown = world.Has<Spawn>(handle) && (spawn.SpawnMap.IsEmpty || spawn.SpawnMap == position.Map);
-        var away = homeKnown ? ChebyshevDistance(position.Tile, Spawning.NpcHome.Tile(context, world, handle)) : 0;
-
         if (mind.Returning)
         {
+            var away = homeKnown ? ChebyshevDistance(position.Tile, Spawning.NpcHome.Tile(context, world, handle)) : 0;
             if (away > 1 && definition.MovementSpeed > 0 && tick < mind.ReturnBy)
             {
                 return true;
@@ -223,7 +222,10 @@ public sealed class AggroSystem : ISystem
             return false;
         }
 
-        if (definition.LeashTiles <= 0 || away <= definition.LeashTiles || (!aggro.HasTarget && MostAngry(mind) == 0))
+        // With a night tile, the whole way between its two places is home ground.
+        var night = homeKnown ? Spawning.NpcHome.Placement(context, world, handle)?.NightPosition : null;
+        var strayed = homeKnown ? FromRoute(position.Tile, spawn.SpawnTile, night ?? spawn.SpawnTile) : 0;
+        if (definition.LeashTiles <= 0 || strayed <= definition.LeashTiles || (!aggro.HasTarget && MostAngry(mind) == 0))
         {
             return false;
         }
@@ -241,6 +243,11 @@ public sealed class AggroSystem : ISystem
 
         return true;
     }
+
+    // Chebyshev distance to the rectangle spanned by two tiles.
+    private static int FromRoute(TilePosition tile, TilePosition one, TilePosition other) => Math.Max(
+        Math.Max(0, Math.Max(Math.Min(one.X, other.X) - tile.X, tile.X - Math.Max(one.X, other.X))),
+        Math.Max(0, Math.Max(Math.Min(one.Y, other.Y) - tile.Y, tile.Y - Math.Max(one.Y, other.Y))));
 
     private static int MostAngry(in NpcMind mind)
     {

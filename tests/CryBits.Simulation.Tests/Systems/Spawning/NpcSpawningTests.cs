@@ -101,9 +101,10 @@ public sealed class NpcSpawningTests
 
     /// <summary>What a guard kills alone leaves no loot; whoever helped still gets the experience.</summary>
     [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void A_kill_between_npcs_rewards_only_a_player_who_helped(bool helped)
+    [InlineData(null, false)]
+    [InlineData(5, true)]
+    [InlineData(0, false)] // Only called on by someone calling for help: no damage done.
+    public void A_kill_between_npcs_rewards_only_a_player_who_helped(int? damage, bool helped)
     {
         var gold = new ContentId<ItemDefinition>(Guid.Parse("44444444-4444-4444-8444-000000000001"));
         var content = AiTestKit.NewContent(placements:
@@ -139,10 +140,10 @@ public sealed class NpcSpawningTests
         zone.World.Add(player, new ProgressionComponent(0, 1, 0, 0, 0, 0, 0, 0));
         zone.RunTick(0);
         var prey = zone.Npcs().Single(npc => zone.World.Read<NpcState>(npc).Definition == AiTestKit.IdleNpc);
-        if (helped)
+        if (damage is { } dealt)
         {
             using var mind = zone.World.Write<NpcMind>(prey);
-            mind.Value = mind.Value.Angered(player, 5);
+            mind.Value = mind.Value.Angered(player, dealt);
         }
 
         for (var tick = 1; tick < 600 && zone.World.Read<NpcState>(prey).RespawnTick == 0; tick++)
@@ -179,6 +180,47 @@ public sealed class NpcSpawningTests
         }
 
         Assert.Equal(new TilePosition(2, 2), zone.World.Read<Position>(merchant).Tile);
+    }
+
+    /// <summary>A guard's swing is wide, and a player standing in it is not its foe.</summary>
+    [Fact]
+    public void A_guards_swing_at_a_wolf_leaves_the_player_beside_it_alone()
+    {
+        var content = AiTestKit.NewContent(placements:
+        [
+            new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(2, 2)),
+            new NpcPlacement(AiTestKit.IdleNpc, new TilePosition(3, 2)),
+        ]);
+        var guard = content.Definitions.Npcs.Get(AiTestKit.AggressiveNpc);
+        var wolf = content.Definitions.Npcs.Get(AiTestKit.IdleNpc);
+        content = content.WithDefinitions(new DefinitionSet(
+            content.Definitions.Classes,
+            content.Definitions.Items,
+            new DefinitionCatalog<NpcDefinition>(
+            [
+                guard with
+                {
+                    Behavior = NpcBehavior.Idle, Faction = "town", Enemies = ["beasts"],
+                    Rules = BehaviorRules.Preset(BehaviorPreset.Brawler), Stats = new StatBlock(10, 1, 1, 10, 1),
+                },
+                wolf with { Faction = "beasts", Vitals = new CryBits.Content.Definitions.Vitals(9000, 0, 9000, 0) },
+            ]),
+            content.Definitions.Shops,
+            content.Definitions.Tilesets));
+        var zone = new SpawnZone(content);
+        var player = AiTestKit.AddPlayer(zone.World, zone.Spatial, 9, new TilePosition(3, 2));
+        var before = zone.World.Read<CryBits.Contracts.Components.Vitals>(player).Hp;
+
+        var lowest = before;
+        for (var tick = 0; tick < 200; tick++)
+        {
+            zone.RunTick(tick);
+            lowest = Math.Min(lowest, zone.World.Read<CryBits.Contracts.Components.Vitals>(player).Hp);
+        }
+
+        var prey = zone.Npcs().Single(npc => zone.World.Read<NpcState>(npc).Definition == AiTestKit.IdleNpc);
+        Assert.True(zone.World.Read<CryBits.Contracts.Components.Vitals>(prey).Hp < 9000);
+        Assert.Equal(before, lowest);
     }
 
     /// <summary>An area keeps its number of several kinds around its tile, more of them at night.</summary>

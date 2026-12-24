@@ -361,6 +361,29 @@ public sealed class NpcRulesTests
         Assert.InRange(Apart(zone, guard, wolf), 0, 1);
     }
 
+    [Theory]
+    [InlineData(6, 2, false)]
+    [InlineData(12, 4, false)]
+    [InlineData(6, 9, true)]
+    public void Struck_on_the_way_to_its_night_tile_it_gives_up_only_when_far_from_the_route(int x, int y, bool givesUp)
+    {
+        var zone = NewZone(
+            npc => npc with { Rules = BehaviorRules.Preset(BehaviorPreset.Brawler), LeashTiles = 3 },
+            new NpcPlacement(AiTestKit.IdleNpc, new TilePosition(2, 2)) { NightPosition = new TilePosition(12, 2) });
+        var npc = Npc(zone, 1, x, y);
+        using (var home = zone.World.Write<SpawnComponent>(npc))
+        {
+            home.Value = home.Value with { SpawnTile = new TilePosition(2, 2), SpawnMap = AiTestKit.Map };
+        }
+
+        var player = AiTestKit.AddPlayer(zone, 2, new TilePosition(x + 1, y));
+
+        Hurt(zone, player, npc);
+        Run(zone, 3);
+
+        Assert.Equal(givesUp, zone.World.Read<NpcMind>(npc).Returning);
+    }
+
     private static List<EntityHandle> Spawned(World world)
     {
         var found = new List<EntityHandle>();

@@ -444,7 +444,7 @@ public sealed class NpcBrainSystem : ISystem
             if (!theirs.Returning && !HasFoe(theirs))
             {
                 using var write = world.Write<NpcMind>(other);
-                write.Value = theirs.Angered(focus, 1);
+                write.Value = theirs.Angered(focus, 0);
             }
         }
 
