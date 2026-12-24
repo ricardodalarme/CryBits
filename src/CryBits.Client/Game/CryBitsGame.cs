@@ -1,3 +1,5 @@
+using CryBits.Client.Screens;
+using CryBits.Client.Screens.KeyBindings;
 using CryBits.Client.Screens.Settings;
 using CryBits.Client.Screens.CombatLog;
 using CryBits.Client.Screens.Shared;
@@ -39,6 +41,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
     private readonly GraphicsDeviceManager _graphics;
     private readonly InputTickClock _inputTick = new(ticksPerSecond: 30);
     private InputState _inputState = null!;
+    private ScreenKeys _keys = null!;
     private ClientScreens _screens = null!;
     private GumInterface _interface = null!;
     private WorldView _world = null!;
@@ -100,6 +103,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             () => (GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height),
             _screens.Preferences.WindowPositionFor,
             _screens.Preferences.RememberWindowPosition);
+        _keys = new ScreenKeys(_interface, _inputState);
         _world = new WorldView(
             GraphicsDevice,
             _graph.Game,
@@ -157,9 +161,11 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         KeyboardState keyboard = _script?.Keyboard ?? Keyboard.GetState();
         GamePadState pad = GamePad.GetState(PlayerIndex.One);
         _inputState.Sample(MonoGameInput.Sample(keyboard, pad));
+        _keys.Begin(keyboard, pad);
         if (ReadFullScreenKeys(keyboard))
         {
             _previous = keyboard;
+            _keys.End();
             base.Update(gameTime);
             return;
         }
@@ -195,6 +201,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             elapsed);
         _previous = keyboard;
         _previousPad = pad;
+        _keys.End();
         base.Update(gameTime);
     }
 
@@ -325,14 +332,10 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             return;
         }
 
-        if (_screens.BindingCaptureAction is not null)
+        if (_screens.Get<KeyBindingsWindow>().ReadCapturedKeys(_keys))
         {
             Stand();
-            if (TryCaptureBinding(keyboard, pad, Pressed))
-            {
-                _inputTick.Reset();
-            }
-
+            _inputTick.Reset();
             return;
         }
 
@@ -386,7 +389,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
 
         if (_inputState.WasPressed(InputAction.KeyBindings))
         {
-            _screens.KeyBindingsOpen = !_screens.KeyBindingsOpen;
+            _screens.Get<KeyBindingsWindow>().IsOpen = !_screens.Get<KeyBindingsWindow>().IsOpen;
         }
 
         bool itemWindows = _screens.InventoryOpen || _screens.EquipmentOpen || _screens.Shop is not null;
@@ -395,7 +398,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             || _screens.PartyOpen
             || _screens.TradeOpen
             || _screens.Get<SettingsWindow>().IsOpen
-            || _screens.KeyBindingsOpen;
+            || _screens.Get<KeyBindingsWindow>().IsOpen;
         bool modal = itemWindows || overlayWindows;
         if (itemWindows)
         {
@@ -493,78 +496,6 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
 
         _moving = heading != Heading.None;
         _ = _graph.Session.SendMoveAsync(heading, run);
-    }
-
-    private bool TryCaptureBinding(KeyboardState keyboard, GamePadState pad, Func<Keys, bool> pressed)
-    {
-        foreach (Keys key in keyboard.GetPressedKeys())
-        {
-            if (!pressed(key))
-            {
-                continue;
-            }
-
-            if (key == Keys.Escape)
-            {
-                _screens.CancelBindingsCapture();
-                return true;
-            }
-
-            InputControl control = MonoGameInput.FromKey(key);
-            if (control != InputControl.None)
-            {
-                _screens.CaptureBinding(control);
-                return true;
-            }
-        }
-
-        if (pad.IsConnected)
-        {
-            ReadOnlySpan<Buttons> buttons =
-            [
-                Buttons.A,
-                Buttons.B,
-                Buttons.X,
-                Buttons.Y,
-                Buttons.Back,
-                Buttons.Start,
-                Buttons.DPadUp,
-                Buttons.DPadDown,
-                Buttons.DPadLeft,
-                Buttons.DPadRight,
-                Buttons.LeftShoulder,
-                Buttons.RightShoulder,
-                Buttons.LeftStick,
-                Buttons.RightStick,
-                Buttons.BigButton,
-            ];
-            foreach (Buttons button in buttons)
-            {
-                if (pad.IsButtonDown(button) && _previousPad.IsButtonUp(button))
-                {
-                    InputControl control = MonoGameInput.FromButton(button);
-                    if (control != InputControl.None)
-                    {
-                        _screens.CaptureBinding(control);
-                        return true;
-                    }
-                }
-            }
-
-            if (_previousPad.Triggers.Left <= 0.5f && pad.Triggers.Left > 0.5f)
-            {
-                _screens.CaptureBinding(InputControl.GamepadTriggerLeft);
-                return true;
-            }
-
-            if (_previousPad.Triggers.Right <= 0.5f && pad.Triggers.Right > 0.5f)
-            {
-                _screens.CaptureBinding(InputControl.GamepadTriggerRight);
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private static readonly Keys[] DialogueNumberKeys =
@@ -703,7 +634,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         _screens.PartyOpen = false;
         _screens.TradeOpen = false;
         _screens.Get<SettingsWindow>().IsOpen = false;
-        _screens.KeyBindingsOpen = false;
+        _screens.Get<KeyBindingsWindow>().IsOpen = false;
         CloseItemWindows();
     }
 

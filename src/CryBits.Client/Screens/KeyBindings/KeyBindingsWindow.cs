@@ -1,13 +1,15 @@
+using CryBits.Client.MonoGame;
 using System.Globalization;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
+using Microsoft.Xna.Framework.Input;
+using Keys = Microsoft.Xna.Framework.Input.Keys;
 
-namespace CryBits.Client;
+namespace CryBits.Client.Screens.KeyBindings;
 
 /// <summary>The key-binding window: rebind keyboard and gamepad controls and save them.</summary>
-public sealed partial class ClientScreens
+public sealed class KeyBindingsWindow(ScreenContext context) : ClientWindow(context)
 {
-    private bool _keyBindingsOpen;
     /// <summary>The list name of the key-binding rows in the default interface.</summary>
     public const string KeyBindingsList = "keybindings.actions";
 
@@ -18,19 +20,11 @@ public sealed partial class ClientScreens
     private string _bindingsMessage = string.Empty;
     private int _bindingPage;
 
-    /// <summary>Whether the key-binding window is open.</summary>
-    public bool KeyBindingsOpen
-    {
-        get => _keyBindingsOpen;
-        set
-        {
-            if (_keyBindingsOpen != value)
-            {
-                _keyBindingsOpen = value;
-                Bindings.Changed();
-            }
-        }
-    }
+    /// <inheritdoc />
+    public override WindowKind Kind => WindowKind.Modal;
+
+    /// <inheritdoc />
+    public override InputAction ToggleAction => InputAction.KeyBindings;
 
     /// <summary>The action waiting for a key or gamepad button, or <see langword="null"/> when not capturing.</summary>
     public InputAction? BindingCaptureAction => _bindingCaptureAction;
@@ -56,7 +50,7 @@ public sealed partial class ClientScreens
         }
 
         _bindingCaptureAction = action;
-        _bindingsMessage = Format(
+        _bindingsMessage = Context.Texts.Format(
             "ui.keys.press",
             "Press a key or gamepad button for {0}, or Escape to cancel.",
             ActionDisplayName(action));
@@ -73,7 +67,7 @@ public sealed partial class ClientScreens
         }
 
         _bindingCaptureAction = null;
-        _bindingsMessage = Local("ui.keys.cancelled", "Rebinding cancelled.");
+        _bindingsMessage = Context.Texts.Local("ui.keys.cancelled", "Rebinding cancelled.");
         return true;
     }
 
@@ -108,10 +102,10 @@ public sealed partial class ClientScreens
             return false;
         }
 
-        InputActionMap map = _options.Bindings.ReplaceBinding(action, control);
+        InputActionMap map = Context.Options.Current.Bindings.ReplaceBinding(action, control);
         _bindingCaptureAction = null;
-        _context.Options.Apply(_options with { Bindings = map }, messageKey: null);
-        _bindingsMessage = Format(
+        Context.Options.Apply(Context.Options.Current with { Bindings = map }, messageKey: null);
+        _bindingsMessage = Context.Texts.Format(
             "ui.keys.bound",
             "{0} is now {1}.",
             ActionDisplayName(action),
@@ -123,8 +117,8 @@ public sealed partial class ClientScreens
     public void ResetBindings()
     {
         _bindingCaptureAction = null;
-        _context.Options.Apply(_options with { Bindings = InputActionMap.Default }, messageKey: null);
-        _bindingsMessage = Local("ui.keys.reset", "Bindings reset to defaults.");
+        Context.Options.Apply(Context.Options.Current with { Bindings = InputActionMap.Default }, messageKey: null);
+        _bindingsMessage = Context.Texts.Local("ui.keys.reset", "Bindings reset to defaults.");
     }
 
     /// <summary>The current bindings of one action as a comma-separated list.</summary>
@@ -132,10 +126,10 @@ public sealed partial class ClientScreens
     /// <returns>The control names, or an empty text when the action is unbound.</returns>
     public string BindingText(InputAction action)
     {
-        ReadOnlySpan<InputBinding> bindings = _options.Bindings[action];
+        ReadOnlySpan<InputBinding> bindings = Context.Options.Current.Bindings[action];
         if (bindings.IsEmpty)
         {
-            return Local("ui.keys.unbound", "(unbound)");
+            return Context.Texts.Local("ui.keys.unbound", "(unbound)");
         }
 
         var parts = new string[bindings.Length];
@@ -154,7 +148,7 @@ public sealed partial class ClientScreens
             return _bindingsMessage;
         }
 
-        return Local("ui.keys.hint", "Click an action, then press a key or gamepad button.");
+        return Context.Texts.Local("ui.keys.hint", "Click an action, then press a key or gamepad button.");
     }
 
     private IReadOnlyList<ListEntry> KeyBindingRows()
@@ -181,7 +175,7 @@ public sealed partial class ClientScreens
     private string ActionDisplayName(InputAction action)
     {
         string fallback = Humanize(action.ToString());
-        return Local("ui.input." + action, fallback);
+        return Context.Texts.Local("ui.input." + action, fallback);
     }
 
     private static string Humanize(string name)
@@ -201,19 +195,109 @@ public sealed partial class ClientScreens
         return text.ToString();
     }
 
-    private void BindKeyBindings(InterfaceBindings b)
+    /// <inheritdoc />
+    public override bool ReadCapturedKeys(ScreenKeys keys)
     {
-        b.Flags["window.key_bindings"] = () => KeyBindingsOpen;
+        // A focused text box keeps its keys.
+        if (BindingCaptureAction is null || GumInterface.HasKeyboardFocus)
+        {
+            return false;
+        }
+
+        ReadCapture(keys);
+        return true;
+    }
+
+    private void ReadCapture(ScreenKeys keys)
+    {
+        GamePadState pad = keys.Pad;
+        foreach (Keys key in keys.Keyboard.GetPressedKeys())
+        {
+            if (!keys.Pressed(key))
+            {
+                continue;
+            }
+
+            if (key == Keys.Escape)
+            {
+                CancelBindingsCapture();
+                return;
+            }
+
+            InputControl control = MonoGameInput.FromKey(key);
+            if (control != InputControl.None)
+            {
+                CaptureBinding(control);
+                return;
+            }
+        }
+
+        if (pad.IsConnected)
+        {
+            ReadOnlySpan<Buttons> buttons =
+            [
+                Buttons.A,
+                Buttons.B,
+                Buttons.X,
+                Buttons.Y,
+                Buttons.Back,
+                Buttons.Start,
+                Buttons.DPadUp,
+                Buttons.DPadDown,
+                Buttons.DPadLeft,
+                Buttons.DPadRight,
+                Buttons.LeftShoulder,
+                Buttons.RightShoulder,
+                Buttons.LeftStick,
+                Buttons.RightStick,
+                Buttons.BigButton,
+            ];
+            foreach (Buttons button in buttons)
+            {
+                if (keys.PadPressed(button))
+                {
+                    InputControl control = MonoGameInput.FromButton(button);
+                    if (control != InputControl.None)
+                    {
+                        CaptureBinding(control);
+                        return;
+                    }
+                }
+            }
+
+            if (keys.PreviousPad.Triggers.Left <= 0.5f && pad.Triggers.Left > 0.5f)
+            {
+                CaptureBinding(InputControl.GamepadTriggerLeft);
+                return;
+            }
+
+            if (keys.PreviousPad.Triggers.Right <= 0.5f && pad.Triggers.Right > 0.5f)
+            {
+                CaptureBinding(InputControl.GamepadTriggerRight);
+                return;
+            }
+        }
+
+    }
+
+    /// <inheritdoc />
+    public override void Bind(InterfaceBindings b)
+    {
+        b.Values["hud.keys_button"] = () => Context.Texts.Local("ui.hud.keys_button", "Keys (K)");
+        b.Values["hud.keybindings_prev"] = () => Context.Texts.Local("ui.hud.keybindings_prev", "Prev");
+        b.Values["hud.keybindings_next"] = () => Context.Texts.Local("ui.hud.keybindings_next", "Next");
+        b.Values["hud.keybindings_reset"] = () => Context.Texts.Local("ui.hud.keybindings_reset", "Defaults");
+        b.Flags["window.key_bindings"] = () => IsOpen;
         b.Flags["keybindings.waiting"] = () => BindingWaiting;
-        b.Values["keybindings.title"] = () => Local("ui.keys.title", "Key bindings");
+        b.Values["keybindings.title"] = () => Context.Texts.Local("ui.keys.title", "Key bindings");
         b.Values["keybindings.status"] = KeyBindingsStatus;
         b.Values["keybindings.page"] = () => string.Create(
             CultureInfo.InvariantCulture,
             $"{Math.Clamp(_bindingPage, 0, BindingPageCount - 1) + 1}/{BindingPageCount}");
         b.Lists[KeyBindingsList] = KeyBindingRows;
-        b.Actions["rpg.open_key_bindings"] = () => KeyBindingsOpen = true;
-        b.Actions["rpg.toggle_key_bindings"] = () => KeyBindingsOpen = !KeyBindingsOpen;
-        b.Actions["rpg.close_key_bindings"] = () => KeyBindingsOpen = false;
+        b.Actions["rpg.open_key_bindings"] = () => IsOpen = true;
+        b.Actions["rpg.toggle_key_bindings"] = () => IsOpen = !IsOpen;
+        b.Actions["rpg.close_key_bindings"] = () => IsOpen = false;
         b.Actions["rpg.key_bindings_reset"] = ResetBindings;
         b.Actions["rpg.key_bindings_next"] = NextBindingsPage;
         b.Actions["rpg.key_bindings_prev"] = PreviousBindingsPage;

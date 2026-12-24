@@ -5,6 +5,7 @@ using CryBits.Client.Interface;
 using CryBits.Client.Settings;
 using CryBits.Client.Screens;
 using CryBits.Client.Screens.CombatLog;
+using CryBits.Client.Screens.KeyBindings;
 using CryBits.Client.Screens.Settings;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Screens.Statuses;
@@ -78,10 +79,9 @@ public sealed partial class ClientScreens
         _parts.Add(new StatusesWindow(_context));
         _parts.Add(new TargetWindow(_context));
         _parts.Add(new SettingsWindow(_context));
+        _parts.Add(new KeyBindingsWindow(_context));
         Bind(_bindings);
     }
-
-    private ClientOptions _options => _context.Options.Current;
 
     /// <summary>The player's options.</summary>
     public ClientPreferences Preferences => _context.Options;
@@ -642,7 +642,6 @@ public sealed partial class ClientScreens
         BindWindows(bindings);
         BindParty(bindings);
         BindTrade(bindings);
-        BindKeyBindings(bindings);
         bindings.DynamicValues = ResolveDynamicValue;
         bindings.DynamicPercents = ResolveDynamicPercent;
         bindings.DynamicFlags = ResolveDynamicFlag;
@@ -714,10 +713,6 @@ public sealed partial class ClientScreens
         b.Values["hud.quest_log_title"] = () => Local("ui.hud.quest_log_title", "Quest log");
         b.Values["hud.party_button"] = () => Local("ui.hud.party_button", "Party (P)");
         b.Values["hud.trade_button"] = () => Local("ui.hud.trade_button", "Trade (T)");
-        b.Values["hud.keys_button"] = () => Local("ui.hud.keys_button", "Keys (K)");
-        b.Values["hud.keybindings_prev"] = () => Local("ui.hud.keybindings_prev", "Prev");
-        b.Values["hud.keybindings_next"] = () => Local("ui.hud.keybindings_next", "Next");
-        b.Values["hud.keybindings_reset"] = () => Local("ui.hud.keybindings_reset", "Defaults");
         b.Values["ui.character.confirm_stats"] = () => Local("ui.character.confirm_stats", "Confirm");
         b.Values["ui.character.undo_stats"] = () => Local("ui.character.undo_stats", "Undo");
     }

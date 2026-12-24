@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.KeyBindings;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Screens.Settings;
 using CryBits.Client.Startup;
@@ -69,7 +70,7 @@ public sealed class SettingsScreensTests
         Assert.False(screens.Get<SettingsWindow>().IsOpen);
 
         screens.Bindings.Actions["rpg.open_key_bindings"]();
-        Assert.True(screens.KeyBindingsOpen);
+        Assert.True(screens.Get<KeyBindingsWindow>().IsOpen);
     }
 
     [Fact]
@@ -135,60 +136,60 @@ public sealed class SettingsScreensTests
         int changes = 0;
         screens.Preferences.Changed += _ => changes++;
 
-        Assert.False(screens.KeyBindingsOpen);
+        Assert.False(screens.Get<KeyBindingsWindow>().IsOpen);
         screens.Bindings.Actions["rpg.toggle_key_bindings"]();
-        Assert.True(screens.KeyBindingsOpen);
+        Assert.True(screens.Get<KeyBindingsWindow>().IsOpen);
         Assert.True(screens.Bindings.Flags["window.key_bindings"]());
-        Assert.Equal(4, screens.BindingPageCount);
-        Assert.Equal(10, screens.Bindings.Lists[ClientScreens.KeyBindingsList]().Count);
-        Assert.Equal("P", screens.BindingText(InputAction.Party));
-        Assert.Equal("T", screens.BindingText(InputAction.Trade));
+        Assert.Equal(4, screens.Get<KeyBindingsWindow>().BindingPageCount);
+        Assert.Equal(10, screens.Bindings.Lists[KeyBindingsWindow.KeyBindingsList]().Count);
+        Assert.Equal("P", screens.Get<KeyBindingsWindow>().BindingText(InputAction.Party));
+        Assert.Equal("T", screens.Get<KeyBindingsWindow>().BindingText(InputAction.Trade));
 
-        Assert.True(screens.BeginBinding(InputAction.Party));
-        Assert.True(screens.BindingWaiting);
+        Assert.True(screens.Get<KeyBindingsWindow>().BeginBinding(InputAction.Party));
+        Assert.True(screens.Get<KeyBindingsWindow>().BindingWaiting);
         Assert.True(screens.Bindings.Flags["keybindings.waiting"]());
         Assert.Contains("Party", screens.Bindings.Values["keybindings.status"](), StringComparison.Ordinal);
         Assert.False(screens.InviteToParty(Local));
 
-        Assert.True(screens.CaptureBinding(InputControl.G));
-        Assert.False(screens.BindingWaiting);
+        Assert.True(screens.Get<KeyBindingsWindow>().CaptureBinding(InputControl.G));
+        Assert.False(screens.Get<KeyBindingsWindow>().BindingWaiting);
         Assert.Equal(1, changes);
-        Assert.Equal("G", screens.BindingText(InputAction.Party));
+        Assert.Equal("G", screens.Get<KeyBindingsWindow>().BindingText(InputAction.Party));
         Assert.Contains("G", screens.Bindings.Values["keybindings.status"](), StringComparison.Ordinal);
         Assert.Contains("now G", screens.Bindings.Values["keybindings.status"](), StringComparison.Ordinal);
 
-        Assert.True(screens.BeginBinding(InputAction.Trade));
-        Assert.True(screens.CaptureBinding(InputControl.GamepadY));
-        Assert.Equal("GamepadY", screens.BindingText(InputAction.Trade));
+        Assert.True(screens.Get<KeyBindingsWindow>().BeginBinding(InputAction.Trade));
+        Assert.True(screens.Get<KeyBindingsWindow>().CaptureBinding(InputControl.GamepadY));
+        Assert.Equal("GamepadY", screens.Get<KeyBindingsWindow>().BindingText(InputAction.Trade));
 
         ClientOptions saved = fixture.Store.Load();
         Assert.Equal(InputControl.G, saved.Bindings[InputAction.Party][0].Control);
         Assert.Equal(InputControl.GamepadY, saved.Bindings[InputAction.Trade][0].Control);
         Assert.Equal(saved.Bindings.ToText(), InputActionMap.Parse(saved.Bindings.ToText()).ToText());
 
-        Assert.True(screens.BeginBinding(InputAction.Attack));
-        Assert.True(screens.CancelBindingsCapture());
-        Assert.False(screens.BindingWaiting);
+        Assert.True(screens.Get<KeyBindingsWindow>().BeginBinding(InputAction.Attack));
+        Assert.True(screens.Get<KeyBindingsWindow>().CancelBindingsCapture());
+        Assert.False(screens.Get<KeyBindingsWindow>().BindingWaiting);
         Assert.Contains("cancelled", screens.Bindings.Values["keybindings.status"](), StringComparison.Ordinal);
-        Assert.False(screens.CancelBindingsCapture());
+        Assert.False(screens.Get<KeyBindingsWindow>().CancelBindingsCapture());
 
         screens.Bindings.Actions["rpg.key_bindings_next"]();
-        Assert.Equal(1, screens.BindingPage);
+        Assert.Equal(1, screens.Get<KeyBindingsWindow>().BindingPage);
         screens.Bindings.Actions["rpg.key_bindings_prev"]();
-        Assert.Equal(0, screens.BindingPage);
+        Assert.Equal(0, screens.Get<KeyBindingsWindow>().BindingPage);
         screens.Bindings.Actions["rpg.key_bindings_prev"]();
-        Assert.Equal(3, screens.BindingPage);
-        Assert.Equal(3, screens.Bindings.Lists[ClientScreens.KeyBindingsList]().Count);
+        Assert.Equal(3, screens.Get<KeyBindingsWindow>().BindingPage);
+        Assert.Equal(3, screens.Bindings.Lists[KeyBindingsWindow.KeyBindingsList]().Count);
         Assert.Contains("4/4", screens.Bindings.Values["keybindings.page"](), StringComparison.Ordinal);
 
         screens.Bindings.Actions["rpg.key_bindings_reset"]();
-        Assert.Equal("P", screens.BindingText(InputAction.Party));
-        Assert.Equal("T", screens.BindingText(InputAction.Trade));
+        Assert.Equal("P", screens.Get<KeyBindingsWindow>().BindingText(InputAction.Party));
+        Assert.Equal("T", screens.Get<KeyBindingsWindow>().BindingText(InputAction.Trade));
         Assert.Equal(InputControl.P, fixture.Store.Load().Bindings[InputAction.Party][0].Control);
         Assert.Equal(InputControl.T, fixture.Store.Load().Bindings[InputAction.Trade][0].Control);
         Assert.Equal(3, changes);
         screens.Bindings.Actions["rpg.close_key_bindings"]();
-        Assert.False(screens.KeyBindingsOpen);
+        Assert.False(screens.Get<KeyBindingsWindow>().IsOpen);
     }
 
     [Fact]
