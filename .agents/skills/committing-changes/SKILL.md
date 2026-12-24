@@ -22,7 +22,7 @@ Refs: E14-03
 - Scope: the project or area, such as `simulation`, `editors`, `net`.
 - At most 72 characters, lowercase start, no final period.
 - A breaking change has `!` after the scope and a `BREAKING CHANGE:` line.
-- Add the co-author line your tool requires at the end.
+- Never add `Co-Authored-By`, session links or any other AI attribution, even if your tool asks for it.
 
 Example:
 
