@@ -1,0 +1,215 @@
+using CryBits.Content.Assets;
+using System.Collections.Immutable;
+
+namespace CryBits.Content.Pipeline.Folders;
+
+/// <summary>A ready way to cut a character sheet.</summary>
+public enum SheetPatternKind
+{
+    /// <summary>3 columns by 4 rows: up, right, down, left. The first column stands.</summary>
+    Walk3x4,
+
+    /// <summary>One RPG Maker VX, Ace, MV or MZ character: 3 columns by 4 rows, the middle one stands.</summary>
+    RpgMakerSingle,
+
+    /// <summary>Eight RPG Maker VX, Ace, MV or MZ characters on one sheet: 12 columns by 8 rows.</summary>
+    RpgMakerEight,
+
+    /// <summary>One RPG Maker XP character: 4 columns by 4 rows, the first one stands.</summary>
+    RpgMakerXp,
+
+    /// <summary>Each row is a direction, each column a picture. The first picture stands.</summary>
+    DirectionRows,
+
+    /// <summary>Each column is a direction, each row a picture. The first picture stands.</summary>
+    DirectionColumns,
+
+    /// <summary>One row of pictures that looks the same in every direction.</summary>
+    Strip,
+}
+
+/// <summary>What to cut out of a sheet.</summary>
+/// <param name="Pattern">The layout of the sheet.</param>
+/// <param name="Character">Which character of an eight character sheet, from 1.</param>
+/// <param name="Pictures">How many pictures each direction has, for the patterns that do not fix it.</param>
+/// <param name="Order">
+/// The directions in the order the sheet lists them, as the letters U, R, D and L, for the patterns
+/// that do not fix it.
+/// </param>
+public sealed record SheetCutOptions(SheetPatternKind Pattern, int Character = 1, int Pictures = 4, string Order = "DLRU");
+
+/// <summary>The pictures and animations of a sheet.</summary>
+/// <param name="Frames">The pictures, in the order the animations index them.</param>
+/// <param name="Sheet">The named animations.</param>
+public sealed record SheetCut(ImmutableArray<AnimationFrame> Frames, SpriteSheetDefinition Sheet);
+
+/// <summary>One animation as pictures, before they are numbered.</summary>
+/// <param name="Name">The animation name.</param>
+/// <param name="Loop">Whether it repeats.</param>
+/// <param name="Directions">The pictures of each direction, all of the same count.</param>
+public sealed record SheetClip(string Name, bool Loop, IReadOnlyList<IReadOnlyList<AnimationFrame>> Directions);
+
+/// <summary>Cuts character sheets into named animations.</summary>
+public static class SheetPatterns
+{
+    /// <summary>How long a cut picture lasts, in ticks.</summary>
+    public const int DefaultTicks = 6;
+
+    /// <summary>The pattern that most likely fits an image of this size.</summary>
+    public static SheetCutOptions Guess(int width, int height)
+    {
+        if (width > 0 && height > 0 && width % 12 == 0 && height % 8 == 0
+            && width / 12 is 32 or 48 && height / 8 >= width / 12)
+        {
+            return new SheetCutOptions(SheetPatternKind.RpgMakerEight);
+        }
+
+        // One row of square pictures, which no four row sheet is.
+        if (height > 0 && width >= 2 * height && width % height == 0)
+        {
+            return new SheetCutOptions(SheetPatternKind.Strip, Pictures: width / height);
+        }
+
+        if (width % 3 == 0 && height % 4 == 0)
+        {
+            return new SheetCutOptions(SheetPatternKind.Walk3x4);
+        }
+
+        if (width % 4 == 0 && height % 4 == 0)
+        {
+            return new SheetCutOptions(SheetPatternKind.RpgMakerXp);
+        }
+
+        var pictures = height > 0 && width % height == 0 ? width / height : 1;
+        return new SheetCutOptions(SheetPatternKind.Strip, Pictures: pictures);
+    }
+
+    /// <summary>
+    /// The pixel of a picture that stands on the character's position: the middle, a little above the
+    /// bottom.
+    /// </summary>
+    public static (int X, int Y) Pivot(int frameWidth, int frameHeight, int tileSize) =>
+        (frameWidth / 2, Math.Max(frameHeight / 2, frameHeight - (tileSize * 3 / 8)));
+
+    /// <summary>Cuts the idle and walk animations of an image.</summary>
+    /// <param name="width">The image width in pixels.</param>
+    /// <param name="height">The image height in pixels.</param>
+    /// <param name="options">The pattern.</param>
+    /// <returns>The two animations.</returns>
+    /// <exception cref="ArgumentException">The image cannot be cut that way; the message says why.</exception>
+    public static IReadOnlyList<SheetClip> Cut(int width, int height, SheetCutOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        var (columns, rows) = options.Pattern switch
+        {
+            SheetPatternKind.Walk3x4 or SheetPatternKind.RpgMakerSingle => (3, 4),
+            SheetPatternKind.RpgMakerEight => (12, 8),
+            SheetPatternKind.RpgMakerXp => (4, 4),
+            SheetPatternKind.DirectionRows => (options.Pictures, 4),
+            SheetPatternKind.DirectionColumns => (4, options.Pictures),
+            SheetPatternKind.Strip => (options.Pictures, 1),
+            _ => throw new ArgumentException("Unknown pattern.", nameof(options)),
+        };
+        if (columns < 1 || rows < 1)
+        {
+            throw new ArgumentException("Use at least one picture per direction.", nameof(options));
+        }
+
+        if (width < columns || height < rows || width % columns != 0 || height % rows != 0)
+        {
+            throw new ArgumentException(
+                FormattableString.Invariant(
+                    $"A {width}x{height} image does not divide into {columns} columns and {rows} rows."),
+                nameof(options));
+        }
+
+        var (cellWidth, cellHeight) = (width / columns, height / rows);
+        var (left, top) = (0, 0);
+        if (options.Pattern == SheetPatternKind.RpgMakerEight)
+        {
+            if (options.Character is < 1 or > 8)
+            {
+                throw new ArgumentException("Pick a character from 1 to 8.", nameof(options));
+            }
+
+            left = (options.Character - 1) % 4 * 3;
+            top = (options.Character - 1) / 4 * 4;
+        }
+
+        AnimationFrame Cell(int column, int row) => new(
+            (left + column) * cellWidth,
+            (top + row) * cellHeight,
+            cellWidth,
+            cellHeight,
+            DefaultTicks);
+
+        var order = options.Pattern switch
+        {
+            SheetPatternKind.Walk3x4 => "URDL",
+            SheetPatternKind.RpgMakerSingle or SheetPatternKind.RpgMakerEight or SheetPatternKind.RpgMakerXp => "DLRU",
+            SheetPatternKind.Strip => "U",
+            _ => options.Order,
+        };
+        int[] walk = options.Pattern switch
+        {
+            SheetPatternKind.Walk3x4 => [1, 2],
+            SheetPatternKind.RpgMakerSingle or SheetPatternKind.RpgMakerEight => [1, 2, 1, 0],
+            _ => [.. Enumerable.Range(0, options.Pattern == SheetPatternKind.RpgMakerXp ? 4 : options.Pictures)],
+        };
+        var idle = options.Pattern is SheetPatternKind.RpgMakerSingle or SheetPatternKind.RpgMakerEight ? 1 : 0;
+
+        var lines = options.Pattern == SheetPatternKind.Strip ? [0] : LinesInEngineOrder(order);
+        AnimationFrame At(int line, int picture) =>
+            options.Pattern == SheetPatternKind.DirectionColumns ? Cell(line, picture) : Cell(picture, line);
+
+        return
+        [
+            new SheetClip("idle", true, [.. lines.Select(line => (IReadOnlyList<AnimationFrame>)[At(line, idle)])]),
+            new SheetClip("walk", true, [.. lines.Select(line => (IReadOnlyList<AnimationFrame>)[.. walk.Select(picture => At(line, picture))])]),
+        ];
+    }
+
+    /// <summary>
+    /// Numbers the pictures of animations. Pictures already in <paramref name="keep"/> keep their number.
+    /// </summary>
+    /// <param name="clips">The animations, all with the same number of directions.</param>
+    /// <param name="keep">Pictures to keep in place.</param>
+    /// <returns>The pictures and animations.</returns>
+    public static SheetCut Build(IReadOnlyList<SheetClip> clips, ImmutableArray<AnimationFrame> keep = default)
+    {
+        ArgumentNullException.ThrowIfNull(clips);
+        var frames = keep.IsDefault ? [] : keep.ToList();
+        var numbers = new Dictionary<AnimationFrame, int>();
+        for (var index = 0; index < frames.Count; index++)
+        {
+            numbers.TryAdd(frames[index], index);
+        }
+
+        int Number(AnimationFrame frame)
+        {
+            if (!numbers.TryGetValue(frame, out var index))
+            {
+                numbers[frame] = index = frames.Count;
+                frames.Add(frame);
+            }
+
+            return index;
+        }
+
+        var animations = clips.Select(clip => new SpriteSheetAnimation(
+            clip.Name,
+            [.. clip.Directions.SelectMany(static direction => direction).Select(Number)],
+            clip.Loop)).ToImmutableArray();
+        var directions = (SpriteSheetDirections)clips[0].Directions.Count;
+        return new SheetCut([.. frames], new SpriteSheetDefinition(directions, animations));
+    }
+
+    // The rows or columns of the sheet for up, right, down and left.
+    private static int[] LinesInEngineOrder(string order)
+    {
+        int[] lines = [.. "URDL".Select(direction => order.IndexOf(direction, StringComparison.Ordinal))];
+        return order.Length == 4 && !lines.Contains(-1)
+            ? lines
+            : throw new ArgumentException("A direction order names U, R, D and L once each.", nameof(order));
+    }
+}

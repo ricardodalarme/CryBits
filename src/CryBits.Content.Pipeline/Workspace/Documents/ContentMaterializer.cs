@@ -81,7 +81,7 @@ internal static class ContentMaterializer
             baseSnapshot.SchemaVersion,
             materializedDefinitions,
             MaterializeMaps(baseSnapshot.Maps, overlay),
-            baseSnapshot.Assets,
+            MaterializeAssets(baseSnapshot.Assets, overlay),
             MaterializeRules(baseSnapshot.Rules, overlay),
             MaterializeLocalization(baseSnapshot.Localization, overlay));
     }
@@ -179,10 +179,19 @@ internal static class ContentMaterializer
             source.SchemaVersion,
             definitions,
             new MapCatalog(maps),
-            source.Assets,
+            new AssetCatalog(documents.Documents.Values.OfType<AssetDescriptor>()),
             rules,
             BuildLocalization(source.Localization.FallbackLocale, documents));
     }
+
+    // Edits change what an asset says about itself; only an import adds or removes one.
+    private static AssetCatalog MaterializeAssets(
+        AssetCatalog baseAssets,
+        IReadOnlyDictionary<DocumentPath, object?> overlay) =>
+        overlay.Keys.Any(static path => path.Kind == DocumentKind.Asset)
+            ? new AssetCatalog(baseAssets.Items.Select(asset =>
+                overlay.GetValueOrDefault(DocumentPath.Asset(asset.Id)) as AssetDescriptor ?? asset))
+            : baseAssets;
 
     private static DefinitionSet MaterializeModuleCatalogs(
         DefinitionSet baseDefinitions,

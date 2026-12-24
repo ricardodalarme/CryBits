@@ -6,7 +6,7 @@ public enum AssetUse
     /// <summary>A sheet of map tiles.</summary>
     Tiles,
 
-    /// <summary>A character sheet of 3 columns by 4 rows: up, right, down and left.</summary>
+    /// <summary>A character sheet, cut by the layout its size suggests.</summary>
     Character,
 
     /// <summary>A picture of an item.</summary>

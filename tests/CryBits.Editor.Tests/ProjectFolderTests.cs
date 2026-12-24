@@ -98,7 +98,7 @@ public sealed class ProjectFolderTests : IDisposable
         using var provider = Build(out var shell);
         await shell.NewProjectAsync(Game, ct);
         var picture = Path.Combine(_root, "odd.png");
-        File.WriteAllBytes(picture, Picture(100, 100));
+        File.WriteAllBytes(picture, Picture(101, 103));
         var before = Snapshot();
 
         await shell.ImportAssetAsync(picture, AssetUse.Character);

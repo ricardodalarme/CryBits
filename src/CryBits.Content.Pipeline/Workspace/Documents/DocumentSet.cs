@@ -84,6 +84,11 @@ internal sealed class DocumentSet
 
         documents.Add(DocumentPath.Rules(), snapshot.Rules);
 
+        foreach (var asset in snapshot.Assets.Items)
+        {
+            documents.Add(DocumentPath.Asset(asset.Id), asset);
+        }
+
         foreach (var locale in snapshot.Localization.SortedLocales)
         {
             var catalog = snapshot.Localization.Locales[locale];
