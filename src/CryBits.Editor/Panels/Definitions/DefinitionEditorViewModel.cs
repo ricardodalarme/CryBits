@@ -74,6 +74,10 @@ public readonly record struct DefinitionEditorKind
         new("Shops", "shop", "shop", typeof(ShopDefinition), DefinitionKind.Shop);
 
     /// <summary>A dialogue tree.</summary>
+    public static readonly DefinitionEditorKind Event =
+        new("Events", "event", "event", typeof(EventDefinition), DefinitionKind.Event);
+
+    /// <summary>Conversations.</summary>
     public static readonly DefinitionEditorKind Dialogue =
         new("Dialogues", "dialogue", "dialogue", typeof(DialogueDefinition), DefinitionKind.Dialogue);
 
@@ -171,6 +175,7 @@ public readonly record struct DefinitionEditorKind
             DefinitionKind.Status => Status,
             DefinitionKind.Spell => Spell,
             DefinitionKind.LootTable => LootTable,
+            DefinitionKind.Event => Event,
             _ => null,
         };
 
@@ -225,6 +230,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DefinitionEditorKind.Status,
         DefinitionEditorKind.Spell,
         DefinitionEditorKind.LootTable,
+        DefinitionEditorKind.Event,
     ];
 
     private readonly ObservableCollection<DefinitionListEntry> _definitions = [];
@@ -276,6 +282,8 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         SpellForm = new DefinitionForm(typeof(SpellDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         LootTableForm = new DefinitionForm(typeof(LootTableDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         DialogueForm = new DialogueEditorForm();
+        EventForm = new EventEditorForm(assetName);
+        EventForm.EditStaged += OnFormEditStaged;
         foreach (var form in GeneratedForms)
         {
             form.EditStaged += OnFormEditStaged;
@@ -370,6 +378,15 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
     /// <summary>Whether the dialogue editor is active.</summary>
     public bool IsDialogueKind => SelectedKind == DefinitionEditorKind.Dialogue;
+
+    /// <summary>Whether the event editor is active.</summary>
+    public bool IsEventKind => SelectedKind == DefinitionEditorKind.Event;
+
+    /// <summary>Whether a generated form is active rather than a purpose-built editor.</summary>
+    public bool IsGeneratedKind => !IsDialogueKind && !IsEventKind;
+
+    /// <summary>The event editor.</summary>
+    public EventEditorForm EventForm { get; }
 
     /// <summary>Whether the quest form is active.</summary>
     public bool IsQuestKind => SelectedKind == DefinitionEditorKind.Quest;
@@ -473,7 +490,9 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
     /// <summary>Whether the selected form edits a definition that does not exist in the draft yet.</summary>
     public bool IsNewSelection =>
-        SelectedKind == DefinitionEditorKind.Dialogue ? DialogueForm.IsNew : CurrentGeneratedForm?.IsNew == true;
+        SelectedKind == DefinitionEditorKind.Dialogue ? DialogueForm.IsNew
+        : SelectedKind == DefinitionEditorKind.Event ? EventForm.IsNew
+        : CurrentGeneratedForm?.IsNew == true;
 
     private IEnumerable<DefinitionForm> GeneratedForms =>
         new[]
@@ -565,6 +584,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         }
 
         DialogueForm.AttachSession(session);
+        EventForm.AttachSession(session);
         Reload();
     }
 
@@ -592,6 +612,8 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         _moduleForms.Clear();
         DialogueForm.AttachSession(null);
         DialogueForm.Clear();
+        EventForm.AttachSession(null);
+        EventForm.Clear();
         _draft = null;
         _kinds.Clear();
         _kinds.AddRange(BuiltInKinds);
@@ -645,6 +667,12 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             var staged = DialogueForm.Commit();
             Status = staged ? "Dialogue changes staged." : "No dialogue changes.";
             RefreshDiagnostics();
+            return;
+        }
+
+        if (SelectedKind == DefinitionEditorKind.Event)
+        {
+            Status = EventForm.Commit() ? "Event added." : "Changes are staged as you edit.";
             return;
         }
 
@@ -903,6 +931,11 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             return DialogueForm.Id;
         }
 
+        if (SelectedKind == DefinitionEditorKind.Event)
+        {
+            return EventForm.Id;
+        }
+
         return CurrentGeneratedForm?.Id ?? Guid.Empty;
     }
 
@@ -958,6 +991,14 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                         DefinitionEditorKind.Dialogue,
                         definition.Id.Value,
                         DialogueLabel.For(definition, draft.Localization)));
+                }
+
+                break;
+
+            case DefinitionKind.Event:
+                foreach (var definition in draft.Definitions.Events.Items)
+                {
+                    AddEntry(DefinitionEditorKind.Event, definition.Id.Value, definition.Name);
                 }
 
                 break;
@@ -1113,6 +1154,10 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
                     .TryGet(new ContentId<DialogueDefinition>(entry.Id), out var dialogue)
                     ? dialogue
                     : null;
+            case DefinitionKind.Event:
+                return _draft.Definitions.Events.TryGet(new ContentId<EventDefinition>(entry.Id), out var mapEvent)
+                    ? mapEvent
+                    : null;
             case DefinitionKind.Quest:
                 return _draft.Definitions.Get<QuestDefinition>()
                     .TryGet(new ContentId<QuestDefinition>(entry.Id), out var quest)
@@ -1205,6 +1250,14 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             return;
         }
 
+        if (_kind == DefinitionEditorKind.Event)
+        {
+            EventForm.Load((EventDefinition)definition, _draft!);
+            OnPropertyChanged(nameof(ActiveAdapter));
+            RefreshDiagnostics();
+            return;
+        }
+
         var form = CurrentGeneratedForm;
         if (form is not null)
         {
@@ -1227,6 +1280,12 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             }
 
             OnPropertyChanged(nameof(ActiveAdapter));
+            return;
+        }
+
+        if (_kind == DefinitionEditorKind.Event)
+        {
+            EventForm.Sync(_draft, definition as EventDefinition);
             return;
         }
 
@@ -1257,6 +1316,15 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         if (_kind == DefinitionEditorKind.Dialogue)
         {
             DialogueForm.StartNew(_draft);
+            OnPropertyChanged(nameof(ActiveAdapter));
+            OnPropertyChanged(nameof(IsNewSelection));
+            RefreshDiagnostics();
+            return;
+        }
+
+        if (_kind == DefinitionEditorKind.Event)
+        {
+            EventForm.StartNew(_draft);
             OnPropertyChanged(nameof(ActiveAdapter));
             OnPropertyChanged(nameof(IsNewSelection));
             RefreshDiagnostics();
@@ -1314,6 +1382,8 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         OnPropertyChanged(nameof(IsNpcKind));
         OnPropertyChanged(nameof(IsShopKind));
         OnPropertyChanged(nameof(IsDialogueKind));
+        OnPropertyChanged(nameof(IsEventKind));
+        OnPropertyChanged(nameof(IsGeneratedKind));
         OnPropertyChanged(nameof(IsQuestKind));
         OnPropertyChanged(nameof(IsStatKind));
         OnPropertyChanged(nameof(CanRollLoot));
