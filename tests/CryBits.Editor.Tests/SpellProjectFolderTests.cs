@@ -2,6 +2,7 @@ using CryBits.Content.Definitions;
 using CryBits.Editor.Folders;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
+using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Services;
 
 namespace CryBits.Editor.Tests;
@@ -33,6 +34,19 @@ public sealed class SpellProjectFolderTests : IDisposable
         await Save(_ => new RemoveDefinitionEdit<SpellDefinition>(dash.Id));
         Assert.DoesNotContain(Spells(), spell => spell.Id == id || spell.Id == dash.Id);
         Assert.Equal(statuses, ProjectFolder.Open(_game).Snapshot.Definitions.Statuses.Items.Count);
+    }
+
+    [Fact]
+    public void A_spell_without_a_projectile_or_a_sound_is_complete()
+    {
+        var folder = ProjectFolder.Open(_game);
+        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        var mend = Spells().Single(static spell => spell.Key == "mend") with { CastSound = AssetId.Empty };
+        var form = new DefinitionForm(typeof(SpellDefinition), DefinitionFormRegistry.Default, session);
+
+        form.LoadExisting(mend);
+
+        Assert.Empty(form.Issues);
     }
 
     private IReadOnlyList<SpellDefinition> Spells() =>
