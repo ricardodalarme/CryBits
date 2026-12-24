@@ -63,8 +63,8 @@ public sealed class EventSystem : ISystem
     public const int InteractionRange = WorldUnits.PerTile + (WorldUnits.PerTile / 2);
 
     /// <summary>
-    /// How long an event may keep a player still without asking them anything, in ticks. A longer one is
-    /// ended, so a mistake in it cannot lock a character up.
+    /// How long an event that repeats may keep a player still without asking them anything, in ticks. Past
+    /// that it is ended, so a mistake in it cannot lock a character up.
     /// </summary>
     public const int MaxHeldTicks = 30 * 120;
 
@@ -536,7 +536,7 @@ public sealed class EventSystem : ISystem
             return;
         }
 
-        if (session.HeldSince >= 0 && context.Tick.Tick.Value - session.HeldSince > MaxHeldTicks)
+        if (session.HeldSince >= 0 && session.Looped && context.Tick.Tick.Value - session.HeldSince > MaxHeldTicks)
         {
             End(key, session);
             Write(context.World, actor, views.WithPrompt(default));
@@ -564,6 +564,8 @@ public sealed class EventSystem : ISystem
             switch (step.Command)
             {
                 case null:
+                    // Only the end of a repeat jumps back.
+                    session.Looped |= step.Jump <= run.Step;
                     run = run with { Step = step.Jump };
                     break;
                 case IfCommand branch:
@@ -578,6 +580,7 @@ public sealed class EventSystem : ISystem
                 case SayCommand:
                     Ask(context, actor, run, 0, views);
                     session.HeldSince = -1;
+                    session.Looped = false;
                     Save(key, run);
                     session.Taken = 0;
                     return;
@@ -605,6 +608,7 @@ public sealed class EventSystem : ISystem
 
                     Ask(context, actor, run, offered, views);
                     session.HeldSince = -1;
+                    session.Looped = false;
                     Save(key, run);
                     session.Taken = 0;
                     return;
@@ -681,6 +685,7 @@ public sealed class EventSystem : ISystem
         if (!hold)
         {
             session.HeldSince = -1;
+            session.Looped = false;
         }
         else if (session.HeldSince < 0)
         {
@@ -977,6 +982,7 @@ public sealed class EventSystem : ISystem
         session.WalkStep = -1;
         session.TakenSince = -1;
         session.HeldSince = -1;
+        session.Looped = false;
         _variables.SetText(VariableScope.Character, key.Value, EventRun.Key, string.Empty);
         session.Taken = 0;
         session.WaitStep = -1;
@@ -1016,6 +1022,7 @@ public sealed class EventSystem : ISystem
         public EntityHandle Walker;
         public long TakenSince = -1;
         public long HeldSince = -1;
+        public bool Looped;
         public long ResumeAt;
         public readonly HashSet<Guid> Standing = [];
     }

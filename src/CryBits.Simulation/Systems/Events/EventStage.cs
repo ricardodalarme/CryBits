@@ -63,7 +63,7 @@ public sealed class EventStage
     /// Records that a walk is over, arrived or blocked. An NPC of a scene is kept at its place until
     /// <see cref="Release"/>; one on its way back takes its next leg.
     /// </summary>
-    public void Arrive(EntityHandle entity, bool keep)
+    public void Arrive(EntityHandle entity, bool keep, bool reached = false)
     {
         if (!_walks.TryGetValue(entity, out var walk))
         {
@@ -85,6 +85,16 @@ public sealed class EventStage
         }
         else if (keep)
         {
+            // A scene that walked it back to a point it passed leaves nothing from there on to retrace.
+            if (reached && _trails.TryGetValue(entity, out var passed) && passed.IndexOf(walk.Target) is var at and >= 0)
+            {
+                passed.RemoveRange(at, passed.Count - at);
+                if (passed.Count == 0)
+                {
+                    _trails.Remove(entity);
+                }
+            }
+
             _walks[entity] = walk with { Arrived = true };
         }
         else

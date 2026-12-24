@@ -267,7 +267,7 @@ public sealed class MovementSystem : ISystem
         var speed = (int)Math.Min(distance, StatusRules.ScaleMoveSpeed(context.Content, world, handle, walk));
         if (scene.Arrived || speed <= 0)
         {
-            _stage!.Arrive(handle, keep: world.Has<NpcState>(handle));
+            _stage!.Arrive(handle, keep: world.Has<NpcState>(handle), reached: from == scene.Target);
             Stop(world, handle, movement);
             return;
         }
@@ -277,7 +277,8 @@ public sealed class MovementSystem : ISystem
         var arrived = !moved || distance <= speed;
         if (arrived)
         {
-            _stage!.Arrive(handle, keep: world.Has<NpcState>(handle));
+            _stage!.Arrive(
+                handle, keep: world.Has<NpcState>(handle), reached: world.Read<Position>(handle).World == scene.Target);
         }
 
         // Ending with no heading keeps a player from coasting on after the scene.

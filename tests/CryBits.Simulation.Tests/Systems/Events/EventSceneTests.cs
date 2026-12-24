@@ -195,6 +195,50 @@ public sealed class EventSceneTests
         Assert.False(game.Prompt(player).IsOpen);
     }
 
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void An_npc_a_scene_walked_back_itself_stays_home_afterwards(int rounds)
+    {
+        EventCommand[] there = [new WalkCommand(Kit.Plain, Direction.Down, 3), new SayCommand(new("event.hello"))];
+        EventCommand[] back = [new WalkCommand(Kit.Plain, Direction.Up, 3)];
+        var game = new Game(holds: true, [.. Enumerable.Repeat(there.Concat(back), rounds).SelectMany(static x => x)]);
+        var player = game.Join(1);
+        var npc = game.World.AddNpc(50, new TilePosition(6, 1), Kit.Plain);
+        var home = game.Position(npc);
+        game.Use(player);
+        for (var round = 0; round < rounds; round++)
+        {
+            game.Run(120);
+            game.Continue(player);
+        }
+
+        for (var tick = 0; tick < 200 && game.Prompt(player).IsOpen; tick++)
+        {
+            game.Run(1);
+        }
+
+        Assert.False(game.Prompt(player).IsOpen);
+        for (var tick = 0; tick < 200; tick++)
+        {
+            Assert.Equal(home, game.Position(npc));
+            game.Run(1);
+        }
+    }
+
+    [Fact]
+    public void A_long_wait_that_does_not_repeat_is_left_to_finish()
+    {
+        var game = new Game(holds: true, new WaitCommand(EventSystem.MaxHeldTicks + 300), new SayCommand(new("event.hello")));
+        var player = game.Join(1);
+
+        game.Use(player);
+        game.Run(EventSystem.MaxHeldTicks + 330);
+
+        Assert.True(game.Prompt(player).IsOpen);
+        Assert.Equal(1, game.Prompt(player).Step);
+    }
+
     [Fact]
     public void A_scene_holds_the_player_through_a_wait_and_ignores_their_input()
     {
