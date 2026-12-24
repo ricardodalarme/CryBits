@@ -10,7 +10,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client.Tests;
+namespace CryBits.Client.Tests.Screens.Hud;
 
 public sealed class ScreenBindingTests
 {

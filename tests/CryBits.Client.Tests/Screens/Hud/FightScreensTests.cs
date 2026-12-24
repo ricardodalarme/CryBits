@@ -11,7 +11,7 @@ using CryBits.Contracts.Commands;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client.Tests;
+namespace CryBits.Client.Tests.Screens.Hud;
 
 /// <summary>Verifies client-side combat state tracking, logout refusal with countdown, and fair-play refusal copy.</summary>
 public sealed class FightScreensTests

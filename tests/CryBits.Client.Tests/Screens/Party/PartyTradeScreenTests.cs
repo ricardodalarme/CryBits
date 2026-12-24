@@ -16,7 +16,7 @@ using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
 using PartyChange = CryBits.Contracts.Events.PartyChangeKind;
 
-namespace CryBits.Client.Tests;
+namespace CryBits.Client.Tests.Screens.Party;
 
 /// <summary>The party and trade windows: commands, waiting states, refusals and server events.</summary>
 public sealed class PartyTradeScreenTests

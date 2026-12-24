@@ -25,7 +25,7 @@ using CryBits.Networking.Snapshots;
 using CryBits.Networking.Versioning;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client.Tests.Interface;
+namespace CryBits.Client.Tests.Screens.Inventory;
 
 public sealed class ItemGridScreenTests
 {

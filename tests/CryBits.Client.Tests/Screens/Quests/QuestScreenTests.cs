@@ -14,7 +14,7 @@ using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
 using CryBits.Server.Replication;
 
-namespace CryBits.Client.Tests;
+namespace CryBits.Client.Tests.Screens.Quests;
 
 /// <summary>The quest tracker and log read the replicated QuestLog and localize its content.</summary>
 public sealed class QuestScreenTests

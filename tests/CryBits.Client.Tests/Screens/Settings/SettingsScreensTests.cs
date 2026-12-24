@@ -17,7 +17,7 @@ using CryBits.Client.Tests.Replication;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client.Tests;
+namespace CryBits.Client.Tests.Screens.Settings;
 
 /// <summary>Settings, key bindings, window positions and their options file.</summary>
 public sealed class SettingsScreensTests

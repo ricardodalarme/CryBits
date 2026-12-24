@@ -1,5 +1,5 @@
 using CryBits.Client.Screens.Menus;
-namespace CryBits.Client.Tests;
+namespace CryBits.Client.Tests.Screens.Menus;
 
 public sealed class AccountCheckTests
 {

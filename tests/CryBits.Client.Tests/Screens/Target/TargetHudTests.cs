@@ -15,7 +15,7 @@ using CryBits.Networking.Snapshots;
 using CryBits.Client.Tests.Replication;
 using EntityKind = CryBits.Contracts.Events.EntityKind;
 
-namespace CryBits.Client.Tests;
+namespace CryBits.Client.Tests.Screens.Target;
 
 /// <summary>The HUD target display follows the selected or fought NPC, its live health, and hides when gone.</summary>
 public sealed class TargetHudTests

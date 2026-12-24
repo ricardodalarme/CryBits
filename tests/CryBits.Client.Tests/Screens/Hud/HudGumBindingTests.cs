@@ -15,7 +15,7 @@ using CryBits.Client.Settings;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client.Tests;
+namespace CryBits.Client.Tests.Screens.Hud;
 
 /// <summary>Headless checks that the Gum HUD contains and binds the new windows.</summary>
 public sealed class HudGumBindingTests

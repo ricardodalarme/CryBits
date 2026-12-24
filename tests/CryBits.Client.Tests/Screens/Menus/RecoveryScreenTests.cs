@@ -11,7 +11,7 @@ using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client.Tests;
+namespace CryBits.Client.Tests.Screens.Menus;
 
 /// <summary>The recover and account screens: recovery by code, email, password change and deletion.</summary>
 public sealed class RecoveryScreenTests

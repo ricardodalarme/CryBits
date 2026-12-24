@@ -18,7 +18,7 @@ using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client.Tests;
+namespace CryBits.Client.Tests.Screens.Dialogue;
 
 /// <summary>The dialogue panel filters offered choices, shows localized text and sends answers.</summary>
 public sealed class DialogueScreenTests
