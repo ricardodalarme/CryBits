@@ -38,6 +38,8 @@ public sealed class TickRecorder : IDisposable
         _eventful = false;
     }
 
+    internal void Day(int day) => Write(new RecordedDay(_tick, day));
+
     internal void Joined(SessionId session, CharacterRecord character)
     {
         _joined.Add(session.Value);

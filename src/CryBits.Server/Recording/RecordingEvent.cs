@@ -12,6 +12,7 @@ namespace CryBits.Server.Recording;
 [JsonDerivedType(typeof(RecordedCommand), "command")]
 [JsonDerivedType(typeof(RecordedLeave), "leave")]
 [JsonDerivedType(typeof(RecordedHash), "hash")]
+[JsonDerivedType(typeof(RecordedDay), "day")]
 public abstract record RecordingEvent(long Tick)
 {
     /// <summary>How events are written and read.</summary>
@@ -41,6 +42,11 @@ public sealed record RecordedCommand(long Tick, Guid Session, int Channel, uint 
 /// <param name="Tick">The tick that removed it.</param>
 /// <param name="Session">The session that ended.</param>
 public sealed record RecordedLeave(long Tick, Guid Session) : RecordingEvent(Tick);
+
+/// <summary>The day changed, as daily quests count days.</summary>
+/// <param name="Tick">The first tick that saw the day.</param>
+/// <param name="Day">Days since the Unix epoch.</param>
+public sealed record RecordedDay(long Tick, int Day) : RecordingEvent(Tick);
 
 /// <summary>The state of every zone after a tick.</summary>
 /// <param name="Tick">The tick.</param>
