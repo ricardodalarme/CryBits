@@ -82,7 +82,7 @@ internal sealed class DamageEffectHandler : IEffectHandler<DamageEffect>
 
         // Effect damage reports the hit points it removed, not the overkill.
         var applied = result with { FinalDamage = removed };
-        DamageResolver.Emit(context.Events, context.Source, context.Target, context.Tick.Tick, in applied);
+        DamageResolver.Emit(context.Events, context.Source, context.Target, context.Tick.Tick, in applied, DamageSource.Effect);
         return true;
     }
 }

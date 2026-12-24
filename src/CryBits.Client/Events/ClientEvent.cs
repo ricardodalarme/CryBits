@@ -140,6 +140,9 @@ public readonly record struct ClientEvent(
     ContentId<ItemDefinition> Item,
     string? Message)
 {
+    /// <summary>Gets what did the damage, for <see cref="ClientEventKind.Damage"/>.</summary>
+    public DamageSource Source { get; init; }
+
     /// <summary>Gets the shop, for <see cref="ClientEventKind.ShopOpened"/>.</summary>
     public ContentId<ShopDefinition> ShopId { get; init; }
 
@@ -217,6 +220,7 @@ public readonly record struct ClientEvent(
     /// <param name="critical">Whether the hit was critical.</param>
     /// <param name="outcome">The hit outcome (normal, crit, miss, dodge, block, immune, absorbed, heal).</param>
     /// <param name="shieldAbsorbed">Amount of damage absorbed by shields.</param>
+    /// <param name="source">What did it.</param>
     /// <returns>The event.</returns>
     public static ClientEvent Damage(
         ulong serverTick,
@@ -225,10 +229,14 @@ public readonly record struct ClientEvent(
         int amount,
         bool critical,
         HitOutcome outcome = HitOutcome.Normal,
-        int shieldAbsorbed = 0)
+        int shieldAbsorbed = 0,
+        DamageSource source = DamageSource.Swing)
     {
         var resolved = outcome == HitOutcome.Normal && critical ? HitOutcome.Critical : outcome;
-        return new(ClientEventKind.Damage, serverTick, attacker, victim, amount, shieldAbsorbed, (int)resolved, default, default, null);
+        return new(ClientEventKind.Damage, serverTick, attacker, victim, amount, shieldAbsorbed, (int)resolved, default, default, null)
+        {
+            Source = source,
+        };
     }
 
     /// <summary>Creates an event cue. <c>Message</c> is the event, <c>Amount</c> the page and <c>Detail</c> the step.</summary>

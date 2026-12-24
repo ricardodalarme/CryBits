@@ -1801,7 +1801,8 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
                             damage.Amount,
                             damage.Critical,
                             damage.Outcome,
-                            damage.ShieldAbsorbed));
+                            damage.ShieldAbsorbed,
+                            damage.Source));
                     _eventCount++;
                 }
 

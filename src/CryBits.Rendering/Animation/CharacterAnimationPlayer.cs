@@ -185,7 +185,7 @@ public static class CharacterAnimationSelector
         var ofEvent = cue is { } active && active.Animation == animation && animation != CharacterAnimation.Idle
             && IsCueActive(asset, active, tick);
         if (!ofEvent && animation == CharacterAnimation.Idle
-            && cue is { Emote: { } emote } wanted && tick >= wanted.EmoteStartTick
+            && cue is { Emote: { } emote } wanted && unchecked((long)(tick - wanted.EmoteStartTick)) >= 0
             && sheet.TryGetAnimation(emote, out var own))
         {
             var (last, since, _) = Follow(asset, sheet, own!, tick - wanted.EmoteStartTick);

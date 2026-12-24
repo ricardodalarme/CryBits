@@ -23,7 +23,8 @@ public readonly partial record struct DamageDealt(
     bool Critical,
     ulong Tick,
     HitOutcome Outcome = HitOutcome.Normal,
-    int ShieldAbsorbed = 0);
+    int ShieldAbsorbed = 0,
+    DamageSource Source = DamageSource.Swing);
 
 /// <summary>A spell was started, cast, interrupted or learned.</summary>
 [Message("rpg.spell_notice")]

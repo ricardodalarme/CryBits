@@ -232,7 +232,7 @@ public sealed class StatusSystem : ISystem
             DamageResolver.ApplyToTarget(world, target, in result, drainShields: false);
             vitals = world.Read<VitalsComponent>(target);
             FightRules.RecordHit(context.Content, world, context.Tick, casterHandle, target);
-            DamageResolver.Emit(context.Events, casterHandle, target, context.Tick.Tick, in result);
+            DamageResolver.Emit(context.Events, casterHandle, target, context.Tick.Tick, in result, DamageSource.Effect);
         }
 
         if (def.PeriodicHeal > 0 && !vitals.IsDead)

@@ -145,7 +145,14 @@ public static class DamageResolver
     /// <param name="target">The entity that took it.</param>
     /// <param name="tick">The running tick.</param>
     /// <param name="result">What the pipeline decided.</param>
-    public static void Emit(EventBuffer? events, EntityHandle attacker, EntityHandle target, Tick tick, in DamageResult result)
+    /// <param name="source">What did it.</param>
+    public static void Emit(
+        EventBuffer? events,
+        EntityHandle attacker,
+        EntityHandle target,
+        Tick tick,
+        in DamageResult result,
+        DamageSource source)
     {
         if (events is null)
         {
@@ -153,7 +160,7 @@ public static class DamageResolver
         }
 
         var amount = result.Outcome == HitOutcome.Heal ? result.Healing : result.FinalDamage;
-        events.Emit(new DamageDealtEvent(attacker, target, amount, result.IsCritical, tick, result.Outcome, result.ShieldAbsorbed));
+        events.Emit(new DamageDealtEvent(attacker, target, amount, result.IsCritical, tick, result.Outcome, result.ShieldAbsorbed, source));
     }
 
     private static DamageCategory CategoryOf(ContentSnapshot content, ContentId<DamageTypeDefinition>? type) =>
@@ -168,7 +175,7 @@ public static class DamageResolver
         {
             // A healer who is gone still leaves a number over the one healed.
             events?.Emit(new DamageDealtEvent(
-                healer.IsNone ? target : healer, target, restored, false, tick, HitOutcome.Heal, 0));
+                healer.IsNone ? target : healer, target, restored, false, tick, HitOutcome.Heal, 0, DamageSource.Effect));
         }
     }
 

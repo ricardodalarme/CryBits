@@ -13,6 +13,20 @@ public enum DamageCategory : byte
     Pure = 2,
 }
 
+/// <summary>What did the damage or healing, so only a weapon shows its wielder attacking.</summary>
+/// <remarks>Wire-stable values; append only, never renumber.</remarks>
+public enum DamageSource : byte
+{
+    /// <summary>A weapon or bare hand that reaches the target: the blow lands with the attack pose.</summary>
+    Swing = 0,
+
+    /// <summary>A weapon's projectile arriving.</summary>
+    Shot = 1,
+
+    /// <summary>A spell, an item, a status or anything else that is not an attack.</summary>
+    Effect = 2,
+}
+
 /// <summary>The visible outcome of one hit or damage attempt.</summary>
 /// <remarks>Wire-stable values; append only, never renumber.</remarks>
 public enum HitOutcome : byte

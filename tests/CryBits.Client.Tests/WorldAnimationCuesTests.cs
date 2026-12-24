@@ -1,5 +1,7 @@
 using CryBits.Client.Events;
 using CryBits.Client.World;
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Animation;
 using CryBits.Rendering.Views;
@@ -57,6 +59,34 @@ public sealed class WorldAnimationCuesTests
         cues.Follow(Self, moving: false, new EmoteView(string.Empty, 0), tick: 13);
 
         Assert.Null(cues.CueFor(Self));
+    }
+
+    /// <summary>A spell's own damage keeps the cast pose; a weapon's still shows the attack.</summary>
+    [Fact]
+    public void Spell_damage_does_not_replace_the_cast_pose()
+    {
+        var cues = new WorldAnimationCues();
+
+        cues.Record(ClientEvent.Spell(1, Self, Spider, Guid.NewGuid(), SpellEventKind.Cast), tick: 10);
+        cues.Record(ClientEvent.Damage(1, Self, Spider, 18, critical: false, source: DamageSource.Effect), tick: 11);
+
+        Assert.Equal(new CharacterAnimationCue(CharacterAnimation.Cast, 10), cues.CueFor(Self));
+        Assert.Equal(CharacterAnimation.Hurt, cues.CueFor(Spider)!.Value.Animation);
+
+        cues.Record(ClientEvent.Damage(2, Self, Spider, 3, critical: false), tick: 12);
+
+        Assert.Equal(CharacterAnimation.Attack, cues.CueFor(Self)!.Value.Animation);
+    }
+
+    /// <summary>A character who comes into view shows an old animation where it is by now.</summary>
+    [Fact]
+    public void An_old_own_animation_is_not_started_over()
+    {
+        var cues = new WorldAnimationCues();
+
+        cues.Follow(Self, moving: false, new EmoteView("wave", 40), tick: 500, serverTick: 340);
+
+        Assert.Equal(200UL, cues.CueFor(Self)!.Value.EmoteStartTick);
     }
 
     /// <summary>Being hit remembers the swing it interrupted, through more than one hit.</summary>

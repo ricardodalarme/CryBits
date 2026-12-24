@@ -650,7 +650,13 @@ public sealed class CombatSystem : ISystem
 
         FightRules.RecordHit(context.Content, world, context.Tick, attacker, target);
 
-        DamageResolver.Emit(context.Events, attacker, target, context.Tick.Tick, in resolved);
+        DamageResolver.Emit(
+            context.Events,
+            attacker,
+            target,
+            context.Tick.Tick,
+            in resolved,
+            attack is { Shape: WeaponShape.Projectile } ? DamageSource.Shot : DamageSource.Swing);
     }
 
     private enum CombatStat
