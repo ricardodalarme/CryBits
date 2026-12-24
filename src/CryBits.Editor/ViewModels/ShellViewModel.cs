@@ -92,7 +92,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         _tilesetModule = new TilesetEditorViewModel(_images);
         _tilesetModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
         _tilesetModule.EditStaged += OnModuleEditStaged;
-        _animationsModule = new AnimationsViewModel(_images);
+        _animationsModule = new AnimationsViewModel(_images) { ImportPictures = ImportPicturesAsync };
         _animationsModule.EditStaged += OnModuleEditStaged;
         _localizationModule = new LocalizationEditorViewModel();
         _localizationModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;

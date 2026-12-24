@@ -182,7 +182,27 @@ public sealed partial class ShellViewModel
             .ConfigureAwait(true);
 
     /// <summary>Copies an image or sound into the open folder and lists it in the game.</summary>
-    public async Task ImportAssetAsync(string file, AssetUse use)
+    public Task ImportAssetAsync(string file, AssetUse use) => ImportAsync(
+        folder => (folder.Import(file, use), Path.GetFileName(file)));
+
+    /// <summary>Puts single pictures together into one character sheet and adds it to the game.</summary>
+    public async Task ImportPicturesAsync(IReadOnlyList<string> files)
+    {
+        var made = default(AssetId);
+        IReadOnlyList<string> notes = [];
+        await ImportAsync(folder =>
+        {
+            var result = folder.ImportPictures(files);
+            (made, notes) = (result.Sheet, result.Notes);
+            return (result.Assets, FormattableString.Invariant($"{files.Count} pictures as one sheet"));
+        }).ConfigureAwait(true);
+        if (!made.IsEmpty)
+        {
+            _animationsModule.Choose(made, notes);
+        }
+    }
+
+    private async Task ImportAsync(Func<ProjectFolder, (CryBits.Content.Assets.AssetCatalog Assets, string What)> import)
     {
         var session = _session;
         var store = _folder;
@@ -201,11 +221,11 @@ public sealed partial class ShellViewModel
         IsBusy = true;
         try
         {
-            var assets = await Task.Run(() => store.Folder.Import(file, use)).ConfigureAwait(true);
+            var (assets, what) = await Task.Run(() => import(store.Folder)).ConfigureAwait(true);
             _images.Open(store.Folder.Path);
             session.ReplaceAssets(assets);
             AssetsModule.Show(store.Folder, session);
-            StatusMessage = $"Imported {Path.GetFileName(file)}.";
+            StatusMessage = $"Imported {what}.";
             _ = ValidateAfterEditAsync();
         }
         catch (Exception exception) when (exception is ProjectFolderException or IOException or UnauthorizedAccessException)

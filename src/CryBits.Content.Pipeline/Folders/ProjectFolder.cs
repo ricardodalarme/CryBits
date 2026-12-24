@@ -542,6 +542,37 @@ public sealed class ProjectFolder
     }
 
     /// <summary>
+    /// Puts single pictures together into one character sheet, cut and with its animations, and adds it
+    /// like an import.
+    /// </summary>
+    /// <returns>The assets of the game and what was made up for pictures that were not given.</returns>
+    /// <exception cref="ProjectFolderException">The pictures cannot make a sheet.</exception>
+    public (AssetCatalog Assets, AssetId Sheet, IReadOnlyList<string> Notes) ImportPictures(IReadOnlyList<string> files)
+    {
+        var sheet = PictureSheet.Build(files);
+        var path = $"sprites/{sheet.Name}.png";
+        for (var number = 2; File.Exists(Full($"assets/{path}")); number++)
+        {
+            path = $"sprites/{sheet.Name}-{number}.png";
+        }
+
+        var id = StableContentIds.Derive(
+            FormattableString.Invariant($"asset:{path}:{ContentHash.From(sheet.Png).ToHex()}"));
+        var frame = sheet.Cut.Frames[0];
+        var (pivotX, pivotY) = SheetPatterns.Pivot(frame.Width, frame.Height, Snapshot.Rules.TileSize);
+        var entry = new JsonObject { ["kind"] = "spriteSheet" };
+        var asset = new AssetDescriptor(
+            new AssetId(id), AssetKind.SpriteSheet, ContentHash.From(sheet.Png), sheet.Width, sheet.Height,
+            pivotX, pivotY, 0, sheet.Cut.Frames, sheet.Cut.Sheet);
+        foreach (var (key, value) in SheetJson(asset))
+        {
+            entry[key] = value!.DeepClone();
+        }
+
+        return (AddAsset(id, path, entry, sheet.Png), new AssetId(id), sheet.Notes);
+    }
+
+    /// <summary>
     /// Adds the transparent image that unpainted map cells show, unless the game has it. Like an import,
     /// it is written at once.
     /// </summary>

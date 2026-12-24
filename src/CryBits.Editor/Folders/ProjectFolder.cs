@@ -143,6 +143,22 @@ public sealed class ProjectFolder
         }
     }
 
+    /// <summary>Puts single pictures together into one character sheet and adds it like an import.</summary>
+    /// <returns>The assets of the game, the new sheet, and what was made up for missing pictures.</returns>
+    /// <exception cref="ProjectFolderException">The pictures cannot make a sheet.</exception>
+    public (AssetCatalog Assets, CryBits.Core.Ids.AssetId Sheet, IReadOnlyList<string> Notes) ImportPictures(
+        IReadOnlyList<string> files)
+    {
+        try
+        {
+            return _inner.ImportPictures(files);
+        }
+        catch (CryBits.Content.Pipeline.Folders.ProjectFolderException exception)
+        {
+            throw new ProjectFolderException(exception.Message, exception);
+        }
+    }
+
     /// <summary>
     /// Adds the transparent image that unpainted map cells show, unless the game has it. Like an import,
     /// it is written at once.
