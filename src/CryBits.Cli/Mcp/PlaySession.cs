@@ -1,3 +1,5 @@
+using CryBits.Client.Screens.Quests;
+using CryBits.Client.Screens.Dialogue;
 using CryBits.Contracts.Events;
 using System.Diagnostics;
 using System.Globalization;
@@ -326,22 +328,22 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     {
         var text = new StringBuilder();
         ClientScreens screens = player.Screens;
-        if (screens.DialogueOpen)
+        if (screens.Get<DialogueWindow>().IsOpen)
         {
-            text.AppendLine($"dialogue: {screens.DialogueSpeaker}: {screens.DialogueText}");
-            if (screens.DialogueSingleLine)
+            text.AppendLine($"dialogue: {screens.Get<DialogueWindow>().DialogueSpeaker}: {screens.Get<DialogueWindow>().DialogueText}");
+            if (screens.Get<DialogueWindow>().DialogueSingleLine)
             {
                 text.AppendLine("  (single line; no choices)");
             }
-            else if (screens.DialogueChoices.Count == 0)
+            else if (screens.Get<DialogueWindow>().DialogueChoices.Count == 0)
             {
                 text.AppendLine("  (no choices)");
             }
             else
             {
-                for (var index = 0; index < screens.DialogueChoices.Count; index++)
+                for (var index = 0; index < screens.Get<DialogueWindow>().DialogueChoices.Count; index++)
                 {
-                    DialogueChoiceOption choice = screens.DialogueChoices[index];
+                    DialogueChoiceOption choice = screens.Get<DialogueWindow>().DialogueChoices[index];
                     text.AppendLine(CultureInfo.InvariantCulture, $"  {index + 1}. {choice.Text} (choice {choice.Choice})");
                 }
             }
@@ -393,7 +395,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     /// <summary>The player's accepted quests with progress, readiness and rewards. Call inside <see cref="With{T}"/>.</summary>
     public string Quests(Player player)
     {
-        IReadOnlyList<QuestLine> lines = player.Screens.Quests();
+        IReadOnlyList<QuestLine> lines = player.Screens.Get<QuestsWindow>().Quests();
         if (lines.Count == 0)
         {
             return "(none)";
@@ -416,7 +418,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     }
 
     /// <summary>The detailed quest log window text. Call inside <see cref="With{T}"/>.</summary>
-    public string QuestLog(Player player) => player.Screens.QuestLogText();
+    public string QuestLog(Player player) => player.Screens.Get<QuestsWindow>().QuestLogText();
 
     /// <summary>The offered choice index that opens a shop in the open dialogue, or <see langword="null"/>.</summary>
     public int? OpenShopChoice(Player player)
@@ -429,7 +431,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         }
 
         DialogueNode node = dialogue.Nodes[player.DialogueNode];
-        foreach (DialogueChoiceOption choice in player.Screens.DialogueChoices)
+        foreach (DialogueChoiceOption choice in player.Screens.Get<DialogueWindow>().DialogueChoices)
         {
             if ((uint)choice.Choice < (uint)node.Choices.Length && node.Choices[choice.Choice].OpensShop)
             {
@@ -605,7 +607,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     private string QuestSummary(Player player)
     {
         var active = new List<string>();
-        foreach (QuestLine quest in player.Screens.Quests())
+        foreach (QuestLine quest in player.Screens.Get<QuestsWindow>().Quests())
         {
             if (!quest.Done)
             {

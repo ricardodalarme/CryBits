@@ -1,3 +1,5 @@
+using CryBits.Client.Screens.Dialogue;
+using CryBits.Client.Screens.Quests;
 using CryBits.Client.Screens;
 using CryBits.Client.Screens.KeyBindings;
 using CryBits.Client.Screens.Settings;
@@ -306,10 +308,9 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         bool PadPressed(Buttons button) => pad.IsButtonDown(button) && _previousPad.IsButtonUp(button);
 
         TextBox chat = _interface.TextBox("ChatBox");
-        if (_screens.DialogueOpen)
+        if (_screens.Get<DialogueWindow>().ReadCapturedKeys(_keys))
         {
             Stand();
-            ReadDialogueKeys(Pressed, PadPressed);
             _inputTick.Reset();
             return;
         }
@@ -364,7 +365,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
 
         if (_inputState.WasPressed(InputAction.Quests))
         {
-            _screens.QuestLogOpen = !_screens.QuestLogOpen;
+            _screens.Get<QuestsWindow>().IsOpen = !_screens.Get<QuestsWindow>().IsOpen;
         }
 
         if (_inputState.WasPressed(InputAction.CombatLog))
@@ -393,7 +394,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         }
 
         bool itemWindows = _screens.InventoryOpen || _screens.EquipmentOpen || _screens.Shop is not null;
-        bool overlayWindows = _screens.QuestLogOpen
+        bool overlayWindows = _screens.Get<QuestsWindow>().IsOpen
             || _screens.Get<CombatLogWindow>().IsOpen
             || _screens.PartyOpen
             || _screens.TradeOpen
@@ -498,50 +499,6 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         _ = _graph.Session.SendMoveAsync(heading, run);
     }
 
-    private static readonly Keys[] DialogueNumberKeys =
-    [
-        Keys.D1, Keys.D2, Keys.D3, Keys.D4, Keys.D5, Keys.D6, Keys.D7, Keys.D8,
-    ];
-
-    private static readonly Keys[] DialoguePadNumberKeys =
-    [
-        Keys.NumPad1, Keys.NumPad2, Keys.NumPad3, Keys.NumPad4,
-        Keys.NumPad5, Keys.NumPad6, Keys.NumPad7, Keys.NumPad8,
-    ];
-
-    private void ReadDialogueKeys(
-        Func<Keys, bool> pressed,
-        Func<Buttons, bool> padPressed)
-    {
-        if (pressed(Keys.Up) || pressed(Keys.W) || padPressed(Buttons.DPadUp))
-        {
-            _screens.MoveDialogueSelection(-1);
-        }
-
-        if (pressed(Keys.Down) || pressed(Keys.S) || padPressed(Buttons.DPadDown))
-        {
-            _screens.MoveDialogueSelection(1);
-        }
-
-        for (var index = 0; index < DialogueNumberKeys.Length; index++)
-        {
-            if (pressed(DialogueNumberKeys[index]) || pressed(DialoguePadNumberKeys[index]))
-            {
-                _screens.ChooseDialogueOrdinal(index);
-                return;
-            }
-        }
-
-        if (pressed(Keys.Enter) || pressed(Keys.Space) || pressed(Keys.E) || padPressed(Buttons.A))
-        {
-            _screens.ConfirmDialogue();
-        }
-        else if (pressed(Keys.Escape) || padPressed(Buttons.B) || padPressed(Buttons.Back))
-        {
-            _screens.CancelDialogue();
-        }
-    }
-
     private void ReadItemKeys(
         KeyboardState keyboard,
         GamePadState pad,
@@ -629,7 +586,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
 
     private void CloseOverlayAndItemWindows()
     {
-        _screens.QuestLogOpen = false;
+        _screens.Get<QuestsWindow>().IsOpen = false;
         _screens.Get<CombatLogWindow>().IsOpen = false;
         _screens.PartyOpen = false;
         _screens.TradeOpen = false;

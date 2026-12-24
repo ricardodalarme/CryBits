@@ -1,64 +1,32 @@
+using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client;
-
-/// <summary>One objective of an accepted quest with its current progress.</summary>
-/// <param name="Text">The localized target and the current and needed counts.</param>
-/// <param name="Current">The current count.</param>
-/// <param name="Count">The count the objective needs.</param>
-/// <param name="Met">Whether the objective is complete.</param>
-public sealed record QuestObjectiveLine(string Text, int Current, int Count, bool Met);
-
-/// <summary>One accepted quest with its localized text, objectives and rewards.</summary>
-/// <param name="Quest">The quest definition identity.</param>
-/// <param name="Name">The localized quest name.</param>
-/// <param name="Description">The localized quest description, or empty.</param>
-/// <param name="Done">Whether the quest was handed in.</param>
-/// <param name="Ready">Whether every objective is met and the quest can be handed in.</param>
-/// <param name="Objectives">The objective lines in definition order.</param>
-/// <param name="Rewards">The localized reward summary.</param>
-public sealed record QuestLine(
-    ContentId<QuestDefinition> Quest,
-    string Name,
-    string Description,
-    bool Done,
-    bool Ready,
-    IReadOnlyList<QuestObjectiveLine> Objectives,
-    string Rewards);
+namespace CryBits.Client.Screens.Quests;
 
 /// <summary>The quest tracker and the quest log window.</summary>
-public sealed partial class ClientScreens
+public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
 {
-    private bool _questLogOpen;
     private QuestLogView? _lastQuestLog;
 
-    /// <summary>Whether the quest log window is open.</summary>
-    public bool QuestLogOpen
-    {
-        get => _questLogOpen;
-        set
-        {
-            if (_questLogOpen != value)
-            {
-                _questLogOpen = value;
-                Bindings.Changed();
-            }
-        }
-    }
+    /// <inheritdoc />
+    public override WindowKind Kind => WindowKind.Modal;
+
+    /// <inheritdoc />
+    public override InputAction ToggleAction => InputAction.Quests;
 
     /// <summary>The local player's replicated quest log, or <see langword="null"/> before placement.</summary>
-    public QuestLogView? QuestLog => Player?.QuestLog;
+    public QuestLogView? QuestLog => Context.Self?.QuestLog;
 
     /// <summary>The accepted quests with their localized progress, in slot order.</summary>
     /// <returns>The quest lines.</returns>
     public IReadOnlyList<QuestLine> Quests()
     {
         var lines = new List<QuestLine>();
-        if (Player?.QuestLog is not { } log)
+        if (Context.Self?.QuestLog is not { } log)
         {
             return lines;
         }
@@ -98,12 +66,12 @@ public sealed partial class ClientScreens
         foreach (QuestLine quest in ActiveQuests())
         {
             string status = quest.Ready
-                ? Local("ui.quest.status_ready_short", "ready to hand in")
-                : Local("ui.quest.status_active_short", "active");
-            lines.Add(Format("ui.quest.tracker_entry", "{0} ({1})", quest.Name, status));
+                ? Context.Texts.Local("ui.quest.status_ready_short", "ready to hand in")
+                : Context.Texts.Local("ui.quest.status_active_short", "active");
+            lines.Add(Context.Texts.Format("ui.quest.tracker_entry", "{0} ({1})", quest.Name, status));
             foreach (QuestObjectiveLine objective in quest.Objectives)
             {
-                lines.Add(Format(
+                lines.Add(Context.Texts.Format(
                     "ui.quest.objective_line",
                     "  {0} {1}",
                     objective.Met ? "[x]" : "[ ]",
@@ -121,18 +89,18 @@ public sealed partial class ClientScreens
         IReadOnlyList<QuestLine> quests = Quests();
         if (quests.Count == 0)
         {
-            return Local("ui.quest.none", "No quests yet.");
+            return Context.Texts.Local("ui.quest.none", "No quests yet.");
         }
 
         var lines = new List<string>();
         foreach (QuestLine quest in quests)
         {
             string status = quest.Done
-                ? Local("ui.quest.status_done", "Done")
+                ? Context.Texts.Local("ui.quest.status_done", "Done")
                 : quest.Ready
-                    ? Local("ui.quest.status_ready", "Ready to hand in")
-                    : Local("ui.quest.status_active", "Active");
-            lines.Add(Format("ui.quest.log_entry", "[{0}] {1}", status, quest.Name));
+                    ? Context.Texts.Local("ui.quest.status_ready", "Ready to hand in")
+                    : Context.Texts.Local("ui.quest.status_active", "Active");
+            lines.Add(Context.Texts.Format("ui.quest.log_entry", "[{0}] {1}", status, quest.Name));
             if (quest.Description.Length > 0)
             {
                 lines.Add("  " + quest.Description);
@@ -140,14 +108,14 @@ public sealed partial class ClientScreens
 
             foreach (QuestObjectiveLine objective in quest.Objectives)
             {
-                lines.Add(Format(
+                lines.Add(Context.Texts.Format(
                     "ui.quest.objective_line",
                     "  {0} {1}",
                     objective.Met ? "[x]" : "[ ]",
                     objective.Text));
             }
 
-            lines.Add(Format("ui.quest.log_rewards", "  Rewards: {0}", quest.Rewards));
+            lines.Add(Context.Texts.Format("ui.quest.log_rewards", "  Rewards: {0}", quest.Rewards));
         }
 
         return string.Join('\n', lines);
@@ -155,17 +123,17 @@ public sealed partial class ClientScreens
 
     private QuestLine BuildQuestLine(in QuestEntryView entry)
     {
-        ContentSnapshot content = Content;
+        ContentSnapshot content = Context.Content;
         if (!content.Definitions.Get<QuestDefinition>().TryGet(entry.Quest, out QuestDefinition? quest))
         {
             return new QuestLine(
                 entry.Quest,
-                Local("ui.quest.unknown", "Unknown quest"),
+                Context.Texts.Local("ui.quest.unknown", "Unknown quest"),
                 string.Empty,
                 entry.Done,
                 false,
                 [],
-                Local("ui.quest.reward_none", "None"));
+                Context.Texts.Local("ui.quest.reward_none", "None"));
         }
 
         var objectives = new List<QuestObjectiveLine>(quest.Objectives.Length);
@@ -179,25 +147,25 @@ public sealed partial class ClientScreens
             {
                 current = entry.Kills(index);
                 target = content.Definitions.Npcs.TryGet(kill, out NpcDefinition? npc)
-                    ? Text(npc.Name)
-                    : Local("ui.quest.unknown_npc", "Unknown NPC");
+                    ? Context.Texts.Text(npc.Name)
+                    : Context.Texts.Local("ui.quest.unknown_npc", "Unknown NPC");
             }
             else if (objective.Item is { } item)
             {
                 current = Carried(item);
-                target = ItemName(item);
+                target = Context.Names.Item(item);
             }
             else
             {
                 current = 0;
-                target = Local("ui.quest.unknown_objective", "Unknown objective");
+                target = Context.Texts.Local("ui.quest.unknown_objective", "Unknown objective");
             }
 
             // Two objectives for one item need their sum, as the server counts them.
             bool met = current >= Needed(quest, objective);
             allMet &= met;
             objectives.Add(new QuestObjectiveLine(
-                Format(
+                Context.Texts.Format(
                     "ui.quest.objective_progress",
                     "{0} {1}/{2}",
                     target,
@@ -210,8 +178,8 @@ public sealed partial class ClientScreens
 
         return new QuestLine(
             entry.Quest,
-            Text(quest.Name),
-            quest.Description is { } description ? Text(description) : string.Empty,
+            Context.Texts.Text(quest.Name),
+            quest.Description is { } description ? Context.Texts.Text(description) : string.Empty,
             entry.Done,
             !entry.Done && allMet,
             objectives,
@@ -223,25 +191,25 @@ public sealed partial class ClientScreens
         var parts = new List<string>();
         if (quest.Experience > 0)
         {
-            parts.Add(Format("ui.quest.reward_experience", "{0} experience", quest.Experience));
+            parts.Add(Context.Texts.Format("ui.quest.reward_experience", "{0} experience", quest.Experience));
         }
 
         foreach (ItemStackDefinition reward in quest.Rewards)
         {
-            parts.Add(Format(
+            parts.Add(Context.Texts.Format(
                 "ui.quest.reward_item",
                 "{0} x{1}",
-                ItemName(reward.Item),
+                Context.Names.Item(reward.Item),
                 reward.Amount));
         }
 
-        return parts.Count == 0 ? Local("ui.quest.reward_none", "None") : string.Join(", ", parts);
+        return parts.Count == 0 ? Context.Texts.Local("ui.quest.reward_none", "None") : string.Join(", ", parts);
     }
 
     private int Carried(ContentId<ItemDefinition> item)
     {
         var total = 0;
-        if (Player?.Inventory is { } inventory)
+        if (Context.Self?.Inventory is { } inventory)
         {
             for (var index = 0; index < inventory.Slots.Length; index++)
             {
@@ -258,7 +226,7 @@ public sealed partial class ClientScreens
 
     private bool HasActiveQuests()
     {
-        if (Player?.QuestLog is not { } log)
+        if (Context.Self?.QuestLog is not { } log)
         {
             return false;
         }
@@ -274,9 +242,10 @@ public sealed partial class ClientScreens
         return false;
     }
 
-    private void UpdateQuestChanges()
+    /// <inheritdoc />
+    public override void Update()
     {
-        QuestLogView? current = Player?.QuestLog;
+        QuestLogView? current = Context.Self?.QuestLog;
         if (ReferenceEquals(current, _lastQuestLog))
         {
             return;
@@ -296,13 +265,13 @@ public sealed partial class ClientScreens
             QuestEntryView after = current[slot];
             if (before.IsEmpty && !after.IsEmpty)
             {
-                Log(Format("ui.quest.accepted", "Quest accepted: {0}", QuestName(after.Quest)));
+                Context.Log.Add(Context.Texts.Format("ui.quest.accepted", "Quest accepted: {0}", QuestName(after.Quest)));
                 continue;
             }
 
             if (!before.IsEmpty && after.IsEmpty)
             {
-                Log(Format("ui.quest.removed", "Quest removed: {0}", QuestName(before.Quest)));
+                Context.Log.Add(Context.Texts.Format("ui.quest.removed", "Quest removed: {0}", QuestName(before.Quest)));
                 continue;
             }
 
@@ -313,13 +282,13 @@ public sealed partial class ClientScreens
 
             if (!before.Done && after.Done)
             {
-                Log(Format("ui.quest.complete", "Quest complete: {0}", QuestName(after.Quest)));
-                Announce(Format("ui.quest.complete", "Quest complete: {0}", QuestName(after.Quest)));
+                Context.Log.Add(Context.Texts.Format("ui.quest.complete", "Quest complete: {0}", QuestName(after.Quest)));
+                Context.Log.Announce(Context.Texts.Format("ui.quest.complete", "Quest complete: {0}", QuestName(after.Quest)));
             }
             else if (!before.Done && !after.Done && !IsReady(before) && IsReady(after))
             {
-                Log(Format("ui.quest.ready", "Quest ready to hand in: {0}", QuestName(after.Quest)));
-                Announce(Format("ui.quest.ready_notice", "Quest ready: {0}", QuestName(after.Quest)));
+                Context.Log.Add(Context.Texts.Format("ui.quest.ready", "Quest ready to hand in: {0}", QuestName(after.Quest)));
+                Context.Log.Announce(Context.Texts.Format("ui.quest.ready_notice", "Quest ready: {0}", QuestName(after.Quest)));
             }
         }
     }
@@ -338,7 +307,7 @@ public sealed partial class ClientScreens
     private bool IsReady(in QuestEntryView entry)
     {
         if (entry.Done
-            || !Content.Definitions.Get<QuestDefinition>().TryGet(entry.Quest, out QuestDefinition? quest)
+            || !Context.Content.Definitions.Get<QuestDefinition>().TryGet(entry.Quest, out QuestDefinition? quest)
             || quest.Objectives.Length == 0)
         {
             return false;
@@ -358,18 +327,20 @@ public sealed partial class ClientScreens
     }
 
     private string QuestName(ContentId<QuestDefinition> quest) =>
-        Content.Definitions.Get<QuestDefinition>().TryGet(quest, out QuestDefinition? definition)
-            ? Text(definition.Name)
-            : Local("ui.quest.unknown", "Unknown quest");
+        Context.Content.Definitions.Get<QuestDefinition>().TryGet(quest, out QuestDefinition? definition)
+            ? Context.Texts.Text(definition.Name)
+            : Context.Texts.Local("ui.quest.unknown", "Unknown quest");
 
-    private void BindQuests(InterfaceBindings b)
+    /// <inheritdoc />
+    public override void Bind(InterfaceBindings b)
     {
-        b.Flags["window.quest_log"] = () => QuestLogOpen;
+        b.Values["hud.quest_log_title"] = () => Context.Texts.Local("ui.hud.quest_log_title", "Quest log");
+        b.Flags["window.quest_log"] = () => IsOpen;
         b.Flags["quest.tracker.visible"] = HasActiveQuests;
         b.Values["quest.tracker"] = QuestTrackerText;
         b.Values["quest.log"] = QuestLogText;
-        b.Values["quest.log.status"] = () => Local("ui.quest.close_hint", "Press J to close.");
-        b.Actions["rpg.toggle_quest_log"] = () => QuestLogOpen = !QuestLogOpen;
-        b.Actions["rpg.close_quest_log"] = () => QuestLogOpen = false;
+        b.Values["quest.log.status"] = () => Context.Texts.Local("ui.quest.close_hint", "Press J to close.");
+        b.Actions["rpg.toggle_quest_log"] = () => IsOpen = !IsOpen;
+        b.Actions["rpg.close_quest_log"] = () => IsOpen = false;
     }
 }

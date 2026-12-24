@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Dialogue;
 using CryBits.Contracts.Events;
 using System.ComponentModel;
 using System.Globalization;
@@ -217,7 +218,7 @@ public sealed class PlayTools(PlaySession game)
 
         return game.With(() =>
         {
-            bool shown = answered && (who.Screens.DialogueOpen || who.Screens.Shop is not null);
+            bool shown = answered && (who.Screens.Get<DialogueWindow>().IsOpen || who.Screens.Shop is not null);
             string lead = shown ? $"arrived, talked to {target}" : $"{walked}, but {target} did not answer";
             return $"{lead}\n{game.Dialogue(who)}\n{game.Status(who)}\n{PlaySession.News(who)}";
         });
@@ -241,19 +242,19 @@ public sealed class PlayTools(PlaySession game)
         Player who = game.Find(player);
         (int Node, int Choice)? picked = game.With<(int Node, int Choice)?>(() =>
         {
-            if (!who.Screens.DialogueOpen)
+            if (!who.Screens.Get<DialogueWindow>().IsOpen)
             {
                 throw new InvalidOperationException($"{who.Name} has no open dialogue to answer. Use talk first.");
             }
 
-            if (who.Screens.DialogueSingleLine)
+            if (who.Screens.Get<DialogueWindow>().DialogueSingleLine)
             {
                 if (!leave)
                 {
                     throw new InvalidOperationException($"{who.Name} has a single-line message with no choices. Use leave to close it.");
                 }
 
-                who.Screens.CancelDialogue();
+                who.Screens.Get<DialogueWindow>().CancelDialogue();
                 return null;
             }
 
@@ -262,7 +263,7 @@ public sealed class PlayTools(PlaySession game)
                 return (who.DialogueNode, DialogueChooseCommand.Leave);
             }
 
-            IReadOnlyList<DialogueChoiceOption> choices = who.Screens.DialogueChoices;
+            IReadOnlyList<DialogueChoiceOption> choices = who.Screens.Get<DialogueWindow>().DialogueChoices;
             if (choices.Count == 0)
             {
                 throw new InvalidOperationException($"{who.Name} has no choices in this dialogue. Use leave to close it.");
@@ -733,7 +734,7 @@ public sealed class PlayTools(PlaySession game)
             throw new InvalidOperationException($"The trader refused to talk: {game.With(() => PlaySession.News(who))}");
         }
 
-        if (!game.With(() => who.Screens.DialogueOpen))
+        if (!game.With(() => who.Screens.Get<DialogueWindow>().IsOpen))
         {
             throw new InvalidOperationException($"The trader did not open a shop or dialogue.\n{game.With(() => game.Dialogue(who))}");
         }

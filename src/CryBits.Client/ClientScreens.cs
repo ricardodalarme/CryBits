@@ -5,7 +5,9 @@ using CryBits.Client.Interface;
 using CryBits.Client.Settings;
 using CryBits.Client.Screens;
 using CryBits.Client.Screens.CombatLog;
+using CryBits.Client.Screens.Dialogue;
 using CryBits.Client.Screens.KeyBindings;
+using CryBits.Client.Screens.Quests;
 using CryBits.Client.Screens.Settings;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Screens.Statuses;
@@ -80,6 +82,8 @@ public sealed partial class ClientScreens
         _parts.Add(new TargetWindow(_context));
         _parts.Add(new SettingsWindow(_context));
         _parts.Add(new KeyBindingsWindow(_context));
+        _parts.Add(new QuestsWindow(_context));
+        _parts.Add(new DialogueWindow(_context));
         Bind(_bindings);
     }
 
@@ -240,7 +244,6 @@ public sealed partial class ClientScreens
             part.Update();
         }
 
-        UpdateQuestChanges();
         UpdateGridWaiting();
         UpdatePartyWaiting();
         UpdateTradeWaiting();
@@ -514,7 +517,6 @@ public sealed partial class ClientScreens
                 break;
             case ClientEventKind.CommandRejected:
                 {
-                    _dialogueWaiting = false;
                     var reason = (CommandRejectionReason)raised.Detail;
                     if (RefusalText(reason) is { } why)
                     {
@@ -535,14 +537,7 @@ public sealed partial class ClientScreens
             case ClientEventKind.Experience when raised.Subject == self:
                 Log(Format("ui.chat.experience", "You gain {0} experience.", raised.Amount));
                 break;
-            case ClientEventKind.DialogueShown when raised.Subject == self:
-                ShowDialogue(raised);
-                break;
-            case ClientEventKind.DialogueClosed when raised.Subject == self:
-                CloseDialogue();
-                break;
             case ClientEventKind.ReplicaReset:
-                CloseDialogue();
                 ClearPendingHotbar();
                 ResetTradeOnZoneChange();
                 break;
@@ -637,8 +632,6 @@ public sealed partial class ClientScreens
         BindLabels(bindings);
         BindPlayer(bindings);
         BindFight(bindings);
-        BindDialogue(bindings);
-        BindQuests(bindings);
         BindWindows(bindings);
         BindParty(bindings);
         BindTrade(bindings);
@@ -710,7 +703,6 @@ public sealed partial class ClientScreens
             "WASD move · Shift run · Space attack · F take · E talk");
         b.Values["hud.hotbar_title"] = () => Local("ui.hud.hotbar_title", "Hotbar");
         b.Values["hud.dialogue_leave"] = () => Local("ui.hud.dialogue_leave", "Close");
-        b.Values["hud.quest_log_title"] = () => Local("ui.hud.quest_log_title", "Quest log");
         b.Values["hud.party_button"] = () => Local("ui.hud.party_button", "Party (P)");
         b.Values["hud.trade_button"] = () => Local("ui.hud.trade_button", "Trade (T)");
         b.Values["ui.character.confirm_stats"] = () => Local("ui.character.confirm_stats", "Confirm");

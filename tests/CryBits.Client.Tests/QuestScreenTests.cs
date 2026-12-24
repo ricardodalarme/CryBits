@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Quests;
 using CryBits.Client.Startup;
 using System.Buffers;
 using CryBits.Client;
@@ -26,8 +27,8 @@ public sealed class QuestScreenTests
             .With(0, new QuestEntry(ClientContentFixture.SpiderQuest, 1, 0, 0, 0, Done: false));
         (ClientScreens screens, _) = ScreensWithLog(log);
 
-        Assert.NotNull(screens.QuestLog);
-        QuestLine quest = Assert.Single(screens.Quests());
+        Assert.NotNull(screens.Get<QuestsWindow>().QuestLog);
+        QuestLine quest = Assert.Single(screens.Get<QuestsWindow>().Quests());
         Assert.Equal(ClientContentFixture.SpiderQuest, quest.Quest);
         Assert.Equal("Spider patrol", quest.Name);
         Assert.Equal("Clear the road east.", quest.Description);
@@ -40,7 +41,7 @@ public sealed class QuestScreenTests
         Assert.False(objective.Met);
         Assert.Equal("50 experience, Gold x25", quest.Rewards);
 
-        Assert.Equal("Spider patrol (active)\n  [ ] Forest spider 1/2", screens.QuestTrackerText());
+        Assert.Equal("Spider patrol (active)\n  [ ] Forest spider 1/2", screens.Get<QuestsWindow>().QuestTrackerText());
         Assert.Equal("Spider patrol (active)\n  [ ] Forest spider 1/2", screens.Bindings.Values["quest.tracker"]());
         Assert.True(screens.Bindings.Flags["quest.tracker.visible"]());
         string journal = screens.Bindings.Values["quest.log"]();
@@ -56,15 +57,15 @@ public sealed class QuestScreenTests
     {
         (ClientScreens screens, _) = ScreensWithLog(default(QuestLog));
 
-        Assert.False(screens.QuestLogOpen);
+        Assert.False(screens.Get<QuestsWindow>().IsOpen);
         screens.Bindings.Actions["rpg.toggle_quest_log"]();
-        Assert.True(screens.QuestLogOpen);
+        Assert.True(screens.Get<QuestsWindow>().IsOpen);
         Assert.True(screens.Bindings.Flags["window.quest_log"]());
         screens.Bindings.Actions["rpg.close_quest_log"]();
-        Assert.False(screens.QuestLogOpen);
+        Assert.False(screens.Get<QuestsWindow>().IsOpen);
         Assert.False(screens.Bindings.Flags["window.quest_log"]());
-        Assert.Equal("No quests yet.", screens.QuestLogText());
-        Assert.Equal(string.Empty, screens.QuestTrackerText());
+        Assert.Equal("No quests yet.", screens.Get<QuestsWindow>().QuestLogText());
+        Assert.Equal(string.Empty, screens.Get<QuestsWindow>().QuestTrackerText());
         Assert.False(screens.Bindings.Flags["quest.tracker.visible"]());
     }
 
@@ -73,7 +74,7 @@ public sealed class QuestScreenTests
     {
         (ClientScreens screens, ReplicaSynchronizer sync) = ScreensWithLog(default(QuestLog));
         screens.Update();
-        Assert.Empty(screens.Quests());
+        Assert.Empty(screens.Get<QuestsWindow>().Quests());
 
         QuestLog accepted = default(QuestLog)
             .With(0, new QuestEntry(ClientContentFixture.SpiderQuest, 0, 0, 0, 0, Done: false));
@@ -82,17 +83,17 @@ public sealed class QuestScreenTests
 
         Assert.Contains("Quest accepted: Spider patrol", screens.Bindings.Values["chat.log"](), StringComparison.Ordinal);
         Assert.True(screens.Bindings.Flags["quest.tracker.visible"]());
-        Assert.False(screens.Quests()[0].Ready);
+        Assert.False(screens.Get<QuestsWindow>().Quests()[0].Ready);
 
         QuestLog ready = default(QuestLog)
             .With(0, new QuestEntry(ClientContentFixture.SpiderQuest, 2, 0, 0, 0, Done: false));
         ApplyQuestLogUpdate(sync, 3, ready);
         screens.Update();
 
-        QuestLine readyLine = screens.Quests()[0];
+        QuestLine readyLine = screens.Get<QuestsWindow>().Quests()[0];
         Assert.True(readyLine.Ready);
         Assert.True(readyLine.Objectives[0].Met);
-        Assert.Equal("Spider patrol (ready to hand in)\n  [x] Forest spider 2/2", screens.QuestTrackerText());
+        Assert.Equal("Spider patrol (ready to hand in)\n  [x] Forest spider 2/2", screens.Get<QuestsWindow>().QuestTrackerText());
         Assert.Contains(
             "Quest ready to hand in: Spider patrol",
             screens.Bindings.Values["chat.log"](),
@@ -103,11 +104,11 @@ public sealed class QuestScreenTests
         ApplyQuestLogUpdate(sync, 4, done);
         screens.Update();
 
-        Assert.True(screens.Quests()[0].Done);
-        Assert.Empty(screens.ActiveQuests());
-        Assert.Equal(string.Empty, screens.QuestTrackerText());
+        Assert.True(screens.Get<QuestsWindow>().Quests()[0].Done);
+        Assert.Empty(screens.Get<QuestsWindow>().ActiveQuests());
+        Assert.Equal(string.Empty, screens.Get<QuestsWindow>().QuestTrackerText());
         Assert.False(screens.Bindings.Flags["quest.tracker.visible"]());
-        Assert.Contains("[Done] Spider patrol", screens.QuestLogText(), StringComparison.Ordinal);
+        Assert.Contains("[Done] Spider patrol", screens.Get<QuestsWindow>().QuestLogText(), StringComparison.Ordinal);
         Assert.Contains(
             "Quest complete: Spider patrol",
             screens.Bindings.Values["chat.log"](),
@@ -137,10 +138,10 @@ public sealed class QuestScreenTests
             .With(0, new QuestEntry(itemQuest.Id, 0, 0, 0, 0, Done: false));
         (ClientScreens screens, _) = ScreensWithLog(log, content, [(ClientContentFixture.Potion.Value, 2)]);
 
-        QuestObjectiveLine objective = Assert.Single(screens.Quests()[0].Objectives);
+        QuestObjectiveLine objective = Assert.Single(screens.Get<QuestsWindow>().Quests()[0].Objectives);
         Assert.Equal("Potion 2/3", objective.Text);
         Assert.False(objective.Met);
-        Assert.False(screens.Quests()[0].Ready);
+        Assert.False(screens.Get<QuestsWindow>().Quests()[0].Ready);
     }
 
     [Fact]
@@ -171,7 +172,7 @@ public sealed class QuestScreenTests
         ApplyQuestLogUpdate(sync, 2, default(QuestLog).With(0, new QuestEntry(twice.Id, 2, 0, 0, 0, Done: false)));
         screens.Update();
 
-        Assert.False(screens.Quests()[0].Ready);
+        Assert.False(screens.Get<QuestsWindow>().Quests()[0].Ready);
         Assert.DoesNotContain("ready", screens.Bindings.Values["chat.log"](), StringComparison.OrdinalIgnoreCase);
     }
 

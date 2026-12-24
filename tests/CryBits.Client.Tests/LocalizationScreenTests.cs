@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Quests;
 using CryBits.Client.Startup;
 using CryBits.Contracts.Commands;
 using System.Collections.Immutable;
@@ -85,7 +86,7 @@ public sealed class LocalizationScreenTests
 
         Assert.Equal("0 gold", screens.Bindings.Values["player.gold"]());
         Assert.Equal("Health", screens.Bindings.Values["player.health"]());
-        Assert.Equal("No quests yet.", screens.QuestLogText());
+        Assert.Equal("No quests yet.", screens.Get<QuestsWindow>().QuestLogText());
         Assert.Equal("Too far away.", ClientScreens.Refusal(CommandRejectionReason.OutOfRangeTarget));
         Assert.Equal("CryBits", screens.Bindings.Values["screen.login.title"]());
         Assert.Equal("Inventory (I)", screens.Bindings.Values["hud.inventory_button"]());
@@ -127,7 +128,7 @@ public sealed class LocalizationScreenTests
         Assert.Equal("Entrar", screens.Bindings.Values["screen.login.login"]());
         Assert.Equal("Classe", screens.Bindings.Values["screen.characters.class"]());
         Assert.Contains("E falar", screens.Bindings.Values["hud.help"](), StringComparison.Ordinal);
-        Assert.Equal("Nenhuma missão ainda.", screens.QuestLogText());
+        Assert.Equal("Nenhuma missão ainda.", screens.Get<QuestsWindow>().QuestLogText());
     }
 
     [Fact]
