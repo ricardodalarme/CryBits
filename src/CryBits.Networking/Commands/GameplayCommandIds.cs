@@ -19,7 +19,7 @@ public static class GameplayCommandIds
     public const ushort First = MessageIds.Move;
 
     /// <summary>Wire id of the last gameplay command.</summary>
-    public const ushort Last = MessageIds.BindSpell;
+    public const ushort Last = MessageIds.EventAnswer;
 
     /// <summary>Wire id of a command.</summary>
     /// <param name="kind">Command kind.</param>

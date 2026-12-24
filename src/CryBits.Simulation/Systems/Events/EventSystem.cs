@@ -13,6 +13,10 @@ using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Combat;
+using CryBits.Simulation.Systems.Dialogues;
+using CryBits.Simulation.Systems.Progression;
+using CryBits.Simulation.Systems.Vitals;
 using CryBits.Simulation.Systems.Movement;
 using CryBits.Simulation.Variables;
 using ProgressionComponent = CryBits.Contracts.Components.Progression;
@@ -44,7 +48,7 @@ namespace CryBits.Simulation.Systems.Events;
         typeof(ZoneTransfer),
     ],
     Writes = [typeof(EventViews)],
-    After = [typeof(MapAreaSystem)],
+    After = [typeof(MapAreaSystem), typeof(DialogueSystem), typeof(CombatSystem), typeof(CustomVitalsSystem), typeof(LevelRewardSystem)],
     Before = [typeof(EffectSystem)],
     Cadence = 1)]
 public sealed class EventSystem : ISystem

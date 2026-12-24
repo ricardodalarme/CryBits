@@ -983,6 +983,7 @@ public sealed class ProductionZoneLayoutTests
         ComponentId.PendingLevelReward,
         ComponentId.Spellbook,
         ComponentId.Casting,
+        ComponentId.EventViews,
     ];
 
     /// <summary>Creates a player with every component the production systems read.</summary>

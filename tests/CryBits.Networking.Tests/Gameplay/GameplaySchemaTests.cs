@@ -18,8 +18,8 @@ public sealed class GameplaySchemaTests
     public void CommandIds_Are11To29ThenTheLaterAdditions()
     {
         Assert.Equal(11, GameplayCommandIds.First);
-        Assert.Equal(59, GameplayCommandIds.Last);
-        Assert.Equal(26, Enum.GetValues<GameplayCommandKind>().Length);
+        Assert.Equal(62, GameplayCommandIds.Last);
+        Assert.Equal(28, Enum.GetValues<GameplayCommandKind>().Length);
 
         int expected = GameplayCommandIds.First;
         foreach (GameplayCommandKind kind in Enum.GetValues<GameplayCommandKind>())
@@ -35,6 +35,7 @@ public sealed class GameplaySchemaTests
                 47 => 50,
                 51 => 54,
                 54 => 57,
+                59 => 61,
                 _ => expected + 1,
             };
         }
@@ -102,7 +103,7 @@ public sealed class GameplaySchemaTests
 
         Assert.True(ids.Add(GameplayEventIds.KeyframeRequest));
         Assert.True(ids.Add(GameplayEventIds.KeyframeResponse));
-        Assert.Equal(51, ids.Count);
+        Assert.Equal(53, ids.Count);
     }
 
     [Fact]

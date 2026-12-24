@@ -507,6 +507,8 @@ internal sealed class DialogueQuestZone
             new MovementSystem(),
             new CombatSystem(),
             new VitalsRegenSystem(),
+            new CustomVitalsSystem(),
+            new CryBits.Simulation.Systems.Progression.LevelRewardSystem(),
             new LevelingSystem(),
             new DeathSystem(Parties),
             new HotbarSystem(),
