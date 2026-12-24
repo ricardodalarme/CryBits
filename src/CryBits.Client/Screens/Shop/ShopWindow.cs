@@ -1,0 +1,152 @@
+using System.Globalization;
+using CryBits.Client.Interface;
+using CryBits.Client.Screens.Shared;
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
+using CryBits.Rendering.Views;
+
+namespace CryBits.Client.Screens.Shop;
+
+/// <summary>What the shop sells. It opens when the server says so.</summary>
+public sealed class ShopWindow : ClientWindow
+{
+    /// <summary>The list name of the shop stock grid.</summary>
+    public const string ShopGrid = ItemGridNames.Shop;
+
+    private readonly ItemGrids _grids;
+    private readonly ShopSession _shop;
+    private readonly CategoryFilter _filter;
+
+    /// <summary>Creates the window.</summary>
+    /// <param name="context">What every window can see.</param>
+    public ShopWindow(ScreenContext context)
+        : base(context)
+    {
+        _grids = ItemGrids.Of(context);
+        _shop = ShopSession.Of(context);
+        _filter = new CategoryFilter(context);
+        _grids.Take(ItemGridNames.Inventory, ShopGrid, SellByDrop);
+        _grids.Take(ShopGrid, ItemGridNames.Inventory, BuyByDrop);
+    }
+
+    /// <summary>Whether a shop is open. Setting it false leaves the shop; only the server opens one.</summary>
+    public override bool IsOpen
+    {
+        get => _shop.Current is not null;
+        set
+        {
+            if (!value)
+            {
+                _shop.Current = null;
+            }
+        }
+    }
+
+    /// <summary>The open shop, if any.</summary>
+    public ContentId<ShopDefinition>? Shop
+    {
+        get => _shop.Current;
+        set => _shop.Current = value;
+    }
+
+    /// <inheritdoc />
+    public override WindowKind Kind => WindowKind.Items;
+
+    /// <inheritdoc />
+    public override void Bind(InterfaceBindings b)
+    {
+        b.Flags["window.shop"] = () => IsOpen;
+        b.Actions["rpg.close_shop"] = () => IsOpen = false;
+        b.Values["hud.shop_title"] = () => Context.Texts.Local("ui.hud.shop_title", "Shop");
+        b.Values["shop.filter"] = _filter.Text;
+        b.Lists[ShopGrid] = ShopRows;
+        _grids.Declare(b, ShopGrid, ItemGridKind.Shop, "shop",
+            () => Context.Texts.Local("ui.shop.hint", "Click to buy. Drop bag items here to sell."));
+    }
+
+    /// <inheritdoc />
+    public override Action? DynamicAction(string name) => name switch
+    {
+        "rpg.shop_filter_next" => () => _filter.Cycle(1),
+        "rpg.shop_filter_prev" => () => _filter.Cycle(-1),
+        _ => null,
+    };
+
+    private IReadOnlyList<ListEntry> ShopRows() =>
+        _shop.Current is { } id && Context.Content.Definitions.Shops.TryGet(id, out var shop)
+            ? [.. shop.Items.Select(stock =>
+            {
+                var price = stock.BuyPrice.ToString(CultureInfo.InvariantCulture);
+                var known = Context.Content.Definitions.Items.TryGet(stock.Item, out var item);
+                if (known && !_filter.Fits(item!))
+                {
+                    return new ListEntry(
+                        Context.Texts.Format("ui.shop.row", "{0}  -  {1} gold", Context.Names.Item(stock.Item), price),
+                        () => { },
+                        new ItemSlot(null, price, Context.Texts.Local("ui.shop.filtered", "Filtered out"), IsEmpty: true));
+                }
+
+                var at = stock;
+                return new ListEntry(
+                    Context.Texts.Format("ui.shop.row", "{0}  -  {1} gold", Context.Names.Item(stock.Item), price),
+                    () => BuyStock(id, at),
+                    known
+                        ? new ItemSlot(
+                            item!.Icon,
+                            price,
+                            ItemText.Describe(
+                                Context,
+                                item,
+                                Context.Texts.Format("ui.shop.hint_buy", "Click to buy for {0} gold", price)),
+                            ItemLooks.Rarity(Context.Content, item),
+                            Accent: ItemLooks.Tint(Context.Content, item))
+                        : new ItemSlot(null, price, Context.Texts.Local("ui.item.unknown", "Unknown item"), IsEmpty: true));
+            })]
+            : [];
+
+    private bool SellByDrop(ItemGridDrop drop)
+    {
+        if (_shop.Current is not { } shop
+            || Context.Self?.Inventory is not { } inventory
+            || !ItemGrids.TrySlot(inventory, drop.FromIndex, out InventorySlotView slot)
+            || slot.IsEmpty)
+        {
+            return false;
+        }
+
+        return _grids.Send(
+            [ItemGridKind.Inventory, ItemGridKind.Shop],
+            () => Context.Session.SellAsync(shop, slot.Item, 1));
+    }
+
+    private bool BuyByDrop(ItemGridDrop drop)
+    {
+        if (_shop.Current is not { } id
+            || !Context.Content.Definitions.Shops.TryGet(id, out var shop)
+            || drop.FromIndex < 0
+            || drop.FromIndex >= shop.Items.Length
+            || drop.ToIndex < 0
+            || Context.Self?.Inventory is not { } inventory
+            || drop.ToIndex >= inventory.Slots.Length)
+        {
+            return false;
+        }
+
+        ContentId<ItemDefinition> item = shop.Items[drop.FromIndex].Item;
+        return _grids.Send(
+            [ItemGridKind.Shop, ItemGridKind.Inventory],
+            () => Context.Session.BuyAsync(id, item, 1));
+    }
+
+    private bool BuyStock(ContentId<ShopDefinition> shop, ShopItem stock)
+    {
+        if (_grids.IsAnyWaiting())
+        {
+            return false;
+        }
+
+        return _grids.Send(
+            [ItemGridKind.Shop, ItemGridKind.Inventory],
+            () => Context.Session.BuyAsync(shop, stock.Item, 1));
+    }
+}

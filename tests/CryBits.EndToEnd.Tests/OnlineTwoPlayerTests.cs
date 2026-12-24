@@ -1,3 +1,7 @@
+using CryBits.Client.Screens;
+using CryBits.Client.Screens.Menus;
+using CryBits.Client.Screens.Trade;
+using CryBits.Client.Startup;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Events;
 using CryBits.Client.Tests;
@@ -266,8 +270,8 @@ public sealed class OnlineTwoPlayerTests
         await using LiveClientSession second = server.Client();
         await JoinAsync(first, "first_player", "Alice", ct);
         await JoinAsync(second, "second_player", "Bruno", ct);
-        ClientScreens alice = Screens(first);
-        ClientScreens bruno = Screens(second);
+        ScreenList alice = Screens(first);
+        ScreenList bruno = Screens(second);
         int Frame()
         {
             var applied = first.Pump() + second.Pump();
@@ -283,25 +287,25 @@ public sealed class OnlineTwoPlayerTests
             Frame,
             ct);
 
-        Assert.True(alice.InviteToTrade(second.LocalPlayer.Key));
-        await WaitUntilAsync(() => bruno.TradeOpen && !alice.TradeWaiting, Frame, ct);
-        Assert.True(alice.OfferItem(SlotOf(first, gold), 20));
-        await WaitUntilAsync(() => bruno.TradePartnerOffers.Count == 1 && !alice.TradeWaiting, Frame, ct);
-        Assert.True(bruno.OfferItem(SlotOf(second, potion), 2));
-        await WaitUntilAsync(() => alice.TradePartnerOffers.Count == 1 && !bruno.TradeWaiting, Frame, ct);
+        Assert.True(alice.Get<TradeWindow>().InviteToTrade(second.LocalPlayer.Key));
+        await WaitUntilAsync(() => bruno.Get<TradeWindow>().IsOpen && !alice.Get<TradeWindow>().TradeWaiting, Frame, ct);
+        Assert.True(alice.Get<TradeWindow>().OfferItem(SlotOf(first, gold), 20));
+        await WaitUntilAsync(() => bruno.Get<TradeWindow>().TradePartnerOffers.Count == 1 && !alice.Get<TradeWindow>().TradeWaiting, Frame, ct);
+        Assert.True(bruno.Get<TradeWindow>().OfferItem(SlotOf(second, potion), 2));
+        await WaitUntilAsync(() => alice.Get<TradeWindow>().TradePartnerOffers.Count == 1 && !bruno.Get<TradeWindow>().TradeWaiting, Frame, ct);
 
-        Assert.True(alice.ConfirmTrade());
-        await WaitUntilAsync(() => bruno.TradePartnerConfirmed, Frame, ct);
-        Assert.True(bruno.ConfirmTrade());
+        Assert.True(alice.Get<TradeWindow>().ConfirmTrade());
+        await WaitUntilAsync(() => bruno.Get<TradeWindow>().TradePartnerConfirmed, Frame, ct);
+        Assert.True(bruno.Get<TradeWindow>().ConfirmTrade());
 
         await WaitUntilAsync(
             () => Count(first, gold) == 30 && Count(first, potion) == 5
                 && Count(second, gold) == 70 && Count(second, potion) == 1,
             Frame,
             ct);
-        await WaitUntilAsync(() => alice.TradePartner.IsEmpty && bruno.TradePartner.IsEmpty, Frame, ct);
-        Assert.False(alice.TradeOpen);
-        Assert.False(bruno.TradeOpen);
+        await WaitUntilAsync(() => alice.Get<TradeWindow>().TradePartner.IsEmpty && bruno.Get<TradeWindow>().TradePartner.IsEmpty, Frame, ct);
+        Assert.False(alice.Get<TradeWindow>().IsOpen);
+        Assert.False(bruno.Get<TradeWindow>().IsOpen);
     }
 
     [Fact]
@@ -316,16 +320,16 @@ public sealed class OnlineTwoPlayerTests
             AssertOk(await setup.DisconnectAsync(ct));
         }
 
-        ClientScreens screens = Screens(client);
-        screens.LogIn("dropped", "password-1");
-        await PumpUntilAsync(screens, () => screens.Screen == "Characters", ct);
-        screens.Play("Alice");
-        await PumpUntilAsync(screens, () => screens.Screen == "Hud", ct);
+        ScreenList screens = Screens(client);
+        screens.Get<MenusWindow>().LogIn("dropped", "password-1");
+        await PumpUntilAsync(screens, () => screens.Get<MenusWindow>().Screen == "Characters", ct);
+        screens.Get<MenusWindow>().Play("Alice");
+        await PumpUntilAsync(screens, () => screens.Get<MenusWindow>().Screen == "Hud", ct);
 
         await server.DisposeAsync();
 
         await WaitUntilAsync(
-            () => screens.Screen == "Login",
+            () => screens.Get<MenusWindow>().Screen == "Login",
             () =>
             {
                 var applied = client.Pump();
@@ -333,7 +337,7 @@ public sealed class OnlineTwoPlayerTests
                 return applied;
             },
             ct);
-        Assert.Contains("disconnected", screens.Status, StringComparison.Ordinal);
+        Assert.Contains("disconnected", screens.Get<MenusWindow>().Status, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -668,7 +672,7 @@ public sealed class OnlineTwoPlayerTests
         }
     }
 
-    private static ClientScreens Screens(LiveClientSession client) => new(
+    private static ScreenList Screens(LiveClientSession client) => new(
         client,
         client.Runtime,
         client.Runtime.Synchronizer.World,
@@ -1295,7 +1299,7 @@ public sealed class OnlineTwoPlayerTests
     }
 
     private static async Task PumpUntilAsync(
-        ClientScreens screens,
+        ScreenList screens,
         Func<bool> done,
         CancellationToken ct)
     {

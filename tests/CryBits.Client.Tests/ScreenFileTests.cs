@@ -1,3 +1,5 @@
+using CryBits.Client.Screens;
+using CryBits.Client.Startup;
 using System.Text.Json;
 using CryBits.Client.Session;
 using CryBits.Client;
@@ -17,7 +19,7 @@ public sealed class ScreenFileTests
     public void The_default_screens_only_use_names_the_client_provides(string screen)
     {
         var world = new ReplicaWorld();
-        var screens = new ClientScreens(
+        var screens = new ScreenList(
             HostTestKit.Session(HostTestKit.OnlineOptions()),
             new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty)),
             world,

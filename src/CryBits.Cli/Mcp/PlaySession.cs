@@ -1,3 +1,8 @@
+using CryBits.Client.Screens;
+using CryBits.Client.Screens.Shop;
+using CryBits.Client.Screens.Trade;
+using CryBits.Client.Screens.Quests;
+using CryBits.Client.Screens.Dialogue;
 using CryBits.Contracts.Events;
 using System.Diagnostics;
 using System.Globalization;
@@ -325,23 +330,23 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     public string Dialogue(Player player)
     {
         var text = new StringBuilder();
-        ClientScreens screens = player.Screens;
-        if (screens.DialogueOpen)
+        ScreenList screens = player.Screens;
+        if (screens.Get<DialogueWindow>().IsOpen)
         {
-            text.AppendLine($"dialogue: {screens.DialogueSpeaker}: {screens.DialogueText}");
-            if (screens.DialogueSingleLine)
+            text.AppendLine($"dialogue: {screens.Get<DialogueWindow>().DialogueSpeaker}: {screens.Get<DialogueWindow>().DialogueText}");
+            if (screens.Get<DialogueWindow>().DialogueSingleLine)
             {
                 text.AppendLine("  (single line; no choices)");
             }
-            else if (screens.DialogueChoices.Count == 0)
+            else if (screens.Get<DialogueWindow>().DialogueChoices.Count == 0)
             {
                 text.AppendLine("  (no choices)");
             }
             else
             {
-                for (var index = 0; index < screens.DialogueChoices.Count; index++)
+                for (var index = 0; index < screens.Get<DialogueWindow>().DialogueChoices.Count; index++)
                 {
-                    DialogueChoiceOption choice = screens.DialogueChoices[index];
+                    DialogueChoiceOption choice = screens.Get<DialogueWindow>().DialogueChoices[index];
                     text.AppendLine(CultureInfo.InvariantCulture, $"  {index + 1}. {choice.Text} (choice {choice.Choice})");
                 }
             }
@@ -351,7 +356,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             text.AppendLine("dialogue: (none)");
         }
 
-        if (screens.Shop is { } shop)
+        if (screens.Get<ShopWindow>().Shop is { } shop)
         {
             text.AppendLine($"shop: {ShopName(shop)}");
         }
@@ -362,25 +367,25 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     /// <summary>The open trade window as text, or <c>trade: (none)</c>. Call inside <see cref="With{T}"/>.</summary>
     public string Trade(Player player)
     {
-        ClientScreens screens = player.Screens;
-        if (!screens.TradeOpen &&
-            screens.TradePartner.IsEmpty &&
-            screens.TradeOffers.Count == 0 &&
-            screens.TradePartnerOffers.Count == 0)
+        ScreenList screens = player.Screens;
+        if (!screens.Get<TradeWindow>().IsOpen &&
+            screens.Get<TradeWindow>().TradePartner.IsEmpty &&
+            screens.Get<TradeWindow>().TradeOffers.Count == 0 &&
+            screens.Get<TradeWindow>().TradePartnerOffers.Count == 0)
         {
             return "trade: (none)";
         }
 
-        string partner = screens.TradePartner.IsEmpty
+        string partner = screens.Get<TradeWindow>().TradePartner.IsEmpty
             ? "(none)"
-            : player.World.TryGet(screens.TradePartner, out ReplicaEntity? other)
+            : player.World.TryGet(screens.Get<TradeWindow>().TradePartner, out ReplicaEntity? other)
                 ? Label(other)
-                : screens.TradePartner.ToString();
+                : screens.Get<TradeWindow>().TradePartner.ToString();
         var text = new StringBuilder();
-        text.AppendLine($"trade: {(screens.TradeOpen ? "open" : "closed")} with {partner}");
-        text.AppendLine($"  your offers: {TradeOffers(screens.TradeOffers)}");
-        text.AppendLine($"  their offers: {TradeOffers(screens.TradePartnerOffers)}");
-        text.Append($"  confirmed: you {screens.TradeOwnConfirmed}, them {screens.TradePartnerConfirmed}");
+        text.AppendLine($"trade: {(screens.Get<TradeWindow>().IsOpen ? "open" : "closed")} with {partner}");
+        text.AppendLine($"  your offers: {TradeOffers(screens.Get<TradeWindow>().TradeOffers)}");
+        text.AppendLine($"  their offers: {TradeOffers(screens.Get<TradeWindow>().TradePartnerOffers)}");
+        text.Append($"  confirmed: you {screens.Get<TradeWindow>().TradeOwnConfirmed}, them {screens.Get<TradeWindow>().TradePartnerConfirmed}");
         return text.ToString();
     }
 
@@ -393,7 +398,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     /// <summary>The player's accepted quests with progress, readiness and rewards. Call inside <see cref="With{T}"/>.</summary>
     public string Quests(Player player)
     {
-        IReadOnlyList<QuestLine> lines = player.Screens.Quests();
+        IReadOnlyList<QuestLine> lines = player.Screens.Get<QuestsWindow>().Quests();
         if (lines.Count == 0)
         {
             return "(none)";
@@ -416,7 +421,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     }
 
     /// <summary>The detailed quest log window text. Call inside <see cref="With{T}"/>.</summary>
-    public string QuestLog(Player player) => player.Screens.QuestLogText();
+    public string QuestLog(Player player) => player.Screens.Get<QuestsWindow>().QuestLogText();
 
     /// <summary>The offered choice index that opens a shop in the open dialogue, or <see langword="null"/>.</summary>
     public int? OpenShopChoice(Player player)
@@ -429,7 +434,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         }
 
         DialogueNode node = dialogue.Nodes[player.DialogueNode];
-        foreach (DialogueChoiceOption choice in player.Screens.DialogueChoices)
+        foreach (DialogueChoiceOption choice in player.Screens.Get<DialogueWindow>().DialogueChoices)
         {
             if ((uint)choice.Choice < (uint)node.Choices.Length && node.Choices[choice.Choice].OpensShop)
             {
@@ -605,7 +610,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     private string QuestSummary(Player player)
     {
         var active = new List<string>();
-        foreach (QuestLine quest in player.Screens.Quests())
+        foreach (QuestLine quest in player.Screens.Get<QuestsWindow>().Quests())
         {
             if (!quest.Done)
             {

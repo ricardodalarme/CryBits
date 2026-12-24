@@ -1,3 +1,4 @@
+using CryBits.Client.Game;
 using System.Globalization;
 using System.Text;
 using CryBits.Client.Input;

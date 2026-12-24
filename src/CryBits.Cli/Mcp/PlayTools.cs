@@ -1,3 +1,6 @@
+using CryBits.Client.Screens.Shop;
+using CryBits.Client.Screens.Trade;
+using CryBits.Client.Screens.Dialogue;
 using CryBits.Contracts.Events;
 using System.ComponentModel;
 using System.Globalization;
@@ -217,7 +220,7 @@ public sealed class PlayTools(PlaySession game)
 
         return game.With(() =>
         {
-            bool shown = answered && (who.Screens.DialogueOpen || who.Screens.Shop is not null);
+            bool shown = answered && (who.Screens.Get<DialogueWindow>().IsOpen || who.Screens.Get<ShopWindow>().Shop is not null);
             string lead = shown ? $"arrived, talked to {target}" : $"{walked}, but {target} did not answer";
             return $"{lead}\n{game.Dialogue(who)}\n{game.Status(who)}\n{PlaySession.News(who)}";
         });
@@ -241,19 +244,19 @@ public sealed class PlayTools(PlaySession game)
         Player who = game.Find(player);
         (int Node, int Choice)? picked = game.With<(int Node, int Choice)?>(() =>
         {
-            if (!who.Screens.DialogueOpen)
+            if (!who.Screens.Get<DialogueWindow>().IsOpen)
             {
                 throw new InvalidOperationException($"{who.Name} has no open dialogue to answer. Use talk first.");
             }
 
-            if (who.Screens.DialogueSingleLine)
+            if (who.Screens.Get<DialogueWindow>().DialogueSingleLine)
             {
                 if (!leave)
                 {
                     throw new InvalidOperationException($"{who.Name} has a single-line message with no choices. Use leave to close it.");
                 }
 
-                who.Screens.CancelDialogue();
+                who.Screens.Get<DialogueWindow>().CancelDialogue();
                 return null;
             }
 
@@ -262,7 +265,7 @@ public sealed class PlayTools(PlaySession game)
                 return (who.DialogueNode, DialogueChooseCommand.Leave);
             }
 
-            IReadOnlyList<DialogueChoiceOption> choices = who.Screens.DialogueChoices;
+            IReadOnlyList<DialogueChoiceOption> choices = who.Screens.Get<DialogueWindow>().DialogueChoices;
             if (choices.Count == 0)
             {
                 throw new InvalidOperationException($"{who.Name} has no choices in this dialogue. Use leave to close it.");
@@ -454,7 +457,7 @@ public sealed class PlayTools(PlaySession game)
         int rejections = game.With(() => who.Rejections);
         await game.SendAsync(() => who.Session.TradeInviteAsync(partner.Key, cancellationToken)).ConfigureAwait(false);
         await PlaySession.UntilAsync(
-            () => game.With(() => who.Screens.TradeOpen || who.Rejections > rejections),
+            () => game.With(() => who.Screens.Get<TradeWindow>().IsOpen || who.Rejections > rejections),
             3,
             cancellationToken).ConfigureAwait(false);
         return game.With(() => $"{game.Trade(who)}\n{game.Status(who)}\n{PlaySession.News(who)}");
@@ -474,18 +477,18 @@ public sealed class PlayTools(PlaySession game)
         CancellationToken cancellationToken = default) => Run(async () =>
     {
         Player who = game.Find(player);
-        EntityKey partner = game.With(() => who.Screens.TradePartner);
+        EntityKey partner = game.With(() => who.Screens.Get<TradeWindow>().TradePartner);
         if (partner.IsEmpty)
         {
             throw new InvalidOperationException($"{who.Name} has no open trade. Use trade_invite first.");
         }
 
         int slot = game.With(() => game.Slot(who, item));
-        int before = game.With(() => who.Screens.TradeOffers.Count);
+        int before = game.With(() => who.Screens.Get<TradeWindow>().TradeOffers.Count);
         int rejections = game.With(() => who.Rejections);
         await game.SendAsync(() => who.Session.TradeOfferAsync(partner, slot, amount, cancellationToken)).ConfigureAwait(false);
         await PlaySession.UntilAsync(
-            () => game.With(() => who.Screens.TradeOffers.Count > before || who.Rejections > rejections),
+            () => game.With(() => who.Screens.Get<TradeWindow>().TradeOffers.Count > before || who.Rejections > rejections),
             3,
             cancellationToken).ConfigureAwait(false);
         return game.With(() => $"{game.Trade(who)}\n{Inventory(who)}\n{PlaySession.News(who)}");
@@ -501,26 +504,26 @@ public sealed class PlayTools(PlaySession game)
         CancellationToken cancellationToken = default) => Run(async () =>
     {
         Player who = game.Find(player);
-        EntityKey partner = game.With(() => who.Screens.TradePartner);
+        EntityKey partner = game.With(() => who.Screens.Get<TradeWindow>().TradePartner);
         if (partner.IsEmpty)
         {
             throw new InvalidOperationException($"{who.Name} has no open trade. Use trade_invite first.");
         }
 
-        int version = game.With(() => who.Screens.TradeVersion);
+        int version = game.With(() => who.Screens.Get<TradeWindow>().TradeVersion);
         int rejections = game.With(() => who.Rejections);
-        bool completes = game.With(() => who.Screens.TradePartnerConfirmed);
+        bool completes = game.With(() => who.Screens.Get<TradeWindow>().TradePartnerConfirmed);
         await game.SendAsync(() => who.Session.TradeConfirmAsync(partner, version, cancellationToken)).ConfigureAwait(false);
 
         // The second confirmation commits, so the answer waits until the window has closed.
         await PlaySession.UntilAsync(
             () => game.With(() =>
                 who.Rejections > rejections ||
-                !who.Screens.TradeOpen ||
-                (!completes && who.Screens.TradeOwnConfirmed)),
+                !who.Screens.Get<TradeWindow>().IsOpen ||
+                (!completes && who.Screens.Get<TradeWindow>().TradeOwnConfirmed)),
             3,
             cancellationToken).ConfigureAwait(false);
-        return game.With(() => $"{game.Trade(who)}\n{(who.Screens.TradeOpen ? string.Empty : who.Screens.TradeSummary + "\n")}{Inventory(who)}\n{PlaySession.News(who)}");
+        return game.With(() => $"{game.Trade(who)}\n{(who.Screens.Get<TradeWindow>().IsOpen ? string.Empty : who.Screens.Get<TradeWindow>().TradeSummary + "\n")}{Inventory(who)}\n{PlaySession.News(who)}");
     });
 
     /// <summary>Cancels the open player trade.</summary>
@@ -533,7 +536,7 @@ public sealed class PlayTools(PlaySession game)
         CancellationToken cancellationToken = default) => Run(async () =>
     {
         Player who = game.Find(player);
-        EntityKey partner = game.With(() => who.Screens.TradePartner);
+        EntityKey partner = game.With(() => who.Screens.Get<TradeWindow>().TradePartner);
         if (partner.IsEmpty)
         {
             throw new InvalidOperationException($"{who.Name} has no open trade to cancel.");
@@ -544,7 +547,7 @@ public sealed class PlayTools(PlaySession game)
         await PlaySession.UntilAsync(
             () => game.With(() =>
                 who.Rejections > rejections ||
-                (!who.Screens.TradeOpen && who.Screens.TradePartner.IsEmpty)),
+                (!who.Screens.Get<TradeWindow>().IsOpen && who.Screens.Get<TradeWindow>().TradePartner.IsEmpty)),
             3,
             cancellationToken).ConfigureAwait(false);
         return game.With(() => $"{game.Trade(who)}\n{PlaySession.News(who)}");
@@ -703,7 +706,7 @@ public sealed class PlayTools(PlaySession game)
 
     private async Task EnsureShopOpenAsync(Player who, ShopDefinition shop, CancellationToken cancellationToken)
     {
-        if (game.With(() => who.Screens.Shop is { } open && open == shop.Id))
+        if (game.With(() => who.Screens.Get<ShopWindow>().Shop is { } open && open == shop.Id))
         {
             return;
         }
@@ -723,7 +726,7 @@ public sealed class PlayTools(PlaySession game)
             3,
             cancellationToken).ConfigureAwait(false);
 
-        if (game.With(() => who.Screens.Shop is { } open && open == shop.Id))
+        if (game.With(() => who.Screens.Get<ShopWindow>().Shop is { } open && open == shop.Id))
         {
             return;
         }
@@ -733,7 +736,7 @@ public sealed class PlayTools(PlaySession game)
             throw new InvalidOperationException($"The trader refused to talk: {game.With(() => PlaySession.News(who))}");
         }
 
-        if (!game.With(() => who.Screens.DialogueOpen))
+        if (!game.With(() => who.Screens.Get<DialogueWindow>().IsOpen))
         {
             throw new InvalidOperationException($"The trader did not open a shop or dialogue.\n{game.With(() => game.Dialogue(who))}");
         }
@@ -749,11 +752,11 @@ public sealed class PlayTools(PlaySession game)
         int rejectBefore = game.With(() => who.Rejections);
         await game.SendAsync(() => who.Session.ChooseDialogueAsync(node, opensShop.Value, cancellationToken)).ConfigureAwait(false);
         await PlaySession.UntilAsync(
-            () => game.With(() => who.Screens.Shop is not null || who.InteractionChanges > shopBefore || who.Rejections > rejectBefore),
+            () => game.With(() => who.Screens.Get<ShopWindow>().Shop is not null || who.InteractionChanges > shopBefore || who.Rejections > rejectBefore),
             3,
             cancellationToken).ConfigureAwait(false);
 
-        ContentId<ShopDefinition>? opened = game.With(() => who.Screens.Shop);
+        ContentId<ShopDefinition>? opened = game.With(() => who.Screens.Get<ShopWindow>().Shop);
         if (opened is { } actual && actual == shop.Id)
         {
             return;

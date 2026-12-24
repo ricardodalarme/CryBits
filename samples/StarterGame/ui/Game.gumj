@@ -76,6 +76,16 @@
       "Name": "Hud",
       "ElementType": 0,
       "LinkType": 0
+    },
+    {
+      "Name": "Recover",
+      "ElementType": 0,
+      "LinkType": 0
+    },
+    {
+      "Name": "Account",
+      "ElementType": 0,
+      "LinkType": 0
     }
   ],
   "ComponentReferences": [

@@ -1,3 +1,4 @@
+using CryBits.Client.Startup;
 using CryBits.Content.Localization;
 using CryBits.Contracts.Events;
 using CryBits.Networking.Versioning;

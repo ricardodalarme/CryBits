@@ -1,3 +1,12 @@
+using CryBits.Client.Screens;
+using CryBits.Client.Screens.Hud;
+using CryBits.Client.Screens.Trade;
+using CryBits.Client.Screens.Party;
+using CryBits.Client.Screens.KeyBindings;
+using CryBits.Client.Screens.Shared;
+using CryBits.Client.Screens.Settings;
+using CryBits.Client.Startup;
+using CryBits.Client.Game;
 using CryBits.Client;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
@@ -20,13 +29,13 @@ public sealed class SettingsScreensTests
     public void Settings_actions_change_values_persist_and_notify()
     {
         using var fixture = new OfflineScreens();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
         var notified = new List<ClientOptions>();
-        screens.OptionsChanged += notified.Add;
+        screens.Preferences.Changed += notified.Add;
 
-        Assert.False(screens.SettingsOpen);
+        Assert.False(screens.Get<SettingsWindow>().IsOpen);
         screens.Bindings.Actions["rpg.toggle_settings"]();
-        Assert.True(screens.SettingsOpen);
+        Assert.True(screens.Get<SettingsWindow>().IsOpen);
         Assert.True(screens.Bindings.Flags["window.settings"]());
         Assert.Contains("70%", screens.Bindings.Values["settings.volume"](), StringComparison.Ordinal);
         Assert.Contains("50%", screens.Bindings.Values["settings.music"](), StringComparison.Ordinal);
@@ -39,11 +48,11 @@ public sealed class SettingsScreensTests
         screens.Bindings.Actions["rpg.settings_scale"]();
         screens.Bindings.Actions["rpg.settings_mute"]();
 
-        Assert.Equal(0.6f, screens.MasterVolume, 3);
-        Assert.Equal(0.6f, screens.MusicVolume, 3);
-        Assert.Equal(0.7f, screens.SoundVolume, 3);
-        Assert.Equal(2, screens.InterfaceScale);
-        Assert.True(screens.Mute);
+        Assert.Equal(0.6f, screens.Preferences.Current.MasterVolume, 3);
+        Assert.Equal(0.6f, screens.Preferences.Current.MusicVolume, 3);
+        Assert.Equal(0.7f, screens.Preferences.Current.SoundVolume, 3);
+        Assert.Equal(2, screens.Preferences.Current.InterfaceScale);
+        Assert.True(screens.Preferences.Current.Mute);
         Assert.Equal("Muted", screens.Bindings.Values["settings.mute"]());
         Assert.Contains("60%", screens.Bindings.Values["settings.volume"](), StringComparison.Ordinal);
         Assert.Contains("2x", screens.Bindings.Values["settings.scale"](), StringComparison.Ordinal);
@@ -57,24 +66,24 @@ public sealed class SettingsScreensTests
         Assert.True(saved.Mute);
 
         screens.Bindings.Actions["rpg.settings_scale"]();
-        Assert.Equal(1, screens.InterfaceScale);
+        Assert.Equal(1, screens.Preferences.Current.InterfaceScale);
         screens.Bindings.Actions["rpg.settings_mute"]();
-        Assert.False(screens.Mute);
+        Assert.False(screens.Preferences.Current.Mute);
         Assert.Equal("Sound on", screens.Bindings.Values["settings.mute"]());
         screens.Bindings.Actions["rpg.close_settings"]();
-        Assert.False(screens.SettingsOpen);
+        Assert.False(screens.Get<SettingsWindow>().IsOpen);
 
         screens.Bindings.Actions["rpg.open_key_bindings"]();
-        Assert.True(screens.KeyBindingsOpen);
+        Assert.True(screens.Get<KeyBindingsWindow>().IsOpen);
     }
 
     [Fact]
     public void Atmosphere_settings_actions_toggle_persist_and_notify()
     {
         using var fixture = new OfflineScreens();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
         var notified = new List<ClientOptions>();
-        screens.OptionsChanged += notified.Add;
+        screens.Preferences.Changed += notified.Add;
 
         Assert.Contains("70%", screens.Bindings.Values["settings.ambient"](), StringComparison.Ordinal);
         Assert.Equal("Lightning: flashes", screens.Bindings.Values["settings.flashing"]());
@@ -107,19 +116,19 @@ public sealed class SettingsScreensTests
     public void Hud_clock_updates_live_when_time_changes()
     {
         using var fixture = new OfflineScreens();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
 
         long before = screens.Bindings.Version;
-        screens.TellTime(8 * 60 + 5);
+        screens.Get<HudWindow>().TellTime(8 * 60 + 5);
         long afterFirst = screens.Bindings.Version;
         Assert.True(afterFirst > before);
 
         // Repeating the same minute does not churn bindings.
-        screens.TellTime(8 * 60 + 5);
+        screens.Get<HudWindow>().TellTime(8 * 60 + 5);
         Assert.Equal(afterFirst, screens.Bindings.Version);
 
         // Advancing a minute notifies bindings immediately.
-        screens.TellTime(8 * 60 + 6);
+        screens.Get<HudWindow>().TellTime(8 * 60 + 6);
         Assert.True(screens.Bindings.Version > afterFirst);
     }
 
@@ -127,86 +136,86 @@ public sealed class SettingsScreensTests
     public void Key_bindings_capture_rebind_reset_and_save_in_binding_file_format()
     {
         using var fixture = new OfflineScreens();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
         int changes = 0;
-        screens.OptionsChanged += _ => changes++;
+        screens.Preferences.Changed += _ => changes++;
 
-        Assert.False(screens.KeyBindingsOpen);
+        Assert.False(screens.Get<KeyBindingsWindow>().IsOpen);
         screens.Bindings.Actions["rpg.toggle_key_bindings"]();
-        Assert.True(screens.KeyBindingsOpen);
+        Assert.True(screens.Get<KeyBindingsWindow>().IsOpen);
         Assert.True(screens.Bindings.Flags["window.key_bindings"]());
-        Assert.Equal(4, screens.BindingPageCount);
-        Assert.Equal(10, screens.Bindings.Lists[ClientScreens.KeyBindingsList]().Count);
-        Assert.Equal("P", screens.BindingText(InputAction.Party));
-        Assert.Equal("T", screens.BindingText(InputAction.Trade));
+        Assert.Equal(4, screens.Get<KeyBindingsWindow>().BindingPageCount);
+        Assert.Equal(10, screens.Bindings.Lists[KeyBindingsWindow.KeyBindingsList]().Count);
+        Assert.Equal("P", screens.Get<KeyBindingsWindow>().BindingText(InputAction.Party));
+        Assert.Equal("T", screens.Get<KeyBindingsWindow>().BindingText(InputAction.Trade));
 
-        Assert.True(screens.BeginBinding(InputAction.Party));
-        Assert.True(screens.BindingWaiting);
+        Assert.True(screens.Get<KeyBindingsWindow>().BeginBinding(InputAction.Party));
+        Assert.True(screens.Get<KeyBindingsWindow>().BindingWaiting);
         Assert.True(screens.Bindings.Flags["keybindings.waiting"]());
         Assert.Contains("Party", screens.Bindings.Values["keybindings.status"](), StringComparison.Ordinal);
-        Assert.False(screens.InviteToParty(Local));
+        Assert.False(screens.Get<PartyWindow>().InviteToParty(Local));
 
-        Assert.True(screens.CaptureBinding(InputControl.G));
-        Assert.False(screens.BindingWaiting);
+        Assert.True(screens.Get<KeyBindingsWindow>().CaptureBinding(InputControl.G));
+        Assert.False(screens.Get<KeyBindingsWindow>().BindingWaiting);
         Assert.Equal(1, changes);
-        Assert.Equal("G", screens.BindingText(InputAction.Party));
+        Assert.Equal("G", screens.Get<KeyBindingsWindow>().BindingText(InputAction.Party));
         Assert.Contains("G", screens.Bindings.Values["keybindings.status"](), StringComparison.Ordinal);
         Assert.Contains("now G", screens.Bindings.Values["keybindings.status"](), StringComparison.Ordinal);
 
-        Assert.True(screens.BeginBinding(InputAction.Trade));
-        Assert.True(screens.CaptureBinding(InputControl.GamepadY));
-        Assert.Equal("GamepadY", screens.BindingText(InputAction.Trade));
+        Assert.True(screens.Get<KeyBindingsWindow>().BeginBinding(InputAction.Trade));
+        Assert.True(screens.Get<KeyBindingsWindow>().CaptureBinding(InputControl.GamepadY));
+        Assert.Equal("GamepadY", screens.Get<KeyBindingsWindow>().BindingText(InputAction.Trade));
 
         ClientOptions saved = fixture.Store.Load();
         Assert.Equal(InputControl.G, saved.Bindings[InputAction.Party][0].Control);
         Assert.Equal(InputControl.GamepadY, saved.Bindings[InputAction.Trade][0].Control);
         Assert.Equal(saved.Bindings.ToText(), InputActionMap.Parse(saved.Bindings.ToText()).ToText());
 
-        Assert.True(screens.BeginBinding(InputAction.Attack));
-        Assert.True(screens.CancelBindingsCapture());
-        Assert.False(screens.BindingWaiting);
+        Assert.True(screens.Get<KeyBindingsWindow>().BeginBinding(InputAction.Attack));
+        Assert.True(screens.Get<KeyBindingsWindow>().CancelBindingsCapture());
+        Assert.False(screens.Get<KeyBindingsWindow>().BindingWaiting);
         Assert.Contains("cancelled", screens.Bindings.Values["keybindings.status"](), StringComparison.Ordinal);
-        Assert.False(screens.CancelBindingsCapture());
+        Assert.False(screens.Get<KeyBindingsWindow>().CancelBindingsCapture());
 
         screens.Bindings.Actions["rpg.key_bindings_next"]();
-        Assert.Equal(1, screens.BindingPage);
+        Assert.Equal(1, screens.Get<KeyBindingsWindow>().BindingPage);
         screens.Bindings.Actions["rpg.key_bindings_prev"]();
-        Assert.Equal(0, screens.BindingPage);
+        Assert.Equal(0, screens.Get<KeyBindingsWindow>().BindingPage);
         screens.Bindings.Actions["rpg.key_bindings_prev"]();
-        Assert.Equal(3, screens.BindingPage);
-        Assert.Equal(3, screens.Bindings.Lists[ClientScreens.KeyBindingsList]().Count);
+        Assert.Equal(3, screens.Get<KeyBindingsWindow>().BindingPage);
+        Assert.Equal(3, screens.Bindings.Lists[KeyBindingsWindow.KeyBindingsList]().Count);
         Assert.Contains("4/4", screens.Bindings.Values["keybindings.page"](), StringComparison.Ordinal);
 
         screens.Bindings.Actions["rpg.key_bindings_reset"]();
-        Assert.Equal("P", screens.BindingText(InputAction.Party));
-        Assert.Equal("T", screens.BindingText(InputAction.Trade));
+        Assert.Equal("P", screens.Get<KeyBindingsWindow>().BindingText(InputAction.Party));
+        Assert.Equal("T", screens.Get<KeyBindingsWindow>().BindingText(InputAction.Trade));
         Assert.Equal(InputControl.P, fixture.Store.Load().Bindings[InputAction.Party][0].Control);
         Assert.Equal(InputControl.T, fixture.Store.Load().Bindings[InputAction.Trade][0].Control);
         Assert.Equal(3, changes);
         screens.Bindings.Actions["rpg.close_key_bindings"]();
-        Assert.False(screens.KeyBindingsOpen);
+        Assert.False(screens.Get<KeyBindingsWindow>().IsOpen);
     }
 
     [Fact]
     public void Window_positions_are_remembered_per_player_and_window_size()
     {
         using var fixture = new OfflineScreens();
-        ClientScreens screens = fixture.Screens;
+        ScreenList screens = fixture.Screens;
 
-        Assert.Null(screens.WindowPositionFor("PartyWindow", 1280, 720));
-        screens.RememberWindowPosition("PartyWindow", 1280, 720, 120, 80);
-        screens.RememberWindowPosition("PartyWindow", 1920, 1080, 260, 140);
-        screens.RememberWindowPosition("TradeWindow", 1280, 720, 40, 50);
+        Assert.Null(screens.Preferences.WindowPositionFor("PartyWindow", 1280, 720));
+        screens.Preferences.RememberWindowPosition("PartyWindow", 1280, 720, 120, 80);
+        screens.Preferences.RememberWindowPosition("PartyWindow", 1920, 1080, 260, 140);
+        screens.Preferences.RememberWindowPosition("TradeWindow", 1280, 720, 40, 50);
 
-        Assert.Equal(new WindowPosition(120, 80), screens.WindowPositionFor("PartyWindow", 1280, 720));
-        Assert.Equal(new WindowPosition(260, 140), screens.WindowPositionFor("PartyWindow", 1920, 1080));
-        Assert.Equal(new WindowPosition(40, 50), screens.WindowPositionFor("TradeWindow", 1280, 720));
-        Assert.Null(screens.WindowPositionFor("SettingsWindow", 1280, 720));
+        Assert.Equal(new WindowPosition(120, 80), screens.Preferences.WindowPositionFor("PartyWindow", 1280, 720));
+        Assert.Equal(new WindowPosition(260, 140), screens.Preferences.WindowPositionFor("PartyWindow", 1920, 1080));
+        Assert.Equal(new WindowPosition(40, 50), screens.Preferences.WindowPositionFor("TradeWindow", 1280, 720));
+        Assert.Null(screens.Preferences.WindowPositionFor("SettingsWindow", 1280, 720));
 
         fixture.Player.Key = Other;
-        Assert.Null(screens.WindowPositionFor("PartyWindow", 1280, 720));
-        screens.RememberWindowPosition("PartyWindow", 1280, 720, 10, 20);
-        Assert.Equal(new WindowPosition(10, 20), screens.WindowPositionFor("PartyWindow", 1280, 720));
+        Assert.Null(screens.Preferences.WindowPositionFor("PartyWindow", 1280, 720));
+        screens.Preferences.RememberWindowPosition("PartyWindow", 1280, 720, 10, 20);
+        Assert.Equal(new WindowPosition(10, 20), screens.Preferences.WindowPositionFor("PartyWindow", 1280, 720));
 
         ClientOptions saved = fixture.Store.Load();
         Assert.Equal(4, saved.Windows.Count);
@@ -221,11 +230,11 @@ public sealed class SettingsScreensTests
         Assert.Equal(new WindowPosition(first.X, first.Y), parsed.Position);
 
         using var reloadedLocal = new OfflineScreens(saved, Local);
-        Assert.Equal(new WindowPosition(120, 80), reloadedLocal.Screens.WindowPositionFor("PartyWindow", 1280, 720));
-        Assert.Equal(new WindowPosition(40, 50), reloadedLocal.Screens.WindowPositionFor("TradeWindow", 1280, 720));
+        Assert.Equal(new WindowPosition(120, 80), reloadedLocal.Screens.Preferences.WindowPositionFor("PartyWindow", 1280, 720));
+        Assert.Equal(new WindowPosition(40, 50), reloadedLocal.Screens.Preferences.WindowPositionFor("TradeWindow", 1280, 720));
         using var reloadedOther = new OfflineScreens(saved, Other);
-        Assert.Equal(new WindowPosition(10, 20), reloadedOther.Screens.WindowPositionFor("PartyWindow", 1280, 720));
-        Assert.Null(reloadedOther.Screens.WindowPositionFor("TradeWindow", 1280, 720));
+        Assert.Equal(new WindowPosition(10, 20), reloadedOther.Screens.Preferences.WindowPositionFor("PartyWindow", 1280, 720));
+        Assert.Null(reloadedOther.Screens.Preferences.WindowPositionFor("TradeWindow", 1280, 720));
     }
 
     [Fact]
@@ -316,7 +325,7 @@ public sealed class SettingsScreensTests
             Player = new ClientUiLocalPlayer { Key = playerKey ?? Local, Name = "Hero" };
             var world = new ReplicaWorld();
             var runtime = new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty));
-            Screens = new ClientScreens(
+            Screens = new ScreenList(
                 HostTestKit.Session(HostTestKit.OnlineOptions()),
                 runtime,
                 world,
@@ -329,7 +338,7 @@ public sealed class SettingsScreensTests
 
         public ClientUiLocalPlayer Player { get; }
 
-        public ClientScreens Screens { get; }
+        public ScreenList Screens { get; }
 
         public void Dispose()
         {

@@ -1,3 +1,9 @@
+using CryBits.Client.Screens;
+using CryBits.Client.Screens.Trade;
+using CryBits.Client.Screens.Party;
+using CryBits.Client.Screens.KeyBindings;
+using CryBits.Client.Screens.Settings;
+using CryBits.Client.Startup;
 using System.Text.Json;
 using CryBits.Client;
 using CryBits.Content.Catalogs;
@@ -39,13 +45,13 @@ public sealed class HudGumBindingTests
             Assert.True(bound.ContainsKey(window + "Close.ActionName"), window + "Close.ActionName");
         }
 
-        Assert.Equal(ClientScreens.PartyMembersList, bound["PartyMembers.ListName"]);
-        Assert.Equal(ClientScreens.PartyNearbyList, bound["PartyNearby.ListName"]);
-        Assert.Equal(ClientScreens.TradeInventoryList, bound["TradeInventory.ListName"]);
-        Assert.Equal(ClientScreens.TradeYourOffersList, bound["TradeYourOffers.ListName"]);
-        Assert.Equal(ClientScreens.TradeTheirOffersList, bound["TradeTheirOffers.ListName"]);
-        Assert.Equal(ClientScreens.TradeNearbyList, bound["TradeNearby.ListName"]);
-        Assert.Equal(ClientScreens.KeyBindingsList, bound["KeyBindingsActions.ListName"]);
+        Assert.Equal(PartyWindow.PartyMembersList, bound["PartyMembers.ListName"]);
+        Assert.Equal(PartyWindow.PartyNearbyList, bound["PartyNearby.ListName"]);
+        Assert.Equal(TradeWindow.TradeInventoryList, bound["TradeInventory.ListName"]);
+        Assert.Equal(TradeWindow.TradeYourOffersList, bound["TradeYourOffers.ListName"]);
+        Assert.Equal(TradeWindow.TradeTheirOffersList, bound["TradeTheirOffers.ListName"]);
+        Assert.Equal(TradeWindow.TradeNearbyList, bound["TradeNearby.ListName"]);
+        Assert.Equal(KeyBindingsWindow.KeyBindingsList, bound["KeyBindingsActions.ListName"]);
         Assert.Contains("party", bound["PartyButton.ActionName"], StringComparison.Ordinal);
         Assert.Contains("trade", bound["TradeButton.ActionName"], StringComparison.Ordinal);
         Assert.Contains("settings", bound["SettingsButton.ActionName"], StringComparison.Ordinal);
@@ -75,7 +81,7 @@ public sealed class HudGumBindingTests
             basic.Rules,
             basic.Localization);
         var world = new ReplicaWorld();
-        var screens = new ClientScreens(
+        var screens = new ScreenList(
             HostTestKit.Session(HostTestKit.OnlineOptions()),
             new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty)),
             world,
@@ -101,7 +107,7 @@ public sealed class HudGumBindingTests
         string optionsPath = Path.Combine(
             Directory.CreateTempSubdirectory("crybits-hud-bindings-").FullName,
             "user-options.txt");
-        var screens = new ClientScreens(
+        var screens = new ScreenList(
             HostTestKit.Session(HostTestKit.OnlineOptions()),
             runtime,
             world,
@@ -140,10 +146,10 @@ public sealed class HudGumBindingTests
             screens.Bindings.Actions["rpg.toggle_" + prefix]();
         }
 
-        Assert.True(screens.PartyOpen);
-        Assert.True(screens.TradeOpen);
-        Assert.True(screens.SettingsOpen);
-        Assert.True(screens.KeyBindingsOpen);
+        Assert.True(screens.Get<PartyWindow>().IsOpen);
+        Assert.True(screens.Get<TradeWindow>().IsOpen);
+        Assert.True(screens.Get<SettingsWindow>().IsOpen);
+        Assert.True(screens.Get<KeyBindingsWindow>().IsOpen);
         Assert.True(screens.Bindings.Flags["window.party"]());
         Assert.True(screens.Bindings.Flags["window.trade"]());
         Assert.True(screens.Bindings.Flags["window.settings"]());
@@ -164,10 +170,10 @@ public sealed class HudGumBindingTests
 
         foreach (string list in new[]
         {
-            ClientScreens.PartyMembersList, ClientScreens.PartyNearbyList,
-            ClientScreens.TradeInventoryList, ClientScreens.TradeYourOffersList,
-            ClientScreens.TradeTheirOffersList, ClientScreens.TradeNearbyList,
-            ClientScreens.KeyBindingsList,
+            PartyWindow.PartyMembersList, PartyWindow.PartyNearbyList,
+            TradeWindow.TradeInventoryList, TradeWindow.TradeYourOffersList,
+            TradeWindow.TradeTheirOffersList, TradeWindow.TradeNearbyList,
+            KeyBindingsWindow.KeyBindingsList,
         })
         {
             Assert.True(screens.Bindings.Knows("ListName", list), list);
@@ -178,7 +184,7 @@ public sealed class HudGumBindingTests
         screens.Bindings.Actions["rpg.close_trade"]();
         screens.Bindings.Actions["rpg.close_settings"]();
         screens.Bindings.Actions["rpg.close_key_bindings"]();
-        Assert.False(screens.PartyOpen || screens.TradeOpen || screens.SettingsOpen || screens.KeyBindingsOpen);
+        Assert.False(screens.Get<PartyWindow>().IsOpen || screens.Get<TradeWindow>().IsOpen || screens.Get<SettingsWindow>().IsOpen || screens.Get<KeyBindingsWindow>().IsOpen);
     }
 
     private static Dictionary<string, string> Variables(JsonDocument document)

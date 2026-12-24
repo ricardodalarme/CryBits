@@ -1,0 +1,17 @@
+namespace CryBits.Client.Screens.Shared;
+
+/// <summary>The list names of the item grids, which a drag between two of them names.</summary>
+public static class ItemGridNames
+{
+    /// <summary>The bag.</summary>
+    public const string Inventory = "inventory.items";
+
+    /// <summary>What is worn.</summary>
+    public const string Equipment = "equipment.items";
+
+    /// <summary>The quick-use bar.</summary>
+    public const string Hotbar = "hotbar.items";
+
+    /// <summary>The shop's stock.</summary>
+    public const string Shop = "shop.stock";
+}

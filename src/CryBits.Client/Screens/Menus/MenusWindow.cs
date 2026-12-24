@@ -1,0 +1,679 @@
+using CryBits.Client.Interface;
+using CryBits.Client.Screens.Shared;
+using CryBits.Client.Session;
+using CryBits.Content.Definitions;
+
+namespace CryBits.Client.Screens.Menus;
+
+/// <summary>The sign-in, sign-up, recovery, account and character screens.</summary>
+public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
+{
+    private readonly CombatState _combat = CombatState.Of(context);
+    private Func<Task>? _pending;
+
+    private Task _running = Task.CompletedTask;
+
+    private IReadOnlyList<CharacterSummary> _characters = [];
+
+    private int _character;
+
+    private string _status = string.Empty;
+
+    /// <summary>The screen to show: <c>Login</c>, <c>Register</c>, <c>Recover</c>, <c>Characters</c>, <c>Account</c> or <c>Hud</c>.</summary>
+    public string Screen { get; private set; } = "Login";
+
+    /// <summary>The message of the menu screens.</summary>
+    public string Status
+    {
+        get => _status;
+        private set
+        {
+            if (!string.Equals(_status, value, StringComparison.Ordinal))
+            {
+                _status = value;
+                Context.Changed();
+            }
+        }
+    }
+
+    /// <summary>The user name typed on the login screen.</summary>
+    public Func<(string User, string Password)> Credentials { get; set; } = () => (string.Empty, string.Empty);
+
+    /// <summary>The password typed a second time on the register screen.</summary>
+    public Func<string> ConfirmPassword { get; set; } = () => string.Empty;
+
+    /// <summary>The optional recovery email address typed on the register screen.</summary>
+    public Func<string> RegistrationEmail { get; set; } = () => string.Empty;
+
+    /// <summary>The values typed on the recover screen: user name, recovery code (blank for email), new password, repeated password.</summary>
+    public Func<(string User, string Code, string Password, string Again)> RecoveryInputs { get; set; } =
+        () => (string.Empty, string.Empty, string.Empty, string.Empty);
+
+    /// <summary>The values typed on the account screen: current password, new password, repeated password.</summary>
+    public Func<(string Current, string New, string Again)> ChangePasswordInputs { get; set; } =
+        () => (string.Empty, string.Empty, string.Empty);
+
+    /// <summary>The password typed to delete the signed-in account.</summary>
+    public Func<string> DeleteAccountPassword { get; set; } = () => string.Empty;
+
+    /// <summary>The name typed for a new character.</summary>
+    public Func<string> NewCharacterName { get; set; } = () => string.Empty;
+
+    private enum NewAccountProblem : byte
+    {
+        None,
+        UserName,
+        Password,
+        Mismatch,
+    }
+
+    private int _class;
+    private int _look;
+    private string? _confirmDelete;
+    private bool _confirmAccountDelete;
+
+    /// <summary>What is wrong with a new account, or <see langword="null"/> when the server may be asked.</summary>
+    /// <param name="user">The user name.</param>
+    /// <param name="password">The password.</param>
+    /// <param name="again">The password typed a second time.</param>
+    public static string? CheckNewAccount(string user, string password, string again)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(password);
+
+        return NewAccountProblemFor(user, password, again) switch
+        {
+            NewAccountProblem.UserName => "The user name needs 3 or more letters, digits or underscores.",
+            NewAccountProblem.Password => "The password needs 8 or more characters.",
+            NewAccountProblem.Mismatch => "The two passwords are not the same.",
+            _ => null,
+        };
+    }
+
+    private string? CheckNewAccountText(string user, string password, string again)
+    {
+        ArgumentNullException.ThrowIfNull(user);
+        ArgumentNullException.ThrowIfNull(password);
+
+        return NewAccountProblemFor(user, password, again) switch
+        {
+            NewAccountProblem.UserName => Context.Texts.Local(
+                "ui.register.user_name",
+                "The user name needs 3 or more letters, digits or underscores."),
+            NewAccountProblem.Password => Context.Texts.Local(
+                "ui.register.password",
+                "The password needs 8 or more characters."),
+            NewAccountProblem.Mismatch => Context.Texts.Local(
+                "ui.register.password_mismatch",
+                "The two passwords are not the same."),
+            _ => null,
+        };
+    }
+
+    private static NewAccountProblem NewAccountProblemFor(string user, string password, string again) =>
+        user.Length < 3 || !user.All(c => char.IsLetterOrDigit(c) || c == '_')
+            ? NewAccountProblem.UserName
+            : password.Length < 8 ? NewAccountProblem.Password
+            : password != again ? NewAccountProblem.Mismatch
+            : NewAccountProblem.None;
+
+    private static bool IsValidEmail(string email)
+    {
+        var at = email.IndexOf('@');
+        return email.Length <= 254
+            && at > 0
+            && at == email.LastIndexOf('@')
+            && at < email.Length - 1
+            && email.Contains('.', StringComparison.Ordinal)
+            && !email.Any(static character => char.IsWhiteSpace(character) || char.IsControl(character));
+    }
+
+    /// <summary>Does what Enter means on the screen on display.</summary>
+    public void Submit()
+    {
+        Action? action = Screen switch
+        {
+            "Login" => LogInFromForm,
+            "Register" => Register,
+            "Recover" => RecoverAccount,
+            "Characters" => CreateCharacter,
+            "Account" => ChangePassword,
+            _ => null,
+        };
+        action?.Invoke();
+    }
+
+    private void LogInFromForm()
+    {
+        var (user, password) = Credentials();
+        if (user.Length == 0 || password.Length == 0)
+        {
+            Status = Context.Texts.Local("ui.login.empty", "Type your user name and password.");
+            return;
+        }
+
+        LogIn(user, password);
+    }
+
+    /// <inheritdoc />
+    public override void Shown(string screen, GumInterface ui)
+    {
+        ArgumentNullException.ThrowIfNull(ui);
+        if (screen is "Login" or "Register")
+        {
+            Credentials = () =>
+                (ui.TextBox("Username").Text ?? string.Empty, ui.PasswordBox("Password").Password ?? string.Empty);
+            if (screen == "Register")
+            {
+                ConfirmPassword = () => ui.PasswordBox("Confirm").Password ?? string.Empty;
+                RegistrationEmail = () => ui.TextBox("Email").Text ?? string.Empty;
+            }
+
+            ui.TextBox("Username").IsFocused = true;
+        }
+        else if (screen == "Recover")
+        {
+            RecoveryInputs = () => (
+                ui.TextBox("RecoverUsername").Text ?? string.Empty,
+                ui.TextBox("RecoveryCode").Text ?? string.Empty,
+                ui.PasswordBox("RecoverPassword").Password ?? string.Empty,
+                ui.PasswordBox("RecoverConfirm").Password ?? string.Empty);
+            ui.TextBox("RecoverUsername").IsFocused = true;
+        }
+        else if (screen == "Account")
+        {
+            ChangePasswordInputs = () => (
+                ui.PasswordBox("CurrentPassword").Password ?? string.Empty,
+                ui.PasswordBox("NewPassword").Password ?? string.Empty,
+                ui.PasswordBox("NewConfirm").Password ?? string.Empty);
+            DeleteAccountPassword = () =>
+                ui.PasswordBox("DeletePassword").Password ?? string.Empty;
+            ui.PasswordBox("CurrentPassword").IsFocused = true;
+        }
+        else if (screen == "Characters")
+        {
+            NewCharacterName = () => ui.TextBox("CharacterName").Text ?? string.Empty;
+        }
+    }
+
+    /// <inheritdoc />
+    public override void BeginFrame()
+    {
+        LeaveIfDisconnected();
+
+        if (_running.IsCompleted)
+        {
+            if (_running.Exception is { } failure)
+            {
+                Status = failure.GetBaseException().Message;
+                _running = Task.CompletedTask;
+            }
+
+            if (_pending is { } next)
+            {
+                _pending = null;
+                _running = Context.Requests.Run(next);
+            }
+        }
+    }
+
+    /// <inheritdoc />
+    public override void Bind(InterfaceBindings b)
+    {
+        b.Values["client.status"] = () => Status;
+        b.Actions["client.login"] = LogInFromForm;
+        b.Actions["client.show_register"] = () => Open("Register");
+        b.Actions["client.show_login"] = () => Open("Login");
+        b.Actions["client.show_recover"] = () => Open("Recover");
+        b.Actions["client.show_account"] = () => Open("Account");
+        b.Actions["client.show_characters"] = () => Open("Characters");
+        b.Actions["client.register"] = Register;
+        b.Actions["client.recover"] = RecoverAccount;
+        b.Actions["client.change_password"] = ChangePassword;
+        b.Actions["client.delete_account"] = DeleteAccount;
+        b.Actions["client.create_character"] = CreateCharacter;
+        b.Actions["client.delete_character"] = DeleteCharacter;
+        b.Actions["client.play"] = () => Play();
+        b.Actions["client.logout"] = () =>
+        {
+            if (_combat.InCombat && Context.Content.Rules.FairPlay.LingerInCombat)
+            {
+                var why = Context.Texts.Format(
+                    "ui.fight.logout_blocked",
+                    "In combat: wait {0}s before logging out.",
+                    _combat.SecondsLeft);
+                Context.Log.Add(why);
+                Context.Log.Announce(why);
+                return;
+            }
+
+            Run(async () =>
+            {
+                _combat.Clear();
+                await Context.Session.DisconnectAsync();
+                Open("Login");
+            });
+        };
+        b.Lists["client.characters"] = () => [.. _characters.Select((c, index) => new ListEntry(
+            Context.Texts.Format(
+                "ui.characters.row",
+                "{0}{1}  -  {2}, level {3}",
+                index == _character ? "> " : string.Empty,
+                c.Name,
+                ClassName(c.ClassId),
+                c.Level),
+            () =>
+            {
+                _character = index;
+                _confirmDelete = null;
+            }))];
+        b.Lists["client.classes"] = () => [.. Classes.Select((c, index) => new ListEntry(
+            $"{(index == _class ? "> " : string.Empty)}{Context.Texts.Text(c.Name)}",
+            () =>
+            {
+                _class = index;
+                _look = 0;
+            }))];
+        b.Lists["client.looks"] = () =>
+        {
+            if (SelectedClass is not { Looks.Length: > 0 } chosen)
+            {
+                return [new ListEntry(Context.Texts.Local("ui.characters.no_look", "Default look"), () => { })];
+            }
+
+            return [.. chosen.Looks.Select((look, index) => new ListEntry(
+                $"{(index == _look ? "> " : string.Empty)}{Context.Texts.Text(look.Name)}",
+                () => _look = index))];
+        };
+        b.Values["client.class_info"] = () => SelectedClass is { } chosen
+            ? (chosen.Description is { } about ? Context.Texts.Text(about) + "\n" : string.Empty)
+                + Context.Texts.Format(
+                    "ui.characters.class_stats",
+                    "Health {0}   Mana {1}",
+                    chosen.BaseVitals.MaxHp,
+                    chosen.BaseVitals.MaxMp)
+            : string.Empty;
+        b.Values["screen.login.title"] = () => Context.Texts.Local("ui.screen.login.title", "CryBits");
+        b.Values["screen.login.username"] = () => Context.Texts.Local("ui.screen.login.username", "User name");
+        b.Values["screen.login.password"] = () => Context.Texts.Local("ui.screen.login.password", "Password");
+        b.Values["screen.login.login"] = () => Context.Texts.Local("ui.screen.login.login", "Log in");
+        b.Values["screen.login.register"] = () => Context.Texts.Local("ui.screen.login.register", "Create account");
+        b.Values["screen.login.recover"] = () => Context.Texts.Local("ui.screen.login.recover", "Forgot password");
+        b.Values["screen.recover.title"] = () => Context.Texts.Local("ui.screen.recover.title", "Recover account");
+        b.Values["screen.recover.username"] = () =>
+            Context.Texts.Local("ui.screen.recover.username", "User name");
+        b.Values["screen.recover.code"] = () =>
+            Context.Texts.Local("ui.screen.recover.code", "Recovery code (leave blank to use email)");
+        b.Values["screen.recover.password"] = () =>
+            Context.Texts.Local("ui.screen.recover.password", "New password (8 or more characters)");
+        b.Values["screen.recover.confirm"] = () =>
+            Context.Texts.Local("ui.screen.recover.confirm", "New password again");
+        b.Values["screen.recover.submit"] = () =>
+            Context.Texts.Local("ui.screen.recover.submit", "Reset password");
+        b.Values["screen.recover.back"] = () => Context.Texts.Local("ui.screen.recover.back", "Back");
+        b.Values["screen.account.title"] = () => Context.Texts.Local("ui.screen.account.title", "Account");
+        b.Values["screen.account.current"] = () =>
+            Context.Texts.Local("ui.screen.account.current", "Current password");
+        b.Values["screen.account.password"] = () =>
+            Context.Texts.Local("ui.screen.account.password", "New password (8 or more characters)");
+        b.Values["screen.account.confirm"] = () =>
+            Context.Texts.Local("ui.screen.account.confirm", "New password again");
+        b.Values["screen.account.change"] = () =>
+            Context.Texts.Local("ui.screen.account.change", "Change password");
+        b.Values["screen.account.delete_hint"] = () =>
+            Context.Texts.Local("ui.screen.account.delete_hint", "Deleting removes the account and its data for good.");
+        b.Values["screen.account.delete_password"] = () =>
+            Context.Texts.Local("ui.screen.account.delete_password", "Password");
+        b.Values["screen.account.delete"] = () =>
+            Context.Texts.Local("ui.screen.account.delete", "Delete account");
+        b.Values["screen.account.back"] = () => Context.Texts.Local("ui.screen.account.back", "Back");
+        b.Values["screen.register.title"] = () => Context.Texts.Local("ui.screen.register.title", "Create an account");
+        b.Values["screen.register.username"] = () =>
+            Context.Texts.Local("ui.screen.register.username", "User name (3 or more letters or digits)");
+        b.Values["screen.register.password"] = () =>
+            Context.Texts.Local("ui.screen.register.password", "Password (8 or more characters)");
+        b.Values["screen.register.confirm"] = () => Context.Texts.Local("ui.screen.register.confirm", "Password again");
+        b.Values["screen.register.email"] = () =>
+            Context.Texts.Local("ui.screen.register.email", "Email for recovery (optional)");
+        b.Values["screen.register.create"] = () => Context.Texts.Local("ui.screen.register.create", "Create");
+        b.Values["screen.register.back"] = () => Context.Texts.Local("ui.screen.register.back", "Back");
+        b.Values["screen.characters.title"] = () =>
+            Context.Texts.Local("ui.screen.characters.title", "Your characters");
+        b.Values["screen.characters.play"] = () => Context.Texts.Local("ui.screen.characters.play", "Play");
+        b.Values["screen.characters.delete"] = () => Context.Texts.Local("ui.screen.characters.delete", "Delete");
+        b.Values["screen.characters.new_title"] = () =>
+            Context.Texts.Local("ui.screen.characters.new_title", "New character");
+        b.Values["screen.characters.name"] = () => Context.Texts.Local("ui.screen.characters.name", "Name");
+        b.Values["screen.characters.class"] = () => Context.Texts.Local("ui.screen.characters.class", "Class");
+        b.Values["screen.characters.look"] = () => Context.Texts.Local("ui.screen.characters.look", "Look");
+        b.Values["screen.characters.create"] = () =>
+            Context.Texts.Local("ui.screen.characters.create", "Create character");
+        b.Values["screen.characters.account"] = () =>
+            Context.Texts.Local("ui.screen.characters.account", "Account");
+        b.Values["screen.characters.logout"] = () => Context.Texts.Local("ui.screen.characters.logout", "Log out");
+    }
+
+    private IReadOnlyList<ClassDefinition> Classes => [.. Context.Content.Definitions.Classes.All];
+
+    private ClassDefinition? SelectedClass => Classes.ElementAtOrDefault(_class);
+
+    private LookDefinition? SelectedLook =>
+        SelectedClass is { } chosen && _look >= 0 && _look < chosen.Looks.Length
+            ? chosen.Looks[_look]
+            : null;
+
+    private string ClassName(string id) =>
+        Classes.FirstOrDefault(c => c.Id.Value.ToString("D") == id) is { } found
+            ? Context.Texts.Text(found.Name)
+            : Context.Texts.Local("ui.characters.unknown_class", "Adventurer");
+
+    private void Open(string screen)
+    {
+        Status = string.Empty;
+        _confirmDelete = null;
+        _confirmAccountDelete = false;
+        Screen = screen;
+    }
+
+    private void RecoverAccount()
+    {
+        var (user, code, password, again) = RecoveryInputs();
+        user = user.Trim();
+        code = code.Trim();
+        if (NewAccountProblemFor(user, password, again) is NewAccountProblem.UserName)
+        {
+            Status = Context.Texts.Local(
+                "ui.recover.user_name",
+                "The user name needs 3 or more letters, digits or underscores.");
+            return;
+        }
+
+        if (NewAccountProblemFor(user, password, again) is NewAccountProblem.Password)
+        {
+            Status = Context.Texts.Local("ui.recover.password", "The password needs 8 or more characters.");
+            return;
+        }
+
+        if (NewAccountProblemFor(user, password, again) is NewAccountProblem.Mismatch)
+        {
+            Status = Context.Texts.Local("ui.recover.password_mismatch", "The two passwords are not the same.");
+            return;
+        }
+
+        Run(async () =>
+        {
+            Status = Context.Texts.Local("ui.recover.requesting", "Checking the recovery code...");
+            ClientPasswordResetRequest request = await Context.Session.RequestPasswordResetAsync(
+                user,
+                code.Length == 0 ? null : code);
+            if (!request.Succeeded)
+            {
+                Status = Context.Texts.Friendly(request.Error!);
+                return;
+            }
+
+            if (string.IsNullOrEmpty(request.ResetToken))
+            {
+                Status = Context.Texts.Local(
+                    "ui.recover.email_sent",
+                    "If that account has an email address, a recovery message was sent.");
+                return;
+            }
+
+            Status = Context.Texts.Local("ui.recover.resetting", "Setting the new password...");
+            ClientCommandResult reset = await Context.Session.ResetPasswordAsync(
+                user,
+                request.ResetToken,
+                password);
+            if (!reset.Succeeded)
+            {
+                Status = Context.Texts.Friendly(reset.Error!);
+                return;
+            }
+
+            Screen = "Login";
+            Status = string.IsNullOrEmpty(request.NewRecoveryCode)
+                ? Context.Texts.Local("ui.recover.done", "Password reset. Log in with the new password.")
+                : Context.Texts.Format(
+                    "ui.recover.done_code",
+                    "Password reset. New recovery code (shown once): {0}. Log in.",
+                    request.NewRecoveryCode);
+        });
+    }
+
+    private void ChangePassword()
+    {
+        var (current, password, again) = ChangePasswordInputs();
+        if (current.Length == 0)
+        {
+            Status = Context.Texts.Local("ui.account.need_current", "Type your current password.");
+            return;
+        }
+
+        if (password.Length < 8)
+        {
+            Status = Context.Texts.Local("ui.account.password", "The new password needs 8 or more characters.");
+            return;
+        }
+
+        if (password != again)
+        {
+            Status = Context.Texts.Local("ui.account.password_mismatch", "The two passwords are not the same.");
+            return;
+        }
+
+        Run(async () =>
+        {
+            Status = Context.Texts.Local("ui.account.changing", "Changing the password...");
+            ClientCommandResult result = await Context.Session.ChangePasswordAsync(current, password);
+            if (!result.Succeeded)
+            {
+                Status = Context.Texts.Friendly(result.Error!);
+                return;
+            }
+
+            Open("Login");
+            Status = Context.Texts.Local("ui.account.changed", "Password changed. Log in with the new password.");
+        });
+    }
+
+    private void DeleteAccount()
+    {
+        var password = DeleteAccountPassword();
+        if (password.Length == 0)
+        {
+            Status = Context.Texts.Local("ui.account.need_delete_password", "Type your password first.");
+            return;
+        }
+
+        if (!_confirmAccountDelete)
+        {
+            _confirmAccountDelete = true;
+            Status = Context.Texts.Local(
+                "ui.account.confirm_delete",
+                "Press Delete account again to remove the account and its data for good.");
+            return;
+        }
+
+        _confirmAccountDelete = false;
+        Run(async () =>
+        {
+            Status = Context.Texts.Local("ui.account.deleting", "Deleting the account...");
+            ClientCommandResult result = await Context.Session.DeleteAccountAsync(password);
+            if (!result.Succeeded)
+            {
+                Status = Context.Texts.Friendly(result.Error!);
+                return;
+            }
+
+            Open("Login");
+            Status = Context.Texts.Local("ui.account.deleted", "The account was deleted.");
+        });
+    }
+
+    private void Register()
+    {
+        var (user, password) = Credentials();
+        if (CheckNewAccountText(user, password, ConfirmPassword()) is { } wrong)
+        {
+            Status = wrong;
+            return;
+        }
+
+        var email = RegistrationEmail().Trim();
+        if (email.Length > 0 && !IsValidEmail(email))
+        {
+            Status = Context.Texts.Local("ui.register.email", "Type a valid email address, or leave it blank.");
+            return;
+        }
+
+        Run(async () =>
+        {
+            Status = Context.Texts.Local("ui.register.creating", "Creating the account...");
+            IClientSessionCommands commands = Context.Session;
+            ClientCommandResult result = await commands.RegisterAsync(user, password, email);
+            if (!result.Succeeded)
+            {
+                Status = Context.Texts.Friendly(result.Error!);
+                return;
+            }
+
+            Screen = "Login";
+            Status = string.IsNullOrEmpty(result.RecoveryCode)
+                ? Context.Texts.Local("ui.register.created", "Account created. Log in to play.")
+                : Context.Texts.Format(
+                    "ui.register.created_recovery",
+                    "Account created. Recovery code (shown once): {0}. Log in to play.",
+                    result.RecoveryCode);
+        });
+    }
+
+    private void CreateCharacter()
+    {
+        var name = NewCharacterName().Trim();
+        if (name.Length < 3)
+        {
+            Status = Context.Texts.Local(
+                "ui.characters.name_too_short",
+                "A character name needs 3 or more letters or digits.");
+            return;
+        }
+
+        Run(async () =>
+        {
+            ClientCommandResult result = await Context.Session.CreateCharacterAsync(
+                name,
+                SelectedClass?.Id.Value ?? Guid.Empty,
+                SelectedLook?.Id.Value ?? Guid.Empty);
+            Status = result.Succeeded
+                ? Context.Texts.Format("ui.characters.ready", "{0} is ready. Press Play.", name)
+                : result.Error!;
+            await RefreshCharactersAsync();
+            if (result.Succeeded)
+            {
+                _character = Math.Max(0, _characters.ToList().FindIndex(c => c.Name == name));
+            }
+        });
+    }
+
+    private void DeleteCharacter()
+    {
+        if (_characters.ElementAtOrDefault(_character) is not { } chosen)
+        {
+            Status = Context.Texts.Local("ui.characters.none_to_delete", "There is no character to delete.");
+            return;
+        }
+
+        if (_confirmDelete != chosen.Id)
+        {
+            _confirmDelete = chosen.Id;
+            Status = Context.Texts.Format(
+                "ui.characters.confirm_delete",
+                "Press Delete again to delete {0} for good.",
+                chosen.Name);
+            return;
+        }
+
+        Run(async () =>
+        {
+            ClientCommandResult result = await Context.Session.DeleteCharacterAsync(chosen.Id);
+            _confirmDelete = null;
+            Status = result.Succeeded
+                ? Context.Texts.Format("ui.characters.deleted", "{0} was deleted.", chosen.Name)
+                : result.Error!;
+            await RefreshCharactersAsync();
+        });
+    }
+
+    // Without this the world just freezes on screen when the server closes the session.
+    private void LeaveIfDisconnected()
+    {
+        if (Screen == "Hud" && !Context.Session.IsActive && _running.IsCompleted && _pending is null)
+        {
+            Run(async () =>
+            {
+                await Context.Session.DisconnectAsync();
+                Open("Login");
+                Status = Context.Texts.Local("ui.connection.lost", "You were disconnected from the server. Log in again.");
+            });
+        }
+    }
+
+    /// <summary>Signs in and moves to the character screen.</summary>
+    public void LogIn(string user, string password) => Run(async () =>
+    {
+        Status = Context.Texts.Local("ui.login.signing_in", "Signing in...");
+        ClientCommandResult result = await Context.Session.LoginAsync(user, password);
+        if (!result.Succeeded)
+        {
+            Status = Context.Texts.Friendly(result.Error!);
+            return;
+        }
+
+        await RefreshCharactersAsync();
+        Status = _characters.Count == 0
+            ? Context.Texts.Local("ui.login.no_characters", "Create your first character.")
+            : string.Empty;
+        Screen = "Characters";
+    });
+
+    /// <summary>Enters the world with one character.</summary>
+    /// <param name="name">The character name, or <see langword="null"/> for the selected one.</param>
+    public void Play(string? name = null) => Run(async () =>
+    {
+        CharacterSummary? chosen = name is null
+            ? _characters.ElementAtOrDefault(_character)
+            : _characters.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
+        if (chosen is null)
+        {
+            Status = Context.Texts.Local("ui.login.choose_character", "Choose a character first.");
+            return;
+        }
+
+        Status = Context.Texts.Local("ui.login.entering_world", "Entering the world...");
+        ClientCommandResult result = await Context.Session.SelectCharacterAsync(chosen.Id);
+        if (!result.Succeeded)
+        {
+            Status = result.Error!;
+            return;
+        }
+
+        Status = string.Empty;
+        Screen = "Hud";
+    });
+
+    private void Run(Func<Task> work)
+    {
+        if (_running.IsCompleted)
+        {
+            _pending = work;
+        }
+    }
+
+    private async Task RefreshCharactersAsync()
+    {
+        CharacterListResult list = await Context.Session.ListCharactersAsync();
+        _characters = list.Characters;
+        _character = Math.Clamp(_character, 0, Math.Max(0, _characters.Count - 1));
+    }
+}

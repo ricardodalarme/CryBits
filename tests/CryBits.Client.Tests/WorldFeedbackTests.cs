@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Shared;
 using CryBits.Contracts.Commands;
 using CryBits.Client.World;
 using CryBits.Client;
@@ -59,8 +60,8 @@ public sealed class WorldFeedbackTests
     [Fact]
     public void A_refusal_the_player_can_act_on_is_explained()
     {
-        Assert.Equal("Too far away.", ClientScreens.Refusal(CommandRejectionReason.OutOfRangeTarget));
-        Assert.Equal("Wait a moment before doing that again.", ClientScreens.Refusal(CommandRejectionReason.OnCooldown));
+        Assert.Equal("Too far away.", Refusals.Refusal(CommandRejectionReason.OutOfRangeTarget));
+        Assert.Equal("Wait a moment before doing that again.", Refusals.Refusal(CommandRejectionReason.OnCooldown));
     }
 
     [Fact]

@@ -1,3 +1,4 @@
+using CryBits.Client.Game;
 using CryBits.Rendering.Assets;
 using CryBits.Client.Events;
 using CryBits.Client.Prediction;

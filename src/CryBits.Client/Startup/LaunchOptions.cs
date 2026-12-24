@@ -1,0 +1,155 @@
+using System.Globalization;
+
+namespace CryBits.Client.Startup;
+
+/// <summary>What the command line asks for.</summary>
+public sealed record LaunchOptions
+{
+    /// <summary>The compiled game folder.</summary>
+    public string Game { get; init; } = "artifacts/game";
+
+    /// <summary>The server host.</summary>
+    public string Host { get; init; } = "127.0.0.1";
+
+    /// <summary>The server port.</summary>
+    public int Port { get; init; } = 7777;
+
+    /// <summary>The server's TLS login port.</summary>
+    public int LoginPort { get; init; } = 7778;
+
+    /// <summary>The certificate fingerprint the server owner gave, or <see langword="null"/> to use the saved one.</summary>
+    public string? Pin { get; init; }
+
+    /// <summary>Whether the server has a certificate from a public authority instead of a pinned one.</summary>
+    public bool CertificateAuthority { get; init; }
+
+    /// <summary>The file of trusted server fingerprints, or <see langword="null"/> for <see cref="DefaultPinStore"/>.</summary>
+    public string? PinStore { get; init; }
+
+    /// <summary>The trusted server file in the user's own application data folder.</summary>
+    public static string DefaultPinStore => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData, Environment.SpecialFolderOption.DoNotVerify),
+        "CryBits",
+        "trusted-servers.txt");
+
+    /// <summary>The zone to enter.</summary>
+    public Guid Zone { get; init; } = Guid.Parse("9f1c2a4e-7b3d-4c5a-8e6f-0a1b2c3d4e5f");
+
+    /// <summary>The window size.</summary>
+    public (int Width, int Height) Size { get; init; } = (1280, 720);
+
+    /// <summary>An account to log in with at start.</summary>
+    public string? User { get; init; }
+
+    /// <summary>The password of <see cref="User"/>.</summary>
+    public string? Password { get; init; }
+
+    /// <summary>A character of <see cref="User"/> to enter the game with at start.</summary>
+    public string? Character { get; init; }
+
+    /// <summary>A PNG to write before closing.</summary>
+    public string? Screenshot { get; init; }
+
+    /// <summary>Seconds before the screenshot is written and the program closes.</summary>
+    public double ScreenshotAfter { get; init; } = 3;
+
+    /// <summary>A window to open once the game is entered, for screenshots.</summary>
+    public string? Open { get; init; }
+
+    /// <summary>A file of input to play, as <see cref="Script.ScriptPlayer"/> reads it.</summary>
+    public string? Script { get; init; }
+
+    /// <summary>Whether an agent drives the window through standard input, one command per line.</summary>
+    public bool Agent { get; init; }
+
+    /// <summary>Whether the client starts a local server program and plays alone over loopback.</summary>
+    public bool SinglePlayer { get; init; }
+
+    /// <summary>The SQLite file a single-player game saves to, or <see langword="null"/> for the default beside the game.</summary>
+    public string? Database { get; init; }
+
+    /// <summary>The built server program to start in single-player, or <see langword="null"/> to find it.</summary>
+    public string? ServerProgram { get; init; }
+
+    /// <summary>Sound and music volume from 0 to 1; 0 is silent. <c>M</c> mutes while playing.</summary>
+    public float Volume { get; init; } = 0.7f;
+
+    /// <summary>The usage text.</summary>
+    public const string Usage =
+        "CryBits.Client --game <folder> --server <host:port> [--login-port 7778] [--pin <fingerprint> | --trust-ca] [--pin-store <file>] [--zone <guid>] [--size 1280x720] " +
+        "[--single-player [--database <file>] [--server-program <dll>]] " +
+        "[--user <name> --password <text> [--character <name>]] [--screenshot <file.png> [--after <seconds>] [--open <window>]] [--script <file>] [--agent stdio] [--volume 0..1]";
+
+    /// <summary>Reads the command line.</summary>
+    /// <param name="args">The arguments.</param>
+    /// <returns>The options.</returns>
+    /// <exception cref="ArgumentException">An argument is unknown or malformed.</exception>
+    public static LaunchOptions Parse(IReadOnlyList<string> args)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+
+        var options = new LaunchOptions();
+        for (var index = 0; index < args.Count; index++)
+        {
+            string name = args[index];
+            if (name == "--single-player")
+            {
+                options = options with { SinglePlayer = true };
+                continue;
+            }
+
+            if (name == "--trust-ca")
+            {
+                options = options with { CertificateAuthority = true };
+                continue;
+            }
+
+            if (index + 1 >= args.Count)
+            {
+                throw new ArgumentException($"'{name}' needs a value. {Usage}");
+            }
+
+            string value = args[++index];
+            options = name switch
+            {
+                "--game" => options with { Game = value },
+                "--server" => options.WithServer(value),
+                "--login-port" => options with { LoginPort = int.Parse(value, CultureInfo.InvariantCulture) },
+                "--pin" => options with { Pin = value },
+                "--pin-store" => options with { PinStore = value },
+                "--zone" => options with { Zone = Guid.Parse(value) },
+                "--size" => options with { Size = ParseSize(value) },
+                "--user" => options with { User = value },
+                "--password" => options with { Password = value },
+                "--character" => options with { Character = value },
+                "--screenshot" => options with { Screenshot = value },
+                "--after" => options with { ScreenshotAfter = double.Parse(value, CultureInfo.InvariantCulture) },
+                "--open" => options with { Open = value },
+                "--script" => options with { Script = value },
+                "--agent" => value == "stdio"
+                    ? options with { Agent = true }
+                    : throw new ArgumentException($"'--agent' takes 'stdio'. {Usage}"),
+                "--database" => options with { Database = value },
+                "--server-program" => options with { ServerProgram = value },
+                "--volume" => options with { Volume = float.Parse(value, CultureInfo.InvariantCulture) },
+                _ => throw new ArgumentException($"Unknown option '{name}'. {Usage}"),
+            };
+        }
+
+        return options;
+    }
+
+    private LaunchOptions WithServer(string value)
+    {
+        int colon = value.LastIndexOf(':');
+        return colon < 0
+            ? this with { Host = value }
+            : this with { Host = value[..colon], Port = int.Parse(value[(colon + 1)..], CultureInfo.InvariantCulture) };
+    }
+
+    private static (int, int) ParseSize(string value)
+    {
+        string[] parts = value.Split('x');
+        return (int.Parse(parts[0], CultureInfo.InvariantCulture), int.Parse(parts[1], CultureInfo.InvariantCulture));
+    }
+}

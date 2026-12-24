@@ -1,3 +1,4 @@
+using CryBits.Client.Startup;
 using CryBits.Client.Replication;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Atmosphere;

@@ -1,3 +1,8 @@
+using CryBits.Client.Screens.Shared;
+using CryBits.Client.Screens;
+using CryBits.Client.Screens.Menus;
+using CryBits.Client.Screens.Quests;
+using CryBits.Client.Startup;
 using CryBits.Contracts.Commands;
 using System.Collections.Immutable;
 using System.Text.Json;
@@ -18,17 +23,15 @@ namespace CryBits.Client.Tests;
 /// <summary>Client screen texts resolve through content localization in every shipped locale.</summary>
 public sealed class LocalizationScreenTests
 {
-    private static readonly string[] CoveredScreenFiles =
-    [
-        "ClientScreens.cs",
-        "ClientScreens.Target.cs",
-        "ClientScreens.Menus.cs",
-        "ClientScreens.Items.cs",
-        "ClientScreens.Quests.cs",
-        "ClientScreens.Dialogue.cs",
-        "ClientScreens.Settings.cs",
-        "ClientScreens.KeyBindings.cs",
-    ];
+    // Every file of the screens, so a new window is covered without being listed.
+    private static string[] CoveredScreenFiles()
+    {
+        string client = Path.Combine(RepositoryRoot(), "src", "CryBits.Client");
+        return
+        [
+            .. Directory.GetFiles(Path.Combine(client, "Screens"), "*.cs", SearchOption.AllDirectories),
+        ];
+    }
 
     [Fact]
     public void Every_ui_key_referenced_by_client_screens_exists_in_both_sample_locales()
@@ -65,31 +68,31 @@ public sealed class LocalizationScreenTests
     public void Missing_keys_fall_back_to_safe_english_text()
     {
         var world = new ReplicaWorld();
-        var screens = new ClientScreens(
+        var screens = new ScreenList(
             HostTestKit.Session(HostTestKit.OnlineOptions()),
             new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty)),
             world,
             new ClientUiLocalPlayer { Name = "Hero" },
             () => ContentSnapshot.Empty);
 
-        screens.Credentials = () => (string.Empty, string.Empty);
+        screens.Get<MenusWindow>().Credentials = () => (string.Empty, string.Empty);
         screens.Bindings.Actions["client.login"]();
         Assert.Equal("Type your user name and password.", screens.Bindings.Values["client.status"]());
 
-        screens.Credentials = () => ("ab", "short");
-        screens.ConfirmPassword = () => "short";
+        screens.Get<MenusWindow>().Credentials = () => ("ab", "short");
+        screens.Get<MenusWindow>().ConfirmPassword = () => "short";
         screens.Bindings.Actions["client.register"]();
         Assert.Equal(
             "The user name needs 3 or more letters, digits or underscores.",
-            screens.Status);
+            screens.Get<MenusWindow>().Status);
 
         Assert.Equal("0 gold", screens.Bindings.Values["player.gold"]());
         Assert.Equal("Health", screens.Bindings.Values["player.health"]());
-        Assert.Equal("No quests yet.", screens.QuestLogText());
-        Assert.Equal("Too far away.", ClientScreens.Refusal(CommandRejectionReason.OutOfRangeTarget));
+        Assert.Equal("No quests yet.", screens.Get<QuestsWindow>().QuestLogText());
+        Assert.Equal("Too far away.", Refusals.Refusal(CommandRejectionReason.OutOfRangeTarget));
         Assert.Equal("CryBits", screens.Bindings.Values["screen.login.title"]());
         Assert.Equal("Inventory (I)", screens.Bindings.Values["hud.inventory_button"]());
-        Assert.Equal("missing.key", screens.Text(new LocalizationKey("missing.key")));
+        Assert.Equal("missing.key", screens.Context.Texts.Text(new LocalizationKey("missing.key")));
     }
 
     [Fact]
@@ -113,21 +116,21 @@ public sealed class LocalizationScreenTests
             baseContent.Rules,
             SampleLocalization(fallback: "pt-BR"));
         var world = new ReplicaWorld();
-        var screens = new ClientScreens(
+        var screens = new ScreenList(
             HostTestKit.Session(HostTestKit.OnlineOptions()),
             new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty)),
             world,
             new ClientUiLocalPlayer { Name = "Herói" },
             () => content);
 
-        Assert.Equal("Ouro", screens.Text(new LocalizationKey("item.gold.name")));
+        Assert.Equal("Ouro", screens.Context.Texts.Text(new LocalizationKey("item.gold.name")));
         Assert.Equal("0 ouro", screens.Bindings.Values["player.gold"]());
         Assert.Equal("Vida", screens.Bindings.Values["player.health"]());
         Assert.Equal("Mochila", screens.Bindings.Values["hud.inventory_title"]());
         Assert.Equal("Entrar", screens.Bindings.Values["screen.login.login"]());
         Assert.Equal("Classe", screens.Bindings.Values["screen.characters.class"]());
         Assert.Contains("E falar", screens.Bindings.Values["hud.help"](), StringComparison.Ordinal);
-        Assert.Equal("Nenhuma missão ainda.", screens.QuestLogText());
+        Assert.Equal("Nenhuma missão ainda.", screens.Get<QuestsWindow>().QuestLogText());
     }
 
     [Fact]
@@ -145,9 +148,9 @@ public sealed class LocalizationScreenTests
             @"Pending\s*=\s*""[A-Za-z]",
         ];
 
-        foreach (string file in CoveredScreenFiles)
+        foreach (string file in CoveredScreenFiles())
         {
-            string text = File.ReadAllText(Path.Combine(root, "src", "CryBits.Client", file));
+            string text = File.ReadAllText(file);
             foreach (string pattern in patterns)
             {
                 Assert.False(
@@ -170,7 +173,7 @@ public sealed class LocalizationScreenTests
             baseContent.Rules,
             SampleLocalization());
         var world = new ReplicaWorld();
-        var screens = new ClientScreens(
+        var screens = new ScreenList(
             HostTestKit.Session(HostTestKit.OnlineOptions()),
             new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty)),
             world,
@@ -207,11 +210,8 @@ public sealed class LocalizationScreenTests
 
     private static SortedSet<string> ReferencedUiKeys()
     {
-        string root = RepositoryRoot();
         var keys = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (string file in Directory.EnumerateFiles(
-            Path.Combine(root, "src", "CryBits.Client"),
-            "ClientScreens*.cs"))
+        foreach (string file in CoveredScreenFiles())
         {
             string text = File.ReadAllText(file);
             foreach (Match match in Regex.Matches(text, "\"(ui\\.[A-Za-z0-9_.]+)\""))

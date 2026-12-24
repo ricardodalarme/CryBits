@@ -1,3 +1,6 @@
+using CryBits.Client.Screens;
+using CryBits.Client.Screens.Shared;
+using CryBits.Client.Startup;
 using CryBits.Client;
 using CryBits.Client.Events;
 using CryBits.Client.Replication;
@@ -26,7 +29,7 @@ public sealed class FightScreensTests
             var player = new ClientUiLocalPlayer { Key = Local, Name = "Alice" };
             var world = new ReplicaWorld();
             var runtime = new ClientRuntime(new ReplicaSynchronizer(world, ZoneId.Empty));
-            var screens = new ClientScreens(
+            var screens = new ScreenList(
                 HostTestKit.Session(HostTestKit.OnlineOptions()),
                 runtime,
                 world,
@@ -34,8 +37,8 @@ public sealed class FightScreensTests
                 () => ClientContentFixture.ItemSnapshot(),
                 store);
 
-            Assert.False(screens.InCombat);
-            Assert.Equal(0, screens.CombatSecondsLeft);
+            Assert.False(screens.Get<CombatState>().InCombat);
+            Assert.Equal(0, screens.Get<CombatState>().SecondsLeft);
             Assert.False(screens.Bindings.Flags["player.in_combat"]());
             Assert.Equal(string.Empty, screens.Bindings.Values["player.combat_seconds"]());
 
@@ -43,8 +46,8 @@ public sealed class FightScreensTests
             runtime.Publish(ClientEvent.Damage(10, Monster, Local, 12, critical: false));
             screens.Update();
 
-            Assert.True(screens.InCombat);
-            Assert.True(screens.CombatSecondsLeft > 0);
+            Assert.True(screens.Get<CombatState>().InCombat);
+            Assert.True(screens.Get<CombatState>().SecondsLeft > 0);
             Assert.True(screens.Bindings.Flags["player.in_combat"]());
             Assert.Contains("In combat", screens.Bindings.Values["player.combat_seconds"](), StringComparison.Ordinal);
 
@@ -57,8 +60,8 @@ public sealed class FightScreensTests
             runtime.Publish(ClientEvent.EntityDied(20, Local, Monster));
             screens.Update();
 
-            Assert.False(screens.InCombat);
-            Assert.Equal(0, screens.CombatSecondsLeft);
+            Assert.False(screens.Get<CombatState>().InCombat);
+            Assert.Equal(0, screens.Get<CombatState>().SecondsLeft);
         }
         finally
         {
@@ -75,10 +78,10 @@ public sealed class FightScreensTests
     [Fact]
     public void Fair_play_refusal_reasons_have_player_facing_messages()
     {
-        Assert.Equal("Players cannot fight here.", ClientScreens.Refusal(CommandRejectionReason.SafeArea));
-        Assert.Equal("That player is protected right now.", ClientScreens.Refusal(CommandRejectionReason.TargetProtected));
-        Assert.Equal("You cannot hurt your own party.", ClientScreens.Refusal(CommandRejectionReason.SameParty));
-        Assert.Equal("Not while you are in combat.", ClientScreens.Refusal(CommandRejectionReason.InCombat));
-        Assert.Equal("That is not yours yet.", ClientScreens.Refusal(CommandRejectionReason.NotYourLoot));
+        Assert.Equal("Players cannot fight here.", Refusals.Refusal(CommandRejectionReason.SafeArea));
+        Assert.Equal("That player is protected right now.", Refusals.Refusal(CommandRejectionReason.TargetProtected));
+        Assert.Equal("You cannot hurt your own party.", Refusals.Refusal(CommandRejectionReason.SameParty));
+        Assert.Equal("Not while you are in combat.", Refusals.Refusal(CommandRejectionReason.InCombat));
+        Assert.Equal("That is not yours yet.", Refusals.Refusal(CommandRejectionReason.NotYourLoot));
     }
 }

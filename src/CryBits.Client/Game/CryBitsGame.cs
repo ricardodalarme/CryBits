@@ -1,0 +1,303 @@
+using CryBits.Client.Screens.Hud;
+using CryBits.Client.Screens.Menus;
+using CryBits.Client.Screens.Character;
+using CryBits.Client.Screens.Equipment;
+using CryBits.Client.Screens.Hotbar;
+using CryBits.Client.Screens.Inventory;
+using CryBits.Client.Screens.Shop;
+using CryBits.Client.Screens.Trade;
+using CryBits.Client.Screens.Party;
+using CryBits.Client.Screens.Dialogue;
+using CryBits.Client.Screens.Quests;
+using CryBits.Client.Screens;
+using CryBits.Client.Screens.KeyBindings;
+using CryBits.Client.Screens.Settings;
+using CryBits.Client.Screens.CombatLog;
+using CryBits.Client.Screens.Shared;
+using CryBits.Client.Startup;
+using CryBits.Contracts.Events;
+using System.Globalization;
+using CryBits.Client.Commands;
+using CryBits.Client.Input;
+using CryBits.Client.Interface;
+using CryBits.Client.Modules;
+using CryBits.Client.MonoGame;
+using CryBits.Client.Script;
+using CryBits.Client.Session;
+using CryBits.Client.Settings;
+using CryBits.Client.World;
+using CryBits.Content.Definitions;
+using CryBits.Content.Maps;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Rendering.Views;
+using CryBits.Contracts.Movement.Free;
+using Gum;
+using Gum.Forms.Controls;
+using Gum.Wireframe;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+using Keys = Microsoft.Xna.Framework.Input.Keys;
+
+namespace CryBits.Client.Game;
+
+/// <summary>The window: it pumps the session, reads the keyboard and draws the world and interface.</summary>
+internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
+{
+    private readonly ClientGraph _graph;
+    private readonly LaunchOptions _options;
+    private readonly GraphicsDeviceManager _graphics;
+    private InputState _inputState = null!;
+    private ScreenKeys _keys = null!;
+    private GameInput _input = null!;
+    private ScreenList _screens = null!;
+    private GumInterface _interface = null!;
+    private WorldView _world = null!;
+    private double _elapsed;
+    private bool _entered;
+    private bool _captured;
+
+    public CryBitsGame(ClientGraph graph, LaunchOptions options)
+    {
+        _graph = graph;
+        _options = options;
+        _graphics = new GraphicsDeviceManager(this)
+        {
+            PreferredBackBufferWidth = options.Size.Width,
+            PreferredBackBufferHeight = options.Size.Height,
+        };
+        IsMouseVisible = true;
+        Window.AllowUserResizing = true;
+        // Full screen covers the desktop without changing the monitor's mode.
+        _graphics.HardwareModeSwitch = false;
+        Window.Title = "CryBits";
+        _script = options.Script is { } file
+            ? ScriptPlayer.Parse(File.ReadAllText(file), Environment.ProcessId.ToString(CultureInfo.InvariantCulture))
+            : options.Agent ? ScriptPlayer.Interactive() : null;
+    }
+
+    protected override void Initialize()
+    {
+        string optionsPath = Path.Combine(_graph.Game.Root, "user-options.txt");
+        bool hasOptions = File.Exists(optionsPath);
+        var optionsStore = new ClientOptionsStore(optionsPath);
+        _screens = new ScreenList(
+            _graph.Session,
+            _graph.Runtime,
+            _graph.World,
+            _graph.Player,
+            () => _graph.Game.Snapshot,
+            optionsStore);
+        _inputState = new InputState(_screens.Preferences.Current.Bindings);
+        if (!hasOptions && _options.Volume != ClientOptions.DefaultMasterVolume)
+        {
+            _screens.Get<SettingsWindow>().SetMasterVolume(_options.Volume);
+        }
+
+        // The compiled bundle carries the game's interface; a game without one uses the client's default.
+        Interface.InterfaceFiles interfaceFiles = _graph.Game.UiFiles.IsDefaultOrEmpty
+            ? Interface.InterfaceFiles.FromFolder(Path.Combine(AppContext.BaseDirectory, "ui"))
+            : Interface.InterfaceFiles.FromBundle(_graph.Game.UiFiles, _graph.Game.Snapshot.Revision);
+        interfaceFiles.Mount();
+        _interface = new GumInterface(
+            this,
+            interfaceFiles,
+            _screens.Bindings,
+            Icon,
+            _script,
+            () => (GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height),
+            _screens.Preferences.WindowPositionFor,
+            _screens.Preferences.RememberWindowPosition);
+        _keys = new ScreenKeys(_interface, _inputState);
+        _input = new GameInput(_graph, _screens, _keys);
+        _world = new WorldView(
+            GraphicsDevice,
+            _graph.Game,
+            _graph.Game.Snapshot,
+            _graph.World,
+            _graph.Runtime.Events,
+            interfaceFiles,
+            () => _graph.Runtime.Prediction);
+        StartSound();
+        _screens.Preferences.Changed += ApplyOptions;
+        ApplyOptions(_screens.Preferences.Current);
+        _interface.Clicked = () => _sound.Play("click");
+        Show(_screens.Get<MenusWindow>().Screen);
+        if (_options.User is { } user && _options.Password is { } password)
+        {
+            _screens.Get<MenusWindow>().LogIn(user, password);
+        }
+
+        StartAgent();
+        base.Initialize();
+    }
+
+    private void ApplyOptions(ClientOptions options)
+    {
+        _sound.ApplyVolumes(options.MasterVolume, options.MusicVolume, options.SoundVolume, options.AmbientVolume, options.Mute);
+        _inputState.SetMap(options.Bindings);
+        _world.ReduceFlashing = options.ReduceFlashing;
+        _world.LessWeather = options.LessWeather;
+        _world.HideSmallNumbers = options.HideSmallNumbers;
+        _world.Words = _screens.Context.Texts.Local;
+    }
+
+    protected override void Update(GameTime gameTime)
+    {
+        _elapsed += gameTime.ElapsedGameTime.TotalSeconds;
+        _graph.Session.Pump();
+        _screens.Update();
+        if (_interface.ScreenName != _screens.Get<MenusWindow>().Screen)
+        {
+            Show(_screens.Get<MenusWindow>().Screen);
+        }
+
+        if (!_entered && _screens.Get<MenusWindow>().Screen == "Characters" && _options.Character is { } character)
+        {
+            _entered = true;
+            _screens.Get<MenusWindow>().Play(character);
+        }
+
+        FitInterface();
+        ServeAgent(gameTime.ElapsedGameTime.TotalSeconds);
+        PlayScript(gameTime.ElapsedGameTime.TotalSeconds);
+        GumService.Default.Update(gameTime);
+        _interface.Update();
+
+        KeyboardState keyboard = _script?.Keyboard ?? Keyboard.GetState();
+        GamePadState pad = GamePad.GetState(PlayerIndex.One);
+        _inputState.Sample(MonoGameInput.Sample(keyboard, pad));
+        _keys.Begin(keyboard, pad);
+        if (_input.WantsFullScreen)
+        {
+            ToggleFullScreen();
+            _keys.End();
+            base.Update(gameTime);
+            return;
+        }
+
+        if (_screens.Get<MenusWindow>().Screen == "Hud" && (IsActive || _script is not null))
+        {
+            _world.Update(gameTime.ElapsedGameTime.TotalSeconds, _graph.Player.Key);
+            _screens.Get<HudWindow>().WatchDanger(CurrentMap());
+            _input.ReadPlayKeys(gameTime.ElapsedGameTime.TotalSeconds);
+        }
+        else if (_screens.Get<MenusWindow>().Screen == "Hud")
+        {
+            _world.Update(gameTime.ElapsedGameTime.TotalSeconds, _graph.Player.Key);
+        }
+        else
+        {
+            _input.ReadMenuKeys();
+        }
+
+        if (_screens.Get<MenusWindow>().Screen == "Hud" && CurrentMap() is { } sky)
+        {
+            _world.ClockOffset = _graph.Session.ClockOffset;
+            _world.TickRate = _graph.Session.TickRate;
+            _world.UpdateSky(gameTime.ElapsedGameTime.TotalSeconds, sky, _graph.Runtime.ServerTick);
+            _screens.Get<HudWindow>().TellTime(_world.MinuteOfDay);
+        }
+
+        float elapsed = (float)gameTime.ElapsedGameTime.TotalSeconds;
+        MapContent? activeMap = _screens.Get<MenusWindow>().Screen == "Hud" ? CurrentMap() : null;
+        Hear(elapsed, activeMap);
+        _sound.Music(
+            activeMap?.Definition.Environment.Music,
+            elapsed);
+        _keys.End();
+        base.Update(gameTime);
+    }
+
+    protected override void Draw(GameTime gameTime)
+    {
+        if (Minimised)
+        {
+            base.Draw(gameTime);
+            return;
+        }
+
+        GraphicsDevice.Clear(new Color(14, 16, 22));
+        if (_screens.Get<MenusWindow>().Screen == "Hud" && CurrentMap() is { } map)
+        {
+            _world.Draw(
+                map,
+                _graph.Player.Key,
+                GraphicsDevice.Viewport.Width,
+                GraphicsDevice.Viewport.Height);
+        }
+
+        GumService.Default.Draw();
+        CaptureForScript();
+        if (!_captured && _options.Screenshot is { } path && _elapsed >= _options.ScreenshotAfter)
+        {
+            _captured = true;
+            Capture(path);
+            Exit();
+        }
+
+        base.Draw(gameTime);
+    }
+
+    private void Show(string screen)
+    {
+        _interface.Show(screen);
+        _screens.Shown(screen, _interface);
+        if (screen == "Hud")
+        {
+            _input.Reset();
+            foreach (var window in _options.Open?.Split(',') ?? [])
+            {
+                if (_screens.Bindings.Actions.TryGetValue("rpg.toggle_" + window, out var toggle))
+                {
+                    toggle();
+                }
+            }
+        }
+    }
+
+    private MapContent? CurrentMap()
+    {
+        var content = _graph.Game.Snapshot;
+        foreach (MapContent map in content.Maps.All)
+        {
+            if (map.Definition.Id == _graph.World.CurrentMap)
+            {
+                return map;
+            }
+        }
+
+        return null;
+    }
+
+
+
+
+
+
+
+
+
+
+
+
+    private void Capture(string path)
+    {
+        var width = GraphicsDevice.PresentationParameters.BackBufferWidth;
+        var height = GraphicsDevice.PresentationParameters.BackBufferHeight;
+        var pixels = new Color[width * height];
+        GraphicsDevice.GetBackBufferData(pixels);
+        using var texture = new Texture2D(GraphicsDevice, width, height);
+        texture.SetData(pixels);
+        try
+        {
+            using FileStream file = File.Create(path);
+            texture.SaveAsPng(file, width, height);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            _captureFailure = $"The screenshot was not written: {exception.Message}";
+        }
+    }
+}
