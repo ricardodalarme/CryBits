@@ -90,6 +90,7 @@ public sealed class NpcSpawnSystem : ISystem
     private readonly Dictionary<(MapId Map, int PlacementIndex), int> _slots = [];
     private readonly Dictionary<EntityHandle, int> _owners = [];
     private readonly ZoneCopy? _copy;
+    private int _answered;
     private readonly List<(EntityHandle Caller, BehaviorRule Rule)> _calls = [];
     private readonly HashSet<ContentId<NpcDefinition>> _called = [];
     private readonly List<EntityHandle> _leaving = [];
@@ -517,6 +518,8 @@ public sealed class NpcSpawnSystem : ISystem
             context.Structural?.Destroy(new DestroyEntityCommand(handle));
         }
 
+        // One count for the whole tick: two rules of one caller must not give two helpers the same key.
+        _answered = 0;
         foreach (var (caller, rule) in _calls)
         {
             Answer(context, world, caller, rule);
@@ -549,14 +552,14 @@ public sealed class NpcSpawnSystem : ISystem
                         continue;
                     }
 
-                    // The caller's handle and the count tell apart the helpers of one tick.
+                    // The caller's handle and the tick's count tell apart the helpers of one tick.
                     var key = DeterministicEntityKeys.ForPlacedNpc(
                         context.Tick.WorldSeed,
                         context.Random.Zone,
                         context.Tick.Tick,
                         int.MaxValue >> 16,
                         unchecked((int)caller.Index),
-                        made);
+                        _answered++);
                     var handle = world.Create(key);
                     var position = new Position(from.Map, tile.ToWorldCenter(), Direction.Down);
                     var mind = foe.IsNone ? NpcMind.Empty : NpcMind.Empty.Angered(foe, 0);

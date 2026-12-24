@@ -458,6 +458,35 @@ public sealed class NpcRulesTests
         Assert.Equal(givesUp, zone.World.Read<NpcMind>(npc).Returning);
     }
 
+    [Fact]
+    public void Two_summon_rules_used_on_one_tick_make_two_different_helpers()
+    {
+        var call = new BehaviorRule { When = BehaviorWhen.HealthBelow, Value = 50, Do = BehaviorDo.Summon, Npc = Rare, Amount = 1, CooldownSeconds = 60 };
+        var zone = NewZone(
+            npc => npc with { Rules = [call, call with { Npc = AiTestKit.IdleNpc }] },
+            new NpcPlacement(AiTestKit.IdleNpc, AiTestKit.Center));
+        var hero = AiTestKit.AddPlayer(zone, 1, new TilePosition(4, 12), hp: 10_000);
+        var spawn = new NpcSpawnSystem();
+        zone.RunGameplay(1);
+        spawn.Execute(zone.Context(1));
+        var boss = Assert.Single(Monsters(zone, AiTestKit.IdleNpc));
+        {
+            using var write = zone.World.Write<NpcMind>(boss);
+            write.Value = write.Value.Angered(hero, 5);
+        }
+
+        SetHealth(zone, boss, 1);
+        for (var tick = 2; tick <= 30; tick++)
+        {
+            zone.RunGameplay(tick);
+            spawn.Execute(zone.Context(tick));
+        }
+
+        var all = Spawned(zone.World);
+        Assert.Equal(3, all.Count);
+        Assert.Equal(3, all.Select(zone.World.Entities.Key).Distinct().Count());
+    }
+
     private static List<EntityHandle> Spawned(World world)
     {
         var found = new List<EntityHandle>();
