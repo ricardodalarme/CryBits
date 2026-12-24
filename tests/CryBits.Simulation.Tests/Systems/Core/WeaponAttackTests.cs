@@ -110,6 +110,35 @@ public sealed class WeaponAttackTests
         Assert.True(zone.World.Read<Casting>(attacker).Projectiles[0].IsEmpty);
     }
 
+    [Theory]
+    [InlineData(WeaponShape.Arc, true)]
+    [InlineData(WeaponShape.Projectile, false)]
+    public void A_hit_shows_on_the_one_hit_and_only_a_swing_waits_for_its_blow(WeaponShape shape, bool waits)
+    {
+        var spark = new ContentId<VisualEffectDefinition>(Guid.Parse("7e000000-0000-4000-8000-000000000001"));
+        var zone = Zone(new WeaponProfile
+        {
+            Shape = shape,
+            RangeTiles = 3,
+            ProjectileSpeed = shape == WeaponShape.Projectile ? 512 : 0,
+            ImpactVisual = spark,
+        });
+        var attacker = Armed(zone, new TilePosition(1, 1));
+        var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
+
+        var cues = new List<VisualCueEvent>();
+        Attack(zone, attacker, target, 5);
+        cues.AddRange(zone.Events<VisualCueEvent>().ToArray());
+        for (var tick = 6; tick < 12; tick++)
+        {
+            zone.RunPhase(SystemPhase.Simulation, tick);
+            cues.AddRange(zone.Events<VisualCueEvent>().ToArray());
+        }
+
+        var cue = Assert.Single(cues);
+        Assert.Equal((target, attacker, spark, waits), (cue.Entity, cue.Source, cue.Visual, cue.OnBlow));
+    }
+
     [Fact]
     public void A_wall_stops_a_bow_shot()
     {

@@ -39,6 +39,14 @@ public sealed class SpellSystemTests
         ProjectileSpeed = WorldUnits.PerTile * 3,
     };
 
+    private static readonly SpellDefinition Dart = Arrow with
+    {
+        Id = new ContentId<SpellDefinition>(Guid.Parse("22222222-2222-4222-8222-000000000007")),
+        Name = new LocalizationKey("spell.dart"),
+        Key = "dart",
+        RangeTiles = 3,
+    };
+
     private static readonly SpellDefinition Dash = Spell(5, "dash") with
     {
         Target = SpellTarget.Self,
@@ -52,6 +60,9 @@ public sealed class SpellSystemTests
         Effects = [new HealEffect(20)],
     };
 
+    private static readonly ContentId<VisualEffectDefinition> Boom =
+        new(Guid.Parse("7e000000-0000-4000-8000-000000000001"));
+
     private sealed class Field
     {
         internal Field(Func<TilePosition, bool>? blocked = null, bool duel = true)
@@ -63,7 +74,8 @@ public sealed class SpellSystemTests
             var content = CoreSystemTestKit.NewContent(rules, blocked: blocked, includeWarpMap: true);
             content = content.WithDefinitions(content.Definitions with
             {
-                Spells = new DefinitionCatalog<SpellDefinition>([Bolt, Slow, Whirl, Arrow, Dash, Mend]),
+                Spells = new DefinitionCatalog<SpellDefinition>(
+                    [.. new[] { Bolt, Slow, Whirl, Arrow, Dash, Mend, Dart }.Select(spell => spell with { ImpactVisual = Boom })]),
             });
             Zone = CoreSystemTestKit.NewZone(content, withSystems: false);
         }
@@ -81,7 +93,7 @@ public sealed class SpellSystemTests
         internal EntityHandle Teach(EntityHandle entity)
         {
             var book = Spellbook.Empty;
-            foreach (var spell in new[] { Bolt, Slow, Whirl, Arrow, Dash, Mend })
+            foreach (var spell in new[] { Bolt, Slow, Whirl, Arrow, Dash, Mend, Dart })
             {
                 Assert.True(book.TryLearn(spell.Id, out book));
             }
@@ -99,11 +111,16 @@ public sealed class SpellSystemTests
 
         internal void Run(long tick)
         {
+            Zone.Boundary.Events.BeginPhase();
             var context = Zone.Context(tick);
             new SpellSystem().Execute(context);
             new EffectSystem().Execute(context);
             Zone.Boundary.Commands.Clear();
+            Zone.Boundary.Events.EndPhase();
+            Cues.AddRange(Zone.Events<VisualCueEvent>().ToArray());
         }
+
+        internal List<VisualCueEvent> Cues { get; } = [];
 
         internal int Hp(EntityHandle entity) => World.Read<VitalsComponent>(entity).Hp;
 
@@ -124,6 +141,49 @@ public sealed class SpellSystemTests
 
         field.Cast(alice, Bolt, bruna, 1060);
         Assert.Equal((86, 30), (field.Hp(bruna), field.Mp(alice)));
+    }
+
+    [Fact]
+    public void A_hit_shows_on_the_one_hit_and_a_burst_once_in_its_middle()
+    {
+        var field = new Field();
+        var alice = field.Caster(1, 2, 2);
+        var bruna = field.Caster(2, 2, 3);
+        _ = field.Caster(3, 3, 2);
+
+        field.Cast(alice, Bolt, bruna, 1000);
+        var single = Assert.Single(field.Cues);
+        Assert.Equal((bruna, Boom), (single.Entity, single.Visual));
+
+        field.Cast(alice, Whirl, EntityHandle.None, 1001);
+        var center = Assert.Single(field.Cues.Skip(1));
+        Assert.Equal((EntityHandle.None, alice), (center.Entity, center.Source));
+        Assert.Equal(field.World.Read<Position>(alice).World, center.At);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void A_shot_shows_where_it_ends_against_a_wall_or_at_its_range(bool wall)
+    {
+        var field = new Field(wall ? tile => tile == new TilePosition(5, 2) : null);
+        var alice = field.Caster(1, 2, 2);
+        using (var write = field.World.Write<Position>(alice))
+        {
+            write.Value = write.Value with { Facing = Direction.Right };
+        }
+
+        field.Cast(alice, wall ? Arrow : Dart, EntityHandle.None, 1000);
+        for (var tick = 1001; tick < 1010; tick++)
+        {
+            field.Run(tick);
+        }
+
+        var cue = Assert.Single(field.Cues);
+        var start = field.World.Read<Position>(alice).World;
+        Assert.True(cue.Entity.IsNone);
+        Assert.Equal(start.Y, cue.At.Y);
+        Assert.InRange(cue.At.X - start.X, wall ? 1 : 3 * WorldUnits.PerTile, 3 * WorldUnits.PerTile);
     }
 
     [Fact]

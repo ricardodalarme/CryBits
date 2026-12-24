@@ -76,6 +76,67 @@ public sealed class VisualEffectFieldTests
         Assert.Equal(0, stage.Count);
     }
 
+    [Fact]
+    public void A_held_effect_keeps_coming_until_it_is_released()
+    {
+        var stage = new VisualStage();
+        var key = new VisualHoldKey(EntityKey.Empty, Guid.Parse("7e000000-0000-4000-8000-000000000001"));
+        for (var frame = 0; frame < 40; frame++)
+        {
+            Assert.True(stage.Hold(key, Burst, Anchors));
+            stage.ReleaseUnheld();
+            stage.Advance(0.1, static _ => null);
+        }
+
+        Assert.Equal(1, stage.Count);
+        Assert.Equal(12, DrawStage(stage).Count);
+
+        stage.ReleaseUnheld();
+        stage.Advance(Burst.DurationMs / 1000.0, static _ => null);
+
+        Assert.Equal(0, stage.Count);
+    }
+
+    [Fact]
+    public void Too_many_held_effects_do_not_push_each_other_out()
+    {
+        var stage = new VisualStage();
+        for (var index = 0; index < VisualStage.Capacity; index++)
+        {
+            Assert.True(stage.Hold(new VisualHoldKey(EntityKey.Empty, Guid.Empty, index), Burst, Anchors));
+        }
+
+        Assert.False(stage.Hold(new VisualHoldKey(EntityKey.Empty, Guid.Empty, -1), Burst, Anchors));
+        Assert.True(stage.Hold(new VisualHoldKey(EntityKey.Empty, Guid.Empty, 0), Burst, Anchors));
+    }
+
+    [Fact]
+    public void Pieces_that_stay_behind_trail_a_flying_effect()
+    {
+        var builder = new DrawListBuilder();
+        var smoke = Burst with { Particles = [new VisualEffectParticles { Count = 8, EmitMs = 400, Speed = 0, LifeMs = 400 }] };
+
+        VisualEffectField.Add(
+            builder, smoke, 1, 1000, Anchors, Anchors, 64,
+            repeat: new VisualRepeat(double.PositiveInfinity, DriftX: 4));
+
+        var xs = Quads(builder).Select(static quad => quad.Destination.X).ToArray();
+        Assert.True(xs.Max() <= Anchors.Center.X);
+        Assert.True(xs.Min() < Anchors.Center.X - 1000);
+    }
+
+    private static List<DrawQuad> DrawStage(VisualStage stage)
+    {
+        var builder = new DrawListBuilder();
+        stage.Draw(builder, 64);
+        return Quads(builder);
+    }
+
+    private static List<DrawQuad> Quads(DrawListBuilder builder)
+    {
+        return [.. builder.Build().Items.OfType<DrawQuad>()];
+    }
+
     private static readonly VisualEffectDefinition Glint = new()
     {
         Id = default,
