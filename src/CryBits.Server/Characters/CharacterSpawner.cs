@@ -432,12 +432,12 @@ public sealed class CharacterSpawner : ICharacterSpawner
         position = spawn.Components.Position;
         error = default;
 
-        if (MapBelongs(content, zone.Id, position.Map))
+        if (MapBelongs(content, zone, position.Map))
         {
             return true;
         }
 
-        if (!MapBelongs(content, zone.Id, classDefinition.StartMap))
+        if (!MapBelongs(content, zone, classDefinition.StartMap))
         {
             error = CharacterErrors.ContentNotReadyError(
                 "The class start map is not part of the zone's pinned content revision.");
@@ -451,10 +451,10 @@ public sealed class CharacterSpawner : ICharacterSpawner
         return true;
     }
 
-    private static bool MapBelongs(ContentSnapshot content, ZoneId zone, MapId map) =>
+    private static bool MapBelongs(ContentSnapshot content, ZoneState zone, MapId map) =>
         !map.IsEmpty
         && content.Maps.TryGet(map, out var contentMap)
-        && contentMap.Definition.Zone == zone;
+        && zone.Simulates(contentMap.Definition);
 
     /// <summary>Finds the open tile nearest to a preferred one, searching outward ring by ring.</summary>
     private static bool TryFindFreeTile(MapWalls walls, TilePosition preferred, out TilePosition tile)

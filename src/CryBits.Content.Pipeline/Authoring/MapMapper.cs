@@ -57,6 +57,7 @@ internal static class MapMapper
             Name = new LocalizationKey(AuthoringValues.Text(diagnostics, document.Name, source, "name")),
             Bounds = MapBounds(diagnostics, document.Bounds, source),
             FightRule = FightRule(diagnostics, document.FightRule, source),
+            Copy = Copy(diagnostics, document.Copies, source),
             Death = Death(diagnostics, document.Death, source),
             Environment = MapEnvironment(diagnostics, document.Environment, source),
             AssetPalette = MapPalette(diagnostics, document.AssetPalette, source),
@@ -73,6 +74,40 @@ internal static class MapMapper
             : [];
 
         return new MapDraft(definition, chunks, relativePath);
+    }
+
+    private static MapCopyRule Copy(CompileDiagnosticBag diagnostics, MapCopiesDto? dto, string source)
+    {
+        if (dto is null)
+        {
+            return default;
+        }
+
+        var copySource = CompileSources.Entry(source, "copies");
+        var kind = MapCopies.Shared;
+        if (!string.IsNullOrWhiteSpace(dto.Kind)
+            && (!Enum.TryParse(dto.Kind, ignoreCase: true, out kind) || !Enum.IsDefined(kind)))
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                FormattableString.Invariant($"The kind of copy '{dto.Kind}' is not known."),
+                CompileSources.Entry(copySource, "kind"),
+                "Use shared, party or player.");
+            kind = MapCopies.Shared;
+        }
+
+        var seconds = dto.ResetSeconds;
+        if (seconds is < 0 or > MapCopyRule.MaxResetSeconds)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                "The wait before an empty copy closes is 0 to 86400 seconds.",
+                CompileSources.Entry(copySource, "resetSeconds"),
+                "Type 0 to 86400, or remove it to wait one minute.");
+            seconds = null;
+        }
+
+        return new MapCopyRule(kind, seconds);
     }
 
     private static MapDeathRule Death(CompileDiagnosticBag diagnostics, MapDeathDto? dto, string source)

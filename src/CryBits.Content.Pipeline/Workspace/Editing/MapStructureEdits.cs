@@ -427,6 +427,19 @@ public sealed record SetMapFightRuleEdit(MapId MapId, MapFightRule Rule) : Works
         EditValidation.RequireMap(context, MapId) with { FightRule = Rule };
 }
 
+/// <summary>Chooses whether each party or player gets their own copy of a map.</summary>
+/// <param name="MapId">The owning map identity.</param>
+/// <param name="Rule">Who gets a copy and when an empty one closes.</param>
+public sealed record SetMapCopyEdit(MapId MapId, MapCopyRule Rule) : WorkspaceEdit
+{
+    /// <inheritdoc />
+    public override DocumentPath Path => DocumentPath.Map(MapId);
+
+    /// <inheritdoc />
+    internal override object? ApplyTo(IWorkspaceEditContext context, object? current) =>
+        EditValidation.RequireMap(context, MapId) with { Copy = Rule };
+}
+
 /// <summary>Sets what dying on a map costs and where it leads.</summary>
 /// <param name="MapId">The owning map identity.</param>
 /// <param name="Rule">What the map changes; the default follows the game's rule and the class start.</param>

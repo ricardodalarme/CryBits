@@ -142,10 +142,12 @@ internal static class ReplicationTestKit
     /// <param name="content">The pinned content; the shared test catalog when omitted.</param>
     /// <param name="journalCapacity">The journal retention window.</param>
     /// <param name="zoneId">The zone identity; the shared test identity when omitted.</param>
+    /// <param name="copyOf">The map the zone is a copy of; empty for a shared zone.</param>
     internal static ZoneState NewZone(
         ContentSnapshot? content = null,
         int journalCapacity = ReplicationJournal.DefaultCapacity,
-        ZoneId? zoneId = null)
+        ZoneId? zoneId = null,
+        MapId copyOf = default)
     {
         var zone = new ZoneState(
             zoneId ?? ZoneId,
@@ -153,7 +155,10 @@ internal static class ReplicationTestKit
             content ?? NewContent(),
             new ZoneSpatialIndex(),
             new ReplicationJournal(journalCapacity),
-            worldSeed: 7);
+            worldSeed: 7)
+        {
+            CopyOf = copyOf,
+        };
 
         RegisterComponents(zone.World);
         return zone;

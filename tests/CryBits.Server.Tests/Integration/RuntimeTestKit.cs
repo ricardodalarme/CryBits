@@ -253,17 +253,23 @@ internal sealed class TestServerZoneLayout : IServerZoneLayout
 {
     private readonly IReadOnlyList<ServerZoneDefinition> _zones;
     private readonly Func<ServerZoneDefinition, int, ServerZoneDefinition>? _rebuild;
+    private readonly Func<ZoneId, MapId, ServerZoneDefinition>? _copy;
 
     public TestServerZoneLayout(
         IReadOnlyList<ServerZoneDefinition> zones,
-        Func<ServerZoneDefinition, int, ServerZoneDefinition>? rebuild = null)
+        Func<ServerZoneDefinition, int, ServerZoneDefinition>? rebuild = null,
+        Func<ZoneId, MapId, ServerZoneDefinition>? copy = null)
     {
+        _copy = copy;
         _zones = zones;
         _rebuild = rebuild;
     }
 
     /// <inheritdoc />
     public IReadOnlyList<ServerZoneDefinition> Zones => _zones;
+
+    /// <inheritdoc />
+    public ServerZoneDefinition? CreateCopy(ZoneId zone, MapId map) => _copy?.Invoke(zone, map);
 
     /// <inheritdoc />
     public ServerZoneDefinition Rebuild(ServerZoneDefinition definition, int restart) =>

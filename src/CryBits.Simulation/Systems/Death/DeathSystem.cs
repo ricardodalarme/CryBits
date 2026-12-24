@@ -708,7 +708,7 @@ public sealed class DeathSystem : ISystem
             return false;
         }
 
-        return source.Definition.Zone != target.Definition.Zone;
+        return !source.Definition.SharesZoneWith(target.Definition);
     }
 
     /// <summary>

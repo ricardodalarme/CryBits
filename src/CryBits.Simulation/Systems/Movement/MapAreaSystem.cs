@@ -99,7 +99,7 @@ public sealed class MapAreaSystem : ISystem
 
             if (area.Kind == MapAreaKind.Warp && area.Warp is { } warp && world.Has<PlayerProfile>(handle))
             {
-                ApplyWarp(context, world, handle, position, map.Definition.Zone, warp);
+                ApplyWarp(context, world, handle, position, warp);
                 continue;
             }
 
@@ -131,7 +131,6 @@ public sealed class MapAreaSystem : ISystem
         World world,
         EntityHandle handle,
         in Position from,
-        ZoneId sourceZone,
         in WarpTarget target)
     {
         if (!context.Content.Maps.TryGet(target.Map, out var destination))
@@ -139,7 +138,8 @@ public sealed class MapAreaSystem : ISystem
             return;
         }
 
-        if (destination.Definition.Zone != sourceZone)
+        if (!context.Content.Maps.TryGet(from.Map, out var source)
+            || !source.Definition.SharesZoneWith(destination.Definition))
         {
             if (world.Has<ZoneTransfer>(handle))
             {

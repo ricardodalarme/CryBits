@@ -81,7 +81,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
 
     private readonly ServerZoneDefinition[] _zones;
     private readonly TradeRegistry[] _trades;
-    private readonly Func<ZoneId, ulong, (ServerZoneDefinition, TradeRegistry)> _build;
+    private readonly Func<ZoneId, ulong, ZoneCopy?, (ServerZoneDefinition, TradeRegistry)> _build;
     private readonly ServerModel? _modules;
     private readonly IServiceProvider? _services;
     private readonly ILogger? _logger;
@@ -216,7 +216,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         var definitions = new ServerZoneDefinition[ids.Count];
         var trades = new TradeRegistry[ids.Count];
 
-        _build = (zone, identitySeed) =>
+        _build = (zone, identitySeed, copy) =>
         {
             // ADR-053: a trade session holds zone-local handles, so the registry that owns them belongs to
             // exactly one zone. The party registry is world-scoped and shared across every definition.
@@ -239,20 +239,21 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
                 _services,
                 itemCustody,
                 itemHistory,
-                world);
+                world,
+                copy);
 
             return (
                 ServerZoneDefinition.Create(
                     zone,
                     worldSeed,
                     descriptors,
-                    CreateFactory(zone, worldSeed, journalCapacity, registerComponents, modules)),
+                    CreateFactory(zone, worldSeed, journalCapacity, registerComponents, modules, copy)),
                 registry);
         };
 
         for (var index = 0; index < ids.Count; index++)
         {
-            (definitions[index], trades[index]) = _build(ids[index], TradeIdentitySeed(ids[index], worldSeed));
+            (definitions[index], trades[index]) = _build(ids[index], TradeIdentitySeed(ids[index], worldSeed), null);
         }
 
         // Every definition is validated, not only the first: a later zone that cannot be ordered must fail at
@@ -291,7 +292,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
 
         var (rebuilt, registry) = _build(
             definition.Zone,
-            TradeIdentitySeed(definition.Zone, WorldSeed + ((ulong)restart << 32)));
+            TradeIdentitySeed(definition.Zone, WorldSeed + ((ulong)restart << 32)),
+            null);
 
         // Validate the replacement before mutating the layout: a rebuild that cannot be ordered must leave
         // the previous definition and registry in place.
@@ -307,6 +309,14 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// A coordinator that splits experience or resolves party visibility must use this instance, not a second
     /// registry: two registries would disagree about who belongs to a party.
     /// </remarks>
+    /// <inheritdoc />
+    /// <remarks>
+    /// A copy uses the graph the shared zones were validated with and is not kept by the layout: the tick host
+    /// owns it and discards it when it empties.
+    /// </remarks>
+    public ServerZoneDefinition? CreateCopy(ZoneId zone, MapId map) =>
+        _build(zone, TradeIdentitySeed(zone, WorldSeed), new ZoneCopy(map)).Item1;
+
     public PartyRegistry Parties { get; }
 
     /// <summary>The zone-scoped trade registries, in declaration order.</summary>
@@ -504,13 +514,15 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// <param name="journalCapacity">The replication journal retention window.</param>
     /// <param name="registerComponents">An optional hook that registers module components in the world.</param>
     /// <param name="modules">The game's frozen server modules, or <see langword="null"/> for the engine alone.</param>
+    /// <param name="copy">The map the zone is a copy of, or <see langword="null"/> for a shared zone.</param>
     /// <returns>A factory that builds a fresh zone over a fully registered world.</returns>
     private static Func<ContentSnapshot, ZoneState> CreateFactory(
         ZoneId zone,
         ulong worldSeed,
         int journalCapacity,
         Action<SimulationWorld>? registerComponents,
-        ServerModel? modules) =>
+        ServerModel? modules,
+        ZoneCopy? copy) =>
         content =>
         {
             var world = new SimulationWorld();
@@ -522,7 +534,10 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
                 content,
                 new ZoneSpatialIndex(),
                 new ReplicationJournal(journalCapacity),
-                worldSeed);
+                worldSeed)
+            {
+                CopyOf = copy?.Map ?? default,
+            };
         };
 
     /// <summary>Builds the production system descriptors of one zone from the registered server model.</summary>
@@ -537,7 +552,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         IServiceProvider? services,
         IItemCustodyJournal? custody,
         IItemHistoryJournal? history,
-        VariableStore variables)
+        VariableStore variables,
+        ZoneCopy? copy)
     {
         IChatModerationQuery? moderation = services?.GetService(typeof(ModerationCache)) as IChatModerationQuery;
         var zoneServices = new ZoneServiceProvider(
@@ -552,7 +568,8 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
             new GroundItemOptions(groundItemDespawnTicks),
             snapshotOptions,
             fallback: services,
-            variables: variables);
+            variables: variables,
+            copy: copy);
 
         if (modules is null)
         {

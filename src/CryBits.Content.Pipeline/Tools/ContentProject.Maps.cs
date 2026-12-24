@@ -698,6 +698,24 @@ public sealed partial class ContentProject
         return ApplyEdits(MapToolEdits.AddSpawn(map, spawn));
     }
 
+    /// <summary>Chooses whether each party or player gets their own copy of a map.</summary>
+    /// <param name="mapId">The map.</param>
+    /// <param name="copies">Who gets a copy.</param>
+    /// <param name="resetSeconds">The wait before an empty copy closes; <see langword="null"/> for one minute.</param>
+    /// <returns>The edit result.</returns>
+    public ContentEditResult SetMapCopies(MapId mapId, MapCopies copies, int? resetSeconds = null)
+    {
+        if (!Enum.IsDefined(copies) || resetSeconds is < 0 or > MapCopyRule.MaxResetSeconds)
+        {
+            throw new ContentToolException(
+                "content.map.copies",
+                "Use shared, party or player, and a wait of 0 to 86400 seconds.");
+        }
+
+        _ = RequireMap(mapId);
+        return ApplyEdits([new SetMapCopyEdit(mapId, new MapCopyRule(copies, resetSeconds))]);
+    }
+
     /// <summary>Adds a directed warp from one map tile to a tile on another map.</summary>
     /// <param name="mapId">The source map identity.</param>
     /// <param name="x">The source tile X coordinate.</param>

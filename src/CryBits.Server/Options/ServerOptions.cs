@@ -73,6 +73,11 @@ public sealed record ServerOptions
     /// </remarks>
     public string[] ZoneIds { get; init; } = [];
 
+    /// <summary>
+    /// The most map copies open at once. A warp into a new copy is refused while they are all in use.
+    /// </summary>
+    public int MaxMapCopies { get; init; } = 64;
+
     /// <summary>The constant world seed every zone derives its deterministic random streams from.</summary>
     /// <remarks>
     /// <para>

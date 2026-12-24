@@ -1,3 +1,4 @@
+using CryBits.Simulation.Zones;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
@@ -88,6 +89,11 @@ public sealed class NpcSpawnSystem : ISystem
     private readonly List<EntityHandle> _entryOwners = [];
     private readonly Dictionary<(MapId Map, int PlacementIndex), int> _slots = [];
     private readonly Dictionary<EntityHandle, int> _owners = [];
+    private readonly ZoneCopy? _copy;
+
+    /// <summary>Creates the system of one zone.</summary>
+    /// <param name="copy">The map the zone is a copy of, or <see langword="null"/> for a shared zone.</param>
+    public NpcSpawnSystem(ZoneCopy? copy = null) => _copy = copy;
     private readonly SortedSet<int> _pending = [];
     private readonly List<int> _due = [];
     private readonly List<EntityHandle> _stale = [];
@@ -222,7 +228,10 @@ public sealed class NpcSpawnSystem : ISystem
         for (var mapOrdinal = 0; mapOrdinal < maps.Length; mapOrdinal++)
         {
             var map = maps[mapOrdinal];
-            if (map.Definition.Zone != context.Random.Zone)
+            var runsHere = _copy is null
+                ? map.Definition.Zone == context.Random.Zone && map.Definition.Copy.IsShared
+                : map.Definition.Id == _copy.Map;
+            if (!runsHere)
             {
                 continue;
             }

@@ -111,6 +111,9 @@
     }
   ],
   "revision": 1,
+  "copies": {
+    "kind": "party"
+  },
   "death": {
     "experiencePercent": 5,
     "respawn": {

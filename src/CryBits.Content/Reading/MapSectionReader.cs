@@ -81,6 +81,14 @@ internal static class MapSectionReader
             throw new SectionDecodeException("The map fight rule is not defined.", reader.Offset);
         }
 
+        var copies = (MapCopies)reader.ReadByte();
+        var hasReset = reader.ReadBool();
+        var resetSeconds = reader.ReadInt32();
+        if (!Enum.IsDefined(copies) || resetSeconds is < 0 or > MapCopyRule.MaxResetSeconds)
+        {
+            throw new SectionDecodeException("The map copy rule is out of range.", reader.Offset);
+        }
+
         var hasDeathPercent = reader.ReadBool();
         var deathPercent = reader.ReadInt32();
         WarpTarget? deathReturn = null;
@@ -295,6 +303,7 @@ internal static class MapSectionReader
             Name = name,
             Bounds = bounds,
             FightRule = fightRule,
+            Copy = new MapCopyRule(copies, hasReset ? resetSeconds : null),
             Death = death,
             Environment = environment,
             AssetPalette = palette.MoveToImmutable(),

@@ -676,6 +676,61 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         }
     }
 
+    /// <summary>The choices of who shares the map, in <see cref="MapCopies"/> order.</summary>
+    public static IReadOnlyList<string> CopyOptions { get; } =
+        ["Everyone", "Each party gets its own copy", "Each player gets their own copy"];
+
+    /// <summary>Who shares the open map.</summary>
+    public int CopyIndex
+    {
+        get => (int)(_map?.Definition.Copy.Kind ?? MapCopies.Shared);
+        set
+        {
+            // The combo box reports -1 while its items reload.
+            if (_map is { } map && value >= 0 && value < CopyOptions.Count && value != (int)map.Definition.Copy.Kind)
+            {
+                var rule = map.Definition.Copy with { Kind = (MapCopies)value };
+                _ = Apply(new SetMapCopyEdit(map.Definition.Id, rule), coalesce: false);
+            }
+        }
+    }
+
+    /// <summary>Whether the open map is copied, so the wait of an empty copy applies.</summary>
+    public bool HasCopies => _map?.Definition.Copy.IsShared == false;
+
+    /// <summary>How long an empty copy waits before it starts over, in seconds; empty means one minute.</summary>
+    public string CopyResetText
+    {
+        get => _map?.Definition.Copy.ResetSeconds?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        set
+        {
+            if (_map is not { } map)
+            {
+                return;
+            }
+
+            int? seconds = null;
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                if (!int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var typed)
+                    || typed > MapCopyRule.MaxResetSeconds)
+                {
+                    Status = "Type 0 to 86400 seconds, or leave it empty for one minute.";
+                    return;
+                }
+
+                seconds = typed;
+            }
+
+            if (seconds != map.Definition.Copy.ResetSeconds)
+            {
+                _ = Apply(
+                    new SetMapCopyEdit(map.Definition.Id, map.Definition.Copy with { ResetSeconds = seconds }),
+                    coalesce: true);
+            }
+        }
+    }
+
     /// <summary>The share of experience a death takes here, in percent; empty follows the game's rule.</summary>
     public string DeathPercentText
     {
@@ -2041,6 +2096,9 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         OnPropertyChanged(nameof(MapSummary));
         OnPropertyChanged(nameof(EnvironmentSummary));
         OnPropertyChanged(nameof(FightRuleIndex));
+        OnPropertyChanged(nameof(CopyIndex));
+        OnPropertyChanged(nameof(HasCopies));
+        OnPropertyChanged(nameof(CopyResetText));
         OnPropertyChanged(nameof(ReturnMapIndex));
         OnPropertyChanged(nameof(DeathPercentText));
         OnPropertyChanged(nameof(ReturnX));

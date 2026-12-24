@@ -159,6 +159,9 @@ public static class ValidationCodes
     /// <summary>An animated asset, or a tile marked animated, has no animation frames.</summary>
     public const string AnimatedWithoutFrames = "content.asset.animated-without-frames";
 
+    /// <summary>A class starts on a map that is copied per party or player.</summary>
+    public const string StartOnCopiedMap = "content.map.start-on-copy";
+
     /// <summary>A localization key referenced by content is missing from the fallback locale.</summary>
     public const string MissingKey = "content.localization.missing-key";
 

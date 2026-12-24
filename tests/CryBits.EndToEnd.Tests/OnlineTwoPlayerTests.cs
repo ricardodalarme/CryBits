@@ -35,7 +35,7 @@ using Microsoft.Extensions.Hosting;
 namespace CryBits.EndToEnd.Tests;
 
 /// <summary>Two real clients join a real server over UDP on this computer.</summary>
-public sealed class OnlineTwoPlayerTests
+public sealed partial class OnlineTwoPlayerTests
 {
     [Fact]
     public async Task Two_new_players_register_create_characters_join_and_see_each_other()

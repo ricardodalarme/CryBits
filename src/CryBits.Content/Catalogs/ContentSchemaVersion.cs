@@ -45,5 +45,5 @@ namespace CryBits.Content.Catalogs;
 public readonly record struct ContentSchemaVersion(int Value)
 {
     /// <summary>The schema version produced by the current content model.</summary>
-    public static readonly ContentSchemaVersion Current = new(37);
+    public static readonly ContentSchemaVersion Current = new(38);
 }

@@ -730,6 +730,27 @@ public sealed class ContentTools(ContentSession projects)
             },
             cancellationToken).ConfigureAwait(false));
 
+    /// <summary>Chooses whether each party or player gets their own copy of a map.</summary>
+    /// <param name="project">The project folder path.</param>
+    /// <param name="map">The map UUID.</param>
+    /// <param name="copies">shared, party or player.</param>
+    /// <param name="resetSeconds">The wait before an empty copy closes.</param>
+    /// <param name="cancellationToken">Cancels waiting for the project lock or the tool call.</param>
+    /// <returns>The save result.</returns>
+    [McpServerTool(Name = "set_map_copies"), Description("Make a map private: with copies 'party' every party gets its own copy of it (a lone player gets one alone), with 'player' every player does, 'shared' turns that off. Warps into the map then lead each to their own copy, and leaving the party sends the leaver outside. An empty copy closes after resetSeconds (default 60) and starts fresh next time. Limit who may enter with conditions on the warp.")]
+    public Task<string> SetMapCopies(
+        string project,
+        [Description("Map UUID")] string map,
+        [Description("shared, party or player")] string copies,
+        [Description("Seconds before an empty copy closes, 0 to 86400; omit for 60")] int? resetSeconds = null,
+        CancellationToken cancellationToken = default) => Run(async () =>
+        await projects.WithProjectAsync(
+            project,
+            content => Mutation(
+                "set map copies",
+                content.SetMapCopies(ParseMapId(map), ParseEnum<MapCopies>(copies, "copies"), resetSeconds)),
+            cancellationToken).ConfigureAwait(false));
+
     /// <summary>Removes an NPC placement on a tile.</summary>
     /// <param name="project">The project folder path.</param>
     /// <param name="map">The map UUID.</param>

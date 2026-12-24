@@ -40,6 +40,14 @@ internal static class SpatialRules
 
         var source = ValidationSources.Definition("class", definition.Id.Value);
 
+        if (!map.Definition.Copy.IsShared)
+        {
+            context.Error(
+                ValidationCodes.StartOnCopiedMap,
+                "The class starts on a map that each party or player gets a copy of. Start on a shared map and lead into the copy with a warp.",
+                source);
+        }
+
         if (!map.Definition.Bounds.Contains(definition.StartPosition))
         {
             context.Error(

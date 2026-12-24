@@ -66,6 +66,9 @@ public sealed record MapDefinition
     /// <summary>Whether players can hurt each other on this map.</summary>
     public MapFightRule FightRule { get; init; }
 
+    /// <summary>Whether each party or player gets their own copy of this map.</summary>
+    public MapCopyRule Copy { get; init; }
+
     /// <summary>What this map changes about dying on it.</summary>
     public MapDeathRule Death { get; init; }
 
@@ -183,6 +186,17 @@ public sealed record MapDefinition
     /// <param name="position">The global tile position to test.</param>
     /// <returns><see langword="true"/> when the tile is inside the half-open bounds.</returns>
     public bool Contains(TilePosition position) => Bounds.Contains(position);
+
+    /// <summary>
+    /// Whether walking from this map to another stays in the same simulation: both on one zone and neither
+    /// copied per party or player, or both the same map.
+    /// </summary>
+    /// <param name="other">The destination map.</param>
+    public bool SharesZoneWith(MapDefinition other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        return other.Id == Id || (other.Zone == Zone && Copy.IsShared && other.Copy.IsShared);
+    }
 
     /// <summary>Determines whether an asset index addresses an entry in <see cref="AssetPalette"/>.</summary>
     /// <param name="assetIndex">The palette index to test.</param>
