@@ -1113,16 +1113,16 @@ internal static class BuiltInSchemas
                 "When on, the projectile turns towards its target.",
                 static definition => definition.ProjectileHoming,
                 static (definition, value) => definition with { ProjectileHoming = value })
-            .Asset(
+            .OptionalAsset(
                 "ProjectileSprite", "Projectile picture", "Projectile",
                 "The picture drawn in flight.",
-                static definition => definition.ProjectileSprite,
-                static (definition, value) => definition with { ProjectileSprite = value })
-            .Asset(
+                static definition => definition.ProjectileSprite.IsEmpty ? null : definition.ProjectileSprite,
+                static (definition, value) => definition with { ProjectileSprite = value ?? AssetId.Empty })
+            .OptionalAsset(
                 "CastSound", "Cast sound", "Presentation",
                 "The sound of a cast.",
-                static definition => definition.CastSound,
-                static (definition, value) => definition with { CastSound = value });
+                static definition => definition.CastSound.IsEmpty ? null : definition.CastSound,
+                static (definition, value) => definition with { CastSound = value ?? AssetId.Empty });
         return builder.Build();
     }
 
