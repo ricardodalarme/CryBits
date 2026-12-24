@@ -191,8 +191,12 @@ public sealed partial class AnimationsViewModel
             return;
         }
 
-        var (left, top) = (x / cell.Width * cell.Width, y / cell.Height * cell.Height);
-        if (left + cell.Width > asset.Width || top + cell.Height > asset.Height
+        var grid = SheetPatterns.Grid(asset.Frames);
+        var (column, row) = ((x - grid.Left) / grid.Across, (y - grid.Top) / grid.Down);
+        var (left, top) = (grid.Left + (column * grid.Across), grid.Top + (row * grid.Down));
+        // A click in a gap picks nothing.
+        if (x < left || y < top || x >= left + cell.Width || y >= top + cell.Height
+            || left + cell.Width > asset.Width || top + cell.Height > asset.Height
             || _facing >= current.Directions.Count || _step >= current.Directions[_facing].Count)
         {
             return;

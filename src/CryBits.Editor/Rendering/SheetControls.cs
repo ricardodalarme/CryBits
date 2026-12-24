@@ -6,6 +6,7 @@ using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Animations;
 using CryBits.Rendering.Animation;
 using SkiaSharp;
@@ -123,12 +124,13 @@ public sealed class SheetPictureControl : Control
             return;
         }
 
+        var grid = SheetPatterns.Grid(asset.Frames);
         var (across, down) = e.Key switch
         {
-            Key.Left => (-cell.Width, 0),
-            Key.Right => (cell.Width, 0),
-            Key.Up => (0, -cell.Height),
-            Key.Down => (0, cell.Height),
+            Key.Left => (-grid.Across, 0),
+            Key.Right => (grid.Across, 0),
+            Key.Up => (0, -grid.Down),
+            Key.Down => (0, grid.Down),
             _ => (0, 0),
         };
         if (e.Key is Key.Enter or Key.Space)
@@ -137,9 +139,11 @@ public sealed class SheetPictureControl : Control
         }
         else if ((across, down) != (0, 0))
         {
+            var x = Math.Max(grid.Left, _cursor.X + across);
+            var y = Math.Max(grid.Top, _cursor.Y + down);
             _cursor = new PixelPoint(
-                Math.Clamp(_cursor.X + across, 0, Math.Max(0, asset.Width - cell.Width)),
-                Math.Clamp(_cursor.Y + down, 0, Math.Max(0, asset.Height - cell.Height)));
+                x + cell.Width <= asset.Width ? x : _cursor.X,
+                y + cell.Height <= asset.Height ? y : _cursor.Y);
             InvalidateVisual();
         }
         else
@@ -152,9 +156,12 @@ public sealed class SheetPictureControl : Control
 
     private void Pick(PixelPoint at)
     {
-        if (Asset is { Frames: [var cell, ..] })
+        if (Asset is { Frames: [_, ..] } asset)
         {
-            _cursor = new PixelPoint(at.X / cell.Width * cell.Width, at.Y / cell.Height * cell.Height);
+            var grid = SheetPatterns.Grid(asset.Frames);
+            _cursor = new PixelPoint(
+                grid.Left + (Math.Max(0, at.X - grid.Left) / grid.Across * grid.Across),
+                grid.Top + (Math.Max(0, at.Y - grid.Top) / grid.Down * grid.Down));
             InvalidateVisual();
         }
 
@@ -199,11 +206,15 @@ public sealed class SheetPreviewControl : Control
     public static readonly StyledProperty<long> TickProperty =
         AvaloniaProperty.Register<SheetPreviewControl, long>(nameof(Tick));
 
+    /// <summary>Whether the step before shows lightly behind the current one.</summary>
+    public static readonly StyledProperty<bool> ShowPreviousProperty =
+        AvaloniaProperty.Register<SheetPreviewControl, bool>(nameof(ShowPrevious));
+
     private readonly Dictionary<(string Path, LookTint Tint), Bitmap?> _images = [];
 
     static SheetPreviewControl()
     {
-        AffectsRender<SheetPreviewControl>(LayersProperty, AssetProperty, AnimationProperty, TickProperty);
+        AffectsRender<SheetPreviewControl>(LayersProperty, AssetProperty, AnimationProperty, TickProperty, ShowPreviousProperty);
         AffectsMeasure<SheetPreviewControl>(AssetProperty);
     }
 
@@ -233,6 +244,13 @@ public sealed class SheetPreviewControl : Control
     {
         get => GetValue(TickProperty);
         set => SetValue(TickProperty, value);
+    }
+
+    /// <inheritdoc cref="ShowPreviousProperty"/>
+    public bool ShowPrevious
+    {
+        get => GetValue(ShowPreviousProperty);
+        set => SetValue(ShowPreviousProperty, value);
     }
 
     /// <summary>
@@ -294,10 +312,17 @@ public sealed class SheetPreviewControl : Control
                     var at = corner + new Point(
                         (body.PivotX - layer.Asset.PivotX) * zoom,
                         (body.PivotY - layer.Asset.PivotY) * zoom);
-                    context.DrawImage(
-                        image,
-                        new Rect(frame.X, frame.Y, frame.Width, frame.Height),
-                        new Rect(at, new Size(frame.Width * zoom, frame.Height * zoom)));
+                    var to = new Rect(at, new Size(frame.Width * zoom, frame.Height * zoom));
+                    if (ShowPrevious && count > 1)
+                    {
+                        var before = layer.Asset.Frames[played.FrameIndices[(facingRow * count) + ((picture + count - 1) % count)]];
+                        using (context.PushOpacity(0.35))
+                        {
+                            context.DrawImage(image, new Rect(before.X, before.Y, before.Width, before.Height), to);
+                        }
+                    }
+
+                    context.DrawImage(image, new Rect(frame.X, frame.Y, frame.Width, frame.Height), to);
                 }
             }
 

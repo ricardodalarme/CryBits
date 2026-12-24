@@ -36,7 +36,15 @@ public enum SheetPatternKind
 /// The directions in the order the sheet lists them, as the letters U, R, D and L, for the patterns
 /// that do not fix it.
 /// </param>
-public sealed record SheetCutOptions(SheetPatternKind Pattern, int Character = 1, int Pictures = 4, string Order = "DLRU");
+/// <param name="Edge">Empty pixels around the whole sheet.</param>
+/// <param name="Gap">Empty pixels between two pictures.</param>
+public sealed record SheetCutOptions(
+    SheetPatternKind Pattern,
+    int Character = 1,
+    int Pictures = 4,
+    string Order = "DLRU",
+    int Edge = 0,
+    int Gap = 0);
 
 /// <summary>The pictures and animations of a sheet.</summary>
 /// <param name="Frames">The pictures, in the order the animations index them.</param>
@@ -120,15 +128,24 @@ public static class SheetPatterns
             throw new ArgumentException("Use at least one picture per direction.", nameof(options));
         }
 
-        if (width < columns || height < rows || width % columns != 0 || height % rows != 0)
+        var (edge, gap) = (options.Edge, options.Gap);
+        if (edge < 0 || gap < 0)
+        {
+            throw new ArgumentException("The edge and the gap cannot be negative.", nameof(options));
+        }
+
+        // What is left for pictures once the edge and the gaps are taken away.
+        var across = (long)width - (2L * edge) - ((long)gap * (columns - 1));
+        var down = (long)height - (2L * edge) - ((long)gap * (rows - 1));
+        if (across < columns || down < rows || across % columns != 0 || down % rows != 0)
         {
             throw new ArgumentException(
                 FormattableString.Invariant(
-                    $"A {width}x{height} image does not divide into {columns} columns and {rows} rows."),
+                    $"A {width}x{height} image does not divide into {columns} columns and {rows} rows{(edge + gap > 0 ? " with that edge and gap" : string.Empty)}."),
                 nameof(options));
         }
 
-        var (cellWidth, cellHeight) = (width / columns, height / rows);
+        var (cellWidth, cellHeight) = ((int)(across / columns), (int)(down / rows));
         var (left, top) = (0, 0);
         if (options.Pattern == SheetPatternKind.RpgMakerEight)
         {
@@ -142,8 +159,8 @@ public static class SheetPatterns
         }
 
         AnimationFrame Cell(int column, int row) => new(
-            (left + column) * cellWidth,
-            (top + row) * cellHeight,
+            edge + ((left + column) * (cellWidth + gap)),
+            edge + ((top + row) * (cellHeight + gap)),
             cellWidth,
             cellHeight,
             DefaultTicks);
@@ -172,6 +189,27 @@ public static class SheetPatterns
             new SheetClip("idle", true, [.. lines.Select(line => (IReadOnlyList<AnimationFrame>)[At(line, idle)])]),
             new SheetClip("walk", true, [.. lines.Select(line => (IReadOnlyList<AnimationFrame>)[.. walk.Select(picture => At(line, picture))])]),
         ];
+    }
+
+    /// <summary>
+    /// The grid a sheet's pictures lie on: where its first cell starts and how far apart cells are.
+    /// </summary>
+    /// <param name="frames">The pictures of the sheet, all of one size.</param>
+    public static (int Left, int Top, int Across, int Down) Grid(ImmutableArray<AnimationFrame> frames)
+    {
+        var first = frames[0];
+        var (left, across) = Line(frames.Select(static frame => frame.X), first.Width);
+        var (top, down) = Line(frames.Select(static frame => frame.Y), first.Height);
+        return (left, top, across, down);
+
+        // Neighbouring pictures tell the distance between cells; a single one leaves no gap.
+        static (int Start, int Pitch) Line(IEnumerable<int> starts, int size)
+        {
+            var sorted = starts.Distinct().Order().ToArray();
+            var pitch = sorted.Zip(sorted.Skip(1), static (a, b) => b - a).Where(step => step >= size)
+                .DefaultIfEmpty(size).Min();
+            return (sorted[0] % pitch, pitch);
+        }
     }
 
     /// <summary>The animations of a cut sheet as pictures: the reverse of <see cref="Build"/>.</summary>

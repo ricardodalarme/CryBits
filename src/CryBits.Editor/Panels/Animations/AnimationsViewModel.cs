@@ -52,11 +52,14 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
     private OrderChoice _order;
     private int _character = 1;
     private int _pictures = 4;
+    private int _edge;
+    private int _gap;
     private string? _clip;
     private AssetDescriptor? _shown;
     private string _summary = string.Empty;
     private bool _isPlaying = true;
     private bool _isSlow;
+    private bool _showPrevious;
     private long _tick;
     private int _beat;
     private bool _reloading;
@@ -177,6 +180,20 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
         set => SetProperty(ref _pictures, value);
     }
 
+    /// <summary>Empty pixels around the sheet the next cut leaves out.</summary>
+    public int Edge
+    {
+        get => _edge;
+        set => SetProperty(ref _edge, value);
+    }
+
+    /// <summary>Empty pixels between pictures the next cut leaves out.</summary>
+    public int Gap
+    {
+        get => _gap;
+        set => SetProperty(ref _gap, value);
+    }
+
     /// <summary>Whether <see cref="Character"/> matters.</summary>
     public bool NeedsCharacter => Pattern.Kind == SheetPatternKind.RpgMakerEight;
 
@@ -239,6 +256,13 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
     {
         get => _isSlow;
         set => SetProperty(ref _isSlow, value);
+    }
+
+    /// <summary>Whether the preview also shows the step before, lightly.</summary>
+    public bool ShowPrevious
+    {
+        get => _showPrevious;
+        set => SetProperty(ref _showPrevious, value);
     }
 
     /// <summary>The preview clock, in game ticks.</summary>
@@ -344,6 +368,8 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
         Pattern = Patterns.First(choice => choice.Kind == guess.Pattern);
         Pictures = guess.Pictures;
         Character = 1;
+        Edge = 0;
+        Gap = 0;
     }
 
     private void Show()
@@ -409,7 +435,7 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
             clips = SheetPatterns.Cut(
                 asset.Width,
                 asset.Height,
-                new SheetCutOptions(Pattern.Kind, Character, Pictures, Order.Code));
+                new SheetCutOptions(Pattern.Kind, Character, Pictures, Order.Code, Edge, Gap));
         }
         catch (ArgumentException exception)
         {

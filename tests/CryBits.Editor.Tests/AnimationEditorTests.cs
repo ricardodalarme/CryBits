@@ -170,6 +170,33 @@ public sealed class AnimationEditorTests : IDisposable
     });
 
     [Fact]
+    public Task A_sheet_with_gaps_is_cut_and_its_pictures_picked() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var game = Path.Combine(_root, "game");
+        using var provider = Build(out var shell);
+        await shell.NewProjectAsync(game, ct);
+        await shell.ImportAssetAsync(Picture("gaps.png", 54, 72), AssetUse.Character);
+        var module = shell.Modules.OfType<AnimationsViewModel>().Single();
+        module.Pattern = module.Patterns.Single(pattern => pattern.Kind == SheetPatternKind.Walk3x4);
+        module.Edge = 1;
+        module.Gap = 2;
+
+        module.CutCommand.Execute(null);
+
+        Assert.Contains("16×16", module.Summary, StringComparison.Ordinal);
+        module.SelectedClip = "idle";
+        // A click in the gap does nothing; one on the second picture of the third row takes it.
+        var before = module.Shown!.Frames;
+        module.PickPicture(18, 40);
+        Assert.Equal(before, module.Shown.Frames);
+        module.PickPicture(20, 40);
+        Assert.Contains(module.Shown.Frames, frame => (frame.X, frame.Y) == (19, 37));
+        await shell.SaveAsync(ct);
+        Assert.Equal("Saved.", shell.StatusMessage);
+    });
+
+    [Fact]
     public Task The_boxes_keep_showing_their_choice_after_the_sheet_changes() => AvaloniaTestHost.RunAsync(async () =>
     {
         var ct = TestContext.Current.CancellationToken;

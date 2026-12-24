@@ -25,19 +25,26 @@
                             <NumericUpDown Width="120" Minimum="1" Maximum="64" Increment="1" FormatString="0" AutomationProperties.Name="Pictures per direction" Value="{Binding Pictures, Mode=TwoWay}" />
                         </StackPanel>
                         <ComboBox Width="220" AutomationProperties.Name="Direction order" IsVisible="{Binding NeedsOrder}" ItemsSource="{Binding Orders}" SelectedItem="{Binding Order, Mode=TwoWay}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Text="Edge (px)" VerticalAlignment="Center" />
+                            <NumericUpDown Width="110" Minimum="0" Maximum="512" Increment="1" FormatString="0" AutomationProperties.Name="Edge around the sheet" Value="{Binding Edge, Mode=TwoWay}" />
+                            <TextBlock Text="Gap (px)" VerticalAlignment="Center" />
+                            <NumericUpDown Width="110" Minimum="0" Maximum="512" Increment="1" FormatString="0" AutomationProperties.Name="Gap between pictures" Value="{Binding Gap, Mode=TwoWay}" />
+                        </StackPanel>
                         <Button Content="Cut" Command="{Binding CutCommand}" />
                     </WrapPanel>
                     <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
                     <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
-                    <StackPanel Orientation="Horizontal" Spacing="8">
+                    <WrapPanel ItemSpacing="8" LineSpacing="8">
                         <ComboBox Width="180" AutomationProperties.Name="Animation" ItemsSource="{Binding Clips}" SelectedItem="{Binding SelectedClip, Mode=TwoWay}" />
                         <Button Content="{Binding PlayText}" Command="{Binding PlayPauseCommand}" />
                         <Button Content="Step" Command="{Binding StepCommand}" />
                         <CheckBox Content="Slow" IsChecked="{Binding IsSlow, Mode=TwoWay}" />
+                        <CheckBox Content="Show step before" IsChecked="{Binding ShowPrevious, Mode=TwoWay}" />
                         <CheckBox Content="Repeats" IsChecked="{Binding Repeats, Mode=TwoWay}" />
                         <TextBlock Text="Directions" VerticalAlignment="Center" />
                         <ComboBox Width="70" AutomationProperties.Name="Directions" ItemsSource="{Binding DirectionCounts}" SelectedItem="{Binding DirectionCount, Mode=TwoWay}" />
-                    </StackPanel>
+                    </WrapPanel>
                     <WrapPanel ItemSpacing="8" LineSpacing="8">
                         <TextBox Width="180" AutomationProperties.Name="Animation name" PlaceholderText="attack, cast, sit…" Text="{Binding NewName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                         <Button Content="Add animation" Command="{Binding AddClipCommand}" />
@@ -45,7 +52,7 @@
                         <Button Content="Delete animation" Command="{Binding DeleteClipCommand}" />
                     </WrapPanel>
                     <TextBlock Text="{Binding ClipHint}" TextWrapping="Wrap" />
-                    <rendering:SheetPreviewControl HorizontalAlignment="Left" Asset="{Binding Shown}" Animation="{Binding SelectedClip}" Layers="{Binding Layers}" Tick="{Binding Tick}" />
+                    <rendering:SheetPreviewControl HorizontalAlignment="Left" Asset="{Binding Shown}" Animation="{Binding SelectedClip}" Layers="{Binding Layers}" Tick="{Binding Tick}" ShowPrevious="{Binding ShowPrevious}" />
                     <WrapPanel ItemSpacing="8" LineSpacing="8">
                         <TextBlock Text="Preview with" VerticalAlignment="Center" />
                         <ComboBox Width="220" AutomationProperties.Name="Class look" ItemsSource="{Binding Looks}" SelectedItem="{Binding SelectedLook, Mode=TwoWay}" />
