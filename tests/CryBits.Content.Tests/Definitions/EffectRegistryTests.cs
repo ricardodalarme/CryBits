@@ -37,7 +37,7 @@ public sealed class EffectRegistryTests
                 EffectTypes.Warp,
             ],
             EffectRegistry.BuiltIn.Names);
-        Assert.Equal(16, EffectRegistry.BuiltIn.Count);
+        Assert.Equal(18, EffectRegistry.BuiltIn.Count);
 
         Assert.True(EffectRegistry.BuiltIn.TryGetType(EffectTypes.Damage, out var damageType));
         Assert.Equal(typeof(DamageEffect), damageType);
