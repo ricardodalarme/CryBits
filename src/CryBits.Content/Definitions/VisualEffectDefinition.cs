@@ -30,6 +30,19 @@ public enum VisualEffectDepth : byte
     Ground = 2,
 }
 
+/// <summary>What an effect is worth keeping when there are too many to draw.</summary>
+public enum VisualEffectPriority : byte
+{
+    /// <summary>Everyday things such as dust; the first to go.</summary>
+    Low = 0,
+
+    /// <summary>Most effects.</summary>
+    Normal = 1,
+
+    /// <summary>Things a player should not miss; the last to go.</summary>
+    High = 2,
+}
+
 /// <summary>
 /// Something a player sees and hears when a thing happens: a burst of sparks, a puff of dust, a healing
 /// shimmer. It is only for show and never changes the game.
@@ -82,6 +95,9 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
 
     /// <summary>The faintest flash, in percent.</summary>
     public const int MinFlashOpacity = 5;
+
+    /// <summary>What is kept when there are too many effects to draw.</summary>
+    public VisualEffectPriority Priority { get; init; } = VisualEffectPriority.Normal;
 
     /// <summary>The strongest flash, in percent.</summary>
     public const int MaxFlashOpacity = 60;

@@ -198,7 +198,8 @@ internal sealed partial class WorldView : IDisposable
         AddTargetMark(overlays);
         AddEvents(overlays, map);
         AddProjectiles(overlays);
-        _visuals.Draw(overlays, ArtPixel, _content.Assets);
+        var seen = camera.VisibleWorld;
+        _visuals.Draw(overlays, ArtPixel, _content.Assets, new RectF(seen.X, seen.Y, seen.Width, seen.Height));
         AddAtmosphere(overlays, map, camera);
         AddEffectFlash(overlays, camera);
         SceneFrame frame = _scenes.Build(new SceneBuildRequest

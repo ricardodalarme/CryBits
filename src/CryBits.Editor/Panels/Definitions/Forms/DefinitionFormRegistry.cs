@@ -1234,6 +1234,11 @@ internal static class BuiltInSchemas
                 static definition => definition.Name,
                 static (definition, value) => definition with { Name = value ?? default },
                 "effect", "name", required: true)
+            .Enum(
+                "Priority", "Priority", "General",
+                "When too many effects play at once, low ones lose their particles and make room first.",
+                static definition => definition.Priority,
+                static (definition, value) => definition with { Priority = value })
             .List(
                 "Pictures", "Pictures", "Pictures",
                 "Animated pictures. One image holds the frames in a grid, played left to right, then top to bottom.",

@@ -1031,6 +1031,8 @@ internal sealed class LootTableEntryDto
 
 internal sealed class VisualEffectDto
 {
+    public string? Priority { get; set; }
+
     public string? Id { get; set; }
 
     public string? Name { get; set; }
