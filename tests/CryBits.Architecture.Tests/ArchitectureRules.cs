@@ -1,5 +1,6 @@
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 
 namespace CryBits.Architecture.Tests;
@@ -366,6 +367,44 @@ public sealed class ArchitectureRules
             .SelectMany(file => forbiddenTokens
                 .Where(token => File.ReadAllText(file).Contains(token, StringComparison.Ordinal))
                 .Select(token => $"{Path.GetRelativePath(root, file)}: forbidden token '{token}'."))
+            .ToList();
+
+        Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
+    }
+
+    [Fact]
+    public void Client_HasNoSourceFileInItsRoot()
+    {
+        string client = Path.Combine(FindRepositoryRoot(), "src", "CryBits.Client");
+
+        Assert.Empty(Directory.GetFiles(client, "*.cs", SearchOption.TopDirectoryOnly).Select(Path.GetFileName));
+    }
+
+    // A window folder is private to its window: what two windows need goes to Screens/Shared. Only the list
+    // of windows names them all.
+    [Fact]
+    public void ClientWindows_DoNotUseEachOther()
+    {
+        var root = FindRepositoryRoot();
+        string screens = Path.Combine(root, "src", "CryBits.Client", "Screens");
+        var declaration = new Regex(@"\b(?:class|record struct|record|struct|enum|interface)\s+([A-Z]\w*)");
+        var windows = Directory.GetDirectories(screens)
+            .Where(folder => Path.GetFileName(folder) != "Shared")
+            .ToDictionary(
+                folder => Path.GetFileName(folder),
+                folder => Directory.GetFiles(folder, "*.cs", SearchOption.AllDirectories)
+                    .ToDictionary(file => file, file => Regex.Replace(File.ReadAllText(file), "//.*", string.Empty)));
+        Assert.NotEmpty(windows);
+
+        var failures =
+            (from window in windows
+             from other in windows
+             where other.Key != window.Key
+             from name in other.Value.Values.SelectMany(text => declaration.Matches(text)).Select(match => match.Groups[1].Value)
+             from file in window.Value
+             where Regex.IsMatch(file.Value, $@"(?<![.\w""])\b{name}\b(?!"")")
+             select $"{Path.GetRelativePath(root, file.Key)} uses {name} of the {other.Key} window.")
+            .Distinct()
             .ToList();
 
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
