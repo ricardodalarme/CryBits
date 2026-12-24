@@ -106,6 +106,103 @@ public sealed class CombatSystemTests
         Assert.Equal(27, zone.Events<DamageDealtEvent>()[0].Amount);
     }
 
+    /// <summary>Ignoring defence takes the target's endurance out of a swing without a formula.</summary>
+    [Fact]
+    public void Armour_penetration_applies_to_a_swing()
+    {
+        var guarded = Swing(new CombatRules(10, 1000, 0, 1500, 23, 1), new TilePosition(1, 1));
+        var pierced = Swing(
+            new CombatRules(10, 1000, 0, 1500, 23, 1) { ArmorPenetrationPerMille = 1000 },
+            new TilePosition(1, 1));
+
+        Assert.Equal(10, guarded.Amount);
+        Assert.Equal(12, pierced.Amount);
+    }
+
+    /// <summary>A hit from behind the target's facing earns the bonus; a hit from the side does not.</summary>
+    [Fact]
+    public void Hit_from_behind_earns_the_bonus()
+    {
+        var rules = new CombatRules(10, 0, 0, 1500, 23, 1) { BackAttackBonusPerMille = 500 };
+
+        Assert.Equal(12, Swing(rules, new TilePosition(1, 1)).Amount);
+        Assert.Equal(18, Swing(rules, new TilePosition(2, 0)).Amount);
+    }
+
+    /// <summary>A missed swing is reported and takes no hit points; with accuracy off the same swing lands.</summary>
+    [Fact]
+    public void Missed_swing_is_reported_and_harmless()
+    {
+        var missed = Swing(
+            new CombatRules(10, 1, 0, 1500, 23, 1) { EnableAccuracy = true, BaseHitChancePerMille = 0 },
+            new TilePosition(1, 1));
+        var landed = Swing(
+            new CombatRules(10, 1, 0, 1500, 23, 1) { BaseHitChancePerMille = 0 },
+            new TilePosition(1, 1));
+
+        Assert.Equal(HitOutcome.Miss, missed.Outcome);
+        Assert.Equal(0, missed.Amount);
+        Assert.Equal(HitOutcome.Normal, landed.Outcome);
+        Assert.Equal(12, landed.Amount);
+    }
+
+    /// <summary>Two players hitting one target with every roll turned on fight the same way every run.</summary>
+    [Fact]
+    public void Two_players_with_every_roll_give_the_same_fight_again()
+    {
+        var rules = new CombatRules(10, 500, 500, 1500, 1, 1)
+        {
+            EnableAccuracy = true,
+            BaseHitChancePerMille = 700,
+            EnableDodge = true,
+            DodgePerAgilityPerMille = 300,
+            EnableBlock = true,
+            BlockChancePerMille = 300,
+            RandomSpreadPerMille = 200,
+        };
+
+        (HitOutcome, int)[] Fight()
+        {
+            var zone = Zone(rules);
+            var first = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+            var second = CoreSystemTestKit.AddPlayer(zone, 2, new TilePosition(3, 1));
+            var target = CoreSystemTestKit.AddNpc(zone, 3, new TilePosition(2, 1), hp: 20);
+            var seen = new List<(HitOutcome, int)>();
+            for (var tick = 1; tick <= 8; tick++)
+            {
+                zone.World.Write<VitalsComponent>(target).Value = new VitalsComponent(20, 0, 20, 0);
+                zone.AddCommand(new AttackCommand(first, (uint)tick, target));
+                zone.AddCommand(new AttackCommand(second, (uint)tick, target));
+                zone.RunPhase(SystemPhase.Simulation, tick * 2);
+                foreach (var hit in zone.Events<DamageDealtEvent>().ToArray())
+                {
+                    seen.Add((hit.Outcome, hit.Amount));
+                }
+
+                zone.Boundary.Commands.Clear();
+            }
+
+            return [.. seen];
+        }
+
+        var once = Fight();
+
+        Assert.NotEmpty(once);
+        Assert.Equal(once, Fight());
+    }
+
+    private static DamageDealtEvent Swing(CombatRules rules, TilePosition from)
+    {
+        var zone = Zone(rules);
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, from);
+        var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
+
+        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        return zone.Events<DamageDealtEvent>()[0];
+    }
+
     /// <summary>A certain critical roll applies the critical multiplier exactly.</summary>
     [Fact]
     public void Critical_hit_multiplies_damage()

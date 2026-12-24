@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Client.Events;
 using CryBits.Core.Ids;
 
@@ -66,5 +67,22 @@ public sealed class SoundTests
         Assert.False(board.IsWindowActive);
         board.SetActive(true);
         Assert.True(board.IsWindowActive);
+    }
+
+    /// <summary>Every outcome that is not a plain hit has its own sound, for either side only.</summary>
+    [Theory]
+    [InlineData(HitOutcome.Miss, "miss")]
+    [InlineData(HitOutcome.Dodge, "miss")]
+    [InlineData(HitOutcome.Block, "block")]
+    [InlineData(HitOutcome.Absorbed, "shield")]
+    [InlineData(HitOutcome.Immune, "immune")]
+    [InlineData(HitOutcome.Heal, "heal")]
+    public void Each_outcome_has_its_own_sound(HitOutcome outcome, string cue)
+    {
+        var mine = ClientEvent.Damage(1, Self, Other, 3, false, outcome);
+        var theirs = ClientEvent.Damage(1, Other, Other, 3, false, outcome);
+
+        Assert.Equal(cue, SoundBoard.Cue(mine, Self));
+        Assert.Null(SoundBoard.Cue(theirs, Self));
     }
 }

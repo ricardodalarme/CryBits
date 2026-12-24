@@ -6,6 +6,21 @@ namespace CryBits.Content.Tests.Definitions;
 /// <summary>Proves the integer-only DamagePipeline steps, toggles, resistances, and shields.</summary>
 public sealed class DamagePipelineTests
 {
+    /// <summary>Changing one combat number keeps the others, and a value out of range is refused.</summary>
+    [Fact]
+    public void Changing_one_combat_setting_keeps_the_rest()
+    {
+        var rules = DefaultCombat with { EnableDodge = true, BlockChancePerMille = 250 };
+
+        var changed = rules with { BaseDamage = 40 };
+
+        Assert.True(changed.EnableDodge);
+        Assert.Equal(250, changed.BlockChancePerMille);
+        Assert.Equal(40, changed.BaseDamage);
+        Assert.Throws<ArgumentOutOfRangeException>(() => rules with { BlockChancePerMille = 1001 });
+        Assert.Throws<ArgumentOutOfRangeException>(() => rules with { MinimumDamage = -1 });
+    }
+
     private static CombatRules DefaultCombat => new(10, 500, 0, 1500, 10, 2);
 
     /// <summary>Turning dodge off guarantees a hit cannot be dodged even with high agility.</summary>
