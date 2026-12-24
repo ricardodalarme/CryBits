@@ -129,6 +129,8 @@ internal static class RuleLists
             Enum<VitalKind>("Vital", "Pool", When(EffectKind.ChangeVital)),
             Reference("Item", "Item", DefinitionReferenceKind.Item, typeof(ContentId<ItemDefinition>?),
                 When(EffectKind.GiveItem, EffectKind.TakeItem)),
+            Reference("Class", "Class", DefinitionReferenceKind.Class, typeof(ContentId<ClassDefinition>?),
+                When(EffectKind.ChangeClass)),
             Reference("DamageType", "Damage type", DefinitionReferenceKind.Definition,
                 typeof(ContentId<DamageTypeDefinition>?), When(EffectKind.Damage)) with
             {

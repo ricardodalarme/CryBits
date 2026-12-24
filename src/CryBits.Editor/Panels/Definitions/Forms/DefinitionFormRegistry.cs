@@ -285,7 +285,86 @@ internal static class BuiltInSchemas
                 "The looks this class offers when creating a character.",
                 static definition => definition.Looks,
                 static (definition, value) => definition with { Looks = value },
-                LookFormFields.LookColumns());
+                LookFormFields.LookColumns())
+            .List(
+                "Modifiers", "Attribute growth", "Growth",
+                "Attribute changes of the class. Tick 'Per level' to add the amount for every level.",
+                static definition => definition.Modifiers,
+                static (definition, value) => definition with { Modifiers = value },
+                new DefinitionListColumn
+                {
+                    Name = "Kind",
+                    DisplayName = "Attribute",
+                    ValueType = typeof(AttributeKind),
+                    Kind = DefinitionFieldKind.Enum,
+                    Optional = false,
+                },
+                new DefinitionListColumn
+                {
+                    Name = "Amount",
+                    DisplayName = "Amount",
+                    ValueType = typeof(int),
+                    Kind = DefinitionFieldKind.Integer,
+                    Optional = false,
+                },
+                new DefinitionListColumn
+                {
+                    Name = "Percent",
+                    DisplayName = "Percent",
+                    ValueType = typeof(bool),
+                    Kind = DefinitionFieldKind.Boolean,
+                    Optional = false,
+                },
+                new DefinitionListColumn
+                {
+                    Name = "PerLevel",
+                    DisplayName = "Per level",
+                    ValueType = typeof(bool),
+                    Kind = DefinitionFieldKind.Boolean,
+                    Optional = false,
+                })
+            .Integer(
+                "StatPointsPerLevel", "Stat points per level", "Growth",
+                "Points to spend for each level. -1 uses the number in the game rules.",
+                static definition => definition.StatPointsPerLevel ?? -1,
+                static (definition, value) => definition with { StatPointsPerLevel = value < 0 ? null : value },
+                minimum: -1)
+            .Text(
+                "ExperienceFormula", "Experience formula", "Growth",
+                "Total experience needed for a level, from 'level' and 'base'. Empty uses the game rules.",
+                static definition => definition.ExperienceFormula ?? string.Empty,
+                static (definition, value) => definition with
+                {
+                    ExperienceFormula = string.IsNullOrWhiteSpace(value) ? null : value.Trim(),
+                })
+            .Custom(ClassFormFields.ExperienceTable())
+            .Custom(ClassFormFields.LevelRewards())
+            .Boolean(
+                "Locked", "Locked", "Class change",
+                "A locked class cannot be chosen for a new character; it is reached by changing class.",
+                static definition => definition.Locked,
+                static (definition, value) => definition with { Locked = value })
+            .OptionalContent<ClassDefinition>(
+                "ParentClass", "Promoted from", "Class change",
+                "Only characters of this class may change into it; empty allows every class.",
+                static definition => definition.ParentClass,
+                static (definition, value) => definition with { ParentClass = value })
+            .Integer(
+                "RequiredLevel", "Required level", "Class change",
+                "The lowest level that may change into this class. 0 means any level.",
+                static definition => definition.RequiredLevel,
+                static (definition, value) => definition with { RequiredLevel = value },
+                minimum: 0)
+            .Boolean(
+                "KeepLevelOnChange", "Keep level", "Class change",
+                "Whether changing into this class keeps the level. Otherwise the character starts again at level 1.",
+                static definition => definition.KeepLevelOnChange,
+                static (definition, value) => definition with { KeepLevelOnChange = value })
+            .Boolean(
+                "ResetStatsOnChange", "Return stat points", "Class change",
+                "Whether changing into this class returns the spent stat points.",
+                static definition => definition.ResetStatsOnChange,
+                static (definition, value) => definition with { ResetStatsOnChange = value });
         return builder.Build();
     }
 
@@ -559,6 +638,12 @@ internal static class BuiltInSchemas
                 static definition => definition.ExperienceReward,
                 static (definition, value) => definition with { ExperienceReward = value },
                 minimum: 0)
+            .Integer(
+                "Level", "Level", "Rewards",
+                "Used when experience scales with the level difference to the player.",
+                static definition => definition.Level,
+                static (definition, value) => definition with { Level = value },
+                minimum: 1)
             .Localized(
                 "Dialogue", "What the NPC says", "Dialogue",
                 "The plain line the NPC says when it has no conversation.",
