@@ -374,13 +374,11 @@ public sealed class EventSystemTests
                 new GiveItemEffect(Kit.Gold, 10),
                 new SetVariableEffect("looted", VariableScope.World, VariableOperation.Set, 1),
             ]);
-            var untouched = new VariableCondition("looted", VariableScope.World, Value: 0);
             var looted = new VariableCondition("looted", VariableScope.World);
             return Event(
                 SharedEvent,
                 new EventPage
                 {
-                    Conditions = [untouched],
                     Commands = sayFirst ? [new SayCommand(new("event.open")), reward] : [reward],
                 },
                 new EventPage { Conditions = [looted] }) with { OneAtATime = oneAtATime };

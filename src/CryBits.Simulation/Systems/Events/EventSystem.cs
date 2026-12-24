@@ -226,6 +226,30 @@ public sealed class EventSystem : ISystem
         return Holds(context, actor, bound, DeterministicRandom.Create(PageSeed(context, actor, placement.Key)));
     }
 
+    // What must still be true for a page to be the one that runs: its own conditions, and no later page
+    // holding. A later page is how an event says "already taken". One that rolls a chance says nothing
+    // of the kind and could refuse at random, so it does not count.
+    private static ImmutableArray<Condition> PageGate(EventDefinition definition, int page, Guid placement)
+    {
+        var gate = ImmutableArray.CreateBuilder<Condition>();
+        if (!definition.Pages[page].Conditions.IsDefaultOrEmpty)
+        {
+            gate.AddRange(EventSelf.Bind(definition.Pages[page].Conditions, placement));
+        }
+
+        for (var later = page + 1; later < definition.Pages.Length; later++)
+        {
+            var conditions = definition.Pages[later].Conditions;
+            conditions = conditions.IsDefaultOrEmpty ? [] : EventSelf.Bind(conditions, placement);
+            if (!conditions.Any(static condition => condition is ChanceCondition))
+            {
+                gate.Add(new NoneCondition([new AllCondition(conditions)]));
+            }
+        }
+
+        return gate.ToImmutable();
+    }
+
     // A page seen must not flicker, so a chance condition rolls the same for one player and copy.
     private static ulong PageSeed(in SystemContext context, EntityHandle actor, Guid placement) =>
         (ulong)context.World.Entities.Key(actor).Value.GetHashCode() ^ (ulong)placement.GetHashCode();
@@ -311,7 +335,12 @@ public sealed class EventSystem : ISystem
         }
 
         // The page seen is up to a few ticks old: someone else may have changed the world since.
-        if (!parked && !PageHolds(context, actor, placement, definition.Pages[page]))
+        if (!parked
+            && !Holds(
+                context,
+                actor,
+                PageGate(definition, page, placement.Key),
+                DeterministicRandom.Create(PageSeed(context, actor, placement.Key))))
         {
             session.Dirty = true;
             return false;
@@ -576,9 +605,11 @@ public sealed class EventSystem : ISystem
         // Until the run has given something, it only may while its page still holds: another player, in
         // this same tick or while this one was away, may have taken what the page offers.
         var gate = ImmutableArray<Condition>.Empty;
-        if (!run.Applied && TryPage(context, run, out var page) && !page.Conditions.IsDefaultOrEmpty)
+        if (!run.Applied
+            && context.Content.Definitions.Events.TryGet(new ContentId<EventDefinition>(run.Event), out var definition)
+            && run.Page < definition.Pages.Length)
         {
-            gate = EventSelf.Bind(page.Conditions, run.Placement);
+            gate = PageGate(definition, run.Page, run.Placement);
         }
 
         var action = new EffectAction(0, gate, PageSeed(context, actor, run.Placement))
