@@ -65,7 +65,8 @@
           "when": "calm",
           "do": "wander"
         }
-      ]
+      ],
+      "faction": "beasts"
     }
   ]
 }

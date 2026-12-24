@@ -38,6 +38,11 @@ public sealed record NpcPlacement
     /// <summary>How far from the tile the NPCs appear; zero is the tile itself.</summary>
     public int Radius { get; init; }
 
+    /// <summary>
+    /// Where a calm NPC walks when night falls, returning by day; <see langword="null"/> to stay.
+    /// </summary>
+    public TilePosition? NightPosition { get; init; }
+
     /// <summary>How many are kept alive by day.</summary>
     public int Count { get; init; } = 1;
 

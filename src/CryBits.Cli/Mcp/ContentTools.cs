@@ -581,9 +581,11 @@ public sealed class ContentTools(ContentSession projects)
     /// <param name="count">How many are kept alive by day.</param>
     /// <param name="nightCount">How many are kept alive by night.</param>
     /// <param name="also">Other kinds that appear there too.</param>
+    /// <param name="nightX">The tile X the NPC walks to at night.</param>
+    /// <param name="nightY">The tile Y the NPC walks to at night.</param>
     /// <param name="cancellationToken">Cancels waiting for the project lock or the tool call.</param>
     /// <returns>The save result.</returns>
-    [McpServerTool(Name = "place_npc"), Description("Place an NPC definition on a free map tile and write its tile mirror. Optional respawnSeconds overrides the definition delay; omit to inherit. Optional worldX and worldY place it at an exact point between tile centers. radius, count, nightCount and also make it a spawn area that keeps several NPCs of one or more kinds alive.")]
+    [McpServerTool(Name = "place_npc"), Description("Place an NPC definition on a free map tile and write its tile mirror. Optional respawnSeconds overrides the definition delay; omit to inherit. Optional worldX and worldY place it at an exact point between tile centers. radius, count, nightCount and also make it a spawn area that keeps several NPCs of one or more kinds alive. nightX and nightY are where a calm NPC walks when night falls.")]
     public Task<string> PlaceNpc(
         string project,
         [Description("Map UUID")] string map,
@@ -597,6 +599,8 @@ public sealed class ContentTools(ContentSession projects)
         [Description("How many are kept alive by day")] int count = 1,
         [Description("How many are kept alive by night; omit for the same")] int? nightCount = null,
         [Description("Other NPC UUIDs that appear there too, each with an optional :weight")] string[]? also = null,
+        [Description("Tile X walked to at night")] int? nightX = null,
+        [Description("Tile Y walked to at night")] int? nightY = null,
         CancellationToken cancellationToken = default) => Run(async () =>
         await projects.WithProjectAsync(
             project,
@@ -613,7 +617,9 @@ public sealed class ContentTools(ContentSession projects)
                     radius,
                     count,
                     nightCount,
-                    also);
+                    also,
+                    nightX,
+                    nightY);
                 return Mutation(FormattableString.Invariant($"place npc at {x},{y}"), result);
             },
             cancellationToken).ConfigureAwait(false));

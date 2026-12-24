@@ -531,6 +531,8 @@ public sealed partial class ContentProject
     /// <param name="count">How many are kept alive by day.</param>
     /// <param name="nightCount">How many are kept alive by night, or <see langword="null"/> for as many as by day.</param>
     /// <param name="also">Other kinds that appear there too, each an NPC id with an optional <c>:weight</c>.</param>
+    /// <param name="nightX">The tile X the NPC walks to at night.</param>
+    /// <param name="nightY">The tile Y the NPC walks to at night.</param>
     /// <returns>The save and validation outcome.</returns>
     /// <exception cref="ContentToolException">The map, NPC, or tile is invalid or already occupied.</exception>
     public ContentEditResult PlaceNpc(
@@ -544,7 +546,9 @@ public sealed partial class ContentProject
         int radius = 0,
         int count = 1,
         int? nightCount = null,
-        IReadOnlyList<string>? also = null)
+        IReadOnlyList<string>? also = null,
+        int? nightX = null,
+        int? nightY = null)
     {
         var snapshot = Snapshot;
         var map = RequireMap(mapId);
@@ -610,6 +614,7 @@ public sealed partial class ContentProject
                 respawnSeconds ?? NpcPlacement.InheritedRespawnSeconds,
                 worldX is { } wx && worldY is { } wy ? new CryBits.Core.Math.WorldPosition(wx, wy) : null)
             {
+                NightPosition = nightX is { } atX && nightY is { } atY ? new TilePosition(atX, atY) : null,
                 Radius = radius,
                 Count = count,
                 NightCount = nightCount,

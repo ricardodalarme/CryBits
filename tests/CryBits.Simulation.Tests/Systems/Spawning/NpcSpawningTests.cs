@@ -155,6 +155,32 @@ public sealed class NpcSpawningTests
         Assert.Equal(helped ? 1 : 0, zone.Grounds().Length);
     }
 
+    /// <summary>A placement with a night tile is walked to at dusk and left again at dawn.</summary>
+    [Fact]
+    public void A_merchant_goes_to_its_night_tile_and_comes_back()
+    {
+        var clock = new CryBits.Content.Rules.ClockRules { DayMinutes = 24, StartHour = 18, DawnHour = 6, DuskHour = 19 };
+        var zone = new SpawnZone(AiTestKit.NewContent(
+            placements: [new NpcPlacement(AiTestKit.IdleNpc, new TilePosition(2, 2)) { NightPosition = new TilePosition(6, 5) }],
+            clock: clock));
+
+        zone.RunTick(0);
+        var merchant = Assert.Single(zone.Npcs());
+        for (var tick = 1800; tick < 2100; tick++)
+        {
+            zone.RunTick(tick);
+        }
+
+        Assert.Equal(new TilePosition(6, 5), zone.World.Read<Position>(merchant).Tile);
+
+        for (var tick = 1800 + (11 * 1800); tick < 1800 + (11 * 1800) + 300; tick++)
+        {
+            zone.RunTick(tick);
+        }
+
+        Assert.Equal(new TilePosition(2, 2), zone.World.Read<Position>(merchant).Tile);
+    }
+
     /// <summary>An area keeps its number of several kinds around its tile, more of them at night.</summary>
     [Fact]
     public void Spawn_area_keeps_its_count_of_each_time_of_day()

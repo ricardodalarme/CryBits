@@ -289,6 +289,9 @@ internal static class MapMapper
                     dto?.RespawnSeconds ?? NpcPlacement.InheritedRespawnSeconds,
                     MapWorldPosition(diagnostics, dto?.Position, placementSource))
                 {
+                    NightPosition = dto?.NightPosition is { } night
+                        ? MapPosition(diagnostics, night, placementSource, "nightPosition")
+                        : null,
                     Radius = dto?.Radius ?? 0,
                     Count = dto?.Count ?? 1,
                     NightCount = dto?.NightCount,

@@ -240,6 +240,7 @@ public static class MapEditFactory
         // The exact world position belongs to the old tile and does not move with it.
         var moved = new NpcPlacement(placement.Npc, to, placement.RespawnSeconds)
         {
+            NightPosition = placement.NightPosition,
             Radius = placement.Radius,
             Count = placement.Count,
             NightCount = placement.NightCount,

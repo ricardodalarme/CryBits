@@ -64,7 +64,8 @@
         }
       ],
       "rareVersion": "c9975f13-c050-5439-b633-fe449273a972",
-      "rareChancePerMille": 80
+      "rareChancePerMille": 80,
+      "faction": "beasts"
     }
   ]
 }

@@ -14,6 +14,7 @@ public sealed partial class MapEditorViewModel
     private string _selectedRadius = string.Empty;
     private string _selectedCount = string.Empty;
     private string _selectedNightCount = string.Empty;
+    private string _selectedNightTile = string.Empty;
     private MapId _pickReturnsTo = MapId.Empty;
 
     /// <summary>Whether the selected tile holds an NPC.</summary>
@@ -48,6 +49,13 @@ public sealed partial class MapEditorViewModel
     {
         get => _selectedNightCount;
         set => SetProperty(ref _selectedNightCount, value);
+    }
+
+    /// <summary>Where the NPC goes at night, as <c>x,y</c>; empty stays.</summary>
+    public string SelectedNightTile
+    {
+        get => _selectedNightTile;
+        set => SetProperty(ref _selectedNightTile, value);
     }
 
     /// <summary>The other kinds that also appear at the selected spot, one a line.</summary>
@@ -107,6 +115,7 @@ public sealed partial class MapEditorViewModel
         SelectedRadius = area is { Radius: > 0 } ? Text(area.Radius) : string.Empty;
         SelectedCount = area is { Count: not 1 } ? Text(area.Count) : string.Empty;
         SelectedNightCount = area?.NightCount is { } night ? Text(night) : string.Empty;
+        SelectedNightTile = area?.NightPosition is { } tile ? $"{Text(tile.X)},{Text(tile.Y)}" : string.Empty;
         OnPropertyChanged(nameof(SelectedOtherKinds));
         AddSpawnKindCommand.RaiseCanExecuteChanged();
         ClearSpawnKindsCommand.RaiseCanExecuteChanged();
@@ -140,7 +149,22 @@ public sealed partial class MapEditorViewModel
             return;
         }
 
-        Replace(npc => Copy(npc, seconds, radius, count, night < 0 ? null : night, npc.Others));
+        TilePosition? nightTile = null;
+        if (SelectedNightTile.Trim() is { Length: > 0 } written)
+        {
+            var parts = written.Split(',');
+            if (parts.Length != 2
+                || !TryWhole(parts[0], int.MaxValue, out var x)
+                || !TryWhole(parts[1], int.MaxValue, out var y))
+            {
+                Status = "The night tile is written as x,y.";
+                return;
+            }
+
+            nightTile = new TilePosition(x, y);
+        }
+
+        Replace(npc => Copy(npc, seconds, radius, count, night < 0 ? null : night, npc.Others, nightTile));
     }
 
     private void AddSpawnKind()
@@ -167,7 +191,7 @@ public sealed partial class MapEditorViewModel
     }
 
     private static NpcPlacement Copy(NpcPlacement npc, int respawn, ImmutableArray<SpawnChoice> others) =>
-        Copy(npc, respawn, npc.Radius, npc.Count, npc.NightCount, others);
+        Copy(npc, respawn, npc.Radius, npc.Count, npc.NightCount, others, npc.NightPosition);
 
     private static NpcPlacement Copy(
         NpcPlacement npc,
@@ -175,9 +199,11 @@ public sealed partial class MapEditorViewModel
         int radius,
         int count,
         int? nightCount,
-        ImmutableArray<SpawnChoice> others) =>
+        ImmutableArray<SpawnChoice> others,
+        TilePosition? nightPosition) =>
         new(npc.Npc, npc.Position, respawn, npc.World)
         {
+            NightPosition = nightPosition,
             Radius = radius,
             Count = count,
             NightCount = nightCount,

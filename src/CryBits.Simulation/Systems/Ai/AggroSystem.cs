@@ -82,7 +82,7 @@ public sealed class AggroSystem : ISystem
                 continue;
             }
 
-            if (GivesUp(world, handle, position, definition, aggro, tick, context.Tick.Rate.Hertz))
+            if (GivesUp(context, world, handle, position, definition, aggro))
             {
                 Clear(world, handle, aggro);
                 continue;
@@ -192,14 +192,15 @@ public sealed class AggroSystem : ISystem
     /// forgets everyone, and nothing can harm it until it is back.
     /// </summary>
     private static bool GivesUp(
+        in SystemContext context,
         World world,
         EntityHandle handle,
         in Position position,
         CryBits.Content.Definitions.NpcDefinition definition,
-        in Aggro aggro,
-        long tick,
-        int ticksPerSecond)
+        in Aggro aggro)
     {
+        var tick = context.Tick.Tick.Value;
+        var ticksPerSecond = context.Tick.Rate.Hertz;
         if (!world.Has<NpcMind>(handle))
         {
             return false;
@@ -208,7 +209,7 @@ public sealed class AggroSystem : ISystem
         var mind = world.Read<NpcMind>(handle);
         var spawn = world.Has<Spawn>(handle) ? world.Read<Spawn>(handle) : default;
         var homeKnown = world.Has<Spawn>(handle) && (spawn.SpawnMap.IsEmpty || spawn.SpawnMap == position.Map);
-        var away = homeKnown ? ChebyshevDistance(position.Tile, spawn.SpawnTile) : 0;
+        var away = homeKnown ? ChebyshevDistance(position.Tile, Spawning.NpcHome.Tile(context, world, handle)) : 0;
 
         if (mind.Returning)
         {

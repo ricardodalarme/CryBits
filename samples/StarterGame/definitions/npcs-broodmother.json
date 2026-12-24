@@ -70,7 +70,8 @@
         "b": 130,
         "a": 255
       },
-      "level": 4
+      "level": 4,
+      "faction": "beasts"
     }
   ]
 }
