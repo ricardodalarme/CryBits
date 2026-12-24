@@ -101,6 +101,7 @@ flowchart BT
     testing --> contracts
     testing --> core
     testing --> sim
+    server --> codegen
     server --> content
     server --> contracts
     server --> core
