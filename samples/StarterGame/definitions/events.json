@@ -1,0 +1,198 @@
+{
+  "events": [
+    {
+      "id": "e7e70000-0000-4000-8000-000000000001",
+      "name": "event.chest.name",
+      "pages": [
+        {
+          "trigger": "talk",
+          "picture": "a7a50000-0000-4000-8000-000000000201",
+          "blocks": true,
+          "layer": "same",
+          "commands": [
+            {
+              "do": "effects",
+              "effects": [
+                {
+                  "type": "give_item",
+                  "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
+                  "amount": 25
+                },
+                {
+                  "type": "give_item",
+                  "item": "3f3fbc82-1cc1-57c1-8981-958a3893510d",
+                  "amount": 1
+                },
+                {
+                  "type": "set_variable",
+                  "key": "self.opened",
+                  "value": 1
+                }
+              ]
+            },
+            {
+              "do": "say",
+              "text": "event.chest.found"
+            }
+          ]
+        },
+        {
+          "conditions": [
+            {
+              "type": "variable",
+              "key": "self.opened",
+              "value": 1
+            }
+          ],
+          "trigger": "talk",
+          "picture": "a7a50000-0000-4000-8000-000000000202",
+          "blocks": true,
+          "layer": "same",
+          "commands": [
+            {
+              "do": "say",
+              "text": "event.chest.empty"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e7e70000-0000-4000-8000-000000000002",
+      "name": "event.gate.name",
+      "pages": [
+        {
+          "trigger": "talk",
+          "picture": "a7a50000-0000-4000-8000-000000000203",
+          "blocks": true,
+          "layer": "same",
+          "commands": [
+            {
+              "do": "say",
+              "text": "event.gate.locked"
+            }
+          ]
+        },
+        {
+          "conditions": [
+            {
+              "type": "variable",
+              "key": "village_gate",
+              "value": 1,
+              "scope": "world"
+            }
+          ],
+          "trigger": "talk",
+          "picture": "a7a50000-0000-4000-8000-000000000204",
+          "blocks": false,
+          "layer": "below"
+        }
+      ]
+    },
+    {
+      "id": "e7e70000-0000-4000-8000-000000000003",
+      "name": "event.lever.name",
+      "pages": [
+        {
+          "trigger": "talk",
+          "picture": "a7a50000-0000-4000-8000-000000000206",
+          "blocks": true,
+          "layer": "same",
+          "commands": [
+            {
+              "do": "effects",
+              "effects": [
+                {
+                  "type": "set_variable",
+                  "key": "village_gate",
+                  "value": 1,
+                  "scope": "world"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "conditions": [
+            {
+              "type": "variable",
+              "key": "village_gate",
+              "value": 1,
+              "scope": "world"
+            }
+          ],
+          "trigger": "talk",
+          "picture": "a7a50000-0000-4000-8000-000000000207",
+          "blocks": true,
+          "layer": "same",
+          "commands": [
+            {
+              "do": "effects",
+              "effects": [
+                {
+                  "type": "set_variable",
+                  "key": "village_gate",
+                  "value": 0,
+                  "scope": "world"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e7e70000-0000-4000-8000-000000000004",
+      "name": "event.spikes.name",
+      "pages": [
+        {
+          "trigger": "enter",
+          "picture": "a7a50000-0000-4000-8000-000000000208",
+          "blocks": false,
+          "layer": "below",
+          "commands": [
+            {
+              "do": "effects",
+              "effects": [
+                {
+                  "type": "damage",
+                  "amount": 8
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e7e70000-0000-4000-8000-000000000005",
+      "name": "event.sign.name",
+      "pages": [
+        {
+          "trigger": "talk",
+          "picture": "a7a50000-0000-4000-8000-000000000209",
+          "blocks": true,
+          "layer": "same",
+          "commands": [
+            {
+              "do": "say",
+              "text": "event.sign.text"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e7e70000-0000-4000-8000-000000000006",
+      "name": "event.fence.name",
+      "pages": [
+        {
+          "trigger": "talk",
+          "picture": "a7a50000-0000-4000-8000-000000000205",
+          "blocks": true,
+          "layer": "same"
+        }
+      ]
+    }
+  ]
+}

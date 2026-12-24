@@ -40,6 +40,7 @@ public static class Walking
     /// Tiles that hold other characters or ground items and should be avoided, or <see langword="null"/> to
     /// consider only the static walls of the map.
     /// </param>
+    /// <param name="shut">Tiles that map events block for this player, or <see langword="null"/>.</param>
     /// <returns>
     /// The next tile of a shortest route, or <see langword="null"/> when the goal cannot be reached. The goal
     /// tile itself may be occupied: the walker stops next to a character before stepping onto it.
@@ -49,7 +50,8 @@ public static class Walking
         MapId map,
         TilePosition from,
         TilePosition goal,
-        IReadOnlySet<TilePosition>? occupied = null)
+        IReadOnlySet<TilePosition>? occupied = null,
+        IReadOnlySet<TilePosition>? shut = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         if (from == goal)
@@ -70,6 +72,7 @@ public static class Walking
                 bool open = next == goal
                     || (collision.IsInBounds(map, next)
                         && !collision.IsBlocked(map, next)
+                        && (shut is null || !shut.Contains(next))
                         && (occupied is null || !occupied.Contains(next)));
                 if (!open || !seen.Add(next))
                 {
@@ -86,6 +89,37 @@ public static class Walking
         }
 
         return null;
+    }
+
+    // The tiles the events this player sees as solid stand on. Call inside With.
+    private static HashSet<TilePosition> Shut(PlaySession game, Player player)
+    {
+        var tiles = new HashSet<TilePosition>();
+        if (player.Self is not { } self || !game.Snapshot.Maps.TryGet(self.Events.Map, out var map))
+        {
+            return tiles;
+        }
+
+        foreach (var seen in self.Events.Seen)
+        {
+            var placement = map.Definition.Events[seen.Placement];
+            if (!game.Snapshot.Definitions.Events.TryGet(placement.Event, out var definition)
+                || seen.Page >= definition.Pages.Length
+                || !definition.Pages[seen.Page].Blocks)
+            {
+                continue;
+            }
+
+            for (var y = 0; y < placement.Height; y++)
+            {
+                for (var x = 0; x < placement.Width; x++)
+                {
+                    tiles.Add(new TilePosition(placement.Position.X + x, placement.Position.Y + y));
+                }
+            }
+        }
+
+        return tiles;
     }
 
     /// <summary>Walks until the player is within <paramref name="reach"/> world units of the goal.</summary>
@@ -178,10 +212,11 @@ public static class Walking
                 WorldPosition aim = target;
                 if (tile != goalTile)
                 {
-                    TilePosition? next = NextStep(game.Snapshot, map, tile, goalTile, occupied);
+                    var shut = game.With(() => Shut(game, player));
+                    TilePosition? next = NextStep(game.Snapshot, map, tile, goalTile, occupied, shut);
                     if (next is null)
                     {
-                        next = NextStep(game.Snapshot, map, tile, goalTile);
+                        next = NextStep(game.Snapshot, map, tile, goalTile, shut: shut);
                         if (next is null)
                         {
                             return $"no path from {where}";
