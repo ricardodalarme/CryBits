@@ -225,9 +225,49 @@ internal static class ReferenceRules
 
         foreach (var objective in definition.Objectives)
         {
-            if (objective.Kill.HasValue == objective.Item.HasValue || objective.Count <= 0)
+            var kinds = (objective.Kill.HasValue ? 1 : 0)
+                + (objective.Item.HasValue ? 1 : 0)
+                + (objective.Talk.HasValue ? 1 : 0)
+                + (objective.Reach.HasValue ? 1 : 0)
+                + (string.IsNullOrEmpty(objective.Variable) ? 0 : 1);
+            if (kinds != 1 || objective.Count <= 0)
             {
-                Fail(ValidationCodes.InvalidQuest, "An objective needs either 'kill' or 'item', and a 'count' above zero.");
+                Fail(ValidationCodes.InvalidQuest,
+                    "An objective needs exactly one of 'kill', 'item', 'talk', 'reach' or 'variable', and a 'count' above zero.");
+            }
+
+            if (objective.Talk is { } speaker)
+            {
+                if (!context.TryGetNpc(speaker, out var spoken))
+                {
+                    Fail(ValidationCodes.MissingNpc,
+                        FormattableString.Invariant(
+                            $"The quest objective field 'talk' references the NPC '{speaker.Value:D}', which does not exist."));
+                }
+                else if (spoken.Conversation is null && spoken.Dialogue is null && spoken.Shop is null)
+                {
+                    Fail(ValidationCodes.InvalidQuest, "An NPC to talk to needs a dialogue, a line or a shop.");
+                }
+            }
+
+            if (objective.Reach is { } place && !context.Snapshot.Maps.TryGet(place, out _))
+            {
+                Fail(ValidationCodes.InvalidQuest,
+                    FormattableString.Invariant(
+                        $"The quest objective field 'reach' names the map '{place.Value:D}', which does not exist."));
+            }
+
+            if (!string.IsNullOrEmpty(objective.Variable))
+            {
+                if (!VariableDefinition.IsValidKey(objective.Variable))
+                {
+                    Fail(ValidationCodes.InvalidQuest, "A variable goal needs a variable name such as 'bridge.built'.");
+                }
+
+                if (objective.Label.IsEmpty)
+                {
+                    Fail(ValidationCodes.InvalidQuest, "A variable goal needs goal text, or players cannot know what to do.");
+                }
             }
 
             if (objective.Kill is { } npc && !context.TryGetNpc(npc, out _))

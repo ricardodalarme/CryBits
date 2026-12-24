@@ -1436,7 +1436,15 @@ internal static class DefinitionMapper
             objectives.Add(new QuestObjective(
                 OptionalId<NpcDefinition>(diagnostics, objective?.Kill, objectiveSource, "kill"),
                 OptionalId<ItemDefinition>(diagnostics, objective?.Item, objectiveSource, "item"),
-                AuthoringValues.Int(diagnostics, objective?.Count, objectiveSource, "count")));
+                AuthoringValues.Int(diagnostics, objective?.Count, objectiveSource, "count"),
+                OptionalId<NpcDefinition>(diagnostics, objective?.Talk, objectiveSource, "talk"),
+                AuthoringValues.OptionalText(objective?.Reach) is null
+                    ? null
+                    : new MapId(AuthoringValues.RequiredGuid(diagnostics, objective!.Reach, objectiveSource, "reach")),
+                AuthoringValues.OptionalText(objective?.Variable),
+                AuthoringValues.OptionalText(objective?.Label) is { } label
+                    ? new LocalizationKey(label)
+                    : LocalizationKey.Empty));
         }
 
         var rewards = new List<ItemStackDefinition>();

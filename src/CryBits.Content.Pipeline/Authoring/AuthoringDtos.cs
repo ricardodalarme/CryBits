@@ -840,6 +840,14 @@ internal sealed class QuestObjectiveDto
     public string? Item { get; set; }
 
     public int? Count { get; set; }
+
+    public string? Talk { get; set; }
+
+    public string? Reach { get; set; }
+
+    public string? Variable { get; set; }
+
+    public string? Label { get; set; }
 }
 
 internal sealed class ShopDto

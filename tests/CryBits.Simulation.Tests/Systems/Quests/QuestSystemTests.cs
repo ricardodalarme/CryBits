@@ -11,6 +11,7 @@ using CryBits.Simulation.Systems.Quests;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Dialogues;
 using CryBits.Simulation.Tests.Systems.Inventory;
+using CryBits.Simulation.Variables;
 using CryBits.Testing.Hashing;
 using ProgressionComponent = CryBits.Contracts.Components.Progression;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
@@ -385,6 +386,54 @@ public sealed class QuestSystemTests
     {
         zone.AddCommand(new DialogueChooseCommand(actor, (uint)tick, node, choice));
         zone.RunPhase(SystemPhase.Simulation, tick);
+    }
+
+    /// <summary>Talk, place and variable goals fill the same counters the log already shows.</summary>
+    [Fact]
+    public void Talking_arriving_and_variables_fill_their_goals()
+    {
+        var content = DialogueQuestTestKit.NewContent();
+        var errand = new ContentId<QuestDefinition>(Guid.Parse("c0de0000-0000-4000-8000-0000000000e1"));
+        var quest = new QuestDefinition
+        {
+            Id = errand,
+            Name = new("quest.errand.name"),
+            Objectives =
+            [
+                new QuestObjective(null, null, 1, Talk: DialogueQuestTestKit.Wolf),
+                new QuestObjective(null, null, 1, Reach: CoreSystemTestKit.WarpMap),
+                new QuestObjective(null, null, 3, Variable: "bridge.planks"),
+            ],
+        };
+        var zone = new DialogueQuestZone(new ContentSnapshot(
+            content.Revision,
+            content.SchemaVersion,
+            content.Definitions with { Quests = new([.. content.Definitions.Quests.Items, quest]) },
+            content.Maps,
+            content.Assets,
+            content.Rules,
+            content.Localization));
+        var player = zone.AddPlayer(1, new TilePosition(1, 1));
+        var traveller = zone.AddPlayer(2, new TilePosition(1, 1), map: CoreSystemTestKit.WarpMap);
+        zone.AcceptQuest(player, errand);
+        zone.AcceptQuest(traveller, errand);
+
+        QuestRules.CountTalk(zone.World, zone.Content, player, DialogueQuestTestKit.Wolf);
+        QuestRules.CountTalk(zone.World, zone.Content, player, DialogueQuestTestKit.Wolf);
+        var key = zone.World.Entities.Key(player);
+        zone.Variables.SetNumber(VariableScope.Character, key.Value, "bridge.planks", 5);
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        Assert.Equal(1, Kills(zone, player, errand, objective: 0));
+        Assert.Equal(0, Kills(zone, player, errand, objective: 1));
+        Assert.Equal(3, Kills(zone, player, errand, objective: 2));
+        Assert.Equal(1, Kills(zone, traveller, errand, objective: 1));
+        Assert.Equal(0, Kills(zone, traveller, errand, objective: 0));
+
+        // A variable goal follows the variable; a place once reached stays reached.
+        zone.Variables.SetNumber(VariableScope.Character, key.Value, "bridge.planks", 2);
+        zone.RunPhase(SystemPhase.GlobalDomain, 2);
+        Assert.Equal(2, Kills(zone, player, errand, objective: 2));
     }
 
     private static void Kill(DialogueQuestZone zone, EntityHandle victim, EntityHandle? killer, long tick)

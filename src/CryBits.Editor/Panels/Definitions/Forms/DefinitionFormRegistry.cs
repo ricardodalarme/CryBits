@@ -1,3 +1,4 @@
+using CryBits.Content.Localization;
 using System.Globalization;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -1042,6 +1043,38 @@ internal static class BuiltInSchemas
                     ReferenceKind = DefinitionReferenceKind.Item,
                     ReferenceType = typeof(ItemDefinition),
                     Optional = true,
+                },
+                new DefinitionListColumn
+                {
+                    Name = "Talk",
+                    DisplayName = "Talk to NPC",
+                    ValueType = typeof(ContentId<NpcDefinition>?),
+                    Kind = DefinitionFieldKind.Reference,
+                    ReferenceKind = DefinitionReferenceKind.Npc,
+                    ReferenceType = typeof(NpcDefinition),
+                    Optional = true,
+                },
+                new DefinitionListColumn
+                {
+                    Name = "Reach",
+                    DisplayName = "Go to map",
+                    ValueType = typeof(MapId?),
+                    Kind = DefinitionFieldKind.Reference,
+                    ReferenceKind = DefinitionReferenceKind.Map,
+                    Optional = true,
+                },
+                new DefinitionListColumn
+                {
+                    Name = "Variable",
+                    DisplayName = "Or a variable reaches the count",
+                    ValueType = typeof(string),
+                },
+                new DefinitionListColumn
+                {
+                    Name = "Label",
+                    DisplayName = "Goal text (optional)",
+                    ValueType = typeof(LocalizationKey),
+                    Kind = DefinitionFieldKind.LocalizationText,
                 },
                 new DefinitionListColumn
                 {

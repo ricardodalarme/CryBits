@@ -1043,6 +1043,10 @@ internal static class ContentSectionWriters
                 WriteOptionalGuid(writer, objective.Kill?.Value);
                 WriteOptionalGuid(writer, objective.Item?.Value);
                 writer.WriteInt32(objective.Count);
+                WriteOptionalGuid(writer, objective.Talk?.Value);
+                WriteOptionalGuid(writer, objective.Reach?.Value);
+                writer.WriteString(objective.Variable ?? string.Empty);
+                writer.WriteString(objective.Label.IsEmpty ? string.Empty : objective.Label.Value);
             }
 
             writer.WriteInt32(definition.Experience);

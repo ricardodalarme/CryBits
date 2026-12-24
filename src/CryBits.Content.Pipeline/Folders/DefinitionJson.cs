@@ -731,6 +731,10 @@ internal static class DefinitionJson
             var objectiveJson = new JsonObject();
             Optional(objectiveJson, "kill", objective.Kill?.Value.ToString("D"));
             Optional(objectiveJson, "item", objective.Item?.Value.ToString("D"));
+            Optional(objectiveJson, "talk", objective.Talk?.Value.ToString("D"));
+            Optional(objectiveJson, "reach", objective.Reach?.Value.ToString("D"));
+            Optional(objectiveJson, "variable", objective.Variable);
+            Optional(objectiveJson, "label", objective.Label.IsEmpty ? null : objective.Label.Value);
             objectiveJson["count"] = objective.Count;
             return objectiveJson;
         });

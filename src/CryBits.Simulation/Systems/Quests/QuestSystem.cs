@@ -6,6 +6,7 @@ using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Simulation.Systems.Spawning;
+using CryBits.Simulation.Variables;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Systems.Quests;
@@ -21,16 +22,21 @@ public sealed class QuestSystem : ISystem
 {
     private readonly PartyRegistry? _parties;
 
-    /// <summary>Initializes the quest system.</summary>
-    /// <param name="parties">
-    /// The party registry that shares a kill with living members on the killer's map, or
-    /// <see langword="null"/> when the host runs without party sharing.
-    /// </param>
-    public QuestSystem(PartyRegistry? parties = null) => _parties = parties;
+    private readonly VariableStore? _variables;
+
+    /// <summary>Creates the system.</summary>
+    /// <param name="parties">The parties, whose members share kills.</param>
+    /// <param name="variables">The variables that variable goals read.</param>
+    public QuestSystem(PartyRegistry? parties = null, VariableStore? variables = null)
+    {
+        _parties = parties;
+        _variables = variables;
+    }
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
     {
+        Track(context);
         if (context.Events is not { } events)
         {
             return;
@@ -76,6 +82,48 @@ public sealed class QuestSystem : ISystem
                 {
                     Count(context, handle, victim, kind);
                 }
+            }
+        }
+    }
+
+    // Places and variables have no event to count, so their counters follow the world.
+    private void Track(in SystemContext context)
+    {
+        var world = context.World;
+        var definitions = context.Content.Definitions.Get<QuestDefinition>();
+        foreach (var player in world.Query<QuestLog, Position>())
+        {
+            var log = world.Read<QuestLog>(player);
+            var next = log;
+            for (var slot = 0; slot < QuestLog.Capacity; slot++)
+            {
+                var entry = next[slot];
+                if (entry.Quest.IsEmpty || entry.Done || !definitions.TryGet(entry.Quest, out var quest))
+                {
+                    continue;
+                }
+
+                for (var index = 0; index < quest.Objectives.Length; index++)
+                {
+                    var objective = quest.Objectives[index];
+                    if (objective.Reach is { } place && world.Read<Position>(player).Map == place)
+                    {
+                        entry = entry.WithKills(index, objective.Count);
+                    }
+                    else if (objective.Variable is { } key && _variables is not null)
+                    {
+                        var value = _variables.GetCharacterNumber(world.Entities.Key(player), key);
+                        entry = entry.WithKills(index, (int)Math.Clamp(value, 0, objective.Count));
+                    }
+                }
+
+                next = next.With(slot, entry);
+            }
+
+            if (next != log)
+            {
+                using var write = world.Write<QuestLog>(player);
+                write.Value = next;
             }
         }
     }

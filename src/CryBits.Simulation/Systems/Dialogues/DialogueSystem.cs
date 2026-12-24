@@ -163,6 +163,9 @@ public sealed class DialogueSystem : ISystem
             return;
         }
 
+        // Counted before the dialogue opens, so the talk that finishes a quest can also hand it in.
+        QuestRules.CountTalk(context.World, context.Content, actor, speaker.Id);
+
         var refusal = CommandRejectionReason.InvalidState;
         var opened = speaker.Shop is not null && OpenShop(context, actor, npc, out refusal);
         if (speaker.Dialogue is not null)
