@@ -121,7 +121,7 @@ public static class VisualEffectField
         var wide = Math.Max(1, width * picture.ScalePercent / 100) * pixel;
         var high = Math.Max(1, height * picture.ScalePercent / 100) * pixel;
         var anchor = anchors.At(picture.Anchor);
-        var (layer, sort) = Place(picture.Depth, picture.GlowsInDark, anchors.Feet);
+        var (layer, sort) = Place(picture.Depth, picture.GlowsInDark, anchors.Feet, GlowingPictureSort);
         var destination = new RectF(
             Snap(anchor.X + (picture.OffsetX * pixel) - (wide / 2), pixel),
             Snap(anchor.Y + (picture.OffsetY * pixel) - (high / 2), pixel),
@@ -134,15 +134,21 @@ public static class VisualEffectField
         });
     }
 
+    // Above the dark no character can be in front, so all glowing pictures are drawn together and then all
+    // glowing particles: each change between the two would cost a draw call.
+    private const int GlowingPictureSort = 0;
+
+    private const int GlowingParticleSort = 1;
+
     // One sort value per depth keeps equal pictures of one effect together, around its character.
-    private static (int Layer, int Sort) Place(VisualEffectDepth depth, bool glows, WorldPosition feet)
+    private static (int Layer, int Sort) Place(VisualEffectDepth depth, bool glows, WorldPosition feet, int glowingSort)
     {
-        var sort = depth == VisualEffectDepth.Behind ? feet.Y - 1 : feet.Y + 1;
         if (glows)
         {
-            return (SceneLayers.GlowingEffects, sort);
+            return (SceneLayers.GlowingEffects, glowingSort);
         }
 
+        var sort = depth == VisualEffectDepth.Behind ? feet.Y - 1 : feet.Y + 1;
         return (depth == VisualEffectDepth.Ground ? SceneLayers.GroundEffects : SceneLayers.Characters, sort);
     }
 
@@ -161,7 +167,7 @@ public static class VisualEffectField
         var count = Math.Clamp(group.Count, 0, VisualEffectDefinition.MaxAliveParticles);
         var life = Math.Max(1, group.LifeMs);
         var anchor = anchors.At(group.Anchor);
-        var (layer, sort) = Place(group.Depth, group.GlowsInDark, anchors.Feet);
+        var (layer, sort) = Place(group.Depth, group.GlowsInDark, anchors.Feet, GlowingParticleSort);
         for (var index = 0; index < count && drawn < limit; index += thinning)
         {
             var birth = group.StartMs + (group.EmitMs <= 0 ? 0 : (double)index * group.EmitMs / count);
