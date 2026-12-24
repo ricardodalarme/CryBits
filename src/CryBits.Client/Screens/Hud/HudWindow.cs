@@ -64,6 +64,12 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
         {
             case ClientEventKind.Chat when raised.Channel == ChatChannel.System:
                 Context.Log.Add(raised.Message ?? string.Empty);
+                // A boss refusing its loot would be missed among the hits.
+                if (IsBoss(raised.Subject))
+                {
+                    Context.Log.Announce(raised.Message ?? string.Empty);
+                }
+
                 break;
             case ClientEventKind.Chat:
                 Context.Log.Add(raised.Subject == self

@@ -55,6 +55,11 @@ public sealed class BossBarTests
         screens.Update();
         Assert.Equal("Stand back!", screens.Bindings.Values["game.notice"]());
 
+        // So is a boss's refusal of its loot, which comes as a system line.
+        runtime.Publish(ClientEvent.Chat(102, Boss, ChatChannel.System, "No more today."));
+        screens.Update();
+        Assert.Equal("No more today.", screens.Bindings.Values["game.notice"]());
+
         Hurt(sync, screens, sequence: 3, hp: 10);
         Assert.Equal("Phase 3 of 3", screens.Bindings.Values["boss.phase"]());
 
