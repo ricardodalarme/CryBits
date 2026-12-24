@@ -964,6 +964,22 @@ internal static class BuiltInSchemas
                 static definition => definition.PeriodicDamage,
                 static (definition, value) => definition with { PeriodicDamage = Math.Max(0, value) },
                 minimum: 0)
+            .Custom(new DefinitionFieldSpec
+            {
+                Name = "PeriodicDamageType",
+                DisplayName = "Damage type",
+                Category = "Periodic",
+                Description = "Which resistance of the target answers the damage. Empty is untyped.",
+                Kind = DefinitionFieldKind.Reference,
+                ValueType = typeof(ContentId<DamageTypeDefinition>?),
+                ReferenceKind = DefinitionReferenceKind.Definition,
+                ReferenceType = typeof(DamageTypeDefinition),
+                Getter = static record => ((StatusDefinition)record).PeriodicDamageType,
+                Setter = static (record, value) => (StatusDefinition)record with
+                {
+                    PeriodicDamageType = value as ContentId<DamageTypeDefinition>?,
+                },
+            })
             .Integer(
                 "PeriodicHeal", "Heal per pulse", "Periodic",
                 "Hit points restored per pulse per stack.",

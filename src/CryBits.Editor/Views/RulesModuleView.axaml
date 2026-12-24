@@ -6,7 +6,8 @@
     xmlns:properties="using:CryBits.Editor.Panels.Properties"
     xmlns:rules="using:CryBits.Editor.Panels.Rules"
     x:DataType="rules:RulesEditorViewModel">
-    <Grid Margin="16" RowDefinitions="Auto,*" RowSpacing="10">
+    <ScrollViewer>
+    <StackPanel Margin="16" Spacing="10">
         <StackPanel Spacing="6">
             <TextBlock Text="Rules" FontSize="24" FontWeight="SemiBold" />
             <TextBlock Text="{Binding Description}" Opacity="0.75" TextWrapping="Wrap" />
@@ -120,7 +121,52 @@
             </Border>
         </StackPanel>
 
-        <ScrollViewer Grid.Row="1">
+        <Border BorderThickness="1" CornerRadius="6" Padding="12">
+            <StackPanel Spacing="8">
+                <TextBlock Text="Try a hit" FontWeight="SemiBold" FontSize="13" />
+                <TextBlock
+                    Text="Uses the attacker level, strength and target endurance above, and the combat numbers below."
+                    Opacity="0.7" FontSize="11" TextWrapping="Wrap" />
+                <WrapPanel Orientation="Horizontal">
+                    <StackPanel Width="110" Margin="0,0,8,4">
+                        <TextBlock Text="Target level" FontSize="11" Opacity="0.7" />
+                        <properties:WholeNumberField
+                            AutomationProperties.Name="Test target level"
+                            Value="{Binding TestTargetLevel, Mode=TwoWay}" />
+                    </StackPanel>
+                    <StackPanel Width="110" Margin="0,0,8,4">
+                        <TextBlock Text="Target agility" FontSize="11" Opacity="0.7" />
+                        <properties:WholeNumberField
+                            AutomationProperties.Name="Test target agility"
+                            Value="{Binding TestTargetAgility, Mode=TwoWay}" />
+                    </StackPanel>
+                    <StackPanel Width="160" Margin="0,0,8,4">
+                        <TextBlock Text="Resistance (per mille)" FontSize="11" Opacity="0.7" />
+                        <properties:WholeNumberField
+                            AutomationProperties.Name="Test resistance"
+                            Value="{Binding TestResistance, Mode=TwoWay}" />
+                    </StackPanel>
+                    <StackPanel Width="100" Margin="0,0,8,4">
+                        <TextBlock Text="Shield" FontSize="11" Opacity="0.7" />
+                        <properties:WholeNumberField
+                            AutomationProperties.Name="Test shield"
+                            Value="{Binding TestShield, Mode=TwoWay}" />
+                    </StackPanel>
+                    <CheckBox Content="From behind" IsChecked="{Binding TestFromBehind}" VerticalAlignment="Bottom" />
+                    <Button
+                        Margin="8,0,0,4" VerticalAlignment="Bottom" Content="Roll again"
+                        AutomationProperties.Name="Roll hit again" Click="OnRollHitClick" />
+                </WrapPanel>
+                <ItemsControl ItemsSource="{Binding HitSteps}" AutomationProperties.Name="Hit steps">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="x:String">
+                            <TextBlock Text="{Binding}" FontSize="12" TextWrapping="Wrap" />
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </Border>
+
             <ItemsControl ItemsSource="{Binding Fields}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="rules:RuleField">
@@ -135,6 +181,6 @@
                     </DataTemplate>
                 </ItemsControl.ItemTemplate>
             </ItemsControl>
-        </ScrollViewer>
-    </Grid>
+    </StackPanel>
+    </ScrollViewer>
 </UserControl>

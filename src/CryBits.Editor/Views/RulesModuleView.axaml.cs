@@ -51,4 +51,7 @@ public sealed partial class RulesModuleView : UserControl
             }
         }
     }
+
+    private void OnRollHitClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
+        (DataContext as CryBits.Editor.Panels.Rules.RulesEditorViewModel)?.RollHit();
 }
