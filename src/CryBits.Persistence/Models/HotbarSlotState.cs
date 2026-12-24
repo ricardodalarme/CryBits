@@ -12,9 +12,11 @@ namespace CryBits.Persistence.Models;
 /// </remarks>
 /// <param name="Slot">The zero-based hotbar slot index.</param>
 /// <param name="Item">The bound item, or <see cref="ContentId{T}.Empty"/> when the key is unbound.</param>
+/// <param name="IsSpell">Whether <paramref name="Item"/> carries the identity of a known spell instead.</param>
 public readonly record struct HotbarSlotState(
     int Slot,
-    ContentId<ItemDefinition> Item)
+    ContentId<ItemDefinition> Item,
+    bool IsSpell = false)
 {
     /// <summary>The number of hotbar slots a character has.</summary>
     public const int Capacity = 10;

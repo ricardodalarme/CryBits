@@ -446,7 +446,7 @@ public static class CharacterSnapshotProjector
 
             if (!slot.IsEmpty)
             {
-                builder.Add(new HotbarSlotState(index, slot.Item));
+                builder.Add(new HotbarSlotState(index, slot.Item, slot.Type == CryBits.Contracts.Components.SlotType.Spell));
             }
         }
 

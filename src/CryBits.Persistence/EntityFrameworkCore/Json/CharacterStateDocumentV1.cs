@@ -367,7 +367,12 @@ internal sealed record EquipmentSlotDocument(string Slot, Guid Item);
 /// <summary>The storage shape of one hotbar binding.</summary>
 /// <param name="Slot">The zero-based hotbar slot index.</param>
 /// <param name="Item">The bound item identity, or the empty identity.</param>
-internal sealed record HotbarSlotDocument(int Slot, Guid Item);
+/// <param name="Spell">Whether the identity is a spell; absent in documents written before spells.</param>
+internal sealed record HotbarSlotDocument(
+    int Slot,
+    Guid Item,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool Spell = false);
 
 /// <summary>The storage shape of one accepted or finished quest slot.</summary>
 /// <param name="Slot">The zero-based quest slot index.</param>

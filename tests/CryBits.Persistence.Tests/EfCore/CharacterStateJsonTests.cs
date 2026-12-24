@@ -1,3 +1,5 @@
+using CryBits.Core.Ids;
+using CryBits.Content.Definitions;
 using CryBits.Persistence.EntityFrameworkCore.Json;
 using CryBits.Persistence.Models;
 using Microsoft.EntityFrameworkCore;
@@ -23,6 +25,23 @@ public sealed class CharacterStateJsonTests
         Assert.True(decoded.IsSuccess, Failure(decoded));
         Assert.True(state.ContentEquals(decoded.Value));
         Assert.Equal(CharacterState.CurrentSchemaVersion, decoded.Value.SchemaVersion);
+    }
+
+    [Fact]
+    public void RoundTrip_KeepsSpellsAndASpellOnTheHotbar()
+    {
+        var spell = Guid.Parse("e2201000-0000-4000-8000-000000000001");
+        var state = ProviderTestData.RichState() with
+        {
+            Hotbar = [new HotbarSlotState(3, new ContentId<ItemDefinition>(spell), IsSpell: true)],
+            Spells = [new SpellState(spell, 45)],
+        };
+
+        var decoded = CharacterStateJson.TryDeserialize(CharacterStateJson.Serialize(state));
+
+        Assert.True(decoded.IsSuccess, Failure(decoded));
+        Assert.True(Assert.Single(decoded.Value.Hotbar).IsSpell);
+        Assert.Equal(new SpellState(spell, 45), Assert.Single(decoded.Value.Spells));
     }
 
     [Fact]

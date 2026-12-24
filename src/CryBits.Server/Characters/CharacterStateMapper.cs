@@ -284,7 +284,7 @@ public static class CharacterStateMapper
         {
             if (!slot.IsEmpty)
             {
-                hotbar = hotbar.With(slot.Slot, new HotbarSlot(slot.Item, SlotType.Inventory));
+                hotbar = hotbar.With(slot.Slot, new HotbarSlot(slot.Item, slot.IsSpell ? SlotType.Spell : SlotType.Inventory));
             }
         }
 

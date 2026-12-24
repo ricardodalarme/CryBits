@@ -83,7 +83,7 @@ public static class CharacterStateJson
                 ToVitalsDocument(state.Vitals),
                 [.. state.Inventory.Select(slot => new InventorySlotDocument(slot.Slot, slot.Item.Value, slot.Amount))],
                 [.. state.Equipment.Select(slot => new EquipmentSlotDocument(slot.Slot.ToString(), slot.Item.Value))],
-                [.. state.Hotbar.Select(slot => new HotbarSlotDocument(slot.Slot, slot.Item.Value))],
+                [.. state.Hotbar.Select(slot => new HotbarSlotDocument(slot.Slot, slot.Item.Value, slot.IsSpell))],
                 state.PartyId,
                 state.PlayedTicks,
                 state.LastSeenAt);
@@ -111,7 +111,7 @@ public static class CharacterStateJson
                 ToVitalsDocument(state.Vitals),
                 [.. state.Inventory.Select(slot => new InventorySlotDocument(slot.Slot, slot.Item.Value, slot.Amount))],
                 [.. state.Equipment.Select(slot => new EquipmentSlotDocument(slot.Slot.ToString(), slot.Item.Value))],
-                [.. state.Hotbar.Select(slot => new HotbarSlotDocument(slot.Slot, slot.Item.Value))],
+                [.. state.Hotbar.Select(slot => new HotbarSlotDocument(slot.Slot, slot.Item.Value, slot.IsSpell))],
                 [.. state.Quests.Select(slot => new QuestSlotDocument(
                     slot.Slot,
                     slot.Quest.Value,
@@ -147,7 +147,7 @@ public static class CharacterStateJson
                 ToVitalsDocument(state.Vitals),
                 [.. state.Inventory.Select(slot => new InventorySlotDocument(slot.Slot, slot.Item.Value, slot.Amount))],
                 [.. state.Equipment.Select(slot => new EquipmentSlotDocument(slot.Slot.ToString(), slot.Item.Value))],
-                [.. state.Hotbar.Select(slot => new HotbarSlotDocument(slot.Slot, slot.Item.Value))],
+                [.. state.Hotbar.Select(slot => new HotbarSlotDocument(slot.Slot, slot.Item.Value, slot.IsSpell))],
                 [.. state.Quests.Select(slot => new QuestSlotDocument(
                     slot.Slot,
                     slot.Quest.Value,
@@ -184,7 +184,7 @@ public static class CharacterStateJson
                 ToVitalsDocument(state.Vitals),
                 [.. state.Inventory.Select(slot => new InventorySlotDocument(slot.Slot, slot.Item.Value, slot.Amount))],
                 [.. state.Equipment.Select(slot => new EquipmentSlotDocument(slot.Slot.ToString(), slot.Item.Value))],
-                [.. state.Hotbar.Select(slot => new HotbarSlotDocument(slot.Slot, slot.Item.Value))],
+                [.. state.Hotbar.Select(slot => new HotbarSlotDocument(slot.Slot, slot.Item.Value, slot.IsSpell))],
                 [.. state.Quests.Select(slot => new QuestSlotDocument(
                     slot.Slot,
                     slot.Quest.Value,
@@ -225,7 +225,7 @@ public static class CharacterStateJson
             ToVitalsDocument(state.Vitals),
             [.. state.Inventory.Select(slot => new InventorySlotDocument(slot.Slot, slot.Item.Value, slot.Amount))],
             [.. state.Equipment.Select(slot => new EquipmentSlotDocument(slot.Slot.ToString(), slot.Item.Value))],
-            [.. state.Hotbar.Select(slot => new HotbarSlotDocument(slot.Slot, slot.Item.Value))],
+            [.. state.Hotbar.Select(slot => new HotbarSlotDocument(slot.Slot, slot.Item.Value, slot.IsSpell))],
             [.. state.Quests.Select(slot => new QuestSlotDocument(
                 slot.Slot,
                 slot.Quest.Value,
@@ -792,7 +792,7 @@ public static class CharacterStateJson
                 return NullDocumentEntry(nameof(CharacterState.Hotbar));
             }
 
-            hotbar.Add(new HotbarSlotState(slot.Slot, new ContentId<ItemDefinition>(slot.Item)));
+            hotbar.Add(new HotbarSlotState(slot.Slot, new ContentId<ItemDefinition>(slot.Item), slot.Spell));
         }
 
         var quests = ImmutableArray.CreateBuilder<QuestSlotState>(questSlots?.Length ?? 0);
