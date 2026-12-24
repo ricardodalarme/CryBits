@@ -294,6 +294,29 @@ internal static class ContentSectionWriters
                 WriteTint(writer, group.ColorStart);
                 WriteTint(writer, group.ColorEnd);
                 writer.WriteBool(group.Follows);
+                writer.WriteBool(group.Additive);
+                writer.WriteByte((byte)group.Depth);
+                writer.WriteBool(group.GlowsInDark);
+            }
+
+            writer.WriteUInt32(checked((uint)definition.Pictures.Length));
+            foreach (var picture in definition.Pictures)
+            {
+                writer.WriteGuid(picture.Picture.Value);
+                writer.WriteInt32(picture.Columns);
+                writer.WriteInt32(picture.Rows);
+                writer.WriteInt32(picture.FrameMs);
+                writer.WriteInt32(picture.StartMs);
+                writer.WriteInt32(picture.DurationMs);
+                writer.WriteByte((byte)picture.Anchor);
+                writer.WriteInt32(picture.OffsetX);
+                writer.WriteInt32(picture.OffsetY);
+                writer.WriteInt32(picture.ScalePercent);
+                WriteTint(writer, picture.Tint);
+                writer.WriteBool(picture.Additive);
+                writer.WriteByte((byte)picture.Depth);
+                writer.WriteBool(picture.GlowsInDark);
+                writer.WriteBool(picture.Follows);
             }
 
             WriteOptionalGuid(writer, definition.Sound?.Value);

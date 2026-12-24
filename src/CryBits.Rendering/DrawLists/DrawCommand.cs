@@ -57,7 +57,11 @@ public sealed record DrawSprite(
     int Layer,
     int YSort,
     Rgba Tint,
-    SpriteFlip Flip) : DrawCommand;
+    SpriteFlip Flip) : DrawCommand
+{
+    /// <summary>Whether the colour is added to what is behind instead of covering it.</summary>
+    public bool Additive { get; init; }
+}
 
 /// <summary>Fills a rectangle with a solid color.</summary>
 /// <param name="Destination">The rectangle to fill, in draw-list space.</param>
@@ -68,7 +72,11 @@ public sealed record DrawQuad(
     RectF Destination,
     Rgba Color,
     int Layer,
-    int YSort) : DrawCommand;
+    int YSort) : DrawCommand
+{
+    /// <summary>Whether the colour is added to what is behind instead of covering it.</summary>
+    public bool Additive { get; init; }
+}
 
 /// <summary>Draws a text run with a baked font atlas.</summary>
 /// <param name="Font">The font asset identity the atlas was compiled from.</param>

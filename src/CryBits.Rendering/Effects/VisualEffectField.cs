@@ -1,4 +1,6 @@
+using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
+using CryBits.Core.Math;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Scenes;
 using static CryBits.Rendering.ArtMath;
@@ -11,7 +13,7 @@ namespace CryBits.Rendering.Effects;
 /// </summary>
 public static class VisualEffectField
 {
-    /// <summary>Appends the particles of an effect.</summary>
+    /// <summary>Appends the pictures and particles of an effect.</summary>
     /// <param name="into">The list being built.</param>
     /// <param name="effect">The effect.</param>
     /// <param name="seed">Makes two plays of an effect look different, and one play look the same everywhere.</param>
@@ -19,6 +21,7 @@ public static class VisualEffectField
     /// <param name="origin">Where the character was when the effect started.</param>
     /// <param name="now">Where the character is now.</param>
     /// <param name="pixel">The side of one art pixel in world units.</param>
+    /// <param name="assets">Gives the size of each picture; without it pictures are left out.</param>
     public static void Add(
         DrawListBuilder into,
         VisualEffectDefinition effect,
@@ -26,17 +29,76 @@ public static class VisualEffectField
         double ageMs,
         in VisualAnchors origin,
         in VisualAnchors now,
-        int pixel)
+        int pixel,
+        AssetCatalog? assets = null)
     {
         ArgumentNullException.ThrowIfNull(into);
         ArgumentNullException.ThrowIfNull(effect);
         ArgumentOutOfRangeException.ThrowIfLessThan(pixel, 1);
+
+        foreach (var picture in effect.Pictures)
+        {
+            AddPicture(into, picture, ageMs, picture.Follows ? now : origin, pixel, assets);
+        }
 
         for (var index = 0; index < effect.Particles.Length; index++)
         {
             var group = effect.Particles[index];
             AddGroup(into, group, Scramble(seed + (uint)(index * 7919)), ageMs, group.Follows ? now : origin, pixel);
         }
+    }
+
+    private static void AddPicture(
+        DrawListBuilder into,
+        VisualEffectPicture picture,
+        double ageMs,
+        in VisualAnchors anchors,
+        int pixel,
+        AssetCatalog? assets)
+    {
+        var age = ageMs - picture.StartMs;
+        if (age < 0 || age >= picture.ShownMs || assets is null || !assets.TryGet(picture.Picture, out var asset))
+        {
+            return;
+        }
+
+        var columns = Math.Max(1, picture.Columns);
+        var rows = Math.Max(1, picture.Rows);
+        var width = asset.Width / columns;
+        var height = asset.Height / rows;
+        if (width < 1 || height < 1)
+        {
+            return;
+        }
+
+        var frame = (int)(age / Math.Max(1, picture.FrameMs)) % (columns * rows);
+        var source = new RectF(frame % columns * width, frame / columns * height, width, height);
+        var wide = Math.Max(1, width * picture.ScalePercent / 100) * pixel;
+        var high = Math.Max(1, height * picture.ScalePercent / 100) * pixel;
+        var anchor = anchors.At(picture.Anchor);
+        var (layer, sort) = Place(picture.Depth, picture.GlowsInDark, anchors.Feet);
+        var destination = new RectF(
+            Snap(anchor.X + (picture.OffsetX * pixel) - (wide / 2), pixel),
+            Snap(anchor.Y + (picture.OffsetY * pixel) - (high / 2), pixel),
+            wide,
+            high);
+        var tint = new Rgba(picture.Tint.R, picture.Tint.G, picture.Tint.B, picture.Tint.A);
+        into.Add(new DrawSprite(picture.Picture, destination, source, layer, sort, tint, SpriteFlip.None)
+        {
+            Additive = picture.Additive,
+        });
+    }
+
+    // One sort value per depth keeps equal pictures of one effect together, around its character.
+    private static (int Layer, int Sort) Place(VisualEffectDepth depth, bool glows, WorldPosition feet)
+    {
+        var sort = depth == VisualEffectDepth.Behind ? feet.Y - 1 : feet.Y + 1;
+        if (glows)
+        {
+            return (SceneLayers.GlowingEffects, sort);
+        }
+
+        return (depth == VisualEffectDepth.Ground ? SceneLayers.GroundEffects : SceneLayers.Characters, sort);
     }
 
     private static void AddGroup(
@@ -50,8 +112,7 @@ public static class VisualEffectField
         var count = Math.Clamp(group.Count, 0, VisualEffectDefinition.MaxAliveParticles);
         var life = Math.Max(1, group.LifeMs);
         var anchor = anchors.At(group.Anchor);
-        // One sort value for the whole group keeps equal pictures together, and in front of its character.
-        var sort = anchors.Feet.Y + 1;
+        var (layer, sort) = Place(group.Depth, group.GlowsInDark, anchors.Feet);
         for (var index = 0; index < count; index++)
         {
             var birth = group.StartMs + (group.EmitMs <= 0 ? 0 : (double)index * group.EmitMs / count);
@@ -87,11 +148,11 @@ public static class VisualEffectField
                 side);
             if (group.Picture is { } picture)
             {
-                into.Add(new DrawSprite(picture, rect, null, SceneLayers.Characters, sort, color, SpriteFlip.None));
+                into.Add(new DrawSprite(picture, rect, null, layer, sort, color, SpriteFlip.None) { Additive = group.Additive });
             }
             else
             {
-                into.Add(new DrawQuad(rect, color, SceneLayers.Characters, sort));
+                into.Add(new DrawQuad(rect, color, layer, sort) { Additive = group.Additive });
             }
         }
     }

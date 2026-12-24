@@ -1,3 +1,4 @@
+using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
@@ -69,11 +70,12 @@ public sealed class VisualStage
     /// <summary>Appends every playing effect.</summary>
     /// <param name="into">The list being built.</param>
     /// <param name="pixel">The side of one art pixel in world units.</param>
-    public void Draw(DrawListBuilder into, int pixel)
+    /// <param name="assets">Gives the size of each picture.</param>
+    public void Draw(DrawListBuilder into, int pixel, AssetCatalog? assets = null)
     {
         foreach (var playing in _playing)
         {
-            VisualEffectField.Add(into, playing.Effect, playing.Seed, playing.AgeMs, playing.Origin, playing.Now, pixel);
+            VisualEffectField.Add(into, playing.Effect, playing.Seed, playing.AgeMs, playing.Origin, playing.Now, pixel, assets);
         }
     }
 

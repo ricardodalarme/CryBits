@@ -1100,6 +1100,24 @@ internal static class DefinitionJson
         return obj;
     }
 
+    private static void Look(JsonObject row, bool additive, VisualEffectDepth depth, bool glows)
+    {
+        if (additive)
+        {
+            row["additive"] = true;
+        }
+
+        if (depth != VisualEffectDepth.Front)
+        {
+            row["depth"] = Name(depth);
+        }
+
+        if (glows)
+        {
+            row["glowsInDark"] = true;
+        }
+    }
+
     private static JsonObject Write(VisualEffectDefinition value)
     {
         var json = Head(value.Id.Value, value.Name.Value, value.Description?.Value);
@@ -1128,8 +1146,33 @@ internal static class DefinitionJson
                 row["follows"] = true;
             }
 
+            Look(row, group.Additive, group.Depth, group.GlowsInDark);
             return row;
         });
+        if (!value.Pictures.IsDefaultOrEmpty)
+        {
+            json["pictures"] = Array(value.Pictures, static picture =>
+            {
+                var row = new JsonObject
+                {
+                    ["picture"] = picture.Picture.Value.ToString("D"),
+                    ["columns"] = picture.Columns,
+                    ["rows"] = picture.Rows,
+                    ["frameMs"] = picture.FrameMs,
+                    ["startMs"] = picture.StartMs,
+                    ["durationMs"] = picture.DurationMs,
+                    ["anchor"] = Name(picture.Anchor),
+                    ["offsetX"] = picture.OffsetX,
+                    ["offsetY"] = picture.OffsetY,
+                    ["scalePercent"] = picture.ScalePercent,
+                    ["tint"] = WriteColor(picture.Tint),
+                    ["follows"] = picture.Follows,
+                };
+                Look(row, picture.Additive, picture.Depth, picture.GlowsInDark);
+                return row;
+            });
+        }
+
         Optional(json, "sound", value.Sound?.Value.ToString("D"));
         if (value.SoundDelayMs != 0)
         {

@@ -625,6 +625,41 @@ internal static class DefinitionMapper
                 ColorStart = row?.ColorStart is { } start ? MapColor(diagnostics, start, rowSource) : defaults.ColorStart,
                 ColorEnd = row?.ColorEnd is { } end ? MapColor(diagnostics, end, rowSource) : defaults.ColorEnd,
                 Follows = row?.Follows ?? false,
+                Additive = row?.Additive ?? false,
+                Depth = row?.Depth is null
+                    ? defaults.Depth
+                    : AuthoringValues.Enum<VisualEffectDepth>(diagnostics, row.Depth, rowSource, "depth"),
+                GlowsInDark = row?.GlowsInDark ?? false,
+            });
+        }
+
+        var pictures = new List<VisualEffectPicture>(dto.Pictures?.Count ?? 0);
+        for (var i = 0; i < (dto.Pictures?.Count ?? 0); i++)
+        {
+            var row = dto.Pictures![i];
+            var rowSource = CompileSources.Entry(source, FormattableString.Invariant($"pictures[{i}]"));
+            var defaults = new VisualEffectPicture();
+            pictures.Add(new VisualEffectPicture
+            {
+                Picture = new AssetId(AuthoringValues.RequiredGuid(diagnostics, row?.Picture, rowSource, "picture")),
+                Columns = row?.Columns ?? defaults.Columns,
+                Rows = row?.Rows ?? defaults.Rows,
+                FrameMs = row?.FrameMs ?? defaults.FrameMs,
+                StartMs = row?.StartMs ?? defaults.StartMs,
+                DurationMs = row?.DurationMs ?? defaults.DurationMs,
+                Anchor = row?.Anchor is null
+                    ? defaults.Anchor
+                    : AuthoringValues.Enum<VisualEffectAnchor>(diagnostics, row.Anchor, rowSource, "anchor"),
+                OffsetX = row?.OffsetX ?? defaults.OffsetX,
+                OffsetY = row?.OffsetY ?? defaults.OffsetY,
+                ScalePercent = row?.ScalePercent ?? defaults.ScalePercent,
+                Tint = row?.Tint is { } tint ? MapColor(diagnostics, tint, rowSource) : defaults.Tint,
+                Additive = row?.Additive ?? false,
+                Depth = row?.Depth is null
+                    ? defaults.Depth
+                    : AuthoringValues.Enum<VisualEffectDepth>(diagnostics, row.Depth, rowSource, "depth"),
+                GlowsInDark = row?.GlowsInDark ?? false,
+                Follows = row?.Follows ?? defaults.Follows,
             });
         }
 
@@ -634,6 +669,7 @@ internal static class DefinitionMapper
             Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
             Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
             Particles = [.. groups],
+            Pictures = [.. pictures],
             Sound = Asset(dto.Sound, "sound"),
             SoundDelayMs = dto.SoundDelayMs ?? 0,
         };

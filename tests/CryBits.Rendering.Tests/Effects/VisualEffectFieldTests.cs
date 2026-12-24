@@ -1,4 +1,6 @@
+using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
+using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.DrawLists;
@@ -70,6 +72,30 @@ public sealed class VisualEffectFieldTests
         stage.Advance(Burst.DurationMs / 1000.0, static _ => null);
 
         Assert.Equal(0, stage.Count);
+    }
+
+    [Fact]
+    public void A_picture_shows_its_frames_in_order_and_then_goes()
+    {
+        var sheet = new AssetId(Guid.Parse("e27f0000-0000-4000-8000-0000000000a1"));
+        var assets = new AssetCatalog([new AssetDescriptor(sheet, AssetKind.Texture, ContentHash.From([1]), 48, 24, 0, 0, 0)]);
+        var effect = Burst with
+        {
+            Particles = [],
+            Pictures = [new VisualEffectPicture { Picture = sheet, Columns = 2, Rows = 1, FrameMs = 100, Additive = true }],
+        };
+        DrawSprite? At(double age)
+        {
+            var builder = new DrawListBuilder();
+            VisualEffectField.Add(builder, effect, 1, age, Anchors, Anchors, 100, assets);
+            return builder.Build().Commands.OfType<DrawSprite>().SingleOrDefault();
+        }
+
+        Assert.Equal(new RectF(0, 0, 24, 24), At(50)!.Source);
+        Assert.Equal(new RectF(24, 0, 24, 24), At(150)!.Source);
+        Assert.True(At(150)!.Additive);
+        Assert.Null(At(200));
+        Assert.Equal(200, effect.DurationMs);
     }
 
     private static List<DrawCommand> Draw(VisualEffectDefinition effect, uint seed, double age, VisualAnchors? now = null)

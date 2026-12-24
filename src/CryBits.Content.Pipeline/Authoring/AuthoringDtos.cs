@@ -1039,9 +1039,44 @@ internal sealed class VisualEffectDto
 
     public List<VisualEffectParticlesDto>? Particles { get; set; }
 
+    public List<VisualEffectPictureDto>? Pictures { get; set; }
+
     public string? Sound { get; set; }
 
     public int? SoundDelayMs { get; set; }
+}
+
+internal sealed class VisualEffectPictureDto
+{
+    public string? Picture { get; set; }
+
+    public int? Columns { get; set; }
+
+    public int? Rows { get; set; }
+
+    public int? FrameMs { get; set; }
+
+    public int? StartMs { get; set; }
+
+    public int? DurationMs { get; set; }
+
+    public string? Anchor { get; set; }
+
+    public int? OffsetX { get; set; }
+
+    public int? OffsetY { get; set; }
+
+    public int? ScalePercent { get; set; }
+
+    public ColorDto? Tint { get; set; }
+
+    public bool? Additive { get; set; }
+
+    public string? Depth { get; set; }
+
+    public bool? GlowsInDark { get; set; }
+
+    public bool? Follows { get; set; }
 }
 
 internal sealed class VisualEffectParticlesDto
@@ -1079,6 +1114,12 @@ internal sealed class VisualEffectParticlesDto
     public ColorDto? ColorStart { get; set; }
 
     public ColorDto? ColorEnd { get; set; }
+
+    public bool? Additive { get; set; }
+
+    public string? Depth { get; set; }
+
+    public bool? GlowsInDark { get; set; }
 
     public bool? Follows { get; set; }
 }

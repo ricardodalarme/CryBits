@@ -1,6 +1,7 @@
 {
   "locale": "pt-BR",
   "entries": {
+    "effect.fire_burst.name": "Explosão de fogo",
     "effect.healing.name": "Brilho de cura",
     "loot.common_finds.name": "Achados comuns",
     "loot.rare_finds.name": "Achados raros",

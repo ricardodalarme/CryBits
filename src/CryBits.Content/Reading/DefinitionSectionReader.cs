@@ -1257,6 +1257,34 @@ internal static class DefinitionSectionReader
                     ColorStart = ReadTint(ref reader),
                     ColorEnd = ReadTint(ref reader),
                     Follows = reader.ReadBool(),
+                    Additive = reader.ReadBool(),
+                    Depth = ReadEnumValue<VisualEffectDepth>(reader.ReadByte(), "particle depth", reader.Offset),
+                    GlowsInDark = reader.ReadBool(),
+                });
+            }
+
+            var pictureCount = reader.ReadUInt32();
+            reader.EnsureCount(pictureCount, 52);
+            var pictures = ImmutableArray.CreateBuilder<VisualEffectPicture>(checked((int)pictureCount));
+            for (var picture = 0; picture < pictureCount; picture++)
+            {
+                pictures.Add(new VisualEffectPicture
+                {
+                    Picture = new AssetId(reader.ReadGuid()),
+                    Columns = reader.ReadInt32(),
+                    Rows = reader.ReadInt32(),
+                    FrameMs = reader.ReadInt32(),
+                    StartMs = reader.ReadInt32(),
+                    DurationMs = reader.ReadInt32(),
+                    Anchor = ReadEnumValue<VisualEffectAnchor>(reader.ReadByte(), "picture anchor", reader.Offset),
+                    OffsetX = reader.ReadInt32(),
+                    OffsetY = reader.ReadInt32(),
+                    ScalePercent = reader.ReadInt32(),
+                    Tint = ReadTint(ref reader),
+                    Additive = reader.ReadBool(),
+                    Depth = ReadEnumValue<VisualEffectDepth>(reader.ReadByte(), "picture depth", reader.Offset),
+                    GlowsInDark = reader.ReadBool(),
+                    Follows = reader.ReadBool(),
                 });
             }
 
@@ -1266,6 +1294,7 @@ internal static class DefinitionSectionReader
                 Name = name,
                 Description = description,
                 Particles = groups.MoveToImmutable(),
+                Pictures = pictures.MoveToImmutable(),
                 Sound = ReadOptionalAsset(ref reader),
                 SoundDelayMs = reader.ReadInt32(),
             });

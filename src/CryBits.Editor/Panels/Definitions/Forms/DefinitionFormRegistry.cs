@@ -1235,6 +1235,12 @@ internal static class BuiltInSchemas
                 static (definition, value) => definition with { Name = value ?? default },
                 "effect", "name", required: true)
             .List(
+                "Pictures", "Pictures", "Pictures",
+                "Animated pictures. One image holds the frames in a grid, played left to right, then top to bottom.",
+                static definition => definition.Pictures,
+                static (definition, value) => definition with { Pictures = value },
+                PictureColumns())
+            .List(
                 "Particles", "Particles", "Particles",
                 "Groups of small pieces such as sparks or dust. Sizes are in art pixels, times in thousandths of a second.",
                 static definition => definition.Particles,
@@ -1254,32 +1260,94 @@ internal static class BuiltInSchemas
         return builder.Build();
     }
 
+    private static DefinitionListColumn Number(
+        string name, string display, int minimum, int maximum, int start) => new()
+    {
+        Name = name,
+        DisplayName = display,
+        ValueType = typeof(int),
+        Kind = DefinitionFieldKind.Integer,
+        Optional = false,
+        Minimum = minimum,
+        Maximum = maximum,
+        DefaultValue = start,
+    };
+
+    private static DefinitionListColumn Colour(string name, string display, LookTint start, Func<object, LookTint> get, Func<object, LookTint, object> set) => new()
+    {
+        Name = name,
+        DisplayName = display,
+        ValueType = typeof(string),
+        Kind = DefinitionFieldKind.Text,
+        DefaultValue = LookFormFields.FormatTint(start),
+        Getter = row => LookFormFields.FormatTint(get(row)),
+        Setter = (row, value) => set(row, LookFormFields.ParseTint(value as string) ?? start),
+    };
+
+    private static DefinitionListColumn Flag(string name, string display, bool start) => new()
+    {
+        Name = name,
+        DisplayName = display,
+        ValueType = typeof(bool),
+        Kind = DefinitionFieldKind.Boolean,
+        Optional = false,
+        DefaultValue = start,
+    };
+
+    private static DefinitionListColumn Depth() => new()
+    {
+        Name = "Depth",
+        DisplayName = "Layer",
+        ValueType = typeof(VisualEffectDepth),
+        Kind = DefinitionFieldKind.Enum,
+        Optional = false,
+        DefaultValue = VisualEffectDepth.Front,
+    };
+
+    private static DefinitionListColumn[] PictureColumns()
+    {
+        var defaults = new VisualEffectPicture();
+        var far = VisualEffectParticles.MaxDistance;
+        return
+        [
+            new DefinitionListColumn
+            {
+                Name = "Picture",
+                DisplayName = "Image with the frames",
+                ValueType = typeof(AssetId),
+                Kind = DefinitionFieldKind.Reference,
+                ReferenceKind = DefinitionReferenceKind.Asset,
+                Optional = false,
+                // Many fields: each row is a card instead of one long line.
+                VisibleFor = static _ => true,
+            },
+            Number("Columns", "Frames across", 1, VisualEffectPicture.MaxGrid, defaults.Columns),
+            Number("Rows", "Frames down", 1, VisualEffectPicture.MaxGrid, defaults.Rows),
+            Number("FrameMs", "Each frame (ms)", VisualEffectPicture.MinFrameMs, VisualEffectPicture.MaxFrameMs, defaults.FrameMs),
+            Number("StartMs", "Start (ms)", 0, VisualEffectParticles.MaxStartMs, defaults.StartMs),
+            Number("DurationMs", "Stays (ms, 0 plays once)", 0, VisualEffectPicture.MaxDurationMs, defaults.DurationMs),
+            new DefinitionListColumn
+            {
+                Name = "Anchor",
+                DisplayName = "Where",
+                ValueType = typeof(VisualEffectAnchor),
+                Kind = DefinitionFieldKind.Enum,
+                Optional = false,
+                DefaultValue = defaults.Anchor,
+            },
+            Number("OffsetX", "Right", -far, far, defaults.OffsetX),
+            Number("OffsetY", "Down", -far, far, defaults.OffsetY),
+            Number("ScalePercent", "Size (%)", VisualEffectPicture.MinScalePercent, VisualEffectPicture.MaxScalePercent, defaults.ScalePercent),
+            Colour("Tint", "Colour", defaults.Tint, static p => ((VisualEffectPicture)p).Tint, static (p, c) => (VisualEffectPicture)p with { Tint = c }),
+            Flag("Additive", "Glows over (additive)", false),
+            Depth(),
+            Flag("GlowsInDark", "Bright at night", false),
+            Flag("Follows", "Moves with character", defaults.Follows),
+        ];
+    }
+
     private static DefinitionListColumn[] ParticleColumns()
     {
-        static DefinitionListColumn Number(
-            string name, string display, int minimum, int maximum, int start) => new()
-        {
-            Name = name,
-            DisplayName = display,
-            ValueType = typeof(int),
-            Kind = DefinitionFieldKind.Integer,
-            Optional = false,
-            Minimum = minimum,
-            Maximum = maximum,
-            DefaultValue = start,
-        };
-
-        DefinitionListColumn Colour(string name, string display, LookTint start, Func<VisualEffectParticles, LookTint> get, Func<VisualEffectParticles, LookTint, VisualEffectParticles> set) => new()
-        {
-            Name = name,
-            DisplayName = display,
-            ValueType = typeof(string),
-            Kind = DefinitionFieldKind.Text,
-            DefaultValue = LookFormFields.FormatTint(start),
-            Getter = row => LookFormFields.FormatTint(get((VisualEffectParticles)row)),
-            Setter = (row, value) => set((VisualEffectParticles)row, LookFormFields.ParseTint(value as string) ?? start),
-        };
-
         var defaults = new VisualEffectParticles();
         var far = VisualEffectParticles.MaxDistance;
         var fast = VisualEffectParticles.MaxSpeed;
@@ -1304,22 +1372,17 @@ internal static class BuiltInSchemas
             Number("Gravity", "Gravity (negative rises)", -fast, fast, defaults.Gravity),
             Number("SizeStart", "Size", 1, VisualEffectParticles.MaxSize, defaults.SizeStart),
             Number("SizeEnd", "Size at end", 1, VisualEffectParticles.MaxSize, defaults.SizeEnd),
-            Colour("ColorStart", "Colour", defaults.ColorStart, static g => g.ColorStart, static (g, c) => g with { ColorStart = c }),
-            Colour("ColorEnd", "Colour at end", defaults.ColorEnd, static g => g.ColorEnd, static (g, c) => g with { ColorEnd = c }),
+            Colour("ColorStart", "Colour", defaults.ColorStart, static g => ((VisualEffectParticles)g).ColorStart, static (g, c) => (VisualEffectParticles)g with { ColorStart = c }),
+            Colour("ColorEnd", "Colour at end", defaults.ColorEnd, static g => ((VisualEffectParticles)g).ColorEnd, static (g, c) => (VisualEffectParticles)g with { ColorEnd = c }),
             Number("AreaRadius", "Start area", 0, far, defaults.AreaRadius),
             Number("OffsetX", "Right", -far, far, defaults.OffsetX),
             Number("OffsetY", "Down", -far, far, defaults.OffsetY),
             Number("StartMs", "Start (ms)", 0, VisualEffectParticles.MaxStartMs, defaults.StartMs),
             Number("EmitMs", "Keeps coming (ms)", 0, VisualEffectParticles.MaxEmitMs, defaults.EmitMs),
-            new DefinitionListColumn
-            {
-                Name = "Follows",
-                DisplayName = "Moves with character",
-                ValueType = typeof(bool),
-                Kind = DefinitionFieldKind.Boolean,
-                Optional = false,
-                DefaultValue = false,
-            },
+            Flag("Follows", "Moves with character", false),
+            Flag("Additive", "Glows over (additive)", false),
+            Depth(),
+            Flag("GlowsInDark", "Bright at night", false),
             new DefinitionListColumn
             {
                 Name = "Picture",

@@ -121,6 +121,11 @@
       "path": "icons/gold.png"
     },
     {
+      "id": "e27f0000-0000-4000-8000-0000000000a1",
+      "kind": "texture",
+      "path": "textures/effect-blast.png"
+    },
+    {
       "id": "6dfbfefe-61eb-5582-bd32-7021a60f1618",
       "kind": "texture",
       "path": "icons/health-potion.png"

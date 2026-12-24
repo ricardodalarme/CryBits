@@ -205,7 +205,7 @@ public sealed class SkiaMapRenderer
             return;
         }
 
-        canvas.DrawImage(image, destination, sprite.Source, sprite.Tint, sprite.Flip);
+        canvas.DrawImage(image, destination, sprite.Source, sprite.Tint, sprite.Flip, sprite.Additive);
     }
 
     private void DrawQuadCommand(DrawQuad quad, CameraView camera, ISkiaCanvas canvas, RectI bounds)
@@ -221,7 +221,7 @@ public sealed class SkiaMapRenderer
             return;
         }
 
-        canvas.DrawRect(destination, quad.Color);
+        canvas.DrawRect(destination, quad.Color, quad.Additive);
     }
 
     private void DrawTextCommand(DrawText text, CameraView camera, ISkiaCanvas canvas, RectI bounds)
