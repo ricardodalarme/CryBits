@@ -835,8 +835,10 @@ public sealed class SpellSystem : ISystem
             for (var index = 0; index < Casting.ProjectileCapacity; index++)
             {
                 var shot = casting.Projectiles[index];
-                // Weapon shots belong to the combat system.
-                if (shot.IsEmpty || context.Content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(shot.Source), out _))
+                // Weapon and NPC shots belong to the combat system.
+                if (shot.IsEmpty
+                    || context.Content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(shot.Source), out _)
+                    || context.Content.Definitions.Npcs.TryGet(new ContentId<NpcDefinition>(shot.Source), out _))
                 {
                     continue;
                 }

@@ -11,6 +11,7 @@ using CryBits.Core.Time;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Systems.Ai;
+using CryBits.Simulation.Systems.Combat;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Spawning;
 using CryBits.Simulation.Systems.Spells;
@@ -202,6 +203,32 @@ public sealed class NpcRulesTests
         Assert.Equal(Rare, zone.World.Read<NpcState>(npc).Definition);
         Assert.Equal(AiTestKit.IdleNpc, zone.World.Read<SpawnComponent>(npc).Definition);
         Assert.Equal(90, zone.World.Read<VitalsComponent>(npc).Hp);
+    }
+
+    [Fact]
+    public void An_archer_shoots_its_foe()
+    {
+        var zone = NewZone(npc => npc with
+        {
+            Rules = BehaviorRules.Preset(BehaviorPreset.Archer),
+            Weapon = new WeaponProfile { Shape = WeaponShape.Projectile, RangeTiles = 5, ProjectileSpeed = 192, AttackTicks = 30 },
+        });
+        var archer = Npc(zone, 1, 2, 2);
+        zone.World.Add(archer, Casting.Empty);
+        var player = AiTestKit.AddPlayer(zone, 2, new TilePosition(6, 2));
+        var combat = new CombatSystem();
+        var spells = new SpellSystem();
+        Hurt(zone, player, archer);
+
+        for (var tick = 1; tick <= 120; tick++)
+        {
+            zone.RunGameplay(tick);
+            combat.Execute(zone.Context(tick));
+            spells.Execute(zone.Context(tick));
+            zone.Boundary.Commands.Clear();
+        }
+
+        Assert.True(zone.World.Read<VitalsComponent>(player).Hp < 100);
     }
 
     private static List<EntityHandle> Spawned(World world)
