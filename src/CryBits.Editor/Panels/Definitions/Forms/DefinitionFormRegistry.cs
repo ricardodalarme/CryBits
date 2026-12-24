@@ -640,7 +640,22 @@ internal static class BuiltInSchemas
                 "Weapon.SwingSound", "Attack sound", "Attack",
                 "The sound of an attack. Empty uses the swing sound of the game.",
                 definition => get(definition) is { SwingSound.IsEmpty: false } weapon ? weapon.SwingSound : null,
-                (definition, value) => SetWeapon(definition, get, set, value ?? AssetId.Empty, AssetId.Empty, static (weapon, v) => weapon with { SwingSound = v }));
+                (definition, value) => SetWeapon(definition, get, set, value ?? AssetId.Empty, AssetId.Empty, static (weapon, v) => weapon with { SwingSound = v }))
+            .OptionalContent<VisualEffectDefinition>(
+                "Weapon.SwingVisual", "Attack effect", "Attack",
+                "Plays on the attacker at every attack.",
+                definition => get(definition)?.SwingVisual,
+                (definition, value) => SetWeapon(definition, get, set, value, null, static (weapon, v) => weapon with { SwingVisual = v }))
+            .OptionalContent<VisualEffectDefinition>(
+                "Weapon.ProjectileVisual", "Shot effect", "Attack",
+                "Trails the shot.",
+                definition => get(definition)?.ProjectileVisual,
+                (definition, value) => SetWeapon(definition, get, set, value, null, static (weapon, v) => weapon with { ProjectileVisual = v }))
+            .OptionalContent<VisualEffectDefinition>(
+                "Weapon.ImpactVisual", "Hit effect", "Attack",
+                "Plays on whom the attack hits, or where a shot ends.",
+                definition => get(definition)?.ImpactVisual,
+                (definition, value) => SetWeapon(definition, get, set, value, null, static (weapon, v) => weapon with { ImpactVisual = v }));
     }
 
     // A field left at its default does not give an attack of its own.
@@ -1265,6 +1280,29 @@ internal static class BuiltInSchemas
                 "When too many effects play at once, low ones lose their particles and make room first.",
                 static definition => definition.Priority,
                 static (definition, value) => definition with { Priority = value })
+            .Enum(
+                "Moment", "Also plays on", "General",
+                "Something that happens in every game and starts this effect without it being chosen anywhere.",
+                static definition => definition.Moment,
+                static (definition, value) => definition with { Moment = value })
+            .Integer(
+                "HitStopMs", "Hit stop (ms)", "Hit",
+                "The two characters freeze this long when it hits. Only the picture stops.",
+                static definition => definition.HitStopMs,
+                static (definition, value) => definition with { HitStopMs = value },
+                minimum: 0, maximum: VisualEffectDefinition.MaxHitStopMs)
+            .Integer(
+                "PushPixels", "Push (pixels)", "Hit",
+                "How far the character hit is knocked back in the picture.",
+                static definition => definition.PushPixels,
+                static (definition, value) => definition with { PushPixels = value },
+                minimum: 0, maximum: VisualEffectDefinition.MaxPushPixels)
+            .Integer(
+                "VictimFlashMs", "Character flashes (ms)", "Hit",
+                "The character it happens to flashes white this long.",
+                static definition => definition.VictimFlashMs,
+                static (definition, value) => definition with { VictimFlashMs = value },
+                minimum: 0, maximum: VisualEffectDefinition.MaxVictimFlashMs)
             .List(
                 "Pictures", "Pictures", "Pictures",
                 "Animated pictures. One image holds the frames in a grid, played left to right, then top to bottom.",
@@ -1712,7 +1750,27 @@ internal static class BuiltInSchemas
                 "CastSound", "Cast sound", "Presentation",
                 "The sound of a cast.",
                 static definition => definition.CastSound.IsEmpty ? null : definition.CastSound,
-                static (definition, value) => definition with { CastSound = value ?? AssetId.Empty });
+                static (definition, value) => definition with { CastSound = value ?? AssetId.Empty })
+            .OptionalContent<VisualEffectDefinition>(
+                "CastingVisual", "Effect while casting", "Presentation",
+                "Plays on the caster for as long as the cast takes.",
+                static definition => definition.CastingVisual,
+                static (definition, value) => definition with { CastingVisual = value })
+            .OptionalContent<VisualEffectDefinition>(
+                "CastVisual", "Effect on cast", "Presentation",
+                "Plays on the caster when the spell goes off.",
+                static definition => definition.CastVisual,
+                static (definition, value) => definition with { CastVisual = value })
+            .OptionalContent<VisualEffectDefinition>(
+                "ProjectileVisual", "Effect of the projectile", "Presentation",
+                "Trails the projectile.",
+                static definition => definition.ProjectileVisual,
+                static (definition, value) => definition with { ProjectileVisual = value })
+            .OptionalContent<VisualEffectDefinition>(
+                "ImpactVisual", "Effect on impact", "Presentation",
+                "Plays on whom the spell hits, or where the projectile ends.",
+                static definition => definition.ImpactVisual,
+                static (definition, value) => definition with { ImpactVisual = value });
         return builder.Build();
     }
 
@@ -1862,7 +1920,12 @@ internal static class BuiltInSchemas
                 "OnMaxStackEffects", "On max stack effects", "Hooks",
                 "Effects triggered when stacks reach Max stacks.",
                 static definition => definition.OnMaxStackEffects,
-                static (definition, value) => definition with { OnMaxStackEffects = value }));
+                static (definition, value) => definition with { OnMaxStackEffects = value }))
+            .OptionalContent<VisualEffectDefinition>(
+                "Visual", "Effect while it lasts", "Presentation",
+                "Keeps playing on the character for as long as the status is on it.",
+                static definition => definition.Visual,
+                static (definition, value) => definition with { Visual = value });
         return builder.Build();
     }
 }

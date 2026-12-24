@@ -57,7 +57,8 @@ internal sealed partial class CryBitsGame
                 if (_graph.Game.Snapshot.Definitions.VisualEffects.TryGet(raised.Visual, out var effect)
                     && effect.Sound is { } effectSound)
                 {
-                    _effectSounds.Add((effect.SoundDelayMs / 1000f, effectSound, raised.Subject, raised.At));
+                    var due = (effect.SoundDelayMs / 1000f) + (float)_world.HitDelaySeconds(raised);
+                    _effectSounds.Add((due, effectSound, raised.Subject, raised.At));
                 }
 
                 continue;
@@ -165,6 +166,12 @@ internal sealed partial class CryBitsGame
     {
         foreach (var mark in _world.MarkSounds)
         {
+            if (mark.Wait > 0)
+            {
+                _effectSounds.Add((mark.Wait, mark.Sound, mark.Subject, mark.At));
+                continue;
+            }
+
             var step = mark.Sound.IsEmpty;
             if ((step ? map?.Definition.Environment.StepSound : mark.Sound) is not { } sound)
             {

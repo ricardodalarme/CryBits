@@ -1,6 +1,13 @@
 {
   "locale": "pt-BR",
   "entries": {
+    "effect.arrow_hit.name": "Impacto de flecha",
+    "effect.ember_trail.name": "Rastro de brasas",
+    "effect.gathering_flame.name": "Chama crescente",
+    "effect.ground_slam.name": "Pancada no chão",
+    "effect.sparks.name": "Faíscas",
+    "effect.venom_drips.name": "Gotas de veneno",
+    "effect.ward_shimmer.name": "Brilho de proteção",
     "effect.fire_burst.name": "Explosão de fogo",
     "effect.healing.name": "Brilho de cura",
     "effect.mending_stream.name": "Fluxo de cura",

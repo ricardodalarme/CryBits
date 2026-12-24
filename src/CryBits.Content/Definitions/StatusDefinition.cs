@@ -231,6 +231,9 @@ public sealed partial record StatusDefinition : Definition<StatusDefinition>
     /// <summary>Optional visual tint applied to the status badge and character.</summary>
     public LookTint? Tint { get; init; }
 
+    /// <summary>The effect that keeps playing on a character while the status lasts.</summary>
+    public ContentId<VisualEffectDefinition>? Visual { get; init; }
+
     /// <summary>Default duration in simulation ticks; zero means until explicitly removed.</summary>
     public int DurationTicks { get; init; } = 100;
 

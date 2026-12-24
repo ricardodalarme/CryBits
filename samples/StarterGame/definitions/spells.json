@@ -3,6 +3,9 @@
     {
       "id": "e2201000-0000-4000-8000-000000000001",
       "name": "spell.firebolt.name",
+      "castingVisual": "e27f0000-0000-4000-8000-000000000004",
+      "projectileVisual": "e27f0000-0000-4000-8000-000000000005",
+      "impactVisual": "e27f0000-0000-4000-8000-000000000002",
       "description": "spell.firebolt.description",
       "key": "firebolt",
       "icon": "aca1c9a4-08db-5d07-a829-77236222519f",
@@ -17,10 +20,6 @@
         {
           "type": "damage",
           "amount": 22
-        },
-        {
-          "type": "play_visual",
-          "visual": "e27f0000-0000-4000-8000-000000000002"
         }
       ],
       "projectileSpeed": 192,
@@ -30,6 +29,7 @@
     {
       "id": "e2201000-0000-4000-8000-000000000002",
       "name": "spell.mend.name",
+      "castingVisual": "e27f0000-0000-4000-8000-000000000007",
       "description": "spell.mend.description",
       "key": "mend",
       "icon": "df65a492-5e27-5829-83dc-9f73067044dc",
@@ -101,6 +101,8 @@
     {
       "id": "e2201000-0000-4000-8000-000000000009",
       "name": "spell.cyclops_slam.name",
+      "castingVisual": "e27f0000-0000-4000-8000-000000000004",
+      "impactVisual": "e27f0000-0000-4000-8000-000000000010",
       "description": "spell.cyclops_slam.description",
       "key": "cyclops_slam",
       "icon": "5f58d055-b5f5-506f-9cdc-3785a31fca5a",

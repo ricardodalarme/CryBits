@@ -542,9 +542,21 @@ public sealed class SpellSystem : ISystem
         }
 
         CollectTargets(context, world, caster, spell, target, position);
+        // An area shows once, in its middle; a spell without one shows on each it reaches.
+        var area = spell.RadiusTiles > 0 && spell.Target != SpellTarget.Direction;
+        if (area)
+        {
+            var center = target.IsNone ? position.World : world.Read<Position>(target).World;
+            ImpactCues.At(context, spell.ImpactVisual, position.Map, center, caster);
+        }
+
         foreach (var hit in _found)
         {
             Enqueue(context, caster, hit, spell.Effects);
+            if (!area)
+            {
+                ImpactCues.On(context, world, spell.ImpactVisual, hit, caster);
+            }
         }
     }
 
@@ -918,6 +930,7 @@ public sealed class SpellSystem : ISystem
             }
 
             Enqueue(context, caster, struck, spell.Effects);
+            ImpactCues.On(context, world, spell.ImpactVisual, struck, caster);
             shot = shot with { Hits = shot.Hits - 1, LastHit = struck };
             if (shot.Hits <= 0)
             {
@@ -934,7 +947,7 @@ public sealed class SpellSystem : ISystem
         return default;
     }
 
-    /// <summary>The explosion of a projectile with a radius; one without does nothing here.</summary>
+    /// <summary>Where a shot ends: shows it, and explodes when the spell has a radius.</summary>
     private void Burst(
         in SystemContext context,
         World world,
@@ -943,6 +956,7 @@ public sealed class SpellSystem : ISystem
         MapId map,
         WorldPosition center)
     {
+        ImpactCues.At(context, spell.ImpactVisual, map, center, caster);
         if (spell.RadiusTiles <= 0)
         {
             return;

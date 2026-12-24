@@ -327,6 +327,9 @@ internal static class DefinitionSectionReader
             ProjectileSpeed = reader.ReadInt32(),
             ProjectileSprite = new AssetId(reader.ReadGuid()),
             SwingSound = new AssetId(reader.ReadGuid()),
+            SwingVisual = ReadOptionalId<VisualEffectDefinition>(ref reader),
+            ProjectileVisual = ReadOptionalId<VisualEffectDefinition>(ref reader),
+            ImpactVisual = ReadOptionalId<VisualEffectDefinition>(ref reader),
         };
     }
 
@@ -1342,6 +1345,10 @@ internal static class DefinitionSectionReader
                 Sound = ReadOptionalAsset(ref reader),
                 SoundDelayMs = reader.ReadInt32(),
                 Priority = ReadEnumValue<VisualEffectPriority>(reader.ReadByte(), "effect priority", reader.Offset),
+                Moment = ReadEnumValue<VisualEffectMoment>(reader.ReadByte(), "effect moment", reader.Offset),
+                HitStopMs = reader.ReadInt32(),
+                PushPixels = reader.ReadInt32(),
+                VictimFlashMs = reader.ReadInt32(),
             });
         }
 
@@ -1729,6 +1736,7 @@ internal static class DefinitionSectionReader
             var onMaxStack = ReadEffectList(ref reader, registry);
             var onHit = ReadEffectList(ref reader, registry);
             var whenHit = ReadEffectList(ref reader, registry);
+            var visual = ReadOptionalId<VisualEffectDefinition>(ref reader);
 
             builder.Add(new StatusDefinition
             {
@@ -1765,6 +1773,7 @@ internal static class DefinitionSectionReader
                 OnMaxStackEffects = onMaxStack,
                 OnHitEffects = onHit,
                 WhenHitEffects = whenHit,
+                Visual = visual,
             });
         }
 
@@ -1808,6 +1817,10 @@ internal static class DefinitionSectionReader
                 ProjectileHoming = reader.ReadBool(),
                 ProjectileSprite = new AssetId(reader.ReadGuid()),
                 CastSound = new AssetId(reader.ReadGuid()),
+                CastingVisual = ReadOptionalId<VisualEffectDefinition>(ref reader),
+                CastVisual = ReadOptionalId<VisualEffectDefinition>(ref reader),
+                ProjectileVisual = ReadOptionalId<VisualEffectDefinition>(ref reader),
+                ImpactVisual = ReadOptionalId<VisualEffectDefinition>(ref reader),
             };
 
             var classes = reader.ReadUInt32();

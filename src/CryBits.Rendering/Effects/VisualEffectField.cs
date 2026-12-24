@@ -26,6 +26,7 @@ public static class VisualEffectField
     /// <param name="thinning">Draws one particle in this many, for players who asked for fewer.</param>
     /// <param name="dimGlows">Whether glows are half as bright.</param>
     /// <param name="source">Where beams start; without it they are left out.</param>
+    /// <param name="repeat">Set for an effect that lasts: it plays over and over until it is stopped.</param>
     /// <returns>How many particles were drawn.</returns>
     public static int Add(
         DrawListBuilder into,
@@ -39,7 +40,8 @@ public static class VisualEffectField
         int particleLimit = int.MaxValue,
         int thinning = 1,
         bool dimGlows = false,
-        VisualSource? source = null)
+        VisualSource? source = null,
+        VisualRepeat? repeat = null)
     {
         ArgumentNullException.ThrowIfNull(into);
         ArgumentNullException.ThrowIfNull(effect);
@@ -48,7 +50,7 @@ public static class VisualEffectField
         foreach (var picture in effect.Pictures)
         {
             var beam = picture.Follows ? source?.Now : source?.Origin;
-            AddPicture(into, picture, ageMs, picture.Follows ? now : origin, beam, origin.Angle, pixel, assets, dimGlows);
+            AddPicture(into, picture, ageMs, picture.Follows ? now : origin, beam, origin.Angle, pixel, assets, dimGlows, repeat);
         }
 
         var drawn = 0;
@@ -57,7 +59,8 @@ public static class VisualEffectField
             var group = effect.Particles[index];
             drawn += AddGroup(
                 into, group, Scramble(seed + (uint)(index * 7919)), ageMs, group.Follows ? now : origin,
-                group.Follows ? source?.Now : source?.Origin, origin.Angle, pixel, particleLimit - drawn, Math.Max(1, thinning), dimGlows);
+                group.Follows ? source?.Now : source?.Origin, origin.Angle, pixel, particleLimit - drawn, Math.Max(1, thinning), dimGlows,
+                repeat);
         }
 
         return drawn;
@@ -105,10 +108,13 @@ public static class VisualEffectField
         int angle,
         int pixel,
         AssetCatalog? assets,
-        bool dimGlows)
+        bool dimGlows,
+        VisualRepeat? repeat)
     {
         var age = ageMs - picture.StartMs;
-        if (age < 0 || age >= picture.ShownMs || assets is null || !assets.TryGet(picture.Picture, out var asset))
+        // A lasting effect keeps its pictures going round and drops them the moment it stops.
+        var over = repeat is { } lasting ? ageMs >= lasting.StopMs : age >= picture.ShownMs;
+        if (age < 0 || over || assets is null || !assets.TryGet(picture.Picture, out var asset))
         {
             return;
         }
@@ -204,7 +210,8 @@ public static class VisualEffectField
         int pixel,
         int limit,
         int thinning,
-        bool dimGlows)
+        bool dimGlows,
+        VisualRepeat? repeat)
     {
         var drawn = 0;
         var beam = group.Anchor == VisualEffectAnchor.Beam;
@@ -219,62 +226,92 @@ public static class VisualEffectField
         var life = Math.Max(1, group.LifeMs);
         var anchor = anchors.At(group.Anchor);
         var (layer, sort) = Place(group.Depth, group.GlowsInDark, anchors.Feet, GlowingParticleSort);
+        // Lasting effects start their pieces again and again, never more often than they can all be kept.
+        double cycle = Math.Max(
+            Math.Max(100, group.EmitMs > 0 ? group.EmitMs : life),
+            (double)count * life / VisualEffectDefinition.MaxAliveParticles);
         for (var index = 0; index < count && drawn < limit; index += thinning)
         {
             var birth = group.StartMs + (group.EmitMs <= 0 ? 0 : (double)index * group.EmitMs / count);
-            var age = ageMs - birth;
-            if (age < 0 || age >= life)
+            var first = 0L;
+            var last = 0L;
+            if (repeat is { } lasting)
             {
-                continue;
+                var latest = Math.Min(ageMs, lasting.StopMs) - birth;
+                if (latest < 0)
+                {
+                    continue;
+                }
+
+                first = Math.Max(0, (long)Math.Floor((ageMs - birth - life) / cycle) + 1);
+                last = (long)Math.Floor(latest / cycle);
             }
 
-            var random = Scramble(seed + (uint)index);
-            var heading = (group.Direction + turned + ((Unit(ref random) - 0.5) * Math.Clamp(group.Spread, 0, 360))) * Math.PI / 180;
-            var speed = group.Speed * (0.5 + (Unit(ref random) * 0.5));
-            var radius = Math.Sqrt(Unit(ref random)) * group.AreaRadius;
-            var around = Unit(ref random) * Math.Tau;
-            var seconds = age / 1000;
-            var x = offsetX + (Math.Cos(around) * radius) + (Math.Cos(heading) * speed * seconds);
-            var y = offsetY + (Math.Sin(around) * radius) + (Math.Sin(heading) * speed * seconds)
-                + (0.5 * group.Gravity * seconds * seconds);
+            for (var wave = first; wave <= last && drawn < limit; wave++)
+            {
+                var age = ageMs - birth - (wave * cycle);
+                if (age < 0 || age >= life)
+                {
+                    continue;
+                }
 
-            var t = age / life;
-            var size = Math.Max(1, (int)Math.Round(group.SizeStart + ((group.SizeEnd - group.SizeStart) * t)));
-            var color = Blend(group.ColorStart, group.ColorEnd, t);
-            if (group.Additive && dimGlows)
-            {
-                color = new Rgba(color.R, color.G, color.B, (byte)(color.A / 2));
-            }
+                var random = Scramble(seed + (uint)(index + (wave * count)));
+                var heading = (group.Direction + turned + ((Unit(ref random) - 0.5) * Math.Clamp(group.Spread, 0, 360))) * Math.PI / 180;
+                var speed = group.Speed * (0.5 + (Unit(ref random) * 0.5));
+                var radius = Math.Sqrt(Unit(ref random)) * group.AreaRadius;
+                var around = Unit(ref random) * Math.Tau;
+                var seconds = age / 1000;
+                var x = offsetX + (Math.Cos(around) * radius) + (Math.Cos(heading) * speed * seconds);
+                var y = offsetY + (Math.Sin(around) * radius) + (Math.Sin(heading) * speed * seconds)
+                    + (0.5 * group.Gravity * seconds * seconds);
 
-            if (color.A == 0)
-            {
-                continue;
-            }
+                // A piece that stays behind a flying shot started where the shot was when it appeared.
+                double driftX = 0, driftY = 0;
+                if (repeat is { } moving && !group.Follows)
+                {
+                    var flown = age - Math.Max(0, ageMs - moving.StopMs);
+                    driftX = -moving.DriftX * flown;
+                    driftY = -moving.DriftY * flown;
+                }
 
-            drawn++;
-            // A piece of a beam starts somewhere along it.
-            var at = anchor;
-            if (beam && from is { } source)
-            {
-                var along = Unit(ref random);
-                at = new WorldPosition(
-                    source.Center.X + (int)((anchor.X - source.Center.X) * along),
-                    source.Center.Y + (int)((anchor.Y - source.Center.Y) * along));
-            }
+                var t = age / life;
+                var size = Math.Max(1, (int)Math.Round(group.SizeStart + ((group.SizeEnd - group.SizeStart) * t)));
+                var color = Blend(group.ColorStart, group.ColorEnd, t);
+                if (group.Additive && dimGlows)
+                {
+                    color = new Rgba(color.R, color.G, color.B, (byte)(color.A / 2));
+                }
 
-            var side = size * pixel;
-            var rect = new RectF(
-                Snap(at.X + (long)((x * pixel) - (side / 2.0)), pixel),
-                Snap(at.Y + (long)((y * pixel) - (side / 2.0)), pixel),
-                side,
-                side);
-            if (group.Picture is { } picture)
-            {
-                into.Add(new DrawSprite(picture, rect, null, layer, sort, color, SpriteFlip.None) { Additive = group.Additive });
-            }
-            else
-            {
-                into.Add(new DrawQuad(rect, color, layer, sort) { Additive = group.Additive });
+                if (color.A == 0)
+                {
+                    continue;
+                }
+
+                drawn++;
+                // A piece of a beam starts somewhere along it.
+                var at = anchor;
+                if (beam && from is { } source)
+                {
+                    var along = Unit(ref random);
+                    at = new WorldPosition(
+                        source.Center.X + (int)((anchor.X - source.Center.X) * along),
+                        source.Center.Y + (int)((anchor.Y - source.Center.Y) * along));
+                }
+
+                var side = size * pixel;
+                var rect = new RectF(
+                    Snap(at.X + (long)((x * pixel) + driftX - (side / 2.0)), pixel),
+                    Snap(at.Y + (long)((y * pixel) + driftY - (side / 2.0)), pixel),
+                    side,
+                    side);
+                if (group.Picture is { } picture)
+                {
+                    into.Add(new DrawSprite(picture, rect, null, layer, sort, color, SpriteFlip.None) { Additive = group.Additive });
+                }
+                else
+                {
+                    into.Add(new DrawQuad(rect, color, layer, sort) { Additive = group.Additive });
+                }
             }
         }
 

@@ -65,6 +65,7 @@ internal static class ReferenceRules
             ValidateVisualEffect(context, definition);
         }
 
+        ValidateVisualReferences(context);
         ValidateQuestCycles(context);
         ValidateModuleDefinitions(context);
 
@@ -108,6 +109,52 @@ internal static class ReferenceRules
         }
     }
 
+    // A missing effect is only a missing picture, but its maker should hear of it.
+    private static void ValidateVisualReferences(ValidationContext context)
+    {
+        void Check(ContentId<VisualEffectDefinition>? visual, string source, string use)
+        {
+            if (visual is { } id && !context.Definitions.VisualEffects.TryGet(id, out _))
+            {
+                context.Error(
+                    ValidationCodes.InvalidDefinition,
+                    FormattableString.Invariant($"The {use} effect '{id.Value:D}' does not exist. Choose another or none."),
+                    source);
+            }
+        }
+
+        void Weapon(WeaponProfile? weapon, string source)
+        {
+            Check(weapon?.SwingVisual, source, "attack");
+            Check(weapon?.ProjectileVisual, source, "shot");
+            Check(weapon?.ImpactVisual, source, "hit");
+        }
+
+        foreach (var spell in context.Definitions.Get<SpellDefinition>().Items)
+        {
+            var source = Source("spell", spell.Id);
+            Check(spell.CastingVisual, source, "casting");
+            Check(spell.CastVisual, source, "cast");
+            Check(spell.ProjectileVisual, source, "projectile");
+            Check(spell.ImpactVisual, source, "impact");
+        }
+
+        foreach (var status in context.Definitions.Get<StatusDefinition>().Items)
+        {
+            Check(status.Visual, Source("status", status.Id), "status");
+        }
+
+        foreach (var item in context.Definitions.Items.All)
+        {
+            Weapon(item.Weapon, Source("item", item.Id));
+        }
+
+        foreach (var npc in context.Definitions.Npcs.All)
+        {
+            Weapon(npc.Weapon, Source("npc", npc.Id));
+        }
+    }
+
     private static void ValidateVisualEffect(ValidationContext context, VisualEffectDefinition definition)
     {
         var source = Source("visual effect", definition.Id);
@@ -147,6 +194,9 @@ internal static class ReferenceRules
         }
 
         Value(definition.LightRadius, 0, VisualEffectDefinition.MaxLightRadius, "light radius");
+        Value(definition.HitStopMs, 0, VisualEffectDefinition.MaxHitStopMs, "hit stop");
+        Value(definition.PushPixels, 0, VisualEffectDefinition.MaxPushPixels, "push");
+        Value(definition.VictimFlashMs, 0, VisualEffectDefinition.MaxVictimFlashMs, "character flash");
         Value(definition.LightStartMs, 0, VisualEffectParticles.MaxStartMs, "light start");
         Value(definition.LightMs, 0, VisualEffectDefinition.MaxPulseMs, "light time");
         Value(definition.ShakePixels, 0, VisualEffectDefinition.MaxShakePixels, "shake");

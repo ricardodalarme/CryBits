@@ -191,10 +191,20 @@ internal sealed class SpellDto
     public string? ProjectileSprite { get; set; }
 
     public string? CastSound { get; set; }
+
+    public string? CastingVisual { get; set; }
+
+    public string? CastVisual { get; set; }
+
+    public string? ProjectileVisual { get; set; }
+
+    public string? ImpactVisual { get; set; }
 }
 
 internal sealed class StatusDto
 {
+    public string? Visual { get; set; }
+
     public string? Id { get; set; }
 
     public string? Name { get; set; }
@@ -649,6 +659,12 @@ internal sealed class WeaponDto
     public string? ProjectileSprite { get; set; }
 
     public string? SwingSound { get; set; }
+
+    public string? SwingVisual { get; set; }
+
+    public string? ProjectileVisual { get; set; }
+
+    public string? ImpactVisual { get; set; }
 }
 
 internal sealed class ItemDto
@@ -1051,6 +1067,14 @@ internal sealed class LootTableEntryDto
 
 internal sealed class VisualEffectDto
 {
+    public string? Moment { get; set; }
+
+    public int? HitStopMs { get; set; }
+
+    public int? PushPixels { get; set; }
+
+    public int? VictimFlashMs { get; set; }
+
     public string? Priority { get; set; }
 
     public string? Id { get; set; }

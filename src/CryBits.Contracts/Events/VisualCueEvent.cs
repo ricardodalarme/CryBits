@@ -12,10 +12,12 @@ namespace CryBits.Contracts.Events;
 /// <param name="At">Where it happened.</param>
 /// <param name="Tick">When.</param>
 /// <param name="Source">The character who caused it, where a beam starts, or none.</param>
+/// <param name="OnBlow">Whether it waits for the swing of <paramref name="Source"/> to land.</param>
 public readonly record struct VisualCueEvent(
     EntityHandle Entity,
     ContentId<VisualEffectDefinition> Visual,
     MapId Map,
     WorldPosition At,
     Tick Tick,
-    EntityHandle Source = default);
+    EntityHandle Source = default,
+    bool OnBlow = false);

@@ -338,6 +338,10 @@ internal static class ContentSectionWriters
             WriteOptionalGuid(writer, definition.Sound?.Value);
             writer.WriteInt32(definition.SoundDelayMs);
             writer.WriteByte((byte)definition.Priority);
+            writer.WriteByte((byte)definition.Moment);
+            writer.WriteInt32(definition.HitStopMs);
+            writer.WriteInt32(definition.PushPixels);
+            writer.WriteInt32(definition.VictimFlashMs);
         }
     }
 
@@ -598,6 +602,7 @@ internal static class ContentSectionWriters
             WriteEffectList(writer, definition.OnMaxStackEffects, registry);
             WriteEffectList(writer, definition.OnHitEffects, registry);
             WriteEffectList(writer, definition.WhenHitEffects, registry);
+            WriteOptionalGuid(writer, definition.Visual?.Value);
         }
     }
 
@@ -632,6 +637,10 @@ internal static class ContentSectionWriters
             writer.WriteBool(spell.ProjectileHoming);
             writer.WriteGuid(spell.ProjectileSprite.Value);
             writer.WriteGuid(spell.CastSound.Value);
+            WriteOptionalGuid(writer, spell.CastingVisual?.Value);
+            WriteOptionalGuid(writer, spell.CastVisual?.Value);
+            WriteOptionalGuid(writer, spell.ProjectileVisual?.Value);
+            WriteOptionalGuid(writer, spell.ImpactVisual?.Value);
             writer.WriteUInt32(checked((uint)spell.Classes.Length));
             foreach (var classId in spell.Classes)
             {
@@ -1447,6 +1456,9 @@ internal static class ContentSectionWriters
         writer.WriteInt32(weapon.ProjectileSpeed);
         writer.WriteGuid(weapon.ProjectileSprite.Value);
         writer.WriteGuid(weapon.SwingSound.Value);
+        WriteOptionalGuid(writer, weapon.SwingVisual?.Value);
+        WriteOptionalGuid(writer, weapon.ProjectileVisual?.Value);
+        WriteOptionalGuid(writer, weapon.ImpactVisual?.Value);
     }
 
     private static void WriteItemAppearance(SectionWriter writer, ItemAppearance? appearance)

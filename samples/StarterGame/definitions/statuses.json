@@ -3,6 +3,7 @@
     {
       "id": "e2203000-0000-4000-8000-000000000001",
       "name": "status.venom.name",
+      "visual": "e27f0000-0000-4000-8000-000000000006",
       "description": "status.venom.description",
       "key": "venom",
       "icon": "8783096b-6510-536a-b9c4-f967ffafdf08",
@@ -40,6 +41,7 @@
     {
       "id": "e2203000-0000-4000-8000-000000000003",
       "name": "status.aegis_ward.name",
+      "visual": "e27f0000-0000-4000-8000-000000000007",
       "description": "status.aegis_ward.description",
       "key": "aegis_ward",
       "icon": "6dfbfefe-61eb-5582-bd32-7021a60f1618",

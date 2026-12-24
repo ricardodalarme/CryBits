@@ -1,4 +1,5 @@
 using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
 namespace CryBits.Rendering.Effects;
@@ -43,3 +44,17 @@ public readonly record struct VisualAnchors(WorldPosition Feet, WorldPosition Ce
 /// <param name="Origin">Where they were when the effect started.</param>
 /// <param name="Now">Where they are now.</param>
 public readonly record struct VisualSource(VisualAnchors Origin, VisualAnchors Now);
+
+/// <summary>How an effect that lasts is played: over and over until it stops.</summary>
+/// <param name="StopMs">
+/// The age it stopped at, after which nothing new starts; <see cref="double.PositiveInfinity"/> while it lasts.
+/// </param>
+/// <param name="DriftX">How far right its place moves every millisecond, in world units.</param>
+/// <param name="DriftY">How far down its place moves every millisecond, in world units.</param>
+public readonly record struct VisualRepeat(double StopMs, double DriftX = 0, double DriftY = 0);
+
+/// <summary>Names one lasting effect, so it is told apart from one frame to the next.</summary>
+/// <param name="Owner">The character it belongs to.</param>
+/// <param name="Cause">What keeps it going, such as a status or a spell.</param>
+/// <param name="Serial">Tells apart two of the same cause.</param>
+public readonly record struct VisualHoldKey(EntityKey Owner, Guid Cause, long Serial = 0);

@@ -37,6 +37,7 @@ internal sealed partial class WorldView : IDisposable
     private readonly Dictionary<EntityKey, WorldPosition> _shown = [];
     private readonly WorldAnimationCues _animationCues = new();
     private readonly VisualStage _visuals;
+    private readonly LastingVisuals _lasting;
     private readonly ClientEventReader _events;
     private readonly WorldLabels _labels;
     private readonly Func<PredictionQueue?> _prediction;
@@ -67,6 +68,7 @@ internal sealed partial class WorldView : IDisposable
         _replica = replica;
         _sky = new SkyState { Gate = _flashes };
         _visuals = new VisualStage { Gate = _flashes };
+        _lasting = new LastingVisuals(content, _visuals);
         _scenes = new SceneBuilder(
             new MapSceneBuilder(content.Assets, content.Rules.TileSize),
             content.Assets,
@@ -105,6 +107,7 @@ internal sealed partial class WorldView : IDisposable
                 _clockStarted = false;
                 _shown.Clear();
                 _visuals.Clear();
+                _lasting.Clear();
                 _landing.Clear();
                 _pictures.Clear();
             }
@@ -176,6 +179,13 @@ internal sealed partial class WorldView : IDisposable
         }
 
         _visuals.Advance(seconds, Anchors);
+        _lasting.Update(_replica.Entities, seconds, Anchors);
+        foreach (var begun in _lasting.Begun)
+        {
+            AddEffectSound(begun.Effect, begun.Owner, begun.At);
+        }
+
+        _lasting.Begun.Clear();
     }
 
     public void Draw(MapContent map, EntityKey player, int width, int height)

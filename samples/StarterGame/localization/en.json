@@ -1,6 +1,13 @@
 {
   "locale": "en",
   "entries": {
+    "effect.arrow_hit.name": "Arrow hit",
+    "effect.ember_trail.name": "Ember trail",
+    "effect.gathering_flame.name": "Gathering flame",
+    "effect.ground_slam.name": "Ground slam",
+    "effect.sparks.name": "Sparks",
+    "effect.venom_drips.name": "Venom drips",
+    "effect.ward_shimmer.name": "Ward shimmer",
     "effect.fire_burst.name": "Fire burst",
     "effect.healing.name": "Healing shimmer",
     "effect.mending_stream.name": "Mending stream",

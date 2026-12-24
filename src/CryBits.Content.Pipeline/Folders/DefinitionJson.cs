@@ -537,6 +537,9 @@ internal static class DefinitionJson
         };
         Optional(profile, "projectileSprite", weapon.ProjectileSprite.IsEmpty ? null : weapon.ProjectileSprite.Value.ToString("D"));
         Optional(profile, "swingSound", weapon.SwingSound.IsEmpty ? null : weapon.SwingSound.Value.ToString("D"));
+        Optional(profile, "swingVisual", weapon.SwingVisual?.Value.ToString("D"));
+        Optional(profile, "projectileVisual", weapon.ProjectileVisual?.Value.ToString("D"));
+        Optional(profile, "impactVisual", weapon.ImpactVisual?.Value.ToString("D"));
         return profile;
     }
 
@@ -1237,6 +1240,26 @@ internal static class DefinitionJson
             json["priority"] = Name(value.Priority);
         }
 
+        if (value.Moment != VisualEffectMoment.None)
+        {
+            json["moment"] = Name(value.Moment);
+        }
+
+        if (value.HitStopMs != 0)
+        {
+            json["hitStopMs"] = value.HitStopMs;
+        }
+
+        if (value.PushPixels != 0)
+        {
+            json["pushPixels"] = value.PushPixels;
+        }
+
+        if (value.VictimFlashMs != 0)
+        {
+            json["victimFlashMs"] = value.VictimFlashMs;
+        }
+
         Optional(json, "sound", value.Sound?.Value.ToString("D"));
         if (value.SoundDelayMs != 0)
         {
@@ -1433,6 +1456,11 @@ internal static class DefinitionJson
             json["castSound"] = value.CastSound.Value.ToString("D");
         }
 
+        Optional(json, "castingVisual", value.CastingVisual?.Value.ToString("D"));
+        Optional(json, "castVisual", value.CastVisual?.Value.ToString("D"));
+        Optional(json, "projectileVisual", value.ProjectileVisual?.Value.ToString("D"));
+        Optional(json, "impactVisual", value.ImpactVisual?.Value.ToString("D"));
+
         return json;
     }
 
@@ -1512,6 +1540,8 @@ internal static class DefinitionJson
         {
             json["whenHitEffects"] = Array(value.WhenHitEffects, e => WriteEffect(e, registry));
         }
+
+        Optional(json, "visual", value.Visual?.Value.ToString("D"));
 
         return json;
     }

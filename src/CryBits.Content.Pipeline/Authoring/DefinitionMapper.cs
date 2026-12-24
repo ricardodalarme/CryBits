@@ -686,6 +686,12 @@ internal static class DefinitionMapper
             FlashMs = dto.FlashMs ?? effectDefaults.FlashMs,
             Sound = Asset(dto.Sound, "sound"),
             SoundDelayMs = dto.SoundDelayMs ?? 0,
+            Moment = dto.Moment is null
+                ? VisualEffectMoment.None
+                : AuthoringValues.Enum<VisualEffectMoment>(diagnostics, dto.Moment, source, "moment"),
+            HitStopMs = dto.HitStopMs ?? 0,
+            PushPixels = dto.PushPixels ?? 0,
+            VictimFlashMs = dto.VictimFlashMs ?? 0,
             Priority = dto.Priority is null
                 ? effectDefaults.Priority
                 : AuthoringValues.Enum<VisualEffectPriority>(diagnostics, dto.Priority, source, "priority"),
@@ -973,6 +979,10 @@ internal static class DefinitionMapper
             ProjectileHoming = dto.ProjectileHoming ?? false,
             ProjectileSprite = Asset(dto.ProjectileSprite, "projectileSprite"),
             CastSound = Asset(dto.CastSound, "castSound"),
+            CastingVisual = OptionalId<VisualEffectDefinition>(diagnostics, dto.CastingVisual, source, "castingVisual"),
+            CastVisual = OptionalId<VisualEffectDefinition>(diagnostics, dto.CastVisual, source, "castVisual"),
+            ProjectileVisual = OptionalId<VisualEffectDefinition>(diagnostics, dto.ProjectileVisual, source, "projectileVisual"),
+            ImpactVisual = OptionalId<VisualEffectDefinition>(diagnostics, dto.ImpactVisual, source, "impactVisual"),
         };
     }
 
@@ -1077,6 +1087,7 @@ internal static class DefinitionMapper
             OnMaxStackEffects = MapEffects(diagnostics, dto.OnMaxStackEffects, source, registry),
             OnHitEffects = MapEffects(diagnostics, dto.OnHitEffects, source, registry),
             WhenHitEffects = MapEffects(diagnostics, dto.WhenHitEffects, source, registry),
+            Visual = OptionalId<VisualEffectDefinition>(diagnostics, dto.Visual, source, "visual"),
         };
     }
 
@@ -1276,6 +1287,9 @@ internal static class DefinitionMapper
             ProjectileSpeed = dto.ProjectileSpeed ?? 0,
             ProjectileSprite = Asset(dto.ProjectileSprite, "weapon.projectileSprite"),
             SwingSound = Asset(dto.SwingSound, "weapon.swingSound"),
+            SwingVisual = OptionalId<VisualEffectDefinition>(diagnostics, dto.SwingVisual, source, "weapon.swingVisual"),
+            ProjectileVisual = OptionalId<VisualEffectDefinition>(diagnostics, dto.ProjectileVisual, source, "weapon.projectileVisual"),
+            ImpactVisual = OptionalId<VisualEffectDefinition>(diagnostics, dto.ImpactVisual, source, "weapon.impactVisual"),
         };
     }
 

@@ -190,6 +190,16 @@ public sealed partial class ContentProject
             yield return new RootDocument("dialogue", definition.Id.Value, definition);
         }
 
+        foreach (var definition in snapshot.Definitions.Get<SpellDefinition>().Items)
+        {
+            yield return new RootDocument("spell", definition.Id.Value, definition);
+        }
+
+        foreach (var definition in snapshot.Definitions.Get<StatusDefinition>().Items)
+        {
+            yield return new RootDocument("status", definition.Id.Value, definition);
+        }
+
         foreach (var definition in snapshot.Definitions.VisualEffects.Items)
         {
             yield return new RootDocument("visual-effect", definition.Id.Value, definition);
