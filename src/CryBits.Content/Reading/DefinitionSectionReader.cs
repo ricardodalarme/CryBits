@@ -1100,6 +1100,7 @@ internal static class DefinitionSectionReader
         {
             var (id, name, description) = ReadCommon(ref reader);
             var key = reader.ReadString();
+            var category = (DamageCategory)reader.ReadByte();
             var icon = ReadOptionalAsset(ref reader);
             var color = ReadTint(ref reader);
             var hitSound = ReadOptionalAsset(ref reader);
@@ -1110,6 +1111,7 @@ internal static class DefinitionSectionReader
                 Name = name,
                 Description = description,
                 Key = key,
+                Category = category,
                 Icon = icon,
                 Color = color,
                 HitSound = hitSound,

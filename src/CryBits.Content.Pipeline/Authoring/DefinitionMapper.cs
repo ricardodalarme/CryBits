@@ -455,6 +455,9 @@ internal static class DefinitionMapper
             Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
             Key = AuthoringValues.Text(diagnostics, dto.Key, source, "key"),
             Icon = icon is { } iconValue ? new AssetId(iconValue) : null,
+            Category = string.IsNullOrWhiteSpace(dto.Category)
+                ? DamageCategory.Physical
+                : AuthoringValues.Enum<DamageCategory>(diagnostics, dto.Category, source, "category"),
             Color = MapColor(diagnostics, dto.Color, source),
             HitSound = hitSound is { } sound ? new AssetId(sound) : null,
             HitEffect = hitEffect is { } effect ? new AssetId(effect) : null,

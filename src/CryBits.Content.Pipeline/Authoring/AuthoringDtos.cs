@@ -324,6 +324,8 @@ internal sealed class DamageTypeDto
 
     public string? Description { get; set; }
 
+    public string? Category { get; set; }
+
     public ColorDto? Color { get; set; }
 
     public string? HitSound { get; set; }

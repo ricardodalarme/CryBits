@@ -648,6 +648,11 @@ internal static class DefinitionJson
         var json = Head(value.Id.Value, value.Name.Value, value.Description?.Value);
         json["key"] = value.Key;
         Optional(json, "icon", value.Icon?.Value.ToString("D"));
+        if (value.Category != DamageCategory.Physical)
+        {
+            json["category"] = Name(value.Category);
+        }
+
         json["color"] = WriteColor(value.Color);
         Optional(json, "hitSound", value.HitSound?.Value.ToString("D"));
         Optional(json, "hitEffect", value.HitEffect?.Value.ToString("D"));

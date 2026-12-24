@@ -25,21 +25,6 @@ public readonly record struct CombatRules
         int attackCooldownTicks,
         int attackRangeTiles)
     {
-        ArgumentOutOfRangeException.ThrowIfNegative(baseDamage);
-        ArgumentOutOfRangeException.ThrowIfNegative(defenseScale);
-
-        if (criticalChancePerMille is < 0 or > 1000)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(criticalChancePerMille),
-                criticalChancePerMille,
-                "The critical chance must be between 0 and 1000 parts per thousand.");
-        }
-
-        ArgumentOutOfRangeException.ThrowIfLessThan(criticalMultiplierPerMille, 1000);
-        ArgumentOutOfRangeException.ThrowIfNegative(attackCooldownTicks);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(attackRangeTiles);
-
         BaseDamage = baseDamage;
         DefenseScale = defenseScale;
         CriticalChancePerMille = criticalChancePerMille;
@@ -58,54 +43,158 @@ public readonly record struct CombatRules
     /// <summary>When true, attacks roll accuracy against <see cref="BaseHitChancePerMille"/>.</summary>
     public bool EnableAccuracy { get; init; }
 
+    private readonly int _baseHit = 950;
+
     /// <summary>Base hit chance in per mille (0..1000) when <see cref="EnableAccuracy"/> is true.</summary>
-    public int BaseHitChancePerMille { get; init; } = 950;
+    public int BaseHitChancePerMille
+    {
+        get => _baseHit;
+        init => _baseHit = Within(value, 0, 1000);
+    }
 
     /// <summary>When true, targets can dodge based on agility.</summary>
     public bool EnableDodge { get; init; }
 
+    private readonly int _dodge = 10;
+
     /// <summary>Dodge chance in per mille per point of agility (capped at 500 = 50%).</summary>
-    public int DodgePerAgilityPerMille { get; init; } = 10;
+    public int DodgePerAgilityPerMille
+    {
+        get => _dodge;
+        init => _dodge = Within(value, 0, 1000);
+    }
 
     /// <summary>When true, targets can passively block hits.</summary>
     public bool EnableBlock { get; init; }
 
+    private readonly int _blockChance = 100;
+
     /// <summary>Passive block chance in per mille (0..1000) when <see cref="EnableBlock"/> is true.</summary>
-    public int BlockChancePerMille { get; init; } = 100;
+    public int BlockChancePerMille
+    {
+        get => _blockChance;
+        init => _blockChance = Within(value, 0, 1000);
+    }
+
+    private readonly int _blockReduction = 500;
 
     /// <summary>Damage reduction in per mille (0..1000) when a hit is blocked.</summary>
-    public int BlockReductionPerMille { get; init; } = 500;
+    public int BlockReductionPerMille
+    {
+        get => _blockReduction;
+        init => _blockReduction = Within(value, 0, 1000);
+    }
+
+    private readonly int _spread;
 
     /// <summary>Symmetric random damage spread in per mille (0..500; 100 = +/- 10%).</summary>
-    public int RandomSpreadPerMille { get; init; }
+    public int RandomSpreadPerMille
+    {
+        get => _spread;
+        init => _spread = Within(value, 0, 500);
+    }
+
+    private readonly int _back;
 
     /// <summary>Bonus damage in per mille (0..1000) when attacking from behind the target.</summary>
-    public int BackAttackBonusPerMille { get; init; }
+    public int BackAttackBonusPerMille
+    {
+        get => _back;
+        init => _back = Within(value, 0, 1000);
+    }
+
+    private readonly int _levelDiff;
 
     /// <summary>Damage scale in per mille per level difference (0..100; capped at +/- 300‰).</summary>
-    public int LevelDifferenceScalePerMille { get; init; }
+    public int LevelDifferenceScalePerMille
+    {
+        get => _levelDiff;
+        init => _levelDiff = Within(value, 0, 100);
+    }
+
+    private readonly int _minimum = 1;
 
     /// <summary>Minimum damage dealt by a non-immune, non-absorbed hit (default 1).</summary>
-    public int MinimumDamage { get; init; } = 1;
+    public int MinimumDamage
+    {
+        get => _minimum;
+        init => _minimum = Within(value, 0, int.MaxValue);
+    }
+
+    private readonly int _penetration;
 
     /// <summary>Default fraction of defence ignored in per mille (0..1000).</summary>
-    public int ArmorPenetrationPerMille { get; init; }
+    public int ArmorPenetrationPerMille
+    {
+        get => _penetration;
+        init => _penetration = Within(value, 0, 1000);
+    }
+
+    private readonly int _baseDamage;
 
     /// <summary>The flat damage added before defense.</summary>
-    public int BaseDamage { get; }
+    public int BaseDamage
+    {
+        get => _baseDamage;
+        init => _baseDamage = Within(value, 0, int.MaxValue);
+    }
+
+    private readonly int _defenseScale;
 
     /// <summary>The defense contribution scale.</summary>
-    public int DefenseScale { get; }
+    public int DefenseScale
+    {
+        get => _defenseScale;
+        init => _defenseScale = Within(value, 0, int.MaxValue);
+    }
+
+    private readonly int _critChance;
 
     /// <summary>The critical chance in parts per thousand.</summary>
-    public int CriticalChancePerMille { get; }
+    public int CriticalChancePerMille
+    {
+        get => _critChance;
+        init => _critChance = Within(value, 0, 1000);
+    }
+
+    private readonly int _critMultiplier;
 
     /// <summary>The critical damage multiplier in parts per thousand, where 1000 is neutral.</summary>
-    public int CriticalMultiplierPerMille { get; }
+    public int CriticalMultiplierPerMille
+    {
+        get => _critMultiplier;
+        init => _critMultiplier = Within(value, 1000, int.MaxValue);
+    }
+
+    private readonly int _cooldown;
 
     /// <summary>The number of ticks between attacks.</summary>
-    public int AttackCooldownTicks { get; }
+    public int AttackCooldownTicks
+    {
+        get => _cooldown;
+        init => _cooldown = Within(value, 0, int.MaxValue);
+    }
+
+    private readonly int _range;
 
     /// <summary>The attack reach in tiles.</summary>
-    public int AttackRangeTiles { get; }
+    public int AttackRangeTiles
+    {
+        get => _range;
+        init => _range = Within(value, 1, int.MaxValue);
+    }
+
+    private static int Within(
+        int value,
+        int lowest,
+        int highest,
+        [System.Runtime.CompilerServices.CallerMemberName] string name = "") =>
+        value >= lowest && value <= highest
+            ? value
+            : throw new ArgumentOutOfRangeException(
+                name,
+                value,
+                highest == int.MaxValue
+                    ? FormattableString.Invariant($"The value must be {lowest} or more.")
+                    : FormattableString.Invariant($"The value must be from {lowest} to {highest}."));
 }

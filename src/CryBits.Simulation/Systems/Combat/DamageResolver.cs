@@ -69,7 +69,7 @@ public static class DamageResolver
             TargetLevel = LevelOf(world, target),
             IsBackAttack = !periodic && IsBackAttack(world, attacker, target),
             TargetInvulnerable = StatusRules.HasRestriction(content, world, target, StatusRestriction.Invulnerable),
-            Category = DamageCategory.Physical,
+            Category = CategoryOf(content, damageType),
             ResistancePerMille = ResistanceOf(content, world, target, damageType),
             ShieldAvailable = shield,
             FairPlayPercent = fairPlay,
@@ -154,6 +154,11 @@ public static class DamageResolver
         var amount = result.Outcome == HitOutcome.Heal ? result.Healing : result.FinalDamage;
         events.Emit(new DamageDealtEvent(attacker, target, amount, result.IsCritical, tick, result.Outcome, result.ShieldAbsorbed));
     }
+
+    private static DamageCategory CategoryOf(ContentSnapshot content, ContentId<DamageTypeDefinition>? type) =>
+        type is { } id && content.Definitions.DamageTypes.TryGet(id, out var definition)
+            ? definition.Category
+            : DamageCategory.Physical;
 
     internal static int AgilityOf(ContentSnapshot content, World world, EntityHandle handle)
     {

@@ -310,6 +310,7 @@ internal static class ContentSectionWriters
         {
             WriteCommon(writer, definition.Id.Value, definition.Name, definition.Description);
             writer.WriteString(definition.Key);
+            writer.WriteByte((byte)definition.Category);
             WriteOptionalGuid(writer, definition.Icon?.Value);
             WriteTint(writer, definition.Color);
             WriteOptionalGuid(writer, definition.HitSound?.Value);

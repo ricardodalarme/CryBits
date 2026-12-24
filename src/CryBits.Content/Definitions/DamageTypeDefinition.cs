@@ -22,6 +22,12 @@ public sealed record DamageTypeDefinition : Definition<DamageTypeDefinition>
     /// <summary>The icon shown for the damage type, or <see langword="null"/> when it has none.</summary>
     public AssetId? Icon { get; init; }
 
+    /// <summary>
+    /// Which defence answers this damage: physical uses strength against endurance, magical uses
+    /// intelligence against will, and pure ignores defence.
+    /// </summary>
+    public DamageCategory Category { get; init; }
+
     /// <summary>The colour of the damage number.</summary>
     public LookTint Color { get; init; } = LookTint.White;
 
