@@ -318,11 +318,11 @@ public sealed class SheetPreviewControl : Control
                         var before = layer.Asset.Frames[played.FrameIndices[(facingRow * count) + ((picture + count - 1) % count)]];
                         using (context.PushOpacity(0.35))
                         {
-                            context.DrawImage(image, new Rect(before.X, before.Y, before.Width, before.Height), to);
+                            Draw(context, image, before, to);
                         }
                     }
 
-                    context.DrawImage(image, new Rect(frame.X, frame.Y, frame.Width, frame.Height), to);
+                    Draw(context, image, frame, to);
                 }
             }
 
@@ -360,6 +360,17 @@ public sealed class SheetPreviewControl : Control
         }
 
         _images.Clear();
+    }
+
+    private static void Draw(DrawingContext context, Bitmap image, AnimationFrame frame, Rect to)
+    {
+        // Flipped around the middle of where it lands.
+        using (context.PushTransform(frame.Mirrored
+            ? new Matrix(-1, 0, 0, 1, to.Left + to.Right, 0)
+            : Matrix.Identity))
+        {
+            context.DrawImage(image, new Rect(frame.X, frame.Y, frame.Width, frame.Height), to);
+        }
     }
 
     // A layer's colour is multiplied in, as the game does.

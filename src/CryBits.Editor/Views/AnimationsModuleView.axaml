@@ -90,7 +90,11 @@
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="animations:StepRow">
                                 <StackPanel Spacing="2">
-                                    <Image Width="64" Height="64" Source="{Binding Picture}" RenderOptions.BitmapInterpolationMode="None" />
+                                    <Image Width="64" Height="64" Source="{Binding Picture}" RenderOptions.BitmapInterpolationMode="None">
+                                        <Image.RenderTransform>
+                                            <ScaleTransform ScaleX="{Binding Flip}" />
+                                        </Image.RenderTransform>
+                                    </Image>
                                     <TextBlock HorizontalAlignment="Center" Text="{Binding Milliseconds, StringFormat='{}{0} ms'}" />
                                 </StackPanel>
                             </DataTemplate>
@@ -104,6 +108,7 @@
                         <TextBlock Text="Time (ms)" VerticalAlignment="Center" />
                         <NumericUpDown Width="130" Minimum="33" Maximum="5000" Increment="33" FormatString="0" AutomationProperties.Name="Step time" Value="{Binding Milliseconds, Mode=TwoWay}" />
                         <Button Content="Same time for all" Command="{Binding SameTimeCommand}" />
+                        <Button Content="{Binding MirrorText}" Command="{Binding MirrorCommand}" />
                     </WrapPanel>
                 </StackPanel>
             </ScrollViewer>

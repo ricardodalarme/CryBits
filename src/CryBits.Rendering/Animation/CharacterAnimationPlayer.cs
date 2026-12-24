@@ -215,8 +215,30 @@ public static class CharacterAnimationPlayer
         CharacterAnimationCue? cue,
         ulong tick,
         WorldPosition shown,
-        int worldUnitsPerPixel)
+        int worldUnitsPerPixel) =>
+        ResolveFrame(entity, asset, cue, tick, shown, worldUnitsPerPixel, out _);
+
+    /// <summary>Resolves the source rectangle of an entity's current animation frame, and its flip.</summary>
+    /// <param name="entity">The entity to animate.</param>
+    /// <param name="asset">The entity's sprite sheet asset descriptor.</param>
+    /// <param name="cue">A transient event animation, when one is active for the entity.</param>
+    /// <param name="tick">The shared animation clock tick.</param>
+    /// <param name="shown">The world position the entity is drawn at.</param>
+    /// <param name="worldUnitsPerPixel">How many world units one art pixel covers.</param>
+    /// <param name="mirrored">Whether the frame is drawn flipped left to right.</param>
+    /// <returns>
+    /// The source rectangle, or <see langword="null"/> for an asset that is not a drawable sheet.
+    /// </returns>
+    public static RectF? ResolveFrame(
+        ReplicaEntity entity,
+        AssetDescriptor asset,
+        CharacterAnimationCue? cue,
+        ulong tick,
+        WorldPosition shown,
+        int worldUnitsPerPixel,
+        out bool mirrored)
     {
+        mirrored = false;
         ArgumentNullException.ThrowIfNull(entity);
         ArgumentNullException.ThrowIfNull(asset);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(worldUnitsPerPixel);
@@ -241,6 +263,7 @@ public static class CharacterAnimationPlayer
 
         int frameIndex = clip.FrameIndices[(direction * framesPerDirection) + frame];
         AnimationFrame source = asset.Frames[frameIndex];
+        mirrored = source.Mirrored;
         return new RectF(source.X, source.Y, source.Width, source.Height);
     }
 

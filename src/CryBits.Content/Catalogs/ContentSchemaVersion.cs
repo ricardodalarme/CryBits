@@ -29,6 +29,7 @@ namespace CryBits.Content.Catalogs;
 /// Repeatable and daily quests bumped it to version 28.
 /// Visual effects and the play_visual effect bumped it to version 29.
 /// Animated pictures, glow and depth of visual effects bumped it to version 30.
+/// Mirrored animation pictures bumped it to version 32; 30 and 31 are for visual effects.
 /// </para>
 /// <para>
 /// The value carries no validation of its own so a future version can be constructed before this
@@ -40,5 +41,5 @@ namespace CryBits.Content.Catalogs;
 public readonly record struct ContentSchemaVersion(int Value)
 {
     /// <summary>The schema version produced by the current content model.</summary>
-    public static readonly ContentSchemaVersion Current = new(30);
+    public static readonly ContentSchemaVersion Current = new(32);
 }

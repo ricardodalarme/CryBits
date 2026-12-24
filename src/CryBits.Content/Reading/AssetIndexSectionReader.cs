@@ -114,7 +114,7 @@ internal static class AssetIndexSectionReader
             var hash = reader.ReadHash();
 
             var frameCount = reader.ReadUInt16();
-            reader.EnsureCount(frameCount, 20);
+            reader.EnsureCount(frameCount, 21);
             var frames = ImmutableArray.CreateBuilder<AnimationFrame>(frameCount);
             for (var frame = 0; frame < frameCount; frame++)
             {
@@ -124,7 +124,8 @@ internal static class AssetIndexSectionReader
                         reader.ReadInt32(),
                         reader.ReadInt32(),
                         reader.ReadInt32(),
-                        reader.ReadInt32()));
+                        reader.ReadInt32(),
+                        reader.ReadByte() != 0));
             }
 
             if ((flags & FlagHasSheet) != 0 && kind != AssetKind.SpriteSheet)

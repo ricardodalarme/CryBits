@@ -170,6 +170,29 @@ public sealed class AnimationEditorTests : IDisposable
     });
 
     [Fact]
+    public Task A_side_can_be_the_mirror_of_the_other_and_stays_so_after_a_reopen() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var game = StarterGameCopy.Create();
+        using var provider = Build(out var shell);
+        await shell.OpenProjectAsync(game, ct);
+        var module = shell.Modules.OfType<AnimationsViewModel>().Single();
+        module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
+        Assert.False(module.MirrorCommand.CanExecute(null));
+        module.SelectedFacing = module.Facings.Single(facing => facing.Name == "Left");
+
+        module.MirrorCommand.Execute(null);
+
+        Assert.All(module.Steps, step => Assert.True(step.Mirrored));
+        await shell.SaveAsync(ct);
+        Assert.Equal("Saved.", shell.StatusMessage);
+        var saved = ProjectFolder.Open(game).Snapshot.Assets.Get(module.Shown!.Id);
+        Assert.All(SheetPatterns.Read(saved), clip =>
+            Assert.Equal(clip.Directions[1].Select(frame => frame with { Mirrored = true }), clip.Directions[3]));
+        Directory.Delete(game, recursive: true);
+    });
+
+    [Fact]
     public Task A_sheet_with_gaps_is_cut_and_its_pictures_picked() => AvaloniaTestHost.RunAsync(async () =>
     {
         var ct = TestContext.Current.CancellationToken;
