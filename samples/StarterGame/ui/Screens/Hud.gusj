@@ -716,7 +716,7 @@
           "Name": "CharacterWindow.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 560.0
+          "ValueAsFloat": 650.0
         },
         {
           "Name": "CharacterWindow.WidthUnits",
@@ -986,7 +986,7 @@
           "Name": "strengthSpend.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 240.0
+          "ValueAsFloat": 336.0
         },
         {
           "Name": "strengthSpend.Y",
@@ -1124,7 +1124,7 @@
           "Name": "enduranceSpend.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 240.0
+          "ValueAsFloat": 336.0
         },
         {
           "Name": "enduranceSpend.Y",
@@ -1262,7 +1262,7 @@
           "Name": "intelligenceSpend.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 240.0
+          "ValueAsFloat": 336.0
         },
         {
           "Name": "intelligenceSpend.Y",
@@ -1400,7 +1400,7 @@
           "Name": "agilitySpend.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 240.0
+          "ValueAsFloat": 336.0
         },
         {
           "Name": "agilitySpend.Y",
@@ -1538,7 +1538,7 @@
           "Name": "willSpend.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 240.0
+          "ValueAsFloat": 336.0
         },
         {
           "Name": "willSpend.Y",
@@ -12791,7 +12791,7 @@
           "Name": "CharacterSummary.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 300.0
+          "ValueAsFloat": 394.0
         },
         {
           "Name": "CharacterSummary.Y",
@@ -12839,7 +12839,7 @@
           "Name": "CharacterSummary.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 248.0
+          "ValueAsFloat": 244.0
         },
         {
           "Name": "CharacterSummary.WidthUnits",
