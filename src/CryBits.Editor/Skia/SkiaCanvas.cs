@@ -58,7 +58,7 @@ public sealed class SkiaCanvas : ISkiaCanvas
     }
 
     /// <inheritdoc />
-    public void DrawImage(ISkiaImageHandle image, RectF destination, RectF? source, Rgba tint, SpriteFlip flip, bool additive = false)
+    public void DrawImage(ISkiaImageHandle image, RectF destination, RectF? source, Rgba tint, SpriteFlip flip, bool additive = false, int rotation = 0)
     {
         ArgumentNullException.ThrowIfNull(image);
 
@@ -83,6 +83,11 @@ public sealed class SkiaCanvas : ISkiaCanvas
         bool flipVertical = (flip & SpriteFlip.Vertical) != 0;
 
         _canvas.Save();
+        if (rotation != 0)
+        {
+            _canvas.RotateDegrees(rotation, destination.X + (destination.Width / 2), destination.Y + (destination.Height / 2));
+        }
+
         _canvas.Translate(
             destination.X + (flipHorizontal ? destination.Width : 0f),
             destination.Y + (flipVertical ? destination.Height : 0f));

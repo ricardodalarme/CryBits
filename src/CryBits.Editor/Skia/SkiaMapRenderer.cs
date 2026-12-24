@@ -200,12 +200,25 @@ public sealed class SkiaMapRenderer
         }
 
         RectF destination = camera.WorldToScreen(sprite.Destination);
-        if (!destination.Intersects(bounds.ToRectF()))
+        if (!Reach(destination, sprite.Rotation).Intersects(bounds.ToRectF()))
         {
             return;
         }
 
-        canvas.DrawImage(image, destination, sprite.Source, sprite.Tint, sprite.Flip, sprite.Additive);
+        canvas.DrawImage(image, destination, sprite.Source, sprite.Tint, sprite.Flip, sprite.Additive, sprite.Rotation);
+    }
+
+    // A turned sprite can cover more than its destination says: at most a square as wide as its diagonal.
+    private static RectF Reach(RectF destination, int rotation)
+    {
+        if (rotation == 0)
+        {
+            return destination;
+        }
+
+        var side = MathF.Sqrt((destination.Width * destination.Width) + (destination.Height * destination.Height));
+        return new RectF(
+            destination.X + ((destination.Width - side) / 2), destination.Y + ((destination.Height - side) / 2), side, side);
     }
 
     private void DrawQuadCommand(DrawQuad quad, CameraView camera, ISkiaCanvas canvas, RectI bounds)

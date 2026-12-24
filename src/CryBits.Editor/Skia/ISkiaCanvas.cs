@@ -66,5 +66,6 @@ public interface ISkiaCanvas
     /// <param name="tint">The color multiplied into the image.</param>
     /// <param name="flip">The mirroring to apply.</param>
     /// <param name="additive">Whether the colour is added to what is behind.</param>
-    void DrawImage(ISkiaImageHandle image, RectF destination, RectF? source, Rgba tint, SpriteFlip flip, bool additive = false);
+    /// <param name="rotation">Degrees clockwise about the middle of the destination.</param>
+    void DrawImage(ISkiaImageHandle image, RectF destination, RectF? source, Rgba tint, SpriteFlip flip, bool additive = false, int rotation = 0);
 }

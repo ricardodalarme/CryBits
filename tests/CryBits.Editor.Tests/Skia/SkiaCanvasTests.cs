@@ -49,6 +49,22 @@ public sealed class SkiaCanvasTests
     }
 
     [Fact]
+    public void DrawImage_TurnsAboutTheMiddle()
+    {
+        using SKImage image = Image(2, 1, [255, 0, 0, 255, 0, 0, 255, 255]);
+        var handle = new SkiaImageHandle(image);
+        using SKSurface surface = Surface(4, 4);
+        var canvas = new SkiaCanvas(surface.Canvas);
+
+        // Lying across the middle, then turned a quarter clockwise: left goes to the top.
+        canvas.DrawImage(handle, new RectF(0, 1, 4, 2), null, Rgba.White, SpriteFlip.None, rotation: 90);
+
+        Assert.Equal(SKColors.Red, Pixel(surface, 1, 0));
+        Assert.Equal(SKColors.Blue, Pixel(surface, 1, 3));
+        Assert.Equal(0, Pixel(surface, 0, 1).Alpha);
+    }
+
+    [Fact]
     public void DrawImage_UsesTheSourceRectangle()
     {
         using SKImage image = Image(2, 1, [255, 0, 0, 255, 0, 0, 255, 255]);

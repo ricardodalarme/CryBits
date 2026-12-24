@@ -35,7 +35,7 @@ internal sealed class RecordingSkiaCanvas : ISkiaCanvas
 
     public void DrawRect(RectF destination, Rgba color, bool additive = false) => Operations.Add(new RecordedRect(destination, color));
 
-    public void DrawImage(ISkiaImageHandle image, RectF destination, RectF? source, Rgba tint, SpriteFlip flip, bool additive = false) =>
+    public void DrawImage(ISkiaImageHandle image, RectF destination, RectF? source, Rgba tint, SpriteFlip flip, bool additive = false, int rotation = 0) =>
         Operations.Add(new RecordedImage(image, destination, source, tint, flip));
 }
 

@@ -86,7 +86,7 @@ public sealed class SpriteBatchAdapter : ISpriteBatch, IDisposable
     }
 
     /// <inheritdoc />
-    public void Draw(ITextureHandle texture, RectF destination, RectF? source, Rgba tint, SpriteFlip flip)
+    public void Draw(ITextureHandle texture, RectF destination, RectF? source, Rgba tint, SpriteFlip flip, int rotation = 0)
     {
         ArgumentNullException.ThrowIfNull(texture);
 
@@ -126,13 +126,19 @@ public sealed class SpriteBatchAdapter : ISpriteBatch, IDisposable
             effects |= SpriteEffects.FlipVertically;
         }
 
+        // A turned sprite turns about its middle, so it is placed by its middle.
+        var origin = rotation == 0 ? Vector2.Zero : new Vector2(sourceWidth / 2f, sourceHeight / 2f);
+        var position = rotation == 0
+            ? new Vector2(destination.X, destination.Y)
+            : new Vector2(destination.X + (destination.Width / 2f), destination.Y + (destination.Height / 2f));
+
         _batch.Draw(
             handle.Texture,
-            new Vector2(destination.X, destination.Y),
+            position,
             sourceRectangle,
             new Color(tint.R, tint.G, tint.B, tint.A),
-            rotation: 0f,
-            origin: Vector2.Zero,
+            MathHelper.ToRadians(rotation),
+            origin,
             scale,
             effects,
             layerDepth: 0f);

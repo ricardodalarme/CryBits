@@ -33,5 +33,6 @@ public interface ISpriteBatch
     /// <param name="source">The source rectangle in texture pixels, or <see langword="null"/> for the whole texture.</param>
     /// <param name="tint">The color multiplied into the texture.</param>
     /// <param name="flip">The mirroring to apply.</param>
-    void Draw(ITextureHandle texture, RectF destination, RectF? source, Rgba tint, SpriteFlip flip);
+    /// <param name="rotation">Degrees clockwise about the middle of the destination.</param>
+    void Draw(ITextureHandle texture, RectF destination, RectF? source, Rgba tint, SpriteFlip flip, int rotation = 0);
 }

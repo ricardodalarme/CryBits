@@ -59,6 +59,9 @@ public sealed record DrawSprite(
     Rgba Tint,
     SpriteFlip Flip) : DrawCommand
 {
+    /// <summary>How far it is turned about the middle of its destination, in degrees clockwise.</summary>
+    public int Rotation { get; init; }
+
     /// <summary>Whether the colour is added to what is behind instead of covering it.</summary>
     public bool Additive { get; init; }
 }

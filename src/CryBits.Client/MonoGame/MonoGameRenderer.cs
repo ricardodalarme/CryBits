@@ -182,7 +182,7 @@ public sealed class MonoGameRenderer
             return;
         }
 
-        _batch.Draw(texture, sprite.Destination, sprite.Source, Blended(sprite.Tint, sprite.Additive), sprite.Flip);
+        _batch.Draw(texture, sprite.Destination, sprite.Source, Blended(sprite.Tint, sprite.Additive), sprite.Flip, sprite.Rotation);
     }
 
     // Premultiplied colour with no alpha adds to what is behind, so glows need no second batch.
