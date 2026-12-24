@@ -289,7 +289,7 @@ public sealed class SnapshotBuilderTests
             using var write = zone.World.Write<Casting>(player);
             write.Value = Casting.Empty.WithProjectile(
                 0,
-                new Projectile(spell, EntityHandle.None, 0, 0, 1, 0, 1, 1, EntityHandle.None, default));
+                new Projectile(spell.Value, EntityHandle.None, 0, 0, 1, 0, 1, 1, EntityHandle.None, default));
         });
 
         Assert.Equal(
