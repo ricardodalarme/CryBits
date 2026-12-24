@@ -81,6 +81,19 @@ public sealed class MonoGameRendererTests
     }
 
     [Fact]
+    public void Draw_PassesTheRotationOfASpriteOn()
+    {
+        var batch = new RecordingSpriteBatch();
+        var textures = new FakeTextureCache();
+        textures.Add(SpriteId, 8, 8);
+        var renderer = new MonoGameRenderer(batch, textures, new RecordingGraphicsState(), new FontAtlasCatalog([]));
+
+        renderer.Draw(List(new DrawSprite(SpriteId, new RectF(0, 0, 8, 8), null, 0, 0, Rgba.White, SpriteFlip.None) { Rotation = 135 }), Camera);
+
+        Assert.Equal(135, Assert.Single(batch.Draws).Rotation);
+    }
+
+    [Fact]
     public void BeginFrame_ResetsTheRenderTarget()
     {
         var graphics = new RecordingGraphicsState();

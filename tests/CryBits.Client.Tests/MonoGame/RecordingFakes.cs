@@ -11,7 +11,7 @@ internal sealed record RecordedDraw(
     RectF Destination,
     RectF? Source,
     Rgba Tint,
-    SpriteFlip Flip);
+    SpriteFlip Flip, int Rotation = 0);
 
 /// <summary>An in-memory sprite batch that records the command mapping.</summary>
 internal sealed class RecordingSpriteBatch : ISpriteBatch
@@ -46,14 +46,14 @@ internal sealed class RecordingSpriteBatch : ISpriteBatch
         IsOpen = false;
     }
 
-    public void Draw(ITextureHandle texture, RectF destination, RectF? source, Rgba tint, SpriteFlip flip)
+    public void Draw(ITextureHandle texture, RectF destination, RectF? source, Rgba tint, SpriteFlip flip, int rotation = 0)
     {
         if (!IsOpen)
         {
             throw new InvalidOperationException("The batch is not open.");
         }
 
-        Draws.Add(new RecordedDraw(texture, destination, source, tint, flip));
+        Draws.Add(new RecordedDraw(texture, destination, source, tint, flip, rotation));
     }
 }
 
