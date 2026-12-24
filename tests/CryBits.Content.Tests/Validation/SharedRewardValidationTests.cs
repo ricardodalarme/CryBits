@@ -8,6 +8,7 @@ namespace CryBits.Content.Tests.Validation;
 /// <summary>Warns when a reward meant for one player could be taken by two.</summary>
 public sealed class SharedRewardValidationTests
 {
+    private static readonly ContentId<EventDefinition> Shared = new(Guid.Parse("e0000000-0000-4000-8000-00000000000a"));
     private static readonly GiveItemEffect Reward = new(ValidationTestData.ItemId, 1);
     private static readonly SetVariableEffect Mark = new("looted", VariableScope.World, VariableOperation.Set, 1);
 
@@ -34,7 +35,20 @@ public sealed class SharedRewardValidationTests
         new EffectsCommand([Reward]),
         new EffectsCommand([new SetVariableEffect("self.opened", VariableScope.Character, VariableOperation.Set, 1)])));
 
-    private static bool Warns(params EventCommand[] commands)
+    [Fact]
+    public void A_reward_given_by_a_called_event_is_reported() => Assert.True(WarnsWith(
+        new EventDefinition
+        {
+            Id = Shared,
+            Name = new("event.open"),
+            Pages = [new EventPage { Commands = [new EffectsCommand([Reward])] }],
+        },
+        new CallCommand(Shared),
+        new EffectsCommand([Mark])));
+
+    private static bool Warns(params EventCommand[] commands) => WarnsWith(null, commands);
+
+    private static bool WarnsWith(EventDefinition? shared, params EventCommand[] commands)
     {
         var definition = new EventDefinition
         {
@@ -46,7 +60,7 @@ public sealed class SharedRewardValidationTests
                 new EventPage { Conditions = [new VariableCondition("looted", VariableScope.World)] },
             ],
         };
-        var snapshot = ValidationTestData.CreateSnapshot(events: [definition]);
+        var snapshot = ValidationTestData.CreateSnapshot(events: shared is null ? [definition] : [definition, shared]);
 
         return ContentValidator.Validate(snapshot).Diagnostics
             .Any(diagnostic => diagnostic.Code == ValidationCodes.UnsafeSharedReward);

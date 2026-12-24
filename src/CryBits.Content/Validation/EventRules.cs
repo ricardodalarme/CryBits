@@ -98,7 +98,8 @@ internal static class EventRules
             WorldKeys(other.Conditions, read);
         }
 
-        var commands = definition.Pages[page].Commands;
+        // A called event's commands pay as if they were written here.
+        var commands = Inline(context, definition.Pages[page].Commands, EventProgram.MaxCallDepth);
         var marked = new HashSet<string>(StringComparer.Ordinal);
         foreach (var effects in AllEffects(commands))
         {
@@ -159,6 +160,32 @@ internal static class EventRules
             return spent;
         }
     }
+
+    private static ImmutableArray<EventCommand> Inline(
+        ValidationContext context, ImmutableArray<EventCommand> commands, int calls) =>
+    [
+        .. (commands.IsDefault ? [] : commands).SelectMany(command => command switch
+        {
+            CallCommand call when calls > 0
+                    && context.Definitions.Events.TryGet(call.Event, out var shared)
+                    && shared.Pages.Length > 0 =>
+                Inline(context, shared.Pages[0].Commands, calls - 1),
+            IfCommand branch =>
+            [
+                branch with { Then = Inline(context, branch.Then, calls), Else = Inline(context, branch.Else, calls) },
+            ],
+            ChoicesCommand question =>
+            [
+                question with
+                {
+                    Choices = [.. question.Choices.Select(choice =>
+                        choice with { Commands = Inline(context, choice.Commands, calls) })],
+                },
+            ],
+            RepeatCommand loop => [loop with { Commands = Inline(context, loop.Commands, calls) }],
+            _ => (ImmutableArray<EventCommand>)[command],
+        }),
+    ];
 
     private static IEnumerable<string> Switches(EffectsCommand command, HashSet<string> read) =>
         command.Effects.OfType<SetVariableEffect>()

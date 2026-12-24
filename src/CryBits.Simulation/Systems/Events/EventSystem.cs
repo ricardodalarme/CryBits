@@ -131,13 +131,19 @@ public sealed class EventSystem : ISystem
         var views = world.Read<EventViews>(actor);
         var position = world.Read<Position>(actor);
         var arrived = session.Map != map.Id;
-        session.Map = map.Id;
+        var dead = world.Has<VitalsComponent>(actor) && world.Read<VitalsComponent>(actor).IsDead;
+        if (!dead)
+        {
+            // Arriving dead is still arriving: it counts once the player is up.
+            session.Map = map.Id;
+            session.Arriving |= arrived;
+        }
+
         if (map.Events.IsEmpty && views.Count == 0 && !views.Prompt.IsOpen && !HasRun(key))
         {
             return;
         }
 
-        var dead = world.Has<VitalsComponent>(actor) && world.Read<VitalsComponent>(actor).IsDead;
         if (arrived
             || views.Map != map.Id
             || session.Dirty
@@ -438,10 +444,16 @@ public sealed class EventSystem : ISystem
             session.Standing.Clear();
         }
 
+        var welcoming = session.Arriving && !HasRun(key);
+        if (welcoming)
+        {
+            session.Arriving = false;
+        }
+
         for (var index = 0; index < map.Events.Length; index++)
         {
             var placement = map.Events[index];
-            if (arrived
+            if (welcoming
                 && views.PageOf(index) is >= 0 and var seen
                 && context.Content.Definitions.Events.TryGet(placement.Event, out var welcome)
                 && seen < welcome.Pages.Length
@@ -736,6 +748,9 @@ public sealed class EventSystem : ISystem
         public long Seen;
         public MapId Map;
         public bool Dirty;
+
+        // Kept until no run is active: the door that brought the player may still be running.
+        public bool Arriving { get; set; }
         public int Taken;
         public int WaitStep = -1;
         public long ResumeAt;
