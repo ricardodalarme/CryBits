@@ -163,6 +163,40 @@ public sealed class DefinitionLookEditorTests
     }
 
     [Fact]
+    public void ProjectFolder_Save_KeepsClassGrowthEditedInTheForm()
+    {
+        var game = StarterGameCopy.Create();
+        try
+        {
+            var folder = ProjectFolder.Open(game);
+            var paladin = folder.Snapshot.Definitions.Classes.Items.Single(static candidate => candidate.ParentClass is not null);
+            using var session = new EditorWorkspaceSession(folder.Snapshot, new FakeContentStore { BaseSnapshot = folder.Snapshot });
+            var form = new DefinitionForm(typeof(ClassDefinition), DefinitionFormRegistry.Default, session);
+            form.LoadExisting(paladin);
+
+            form.SetValue("ExperienceTable", "100, 250, 900");
+            form.SetValue("StatPointsPerLevel", 2);
+            form.SetValue("RequiredLevel", 15);
+
+            Assert.True(session.TryGetDraftSnapshot(out var draft));
+            folder.Save(draft!);
+            var saved = ProjectFolder.Open(game).Snapshot.Definitions.Classes.Get(paladin.Id);
+
+            Assert.Equal([100L, 250L, 900L], saved.ExperienceTable);
+            Assert.Equal(2, saved.StatPointsPerLevel);
+            Assert.Equal(15, saved.RequiredLevel);
+            Assert.True(saved.Locked);
+            Assert.Equal(paladin.ParentClass, saved.ParentClass);
+            Assert.Equal(paladin.Modifiers, saved.Modifiers);
+            Assert.Equal(paladin.LevelRewards.Select(static r => (r.Level, r.StatPoints)), saved.LevelRewards.Select(static r => (r.Level, r.StatPoints)));
+        }
+        finally
+        {
+            Directory.Delete(game, recursive: true);
+        }
+    }
+
+    [Fact]
     public void ProjectFolder_Save_RoundTripsExistingLooksAndAppearance()
     {
         var game = StarterGameCopy.Create();
