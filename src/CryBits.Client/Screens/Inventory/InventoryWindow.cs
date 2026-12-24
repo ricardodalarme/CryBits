@@ -1,0 +1,201 @@
+using System.Globalization;
+using CryBits.Client.Input;
+using CryBits.Client.Interface;
+using CryBits.Client.Screens.Shared;
+using CryBits.Content.Definitions;
+using CryBits.Rendering.Views;
+
+namespace CryBits.Client.Screens.Inventory;
+
+/// <summary>The bag: its squares, what a click does, dropping on the ground and the money it holds.</summary>
+public sealed class InventoryWindow : ClientWindow
+{
+    /// <summary>The list name of the bag's grid.</summary>
+    public const string InventoryGrid = ItemGridNames.Inventory;
+
+    private readonly ItemGrids _grids;
+    private readonly ShopSession _shop;
+    private readonly CategoryFilter _filter;
+
+    /// <summary>Creates the window.</summary>
+    /// <param name="context">What every window can see.</param>
+    public InventoryWindow(ScreenContext context)
+        : base(context)
+    {
+        _grids = ItemGrids.Of(context);
+        _shop = ShopSession.Of(context);
+        _filter = new CategoryFilter(context);
+        _shop.Opened += () => IsOpen = true;
+        _grids.Take(InventoryGrid, InventoryGrid, MoveInventory);
+    }
+
+    /// <inheritdoc />
+    public override WindowKind Kind => WindowKind.Items;
+
+    /// <inheritdoc />
+    public override InputAction ToggleAction => InputAction.Inventory;
+
+    /// <inheritdoc />
+    public override void Bind(InterfaceBindings b)
+    {
+        b.Flags["window.inventory"] = () => IsOpen;
+        b.Actions["rpg.toggle_inventory"] = () => IsOpen = !IsOpen;
+        b.Actions["rpg.close_inventory"] = () => IsOpen = false;
+        b.Values["hud.inventory_button"] = () => Context.Texts.Local("ui.hud.inventory_button", "Inventory (I)");
+        b.Values["hud.inventory_title"] = () => Context.Texts.Local("ui.hud.inventory_title", "Inventory");
+        b.Values["inventory.filter"] = _filter.Text;
+        b.Values["player.gold"] = () => Context.Texts.Format("ui.hud.gold", "{0} gold", Gold());
+        b.Lists[InventoryGrid] = InventoryRows;
+        _grids.Declare(b, InventoryGrid, ItemGridKind.Inventory, "inventory", () => _shop.Current is not null
+            ? Context.Texts.Local("ui.inventory.hint_shop", "Click to sell. Drag to move, Shift-drag splits.")
+            : Context.Texts.Local("ui.inventory.hint", "Drag to move, Shift-drag splits. E equips."));
+    }
+
+    /// <inheritdoc />
+    public override Action? DynamicAction(string name) => name switch
+    {
+        "rpg.inventory_filter_next" => () => _filter.Cycle(1),
+        "rpg.inventory_filter_prev" => () => _filter.Cycle(-1),
+        _ => null,
+    };
+
+    /// <inheritdoc />
+    public override void ReadItemKeys(ScreenKeys keys)
+    {
+        if (keys.WasPressed(InputAction.DropItem)
+            && keys.Ui.ActiveGridName == InventoryGrid
+            && keys.Ui.SelectedCell >= 0)
+        {
+            DropItem(keys.Ui.SelectedCell);
+        }
+    }
+
+    private IReadOnlyList<ListEntry> InventoryRows()
+    {
+        var rows = new List<ListEntry>();
+        if (Context.Self?.Inventory is not { } inventory)
+        {
+            return rows;
+        }
+
+        // Every slot has its square, so the player sees how much room is left.
+        for (var index = 0; index < inventory.Slots.Length; index++)
+        {
+            InventorySlotView slot = inventory[index];
+            var at = index;
+            if (slot.IsEmpty
+                || !Context.Content.Definitions.Items.TryGet(slot.Item, out var item)
+                || !_filter.Fits(item))
+            {
+                rows.Add(new ListEntry(string.Empty, () => { }, new ItemSlot(null, IsEmpty: true)));
+                continue;
+            }
+
+            var hint = _shop.Current is not null
+                ? Context.Texts.Local("ui.inventory.hint_sell_one", "Click to sell one")
+                : item.EquipSlot is not null || item.EquipSlotId is not null
+                    ? Context.Texts.Local("ui.inventory.hint_equip", "Click to equip")
+                    : Context.Texts.Local("ui.inventory.hint_use", "Click to use");
+            Action activate = () => UseSlot(at, slot);
+            rows.Add(new ListEntry(
+                $"{Context.Texts.Text(item.Name)} x{slot.Amount}",
+                activate,
+                new ItemSlot(
+                    item.Icon,
+                    slot.Amount > 1 ? slot.Amount.ToString(CultureInfo.InvariantCulture) : string.Empty,
+                    ItemText.Describe(
+                        Context,
+                        item,
+                        Context.Texts.Format(
+                            "ui.inventory.tooltip",
+                            "{0}\nDrag to move, Shift-drag to split",
+                            hint)),
+                    ItemLooks.Rarity(Context.Content, item),
+                    Accent: ItemLooks.Tint(Context.Content, item)),
+                item.EquipSlot is not null || item.EquipSlotId is not null ? () => _grids.Equip(at) : null));
+        }
+
+        return rows;
+    }
+
+    private void UseSlot(int index, InventorySlotView slot)
+    {
+        if (_shop.Current is { } shop)
+        {
+            _grids.Send(
+                [ItemGridKind.Inventory, ItemGridKind.Shop],
+                () => Context.Session.SellAsync(shop, slot.Item, 1));
+        }
+        else if (Context.Content.Definitions.Items.TryGet(slot.Item, out var item) && item.EquipSlot is not null)
+        {
+            _grids.Equip(index);
+        }
+        else
+        {
+            _grids.Send(
+                [ItemGridKind.Inventory],
+                () => Context.Session.UseItemAsync(index));
+        }
+    }
+
+    /// <summary>Drops items from one inventory slot onto the ground.</summary>
+    /// <param name="slot">The zero-based inventory slot.</param>
+    /// <param name="amount">How many items to drop; must be positive and no more than the stack.</param>
+    /// <returns><see langword="true"/> when the drop request was started.</returns>
+    public bool DropItem(int slot, int amount = 1)
+    {
+        if (amount <= 0
+            || Context.Self?.Inventory is not { } inventory
+            || !ItemGrids.TrySlot(inventory, slot, out InventorySlotView stack)
+            || stack.IsEmpty
+            || amount > stack.Amount)
+        {
+            return false;
+        }
+
+        return _grids.Send(
+            [ItemGridKind.Inventory],
+            () => Context.Session.DropItemAsync(slot, amount));
+    }
+
+    private bool MoveInventory(ItemGridDrop drop)
+    {
+        if (Context.Self?.Inventory is not { } inventory
+            || !ItemGrids.TrySlot(inventory, drop.FromIndex, out InventorySlotView slot)
+            || slot.IsEmpty)
+        {
+            return false;
+        }
+
+        if (drop.FromIndex == drop.ToIndex)
+        {
+            return false;
+        }
+
+        int amount = drop.Split ? Math.Max(1, slot.Amount / 2) : slot.Amount;
+        return _grids.Send(
+            [ItemGridKind.Inventory],
+            () => Context.Session.MoveItemAsync(drop.FromIndex, drop.ToIndex, amount));
+    }
+
+    // Money is the currency item in the bag.
+    private long Gold()
+    {
+        long total = 0;
+        if (Context.Self?.Inventory is { } inventory)
+        {
+            for (var index = 0; index < inventory.Slots.Length; index++)
+            {
+                var slot = inventory[index];
+                if (!slot.IsEmpty
+                    && Context.Content.Definitions.Items.TryGet(slot.Item, out var item)
+                    && item.Kind == ItemKind.Currency)
+                {
+                    total += slot.Amount;
+                }
+            }
+        }
+
+        return total;
+    }
+}

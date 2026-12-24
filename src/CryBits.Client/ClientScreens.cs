@@ -4,7 +4,12 @@ using CryBits.Client.Session;
 using CryBits.Client.Interface;
 using CryBits.Client.Settings;
 using CryBits.Client.Screens;
+using CryBits.Client.Screens.Character;
 using CryBits.Client.Screens.CombatLog;
+using CryBits.Client.Screens.Equipment;
+using CryBits.Client.Screens.Hotbar;
+using CryBits.Client.Screens.Inventory;
+using CryBits.Client.Screens.Shop;
 using CryBits.Client.Screens.Dialogue;
 using CryBits.Client.Screens.KeyBindings;
 using CryBits.Client.Screens.Party;
@@ -47,10 +52,6 @@ public sealed partial class ClientScreens
     private IReadOnlyList<CharacterSummary> _characters = [];
     private int _character;
     private string _status = string.Empty;
-    private bool _inventoryOpen;
-    private bool _equipmentOpen;
-    private bool _characterOpen;
-    private ContentId<ShopDefinition>? _shop;
     private long _lastSnapshotCount;
     private bool _hasHudStamp;
     private HudStamp _lastHudStamp;
@@ -88,6 +89,11 @@ public sealed partial class ClientScreens
         _parts.Add(new DialogueWindow(_context));
         _parts.Add(new PartyWindow(_context));
         _parts.Add(new TradeWindow(_context));
+        _parts.Add(new InventoryWindow(_context));
+        _parts.Add(new EquipmentWindow(_context));
+        _parts.Add(new CharacterWindow(_context));
+        _parts.Add(new ShopWindow(_context));
+        _parts.Add(new HotbarWindow(_context));
         Bind(_bindings);
     }
 
@@ -142,62 +148,6 @@ public sealed partial class ClientScreens
     /// <summary>The name typed for a new character.</summary>
     public Func<string> NewCharacterName { get; set; } = () => string.Empty;
 
-    /// <summary>Whether the inventory window is open.</summary>
-    public bool InventoryOpen
-    {
-        get => _inventoryOpen;
-        set
-        {
-            if (_inventoryOpen != value)
-            {
-                _inventoryOpen = value;
-                Bindings.Changed();
-            }
-        }
-    }
-
-    /// <summary>Whether the equipment window is open.</summary>
-    public bool EquipmentOpen
-    {
-        get => _equipmentOpen;
-        set
-        {
-            if (_equipmentOpen != value)
-            {
-                _equipmentOpen = value;
-                Bindings.Changed();
-            }
-        }
-    }
-
-    /// <summary>Whether the character window is open.</summary>
-    public bool CharacterOpen
-    {
-        get => _characterOpen;
-        set
-        {
-            if (_characterOpen != value)
-            {
-                _characterOpen = value;
-                Bindings.Changed();
-            }
-        }
-    }
-
-    /// <summary>The open shop, if any.</summary>
-    public ContentId<ShopDefinition>? Shop
-    {
-        get => _shop;
-        set
-        {
-            if (_shop != value)
-            {
-                _shop = value;
-                Bindings.Changed();
-            }
-        }
-    }
-
     /// <summary>The player's replicated entity, once in the world.</summary>
     public ReplicaEntity? Player =>
         _world.TryGet(_player.Key, out ReplicaEntity? entity) ? entity : null;
@@ -247,8 +197,6 @@ public sealed partial class ClientScreens
         {
             part.Update();
         }
-
-        UpdateGridWaiting();
 
         bool noticeExpired = _context.Log.Expire();
 
@@ -493,13 +441,6 @@ public sealed partial class ClientScreens
                 }
 
                 break;
-            case ClientEventKind.ShopOpened when raised.Subject == self:
-                Shop = raised.ShopId;
-                InventoryOpen = true;
-                break;
-            case ClientEventKind.ShopClosed when raised.Subject == self:
-                Shop = null;
-                break;
             case ClientEventKind.LevelUp when raised.Subject == self:
                 _player.Level = raised.Amount;
                 Log(Format("ui.chat.level_up", "You reached level {0}!", raised.Amount));
@@ -527,9 +468,6 @@ public sealed partial class ClientScreens
             case ClientEventKind.Experience when raised.Subject == self:
                 Log(Format("ui.chat.experience", "You gain {0} experience.", raised.Amount));
                 break;
-            case ClientEventKind.ReplicaReset:
-                ClearPendingHotbar();
-                break;
             case ClientEventKind.EntityDied when raised.Subject == self:
                 Log(Local("ui.chat.defeated", "You were defeated."));
                 Announce(Local(
@@ -555,7 +493,7 @@ public sealed partial class ClientScreens
     // Everyone who was waiting stops, not only the first.
     private bool RefuseAll(string why)
     {
-        var waiting = RefuseWaiting(why);
+        var waiting = false;
         foreach (ScreenPart part in _parts)
         {
             waiting |= part.OnRefused(why);
@@ -626,19 +564,27 @@ public sealed partial class ClientScreens
 
     private string NameOf(EntityKey key) => _context.Names.Of(key);
 
-    private string ItemName(ContentId<ItemDefinition> id) => _context.Names.Item(id);
-
     private void Bind(InterfaceBindings bindings)
     {
         BindMenus(bindings);
         BindLabels(bindings);
         BindPlayer(bindings);
         BindFight(bindings);
-        BindWindows(bindings);
         bindings.DynamicValues = ResolveDynamicValue;
         bindings.DynamicPercents = ResolveDynamicPercent;
         bindings.DynamicFlags = ResolveDynamicFlag;
-        bindings.DynamicActions = ResolveDynamicAction;
+        bindings.DynamicActions = name =>
+        {
+            foreach (ScreenPart part in _parts)
+            {
+                if (part.DynamicAction(name) is { } action)
+                {
+                    return action;
+                }
+            }
+
+            return null;
+        };
         foreach (ScreenPart part in _parts)
         {
             var own = new InterfaceBindings();
@@ -670,19 +616,9 @@ public sealed partial class ClientScreens
                 p.Experience - (p.Level <= 1 ? 0 : ExperienceFor(p.Level)),
                 ExperienceFor(p.Level + 1) - (p.Level <= 1 ? 0 : ExperienceFor(p.Level)))
             : 0;
-        b.Values["player.stat_points"] = () => Format(
-            "ui.hud.stat_points",
-            "Stat points: {0}",
-            AvailableStatPoints());
-        b.Flags["player.can_spend"] = () => AvailableStatPoints() > 0;
-        Stat(b, "strength", AttributeKind.Strength, p => p.Strength);
-        Stat(b, "endurance", AttributeKind.Endurance, p => p.Endurance);
-        Stat(b, "intelligence", AttributeKind.Intelligence, p => p.Intelligence);
-        Stat(b, "agility", AttributeKind.Agility, p => p.Agility);
-        Stat(b, "will", AttributeKind.Will, p => p.Will);
+        b.Lists["player.vitals"] = VitalRows;
         b.Values["chat.log"] = _context.Log.Text;
 
-        b.Values["player.gold"] = () => Format("ui.hud.gold", "{0} gold", Gold());
         b.Values["map.name"] = MapName;
         b.Values["game.hint"] = () => string.Empty;
         b.Values["game.notice"] = () => _context.Log.Notice;
@@ -692,76 +628,10 @@ public sealed partial class ClientScreens
     {
         b.Values["hud.chat_placeholder"] = () =>
             Local("ui.hud.chat_placeholder", "Press Enter to chat");
-        b.Values["hud.inventory_button"] = () => Local("ui.hud.inventory_button", "Inventory (I)");
-        b.Values["hud.equipment_button"] = () => Local("ui.hud.equipment_button", "Equipment (G)");
-        b.Values["hud.character_button"] = () => Local("ui.hud.character_button", "Character (C)");
-        b.Values["hud.inventory_title"] = () => Local("ui.hud.inventory_title", "Inventory");
-        b.Values["hud.equipment_title"] = () => Local("ui.hud.equipment_title", "Equipment");
-        b.Values["hud.shop_title"] = () => Local("ui.hud.shop_title", "Shop");
         b.Values["hud.help"] = () => Local(
             "ui.hud.help",
             "WASD move · Shift run · Space attack · F take · E talk");
-        b.Values["hud.hotbar_title"] = () => Local("ui.hud.hotbar_title", "Hotbar");
         b.Values["hud.dialogue_leave"] = () => Local("ui.hud.dialogue_leave", "Close");
-        b.Values["ui.character.confirm_stats"] = () => Local("ui.character.confirm_stats", "Confirm");
-        b.Values["ui.character.undo_stats"] = () => Local("ui.character.undo_stats", "Undo");
-    }
-
-    private string AttributeName(AttributeKind kind) => Local("ui.attribute." + kind, kind.ToString());
-
-    // Money is the currency item in the bag.
-    private long Gold()
-    {
-        long total = 0;
-        if (Player?.Inventory is { } inventory)
-        {
-            for (var index = 0; index < inventory.Slots.Length; index++)
-            {
-                var slot = inventory[index];
-                if (!slot.IsEmpty
-                    && Content.Definitions.Items.TryGet(slot.Item, out var item)
-                    && item.Kind == ItemKind.Currency)
-                {
-                    total += slot.Amount;
-                }
-            }
-        }
-
-        return total;
-    }
-
-    private void Stat(InterfaceBindings b, string name, AttributeKind kind, Func<ProgressionView, int> read)
-    {
-        b.Values["player." + name] = () => StatWithSources(name, kind, read);
-        b.Actions["rpg.spend_" + name] = () => Send(() => _session.AllocateStatAsync(kind));
-    }
-
-    private string StatWithSources(string name, AttributeKind kind, Func<ProgressionView, int> read)
-    {
-        int value = Player?.Progression is { } progression ? read(progression) : 0;
-        var level = Player?.Progression?.Level ?? 1;
-        var totals = ModifierTotals(name, level);
-        var baseStats = Player?.Profile is { } profile
-            && Content.Definitions.Classes.TryGet(profile.Class, out var characterClass)
-            && characterClass is not null
-            ? kind switch
-            {
-                AttributeKind.Strength => characterClass.BaseStats.Strength,
-                AttributeKind.Endurance => characterClass.BaseStats.Endurance,
-                AttributeKind.Intelligence => characterClass.BaseStats.Intelligence,
-                AttributeKind.Agility => characterClass.BaseStats.Agility,
-                AttributeKind.Will => characterClass.BaseStats.Will,
-                _ => 0,
-            }
-            : 0;
-        return Format(
-            "ui.hud.stat_sources",
-            "{0}: {1} (base {2}, flat {3}, percent {4}%)",
-            AttributeName(kind),
-            value,
-            baseStats,
-            totals.Flat,
-            PercentText(totals.Percent));
     }
 
     private long ExperienceFor(int level)
@@ -780,43 +650,4 @@ public sealed partial class ClientScreens
     private static double Percent(long value, long maximum) =>
         maximum <= 0 ? 0 : Math.Clamp(100.0 * value / maximum, 0, 100);
 
-    private void BindWindows(InterfaceBindings b)
-    {
-        b.Flags["window.inventory"] = () => InventoryOpen;
-        b.Flags["window.equipment"] = () => EquipmentOpen;
-        b.Flags["window.character"] = () => CharacterOpen;
-        b.Flags["window.shop"] = () => Shop is not null;
-        b.Actions["rpg.toggle_inventory"] = () => InventoryOpen = !InventoryOpen;
-        b.Actions["rpg.toggle_equipment"] = () => EquipmentOpen = !EquipmentOpen;
-        b.Actions["rpg.toggle_character"] = () => CharacterOpen = !CharacterOpen;
-        b.Actions["rpg.close_inventory"] = () => InventoryOpen = false;
-        b.Actions["rpg.close_equipment"] = () => EquipmentOpen = false;
-        b.Actions["rpg.close_shop"] = () => Shop = null;
-        b.Actions["rpg.confirm_custom_stats"] = ConfirmCustomStats;
-        b.Actions["rpg.undo_custom_stats"] = UndoCustomStats;
-        b.Values["inventory.filter"] = () => CategoryFilterText(ItemGridKind.Inventory);
-        b.Values["shop.filter"] = () => CategoryFilterText(ItemGridKind.Shop);
-        b.Values["inventory.status"] = () => GridStatusText(ItemGridKind.Inventory);
-        b.Values["equipment.status"] = () => GridStatusText(ItemGridKind.Equipment);
-        b.Values["hotbar.status"] = () => GridStatusText(ItemGridKind.Hotbar);
-        b.Values["shop.status"] = () => GridStatusText(ItemGridKind.Shop);
-        b.Flags["inventory.waiting"] = () => IsGridWaiting(ItemGridKind.Inventory);
-        b.Flags["equipment.waiting"] = () => IsGridWaiting(ItemGridKind.Equipment);
-        b.Flags["hotbar.waiting"] = () => IsGridWaiting(ItemGridKind.Hotbar);
-        b.Flags["shop.waiting"] = () => IsGridWaiting(ItemGridKind.Shop);
-        b.Lists[InventoryGrid] = InventoryRows;
-        b.Lists[EquipmentGrid] = EquipmentRows;
-        b.Lists[HotbarGrid] = HotbarRows;
-        b.Lists[ShopGrid] = ShopRows;
-        b.Lists[CharacterStatsList] = CharacterStatRows;
-        b.Lists["player.vitals"] = VitalRows;
-        b.GridDrops[InventoryGrid] = drop => ApplyGridDrop(drop);
-        b.GridDrops[EquipmentGrid] = drop => ApplyGridDrop(drop);
-        b.GridDrops[HotbarGrid] = drop => ApplyGridDrop(drop);
-        b.GridDrops[ShopGrid] = drop => ApplyGridDrop(drop);
-        b.GridWaiting[InventoryGrid] = () => IsGridWaiting(ItemGridKind.Inventory);
-        b.GridWaiting[EquipmentGrid] = () => IsGridWaiting(ItemGridKind.Equipment);
-        b.GridWaiting[HotbarGrid] = () => IsGridWaiting(ItemGridKind.Hotbar);
-        b.GridWaiting[ShopGrid] = () => IsGridWaiting(ItemGridKind.Shop);
-    }
 }

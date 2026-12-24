@@ -1,3 +1,8 @@
+using CryBits.Client.Screens.Shop;
+using CryBits.Client.Screens.Shared;
+using CryBits.Client.Screens.Inventory;
+using CryBits.Client.Screens.Hotbar;
+using CryBits.Client.Screens.Equipment;
 using CryBits.Client.Startup;
 using System.Buffers;
 using CryBits.Client;
@@ -51,13 +56,13 @@ public sealed class ItemGridScreenTests
         Assert.True(fixture.Screens.Bindings.TryGetAction("rpg.inventory_filter_next", out var next));
         next();
 
-        var rows = fixture.Screens.Bindings.Lists[ClientScreens.InventoryGrid]();
+        var rows = fixture.Screens.Bindings.Lists[InventoryWindow.InventoryGrid]();
         Assert.False(rows[0].Slot!.IsEmpty);
         Assert.True(rows[1].Slot!.IsEmpty);
         Assert.Equal("Weapon", fixture.Screens.Bindings.Values["inventory.filter"]());
 
         next();
-        rows = fixture.Screens.Bindings.Lists[ClientScreens.InventoryGrid]();
+        rows = fixture.Screens.Bindings.Lists[InventoryWindow.InventoryGrid]();
         Assert.False(rows[1].Slot!.IsEmpty);
         Assert.Equal("All", fixture.Screens.Bindings.Values["inventory.filter"]());
     }
@@ -68,7 +73,7 @@ public sealed class ItemGridScreenTests
         await using ScreenFixture fixture = await ScreenFixture.StartAsync(
             InventorySlots((0, ClientContentFixture.Sword.Value, 1)));
 
-        ItemSlot slot = fixture.Screens.Bindings.Lists[ClientScreens.InventoryGrid]()[0].Slot!;
+        ItemSlot slot = fixture.Screens.Bindings.Lists[InventoryWindow.InventoryGrid]()[0].Slot!;
         Assert.Equal(ItemRarity.Rare, slot.Rarity);
         Assert.Equal(new LookTint(110, 170, 255), slot.Accent);
     }
@@ -79,8 +84,8 @@ public sealed class ItemGridScreenTests
         await using ScreenFixture fixture = await ScreenFixture.StartAsync(
             InventorySlots((0, ClientContentFixture.Potion.Value, 5)));
 
-        bool dropped = fixture.Screens.ApplyGridDrop(new ItemGridDrop(
-            ClientScreens.InventoryGrid, 0, ClientScreens.InventoryGrid, 1, Split: false));
+        bool dropped = fixture.Screens.Get<ItemGrids>().Apply(new ItemGridDrop(
+            InventoryWindow.InventoryGrid, 0, InventoryWindow.InventoryGrid, 1, Split: false));
 
         Assert.True(dropped);
         FakeClientConnection.SentFrame frame = await fixture.SingleSentAsync(MessageIds.MoveItem);
@@ -92,8 +97,8 @@ public sealed class ItemGridScreenTests
         Assert.True(fixture.Screens.Bindings.Flags["inventory.waiting"]());
         Assert.Contains("Waiting", fixture.Screens.Bindings.Values["inventory.status"](), StringComparison.Ordinal);
 
-        bool second = fixture.Screens.ApplyGridDrop(new ItemGridDrop(
-            ClientScreens.InventoryGrid, 0, ClientScreens.InventoryGrid, 2, Split: false));
+        bool second = fixture.Screens.Get<ItemGrids>().Apply(new ItemGridDrop(
+            InventoryWindow.InventoryGrid, 0, InventoryWindow.InventoryGrid, 2, Split: false));
         Assert.False(second);
 
         await fixture.EnqueueSnapshotAsync(
@@ -109,16 +114,16 @@ public sealed class ItemGridScreenTests
         await using ScreenFixture fixture = await ScreenFixture.StartAsync(
             InventorySlots((0, ClientContentFixture.Potion.Value, 5)));
 
-        Assert.True(fixture.Screens.ApplyGridDrop(new ItemGridDrop(
-            ClientScreens.InventoryGrid, 0, ClientScreens.InventoryGrid, 1, Split: true)));
+        Assert.True(fixture.Screens.Get<ItemGrids>().Apply(new ItemGridDrop(
+            InventoryWindow.InventoryGrid, 0, InventoryWindow.InventoryGrid, 1, Split: true)));
         FakeClientConnection.SentFrame split = await fixture.SingleSentAsync(MessageIds.MoveItem);
         Assert.True(MessageRegistry.TryRead(MessageIds.MoveItem, split.Payload, out object? decoded));
         Assert.Equal(2, Assert.IsType<MoveItem>(decoded).Amount);
 
         await using ScreenFixture single = await ScreenFixture.StartAsync(
             InventorySlots((0, ClientContentFixture.Potion.Value, 1)));
-        Assert.True(single.Screens.ApplyGridDrop(new ItemGridDrop(
-            ClientScreens.InventoryGrid, 0, ClientScreens.InventoryGrid, 1, Split: true)));
+        Assert.True(single.Screens.Get<ItemGrids>().Apply(new ItemGridDrop(
+            InventoryWindow.InventoryGrid, 0, InventoryWindow.InventoryGrid, 1, Split: true)));
         FakeClientConnection.SentFrame whole = await single.SingleSentAsync(MessageIds.MoveItem);
         Assert.True(MessageRegistry.TryRead(MessageIds.MoveItem, whole.Payload, out object? decodedWhole));
         Assert.Equal(1, Assert.IsType<MoveItem>(decodedWhole).Amount);
@@ -130,13 +135,13 @@ public sealed class ItemGridScreenTests
         await using ScreenFixture fixture = await ScreenFixture.StartAsync(
             InventorySlots((0, ClientContentFixture.Sword.Value, 1), (1, ClientContentFixture.Potion.Value, 3)));
 
-        Assert.False(fixture.Screens.ApplyGridDrop(new ItemGridDrop(
-            ClientScreens.InventoryGrid, 1, ClientScreens.EquipmentGrid, (int)EquipmentSlot.Weapon, Split: false)));
+        Assert.False(fixture.Screens.Get<ItemGrids>().Apply(new ItemGridDrop(
+            InventoryWindow.InventoryGrid, 1, EquipmentWindow.EquipmentGrid, (int)EquipmentSlot.Weapon, Split: false)));
         Assert.Equal(0, fixture.Connection.Sends.Count(frame => frame.MessageId == MessageIds.Equip));
         Assert.Contains("does not fit", fixture.Screens.Bindings.Values["equipment.status"](), StringComparison.Ordinal);
 
-        Assert.True(fixture.Screens.ApplyGridDrop(new ItemGridDrop(
-            ClientScreens.InventoryGrid, 0, ClientScreens.EquipmentGrid, (int)EquipmentSlot.Weapon, Split: false)));
+        Assert.True(fixture.Screens.Get<ItemGrids>().Apply(new ItemGridDrop(
+            InventoryWindow.InventoryGrid, 0, EquipmentWindow.EquipmentGrid, (int)EquipmentSlot.Weapon, Split: false)));
         FakeClientConnection.SentFrame frame = await fixture.SingleSentAsync(MessageIds.Equip);
         Assert.True(MessageRegistry.TryRead(MessageIds.Equip, frame.Payload, out object? decoded));
         Assert.Equal(0, Assert.IsType<Equip>(decoded).InventorySlot);
@@ -151,8 +156,8 @@ public sealed class ItemGridScreenTests
             InventorySlots(),
             EquipmentSlots((0, ClientContentFixture.Sword.Value, 1)));
 
-        Assert.True(fixture.Screens.ApplyGridDrop(new ItemGridDrop(
-            ClientScreens.EquipmentGrid, 0, ClientScreens.InventoryGrid, 0, Split: false)));
+        Assert.True(fixture.Screens.Get<ItemGrids>().Apply(new ItemGridDrop(
+            EquipmentWindow.EquipmentGrid, 0, InventoryWindow.InventoryGrid, 0, Split: false)));
         FakeClientConnection.SentFrame frame = await fixture.SingleSentAsync(MessageIds.Unequip);
         Assert.True(MessageRegistry.TryRead(MessageIds.Unequip, frame.Payload, out object? decoded));
         Assert.Equal(EquipmentSlot.Weapon, Assert.IsType<Unequip>(decoded).Slot);
@@ -165,25 +170,25 @@ public sealed class ItemGridScreenTests
         await using ScreenFixture fixture = await ScreenFixture.StartAsync(
             InventorySlots((0, ClientContentFixture.Potion.Value, 3)));
 
-        Assert.Equal(HotbarState.Capacity, fixture.Screens.Bindings.Lists[ClientScreens.HotbarGrid]().Count);
-        Assert.True(fixture.Screens.ApplyGridDrop(new ItemGridDrop(
-            ClientScreens.InventoryGrid, 0, ClientScreens.HotbarGrid, 2, Split: false)));
+        Assert.Equal(HotbarState.Capacity, fixture.Screens.Bindings.Lists[HotbarWindow.HotbarGrid]().Count);
+        Assert.True(fixture.Screens.Get<ItemGrids>().Apply(new ItemGridDrop(
+            InventoryWindow.InventoryGrid, 0, HotbarWindow.HotbarGrid, 2, Split: false)));
         FakeClientConnection.SentFrame bind = await fixture.SingleSentAsync(MessageIds.BindHotbar);
         Assert.True(MessageRegistry.TryRead(MessageIds.BindHotbar, bind.Payload, out object? decoded));
         var hotbar = Assert.IsType<BindHotbar>(decoded);
         Assert.Equal(2, hotbar.HotbarSlot);
         Assert.Equal(0, hotbar.InventorySlot);
         Assert.True(fixture.Screens.Bindings.Flags["hotbar.waiting"]());
-        Assert.NotEqual(string.Empty, fixture.Screens.Bindings.Lists[ClientScreens.HotbarGrid]()[2].Text);
+        Assert.NotEqual(string.Empty, fixture.Screens.Bindings.Lists[HotbarWindow.HotbarGrid]()[2].Text);
 
         await fixture.EnqueueSnapshotAsync(
             SnapshotFactory.Update(7, ReplicaComponentMask.Hotbar(
                 (2, ClientContentFixture.Potion.Value, SlotType.Inventory))),
             () => fixture.Screens.Player?.Hotbar is { } view && !view[2].IsEmpty);
         Assert.False(fixture.Screens.Bindings.Flags["hotbar.waiting"]());
-        Assert.Equal("Potion", fixture.Screens.Bindings.Lists[ClientScreens.HotbarGrid]()[2].Text);
+        Assert.Equal("Potion", fixture.Screens.Bindings.Lists[HotbarWindow.HotbarGrid]()[2].Text);
 
-        fixture.Screens.Bindings.Lists[ClientScreens.HotbarGrid]()[2].Activate();
+        fixture.Screens.Bindings.Lists[HotbarWindow.HotbarGrid]()[2].Activate();
         FakeClientConnection.SentFrame clear = await fixture.SingleSentAsync(MessageIds.BindHotbar, skip: 1);
         Assert.True(MessageRegistry.TryRead(MessageIds.BindHotbar, clear.Payload, out object? decodedClear));
         Assert.Equal(BindHotbarCommand.Clear, Assert.IsType<BindHotbar>(decodedClear).InventorySlot);
@@ -193,7 +198,7 @@ public sealed class ItemGridScreenTests
             SnapshotFactory.Update(7, ReplicaComponentMask.Hotbar()),
             () => fixture.Screens.Player?.Hotbar is { UsedSlotCount: 0 });
         Assert.False(fixture.Screens.Bindings.Flags["hotbar.waiting"]());
-        Assert.Equal(string.Empty, fixture.Screens.Bindings.Lists[ClientScreens.HotbarGrid]()[2].Text);
+        Assert.Equal(string.Empty, fixture.Screens.Bindings.Lists[HotbarWindow.HotbarGrid]()[2].Text);
     }
 
     [Fact]
@@ -203,12 +208,12 @@ public sealed class ItemGridScreenTests
         (int Index, Guid Item, SlotType Type)[] hotbar =
             [(2, ClientContentFixture.Potion.Value, SlotType.Inventory)];
         await using ScreenFixture fixture = await ScreenFixture.StartAsync(inventory, hotbar: hotbar);
-        Assert.Equal("Potion", fixture.Screens.Bindings.Lists[ClientScreens.HotbarGrid]()[2].Text);
+        Assert.Equal("Potion", fixture.Screens.Bindings.Lists[HotbarWindow.HotbarGrid]()[2].Text);
 
         // The server persists the binding; a new login receives it in the keyframe snapshot.
         await fixture.RejoinAsync(inventory, hotbar);
-        Assert.Equal("Potion", fixture.Screens.Bindings.Lists[ClientScreens.HotbarGrid]()[2].Text);
-        Assert.Equal(string.Empty, fixture.Screens.Bindings.Lists[ClientScreens.HotbarGrid]()[0].Text);
+        Assert.Equal("Potion", fixture.Screens.Bindings.Lists[HotbarWindow.HotbarGrid]()[2].Text);
+        Assert.Equal(string.Empty, fixture.Screens.Bindings.Lists[HotbarWindow.HotbarGrid]()[0].Text);
     }
 
     [Fact]
@@ -218,8 +223,8 @@ public sealed class ItemGridScreenTests
             InventorySlots(),
             EquipmentSlots((0, ClientContentFixture.Sword.Value, 1)));
 
-        Assert.False(fixture.Screens.ApplyGridDrop(new ItemGridDrop(
-            ClientScreens.EquipmentGrid, 0, ClientScreens.HotbarGrid, 1, Split: false)));
+        Assert.False(fixture.Screens.Get<ItemGrids>().Apply(new ItemGridDrop(
+            EquipmentWindow.EquipmentGrid, 0, HotbarWindow.HotbarGrid, 1, Split: false)));
         Assert.DoesNotContain(fixture.Connection.Sends, frame => frame.MessageId == MessageIds.BindHotbar);
         Assert.Contains(
             "Only bag items",
@@ -234,7 +239,7 @@ public sealed class ItemGridScreenTests
             InventorySlots((0, ClientContentFixture.Potion.Value, 3)),
             hotbar: [(2, ClientContentFixture.Potion.Value, SlotType.Inventory)]);
 
-        Assert.True(fixture.Screens.UseHotbar(2));
+        Assert.True(fixture.Screens.Get<HotbarWindow>().UseHotbar(2));
         FakeClientConnection.SentFrame use = await fixture.SingleSentAsync(MessageIds.UseHotbar);
         Assert.True(MessageRegistry.TryRead(MessageIds.UseHotbar, use.Payload, out object? decoded));
         Assert.Equal(2, Assert.IsType<UseHotbar>(decoded).HotbarSlot);
@@ -247,7 +252,7 @@ public sealed class ItemGridScreenTests
             () => fixture.Screens.Player?.Inventory?[0].Amount == 2);
         Assert.False(fixture.Screens.Bindings.Flags["hotbar.waiting"]());
 
-        Assert.False(fixture.Screens.UseHotbar(5));
+        Assert.False(fixture.Screens.Get<HotbarWindow>().UseHotbar(5));
         Assert.Single(fixture.Connection.Sends, frame => frame.MessageId == MessageIds.UseHotbar);
         Assert.Contains("empty", fixture.Screens.Bindings.Values["hotbar.status"](), StringComparison.Ordinal);
     }
@@ -259,7 +264,7 @@ public sealed class ItemGridScreenTests
             InventorySlots((0, ClientContentFixture.Potion.Value, 3)),
             hotbar: [(2, ClientContentFixture.Potion.Value, SlotType.Inventory)]);
 
-        Assert.True(fixture.Screens.UseHotbar(2));
+        Assert.True(fixture.Screens.Get<HotbarWindow>().UseHotbar(2));
         Assert.True(fixture.Screens.Bindings.Flags["hotbar.waiting"]());
         fixture.EnqueueRejection(CryBits.Contracts.Commands.CommandRejectionReason.InvalidState);
         await fixture.WaitUntilAsync(
@@ -284,14 +289,14 @@ public sealed class ItemGridScreenTests
             InventorySlots((0, ClientContentFixture.Potion.Value, 3)),
             hotbar: [(9, ClientContentFixture.Potion.Value, SlotType.Inventory)]);
 
-        Assert.Equal(0, fixture.Screens.SelectedHotbar);
-        fixture.Screens.NextHotbar();
-        Assert.Equal(1, fixture.Screens.SelectedHotbar);
-        fixture.Screens.PreviousHotbar();
-        fixture.Screens.PreviousHotbar();
-        Assert.Equal(9, fixture.Screens.SelectedHotbar);
+        Assert.Equal(0, fixture.Screens.Get<HotbarWindow>().SelectedHotbar);
+        fixture.Screens.Get<HotbarWindow>().NextHotbar();
+        Assert.Equal(1, fixture.Screens.Get<HotbarWindow>().SelectedHotbar);
+        fixture.Screens.Get<HotbarWindow>().PreviousHotbar();
+        fixture.Screens.Get<HotbarWindow>().PreviousHotbar();
+        Assert.Equal(9, fixture.Screens.Get<HotbarWindow>().SelectedHotbar);
 
-        Assert.True(fixture.Screens.UseHotbar(fixture.Screens.SelectedHotbar));
+        Assert.True(fixture.Screens.Get<HotbarWindow>().UseHotbar(fixture.Screens.Get<HotbarWindow>().SelectedHotbar));
         FakeClientConnection.SentFrame use = await fixture.SingleSentAsync(MessageIds.UseHotbar);
         Assert.True(MessageRegistry.TryRead(MessageIds.UseHotbar, use.Payload, out object? decoded));
         Assert.Equal(9, Assert.IsType<UseHotbar>(decoded).HotbarSlot);
@@ -302,10 +307,10 @@ public sealed class ItemGridScreenTests
     {
         await using ScreenFixture fixture = await ScreenFixture.StartAsync(
             InventorySlots((0, ClientContentFixture.Potion.Value, 2)));
-        fixture.Screens.Shop = ClientContentFixture.Shop;
+        fixture.Screens.Get<ShopWindow>().Shop = ClientContentFixture.Shop;
 
-        Assert.True(fixture.Screens.ApplyGridDrop(new ItemGridDrop(
-            ClientScreens.ShopGrid, 0, ClientScreens.InventoryGrid, 1, Split: false)));
+        Assert.True(fixture.Screens.Get<ItemGrids>().Apply(new ItemGridDrop(
+            ShopWindow.ShopGrid, 0, InventoryWindow.InventoryGrid, 1, Split: false)));
         FakeClientConnection.SentFrame buy = await fixture.SingleSentAsync(MessageIds.ShopBuy);
         Assert.True(MessageRegistry.TryRead(MessageIds.ShopBuy, buy.Payload, out object? decodedBuy));
         var buyMessage = Assert.IsType<ShopBuy>(decodedBuy);
@@ -317,8 +322,8 @@ public sealed class ItemGridScreenTests
                 [(ClientContentFixture.Potion.Value, 2), (ClientContentFixture.Potion.Value, 1)])),
             () => fixture.Screens.Player?.Inventory?[1].Amount == 1);
 
-        Assert.True(fixture.Screens.ApplyGridDrop(new ItemGridDrop(
-            ClientScreens.InventoryGrid, 0, ClientScreens.ShopGrid, 0, Split: false)));
+        Assert.True(fixture.Screens.Get<ItemGrids>().Apply(new ItemGridDrop(
+            InventoryWindow.InventoryGrid, 0, ShopWindow.ShopGrid, 0, Split: false)));
         FakeClientConnection.SentFrame sell = await fixture.SingleSentAsync(MessageIds.ShopSell);
         Assert.True(MessageRegistry.TryRead(MessageIds.ShopSell, sell.Payload, out object? decodedSell));
         Assert.Equal(ClientContentFixture.Potion.Value, Assert.IsType<ShopSell>(decodedSell).Item);
@@ -330,7 +335,7 @@ public sealed class ItemGridScreenTests
         await using ScreenFixture fixture = await ScreenFixture.StartAsync(
             InventorySlots((0, ClientContentFixture.Sword.Value, 1)));
 
-        ListEntry sword = fixture.Screens.Bindings.Lists[ClientScreens.InventoryGrid]()[0];
+        ListEntry sword = fixture.Screens.Bindings.Lists[InventoryWindow.InventoryGrid]()[0];
         Assert.NotNull(sword.Equip);
         Assert.NotNull(sword.Slot);
         Assert.False(sword.Slot.IsEmpty);
@@ -343,7 +348,7 @@ public sealed class ItemGridScreenTests
         await using ScreenFixture worn = await ScreenFixture.StartAsync(
             InventorySlots(),
             EquipmentSlots((0, ClientContentFixture.Sword.Value, 1)));
-        worn.Screens.Bindings.Lists[ClientScreens.EquipmentGrid]()[0].Activate();
+        worn.Screens.Bindings.Lists[EquipmentWindow.EquipmentGrid]()[0].Activate();
         FakeClientConnection.SentFrame unequip = await worn.SingleSentAsync(MessageIds.Unequip);
         Assert.True(MessageRegistry.TryRead(MessageIds.Unequip, unequip.Payload, out object? decodedUnequip));
         Assert.Equal(EquipmentSlot.Weapon, Assert.IsType<Unequip>(decodedUnequip).Slot);
@@ -355,8 +360,8 @@ public sealed class ItemGridScreenTests
         await using ScreenFixture fixture = await ScreenFixture.StartAsync(
             InventorySlots((0, ClientContentFixture.Potion.Value, 5)));
 
-        Assert.True(fixture.Screens.ApplyGridDrop(new ItemGridDrop(
-            ClientScreens.InventoryGrid, 0, ClientScreens.InventoryGrid, 1, Split: false)));
+        Assert.True(fixture.Screens.Get<ItemGrids>().Apply(new ItemGridDrop(
+            InventoryWindow.InventoryGrid, 0, InventoryWindow.InventoryGrid, 1, Split: false)));
         Assert.True(fixture.Screens.Bindings.Flags["inventory.waiting"]());
 
         fixture.EnqueueRejection(CryBits.Contracts.Commands.CommandRejectionReason.ReservationConflict);
@@ -378,16 +383,16 @@ public sealed class ItemGridScreenTests
         await using ScreenFixture fixture = await ScreenFixture.StartAsync(
             InventorySlots((0, ClientContentFixture.Potion.Value, 3)));
 
-        Assert.True(fixture.Screens.ApplyGridDrop(new ItemGridDrop(
-            ClientScreens.InventoryGrid, 0, ClientScreens.HotbarGrid, 2, Split: false)));
-        Assert.NotEqual(string.Empty, fixture.Screens.Bindings.Lists[ClientScreens.HotbarGrid]()[2].Text);
+        Assert.True(fixture.Screens.Get<ItemGrids>().Apply(new ItemGridDrop(
+            InventoryWindow.InventoryGrid, 0, HotbarWindow.HotbarGrid, 2, Split: false)));
+        Assert.NotEqual(string.Empty, fixture.Screens.Bindings.Lists[HotbarWindow.HotbarGrid]()[2].Text);
 
         fixture.EnqueueRejection(CryBits.Contracts.Commands.CommandRejectionReason.InvalidState);
         await fixture.WaitUntilAsync(
             () => !fixture.Screens.Bindings.Flags["hotbar.waiting"](),
             "the refused binding never ended the waiting state");
 
-        Assert.Equal(string.Empty, fixture.Screens.Bindings.Lists[ClientScreens.HotbarGrid]()[2].Text);
+        Assert.Equal(string.Empty, fixture.Screens.Bindings.Lists[HotbarWindow.HotbarGrid]()[2].Text);
         Assert.Contains(
             "cannot do that",
             fixture.Screens.Bindings.Values["hotbar.status"](),
@@ -405,15 +410,15 @@ public sealed class ItemGridScreenTests
             new ClientUiLocalPlayer(),
             () => ClientContentFixture.ItemSnapshot());
 
-        Assert.True(screens.Bindings.Knows("ListName", ClientScreens.InventoryGrid));
-        Assert.True(screens.Bindings.Knows("ListName", ClientScreens.EquipmentGrid));
-        Assert.True(screens.Bindings.Knows("ListName", ClientScreens.HotbarGrid));
-        Assert.True(screens.Bindings.Knows("ListName", ClientScreens.ShopGrid));
+        Assert.True(screens.Bindings.Knows("ListName", InventoryWindow.InventoryGrid));
+        Assert.True(screens.Bindings.Knows("ListName", EquipmentWindow.EquipmentGrid));
+        Assert.True(screens.Bindings.Knows("ListName", HotbarWindow.HotbarGrid));
+        Assert.True(screens.Bindings.Knows("ListName", ShopWindow.ShopGrid));
         Assert.True(screens.Bindings.Knows("ValueName", "inventory.status"));
         Assert.True(screens.Bindings.Knows("VisibleName", "inventory.waiting"));
-        Assert.True(screens.Bindings.GridDrops.ContainsKey(ClientScreens.InventoryGrid));
-        Assert.True(screens.Bindings.GridWaiting.ContainsKey(ClientScreens.ShopGrid));
-        Assert.Empty(screens.Bindings.Lists[ClientScreens.EquipmentGrid]());
+        Assert.True(screens.Bindings.GridDrops.ContainsKey(InventoryWindow.InventoryGrid));
+        Assert.True(screens.Bindings.GridWaiting.ContainsKey(ShopWindow.ShopGrid));
+        Assert.Empty(screens.Bindings.Lists[EquipmentWindow.EquipmentGrid]());
     }
 
     private static (Guid? Item, int Amount)[] InventorySlots(

@@ -65,6 +65,12 @@ public abstract class ClientWindow(ScreenContext context) : ScreenPart(context)
     {
     }
 
+    /// <summary>Reads keys while an item window is open; every window is asked.</summary>
+    /// <param name="keys">This frame's keys.</param>
+    public virtual void ReadItemKeys(ScreenKeys keys)
+    {
+    }
+
     /// <summary>Reads keys while no window is in the way of the game.</summary>
     /// <param name="keys">This frame's keys.</param>
     public virtual void ReadWorldKeys(ScreenKeys keys)

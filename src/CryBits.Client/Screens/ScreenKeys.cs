@@ -46,4 +46,18 @@ public sealed class ScreenKeys(GumInterface ui, InputState input)
     /// <summary>Whether a bound action started in this frame.</summary>
     /// <param name="action">The action.</param>
     public bool WasPressed(InputAction action) => Input.WasPressed(action);
+
+    /// <summary>The hotbar slot whose key went down in this frame, or -1.</summary>
+    public int PressedHotbarSlot()
+    {
+        for (var index = 0; index < InputActions.Hotbar.Length; index++)
+        {
+            if (Input.WasPressed(InputActions.Hotbar[index]))
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
 }

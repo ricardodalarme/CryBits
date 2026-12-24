@@ -1,3 +1,8 @@
+using CryBits.Client.Screens.Character;
+using CryBits.Client.Screens.Equipment;
+using CryBits.Client.Screens.Hotbar;
+using CryBits.Client.Screens.Inventory;
+using CryBits.Client.Screens.Shop;
 using CryBits.Client.Screens.Trade;
 using CryBits.Client.Screens.Party;
 using CryBits.Client.Screens.Dialogue;
@@ -352,17 +357,17 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
 
         if (_inputState.WasPressed(InputAction.Inventory))
         {
-            _screens.InventoryOpen = !_screens.InventoryOpen;
+            _screens.Get<InventoryWindow>().IsOpen = !_screens.Get<InventoryWindow>().IsOpen;
         }
 
         if (_inputState.WasPressed(InputAction.Character))
         {
-            _screens.CharacterOpen = !_screens.CharacterOpen;
+            _screens.Get<CharacterWindow>().IsOpen = !_screens.Get<CharacterWindow>().IsOpen;
         }
 
         if (_inputState.WasPressed(InputAction.Equipment))
         {
-            _screens.EquipmentOpen = !_screens.EquipmentOpen;
+            _screens.Get<EquipmentWindow>().IsOpen = !_screens.Get<EquipmentWindow>().IsOpen;
         }
 
         if (_inputState.WasPressed(InputAction.Quests))
@@ -395,7 +400,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             _screens.Get<KeyBindingsWindow>().IsOpen = !_screens.Get<KeyBindingsWindow>().IsOpen;
         }
 
-        bool itemWindows = _screens.InventoryOpen || _screens.EquipmentOpen || _screens.Shop is not null;
+        bool itemWindows = _screens.Get<InventoryWindow>().IsOpen || _screens.Get<EquipmentWindow>().IsOpen || _screens.Get<ShopWindow>().IsOpen;
         bool overlayWindows = _screens.Get<QuestsWindow>().IsOpen
             || _screens.Get<CombatLogWindow>().IsOpen
             || _screens.Get<PartyWindow>().IsOpen
@@ -406,12 +411,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         if (itemWindows)
         {
             ReadItemKeys(keyboard, pad, Pressed, PadPressed);
-            if (_inputState.WasPressed(InputAction.DropItem)
-                && _interface.ActiveGridName == ClientScreens.InventoryGrid
-                && _interface.SelectedCell >= 0)
-            {
-                _screens.DropItem(_interface.SelectedCell);
-            }
+            _screens.Get<InventoryWindow>().ReadItemKeys(_keys);
         }
         else if (_screens.Get<TradeWindow>().IsOpen)
         {
@@ -446,21 +446,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
 
         if (!modal)
         {
-            int hotbarKey = PressedHotbarSlot();
-            if (hotbarKey >= 0)
-            {
-                _screens.UseHotbar(hotbarKey);
-            }
-
-            if (PadPressed(Buttons.LeftShoulder))
-            {
-                _screens.NextHotbar();
-            }
-
-            if (_previousPad.Triggers.Left <= 0.5f && pad.Triggers.Left > 0.5f)
-            {
-                _screens.UseHotbar(_screens.SelectedHotbar);
-            }
+            _screens.Get<HotbarWindow>().ReadWorldKeys(_keys);
 
             bool interactConsumed = RunModuleBindings(keyboard);
             if (_inputState.WasPressed(InputAction.Interact) && !interactConsumed)
@@ -546,31 +532,18 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             _interface.CancelGrid();
         }
 
-        int hotbarSlot = PressedHotbarSlot();
+        int hotbarSlot = _keys.PressedHotbarSlot();
         if (hotbarSlot >= 0
-            && _interface.ActiveGridName == ClientScreens.InventoryGrid
+            && _interface.ActiveGridName == InventoryWindow.InventoryGrid
             && _interface.SelectedCell >= 0)
         {
-            _screens.ApplyGridDrop(new ItemGridDrop(
-                ClientScreens.InventoryGrid,
+            _screens.Get<ItemGrids>().Apply(new ItemGridDrop(
+                InventoryWindow.InventoryGrid,
                 _interface.SelectedCell,
-                ClientScreens.HotbarGrid,
+                HotbarWindow.HotbarGrid,
                 hotbarSlot,
                 Split: false));
         }
-    }
-
-    private int PressedHotbarSlot()
-    {
-        for (var index = 0; index < InputActions.Hotbar.Length; index++)
-        {
-            if (_inputState.WasPressed(InputActions.Hotbar[index]))
-            {
-                return index;
-            }
-        }
-
-        return -1;
     }
 
     private void CloseOverlayAndItemWindows()
@@ -586,8 +559,10 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
 
     private void CloseItemWindows()
     {
-        _screens.Shop = null;
-        _screens.InventoryOpen = _screens.CharacterOpen = _screens.EquipmentOpen = false;
+        _screens.Get<ShopWindow>().IsOpen = false;
+        _screens.Get<InventoryWindow>().IsOpen = false;
+        _screens.Get<CharacterWindow>().IsOpen = false;
+        _screens.Get<EquipmentWindow>().IsOpen = false;
     }
 
     private void Stand()

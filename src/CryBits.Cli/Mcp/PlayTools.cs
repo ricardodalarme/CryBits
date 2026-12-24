@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Shop;
 using CryBits.Client.Screens.Trade;
 using CryBits.Client.Screens.Dialogue;
 using CryBits.Contracts.Events;
@@ -219,7 +220,7 @@ public sealed class PlayTools(PlaySession game)
 
         return game.With(() =>
         {
-            bool shown = answered && (who.Screens.Get<DialogueWindow>().IsOpen || who.Screens.Shop is not null);
+            bool shown = answered && (who.Screens.Get<DialogueWindow>().IsOpen || who.Screens.Get<ShopWindow>().Shop is not null);
             string lead = shown ? $"arrived, talked to {target}" : $"{walked}, but {target} did not answer";
             return $"{lead}\n{game.Dialogue(who)}\n{game.Status(who)}\n{PlaySession.News(who)}";
         });
@@ -705,7 +706,7 @@ public sealed class PlayTools(PlaySession game)
 
     private async Task EnsureShopOpenAsync(Player who, ShopDefinition shop, CancellationToken cancellationToken)
     {
-        if (game.With(() => who.Screens.Shop is { } open && open == shop.Id))
+        if (game.With(() => who.Screens.Get<ShopWindow>().Shop is { } open && open == shop.Id))
         {
             return;
         }
@@ -725,7 +726,7 @@ public sealed class PlayTools(PlaySession game)
             3,
             cancellationToken).ConfigureAwait(false);
 
-        if (game.With(() => who.Screens.Shop is { } open && open == shop.Id))
+        if (game.With(() => who.Screens.Get<ShopWindow>().Shop is { } open && open == shop.Id))
         {
             return;
         }
@@ -751,11 +752,11 @@ public sealed class PlayTools(PlaySession game)
         int rejectBefore = game.With(() => who.Rejections);
         await game.SendAsync(() => who.Session.ChooseDialogueAsync(node, opensShop.Value, cancellationToken)).ConfigureAwait(false);
         await PlaySession.UntilAsync(
-            () => game.With(() => who.Screens.Shop is not null || who.InteractionChanges > shopBefore || who.Rejections > rejectBefore),
+            () => game.With(() => who.Screens.Get<ShopWindow>().Shop is not null || who.InteractionChanges > shopBefore || who.Rejections > rejectBefore),
             3,
             cancellationToken).ConfigureAwait(false);
 
-        ContentId<ShopDefinition>? opened = game.With(() => who.Screens.Shop);
+        ContentId<ShopDefinition>? opened = game.With(() => who.Screens.Get<ShopWindow>().Shop);
         if (opened is { } actual && actual == shop.Id)
         {
             return;

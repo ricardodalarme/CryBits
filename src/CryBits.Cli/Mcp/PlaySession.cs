@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Shop;
 using CryBits.Client.Screens.Trade;
 using CryBits.Client.Screens.Quests;
 using CryBits.Client.Screens.Dialogue;
@@ -354,7 +355,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             text.AppendLine("dialogue: (none)");
         }
 
-        if (screens.Shop is { } shop)
+        if (screens.Get<ShopWindow>().Shop is { } shop)
         {
             text.AppendLine($"shop: {ShopName(shop)}");
         }

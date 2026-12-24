@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Inventory;
 using CryBits.Client.Screens.Trade;
 using CryBits.Client.Screens.Party;
 using CryBits.Client.Startup;
@@ -196,7 +197,7 @@ public sealed class PartyTradeScreenTests
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
         ClientScreens screens = fixture.Screens;
 
-        Assert.True(screens.DropItem(0, 2));
+        Assert.True(screens.Get<InventoryWindow>().DropItem(0, 2));
         FakeClientConnection.SentFrame frame = await fixture.SingleSentAsync(MessageIds.DropItem);
         Assert.True(MessageRegistry.TryRead(MessageIds.DropItem, frame.Payload, out object? decoded));
         var drop = Assert.IsType<DropItem>(decoded);

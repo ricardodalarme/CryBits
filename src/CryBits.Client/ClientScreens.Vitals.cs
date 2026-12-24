@@ -23,15 +23,6 @@ public sealed partial class ClientScreens
             ? () => TryVital(key, out _, out _)
             : null;
 
-    private Action? ResolveDynamicAction(string name) => name switch
-    {
-        "rpg.inventory_filter_next" => () => CycleCategoryFilter(ItemGridKind.Inventory, 1),
-        "rpg.inventory_filter_prev" => () => CycleCategoryFilter(ItemGridKind.Inventory, -1),
-        "rpg.shop_filter_next" => () => CycleCategoryFilter(ItemGridKind.Shop, 1),
-        "rpg.shop_filter_prev" => () => CycleCategoryFilter(ItemGridKind.Shop, -1),
-        _ => null,
-    };
-
     private IReadOnlyList<ListEntry> VitalRows()
     {
         var all = Content.Definitions.Vitals.All;
@@ -113,102 +104,4 @@ public sealed partial class ClientScreens
         return false;
     }
 
-    private string CategoryFilterText(ItemGridKind grid)
-    {
-        var filter = CategoryFilterFor(grid);
-        if (filter is not { } category)
-        {
-            return Local("ui.inventory.filter_all", "All");
-        }
-
-        return Content.Definitions.ItemCategories.TryGet(category, out var definition) && definition is not null
-            ? Text(definition.Name)
-            : Local("ui.inventory.filter_all", "All");
-    }
-
-    private void CycleCategoryFilter(ItemGridKind grid, int direction)
-    {
-        var categories = VisibleCategoryFilters();
-        if (categories.Count == 0)
-        {
-            return;
-        }
-
-        var current = CategoryFilterFor(grid);
-        var index = -1;
-        for (var candidate = 0; candidate < categories.Count; candidate++)
-        {
-            if (categories[candidate] == current)
-            {
-                index = candidate;
-                break;
-            }
-        }
-
-        // The first step moves from "All" to the first category; the wrapped list ends back at "All".
-        var next = index + direction;
-        if (index < 0)
-        {
-            next = direction > 0 ? 0 : categories.Count - 1;
-        }
-
-        if (next < 0)
-        {
-            SetCategoryFilterFor(grid, null);
-        }
-        else if (next >= categories.Count)
-        {
-            SetCategoryFilterFor(grid, null);
-        }
-        else
-        {
-            SetCategoryFilterFor(grid, categories[next]);
-        }
-    }
-
-    private IReadOnlyList<CryBits.Core.Ids.ContentId<ItemCategoryDefinition>> VisibleCategoryFilters()
-    {
-        var all = Content.Definitions.ItemCategories.Items;
-        var list = new List<CryBits.Core.Ids.ContentId<ItemCategoryDefinition>>(all.Count);
-        foreach (var definition in all)
-        {
-            if (definition.ShowAsFilter)
-            {
-                list.Add(definition.Id);
-            }
-        }
-
-        list.Sort(static (left, right) => left.Value.CompareTo(right.Value));
-        return list;
-    }
-
-    private bool FitsSelectedCategory(ItemGridKind grid, ItemDefinition item)
-    {
-        if (CategoryFilterFor(grid) is not { } filter)
-        {
-            return true;
-        }
-
-        return item.Category is { } category
-            && ItemCategoryRules.IsSameOrDescendant(Content.Definitions, category, filter);
-    }
-
-    private CryBits.Core.Ids.ContentId<ItemCategoryDefinition>? CategoryFilterFor(ItemGridKind grid) =>
-        grid == ItemGridKind.Shop ? _shopCategoryFilter : _inventoryCategoryFilter;
-
-    private void SetCategoryFilterFor(
-        ItemGridKind grid,
-        CryBits.Core.Ids.ContentId<ItemCategoryDefinition>? category)
-    {
-        if (grid == ItemGridKind.Shop)
-        {
-            _shopCategoryFilter = category;
-        }
-        else
-        {
-            _inventoryCategoryFilter = category;
-        }
-
-        Bindings.Changed();
-    }
 }
