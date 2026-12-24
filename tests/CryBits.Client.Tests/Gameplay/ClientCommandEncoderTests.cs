@@ -145,6 +145,16 @@ public sealed class ClientCommandEncoderTests
     }
 
     [Fact]
+    public void AttackWithNoTarget_IsSent()
+    {
+        var encoder = new ClientCommandEncoder(Actor, WireActor);
+        var writer = new ArrayBufferWriter<byte>();
+
+        Assert.True(encoder.TryEncode(new AttackCommand(Actor, 1, EntityHandle.None), writer, out _));
+        Assert.True(writer.WrittenCount > 0);
+    }
+
+    [Fact]
     public void SystemChatChannel_IsUnauthorized()
     {
         var encoder = CreateEncoder();

@@ -42,6 +42,9 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
 
     public void Reset() => _inputTick.Reset();
 
+    /// <summary>Targets the character a click on the world landed on.</summary>
+    public void Click(EntityKey clicked) => _screens.Get<PlayerTarget>().Select(clicked);
+
     /// <summary>Enter sends the form of a menu screen while one of its boxes is being typed in.</summary>
     public void ReadMenuKeys()
     {
@@ -125,6 +128,16 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
             target.Cycle();
         }
 
+        if (_keys.WasPressed(InputAction.TargetAlly))
+        {
+            target.CycleAlly();
+        }
+
+        if (_keys.WasPressed(InputAction.TargetClear))
+        {
+            target.Clear();
+        }
+
         // A held key keeps attacking at the weapon's pace.
         var pressed = _keys.WasPressed(InputAction.Attack);
         var repeats = !pressed && _attackWait <= 0 && _keys.Input.IsDown(InputAction.Attack);
@@ -132,7 +145,9 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
         {
             var weapon = Weapon();
             var reach = weapon is null ? ReachUnits : (weapon.RangeTiles * WorldUnits.PerTile) + BodyUnits;
-            if (target.ResolveAttack(reach) is { } foe)
+            // A shot needs nobody in reach: it flies the way the character faces.
+            var foe = target.ResolveAttack(reach);
+            if (foe is not null || weapon is { Shape: WeaponShape.Projectile })
             {
                 var ticks = weapon is { AttackTicks: > 0 }
                     ? weapon.AttackTicks
@@ -140,8 +155,13 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
 
                 // One tick to spare, so a repeat does not reach the server early.
                 _attackWait = (ticks + 1) / TicksPerSecond;
-                target.Select(foe.Key);
-                _screens.Context.Requests.Send(() => _graph.Session.AttackAsync(foe.Key));
+                if (foe is not null)
+                {
+                    target.Select(foe.Key);
+                }
+
+                var aimed = foe?.Key ?? EntityKey.Empty;
+                _screens.Context.Requests.Send(() => _graph.Session.AttackAsync(aimed));
                 if (repeats)
                 {
                     Swing();

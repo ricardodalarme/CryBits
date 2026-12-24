@@ -120,6 +120,8 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             _graph.Runtime.Events,
             interfaceFiles,
             () => _graph.Runtime.Prediction);
+        var target = _screens.Get<PlayerTarget>();
+        _world.Target = () => (target.Key, target.Friendly);
         StartSound();
         _screens.Preferences.Changed += ApplyOptions;
         ApplyOptions(_screens.Preferences.Current);
@@ -182,6 +184,12 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         {
             _world.Update(gameTime.ElapsedGameTime.TotalSeconds, _graph.Player.Key);
             _screens.Get<HudWindow>().WatchDanger(CurrentMap());
+            if (GumInterface.WorldClick is { } click)
+            {
+                var parameters = GraphicsDevice.PresentationParameters;
+                _input.Click(_world.At(click.X, click.Y, parameters.BackBufferWidth, parameters.BackBufferHeight));
+            }
+
             _input.ReadPlayKeys(gameTime.ElapsedGameTime.TotalSeconds);
         }
         else if (_screens.Get<MenusWindow>().Screen == "Hud")

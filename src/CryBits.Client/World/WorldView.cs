@@ -184,6 +184,7 @@ internal sealed partial class WorldView : IDisposable
             }
         }
 
+        AddTargetMark(overlays);
         AddProjectiles(overlays);
         AddAtmosphere(overlays, map, camera);
         SceneFrame frame = _scenes.Build(new SceneBuildRequest

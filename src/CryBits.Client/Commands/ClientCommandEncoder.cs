@@ -232,7 +232,8 @@ public sealed class ClientCommandEncoder
             return false;
         }
 
-        if (!TryResolve(command.Target, GameplayCommandKind.Attack, out uint target, out error))
+        uint target = 0;
+        if (!command.Target.IsNone && !TryResolve(command.Target, GameplayCommandKind.Attack, out target, out error))
         {
             return false;
         }

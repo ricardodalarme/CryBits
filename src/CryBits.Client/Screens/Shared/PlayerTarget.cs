@@ -14,6 +14,7 @@ public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
     /// <summary>How far, in tiles, a target stays selected before it is forgotten.</summary>
     public const int RangeTiles = 12;
 
+    private readonly PartyRoster _party = PartyRoster.Of(context);
     private EntityKey _key = EntityKey.Empty;
 
     /// <summary>The one of this window list.</summary>
@@ -68,41 +69,76 @@ public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
         Context.Changed();
     }
 
-    /// <summary>Cycles through the living NPCs and players in range, nearest first.</summary>
+    /// <summary>Whether the target is friendly: anything but a monster that attacks.</summary>
+    public bool Friendly => Entity is { } target && !IsMonster(target);
+
+    /// <summary>
+    /// Cycles through the living NPCs and players in range that are not in the party: monsters that attack
+    /// first, nearest first.
+    /// </summary>
     /// <returns><see langword="false"/> when none is near.</returns>
-    public bool Cycle()
+    public bool Cycle() => CycleThrough(Near(entity => !_party.Contains(entity.Key)));
+
+    /// <summary>
+    /// Cycles through the party members in range, in party order; without a party, through the players near,
+    /// nearest first.
+    /// </summary>
+    /// <returns><see langword="false"/> when none is near.</returns>
+    public bool CycleAlly()
     {
-        var candidates = new List<(EntityKey Key, long Distance)>();
+        var near = Near(entity => entity.Kind == EntityKind.Player
+            && (_party.Others.Count == 0 || _party.Contains(entity.Key)));
+        if (_party.Others.Count > 0)
+        {
+            // A fixed order, so the same number of presses always reaches the same friend.
+            near = [.. _party.Others.Where(near.Contains)];
+        }
+
+        return CycleThrough(near);
+    }
+
+    private List<EntityKey> Near(Func<ReplicaEntity, bool> wanted)
+    {
+        var candidates = new List<(EntityKey Key, bool Monster, long Distance)>();
         if (Context.Self is { } self)
         {
             long range = (long)RangeTiles * WorldUnits.PerTile;
             long rangeSquared = range * range;
             foreach (ReplicaEntity entity in Context.World.Entities)
             {
-                if (!IsTargetable(entity.Key, out ReplicaEntity? target) || !InRange(self, target, rangeSquared))
+                if (!IsTargetable(entity.Key, out ReplicaEntity? target) || !InRange(self, target, rangeSquared) || !wanted(target))
                 {
                     continue;
                 }
 
                 long x = target.Position.World.X - self.Position.World.X;
                 long y = target.Position.World.Y - self.Position.World.Y;
-                candidates.Add((entity.Key, (x * x) + (y * y)));
+                candidates.Add((entity.Key, IsMonster(target), (x * x) + (y * y)));
             }
         }
 
         candidates.Sort(static (left, right) =>
         {
+            if (left.Monster != right.Monster)
+            {
+                return left.Monster ? -1 : 1;
+            }
+
             var byDistance = left.Distance.CompareTo(right.Distance);
             return byDistance != 0 ? byDistance : left.Key.CompareTo(right.Key);
         });
+        return [.. candidates.Select(static candidate => candidate.Key)];
+    }
+
+    private bool CycleThrough(List<EntityKey> candidates)
+    {
         if (candidates.Count == 0)
         {
             Clear();
             return false;
         }
 
-        int current = candidates.FindIndex(candidate => candidate.Key == _key);
-        EntityKey next = candidates[(current + 1) % candidates.Count].Key;
+        EntityKey next = candidates[(candidates.IndexOf(_key) + 1) % candidates.Count];
         if (_key != next)
         {
             _key = next;
@@ -114,7 +150,7 @@ public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
 
     /// <summary>
     /// Who to attack: the target when it is within <paramref name="reachUnits"/>, otherwise the nearest
-    /// living NPC or player within reach.
+    /// living NPC or player within reach. Party members are never attacked.
     /// </summary>
     /// <param name="reachUnits">The reach in world units.</param>
     public ReplicaEntity? ResolveAttack(int reachUnits)
@@ -125,7 +161,7 @@ public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
         }
 
         long reachSquared = (long)reachUnits * reachUnits;
-        if (Entity is { } selected && InRange(self, selected, reachSquared))
+        if (Entity is { } selected && !_party.Contains(selected.Key) && InRange(self, selected, reachSquared))
         {
             return selected;
         }
@@ -134,7 +170,7 @@ public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
         long bestDistance = reachSquared;
         foreach (ReplicaEntity entity in Context.World.Entities)
         {
-            if (!IsTargetable(entity.Key, out ReplicaEntity? candidate))
+            if (!IsTargetable(entity.Key, out ReplicaEntity? candidate) || _party.Contains(entity.Key))
             {
                 continue;
             }
@@ -167,8 +203,8 @@ public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
         var self = Context.Player.Key;
         switch (raised.Kind)
         {
-            // Healing starts no fight and picks no target.
-            case ClientEventKind.Damage when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Subject == self && raised.Target != self:
+            // Healing starts no fight and picks no target, and a chosen party member stays chosen.
+            case ClientEventKind.Damage when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Subject == self && raised.Target != self && !_party.Contains(_key):
                 Select(raised.Target);
                 break;
             case ClientEventKind.Damage when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Target == self && Key.IsEmpty:
@@ -204,6 +240,11 @@ public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
         target = entity;
         return true;
     }
+
+    private bool IsMonster(ReplicaEntity entity) =>
+        entity.Npc is { } npc
+        && Context.Content.Definitions.Npcs.TryGet(npc, out var definition)
+        && definition.Behavior != NpcBehavior.Idle;
 
     private static bool InRange(ReplicaEntity self, ReplicaEntity other, long rangeSquared)
     {

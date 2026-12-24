@@ -626,6 +626,8 @@
     "ui.item.weapon.shape.Circle": "Sweeps all around",
     "ui.item.weapon.shape.Projectile": "Shoots arrows",
     "ui.item.weapon.reach": "Reach {0}",
-    "ui.item.weapon.speed": "{0} attacks per second"
+    "ui.item.weapon.speed": "{0} attacks per second",
+    "ui.input.TargetAlly": "Next ally",
+    "ui.input.TargetClear": "Clear target"
   }
 }

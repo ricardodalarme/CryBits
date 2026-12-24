@@ -115,6 +115,12 @@ public enum InputAction : byte
 
     /// <summary>Press to open or close the spell book.</summary>
     Spells = 34,
+
+    /// <summary>Press to cycle the current target through the party, or the players near.</summary>
+    TargetAlly = 35,
+
+    /// <summary>Press to forget the current target.</summary>
+    TargetClear = 36,
 }
 
 /// <summary>Stable groupings of <see cref="InputAction"/> values.</summary>
@@ -157,6 +163,8 @@ public static class InputActions
         InputAction.DropItem,
         InputAction.CombatLog,
         InputAction.Spells,
+        InputAction.TargetAlly,
+        InputAction.TargetClear,
     ];
 
     /// <summary>The hotbar bindings in slot order; index zero is <see cref="InputAction.Hotbar1"/>.</summary>

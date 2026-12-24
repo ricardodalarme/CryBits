@@ -626,6 +626,8 @@
     "ui.item.weapon.shape.Circle": "Varre ao redor",
     "ui.item.weapon.shape.Projectile": "Atira flechas",
     "ui.item.weapon.reach": "Alcance {0}",
-    "ui.item.weapon.speed": "{0} ataques por segundo"
+    "ui.item.weapon.speed": "{0} ataques por segundo",
+    "ui.input.TargetAlly": "Próximo aliado",
+    "ui.input.TargetClear": "Limpar alvo"
   }
 }
