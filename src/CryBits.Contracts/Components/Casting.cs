@@ -15,6 +15,7 @@ namespace CryBits.Contracts.Components;
 /// <param name="Remaining">World units left before it falls.</param>
 /// <param name="Hits">How many more characters it may hit.</param>
 /// <param name="LastHit">The character it passed through last, which is not hit again.</param>
+/// <param name="Map">The map it flies over.</param>
 public readonly record struct Projectile(
     ContentId<SpellDefinition> Spell,
     EntityHandle Target,
@@ -24,7 +25,8 @@ public readonly record struct Projectile(
     int VelocityY,
     int Remaining,
     int Hits,
-    EntityHandle LastHit)
+    EntityHandle LastHit,
+    MapId Map)
 {
     /// <summary>Whether the slot holds no projectile.</summary>
     public bool IsEmpty => Spell.IsEmpty;

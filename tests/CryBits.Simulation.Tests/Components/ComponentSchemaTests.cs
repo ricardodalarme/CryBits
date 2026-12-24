@@ -145,7 +145,7 @@ public sealed class ComponentSchemaTests
             (ComponentId.StatusImmunity, nameof(StatusImmunity), 128),
             (ComponentId.PendingLevelReward, nameof(PendingLevelReward), 8),
             (ComponentId.Spellbook, nameof(Spellbook), 768),
-            (ComponentId.Casting, nameof(Casting), 272),
+            (ComponentId.Casting, nameof(Casting), 336),
         ];
 
         var schemas = ComponentSchemaCatalog.All;
