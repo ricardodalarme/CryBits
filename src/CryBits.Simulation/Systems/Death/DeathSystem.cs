@@ -423,9 +423,11 @@ public sealed class DeathSystem : ISystem
 
         var found = killer;
         var most = 0;
-        foreach (var entry in world.Read<NpcMind>(victim).Threat)
+        var mind = world.Read<NpcMind>(victim);
+        for (var slot = 0; slot < NpcMind.ThreatCapacity; slot++)
         {
-            if (entry.Amount > most && !entry.Foe.IsNone && world.Entities.IsAlive(entry.Foe)
+            var entry = mind.Threat[slot];
+            if (mind.HarmedBy(slot) && entry.Amount > most && !entry.Foe.IsNone && world.Entities.IsAlive(entry.Foe)
                 && world.Has<PlayerProfile>(entry.Foe))
             {
                 (found, most) = (entry.Foe, entry.Amount);

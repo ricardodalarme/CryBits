@@ -26,21 +26,23 @@ internal static class Factions
         && (Hunts(first, second) || Hunts(second, first));
 
     /// <summary>
-    /// Whether an NPC's sweep, shot or spell can land on someone: any player, an enemy, or whoever hurt it.
+    /// Whether an NPC's sweep, shot or spell can land on someone: an enemy, whoever it is angry at, and any
+    /// player when it attacks players on sight.
     /// </summary>
     internal static bool MayStrike(ContentSnapshot content, World world, EntityHandle npc, EntityHandle target)
     {
         if (world.Has<PlayerProfile>(target))
         {
-            return true;
+            if (Of(content, world, npc)?.Behavior == NpcBehavior.Aggressive)
+            {
+                return true;
+            }
         }
-
-        if (!world.Has<NpcState>(target))
+        else if (!world.Has<NpcState>(target))
         {
             return false;
         }
-
-        if (Hostile(content, world, npc, target))
+        else if (Hostile(content, world, npc, target))
         {
             return true;
         }
