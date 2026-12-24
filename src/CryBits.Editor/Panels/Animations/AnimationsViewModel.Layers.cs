@@ -228,7 +228,8 @@ public sealed partial class AnimationsViewModel
             return null;
         }
 
-        if (asset.SpriteSheet is not null)
+        // A plain image is one held picture, never a sheet to cut.
+        if (asset.SpriteSheet is not null || asset.Kind == AssetKind.Texture)
         {
             return asset;
         }

@@ -105,19 +105,33 @@ public static class LayerPreview
         foreach (var layer in layers.OrderBy(layer => layer.Layer.OrderFor(facing)))
         {
             var theirs = layer.Asset.SpriteSheet;
-            if (theirs is null
-                || (!theirs.TryGetAnimation(animation, out var played) && !theirs.TryGetAnimation("idle", out played)))
+            AnimationFrame frame;
+            AnimationFrame? before = null;
+            if (theirs is null)
+            {
+                // One image shows whole, and only a held layer may be one.
+                if (layer.Layer.HeldAt == AnchorPoint.None)
+                {
+                    continue;
+                }
+
+                frame = new AnimationFrame(0, 0, layer.Asset.Width, layer.Asset.Height, 1);
+            }
+            else if (theirs.TryGetAnimation(animation, out var played) || theirs.TryGetAnimation("idle", out played))
+            {
+                var row = Row(sheet.Directions, direction, theirs.Directions);
+                var picture = pictureOf(layer.Asset, played!, row);
+                var count = played!.FramesPerDirection(theirs.Directions);
+                frame = layer.Asset.Frames[played.FrameIndices[(row * count) + picture]];
+                if (count > 1)
+                {
+                    before = layer.Asset.Frames[played.FrameIndices[(row * count) + ((picture + count - 1) % count)]];
+                }
+            }
+            else
             {
                 continue;
             }
-
-            var row = Row(sheet.Directions, direction, theirs.Directions);
-            var picture = pictureOf(layer.Asset, played!, row);
-            var count = played!.FramesPerDirection(theirs.Directions);
-            var frame = layer.Asset.Frames[played.FrameIndices[(row * count) + picture]];
-            var before = count > 1
-                ? layer.Asset.Frames[played.FrameIndices[(row * count) + ((picture + count - 1) % count)]]
-                : (AnimationFrame?)null;
 
             // Layers meet at their pivots, as in the game.
             var x = body.PivotX - layer.Asset.PivotX;
@@ -125,8 +139,8 @@ public static class LayerPreview
             if (layer.Layer.HeldAt is var held and not AnchorPoint.None)
             {
                 var (atX, atY) = SheetAnchors.On(body, pose, direction, held);
-                var grip = theirs.AnchorOn(frame, held) ?? (frame.Width / 2, frame.Height / 2);
-                var flipped = theirs.Directions == SpriteSheetDirections.One
+                var grip = theirs?.AnchorOn(frame, held) ?? (frame.Width / 2, frame.Height / 2);
+                var flipped = theirs is null or { Directions: SpriteSheetDirections.One }
                     && SheetAnchors.FacesLeft(sheet.Directions, direction);
                 x = atX - (flipped ? frame.Width - grip.X : grip.X);
                 y = atY - grip.Y;
