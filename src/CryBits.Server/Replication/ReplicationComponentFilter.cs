@@ -58,6 +58,9 @@ public record ReplicationComponentFilter
             case SnapshotComponentId.Appearance:
                 return true;
 
+            case SnapshotComponentId.ActiveStatuses:
+                return kind is EntityKind.Player or EntityKind.Npc;
+
             case SnapshotComponentId.PlayerProfile:
                 return kind == EntityKind.Player;
 

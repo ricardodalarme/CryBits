@@ -244,7 +244,10 @@ public static class CharacterStateJson
                 section.Data))],
             [.. state.Stats.Select(stat => new NamedStatDocument(stat.Key, stat.Value))],
             [.. state.CustomEquipment.Select(slot => new CustomEquipmentSlotDocument(slot.SlotKey, slot.Copy, slot.Item.Value))],
-            [.. state.CustomVitals.Select(vital => new NamedVitalDocument(vital.Key, vital.Value))]);
+            [.. state.CustomVitals.Select(vital => new NamedVitalDocument(vital.Key, vital.Value))],
+            state.ActiveStatuses.IsEmpty
+                ? null
+                : [.. state.ActiveStatuses.Select(s => new ActiveStatusDocument(s.Key, s.Caster.Value, s.RemainingTicks, s.ShieldRemaining, s.Stacks, s.CountsOffline))]);
 
         return JsonSerializer.Serialize(document, CharacterStateJsonContext.Default.CharacterStateDocumentV5);
     }
@@ -705,7 +708,8 @@ public static class CharacterStateJson
             document.Sections,
             document.Stats,
             document.CustomEquipment,
-            document.CustomVitals);
+            document.CustomVitals,
+            document.ActiveStatuses);
     }
 
     private static bool ValidateDocumentParts(
@@ -747,7 +751,8 @@ public static class CharacterStateJson
         ModuleSectionDocument[]? sections,
         NamedStatDocument[]? stats,
         CustomEquipmentSlotDocument[]? customEquipment,
-        NamedVitalDocument[]? customVitals)
+        NamedVitalDocument[]? customVitals,
+        ActiveStatusDocument[]? activeStatuses = null)
     {
         var equipment = ImmutableArray.CreateBuilder<EquipmentSlotState>(equipmentSlots?.Length ?? 0);
         foreach (var slot in equipmentSlots ?? [])
@@ -831,6 +836,23 @@ public static class CharacterStateJson
             namedVitals.Add(new CustomVitalState(vital.Key, vital.Value));
         }
 
+        var savedStatuses = ImmutableArray.CreateBuilder<ActiveStatusState>(activeStatuses?.Length ?? 0);
+        foreach (var st in activeStatuses ?? [])
+        {
+            if (st is null || string.IsNullOrWhiteSpace(st.Key) || st.Stacks == 0)
+            {
+                continue;
+            }
+
+            savedStatuses.Add(new ActiveStatusState(
+                st.Key,
+                new EntityKey(st.Caster),
+                Math.Max(0L, st.RemainingTicks),
+                Math.Max(0, st.ShieldRemaining),
+                st.Stacks,
+                st.CountsOffline));
+        }
+
         var customSlots = ImmutableArray.CreateBuilder<CustomEquipmentSlotState>(customEquipment?.Length ?? 0);
         foreach (var slot in customEquipment ?? [])
         {
@@ -882,7 +904,8 @@ public static class CharacterStateJson
                     moduleSections.ToImmutable(),
                     namedStats.ToImmutable(),
                     customSlots.ToImmutable(),
-                    namedVitals.ToImmutable()));
+                    namedVitals.ToImmutable(),
+                    savedStatuses.ToImmutable()));
         }
         catch (ArgumentException exception)
         {

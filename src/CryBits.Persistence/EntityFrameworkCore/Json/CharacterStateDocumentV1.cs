@@ -289,6 +289,7 @@ internal sealed record CharacterStateDocumentV4(
 /// <param name="Stats">The allocated values of content-defined stats, by key.</param>
 /// <param name="CustomEquipment">The occupied content-defined equipment slots.</param>
 /// <param name="CustomVitals">The current values of content-defined vital pools, by key.</param>
+/// <param name="ActiveStatuses">Active status effects persisted across logout/login, or null when absent.</param>
 internal sealed record CharacterStateDocumentV5(
     int SchemaVersion,
     Guid Zone,
@@ -316,7 +317,23 @@ internal sealed record CharacterStateDocumentV5(
     ModuleSectionDocument[] Sections,
     NamedStatDocument[]? Stats,
     CustomEquipmentSlotDocument[]? CustomEquipment,
-    NamedVitalDocument[]? CustomVitals);
+    NamedVitalDocument[]? CustomVitals,
+    ActiveStatusDocument[]? ActiveStatuses = null);
+
+/// <summary>The storage shape of one persisted active status effect.</summary>
+/// <param name="Key">The stable status definition key.</param>
+/// <param name="Caster">The caster's durable identity, or empty.</param>
+/// <param name="RemainingTicks">Remaining duration in simulation ticks (0 = permanent).</param>
+/// <param name="ShieldRemaining">Remaining absorptive shield hit points.</param>
+/// <param name="Stacks">Stack count (1..99).</param>
+/// <param name="CountsOffline">Whether remaining time decreases while logged out.</param>
+internal sealed record ActiveStatusDocument(
+    string Key,
+    Guid Caster,
+    long RemainingTicks,
+    int ShieldRemaining,
+    byte Stacks,
+    bool CountsOffline);
 
 /// <summary>The storage shape of one content-defined vital value.</summary>
 /// <param name="Key">The stable vital key.</param>

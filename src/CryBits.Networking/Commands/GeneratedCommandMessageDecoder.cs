@@ -144,12 +144,42 @@ public sealed class GeneratedCommandMessageDecoder
             GameplayCommandKind.BindHotbar => ValidateBindHotbar(decoded, expectedActor, out command, out error),
             GameplayCommandKind.DialogueChoose => ValidateDialogueChoose(decoded, expectedActor, out command, out error),
             GameplayCommandKind.AllocateStat => ValidateAllocateStat(decoded, expectedActor, out command, out error),
+            GameplayCommandKind.CancelStatus => ValidateCancelStatus(decoded, expectedActor, out command, out error),
             _ => Fail(
                 GameplayCommandDecodeErrorCode.UnknownMessageId,
                 "The command kind is not declared by the gameplay schema.",
                 out command,
                 out error),
         };
+    }
+
+    private static bool ValidateCancelStatus(
+        object? decoded,
+        uint expectedActor,
+        out DecodedGameplayCommand command,
+        out GameplayCommandDecodeError error)
+    {
+        if (decoded is not CancelStatus cancel)
+        {
+            return WrongPayload(out command, out error);
+        }
+
+        if (!ValidateIdentity(cancel.Actor, cancel.Sequence, expectedActor, out error))
+        {
+            command = default;
+            return false;
+        }
+
+        if (cancel.StatusId == Guid.Empty)
+        {
+            return Fail(
+                GameplayCommandDecodeErrorCode.OutOfRange,
+                "CancelStatus requires a non-empty status identity.",
+                out command,
+                out error);
+        }
+
+        return Succeed(GameplayCommandKind.CancelStatus, cancel.Actor, cancel.Sequence, cancel, out command, out error);
     }
 
     private static bool ValidateMove(

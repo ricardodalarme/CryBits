@@ -1,5 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Simulation.Systems.Common;
+using CryBits.Simulation.Systems.Statuses;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -168,7 +169,8 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 & zone.World.Add(handle, components.QuestLog)
                 & zone.World.Add(handle, new Combat(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks))
                 & zone.World.Add(handle, BuildCustomVitals(content, spawn))
-                & zone.World.Add(handle, new MapAreaContact(0));
+                & zone.World.Add(handle, new MapAreaContact(0))
+                & zone.World.Add(handle, BuildActiveStatuses(content, spawn, tick));
 
             if (!complete)
             {
@@ -223,6 +225,61 @@ public sealed class CharacterSpawner : ICharacterSpawner
         }
 
         return CustomVitalsRules.CreateFromContent(content, saved);
+    }
+
+    private ActiveStatuses BuildActiveStatuses(ContentSnapshot content, CharacterSpawnRequest spawn, Tick tick)
+    {
+        if (spawn.State.ActiveStatuses.IsDefaultOrEmpty)
+        {
+            return ActiveStatuses.Empty;
+        }
+
+        var nowUtc = TimeProvider.System.GetUtcNow();
+        var offlineSeconds = Math.Max(0.0, (nowUtc - spawn.State.LastSeenAt).TotalSeconds);
+        var offlineTicks = (long)(offlineSeconds * 20.0);
+
+        var result = ActiveStatuses.Empty;
+        var slotIndex = 0;
+        foreach (var saved in spawn.State.ActiveStatuses)
+        {
+            if (slotIndex >= ActiveStatuses.Capacity)
+            {
+                break;
+            }
+
+            var def = StatusRules.FindByKey(content, saved.Key);
+            if (def is null)
+            {
+                _logger.LogWarning(
+                    "The saved status '{StatusKey}' of character {CharacterId} is no longer defined by the content and is ignored.",
+                    saved.Key,
+                    spawn.CharacterId);
+                continue;
+            }
+
+            long expiresAt = 0;
+            if (saved.RemainingTicks > 0)
+            {
+                var remaining = saved.CountsOffline ? saved.RemainingTicks - offlineTicks : saved.RemainingTicks;
+                if (remaining <= 0)
+                {
+                    continue;
+                }
+
+                expiresAt = tick.Value + remaining;
+            }
+
+            var nextPulse = def.PeriodicIntervalTicks > 0 ? tick.Value + def.PeriodicIntervalTicks : 0L;
+            result = result.WithSlot(slotIndex++, new StatusInstance(
+                def.Id,
+                saved.Caster,
+                expiresAt,
+                nextPulse,
+                saved.ShieldRemaining,
+                saved.Stacks));
+        }
+
+        return result;
     }
 
     private EquipmentState RestoreEquipment(

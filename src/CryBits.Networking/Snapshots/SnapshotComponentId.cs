@@ -105,8 +105,14 @@ public static class SnapshotComponentId
     /// <summary>The rectangular map area an entity is inside. Server-only.</summary>
     public const ushort MapAreaContact = 21;
 
+    /// <summary>Active status effects on an entity. Public for players and NPCs.</summary>
+    public const ushort ActiveStatuses = 22;
+
+    /// <summary>Diminishing-returns and immunity timers. Server-only.</summary>
+    public const ushort StatusImmunity = 23;
+
     /// <summary>The highest id this build declares.</summary>
-    public const ushort Highest = MapAreaContact;
+    public const ushort Highest = StatusImmunity;
 
     /// <summary>Returns whether this build declares <paramref name="id"/>.</summary>
     /// <param name="id">Component id to test.</param>

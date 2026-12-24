@@ -165,7 +165,11 @@ public static class CharacterSnapshotProjector
                 ProjectSections(baseline.State.Sections, snapshot.Sections),
                 ProjectStats(baseline.State.Stats, snapshot.Stats),
                 ProjectCustomEquipment(baseline.State.CustomEquipment, snapshot.CustomEquipment),
-                ProjectCustomVitals(baseline.State.CustomVitals, snapshot.CustomVitals));
+                ProjectCustomVitals(baseline.State.CustomVitals, snapshot.CustomVitals),
+                snapshot.ActiveStatuses.IsDefaultOrEmpty
+                    ? ImmutableArray<ActiveStatusState>.Empty
+                    : [.. snapshot.ActiveStatuses.Select(static s => new ActiveStatusState(
+                        s.Key, s.Caster, s.RemainingTicks, s.ShieldRemaining, s.Stacks, s.CountsOffline))]);
             return true;
         }
         catch (ArgumentException)

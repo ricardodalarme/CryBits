@@ -1032,6 +1032,25 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
             cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Requests cancellation of one of the local player's own positive active statuses.</summary>
+    /// <param name="statusId">The status definition identity to cancel.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the request was sent.</returns>
+    public async Task<ClientCommandResult> CancelStatusAsync(
+        ContentId<StatusDefinition> statusId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_session.CanSendCommands || _connection is null)
+        {
+            return ClientCommandResult.Fail("The session is not live.");
+        }
+
+        return await SendCommandAsync(
+            (actor, sequence) => new CancelStatusCommand(actor, sequence, statusId),
+            "status cancellation",
+            cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Sends one module command of the local player.</summary>
     /// <typeparam name="T">The module command type.</typeparam>
     /// <param name="command">The command value; entity handles name session aliases.</param>

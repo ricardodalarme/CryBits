@@ -195,6 +195,7 @@ public sealed class ClientCommandEncoder
             TradeConfirmCommand confirm => EncodeTradeConfirm(confirm, destination, out error),
             TradeCancelCommand cancel => EncodeTargetCommand(cancel.Actor, cancel.Sequence, cancel.Target, GameplayCommandKind.TradeCancel, destination, out error),
             AllocateStatCommand allocate => EncodeAllocateStat(allocate, destination, out error),
+            CancelStatusCommand cancel => EncodeCancelStatus(cancel, destination, out error),
             InteractCommand interact => EncodeInteract(interact, destination, out error),
             MoveItemCommand move => Validate(move.Actor, move.Sequence, GameplayCommandKind.MoveItem, out error)
                 && Frame(GameplayCommandKind.MoveItem, new MoveItem(_wireActor.Value, move.Sequence, move.From, move.To, move.Amount), move.Sequence, destination, out error),
@@ -394,6 +395,17 @@ public sealed class ClientCommandEncoder
             (AttributeKind)(byte)command.Attribute,
             command.StatKey ?? string.Empty);
         return Frame(GameplayCommandKind.AllocateStat, message, command.Sequence, destination, out error);
+    }
+
+    private bool EncodeCancelStatus(CancelStatusCommand command, IBufferWriter<byte> destination, out CommandEncodeError error)
+    {
+        if (!Validate(command.Actor, command.Sequence, GameplayCommandKind.CancelStatus, out error))
+        {
+            return false;
+        }
+
+        var message = new CancelStatus(_wireActor.Value, command.Sequence, command.StatusId.Value);
+        return Frame(GameplayCommandKind.CancelStatus, message, command.Sequence, destination, out error);
     }
 
     private bool EncodePartyLeave(PartyLeaveCommand command, IBufferWriter<byte> destination, out CommandEncodeError error)
@@ -663,6 +675,10 @@ public sealed class ClientCommandEncoder
             case AllocateStatCommand allocate:
                 kind = GameplayCommandKind.AllocateStat;
                 sequence = allocate.Sequence;
+                return true;
+            case CancelStatusCommand cancel:
+                kind = GameplayCommandKind.CancelStatus;
+                sequence = cancel.Sequence;
                 return true;
             default:
                 kind = default;

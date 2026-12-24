@@ -100,6 +100,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
         QuestLogView? questLog = null;
         HotbarView? hotbar = null;
         CustomVitalsView? customVitals = null;
+        ActiveStatusesView? activeStatuses = null;
 
         var offset = 0;
         while (components.Length - offset >= EntryHeaderSize)
@@ -273,6 +274,35 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 
                     break;
 
+                case SnapshotComponentId.ActiveStatuses:
+                    if (body.Length >= 1)
+                    {
+                        const int entrySize = 16 + 16 + 8 + 4 + 1;
+                        var count = body[0];
+                        if (count <= 16 && body.Length == 1 + (count * entrySize))
+                        {
+                            var entries = ImmutableArray.CreateBuilder<ActiveStatusView>(count);
+                            var statusOffset = 1;
+                            for (var index = 0; index < count; index++)
+                            {
+                                var statusId = new ContentId<StatusDefinition>(new Guid(body.Slice(statusOffset, 16)));
+                                statusOffset += 16;
+                                var caster = new EntityKey(new Guid(body.Slice(statusOffset, 16)));
+                                statusOffset += 16;
+                                var expiresAt = BinaryPrimitives.ReadInt64LittleEndian(body[statusOffset..]);
+                                statusOffset += 8;
+                                var shield = BinaryPrimitives.ReadInt32LittleEndian(body[statusOffset..]);
+                                statusOffset += 4;
+                                var stacks = body[statusOffset++];
+                                entries.Add(new ActiveStatusView(statusId, caster, expiresAt, shield, stacks));
+                            }
+
+                            activeStatuses = new ActiveStatusesView(entries.MoveToImmutable());
+                        }
+                    }
+
+                    break;
+
                 default:
                     // Unknown component: forward compatible by design.
                     break;
@@ -290,6 +320,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
             QuestLog = questLog,
             Hotbar = hotbar,
             CustomVitals = customVitals,
+            ActiveStatuses = activeStatuses,
         };
     }
 
