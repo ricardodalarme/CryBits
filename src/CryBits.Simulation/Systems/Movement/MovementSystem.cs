@@ -11,6 +11,7 @@ using CryBits.Simulation.Ecs;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Events;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Statuses;
 using CryBits.Simulation.Variables;
@@ -49,14 +50,17 @@ public sealed class MovementSystem : ISystem
 
     private readonly VariableStore? _variables;
     private readonly IPartyQuery? _parties;
+    private readonly EventStage? _stage;
     private MapCatalogCollision? _collision;
     private ContentSnapshot? _collisionContent;
 
     /// <summary>Initializes the movement system.</summary>
     /// <param name="variables">Optional variable store for warp condition checks.</param>
     /// <param name="parties">Optional party query for warp condition checks.</param>
-    public MovementSystem(VariableStore? variables = null, IPartyQuery? parties = null)
+    /// <param name="stage">Who events are walking.</param>
+    public MovementSystem(VariableStore? variables = null, IPartyQuery? parties = null, EventStage? stage = null)
     {
+        _stage = stage;
         _variables = variables;
         _parties = parties;
     }
@@ -79,8 +83,15 @@ public sealed class MovementSystem : ISystem
         {
             var movement = world.Read<MovementComponent>(handle);
             if ((world.Has<VitalsComponent>(handle) && world.Read<VitalsComponent>(handle).IsDead)
-                || StatusRules.HasRestriction(context.Content, world, handle, CryBits.Content.Definitions.StatusRestriction.CannotMove)
-                || (world.Has<EventViews>(handle) && world.Read<EventViews>(handle).Prompt.IsOpen))
+                || StatusRules.HasRestriction(context.Content, world, handle, CryBits.Content.Definitions.StatusRestriction.CannotMove))
+            {
+                Stop(world, handle, movement);
+            }
+            else if (TryGetScene(world, handle, out var scene))
+            {
+                WalkScene(context, world, handle, movement, scene);
+            }
+            else if (world.Has<EventViews>(handle) && world.Read<EventViews>(handle).Prompt.IsOpen)
             {
                 Stop(world, handle, movement);
             }
@@ -218,6 +229,60 @@ public sealed class MovementSystem : ISystem
         }
 
         WriteMovement(world, handle, movement with { Heading = moved ? heading.Value : (byte)0, Moving = moved });
+    }
+
+    private bool TryGetScene(World world, EntityHandle handle, out SceneWalk walk)
+    {
+        walk = default;
+        if (_stage is null || !_stage.TryGetWalk(handle, out walk))
+        {
+            return false;
+        }
+
+        // A fight matters more than a scene, and a walk ends where its map does.
+        if ((world.Has<NpcState>(handle) && world.Read<NpcState>(handle).Target != EntityHandle.None)
+            || world.Read<Position>(handle).Map != walk.Map)
+        {
+            _stage.Stop(handle);
+            return false;
+        }
+
+        return true;
+    }
+
+    private void WalkScene(
+        in SystemContext context, World world, EntityHandle handle, MovementComponent movement, in SceneWalk scene)
+    {
+        var from = world.Read<Position>(handle).World;
+        var x = scene.Target.X - from.X;
+        var y = scene.Target.Y - from.Y;
+        var distance = IntegerMath.Sqrt(((long)x * x) + ((long)y * y));
+        var walk = Math.Min(context.Content.Rules.Movement.WalkUnitsPerTick, FreeMovementKernel.MaxSpeed);
+        var speed = (int)Math.Min(distance, StatusRules.ScaleMoveSpeed(context.Content, world, handle, walk));
+        if (scene.Arrived || speed <= 0)
+        {
+            _stage!.Arrive(handle, keep: world.Has<NpcState>(handle));
+            Stop(world, handle, movement);
+            return;
+        }
+
+        var heading = Heading.FromVector(x, y);
+        var moved = Step(context, world, handle, heading, speed);
+        var arrived = !moved || distance <= speed;
+        if (arrived)
+        {
+            _stage!.Arrive(handle, keep: world.Has<NpcState>(handle));
+        }
+
+        // Ending with no heading keeps a player from coasting on after the scene.
+        WriteMovement(world, handle, movement with
+        {
+            Heading = arrived ? (byte)0 : heading.Value,
+            Moving = moved,
+            NextHeading = 0,
+            NextSequence = 0,
+            CoastTicks = 0,
+        });
     }
 
     private static void Stop(World world, EntityHandle handle, MovementComponent movement) =>

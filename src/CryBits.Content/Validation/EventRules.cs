@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Core.Math;
 
 namespace CryBits.Content.Validation;
 
@@ -331,6 +332,19 @@ internal static class EventRules
                 case SoundCommand sound
                     when !context.Snapshot.Assets.TryGet(sound.Sound, out var asset) || asset.Kind != AssetKind.Sound:
                     Fail("plays something that is not a sound asset.");
+                    break;
+                case ShopCommand shop when !context.Definitions.Shops.TryGet(shop.Shop, out _):
+                    Fail("opens a shop that does not exist. Pick one of the game's shops.");
+                    break;
+                case WalkCommand walk when !walk.Npc.IsEmpty && !context.Definitions.Npcs.TryGet(walk.Npc, out _):
+                    Fail("walks an NPC that does not exist.");
+                    break;
+                case WalkCommand walk when walk.Tiles is < 1 or > WalkCommand.MaxTiles
+                        || walk.Direction is Direction.None or > Direction.Left:
+                    Fail(FormattableString.Invariant($"walks up, down, left or right for 1 to {WalkCommand.MaxTiles} tiles."));
+                    break;
+                case FaceCommand face when !face.Npc.IsEmpty && !context.Definitions.Npcs.TryGet(face.Npc, out _):
+                    Fail("turns an NPC that does not exist.");
                     break;
                 case WaitCommand wait when wait.Ticks is < 1 or > 18000:
                     Fail("waits for 1 to 18000 ticks.");

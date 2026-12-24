@@ -771,6 +771,7 @@ internal static class DefinitionMapper
                     : AuthoringValues.Enum<EventTrigger>(diagnostics, page.Trigger, at, "trigger"),
                 Picture = picture is { } asset ? new AssetId(asset) : AssetId.Empty,
                 Blocks = page?.Blocks ?? false,
+                HoldsPlayer = page?.HoldsPlayer ?? false,
                 Layer = string.IsNullOrWhiteSpace(page?.Layer)
                     ? EventLayer.Same
                     : AuthoringValues.Enum<EventLayer>(diagnostics, page.Layer, at, "layer"),
@@ -817,6 +818,9 @@ internal static class DefinitionMapper
             }
 
             LocalizationKey Line() => new(AuthoringValues.Text(diagnostics, dto?.Text, at, "text"));
+
+            ContentId<NpcDefinition> Npc() =>
+                new(AuthoringValues.OptionalGuid(diagnostics, dto?.Npc, at, "npc") ?? Guid.Empty);
 
             switch (dto?.Do?.Trim().ToLowerInvariant())
             {
@@ -865,6 +869,19 @@ internal static class DefinitionMapper
                 case "notice":
                     commands.Add(new NoticeCommand(Line()));
                     break;
+                case "shop":
+                    commands.Add(new ShopCommand(new ContentId<ShopDefinition>(
+                        AuthoringValues.RequiredGuid(diagnostics, dto.Shop, at, "shop"))));
+                    break;
+                case "walk":
+                    commands.Add(new WalkCommand(
+                        Npc(), AuthoringValues.Enum<Direction>(diagnostics, dto.Direction, at, "direction"), dto.Tiles ?? 0));
+                    break;
+                case "face":
+                    commands.Add(new FaceCommand(Npc(), string.IsNullOrWhiteSpace(dto.Direction)
+                        ? Direction.None
+                        : AuthoringValues.Enum<Direction>(diagnostics, dto.Direction, at, "direction")));
+                    break;
                 case "sound":
                     commands.Add(new SoundCommand(
                         new AssetId(AuthoringValues.RequiredGuid(diagnostics, dto.Sound, at, "sound"))));
@@ -874,7 +891,7 @@ internal static class DefinitionMapper
                         CompileDiagnosticCodes.InvalidValue,
                         FormattableString.Invariant($"The event command '{dto?.Do}' is not known."),
                         at,
-                        "Use effects, say, choices, if, repeat, break, call, notice, sound, wait or end.");
+                        "Use effects, say, choices, if, repeat, break, call, notice, sound, shop, walk, face, wait or end.");
                     break;
             }
         }

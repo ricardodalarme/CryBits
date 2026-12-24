@@ -83,6 +83,8 @@ internal sealed class EventPageDto
 
     public bool? Blocks { get; set; }
 
+    public bool? HoldsPlayer { get; set; }
+
     public string? Layer { get; set; }
 
     public List<EventCommandDto>? Commands { get; set; }
@@ -111,6 +113,14 @@ internal sealed class EventCommandDto
     public string? Sound { get; set; }
 
     public string? Event { get; set; }
+
+    public string? Shop { get; set; }
+
+    public string? Npc { get; set; }
+
+    public string? Direction { get; set; }
+
+    public int? Tiles { get; set; }
 }
 
 internal sealed class EventChoiceDto

@@ -1,0 +1,176 @@
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Maps;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
+using CryBits.Contracts.Movement;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Tests.Systems.Core;
+using CryBits.Simulation.Tests.Systems.Dialogues;
+using Kit = CryBits.Simulation.Tests.Systems.Dialogues.DialogueQuestTestKit;
+
+namespace CryBits.Simulation.Tests.Systems.Events;
+
+public sealed class EventSceneTests
+{
+    private static readonly ContentId<EventDefinition> Scene = new(Guid.Parse("e0000000-0000-4000-8000-0000000000a1"));
+    private static readonly TilePosition Start = new(3, 4);
+
+    [Fact]
+    public void A_shop_opened_by_an_event_stays_open_without_a_keeper_until_the_player_walks_away()
+    {
+        var game = new Game(holds: false, new ShopCommand(Kit.Market));
+        var player = game.Join(1);
+
+        game.Use(player);
+        game.Run(30);
+
+        Assert.Equal(Kit.Market, game.World.World.Read<ShopSession>(player).Shop);
+        Assert.True(game.World.World.Read<ShopSession>(player).IsOpen);
+
+        game.World.MoveTo(player, new TilePosition(3, 9));
+        game.Run(2);
+
+        Assert.False(game.World.World.Read<ShopSession>(player).IsOpen);
+    }
+
+    [Fact]
+    public void A_walked_player_arrives_is_held_on_the_way_and_is_free_again_after()
+    {
+        var game = new Game(holds: false, new WalkCommand(default, Direction.Right, 3));
+        var player = game.Join(1);
+        var from = game.Position(player);
+
+        game.Use(player);
+        game.Run(2);
+        Assert.True(game.Prompt(player).IsOpen);
+        game.Run(90);
+
+        Assert.Equal(from.X + (3 * WorldUnits.PerTile), game.Position(player).X);
+        Assert.Equal(from.Y, game.Position(player).Y);
+        Assert.False(game.Prompt(player).IsOpen);
+        Assert.False(game.World.World.Read<CryBits.Contracts.Components.Movement>(player).Moving);
+    }
+
+    [Fact]
+    public void A_walked_npc_turns_to_the_player_and_stays_until_the_scene_ends()
+    {
+        var game = new Game(
+            holds: true,
+            new WalkCommand(Kit.Plain, Direction.Down, 2),
+            new FaceCommand(Kit.Plain, Direction.None),
+            new SayCommand(new("event.hello")));
+        var player = game.Join(1);
+        var npc = game.World.AddNpc(50, new TilePosition(6, 2), Kit.Plain);
+        var from = game.Position(npc);
+
+        game.Use(player);
+        game.Run(90);
+
+        Assert.Equal(from.Y + (2 * WorldUnits.PerTile), game.Position(npc).Y);
+        Assert.Equal(Direction.Left, game.World.World.Read<Position>(npc).Facing);
+        Assert.True(game.Prompt(player).IsOpen);
+
+        // A plan of its own must not move it while the player is still in the scene.
+        using (var path = game.World.World.Write<PathFollow>(npc))
+        {
+            path.Value = new PathFollow(from, Active: true);
+        }
+
+        game.Run(30);
+        Assert.Equal(from.Y + (2 * WorldUnits.PerTile), game.Position(npc).Y);
+
+        game.World.AddCommand(new EventAnswerCommand(player, 1, game.Prompt(player).Step, EventAnswerCommand.Continue));
+        game.Run(90);
+
+        Assert.False(game.Prompt(player).IsOpen);
+        Assert.Equal(from.Y, game.Position(npc).Y);
+    }
+
+    [Fact]
+    public void A_scene_holds_the_player_through_a_wait_and_ignores_their_input()
+    {
+        var game = new Game(holds: true, new WaitCommand(20));
+        var player = game.Join(1);
+        var from = game.Position(player);
+
+        game.Use(player);
+        game.Run(1);
+        game.World.AddCommand(new MoveCommand(player, 1, CryBits.Contracts.Movement.Free.Heading.Right.Value, MovementMode.Walk));
+        game.Run(5);
+        Assert.Equal(from, game.Position(player));
+
+        game.Run(30);
+        Assert.False(game.Prompt(player).IsOpen);
+    }
+
+    private sealed class Game
+    {
+        private long _tick;
+
+        public Game(bool holds, params EventCommand[] commands)
+        {
+            var content = Kit.NewContent();
+            var map = content.Maps.Items.Single(one => one.Definition.Id == CoreSystemTestKit.Map);
+            var events = new DefinitionCatalog<EventDefinition>(
+            [
+                new EventDefinition
+                {
+                    Id = Scene,
+                    Name = new("event.name"),
+                    Pages = [new EventPage { HoldsPlayer = holds, Commands = [.. commands] }],
+                },
+            ]);
+            World = new DialogueQuestZone(new ContentSnapshot(
+                content.Revision,
+                content.SchemaVersion,
+                content.Definitions with { Events = events },
+                new MapCatalog(
+                [
+                    new MapContent(
+                        map.Definition with
+                        {
+                            Events =
+                            [
+                                new EventPlacement(
+                                    Guid.Parse("e1000000-0000-4000-8000-0000000000a1"), Scene, new TilePosition(3, 3)),
+                            ],
+                        },
+                        map.Chunks),
+                ]),
+                content.Assets,
+                content.Rules,
+                content.Localization));
+        }
+
+        public DialogueQuestZone World { get; }
+
+        public EntityHandle Join(int key)
+        {
+            var player = World.AddPlayer(key, Start);
+            Run(8);
+            return player;
+        }
+
+        public void Run(int ticks)
+        {
+            for (var i = 0; i < ticks; i++)
+            {
+                World.RunPhase(SystemPhase.Simulation, ++_tick);
+            }
+        }
+
+        public void Use(EntityHandle player)
+        {
+            World.AddCommand(new EventInteractCommand(player, 1, 0));
+            Run(1);
+        }
+
+        public WorldPosition Position(EntityHandle entity) => World.World.Read<Position>(entity).World;
+
+        public EventPrompt Prompt(EntityHandle player) => World.World.Read<EventViews>(player).Prompt;
+    }
+}

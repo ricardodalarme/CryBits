@@ -193,6 +193,83 @@
           "layer": "same"
         }
       ]
+    },
+    {
+      "id": "e7e70000-0000-4000-8000-000000000007",
+      "name": "event.order_box.name",
+      "pages": [
+        {
+          "trigger": "talk",
+          "picture": "a7a50000-0000-4000-8000-000000000209",
+          "blocks": true,
+          "layer": "same",
+          "commands": [
+            {
+              "do": "choices",
+              "text": "event.order_box.text",
+              "choices": [
+                {
+                  "text": "event.order_box.browse",
+                  "commands": [
+                    {
+                      "do": "shop",
+                      "shop": "6e59382d-8571-5f3e-91b4-c575f9830764"
+                    }
+                  ]
+                },
+                {
+                  "text": "event.order_box.leave",
+                  "commands": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "e7e70000-0000-4000-8000-000000000008",
+      "name": "event.tour.name",
+      "oneAtATime": true,
+      "pages": [
+        {
+          "trigger": "talk",
+          "picture": "a7a50000-0000-4000-8000-000000000209",
+          "blocks": true,
+          "holdsPlayer": true,
+          "layer": "same",
+          "commands": [
+            {
+              "do": "face",
+              "npc": "cf0433df-c5f0-5e63-b88f-c469c67d2f9d"
+            },
+            {
+              "do": "say",
+              "text": "event.tour.hello"
+            },
+            {
+              "do": "walk",
+              "direction": "right",
+              "tiles": 3,
+              "npc": "cf0433df-c5f0-5e63-b88f-c469c67d2f9d"
+            },
+            {
+              "do": "face",
+              "npc": "cf0433df-c5f0-5e63-b88f-c469c67d2f9d"
+            },
+            {
+              "do": "say",
+              "text": "event.tour.there"
+            },
+            {
+              "do": "walk",
+              "direction": "left",
+              "tiles": 3,
+              "npc": "cf0433df-c5f0-5e63-b88f-c469c67d2f9d"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

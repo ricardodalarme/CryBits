@@ -669,6 +669,13 @@
     "ui.item.weapon.reach": "Reach {0}",
     "ui.item.weapon.speed": "{0} attacks per second",
     "ui.input.TargetAlly": "Next ally",
-    "ui.input.TargetClear": "Clear target"
+    "ui.input.TargetClear": "Clear target",
+    "event.order_box.name": "Order box",
+    "event.order_box.text": "The shopkeeper takes orders here when away. Look at the stock?",
+    "event.order_box.browse": "Look",
+    "event.order_box.leave": "Leave it",
+    "event.tour.name": "Guide post",
+    "event.tour.hello": "New here? Stay there, I will show you something.",
+    "event.tour.there": "The road runs that way. Come back if you get lost."
   }
 }

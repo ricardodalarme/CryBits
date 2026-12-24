@@ -669,6 +669,13 @@
     "ui.item.weapon.reach": "Alcance {0}",
     "ui.item.weapon.speed": "{0} ataques por segundo",
     "ui.input.TargetAlly": "Próximo aliado",
-    "ui.input.TargetClear": "Limpar alvo"
+    "ui.input.TargetClear": "Limpar alvo",
+    "event.order_box.name": "Caixa de pedidos",
+    "event.order_box.text": "O lojista recebe pedidos aqui quando está fora. Ver o estoque?",
+    "event.order_box.browse": "Ver",
+    "event.order_box.leave": "Deixar",
+    "event.tour.name": "Placa do guia",
+    "event.tour.hello": "É novo aqui? Fique aí, vou te mostrar uma coisa.",
+    "event.tour.there": "A estrada vai por ali. Volte se você se perder."
   }
 }

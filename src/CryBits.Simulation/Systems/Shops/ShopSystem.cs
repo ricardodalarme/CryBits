@@ -10,6 +10,7 @@ using CryBits.Simulation.Conditions;
 using CryBits.Simulation.Domain.History;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Systems.Events;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Inventory;
@@ -82,6 +83,7 @@ public sealed class ShopSystem : ISystem
     private readonly IItemHistoryJournal? _history;
     private readonly VariableStore? _variables;
     private readonly IPartyQuery? _parties;
+    private readonly EventStage? _stage;
 
     /// <summary>Initializes the shop system.</summary>
     /// <param name="reservations">
@@ -93,12 +95,15 @@ public sealed class ShopSystem : ISystem
     /// <param name="history">The item history port, or <see langword="null"/> when history is off.</param>
     /// <param name="variables">Optional variable store for shop entry and buy conditions.</param>
     /// <param name="parties">Optional party query for shop entry and buy conditions.</param>
+    /// <param name="stage">Where events note the shops they opened without a keeper.</param>
     public ShopSystem(
         IInventoryReservationQuery? reservations = null,
         IItemHistoryJournal? history = null,
         VariableStore? variables = null,
-        IPartyQuery? parties = null)
+        IPartyQuery? parties = null,
+        EventStage? stage = null)
     {
+        _stage = stage;
         _reservations = reservations;
         _history = history;
         _variables = variables;
@@ -231,6 +236,59 @@ public sealed class ShopSystem : ISystem
         return true;
     }
 
+    /// <summary>Opens a shop where the actor stands, for an event: no keeper has to be near.</summary>
+    /// <param name="world">The world that owns the actor.</param>
+    /// <param name="content">The pinned content snapshot.</param>
+    /// <param name="actor">The player.</param>
+    /// <param name="shop">The shop.</param>
+    /// <param name="stage">Where the place is remembered; the shop closes when the player walks away from it.</param>
+    /// <param name="reason">Why nothing changed.</param>
+    /// <param name="hour">The hour of the game day.</param>
+    /// <param name="variables">Optional variable store for entry conditions.</param>
+    /// <param name="parties">Optional party query for entry conditions.</param>
+    /// <returns><see langword="true"/> when the session was opened.</returns>
+    public static bool TryOpenCounter(
+        World world,
+        ContentSnapshot content,
+        EntityHandle actor,
+        ContentId<ShopDefinition> shop,
+        EventStage stage,
+        out CommandRejectionReason reason,
+        int hour = 12,
+        VariableStore? variables = null,
+        IPartyQuery? parties = null)
+    {
+        reason = CommandRejectionReason.InvalidState;
+        if (!world.Has<ShopSession>(actor)
+            || !world.Has<Position>(actor)
+            || IsDead(world, actor)
+            || !content.Definitions.Shops.TryGet(shop, out var definition))
+        {
+            return false;
+        }
+
+        if (content.Rules.Clock.Runs && !definition.IsOpenAt(hour))
+        {
+            reason = CommandRejectionReason.ShopClosed;
+            return false;
+        }
+
+        if (!definition.EntryConditions.IsDefaultOrEmpty)
+        {
+            var context = new ConditionContext(world, content, actor, variables: variables, parties: parties);
+            if (!ConditionEvaluator.EvaluateAll(in context, definition.EntryConditions).Passed)
+            {
+                return false;
+            }
+        }
+
+        var position = world.Read<Position>(actor);
+        stage.OpenCounter(actor, shop, position.Map, position.World);
+        using var write = world.Write<ShopSession>(actor);
+        write.Value = new ShopSession(shop, Open: true);
+        return true;
+    }
+
     /// <summary>Closes the shop an entity currently has open.</summary>
     /// <param name="world">The world that owns the entity.</param>
     /// <param name="actor">The entity whose session is cleared.</param>
@@ -281,11 +339,22 @@ public sealed class ShopSystem : ISystem
         return false;
     }
 
+    private bool AtCounter(World world, EntityHandle actor, ContentId<ShopDefinition> shop)
+    {
+        if (_stage is null || !world.Has<Position>(actor))
+        {
+            return false;
+        }
+
+        var position = world.Read<Position>(actor);
+        return _stage.AtCounter(actor, shop, position.Map, position.World, LeaveRange);
+    }
+
     private static bool Within(in Position from, in Position to, long range) =>
         from.Map == to.Map && from.World.DistanceSquared(to.World) <= range * range;
 
     /// <summary>Closes the sessions that death, distance, a zone transfer, or stale content invalidated.</summary>
-    private static void CloseInvalidSessions(in SystemContext context, World world)
+    private void CloseInvalidSessions(in SystemContext context, World world)
     {
         foreach (var handle in world.Query<ShopSession>())
         {
@@ -299,7 +368,7 @@ public sealed class ShopSystem : ISystem
                 || (world.Has<ZoneTransfer>(handle) && world.Read<ZoneTransfer>(handle).HasTarget)
                 || !context.Content.Definitions.Shops.TryGet(session.Shop, out var shop)
                 || (context.Content.Rules.Clock.Runs && !shop.IsOpenAt(WorldTime.Hour(context)))
-                || !HasKeeperNearby(context, world, handle, session.Shop);
+                || !(AtCounter(world, handle, session.Shop) || HasKeeperNearby(context, world, handle, session.Shop));
 
             if (invalid)
             {

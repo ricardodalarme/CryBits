@@ -7,6 +7,7 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Text;
@@ -22,6 +23,10 @@ namespace CryBits.Editor.Panels.Definitions;
 public sealed partial class EventEditorForm : ViewModelBase
 {
     private const string NoPicture = "(no picture)";
+    private const string ThePlayer = "The player";
+
+    // The order of the direction box; "towards" is offered only to a face command, last.
+    private static readonly Direction[] Ways = [Direction.Up, Direction.Down, Direction.Left, Direction.Right];
     private static readonly DefinitionListColumn ConditionList = RuleLists.Conditions("Conditions", "Only when");
     private static readonly DefinitionListColumn EffectList = RuleLists.Effects("Effects", "Then");
 
@@ -39,6 +44,8 @@ public sealed partial class EventEditorForm : ViewModelBase
     private ImmutableArray<AssetId> _pictures = [];
     private ImmutableArray<AssetId> _sounds = [];
     private ImmutableArray<ContentId<EventDefinition>> _shared = [];
+    private ImmutableArray<ContentId<ShopDefinition>> _shops = [];
+    private ImmutableArray<ContentId<NpcDefinition>> _npcs = [];
 
     /// <summary>Creates the form.</summary>
     public EventEditorForm(Func<AssetId, string?>? assetName = null)
@@ -63,7 +70,7 @@ public sealed partial class EventEditorForm : ViewModelBase
 
     /// <summary>The commands that can be added.</summary>
     public IReadOnlyList<string> CommandKinds { get; } =
-        ["Say", "Choices", "Effects", "If", "Repeat", "Break", "Wait", "Notice", "Sound", "Call", "End"];
+        ["Say", "Choices", "Effects", "If", "Open shop", "Walk", "Face", "Wait", "Notice", "Sound", "Repeat", "Break", "Call", "End"];
 
     /// <summary>What starts a page.</summary>
     public IReadOnlyList<string> Triggers { get; } = ["Talk key", "Stepping on it", "Stepping off it", "Arriving at the map"];
@@ -144,6 +151,13 @@ public sealed partial class EventEditorForm : ViewModelBase
     {
         get => Page?.Blocks ?? false;
         set => ChangePage(page => page with { Blocks = value });
+    }
+
+    /// <summary>Whether the player stands still while the page runs.</summary>
+    public bool HoldsPlayer
+    {
+        get => Page?.HoldsPlayer ?? false;
+        set => ChangePage(page => page with { HoldsPlayer = value });
     }
 
     /// <summary>Where the picture is drawn.</summary>
@@ -351,6 +365,101 @@ public sealed partial class EventEditorForm : ViewModelBase
         }
     }
 
+    /// <summary>The shops a command can open.</summary>
+    public IReadOnlyList<string> ShopChoices { get; private set; } = [];
+
+    /// <summary>Whether the selected line opens a shop.</summary>
+    public bool HasShop => Line is { IsHeader: false, Command: ShopCommand };
+
+    /// <summary>The shop opened.</summary>
+    public int ShopIndex
+    {
+        get => Line?.Command is ShopCommand shop ? _shops.IndexOf(shop.Shop) : -1;
+        set
+        {
+            if (!_loading && HasShop && (uint)value < (uint)_shops.Length && value != ShopIndex && Line is { } line)
+            {
+                Replace(line.Block, line.Index, new ShopCommand(_shops[value]), []);
+            }
+        }
+    }
+
+    /// <summary>Who a walk or face command can move: the player, or a kind of NPC.</summary>
+    public IReadOnlyList<string> WhoChoices { get; private set; } = [ThePlayer];
+
+    /// <summary>Whether the selected line moves or turns someone.</summary>
+    public bool HasWho => Line is { IsHeader: false, Command: WalkCommand or FaceCommand };
+
+    /// <summary>Who it moves; zero is the player.</summary>
+    public int WhoIndex
+    {
+        get => Line?.Command switch
+        {
+            WalkCommand walk => walk.Npc.IsEmpty ? 0 : _npcs.IndexOf(walk.Npc) + 1,
+            FaceCommand face => face.Npc.IsEmpty ? 0 : _npcs.IndexOf(face.Npc) + 1,
+            _ => -1,
+        };
+        set
+        {
+            if (_loading || !HasWho || value < 0 || value > _npcs.Length || value == WhoIndex || Line is not { } line)
+            {
+                return;
+            }
+
+            var npc = value == 0 ? default : _npcs[value - 1];
+            EventCommand next = line.Command is WalkCommand walk
+                ? walk with { Npc = npc }
+                : (FaceCommand)line.Command with { Npc = npc };
+            Replace(line.Block, line.Index, next, []);
+        }
+    }
+
+    /// <summary>The directions of the selected walk or face command.</summary>
+    public IReadOnlyList<string> WayChoices =>
+        Line?.Command is FaceCommand
+            ? ["Up", "Down", "Left", "Right", "Towards the other"]
+            : ["Up", "Down", "Left", "Right"];
+
+    /// <summary>Which way it walks or turns.</summary>
+    public int WayIndex
+    {
+        get => Line?.Command switch
+        {
+            WalkCommand walk => Array.IndexOf(Ways, walk.Direction),
+            FaceCommand face => face.Direction == Direction.None ? Ways.Length : Array.IndexOf(Ways, face.Direction),
+            _ => -1,
+        };
+        set
+        {
+            if (_loading || !HasWho || (uint)value >= (uint)WayChoices.Count || value == WayIndex || Line is not { } line)
+            {
+                return;
+            }
+
+            var way = value < Ways.Length ? Ways[value] : Direction.None;
+            EventCommand next = line.Command is WalkCommand walk
+                ? walk with { Direction = way }
+                : (FaceCommand)line.Command with { Direction = way };
+            Replace(line.Block, line.Index, next, []);
+        }
+    }
+
+    /// <summary>Whether the selected line walks.</summary>
+    public bool HasTiles => Line is { IsHeader: false, Command: WalkCommand };
+
+    /// <summary>How many tiles it walks.</summary>
+    public int Tiles
+    {
+        get => Line?.Command is WalkCommand walk ? walk.Tiles : 1;
+        set
+        {
+            if (!_loading && value != Tiles && Line is { Command: WalkCommand walk } line && HasTiles)
+            {
+                Replace(line.Block, line.Index, walk with { Tiles = value }, []);
+            }
+        }
+    }
+
     /// <summary>Whether another answer can be added.</summary>
     public bool CanAddChoice => Line?.Command is ChoicesCommand question && question.Choices.Length < EventDefinition.MaxChoices;
 
@@ -487,6 +596,20 @@ public sealed partial class EventEditorForm : ViewModelBase
         _sounds = [.. sounds.Select(static sound => new AssetId(sound.Item1))];
         PictureChoices = [NoPicture, .. pictures.Select(static picture => picture.Item2)];
         SoundChoices = [.. sounds.Select(static sound => sound.Item2)];
+
+        var shops = (draft?.Definitions.Shops.Items ?? [])
+            .Select(shop => (shop.Id, Name: Read(shop.Name)))
+            .OrderBy(static shop => shop.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        _shops = [.. shops.Select(static shop => shop.Id)];
+        ShopChoices = [.. shops.Select(static shop => shop.Name)];
+
+        var npcs = (draft?.Definitions.Npcs.Items ?? [])
+            .Select(npc => (npc.Id, Name: Read(npc.Name)))
+            .OrderBy(static npc => npc.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        _npcs = [.. npcs.Select(static npc => npc.Id)];
+        WhoChoices = [ThePlayer, .. npcs.Select(static npc => npc.Name)];
     }
 
     private void Show()
@@ -547,6 +670,8 @@ public sealed partial class EventEditorForm : ViewModelBase
                          nameof(LineIndex), nameof(HasText), nameof(Text), nameof(HasTicks), nameof(Ticks),
                          nameof(HasEffects), nameof(Effects), nameof(HasConditions), nameof(Conditions),
                          nameof(HasSound), nameof(SoundIndex), nameof(HasCall), nameof(CallIndex), nameof(CanAddChoice),
+                         nameof(HasShop), nameof(ShopIndex), nameof(HasWho), nameof(WayChoices), nameof(WhoIndex),
+                         nameof(WayIndex), nameof(HasTiles), nameof(Tiles),
                      })
             {
                 OnPropertyChanged(property);
@@ -704,11 +829,15 @@ public sealed partial class EventEditorForm : ViewModelBase
             "Break" => new BreakCommand(),
             "Wait" => new WaitCommand(30),
             "Notice" => new NoticeCommand(Write(default, "...", "notice", edits)),
+            "Open shop" => new ShopCommand(_shops.IsEmpty ? default : _shops[0]),
+            "Walk" => new WalkCommand(default, Direction.Down, 2),
+            "Face" => new FaceCommand(default, Direction.None),
             "Call" => new CallCommand(_shared.IsEmpty ? default : _shared[0]),
             "Sound" => new SoundCommand(_sounds.IsEmpty ? AssetId.Empty : _sounds[0]),
             _ => new EndCommand(),
         };
-        if (command is SoundCommand { Sound.IsEmpty: true } || (command is CallCommand && _shared.IsEmpty))
+        if (command is SoundCommand { Sound.IsEmpty: true } || (command is CallCommand && _shared.IsEmpty)
+            || (command is ShopCommand && _shops.IsEmpty))
         {
             return;
         }
@@ -859,9 +988,15 @@ public sealed partial class EventEditorForm : ViewModelBase
             WaitCommand wait => FormattableString.Invariant($"Wait {wait.Ticks} ticks"),
             NoticeCommand notice => $"Notice \"{Read(notice.Text)}\"",
             SoundCommand played => "Play " + (_sounds.IndexOf(played.Sound) is var at && at >= 0 ? SoundChoices[at] : "a missing sound"),
+            ShopCommand shop => "Open shop " + (_shops.IndexOf(shop.Shop) is var found && found >= 0 ? ShopChoices[found] : "(missing)"),
+            WalkCommand walk => FormattableString.Invariant($"Walk {Cast(walk.Npc)} {walk.Tiles} tiles {walk.Direction}"),
+            FaceCommand face => $"Turn {Cast(face.Npc)} " + (face.Direction == Direction.None ? "towards the other" : face.Direction.ToString()),
             _ => "End",
         };
     }
+
+    private string Cast(ContentId<NpcDefinition> npc) =>
+        npc.IsEmpty ? "the player" : _npcs.IndexOf(npc) is var at && at >= 0 ? WhoChoices[at + 1] : "a missing NPC";
 
     private static string Plain(Effect effect) => effect switch
     {

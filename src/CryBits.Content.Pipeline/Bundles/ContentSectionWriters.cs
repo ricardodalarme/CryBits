@@ -1168,6 +1168,7 @@ internal static class ContentSectionWriters
                 writer.WriteByte((byte)page.Trigger);
                 writer.WriteGuid(page.Picture.Value);
                 writer.WriteBool(page.Blocks);
+                writer.WriteBool(page.HoldsPlayer);
                 writer.WriteByte((byte)page.Layer);
                 WriteCommands(writer, page.Commands, registry);
             }
@@ -1235,6 +1236,21 @@ internal static class ContentSectionWriters
                 case SoundCommand sound:
                     writer.WriteByte(10);
                     writer.WriteGuid(sound.Sound.Value);
+                    break;
+                case ShopCommand shop:
+                    writer.WriteByte(12);
+                    writer.WriteGuid(shop.Shop.Value);
+                    break;
+                case WalkCommand walk:
+                    writer.WriteByte(13);
+                    writer.WriteGuid(walk.Npc.Value);
+                    writer.WriteByte((byte)walk.Direction);
+                    writer.WriteInt32(walk.Tiles);
+                    break;
+                case FaceCommand face:
+                    writer.WriteByte(14);
+                    writer.WriteGuid(face.Npc.Value);
+                    writer.WriteByte((byte)face.Direction);
                     break;
                 default:
                     throw new InvalidOperationException($"The event command {command.GetType().Name} cannot be written.");

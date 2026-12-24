@@ -1,6 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Core.Math;
 using System.Collections.Immutable;
 using System.Text.Json.Nodes;
 
@@ -1245,6 +1246,11 @@ internal static class DefinitionJson
                 written["blocks"] = true;
             }
 
+            if (page.HoldsPlayer)
+            {
+                written["holdsPlayer"] = true;
+            }
+
             if (page.Layer != EventLayer.Same)
             {
                 written["layer"] = Name(page.Layer);
@@ -1308,6 +1314,29 @@ internal static class DefinitionJson
                     return new JsonObject { ["do"] = "notice", ["text"] = notice.Text.Value };
                 case SoundCommand sound:
                     return new JsonObject { ["do"] = "sound", ["sound"] = sound.Sound.Value.ToString("D") };
+                case ShopCommand shop:
+                    return new JsonObject { ["do"] = "shop", ["shop"] = shop.Shop.Value.ToString("D") };
+                case WalkCommand walk:
+                    var walked = new JsonObject { ["do"] = "walk", ["direction"] = Name(walk.Direction), ["tiles"] = walk.Tiles };
+                    if (!walk.Npc.IsEmpty)
+                    {
+                        walked["npc"] = walk.Npc.Value.ToString("D");
+                    }
+
+                    return walked;
+                case FaceCommand face:
+                    var faced = new JsonObject { ["do"] = "face" };
+                    if (face.Direction != Direction.None)
+                    {
+                        faced["direction"] = Name(face.Direction);
+                    }
+
+                    if (!face.Npc.IsEmpty)
+                    {
+                        faced["npc"] = face.Npc.Value.ToString("D");
+                    }
+
+                    return faced;
                 default:
                     throw new InvalidOperationException($"The event command {command.GetType().Name} cannot be written.");
             }
