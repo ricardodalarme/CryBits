@@ -5,7 +5,10 @@ using Avalonia.Input;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using CryBits.Content.Assets;
+using CryBits.Content.Definitions;
+using CryBits.Editor.Panels.Animations;
 using CryBits.Rendering.Animation;
+using SkiaSharp;
 using System.Globalization;
 
 namespace CryBits.Editor.Rendering;
@@ -180,11 +183,11 @@ public sealed class SheetPreviewControl : Control
     private const double Gap = 12;
     private const double LabelHeight = 20;
 
-    /// <summary>The image file.</summary>
-    public static readonly StyledProperty<string?> ImagePathProperty =
-        AvaloniaProperty.Register<SheetPreviewControl, string?>(nameof(ImagePath));
+    /// <summary>The sheets to draw, the body and what it wears.</summary>
+    public static readonly StyledProperty<IReadOnlyList<PreviewLayer>?> LayersProperty =
+        AvaloniaProperty.Register<SheetPreviewControl, IReadOnlyList<PreviewLayer>?>(nameof(Layers));
 
-    /// <summary>The cut sheet.</summary>
+    /// <summary>The sheet whose directions and animation lead.</summary>
     public static readonly StyledProperty<AssetDescriptor?> AssetProperty =
         AvaloniaProperty.Register<SheetPreviewControl, AssetDescriptor?>(nameof(Asset));
 
@@ -196,19 +199,19 @@ public sealed class SheetPreviewControl : Control
     public static readonly StyledProperty<long> TickProperty =
         AvaloniaProperty.Register<SheetPreviewControl, long>(nameof(Tick));
 
-    private readonly SheetImage _image = new();
+    private readonly Dictionary<(string Path, LookTint Tint), Bitmap?> _images = [];
 
     static SheetPreviewControl()
     {
-        AffectsRender<SheetPreviewControl>(ImagePathProperty, AssetProperty, AnimationProperty, TickProperty);
+        AffectsRender<SheetPreviewControl>(LayersProperty, AssetProperty, AnimationProperty, TickProperty);
         AffectsMeasure<SheetPreviewControl>(AssetProperty);
     }
 
-    /// <inheritdoc cref="ImagePathProperty"/>
-    public string? ImagePath
+    /// <inheritdoc cref="LayersProperty"/>
+    public IReadOnlyList<PreviewLayer>? Layers
     {
-        get => GetValue(ImagePathProperty);
-        set => SetValue(ImagePathProperty, value);
+        get => GetValue(LayersProperty);
+        set => SetValue(LayersProperty, value);
     }
 
     /// <inheritdoc cref="AssetProperty"/>
@@ -232,35 +235,70 @@ public sealed class SheetPreviewControl : Control
         set => SetValue(TickProperty, value);
     }
 
+    /// <summary>
+    /// The time into an animation at a tick of the preview clock. One that plays once starts again
+    /// after a short pause, so it can be watched.
+    /// </summary>
+    public static long Elapsed(AssetDescriptor asset, SpriteSheetAnimation clip, long tick)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(clip);
+        var total = 0L;
+        for (var step = 0; step < clip.FramesPerDirection(asset.SpriteSheet!.Directions); step++)
+        {
+            total += clip.FrameTicks ?? asset.Frames[clip.FrameIndices[step]].DurationTicks;
+        }
+
+        return tick % (clip.Loop ? total : total + 20);
+    }
+
     /// <inheritdoc />
     public override void Render(DrawingContext context)
     {
-        if (_image.Get(ImagePath) is not { } image
-            || Asset is not { SpriteSheet: { } sheet } asset
+        if (Asset is not { SpriteSheet: { } sheet } body
+            || Layers is not { } layers
             || Animation is null
             || !sheet.TryGetAnimation(Animation, out var clip))
         {
             return;
         }
 
-        var count = clip!.FramesPerDirection(sheet.Directions);
+        var elapsed = (ulong)Elapsed(body, clip!, Tick);
+        var size = body.Frames[0];
+        var zoom = Math.Max(1, Math.Floor(Box / Math.Max(size.Width, size.Height)));
         var foreground = GetValue(TextElement.ForegroundProperty) ?? Brushes.Gray;
         for (var direction = 0; direction < (int)sheet.Directions; direction++)
         {
-            var picture = CharacterAnimationPlayer.PictureAt(asset, clip, direction, (ulong)Tick);
-            var frame = asset.Frames[clip.FrameIndices[(direction * count) + picture]];
-            var zoom = Math.Max(1, Math.Floor(Box / Math.Max(frame.Width, frame.Height)));
             var (column, row) = (direction % 4, direction / 4);
             var cell = new Rect(column * (Box + Gap), row * (Box + LabelHeight + Gap), Box, Box);
             context.FillRectangle(Brushes.DimGray, cell);
-            var size = new Size(frame.Width * zoom, frame.Height * zoom);
+            var corner = new Point(cell.Center.X - (size.Width * zoom / 2), cell.Center.Y - (size.Height * zoom / 2));
+            var facing = LayerPreview.Facing(sheet.Directions, direction);
             using (context.PushClip(cell))
             using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
             {
-                context.DrawImage(
-                    image,
-                    new Rect(frame.X, frame.Y, frame.Width, frame.Height),
-                    new Rect(cell.Center.X - (size.Width / 2), cell.Center.Y - (size.Height / 2), size.Width, size.Height));
+                foreach (var layer in layers.OrderBy(layer => layer.Layer.OrderFor(facing)))
+                {
+                    var theirs = layer.Asset.SpriteSheet!;
+                    if (ImageOf(layer) is not { } image
+                        || (!theirs.TryGetAnimation(Animation, out var played) && !theirs.TryGetAnimation("idle", out played)))
+                    {
+                        continue;
+                    }
+
+                    var facingRow = LayerPreview.Row(sheet.Directions, direction, theirs.Directions);
+                    var picture = CharacterAnimationPlayer.PictureAt(layer.Asset, played!, facingRow, elapsed);
+                    var count = played!.FramesPerDirection(theirs.Directions);
+                    var frame = layer.Asset.Frames[played.FrameIndices[(facingRow * count) + picture]];
+                    // Layers meet at their pivots, as in the game.
+                    var at = corner + new Point(
+                        (body.PivotX - layer.Asset.PivotX) * zoom,
+                        (body.PivotY - layer.Asset.PivotY) * zoom);
+                    context.DrawImage(
+                        image,
+                        new Rect(frame.X, frame.Y, frame.Width, frame.Height),
+                        new Rect(at, new Size(frame.Width * zoom, frame.Height * zoom)));
+                }
             }
 
             var label = new FormattedText(
@@ -291,7 +329,57 @@ public sealed class SheetPreviewControl : Control
     protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
     {
         base.OnDetachedFromVisualTree(e);
-        _image.Dispose();
+        foreach (var image in _images.Values)
+        {
+            image?.Dispose();
+        }
+
+        _images.Clear();
+    }
+
+    // A layer's colour is multiplied in, as the game does.
+    private Bitmap? ImageOf(PreviewLayer layer)
+    {
+        if (layer.ImagePath is not { } path)
+        {
+            return null;
+        }
+
+        var tint = layer.Layer.Tint ?? LookTint.White;
+        if (!_images.TryGetValue((path, tint), out var image))
+        {
+            _images[(path, tint)] = image = Load(path, tint);
+        }
+
+        return image;
+    }
+
+    private static Bitmap? Load(string path, LookTint tint)
+    {
+        if (!File.Exists(path))
+        {
+            return null;
+        }
+
+        if (tint == LookTint.White)
+        {
+            return new Bitmap(path);
+        }
+
+        using var source = SKBitmap.Decode(path);
+        if (source is null)
+        {
+            return null;
+        }
+
+        using var surface = SKSurface.Create(new SKImageInfo(source.Width, source.Height));
+        using var filter = SKColorFilter.CreateBlendMode(new SKColor(tint.R, tint.G, tint.B, tint.A), SKBlendMode.Modulate);
+        using var paint = new SKPaint { ColorFilter = filter };
+        surface.Canvas.DrawBitmap(source, 0, 0, paint);
+        using var picture = surface.Snapshot();
+        using var data = picture.Encode(SKEncodedImageFormat.Png, 100);
+        using var stream = data.AsStream();
+        return new Bitmap(stream);
     }
 
     private static string Facing(SpriteSheetDirections directions, int direction) => directions switch

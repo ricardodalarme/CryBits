@@ -1,0 +1,228 @@
+using CryBits.Content.Assets;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Pipeline.Folders;
+using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.ViewModels;
+using System.Collections.ObjectModel;
+
+namespace CryBits.Editor.Panels.Animations;
+
+/// <summary>A class look to preview with.</summary>
+/// <param name="Look">The look, or <see langword="null"/> for the sheet alone.</param>
+/// <param name="Name">What the maker reads.</param>
+public sealed record LookChoice(LookDefinition? Look, string Name)
+{
+    /// <inheritdoc />
+    public override string ToString() => Name;
+}
+
+/// <summary>An item the preview can wear.</summary>
+public sealed class WearChoice : ViewModelBase
+{
+    private readonly Action _changed;
+    private bool _isWorn;
+
+    internal WearChoice(Guid id, string name, ItemAppearance appearance, bool isWorn, Action changed)
+    {
+        Id = id;
+        Name = name;
+        Appearance = appearance;
+        _isWorn = isWorn;
+        _changed = changed;
+    }
+
+    /// <summary>The item.</summary>
+    public Guid Id { get; }
+
+    /// <summary>The item name.</summary>
+    public string Name { get; }
+
+    /// <summary>What wearing it shows and hides.</summary>
+    public ItemAppearance Appearance { get; }
+
+    /// <summary>Whether the preview wears it.</summary>
+    public bool IsWorn
+    {
+        get => _isWorn;
+        set
+        {
+            if (SetProperty(ref _isWorn, value))
+            {
+                _changed();
+            }
+        }
+    }
+}
+
+/// <summary>The preview with body, clothes, hair and weapons on top of each other.</summary>
+public sealed partial class AnimationsViewModel
+{
+    private readonly ObservableCollection<LookChoice> _looks = [];
+    private readonly ObservableCollection<WearChoice> _wearables = [];
+    private DefinitionSet? _definitions;
+    private LookChoice? _look;
+    private IReadOnlyList<PreviewLayer> _layers = [];
+    private IReadOnlyList<string> _report = [];
+
+    /// <summary>The class looks of the game, after no look at all.</summary>
+    public IReadOnlyList<LookChoice> Looks => _looks;
+
+    /// <summary>The items that show on a character.</summary>
+    public IReadOnlyList<WearChoice> Wearables => _wearables;
+
+    /// <summary>The look the preview starts from.</summary>
+    public LookChoice? SelectedLook
+    {
+        get => _look;
+        set
+        {
+            if (!_reloading && value is not null && SetProperty(ref _look, value))
+            {
+                Dress();
+            }
+        }
+    }
+
+    /// <summary>What the preview draws.</summary>
+    public IReadOnlyList<PreviewLayer> Layers
+    {
+        get => _layers;
+        private set => SetProperty(ref _layers, value);
+    }
+
+    /// <summary>What does not fit, one sentence each.</summary>
+    public IReadOnlyList<string> Report
+    {
+        get => _report;
+        private set => SetProperty(ref _report, value);
+    }
+
+    private void ShowWearables(DefinitionSet definitions, CryBits.Content.Localization.LocalizationSet text)
+    {
+        _definitions = definitions;
+        var worn = _wearables.Where(static choice => choice.IsWorn).Select(static choice => choice.Id).ToHashSet();
+        var chosen = _look?.Look?.Id;
+
+        _reloading = true;
+        _looks.Clear();
+        _looks.Add(new LookChoice(null, "No class look"));
+        foreach (var characterClass in definitions.Classes.Items)
+        {
+            var name = DefinitionLabel.For(characterClass.Id.Value, characterClass.Name, text);
+            for (var index = 0; index < characterClass.Looks.Length; index++)
+            {
+                _looks.Add(new LookChoice(
+                    characterClass.Looks[index],
+                    FormattableString.Invariant($"{name}, look {index + 1}")));
+            }
+        }
+
+        _look = _looks.FirstOrDefault(choice => choice.Look?.Id == chosen) ?? _looks[0];
+        _wearables.Clear();
+        foreach (var item in definitions.Items.Items)
+        {
+            if (item.Appearance is { } appearance && !appearance.AddLayers.IsEmpty)
+            {
+                _wearables.Add(new WearChoice(
+                    item.Id.Value,
+                    DefinitionLabel.For(item.Id.Value, item.Name, text),
+                    appearance,
+                    worn.Contains(item.Id.Value),
+                    Dress));
+            }
+        }
+
+        _reloading = false;
+        OnPropertyChanged(nameof(SelectedLook));
+    }
+
+    private void Dress()
+    {
+        if (SelectedSheet is not { } entry || Shown is not { } body)
+        {
+            Layers = [];
+            Report = [];
+            return;
+        }
+
+        var layers = LayerPreview.Dress(
+            entry.Id,
+            _look?.Look,
+            _wearables.Where(static choice => choice.IsWorn).Select(static choice => choice.Appearance));
+        Layers =
+        [
+            .. layers.Select(layer => layer.Sheet == entry.Id
+                    ? new PreviewLayer(ImagePath, body, layer)
+                    : AsPlayed(layer.Sheet) is { } asset ? new PreviewLayer(_images.FileOf(layer.Sheet), asset, layer) : null)
+                .OfType<PreviewLayer>(),
+        ];
+        Report = BuildReport(entry, body, layers);
+    }
+
+    // Everything that can be worn with this sheet, whether the preview wears it now or not.
+    private List<string> BuildReport(SheetEntry entry, AssetDescriptor body, IReadOnlyList<LookLayer> shown)
+    {
+        if (_definitions is null)
+        {
+            return [];
+        }
+
+        var worn = new List<WornSheet>();
+        var isPlayer = _definitions.Classes.Items.Any(characterClass => characterClass.Sprite == entry.Id);
+        foreach (var choice in _looks)
+        {
+            if (choice.Look is { } look && look.Layers.Any(layer => layer.Sheet == entry.Id))
+            {
+                isPlayer = true;
+                worn.AddRange(look.Layers.Select(layer => new WornSheet(choice.Name, layer.Sheet)));
+            }
+        }
+
+        foreach (var item in _wearables)
+        {
+            if (isPlayer || item.IsWorn)
+            {
+                worn.AddRange(item.Appearance.AddLayers.Select(layer => new WornSheet(item.Name, layer.Sheet)));
+            }
+        }
+
+        worn.AddRange(shown.Select(layer => new WornSheet("Preview", layer.Sheet)));
+
+        var lines = new List<string>();
+        var others = worn.Where(sheet => sheet.Sheet != entry.Id).DistinctBy(static sheet => sheet.Sheet).ToArray();
+        foreach (var other in others)
+        {
+            var file = Path.GetFileName(_images.FileOf(other.Sheet)) ?? "a missing file";
+            var problems = AsPlayed(other.Sheet) is { } asset
+                ? LayerPreview.Mismatches(body, asset)
+                : ["it is not cut yet, so it does not show."];
+            lines.AddRange(problems.Select(problem => $"{other.Name} ({file}): {problem}"));
+        }
+
+        if (lines.Count == 0 && others.Length > 0)
+        {
+            lines.Add("Everything worn with this sheet matches it.");
+        }
+
+        return lines;
+    }
+
+    // An uncut 3 by 4 sheet is played as the game plays it.
+    private AssetDescriptor? AsPlayed(CryBits.Core.Ids.AssetId id)
+    {
+        if (!_assets.TryGet(id, out var asset))
+        {
+            return null;
+        }
+
+        if (asset.SpriteSheet is not null)
+        {
+            return asset;
+        }
+
+        return TryCut(asset, new SheetCutOptions(SheetPatternKind.Walk3x4), out var cut)
+            ? With(asset, cut!, asset.PivotX, asset.PivotY)
+            : null;
+    }
+}
