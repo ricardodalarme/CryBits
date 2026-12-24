@@ -23,7 +23,16 @@ public sealed class VisualStage
     /// <summary>The most particles of other characters' effects when the player asked for fewer.</summary>
     public const int FewerBudget = 500;
 
+    // A light comes and goes slowly, however short its effect says it is, so that no run of effects can
+    // strobe a dark place: up and down again takes at least as long as the gap between flashes.
+    private const int LightRiseMs = 300;
+
+    private const int LightFallMs = 900;
+
     private readonly List<Playing> _playing = [];
+
+    // Kept apart from the effects: one that makes room for another must not switch its light off.
+    private readonly List<Glow> _glows = [];
 
     /// <summary>Keeps the flashes of effects apart from each other and from lightning.</summary>
     public FlashGate Gate { get; init; } = new();
@@ -68,10 +77,20 @@ public sealed class VisualStage
         }
 
         _playing.Add(new Playing(effect, seed, subject, at) { Now = at });
+
+        // A full list drops the new light and never one that is shining.
+        if (effect.LightRadius > 0 && _glows.Count < Capacity)
+        {
+            _glows.Add(new Glow(effect, subject, at.Center) { AgeMs = -effect.LightStartMs });
+        }
     }
 
     /// <summary>Stops every effect.</summary>
-    public void Clear() => _playing.Clear();
+    public void Clear()
+    {
+        _playing.Clear();
+        _glows.Clear();
+    }
 
     /// <summary>Moves the effects on in time and drops the finished ones.</summary>
     /// <param name="seconds">Time since the last call.</param>
@@ -79,6 +98,7 @@ public sealed class VisualStage
     public void Advance(double seconds, VisualLocator locate)
     {
         ArgumentNullException.ThrowIfNull(locate);
+        AdvanceGlows(seconds, locate);
         for (var index = _playing.Count - 1; index >= 0; index--)
         {
             var playing = _playing[index];
@@ -125,27 +145,50 @@ public sealed class VisualStage
         }
     }
 
-    /// <summary>Appends the lights of the playing effects.</summary>
+    /// <summary>Appends the lights of the effects. They fade in and out and merge into one glow.</summary>
     /// <param name="into">The lights of the frame.</param>
     public void AddLights(List<LightSource> into)
     {
         ArgumentNullException.ThrowIfNull(into);
-        foreach (var playing in _playing)
+        foreach (var glow in _glows)
         {
-            var effect = playing.Effect;
-            var age = playing.AgeMs - effect.LightStartMs;
-            if (effect.LightRadius <= 0 || age < 0 || age >= effect.LightMs)
+            var strength = glow.Strength;
+            if (strength <= 0)
             {
                 continue;
             }
 
+            var effect = glow.Effect;
             var color = effect.LightColor;
             into.Add(new LightSource(
-                playing.Now.Center.X,
-                playing.Now.Center.Y,
+                glow.At.X,
+                glow.At.Y,
                 effect.LightRadius * WorldUnits.PerTile,
                 new Rgba(color.R, color.G, color.B, color.A),
-                effect.LightFlickers && !ReduceFlashing));
+                effect.LightFlickers && !ReduceFlashing)
+            {
+                Strength = strength,
+                Blends = true,
+            });
+        }
+    }
+
+    private void AdvanceGlows(double seconds, VisualLocator locate)
+    {
+        for (var index = _glows.Count - 1; index >= 0; index--)
+        {
+            var glow = _glows[index];
+            glow.AgeMs += Math.Max(0, seconds) * 1000;
+            if (glow.AgeMs >= glow.EndMs)
+            {
+                _glows.RemoveAt(index);
+                continue;
+            }
+
+            if (glow.Subject != EntityKey.Empty && locate(glow.Subject) is { } now)
+            {
+                glow.At = now.Center;
+            }
         }
     }
 
@@ -230,6 +273,26 @@ public sealed class VisualStage
     }
 
     private bool IsViewers(Playing playing) => playing.Subject != EntityKey.Empty && playing.Subject == Viewer;
+
+    private sealed class Glow(VisualEffectDefinition effect, EntityKey subject, WorldPosition at)
+    {
+        private readonly double _holdMs = Math.Max(effect.LightMs, 2 * LightRiseMs);
+
+        public VisualEffectDefinition Effect { get; } = effect;
+
+        public EntityKey Subject { get; } = subject;
+
+        public WorldPosition At { get; set; } = at;
+
+        public double AgeMs { get; set; }
+
+        public double EndMs => _holdMs + LightFallMs;
+
+        public float Strength => AgeMs <= 0 ? 0
+            : AgeMs < LightRiseMs ? (float)(AgeMs / LightRiseMs)
+            : AgeMs <= _holdMs ? 1
+            : (float)Math.Max(0, 1 - ((AgeMs - _holdMs) / LightFallMs));
+    }
 
     private sealed class Playing(VisualEffectDefinition effect, uint seed, EntityKey subject, VisualAnchors origin)
     {

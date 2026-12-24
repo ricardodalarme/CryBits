@@ -1265,7 +1265,7 @@ internal static class BuiltInSchemas
                 minimum: 0, maximum: VisualEffectParticles.MaxStartMs)
             .Integer(
                 "LightMs", "Light lasts (ms)", "Light",
-                "How long the light stays.",
+                "How long the light stays before it starts to fade. It always fades in and out, so it cannot blink.",
                 static definition => definition.LightMs,
                 static (definition, value) => definition with { LightMs = value },
                 minimum: 0, maximum: VisualEffectDefinition.MaxPulseMs)

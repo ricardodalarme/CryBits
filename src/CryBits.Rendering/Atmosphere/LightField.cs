@@ -25,6 +25,13 @@ public sealed class LightField
     private float[] _green = [];
     private float[] _blue = [];
 
+    // The blending lights: the brightest one in each cell, and their colours weighted by strength.
+    private float[] _blendMost = [];
+    private float[] _blendSum = [];
+    private float[] _blendRed = [];
+    private float[] _blendGreen = [];
+    private float[] _blendBlue = [];
+
     /// <summary>The colour of an unlit map with no sky above it.</summary>
     /// <param name="percent">How dark, from 0 to 100.</param>
     /// <returns>The colour to pass to <see cref="Add"/>.</returns>
@@ -69,6 +76,8 @@ public sealed class LightField
             Shine(lights[index], index, tick, cell, firstX, firstY, columns, rows);
         }
 
+        AddBlended(columns * rows);
+
         for (var row = 0; row < rows; row++)
         {
             var start = 0;
@@ -104,6 +113,11 @@ public sealed class LightField
             _red = new float[cells];
             _green = new float[cells];
             _blue = new float[cells];
+            _blendMost = new float[cells];
+            _blendSum = new float[cells];
+            _blendRed = new float[cells];
+            _blendGreen = new float[cells];
+            _blendBlue = new float[cells];
             return;
         }
 
@@ -111,6 +125,28 @@ public sealed class LightField
         Array.Clear(_red, 0, cells);
         Array.Clear(_green, 0, cells);
         Array.Clear(_blue, 0, cells);
+        Array.Clear(_blendMost, 0, cells);
+        Array.Clear(_blendSum, 0, cells);
+        Array.Clear(_blendRed, 0, cells);
+        Array.Clear(_blendGreen, 0, cells);
+        Array.Clear(_blendBlue, 0, cells);
+    }
+
+    private void AddBlended(int cells)
+    {
+        for (var at = 0; at < cells; at++)
+        {
+            if (_blendSum[at] <= 0f)
+            {
+                continue;
+            }
+
+            var share = _blendMost[at] / _blendSum[at];
+            _light[at] += _blendMost[at];
+            _red[at] += _blendRed[at] * share;
+            _green[at] += _blendGreen[at] * share;
+            _blue[at] += _blendBlue[at] * share;
+        }
     }
 
     private void Shine(LightSource light, int index, ulong tick, int cell, int firstX, int firstY, int columns, int rows)
@@ -146,8 +182,18 @@ public sealed class LightField
                 }
 
                 // Full light in the middle, fading over the outer two thirds.
-                var strength = distance <= 0.34f ? 1f : (1f - distance) / 0.66f;
+                var strength = (distance <= 0.34f ? 1f : (1f - distance) / 0.66f) * light.Strength;
                 var at = (row * columns) + column;
+                if (light.Blends)
+                {
+                    _blendMost[at] = Math.Max(_blendMost[at], strength);
+                    _blendSum[at] += strength;
+                    _blendRed[at] += light.Color.R * strength;
+                    _blendGreen[at] += light.Color.G * strength;
+                    _blendBlue[at] += light.Color.B * strength;
+                    continue;
+                }
+
                 _light[at] += strength;
                 _red[at] += light.Color.R * strength;
                 _green[at] += light.Color.G * strength;
