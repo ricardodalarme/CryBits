@@ -148,7 +148,7 @@ public sealed partial class NoxThemeTests
                 Avalonia.Automation.AutomationProperties.GetName(control),
                 "Definition kinds",
                 StringComparison.Ordinal));
-        Assert.Equal(14, tabs.ItemCount);
+        Assert.Equal(15, tabs.ItemCount);
         var tabsOrigin = tabs.TranslatePoint(default, view)!.Value;
         foreach (var tab in tabs.Items.OfType<TabItem>())
         {

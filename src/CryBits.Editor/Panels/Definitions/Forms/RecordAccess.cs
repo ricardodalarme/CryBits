@@ -45,6 +45,14 @@ internal static class RecordAccess
                 Key = $"var_{id:N}"[..12],
                 Kind = VariableType.Switch,
             },
+            StatusDefinition status => status with
+            {
+                Key = $"status_{id:N}"[..15],
+                Polarity = StatusPolarity.Negative,
+                DurationTicks = 100,
+                MaxStacks = 1,
+                EndTriggers = StatusEndTrigger.Death,
+            },
             _ => definition,
         };
         var idType = typeof(ContentId<>).MakeGenericType(definitionType);

@@ -32,6 +32,7 @@ public sealed class DefinitionFormRegistry
         registry.RegisterForm<ShopDefinition>(BuiltInSchemas.Shop());
         registry.RegisterForm<QuestDefinition>(BuiltInSchemas.Quest());
         registry.RegisterForm<VariableDefinition>(BuiltInSchemas.Variable());
+        registry.RegisterForm<StatusDefinition>(BuiltInSchemas.Status());
         return registry;
     }
 
@@ -866,6 +867,140 @@ internal static class BuiltInSchemas
                 "Keep the highest values of this character number variable on a leaderboard.",
                 static definition => definition.TrackLeaderboard,
                 static (definition, value) => definition with { TrackLeaderboard = value });
+        return builder.Build();
+    }
+
+    internal static DefinitionFormSchema Status()
+    {
+        var builder = new DefinitionFormSchemaBuilder<StatusDefinition>();
+        builder
+            .Localized(
+                "Name", "Name", "General",
+                "Display name shown in the HUD tooltip and combat log.",
+                static definition => definition.Name,
+                static (definition, value) => definition with { Name = value ?? default },
+                "status", "name", required: true)
+            .Localized(
+                "Description", "Description", "General",
+                "Tooltip text explaining what this status does.",
+                static definition => definition.Description,
+                static (definition, value) => definition with { Description = value },
+                "status", "description")
+            .Text(
+                "Key", "Key", "General",
+                "Stable lowercase key used by apply_status, remove_status, has_status, and saves (e.g. poison, haste, stun).",
+                static definition => definition.Key,
+                static (definition, value) => definition with { Key = value },
+                required: true)
+            .Asset(
+                "Icon", "Icon", "General",
+                "Optional icon shown on the player HUD, target frame, and party list.",
+                static definition => definition.Icon,
+                static (definition, value) => definition with { Icon = value })
+            .Enum(
+                "Polarity", "Polarity", "Classification",
+                "Positive (buff; right-click cancellable), Negative (debuff; Fair Play gated), or Neutral.",
+                static definition => definition.Polarity,
+                static (definition, value) => definition with { Polarity = value })
+            .Enum(
+                "Category", "Category", "Classification",
+                "Used for curing by kind (e.g. antidote removes Poison) and diminishing returns.",
+                static definition => definition.Category,
+                static (definition, value) => definition with { Category = value })
+            .Enum(
+                "Preset", "Preset", "Classification",
+                "Ready-made archetype label (Stun, Poison, Haste, Slow, etc.).",
+                static definition => definition.Preset,
+                static (definition, value) => definition with { Preset = value })
+            .Integer(
+                "DurationTicks", "Duration (ticks)", "Timing & Stacking",
+                "Default duration in ticks (20 ticks = 1 second). Zero means permanent until removed.",
+                static definition => definition.DurationTicks,
+                static (definition, value) => definition with { DurationTicks = Math.Max(0, value) },
+                minimum: 0)
+            .Boolean(
+                "CountsOffline", "Counts down offline", "Timing & Stacking",
+                "When enabled, remaining duration keeps ticking while the player is logged out.",
+                static definition => definition.CountsOffline,
+                static (definition, value) => definition with { CountsOffline = value })
+            .Enum(
+                "Stacking", "When applied twice", "Timing & Stacking",
+                "Refresh timer, Extend up to cap, Stack up to max, keep Strongest, separate PerCaster, or Refuse.",
+                static definition => definition.Stacking,
+                static (definition, value) => definition with { Stacking = value })
+            .Integer(
+                "MaxStacks", "Max stacks", "Timing & Stacking",
+                "Maximum stacks when stacking is set to Stack (1..99).",
+                static definition => definition.MaxStacks,
+                static (definition, value) => definition with { MaxStacks = Math.Clamp(value, 1, StatusDefinition.MaxAllowedStacks) },
+                minimum: 1, maximum: StatusDefinition.MaxAllowedStacks)
+            .Integer(
+                "MaxDurationTicks", "Max duration (ticks)", "Timing & Stacking",
+                "Cap in ticks when stacking is set to Extend (0 = unlimited).",
+                static definition => definition.MaxDurationTicks,
+                static (definition, value) => definition with { MaxDurationTicks = Math.Max(0, value) },
+                minimum: 0)
+            .Integer(
+                "MoveSpeedPercent", "Move speed %", "Effects",
+                "Movement speed modifier in percent (e.g. -40 for Slow, +35 for Haste).",
+                static definition => definition.MoveSpeedPercent,
+                static (definition, value) => definition with { MoveSpeedPercent = Math.Clamp(value, -95, 300) },
+                minimum: -95, maximum: 300)
+            .Integer(
+                "ShieldAmount", "Shield HP", "Effects",
+                "Absorptive shield hit points granted per stack.",
+                static definition => definition.ShieldAmount,
+                static (definition, value) => definition with { ShieldAmount = Math.Max(0, value) },
+                minimum: 0)
+            .Integer(
+                "PeriodicIntervalTicks", "Pulse interval (ticks)", "Periodic",
+                "How often periodic damage or healing triggers (20 ticks = 1 second). 0 disables.",
+                static definition => definition.PeriodicIntervalTicks,
+                static (definition, value) => definition with { PeriodicIntervalTicks = Math.Max(0, value) },
+                minimum: 0)
+            .Integer(
+                "PeriodicDamage", "Damage per pulse", "Periodic",
+                "Hit points lost per pulse per stack.",
+                static definition => definition.PeriodicDamage,
+                static (definition, value) => definition with { PeriodicDamage = Math.Max(0, value) },
+                minimum: 0)
+            .Integer(
+                "PeriodicHeal", "Heal per pulse", "Periodic",
+                "Hit points restored per pulse per stack.",
+                static definition => definition.PeriodicHeal,
+                static (definition, value) => definition with { PeriodicHeal = Math.Max(0, value) },
+                minimum: 0)
+            .Text(
+                "ResistStatKey", "Resist stat", "Fairness",
+                "Optional stat key (e.g. will or endurance) that grants a chance to resist.",
+                static definition => definition.ResistStatKey,
+                static (definition, value) => definition with { ResistStatKey = value?.Trim() ?? string.Empty })
+            .Integer(
+                "ResistPerPointPerMille", "Resist per point (‰)", "Fairness",
+                "Per-mille resist chance per point of the resist stat (capped at 750 = 75%).",
+                static definition => definition.ResistPerPointPerMille,
+                static (definition, value) => definition with { ResistPerPointPerMille = Math.Clamp(value, 0, 750) },
+                minimum: 0, maximum: 750)
+            .Boolean(
+                "DiminishingReturns", "Diminishing returns", "Fairness",
+                "Shortens repeated control statuses (100% -> 50% -> 25% -> immune).",
+                static definition => definition.DiminishingReturns,
+                static (definition, value) => definition with { DiminishingReturns = value })
+            .Custom(RuleLists.EffectField<StatusDefinition>(
+                "OnStartEffects", "On start effects", "Hooks",
+                "Effects triggered when this status is first applied.",
+                static definition => definition.OnStartEffects,
+                static (definition, value) => definition with { OnStartEffects = value }))
+            .Custom(RuleLists.EffectField<StatusDefinition>(
+                "OnEndEffects", "On end effects", "Hooks",
+                "Effects triggered when this status expires or is removed.",
+                static definition => definition.OnEndEffects,
+                static (definition, value) => definition with { OnEndEffects = value }))
+            .Custom(RuleLists.EffectField<StatusDefinition>(
+                "OnMaxStackEffects", "On max stack effects", "Hooks",
+                "Effects triggered when stacks reach Max stacks.",
+                static definition => definition.OnMaxStackEffects,
+                static (definition, value) => definition with { OnMaxStackEffects = value }));
         return builder.Build();
     }
 }

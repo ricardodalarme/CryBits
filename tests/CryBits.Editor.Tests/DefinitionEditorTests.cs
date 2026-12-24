@@ -481,6 +481,7 @@ public sealed class DefinitionEditorTests
                 DefinitionEditorKind.Rarity,
                 DefinitionEditorKind.Weather,
                 DefinitionEditorKind.Variable,
+                DefinitionEditorKind.Status,
             ],
             module.Kinds);
 
