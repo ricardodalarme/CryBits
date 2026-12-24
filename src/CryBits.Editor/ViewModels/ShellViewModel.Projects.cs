@@ -10,6 +10,7 @@ public sealed partial class ShellViewModel
 {
     private ProjectFolderStore? _folder;
     private IReadOnlyList<string> _recentProjects = [];
+    private string? _selectedRecentProject;
 
     /// <summary>The command that picks an empty folder and writes a starter game into it.</summary>
     public AsyncRelayCommand NewProjectCommand { get; private set; } = null!;
@@ -27,15 +28,15 @@ public sealed partial class ShellViewModel
         private set => SetProperty(ref _recentProjects, value);
     }
 
-    /// <summary>Choosing a recent folder opens it.</summary>
+    /// <summary>Choosing a recent folder opens it. The picker then shows nothing again.</summary>
     public string? SelectedRecentProject
     {
-        get => null;
+        get => _selectedRecentProject;
         set
         {
-            if (value is not null)
+            if (SetProperty(ref _selectedRecentProject, value) && value is not null)
             {
-                _ = OpenProjectAsync(value);
+                _ = OpenRecentProjectAsync(value);
             }
         }
     }
@@ -303,6 +304,16 @@ public sealed partial class ShellViewModel
             () => SaveAsync(),
             () => _folder is not null && _session?.HasChanges == true && !IsBusy,
             Fault("Save"));
+    }
+
+    private async Task OpenRecentProjectAsync(string path)
+    {
+        // Opening reorders the list. A picker that still has a selection would keep its position, so it
+        // would pick the folder that moved there and open that one, without end. Clear it first, after
+        // the picker has finished selecting.
+        await Task.Yield();
+        SelectedRecentProject = null;
+        await OpenProjectAsync(path).ConfigureAwait(true);
     }
 
     private async Task PickAsync(string title, Func<string, CancellationToken, Task> open)
