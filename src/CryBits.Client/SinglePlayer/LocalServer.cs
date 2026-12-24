@@ -1,3 +1,4 @@
+using CryBits.Client.Startup;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;

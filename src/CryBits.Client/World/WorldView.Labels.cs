@@ -1,3 +1,4 @@
+using CryBits.Client.Game;
 using System.Diagnostics.CodeAnalysis;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;

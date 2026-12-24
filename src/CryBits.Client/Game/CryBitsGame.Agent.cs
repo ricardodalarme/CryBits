@@ -6,7 +6,7 @@ using CryBits.Client.Script;
 using CryBits.Content.Definitions;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client;
+namespace CryBits.Client.Game;
 
 /// <summary>
 /// <c>--agent stdio</c>: takes one command per line on standard input and, once the window has settled,

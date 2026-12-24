@@ -1,3 +1,4 @@
+using CryBits.Client.Audio;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.World;
@@ -6,7 +7,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client;
+namespace CryBits.Client.Game;
 
 /// <summary>What the player hears.</summary>
 internal sealed partial class CryBitsGame

@@ -1,6 +1,7 @@
+using CryBits.Client.Startup;
 using CryBits.Client;
 
-namespace CryBits.Client.Tests;
+namespace CryBits.Client.Tests.Startup;
 
 public sealed class LaunchOptionsTests
 {

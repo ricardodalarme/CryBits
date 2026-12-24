@@ -1,3 +1,4 @@
+using CryBits.Client.Startup;
 using CryBits.Networking.Versioning;
 using CryBits.Client.Tests;
 using CryBits.Client;

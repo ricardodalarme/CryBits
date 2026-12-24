@@ -1,3 +1,4 @@
+using CryBits.Client.Startup;
 using System.Buffers;
 using CryBits.Client;
 using CryBits.Client.Replication;

@@ -1,4 +1,5 @@
-namespace CryBits.Client.Tests;
+using CryBits.Client.Game;
+namespace CryBits.Client.Tests.Game;
 
 public sealed class DisplayTests
 {

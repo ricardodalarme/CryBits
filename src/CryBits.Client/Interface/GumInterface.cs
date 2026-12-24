@@ -62,7 +62,7 @@ public sealed partial class GumInterface
     /// <param name="windowSize">The current window size in pixels, for remembered positions.</param>
     /// <param name="savedWindowPosition">Returns a remembered window position, or <see langword="null"/>.</param>
     /// <param name="windowMoved">Called after a window is dragged, with its new position.</param>
-    public GumInterface(Game game, InterfaceFiles files, InterfaceBindings bindings,
+    public GumInterface(Microsoft.Xna.Framework.Game game, InterfaceFiles files, InterfaceBindings bindings,
         Func<AssetId, Texture2D?> icons,
         ScriptPlayer? script = null,
         Func<(int Width, int Height)>? windowSize = null,

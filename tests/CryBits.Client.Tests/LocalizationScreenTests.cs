@@ -1,3 +1,4 @@
+using CryBits.Client.Startup;
 using CryBits.Contracts.Commands;
 using System.Collections.Immutable;
 using System.Text.Json;

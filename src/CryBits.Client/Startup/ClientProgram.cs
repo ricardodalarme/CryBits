@@ -1,7 +1,8 @@
+using CryBits.Client.Game;
 using CryBits.Client.Modules;
 using CryBits.Contracts.Modules;
 
-namespace CryBits.Client;
+namespace CryBits.Client.Startup;
 
 /// <summary>Runs the game client; the client program only calls this.</summary>
 public static class ClientProgram

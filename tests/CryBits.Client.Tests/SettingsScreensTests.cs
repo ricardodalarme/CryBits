@@ -1,3 +1,5 @@
+using CryBits.Client.Startup;
+using CryBits.Client.Game;
 using CryBits.Client;
 using CryBits.Client.Events;
 using CryBits.Client.Input;

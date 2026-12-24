@@ -1,6 +1,6 @@
 using CryBits.Client.Login;
 
-namespace CryBits.Client;
+namespace CryBits.Client.Startup;
 
 /// <summary>What a player's program needs to know to reach a game.</summary>
 public sealed record ClientCompositionOptions

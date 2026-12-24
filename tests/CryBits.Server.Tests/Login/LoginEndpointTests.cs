@@ -1,3 +1,4 @@
+using CryBits.Client.Startup;
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Net;

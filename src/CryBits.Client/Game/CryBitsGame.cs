@@ -1,3 +1,4 @@
+using CryBits.Client.Startup;
 using CryBits.Contracts.Events;
 using System.Globalization;
 using CryBits.Client.Commands;
@@ -23,10 +24,10 @@ using Microsoft.Xna.Framework.Graphics;
 using Microsoft.Xna.Framework.Input;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
 
-namespace CryBits.Client;
+namespace CryBits.Client.Game;
 
 /// <summary>The window: it pumps the session, reads the keyboard and draws the world and interface.</summary>
-internal sealed partial class CryBitsGame : Game
+internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
 {
     private const int ReachUnits = 2 * 1024;
 

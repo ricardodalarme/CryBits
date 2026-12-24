@@ -1,3 +1,4 @@
+using CryBits.Client.Game;
 using System.Globalization;
 using CryBits.Client.Interface;
 using CryBits.Client.Settings;

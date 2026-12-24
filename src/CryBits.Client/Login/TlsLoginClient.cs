@@ -1,3 +1,4 @@
+using CryBits.Client.Startup;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;

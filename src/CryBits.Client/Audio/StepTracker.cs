@@ -1,7 +1,7 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
-namespace CryBits.Client;
+namespace CryBits.Client.Audio;
 
 /// <summary>
 /// Measures how far the local character has walked on the current map and signals each footstep.

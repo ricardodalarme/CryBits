@@ -1,3 +1,4 @@
+using CryBits.Client.Game;
 using System.Text.Json;
 using CryBits.Client.Interface;
 using CryBits.Contracts.Components;

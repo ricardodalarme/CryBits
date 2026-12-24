@@ -1,1 +1,1 @@
-return await CryBits.Client.ClientProgram.RunAsync(args);
+return await CryBits.Client.Startup.ClientProgram.RunAsync(args);

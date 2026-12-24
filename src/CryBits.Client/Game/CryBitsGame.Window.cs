@@ -3,7 +3,7 @@ using Gum;
 using Gum.Wireframe;
 using Microsoft.Xna.Framework;
 
-namespace CryBits.Client;
+namespace CryBits.Client.Game;
 
 /// <summary>Window size and scripted input.</summary>
 internal sealed partial class CryBitsGame : IScriptTarget

@@ -1,6 +1,7 @@
+using CryBits.Client.Audio;
 using CryBits.Core.Ids;
 
-namespace CryBits.Client.Tests;
+namespace CryBits.Client.Tests.Audio;
 
 public sealed class MusicFadeTests
 {

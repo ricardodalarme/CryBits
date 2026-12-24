@@ -1,6 +1,6 @@
 using CryBits.Core.Math;
 
-namespace CryBits.Client;
+namespace CryBits.Client.Audio;
 
 /// <summary>
 /// Pure audio math for world sounds: distance falloff, left-right pan and small pitch changes.

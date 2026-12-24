@@ -10,7 +10,7 @@ using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client;
+namespace CryBits.Client.Startup;
 
 /// <summary>Everything one running client holds apart from its window.</summary>
 public sealed class ClientGraph : IAsyncDisposable

@@ -1,7 +1,7 @@
 using Microsoft.Xna.Framework.Input;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
 
-namespace CryBits.Client;
+namespace CryBits.Client.Game;
 
 /// <summary>Full screen, minimising and losing the focus.</summary>
 internal sealed partial class CryBitsGame

@@ -1,3 +1,4 @@
+using CryBits.Client.Startup;
 using CryBits.Client;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;

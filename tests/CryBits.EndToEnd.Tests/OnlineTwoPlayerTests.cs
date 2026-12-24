@@ -1,3 +1,4 @@
+using CryBits.Client.Startup;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Events;
 using CryBits.Client.Tests;

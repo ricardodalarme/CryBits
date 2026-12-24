@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 
-namespace CryBits.Client;
+namespace CryBits.Client.Audio;
 
 /// <summary>
 /// Decides which music should be heard and how loud: the current track fades out, then the wanted one

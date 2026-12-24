@@ -1,6 +1,6 @@
 using System.Globalization;
 
-namespace CryBits.Client;
+namespace CryBits.Client.Startup;
 
 /// <summary>What the command line asks for.</summary>
 public sealed record LaunchOptions

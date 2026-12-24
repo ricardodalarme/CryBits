@@ -1,3 +1,4 @@
+using CryBits.Client.Startup;
 using System.Collections.Immutable;
 using CryBits.Client;
 using CryBits.Client.Events;

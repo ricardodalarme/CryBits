@@ -12,7 +12,7 @@ using CryBits.Networking.Snapshots;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 
-namespace CryBits.Client;
+namespace CryBits.Client.Startup;
 
 /// <summary>
 /// The client runtime façade: one object the host composes the zone loop around.
