@@ -525,8 +525,9 @@ public sealed partial class ServerTickHost :
     {
         PruneReleasedSpawns(tick);
         ApplyAdminTeleports(tick);
-        ExpelFromCopies();
         TransferWarped(tick);
+        // After the transfers, so a copy runs one tick with the leaver on its way out and cancels its trade.
+        ExpelFromCopies();
         CloseEmptyCopies(tick);
 
         _spawnTickets.Clear();

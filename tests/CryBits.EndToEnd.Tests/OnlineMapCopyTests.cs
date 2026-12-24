@@ -91,6 +91,22 @@ public sealed partial class OnlineTwoPlayerTests
                 Assert.Equal(copy, again.Zone);
                 Assert.Equal(CaveMap, again.Runtime.Synchronizer.World.CurrentMap);
 
+                // A trade is open between them when the party breaks up.
+                ScreenList aliceScreens = Screens(alice);
+                ScreenList brunoScreens = Screens(again);
+                void Frame()
+                {
+                    PumpAgain();
+                    aliceScreens.Update();
+                    brunoScreens.Update();
+                }
+
+                Assert.True(aliceScreens.Get<TradeWindow>().InviteToTrade(again.LocalPlayer.Key));
+                await WaitUntilAsync(
+                    () => brunoScreens.Get<TradeWindow>().IsOpen && !aliceScreens.Get<TradeWindow>().TradeWaiting,
+                    () => { Frame(); return 0; },
+                    ct);
+
                 // Leaving the party sends him out to a door of the cave. A party of one ends, so Alice goes too.
                 await again.PartyLeaveAsync(ct);
                 await WaitUntilAsync(
@@ -99,6 +115,12 @@ public sealed partial class OnlineTwoPlayerTests
                     PumpAgain,
                     ct);
                 Assert.Equal(CaveMap, carla.Runtime.Synchronizer.World.CurrentMap);
+                await WaitUntilAsync(
+                    () => !aliceScreens.Get<TradeWindow>().IsOpen && !brunoScreens.Get<TradeWindow>().IsOpen,
+                    () => { Frame(); return 0; },
+                    ct);
+                Assert.True(aliceScreens.Get<TradeWindow>().TradePartner.IsEmpty);
+                Assert.True(brunoScreens.Get<TradeWindow>().TradePartner.IsEmpty);
             }
 
             // Carla was inside when the server stopped. Her copy is gone, so she returns outside the door.
