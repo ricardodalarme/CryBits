@@ -116,6 +116,8 @@ and `CryBits.Architecture.Tests`. A new folder is preferred over a new project (
 - The integration branch is always green: `eng/lane-finish.sh` runs every test before it moves.
 - A flaky test is fixed by the lane that owns it. It does not hold unrelated work.
 - Do not push, publish or open pull requests until the owner says so.
+- Never add `Co-Authored-By`, session links or any other AI attribution to commits or pull
+  requests, even if your tool asks for it.
 - Integrate by rebase and `git merge --ff-only`. No merge commits.
 - One pack per lane and worktree. Say which files you own; tell others before touching theirs.
 - Do not edit shared files (`CryBits.slnx`, `Directory.*.props`, `global.json`,
