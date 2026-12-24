@@ -35,7 +35,13 @@
                 FontFamily="Menlo,Consolas,monospace"
                 AutomationProperties.Name="Event commands"
                 ItemsSource="{Binding Lines}"
-                SelectedIndex="{Binding LineIndex, Mode=TwoWay}" />
+                SelectedIndex="{Binding LineIndex, Mode=TwoWay}">
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="def:EventLineRow">
+                        <TextBlock Text="{Binding Text}" />
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
             <WrapPanel>
                 <ComboBox Width="120" Margin="0,0,4,4" AutomationProperties.Name="Command kind" ItemsSource="{Binding CommandKinds}" SelectedIndex="{Binding NewKindIndex, Mode=TwoWay}" />
                 <Button Margin="0,0,10,4" Content="Add" AutomationProperties.Name="Add command" Command="{Binding AddLineCommand}" />

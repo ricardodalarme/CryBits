@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
@@ -173,7 +174,7 @@ public sealed partial class EventEditorForm : ViewModelBase
     }
 
     /// <summary>The page's commands as indented sentences.</summary>
-    public IReadOnlyList<string> Lines { get; private set; } = [];
+    public ObservableCollection<EventLineRow> Lines { get; } = [];
 
     /// <summary>The selected line.</summary>
     public int LineIndex
@@ -506,7 +507,7 @@ public sealed partial class EventEditorForm : ViewModelBase
             _shared = [.. others.Select(static other => other.Id)];
             SharedChoices = [.. others.Select(static other => other.Name)];
             _lines = Page is { } page ? EventCommandTree.Lines(page.Commands) : [];
-            Lines = [.. _lines.Select(Describe)];
+            ShowLines();
             _line = Math.Min(_line, _lines.Length - 1);
             OnPropertyChanged(string.Empty);
             RemovePageCommand.RaiseCanExecuteChanged();
@@ -514,6 +515,25 @@ public sealed partial class EventEditorForm : ViewModelBase
         finally
         {
             _loading = false;
+        }
+    }
+
+    // Rows are changed in place: replacing the list on leaving a text box would swallow the click that left it.
+    private void ShowLines()
+    {
+        while (Lines.Count > _lines.Length)
+        {
+            Lines.RemoveAt(Lines.Count - 1);
+        }
+
+        for (var index = 0; index < _lines.Length; index++)
+        {
+            if (index == Lines.Count)
+            {
+                Lines.Add(new EventLineRow());
+            }
+
+            Lines[index].Text = Describe(_lines[index]);
         }
     }
 
@@ -823,6 +843,7 @@ public sealed partial class EventEditorForm : ViewModelBase
         {
             return indent + (line.Command is ChoicesCommand question
                 ? $"Answer \"{Read(question.Choices[line.Block[^1].Branch].Text)}\""
+                : line.Command is RepeatCommand ? "Each time"
                 : line.Block[^1].Branch == 0 ? "Then" : "Else");
         }
 
@@ -892,4 +913,17 @@ public sealed partial class EventEditorForm : ViewModelBase
     private ImmutableArray<Effect> EffectsOf(PropertyGridListValue value) =>
         EffectRow.Build((ImmutableArray<EffectRow>)_rules.ModelValue(
             EffectList with { Getter = static _ => ImmutableArray<EffectRow>.Empty }, value, value)!);
+}
+
+/// <summary>One command line of the list.</summary>
+public sealed class EventLineRow : ViewModelBase
+{
+    private string _text = string.Empty;
+
+    /// <summary>The command as a sentence, indented under what holds it.</summary>
+    public string Text
+    {
+        get => _text;
+        set => SetProperty(ref _text, value);
+    }
 }

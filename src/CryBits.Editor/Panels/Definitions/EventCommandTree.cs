@@ -98,14 +98,8 @@ public static class EventCommandTree
             for (var branch = 0; branch < blocks.Length; branch++)
             {
                 var inner = path.Add(new EventBlockStep(index, branch));
-
-                // A repeat has one block, which needs no line of its own.
-                if (command is not RepeatCommand)
-                {
-                    lines.Add(new EventLine(inner, -1, depth + 1, command));
-                }
-
-                Add(lines, blocks[branch], inner, depth + (command is RepeatCommand ? 1 : 2));
+                lines.Add(new EventLine(inner, -1, depth + 1, command));
+                Add(lines, blocks[branch], inner, depth + 2);
             }
         }
     }

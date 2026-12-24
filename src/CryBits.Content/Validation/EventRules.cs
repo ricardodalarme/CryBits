@@ -295,6 +295,9 @@ internal static class EventRules
                     Fail(FormattableString.Invariant(
                         $"calls events more than {EventProgram.MaxCallDepth} deep, or in a circle."));
                     break;
+                case RepeatCommand { Commands.IsDefaultOrEmpty: true }:
+                    Fail("repeats nothing.");
+                    break;
                 case RepeatCommand loop:
                     Commands(context, loop.Commands, source, path + ".commands", depth + 1, ref count);
                     break;

@@ -71,6 +71,36 @@ public sealed class EventEditorTests : IDisposable
     }
 
     [Fact]
+    public void An_emptied_repeat_is_refused_and_can_be_filled_again()
+    {
+        var folder = ProjectFolder.Open(_game);
+        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        using var module = Module(session);
+        module.StartNew();
+        var form = module.EventForm;
+        Add(form, "Repeat");
+        var header = form.Lines[1];
+
+        form.LineIndex = 2;
+        form.RemoveLineCommand.Execute(null);
+        Assert.Contains(Problems(session), message => message.Contains("repeats nothing", StringComparison.Ordinal));
+
+        form.LineIndex = 1;
+        Add(form, "Break");
+
+        Assert.Equal(3, form.Lines.Count);
+        Assert.IsType<BreakCommand>(Assert.Single(
+            Assert.IsType<RepeatCommand>(Assert.Single(form.Definition!.Pages[0].Commands)).Commands));
+        // The rows stay the same objects, so a click that commits a text box still lands on its line.
+        Assert.Same(header, form.Lines[1]);
+    }
+
+    private static IEnumerable<string> Problems(EditorWorkspaceSession session) =>
+        session.TryGetDraftSnapshot(out var draft)
+            ? ContentValidator.Validate(draft).Diagnostics.Select(static diagnostic => diagnostic.Message)
+            : [];
+
+    [Fact]
     public async Task Looking_at_events_changes_nothing()
     {
         var folder = ProjectFolder.Open(_game);
