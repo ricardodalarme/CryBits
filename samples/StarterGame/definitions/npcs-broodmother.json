@@ -1,0 +1,76 @@
+{
+  "npcs": [
+    {
+      "id": "c9975f13-c050-5439-b633-fe449273a972",
+      "name": "npc.broodmother.name",
+      "description": "npc.broodmother.description",
+      "sprite": "e655f8bc-9ca4-5272-a95e-d8bb07d0565e",
+      "behavior": "aggressive",
+      "stats": {
+        "strength": 9,
+        "endurance": 2,
+        "intelligence": 0,
+        "agility": 3,
+        "will": 1
+      },
+      "vitals": {
+        "hp": 140,
+        "mp": 0,
+        "maxHp": 140,
+        "maxMp": 0
+      },
+      "aggroRangeTiles": 5,
+      "movementSpeed": 48,
+      "experienceReward": 150,
+      "drops": [
+        {
+          "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
+          "chancePerMille": 1000,
+          "minAmount": 3,
+          "maxAmount": 8
+        },
+        {
+          "item": "f21f7048-93cd-51f4-92ce-eb96c393eab7",
+          "chancePerMille": 700,
+          "minAmount": 1,
+          "maxAmount": 2
+        },
+        {
+          "item": "3f3fbc82-1cc1-57c1-8981-958a3893510d",
+          "chancePerMille": 250,
+          "minAmount": 1,
+          "maxAmount": 1
+        }
+      ],
+      "lootTables": [
+        "10070000-0000-4000-8000-000000000002"
+      ],
+      "respawnSeconds": 20,
+      "leashTiles": 14,
+      "rules": [
+        {
+          "when": "fighting",
+          "do": "callForHelp",
+          "amount": 8,
+          "cooldownSeconds": 10
+        },
+        {
+          "when": "fighting",
+          "do": "attack"
+        },
+        {
+          "when": "calm",
+          "do": "wander"
+        }
+      ],
+      "title": "npc.broodmother.title",
+      "tint": {
+        "r": 255,
+        "g": 130,
+        "b": 130,
+        "a": 255
+      },
+      "level": 4
+    }
+  ]
+}

@@ -45,7 +45,26 @@
       "lootTables": [
         "10070000-0000-4000-8000-000000000001"
       ],
-      "respawnSeconds": 20
+      "respawnSeconds": 20,
+      "leashTiles": 14,
+      "rules": [
+        {
+          "when": "fighting",
+          "do": "callForHelp",
+          "amount": 8,
+          "cooldownSeconds": 10
+        },
+        {
+          "when": "fighting",
+          "do": "attack"
+        },
+        {
+          "when": "calm",
+          "do": "wander"
+        }
+      ],
+      "rareVersion": "c9975f13-c050-5439-b633-fe449273a972",
+      "rareChancePerMille": 80
     }
   ]
 }
