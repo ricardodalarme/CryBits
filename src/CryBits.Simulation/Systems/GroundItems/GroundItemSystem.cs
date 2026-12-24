@@ -503,13 +503,18 @@ public sealed class GroundItemSystem : ISystem
                 CollectHelpers(world, death.Entity, death.Killer, position.Map);
                 foreach (var helper in _helpers)
                 {
-                    if (!definition.LootEveryKill && !PayToday(context, world, death.Entity, helper, definition))
+                    if (!definition.LootEveryKill && PaidToday(context, world, death.Entity, helper, definition))
                     {
                         continue;
                     }
 
-                    DropLoot(context, world, definition, ref random, multiplier, helper, index, position, tick,
-                        world.Entities.Key(helper), personal: true, ownedUntil: 0, ref spawnIndex);
+                    // An empty roll does not use up the day.
+                    if (DropLoot(context, world, definition, ref random, multiplier, helper, index, position, tick,
+                            world.Entities.Key(helper), personal: true, ownedUntil: 0, ref spawnIndex)
+                        && !definition.LootEveryKill)
+                    {
+                        MarkPaid(world, helper, definition);
+                    }
                 }
 
                 continue;
@@ -521,7 +526,7 @@ public sealed class GroundItemSystem : ISystem
     }
 
     /// <summary>Rolls a loot table for one player and lays the result where the NPC fell.</summary>
-    private void DropLoot(
+    private bool DropLoot(
         in SystemContext context,
         World world,
         NpcDefinition definition,
@@ -559,6 +564,7 @@ public sealed class GroundItemSystem : ISystem
                     conditions).Passed,
             _rolled);
 
+        var dropped = false;
         foreach (var drop in _rolled)
         {
             if (!content.Definitions.Items.TryGet(drop.Item, out _))
@@ -586,29 +592,39 @@ public sealed class GroundItemSystem : ISystem
             {
                 _personal.Add(lootKey);
             }
+
+            dropped = true;
         }
+
+        return dropped;
+    }
+
+    private static bool IsMember(in PartyView party, EntityKey key)
+    {
+        for (var member = 0; member < party.MemberCount; member++)
+        {
+            if (party.MemberAt(member).Equals(key))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     // Once a day, remembered with the character like a finished daily quest.
-    private bool PayToday(
+    private bool PaidToday(
         in SystemContext context,
         World world,
         EntityHandle boss,
         EntityHandle player,
         NpcDefinition definition)
     {
-        if (_variables is null || _day is null)
-        {
-            return true;
-        }
-
         var owner = world.Entities.Key(player);
-        var key = $"boss.{definition.Id.Value:N}";
-        var today = _day.Today;
-        if (_variables.GetNumber(VariableScope.Character, owner.Value, key) != today)
+        if (_variables is null || _day is null
+            || _variables.GetNumber(VariableScope.Character, owner.Value, PaidKey(definition)) != _day.Today)
         {
-            _variables.SetNumber(VariableScope.Character, owner.Value, key, today);
-            return true;
+            return false;
         }
 
         var text = context.Content.Localization.TryGet(new LocalizationKey("rpg.boss.paid"), out var said)
@@ -616,8 +632,18 @@ public sealed class GroundItemSystem : ISystem
             : "You already got this boss's loot today.";
         context.Events?.Emit(new ChatMessageEvent(
             boss, ChatChannel.System, FixedString256.From(text), context.Tick.Tick, owner));
-        return false;
+        return true;
     }
+
+    private void MarkPaid(World world, EntityHandle player, NpcDefinition definition)
+    {
+        if (_variables is not null && _day is not null)
+        {
+            _variables.SetNumber(VariableScope.Character, world.Entities.Key(player).Value, PaidKey(definition), _day.Today);
+        }
+    }
+
+    private static string PaidKey(NpcDefinition definition) => $"boss.{definition.Id.Value:N}";
 
     // Who helped: every player on the map who hurt it, and their party members there, such as a healer.
     private void CollectHelpers(World world, EntityHandle boss, EntityHandle? killer, MapId map)
@@ -633,30 +659,16 @@ public sealed class GroundItemSystem : ISystem
             return;
         }
 
-        var mind = world.Read<NpcMind>(boss);
-        for (var slot = 0; slot < NpcMind.ThreatCapacity; slot++)
+        foreach (var harmer in world.Read<NpcMind>(boss).Harmers)
         {
-            var foe = mind.Threat[slot].Foe;
-            if (!mind.HarmedBy(slot) || foe.IsNone || !world.Entities.IsAlive(foe))
-            {
-                continue;
-            }
-
-            Add(foe);
-            if (_parties is null || !_parties.TryGetParty(world.Entities.Key(foe), out var party))
-            {
-                continue;
-            }
-
+            PartyView party = default;
+            var inParty = _parties is not null && _parties.TryGetParty(harmer, out party);
             foreach (var other in world.Query<PlayerProfile, Position>())
             {
                 var key = world.Entities.Key(other);
-                for (var member = 0; member < party.MemberCount; member++)
+                if (key.Equals(harmer) || (inParty && IsMember(party, key)))
                 {
-                    if (party.MemberAt(member).Equals(key))
-                    {
-                        Add(other);
-                    }
+                    Add(other);
                 }
             }
         }

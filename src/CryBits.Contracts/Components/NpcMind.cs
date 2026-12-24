@@ -16,7 +16,12 @@ public readonly struct NpcMind : IEquatable<NpcMind>
     /// <summary>The most foes remembered at once.</summary>
     public const int ThreatCapacity = 6;
 
+    /// <summary>The most players a boss remembers for its loot.</summary>
+    public const int HarmerCapacity = 16;
+
     private readonly ThreatBuffer _threat;
+    private readonly HarmerBuffer _harmers;
+    private readonly int _harmerCount;
     private readonly ReadyBuffer _ready;
 
     // One bit per threat slot: that foe really hurt it, rather than only being pointed out.
@@ -29,8 +34,12 @@ public readonly struct NpcMind : IEquatable<NpcMind>
         int harmed,
         long returnBy,
         ThreatBuffer threat,
-        ReadyBuffer ready)
+        ReadyBuffer ready,
+        HarmerBuffer harmers,
+        int harmerCount)
     {
+        _harmers = harmers;
+        _harmerCount = harmerCount;
         Spell = spell;
         SpellTarget = spellTarget;
         Rule = rule;
@@ -41,7 +50,7 @@ public readonly struct NpcMind : IEquatable<NpcMind>
     }
 
     /// <summary>An NPC with nothing on its mind.</summary>
-    public static NpcMind Empty => new(default, EntityHandle.None, -1, 0, 0, EmptyThreat(), default);
+    public static NpcMind Empty => new(default, EntityHandle.None, -1, 0, 0, EmptyThreat(), default, default, 0);
 
     /// <summary>The spell the current rule wants cast, or empty.</summary>
     public ContentId<SpellDefinition> Spell { get; }
@@ -67,23 +76,23 @@ public readonly struct NpcMind : IEquatable<NpcMind>
 
     /// <summary>Returns a copy following a rule and wanting a spell.</summary>
     public NpcMind Following(int rule, ContentId<SpellDefinition> spell, EntityHandle spellTarget) =>
-        new(spell, spellTarget, rule, _harmed, ReturnBy, _threat, _ready);
+        new(spell, spellTarget, rule, _harmed, ReturnBy, _threat, _ready, _harmers, _harmerCount);
 
     /// <summary>Returns a copy in which a rule is skipped until a tick.</summary>
     public NpcMind Resting(int rule, long until)
     {
         var ready = _ready;
         ready[rule] = until;
-        return new(Spell, SpellTarget, Rule, _harmed, ReturnBy, _threat, ready);
+        return new(Spell, SpellTarget, Rule, _harmed, ReturnBy, _threat, ready, _harmers, _harmerCount);
     }
 
     /// <summary>Forgets the waits of every rule.</summary>
     /// <returns>The mind with every rule ready.</returns>
-    public NpcMind Rested() => new(Spell, SpellTarget, Rule, _harmed, ReturnBy, _threat, default);
+    public NpcMind Rested() => new(Spell, SpellTarget, Rule, _harmed, ReturnBy, _threat, default, _harmers, _harmerCount);
 
     /// <summary>Returns a copy that gave up every fight, or finished walking back.</summary>
     /// <param name="returnBy">The tick the walk back is abandoned, or zero when it is over.</param>
-    public NpcMind GivingUp(long returnBy) => new(default, EntityHandle.None, -1, 0, returnBy, EmptyThreat(), _ready);
+    public NpcMind GivingUp(long returnBy) => new(default, EntityHandle.None, -1, 0, returnBy, EmptyThreat(), _ready, default, 0);
 
     /// <summary>Whether the foe in a slot of <see cref="Threat"/> has really hurt it.</summary>
     /// <param name="slot">The position in <see cref="Threat"/>.</param>
@@ -120,8 +129,30 @@ public readonly struct NpcMind : IEquatable<NpcMind>
         }
 
         threat[slot] = new ThreatEntry(foe, (int)Math.Min((long)before + Math.Max(amount, 1), int.MaxValue));
-        return new(Spell, SpellTarget, Rule, harmed, ReturnBy, threat, _ready);
+        return new(Spell, SpellTarget, Rule, harmed, ReturnBy, threat, _ready, _harmers, _harmerCount);
     }
+
+    /// <summary>
+    /// The players who hurt a boss since its last reset. Unlike <see cref="Threat"/>, dying or leaving does
+    /// not remove them.
+    /// </summary>
+    public ReadOnlySpan<EntityKey> Harmers => _harmers.AsReadOnlySpan()[.._harmerCount];
+
+    /// <summary>Returns a copy that remembers a player for the loot; a full list takes nobody new.</summary>
+    public NpcMind Remembering(EntityKey player)
+    {
+        if (_harmerCount == HarmerCapacity || Harmers.Contains(player))
+        {
+            return this;
+        }
+
+        var harmers = _harmers;
+        harmers[_harmerCount] = player;
+        return new(Spell, SpellTarget, Rule, _harmed, ReturnBy, _threat, _ready, harmers, _harmerCount + 1);
+    }
+
+    /// <summary>Returns a copy that remembers nobody for the loot.</summary>
+    public NpcMind ForgettingHarmers() => new(Spell, SpellTarget, Rule, _harmed, ReturnBy, _threat, _ready, default, 0);
 
     /// <summary>Returns a copy without one foe.</summary>
     public NpcMind Forgetting(EntityHandle foe)
@@ -137,13 +168,14 @@ public readonly struct NpcMind : IEquatable<NpcMind>
             }
         }
 
-        return new(Spell, SpellTarget, Rule, harmed, ReturnBy, threat, _ready);
+        return new(Spell, SpellTarget, Rule, harmed, ReturnBy, threat, _ready, _harmers, _harmerCount);
     }
 
     /// <inheritdoc />
     public bool Equals(NpcMind other) =>
         Spell == other.Spell && SpellTarget == other.SpellTarget && Rule == other.Rule && ReturnBy == other.ReturnBy && _harmed == other._harmed
         && Threat.SequenceEqual(other.Threat)
+        && Harmers.SequenceEqual(other.Harmers)
         && ((ReadOnlySpan<long>)_ready).SequenceEqual(other._ready);
 
     /// <inheritdoc />
@@ -178,6 +210,15 @@ public readonly struct NpcMind : IEquatable<NpcMind>
 
         public readonly ReadOnlySpan<ThreatEntry> AsReadOnlySpan() =>
             MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in _element0), ThreatCapacity);
+    }
+
+    [InlineArray(HarmerCapacity)]
+    private struct HarmerBuffer
+    {
+        private EntityKey _element0;
+
+        public readonly ReadOnlySpan<EntityKey> AsReadOnlySpan() =>
+            MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in _element0), HarmerCapacity);
     }
 
     [InlineArray(BehaviorRule.MaxRules)]

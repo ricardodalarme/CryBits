@@ -682,7 +682,8 @@ public sealed class GroundItemSystemTests
         var keys = new[] { alice, bruna, healer, onlooker }.Select(zone.World.Entities.Key).ToArray();
         Assert.True(parties.TryInvite(new Tick(1), keys[0], keys[2], out _));
         Assert.True(parties.TryAccept(new Tick(1), keys[0], keys[2], out _));
-        zone.World.Add(npc, NpcMind.Empty.Angered(alice, 5).Angered(bruna, 5).Angered(onlooker, 0));
+        // Alice and Bruna hurt it; the healer and the onlooker did not.
+        zone.World.Add(npc, NpcMind.Empty.Remembering(keys[0]).Remembering(keys[1]));
 
         Kill(zone, npc);
         zone.StageEvent(new EntityDiedEvent(npc, alice, new Tick(2)));
@@ -729,6 +730,28 @@ public sealed class GroundItemSystemTests
         Assert.Equal(1, Stacks(11, 2));
         day.Today = 8;
         Assert.Equal(2, Stacks(12, 3));
+    }
+
+    /// <summary>A roll that gives nothing leaves the day's payout for the next kill.</summary>
+    [Fact]
+    public void A_boss_that_drops_nothing_does_not_use_up_the_day()
+    {
+        var drops = ImmutableArray.Create(new LootEntry(GroundItemTestKit.Rock, 0, 1, 1));
+        var content = GroundItemTestKit.NewContent(drops: drops, boss: true);
+        var variables = new VariableStore();
+        var zone = new GroundZone(content, variables: variables, day: new TestDay { Today = 7 });
+        var alice = zone.AddPlayer(1, Tile);
+        var npc = zone.AddNpc(10, Tile, GroundItemTestKit.Looter);
+
+        Kill(zone, npc);
+        zone.StageEvent(new EntityDiedEvent(npc, alice, new Tick(1)));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        Assert.Empty(Grounds(zone));
+        Assert.Equal(0, variables.GetNumber(
+            VariableScope.Character,
+            zone.World.Entities.Key(alice).Value,
+            $"boss.{GroundItemTestKit.Looter.Value:N}"));
     }
 
     private sealed class TestDay : IGameDay

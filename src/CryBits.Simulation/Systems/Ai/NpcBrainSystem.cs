@@ -498,7 +498,8 @@ public sealed class NpcBrainSystem : ISystem
         if (world.Has<NpcMind>(handle))
         {
             var mind = world.Read<NpcMind>(handle);
-            var rested = mind.Rested();
+            // Healed with nobody left to fight, the fight is over and so is its list of who took part.
+            var rested = HasFoe(mind) ? mind.Rested() : mind.Rested().ForgettingHarmers();
             if (rested != mind)
             {
                 using var write = world.Write<NpcMind>(handle);

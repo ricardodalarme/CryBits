@@ -487,6 +487,37 @@ public sealed class NpcRulesTests
         Assert.Equal(3, all.Select(zone.World.Entities.Key).Distinct().Count());
     }
 
+    [Fact]
+    public void A_boss_remembers_who_hurt_it_after_they_die_until_it_resets()
+    {
+        var zone = NewZone(npc => Boss(npc) with { Boss = true });
+        var boss = Npc(zone, 1, 2, 2);
+        var fallen = AiTestKit.AddPlayer(zone, 2, new TilePosition(3, 2));
+        var fighting = AiTestKit.AddPlayer(zone, 3, new TilePosition(4, 2));
+        Hurt(zone, fallen, boss);
+        Hurt(zone, fighting, boss);
+        {
+            using var write = zone.World.Write<VitalsComponent>(fallen);
+            write.Value = write.Value with { Hp = 0 };
+        }
+
+        Run(zone, 5);
+
+        var mind = zone.World.Read<NpcMind>(boss);
+        Assert.DoesNotContain(mind.Threat.ToArray(), entry => entry.Foe == fallen);
+        Assert.Contains(zone.World.Entities.Key(fallen), mind.Harmers.ToArray());
+
+        // Nobody left to fight: it recovers and the list starts over.
+        {
+            using var write = zone.World.Write<VitalsComponent>(fighting);
+            write.Value = write.Value with { Hp = 0 };
+        }
+
+        Run(zone, 40, start: 6);
+
+        Assert.Empty(zone.World.Read<NpcMind>(boss).Harmers.ToArray());
+    }
+
     private static List<EntityHandle> Spawned(World world)
     {
         var found = new List<EntityHandle>();
