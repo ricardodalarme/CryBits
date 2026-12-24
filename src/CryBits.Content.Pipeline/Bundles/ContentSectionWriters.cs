@@ -170,6 +170,7 @@ internal static class ContentSectionWriters
             writer.WriteByte(definition.Tint.B);
             writer.WriteByte(definition.Tint.A);
             writer.WriteBool(definition.Unattackable);
+            writer.WriteBool(definition.Boss);
             writer.WriteString(definition.Faction);
             writer.WriteUInt32(checked((uint)definition.Enemies.Length));
             foreach (var enemy in definition.Enemies)

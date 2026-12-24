@@ -123,7 +123,7 @@ public sealed class ContentSnapshotTests
         Assert.Equal(ContentRevision.Empty, snapshot.Revision);
         Assert.True(snapshot.Revision.IsEmpty);
         Assert.Equal(ContentSchemaVersion.Current, snapshot.SchemaVersion);
-        Assert.Equal(40, ContentSchemaVersion.Current.Value);
+        Assert.Equal(41, ContentSchemaVersion.Current.Value);
 
         Assert.Equal(0, snapshot.Definitions.Classes.Count);
         Assert.Equal(0, snapshot.Definitions.Items.Count);

@@ -69,6 +69,7 @@ namespace CryBits.Simulation.Systems.GroundItems;
         typeof(InventoryState),
         typeof(EquipmentState),
         typeof(PlayerProfile),
+        typeof(NpcMind),
     ],
     Writes = [typeof(InventoryState), typeof(GroundItem), typeof(Position)],
     Cadence = 1)]
@@ -93,6 +94,9 @@ public sealed class GroundItemSystem : ISystem
     private readonly List<EntityHandle> _removing = [];
     private readonly Dictionary<EntityKey, OwnedDrop> _owners = [];
     private readonly HashSet<EntityKey> _loot = [];
+    // Boss loot is one player's alone, not the party's.
+    private readonly HashSet<EntityKey> _personal = [];
+    private readonly List<EntityHandle> _helpers = [];
     private readonly Dictionary<EntityKey, int> _held = [];
 
     /// <summary>Initializes the ground-item system.</summary>
@@ -302,6 +306,7 @@ public sealed class GroundItemSystem : ISystem
             return;
         }
 
+        var item = OwnOnSameTile(world, command.Actor, command.GroundItem, tick);
         var actorPosition = world.Read<Position>(command.Actor);
         var groundPosition = world.Read<Position>(command.GroundItem);
 
@@ -312,13 +317,13 @@ public sealed class GroundItemSystem : ISystem
             return;
         }
 
-        if (IsStaged(command.GroundItem))
+        if (IsStaged(item))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.UnknownTarget);
             return;
         }
 
-        var ground = world.Read<GroundItem>(command.GroundItem);
+        var ground = world.Read<GroundItem>(item);
         if (!context.Content.Definitions.Items.TryGet(ground.Item, out _) || ground.Amount <= 0)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
@@ -326,13 +331,13 @@ public sealed class GroundItemSystem : ISystem
         }
 
         var owner = world.Entities.Key(command.Actor);
-        if (!MayTake(ground, owner, tick))
+        if (!MayTake(ground, world.Entities.Key(item), owner, tick))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.NotYourLoot);
             return;
         }
 
-        var groundKey = world.Entities.Key(command.GroundItem);
+        var groundKey = world.Entities.Key(item);
         var beforeInventory = world.Read<InventoryState>(command.Actor);
         var hadOwner = _owners.TryGetValue(groundKey, out var dropOwner);
         var fromLoot = _loot.Contains(groundKey);
@@ -425,8 +430,8 @@ public sealed class GroundItemSystem : ISystem
                 groundKey: groundKey);
         }
 
-        DestroyStage(context, world, command.GroundItem);
-        context.Events?.Emit(new ItemPickedUpEvent(command.Actor, command.GroundItem, context.Tick.Tick));
+        DestroyStage(context, world, item);
+        context.Events?.Emit(new ItemPickedUpEvent(command.Actor, item, context.Tick.Tick));
     }
 
     /// <summary>Rolls the loot table of every NPC death the previous phase reported.</summary>
@@ -486,53 +491,141 @@ public sealed class GroundItemSystem : ISystem
                 lootOwnedUntil = DelayTicks(tick, (long)lootOwnerSeconds * context.Tick.Rate.Hertz);
             }
 
-            _rolled.Clear();
-            var content = context.Content;
-            var killerHandle = death.Killer;
-            var chances = death.Killer is { } actor && world.Entities.IsAlive(actor)
-                ? ConditionRandom.For(context, actor, (uint)index)
-                : default;
-            var draws = 0UL;
-            LootRoller.Roll(
-                definition,
-                content.Definitions.LootTables,
-                ref random,
-                multiplier,
-                conditions => killerHandle is { } player
-                    && world.Entities.IsAlive(player)
-                    && ConditionEvaluator.EvaluateAll(
-                        new ConditionContext(
-                            world,
-                            content,
-                            player,
-                            variables: _variables,
-                            parties: _parties,
-                            // Each entry rolls its own chance; one generator passed by value would repeat.
-                            random: chances.Fork(++draws)),
-                        conditions).Passed,
-                _rolled);
-
-            foreach (var drop in _rolled)
+            if (definition.Boss)
             {
-                if (!context.Content.Definitions.Items.TryGet(drop.Item, out _))
+                CollectHelpers(world, death.Entity, position.Map);
+                if (_helpers.Count > 0)
                 {
+                    foreach (var helper in _helpers)
+                    {
+                        var key = world.Entities.Key(helper);
+                        DropLoot(context, world, definition, ref random, multiplier, helper, index, position, tick, key,
+                            personal: true, ownedUntil: 0, ref spawnIndex);
+                    }
+
                     continue;
                 }
+            }
 
-                var lootKey = GroundKey(context, spawnIndex);
-                Spawn(
-                    context,
-                    world,
-                    lootKey,
-                    drop.Item,
-                    drop.Amount,
-                    position.Map,
-                    position.Tile,
-                    tick,
-                    lootOwner,
-                    lootOwnedUntil,
-                    ref spawnIndex);
-                _loot.Add(lootKey);
+            DropLoot(context, world, definition, ref random, multiplier, death.Killer, index, position, tick, lootOwner,
+                personal: false, lootOwnedUntil, ref spawnIndex);
+        }
+    }
+
+    /// <summary>Rolls a loot table for one player and lays the result where the NPC fell.</summary>
+    private void DropLoot(
+        in SystemContext context,
+        World world,
+        NpcDefinition definition,
+        ref DeterministicRandom random,
+        int multiplier,
+        EntityHandle? looter,
+        int death,
+        in Position position,
+        long tick,
+        EntityKey owner,
+        bool personal,
+        long ownedUntil,
+        ref int spawnIndex)
+    {
+        _rolled.Clear();
+        var content = context.Content;
+        var player = looter is { } named && world.Entities.IsAlive(named) ? named : EntityHandle.None;
+        var chances = player.IsNone ? default : ConditionRandom.For(context, player, (uint)death);
+        var draws = 0UL;
+        LootRoller.Roll(
+            definition,
+            content.Definitions.LootTables,
+            ref random,
+            multiplier,
+            conditions => !player.IsNone
+                && ConditionEvaluator.EvaluateAll(
+                    new ConditionContext(
+                        world,
+                        content,
+                        player,
+                        variables: _variables,
+                        parties: _parties,
+                        // Each entry rolls its own chance; one generator passed by value would repeat.
+                        random: chances.Fork(++draws)),
+                    conditions).Passed,
+            _rolled);
+
+        foreach (var drop in _rolled)
+        {
+            if (!content.Definitions.Items.TryGet(drop.Item, out _))
+            {
+                continue;
+            }
+
+            var lootKey = GroundKey(context, spawnIndex);
+            var despawn = DespawnTick(context, tick);
+            Spawn(
+                context,
+                world,
+                lootKey,
+                drop.Item,
+                drop.Amount,
+                position.Map,
+                position.Tile,
+                tick,
+                owner,
+                // Personal loot stays its player's for as long as it lies there.
+                personal ? (despawn > 0 ? despawn : long.MaxValue) : ownedUntil,
+                ref spawnIndex);
+            _loot.Add(lootKey);
+            if (personal)
+            {
+                _personal.Add(lootKey);
+            }
+        }
+    }
+
+    // Who helped: every player on the map who hurt it, and their party members there, such as a healer.
+    private void CollectHelpers(World world, EntityHandle boss, MapId map)
+    {
+        _helpers.Clear();
+        if (!world.Has<NpcMind>(boss))
+        {
+            return;
+        }
+
+        var mind = world.Read<NpcMind>(boss);
+        for (var slot = 0; slot < NpcMind.ThreatCapacity; slot++)
+        {
+            var foe = mind.Threat[slot].Foe;
+            if (!mind.HarmedBy(slot) || foe.IsNone || !world.Entities.IsAlive(foe))
+            {
+                continue;
+            }
+
+            Add(foe);
+            if (_parties is null || !_parties.TryGetParty(world.Entities.Key(foe), out var party))
+            {
+                continue;
+            }
+
+            foreach (var other in world.Query<PlayerProfile, Position>())
+            {
+                var key = world.Entities.Key(other);
+                for (var member = 0; member < party.MemberCount; member++)
+                {
+                    if (party.MemberAt(member).Equals(key))
+                    {
+                        Add(other);
+                    }
+                }
+            }
+        }
+
+        void Add(EntityHandle player)
+        {
+            if (!_helpers.Contains(player)
+                && world.Has<PlayerProfile>(player)
+                && world.Has<Position>(player)
+                && world.Read<Position>(player).Map == map)
+            {
+                _helpers.Add(player);
             }
         }
     }
@@ -603,15 +696,44 @@ public sealed class GroundItemSystem : ISystem
         return handle;
     }
 
+    // Loot of several players lies on one tile and a player cannot tell the stacks apart, so reaching for
+    // someone else's personal stack takes the one's own that lies with it.
+    private EntityHandle OwnOnSameTile(World world, EntityHandle actor, EntityHandle wanted, long tick)
+    {
+        var key = world.Entities.Key(actor);
+        if (!_personal.Contains(world.Entities.Key(wanted))
+            || world.Read<GroundItem>(wanted).Owner.Equals(key)
+            || !world.Read<GroundItem>(wanted).HasOwnerAt(tick))
+        {
+            return wanted;
+        }
+
+        var at = world.Read<Position>(wanted);
+        foreach (var other in world.Query<GroundItem, Position>())
+        {
+            var position = world.Read<Position>(other);
+            if (position.Map == at.Map
+                && position.Tile == at.Tile
+                && world.Read<GroundItem>(other).Owner.Equals(key)
+                && _personal.Contains(world.Entities.Key(other))
+                && !IsStaged(other))
+            {
+                return other;
+            }
+        }
+
+        return wanted;
+    }
+
     /// <summary>Whether an actor is allowed to pick up a ground stack at the running tick.</summary>
-    private bool MayTake(in GroundItem ground, EntityKey actor, long tick)
+    private bool MayTake(in GroundItem ground, EntityKey key, EntityKey actor, long tick)
     {
         if (!ground.HasOwnerAt(tick) || ground.Owner.Equals(actor))
         {
             return true;
         }
 
-        if (_parties is null || !_parties.TryGetParty(ground.Owner, out var party))
+        if (_personal.Contains(key) || _parties is null || !_parties.TryGetParty(ground.Owner, out var party))
         {
             return false;
         }
@@ -751,6 +873,7 @@ public sealed class GroundItemSystem : ISystem
             var groundKey = world.Entities.Key(handle);
             _owners.Remove(groundKey);
             _loot.Remove(groundKey);
+            _personal.Remove(groundKey);
             _custody?.DiscardGround(context.Random.Zone, groundKey);
         }
 

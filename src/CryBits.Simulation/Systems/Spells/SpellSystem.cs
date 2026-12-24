@@ -1026,6 +1026,7 @@ public sealed class SpellSystem : ISystem
             return;
         }
 
+        NpcSpeech.Say(context, world, npc, definition.Rules[mind.Rule].Text);
         var rest = (long)definition.Rules[mind.Rule].CooldownSeconds * context.Tick.Rate.Hertz;
         using var write = world.Write<NpcMind>(npc);
         write.Value = mind.Following(mind.Rule, default, EntityHandle.None).Resting(mind.Rule, context.Tick.Tick.Value + rest);

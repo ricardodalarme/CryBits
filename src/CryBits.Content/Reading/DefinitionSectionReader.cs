@@ -813,6 +813,7 @@ internal static class DefinitionSectionReader
             var title = ReadOptionalString(ref reader);
             var tint = new LookTint(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte());
             var unattackable = reader.ReadBool();
+            var boss = reader.ReadBool();
             var faction = reader.ReadString();
             var enemyCount = reader.ReadUInt32();
             reader.EnsureCount(enemyCount, 4);
@@ -847,6 +848,7 @@ internal static class DefinitionSectionReader
                     Title = title,
                     Tint = tint,
                     Unattackable = unattackable,
+                    Boss = boss,
                     Faction = faction,
                     Enemies = enemies.MoveToImmutable(),
                     Weapon = npcWeapon,

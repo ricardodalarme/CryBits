@@ -61,6 +61,7 @@ internal static class GroundItemTestKit
     /// <param name="movementSpeed">The movement speed of the fixture NPC.</param>
     /// <param name="aggroRangeTiles">The aggro range of the fixture NPC.</param>
     /// <param name="fairPlay">Optional fair-play rules override.</param>
+    /// <param name="boss">Whether the fixture NPC is a boss.</param>
     /// <returns>The pinned content snapshot.</returns>
     internal static ContentSnapshot NewContent(
         ImmutableArray<LootEntry>? drops = null,
@@ -68,7 +69,8 @@ internal static class GroundItemTestKit
         NpcBehavior behavior = NpcBehavior.Idle,
         int movementSpeed = 0,
         int aggroRangeTiles = 0,
-        FairPlayRules? fairPlay = null)
+        FairPlayRules? fairPlay = null,
+        bool boss = false)
     {
         var classes = new DefinitionCatalog<ClassDefinition>(
         [
@@ -128,6 +130,7 @@ internal static class GroundItemTestKit
                 Name = new LocalizationKey("npc.looter.name"),
                 Sprite = CoreSystemTestKit.Asset,
                 Behavior = behavior,
+                Boss = boss,
                 Stats = new StatBlock(1, 1, 1, 1, 1),
                 Vitals = new ContentVitals(10, 0, 10, 0),
                 AggroRangeTiles = aggroRangeTiles,

@@ -3,7 +3,6 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Collections;
@@ -297,7 +296,7 @@ public sealed class NpcBrainSystem : ISystem
                     continue;
 
                 case BehaviorDo.Say:
-                    Say(context, world, handle, rule);
+                    NpcSpeech.Say(context, world, handle, rule.Text);
                     Rest(context, world, handle, rule, index);
                     continue;
 
@@ -482,16 +481,6 @@ public sealed class NpcBrainSystem : ISystem
 
         using var write = world.Write<NpcMind>(handle);
         write.Value = write.Value.Resting(index, Spawning.NpcKit.RestUntil(context, rule));
-    }
-
-    private static void Say(in SystemContext context, World world, EntityHandle handle, BehaviorRule rule)
-    {
-        var text = context.Content.Localization.TryGet(rule.Text, out var said) ? said : rule.Text.Value;
-        context.Events?.Emit(new ChatMessageEvent(
-            handle,
-            ChatChannel.Local,
-            FixedString256.From(text.Length > 80 ? text[..80] : text),
-            context.Tick.Tick));
     }
 
     private static void Recover(World world, EntityHandle handle)

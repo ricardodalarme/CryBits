@@ -105,7 +105,10 @@ public sealed record BehaviorRule
     /// <summary>The helper of <see cref="BehaviorDo.Summon"/>.</summary>
     public ContentId<NpcDefinition>? Npc { get; init; }
 
-    /// <summary>What <see cref="BehaviorDo.Say"/> says.</summary>
+    /// <summary>
+    /// What <see cref="BehaviorDo.Say"/> says, or the warning said when <see cref="BehaviorDo.CastSpell"/>
+    /// starts casting.
+    /// </summary>
     public LocalizationKey Text { get; init; }
 
     /// <summary>The most helpers one rule keeps alive.</summary>

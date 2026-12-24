@@ -620,6 +620,11 @@ internal static class DefinitionJson
             json["unattackable"] = true;
         }
 
+        if (value.Boss)
+        {
+            json["boss"] = true;
+        }
+
         if (value.Weapon is { } weapon)
         {
             json["weapon"] = WriteProfile(weapon);

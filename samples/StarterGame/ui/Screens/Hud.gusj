@@ -14188,6 +14188,516 @@
           "Type": "int",
           "SetsValue": true,
           "ValueAsInt": 230
+        },
+        {
+          "Name": "BossFrame.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "BossFrame.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 52.0
+        },
+        {
+          "Name": "BossFrame.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "BossFrame.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BossFrame.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BossFrame.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossFrame.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 420.0
+        },
+        {
+          "Name": "BossFrame.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossFrame.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 48.0
+        },
+        {
+          "Name": "BossFrame.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossFrame.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "boss.visible"
+        },
+        {
+          "Name": "BossFrameBack.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BossFrame"
+        },
+        {
+          "Name": "BossFrameBack.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "BossFrameBack.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "BossFrameBack.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossFrameBack.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossFrameBack.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BossFrameBack.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossFrameBack.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "BossFrameBack.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "BossFrameBack.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "BossFrameBack.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "BossFrameBack.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "BossFrameBack.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "BossFrameBack.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 20
+        },
+        {
+          "Name": "BossFrameBack.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 30
+        },
+        {
+          "Name": "BossFrameBack.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 225
+        },
+        {
+          "Name": "BossFrameBack.StrokeRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "BossFrameBack.StrokeGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 100
+        },
+        {
+          "Name": "BossFrameBack.StrokeBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "BossFrameBack.StrokeWidth",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 1.0
+        },
+        {
+          "Name": "BossPhase.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BossFrame"
+        },
+        {
+          "Name": "BossPhase.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 300.0
+        },
+        {
+          "Name": "BossPhase.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 3.0
+        },
+        {
+          "Name": "BossPhase.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossPhase.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossPhase.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BossPhase.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossPhase.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 112.0
+        },
+        {
+          "Name": "BossPhase.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossPhase.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12.0
+        },
+        {
+          "Name": "BossPhase.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossPhase.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "BossPhase.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "boss.phase"
+        },
+        {
+          "Name": "BossName.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BossFrame"
+        },
+        {
+          "Name": "BossName.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 8.0
+        },
+        {
+          "Name": "BossName.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 3.0
+        },
+        {
+          "Name": "BossName.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossName.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossName.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BossName.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossName.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 280.0
+        },
+        {
+          "Name": "BossName.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossName.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 16.0
+        },
+        {
+          "Name": "BossName.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossName.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "BossName.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "boss.name"
+        },
+        {
+          "Name": "BossHealthBar.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BossFrame"
+        },
+        {
+          "Name": "BossHealthBar.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 8.0
+        },
+        {
+          "Name": "BossHealthBar.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 24.0
+        },
+        {
+          "Name": "BossHealthBar.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossHealthBar.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossHealthBar.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BossHealthBar.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossHealthBar.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 404.0
+        },
+        {
+          "Name": "BossHealthBar.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossHealthBar.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 16.0
+        },
+        {
+          "Name": "BossHealthBar.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossHealthBar.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "boss.health_percent"
+        },
+        {
+          "Name": "BossHealthBar.IndicatorInstance.Red",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 200
+        },
+        {
+          "Name": "BossHealthBar.IndicatorInstance.Green",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 50
+        },
+        {
+          "Name": "BossHealthBar.IndicatorInstance.Blue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 50
+        },
+        {
+          "Name": "BossHealthText.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BossFrame"
+        },
+        {
+          "Name": "BossHealthText.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "BossHealthText.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 25.0
+        },
+        {
+          "Name": "BossHealthText.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossHealthText.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossHealthText.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BossHealthText.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossHealthText.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 400.0
+        },
+        {
+          "Name": "BossHealthText.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossHealthText.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12.0
+        },
+        {
+          "Name": "BossHealthText.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BossHealthText.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "BossHealthText.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "boss.health"
         }
       ]
     }
@@ -14916,6 +15426,30 @@
     {
       "Name": "CastBarProgress",
       "BaseType": "Controls/ProgressBar"
+    },
+    {
+      "Name": "BossFrame",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "BossFrameBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "BossPhase",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "BossName",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "BossHealthBar",
+      "BaseType": "Controls/ProgressBar"
+    },
+    {
+      "Name": "BossHealthText",
+      "BaseType": "Controls/Label"
     }
   ]
 }

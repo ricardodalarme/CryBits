@@ -6,6 +6,7 @@
       "description": "npc.cyclops.description",
       "sprite": "3deae557-67f3-5ca8-9a8d-3ece0c8ea693",
       "behavior": "aggressive",
+      "boss": true,
       "stats": {
         "strength": 18,
         "endurance": 8,
@@ -53,6 +54,7 @@
         { "when": "healthBelow", "do": "summon", "value": 66, "amount": 2, "npc": "a118cb1f-d396-5ce1-81c3-fde29ddccffb", "cooldownSeconds": 45 },
         { "when": "healthBelow", "do": "say", "value": 33, "text": "boss.cyclops.desperate", "cooldownSeconds": 600 },
         { "when": "healthBelow", "do": "castSpell", "value": 33, "spell": "e2201000-0000-4000-8000-000000000004" },
+        { "when": "healthBelow", "do": "castSpell", "value": 66, "spell": "e2201000-0000-4000-8000-000000000009", "text": "boss.cyclops.slam", "cooldownSeconds": 12 },
         { "when": "targetBeyond", "do": "castSpell", "value": 3, "spell": "e2201000-0000-4000-8000-000000000001" },
         { "when": "fighting", "do": "attack" }
       ]

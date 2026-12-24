@@ -726,6 +726,11 @@ internal static class BuiltInSchemas
                 "No attack or spell can harm this NPC.",
                 static definition => definition.Unattackable,
                 static (definition, value) => definition with { Unattackable = value })
+            .Boolean(
+                "Boss", "Boss", "Behavior",
+                "Players see a large health bar with the phase, one phase for each 'health below' rule, and everyone who helped kill it gets loot of their own.",
+                static definition => definition.Boss,
+                static (definition, value) => definition with { Boss = value })
             .Integer(
                 "LeashTiles", "Gives up after (tiles)", "Behavior",
                 "Led this far from where it appeared, it walks back and heals. Zero never does.",

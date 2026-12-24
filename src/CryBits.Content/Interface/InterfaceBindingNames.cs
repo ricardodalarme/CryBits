@@ -17,6 +17,10 @@ public static class InterfaceBindingNames
     /// <summary>The built-in ValueName text names.</summary>
     public static readonly ImmutableArray<string> Values =
     [
+        "boss.health",
+        "boss.health_percent",
+        "boss.name",
+        "boss.phase",
         "casting.label",
         "casting.percent",
         "character.summary",
@@ -165,6 +169,7 @@ public static class InterfaceBindingNames
     /// <summary>The built-in ValueName progress-bar names, from 0 to 100.</summary>
     public static readonly ImmutableArray<string> Percents =
     [
+        "boss.health_percent",
         "casting.percent",
         "player.experience_percent",
         "player.health_percent",
@@ -175,6 +180,7 @@ public static class InterfaceBindingNames
     /// <summary>The built-in VisibleName flag names.</summary>
     public static readonly ImmutableArray<string> VisibleFlags =
     [
+        "boss.visible",
         "casting.visible",
         "dialogue.visible",
         "dialogue.waiting",
