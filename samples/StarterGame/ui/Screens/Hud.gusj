@@ -11932,6 +11932,218 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "target.health"
+        },
+        {
+          "Name": "PlayerStatuses.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "PlayerStatuses.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 148.0
+        },
+        {
+          "Name": "PlayerStatuses.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerStatuses.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerStatuses.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "PlayerStatuses.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerStatuses.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 300.0
+        },
+        {
+          "Name": "PlayerStatuses.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerStatuses.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 36.0
+        },
+        {
+          "Name": "PlayerStatuses.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerStatuses.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "PlayerStatuses.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "player.statuses_visible"
+        },
+        {
+          "Name": "PlayerStatuses.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "player.statuses"
+        },
+        {
+          "Name": "PlayerStatuses.CellComponent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Items/ItemCell",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "PlayerStatuses.CellWidth",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "34",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "PlayerStatuses.CellHeight",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "34",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "PlayerStatuses.CellGap",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "4",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "TargetStatuses.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 316.0
+        },
+        {
+          "Name": "TargetStatuses.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 80.0
+        },
+        {
+          "Name": "TargetStatuses.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetStatuses.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetStatuses.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TargetStatuses.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetStatuses.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 210.0
+        },
+        {
+          "Name": "TargetStatuses.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetStatuses.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "TargetStatuses.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetStatuses.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetStatuses.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "target.statuses_visible"
+        },
+        {
+          "Name": "TargetStatuses.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "target.statuses"
+        },
+        {
+          "Name": "TargetStatuses.CellComponent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Items/ItemCell",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "TargetStatuses.CellWidth",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "28",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "TargetStatuses.CellHeight",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "28",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "TargetStatuses.CellGap",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "4",
+          "IsCustomVariable": true
         }
       ]
     }
@@ -12548,6 +12760,14 @@
     {
       "Name": "TargetHealthText",
       "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "PlayerStatuses",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "TargetStatuses",
+      "BaseType": "Container"
     }
   ]
 }

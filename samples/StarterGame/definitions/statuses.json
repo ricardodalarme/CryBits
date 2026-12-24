@@ -1,0 +1,81 @@
+{
+  "statuses": [
+    {
+      "id": "e2203000-0000-4000-8000-000000000001",
+      "name": "status.venom.name",
+      "description": "status.venom.description",
+      "key": "venom",
+      "icon": "8783096b-6510-536a-b9c4-f967ffafdf08",
+      "polarity": "negative",
+      "category": "poison",
+      "preset": "poison",
+      "tint": { "r": 95, "g": 210, "b": 105, "a": 255 },
+      "durationTicks": 200,
+      "countsOffline": false,
+      "endTriggers": ["death"],
+      "stacking": "stack",
+      "maxStacks": 5,
+      "periodicIntervalTicks": 20,
+      "periodicDamage": 3,
+      "resistStatKey": "endurance",
+      "resistPerPointPerMille": 10
+    },
+    {
+      "id": "e2203000-0000-4000-8000-000000000002",
+      "name": "status.swiftness.name",
+      "description": "status.swiftness.description",
+      "key": "swiftness",
+      "icon": "6dfbfefe-61eb-5582-bd32-7021a60f1618",
+      "polarity": "positive",
+      "category": "blessing",
+      "preset": "haste",
+      "tint": { "r": 90, "g": 220, "b": 255, "a": 255 },
+      "durationTicks": 300,
+      "countsOffline": false,
+      "endTriggers": ["death"],
+      "stacking": "refresh",
+      "maxStacks": 1,
+      "moveSpeedPercent": 35
+    },
+    {
+      "id": "e2203000-0000-4000-8000-000000000003",
+      "name": "status.aegis_ward.name",
+      "description": "status.aegis_ward.description",
+      "key": "aegis_ward",
+      "icon": "6dfbfefe-61eb-5582-bd32-7021a60f1618",
+      "polarity": "positive",
+      "category": "blessing",
+      "preset": "custom",
+      "tint": { "r": 250, "g": 210, "b": 90, "a": 255 },
+      "durationTicks": 400,
+      "countsOffline": true,
+      "endTriggers": ["death"],
+      "stacking": "refresh",
+      "maxStacks": 1,
+      "shieldAmount": 40,
+      "modifiers": [
+        { "kind": "endurance", "amount": 2 }
+      ]
+    },
+    {
+      "id": "e2203000-0000-4000-8000-000000000004",
+      "name": "status.concussion.name",
+      "description": "status.concussion.description",
+      "key": "concussion",
+      "icon": "8783096b-6510-536a-b9c4-f967ffafdf08",
+      "polarity": "negative",
+      "category": "control",
+      "preset": "stun",
+      "tint": { "r": 200, "g": 120, "b": 245, "a": 255 },
+      "durationTicks": 60,
+      "countsOffline": false,
+      "endTriggers": ["death"],
+      "stacking": "refresh",
+      "maxStacks": 1,
+      "restrictions": ["cannotMove", "cannotAttack", "cannotUseItems", "cannotTalk"],
+      "diminishingReturns": true,
+      "resistStatKey": "will",
+      "resistPerPointPerMille": 15
+    }
+  ]
+}

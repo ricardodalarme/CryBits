@@ -512,6 +512,26 @@
     "dialogue.shopkeeper.donate_bridge": "Doar 10 de ouro para madeira da ponte",
     "dialogue.shopkeeper.bridge_celebrate": "Como está a ponte consertada?",
     "dialogue.shopkeeper.bridge_thanks.text": "Obrigado! Isso aproxima o estoque de madeira da vila para consertar a ponte.",
-    "dialogue.shopkeeper.bridge_done.text": "Graças às doações de todos, a ponte da vila está firme e aberta para todos!"
+    "dialogue.shopkeeper.bridge_done.text": "Graças às doações de todos, a ponte da vila está firme e aberta para todos!",
+    "ui.refusal.status_prevented": "Um efeito de estado impede essa ação agora.",
+    "ui.status.shield": "Escudo: {0}",
+    "ui.status.remaining": "{0}s restantes",
+    "ui.status.cancel_hint": "Clique para cancelar",
+    "status.venom.name": "Veneno",
+    "status.venom.description": "Causa dano de veneno a cada segundo. Acumula até 5 vezes.",
+    "status.swiftness.name": "Agilidade",
+    "status.swiftness.description": "Aumenta a velocidade de movimento em 35%.",
+    "status.aegis_ward.name": "Égide Protetora",
+    "status.aegis_ward.description": "Absorve até 40 de dano e concede +2 de Resistência.",
+    "status.concussion.name": "Concussão",
+    "status.concussion.description": "Atordoado: não pode se mover, atacar, falar ou usar itens.",
+    "item.swiftness_elixir.name": "Elixir da Agilidade",
+    "item.swiftness_elixir.description": "Concede Agilidade (+35% de velocidade) por 15 segundos.",
+    "item.aegis_scroll.name": "Pergaminho da Égide",
+    "item.aegis_scroll.description": "Concede Égide Protetora (40 de escudo e +2 de Resistência) por 20 segundos.",
+    "item.antidote.name": "Antídoto",
+    "item.antidote.description": "Cura todos os efeitos de veneno.",
+    "item.venom_vial.name": "Frasco de Veneno",
+    "item.venom_vial.description": "Aplica Veneno acumulável nos inimigos próximos."
   }
 }

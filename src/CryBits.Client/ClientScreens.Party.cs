@@ -609,10 +609,11 @@ public sealed partial class ClientScreens
                 health = Local("ui.party.health_unknown", "HP --");
             }
 
+            string statuses = FormatPartyStatuses(member);
             rows.Add(new ListEntry(
                 string.Create(
                     CultureInfo.InvariantCulture,
-                    $"{role}: {NameOfKey(member)}{suffix}  {health}"),
+                    $"{role}: {NameOfKey(member)}{suffix}  {health}{statuses}"),
                 () =>
                 {
                     if (key != _player.Key)
