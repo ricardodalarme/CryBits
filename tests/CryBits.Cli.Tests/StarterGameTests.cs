@@ -48,7 +48,8 @@ public sealed class StarterGameTests
             Assert.NotNull(storm.Sound);
             Assert.NotNull(storm.Thunder);
             Assert.Equal(3, game.Definitions.Classes.Items.Count);
-            Assert.Equal(22, game.Definitions.Items.Items.Count);
+            Assert.Equal(26, game.Definitions.Items.Items.Count);
+            Assert.Equal(4, game.Definitions.Statuses.Items.Count);
             Assert.Single(game.Definitions.Shops.Items);
             Assert.Equal(7, game.Definitions.Npcs.Items.Count(npc => npc.Behavior == NpcBehavior.Aggressive));
             Assert.Single(game.Definitions.Npcs.Items, npc => npc.Shop is not null);

@@ -978,6 +978,8 @@ public sealed class ProductionZoneLayoutTests
         ComponentId.QuestLog,
         ComponentId.CustomVitals,
         ComponentId.MapAreaContact,
+        ComponentId.ActiveStatuses,
+        ComponentId.StatusImmunity,
     ];
 
     /// <summary>Creates a player with every component the production systems read.</summary>
