@@ -154,7 +154,15 @@ public sealed partial class ServerTickHost
         {
             if (ShouldLeave(pair.Value) && SendOut(content, pair.Value))
             {
-                Notify(pair.Key, content, "rpg.copy.left_party", "You left the party, so you were sent outside.");
+                // A party of one breaks up, so whoever stayed did not leave it.
+                if (_parties.TryGetParty(_copies[pair.Value.Zone].Key.Party, out _))
+                {
+                    Notify(pair.Key, content, "rpg.copy.left_party", "You left the party, so you were sent outside.");
+                }
+                else
+                {
+                    Notify(pair.Key, content, "rpg.copy.party_ended", "Your party broke up, so you were sent outside.");
+                }
             }
         }
 

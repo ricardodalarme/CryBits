@@ -101,7 +101,7 @@ public sealed partial class OnlineTwoPlayerTests
                 Assert.Equal(CaveMap, carla.Runtime.Synchronizer.World.CurrentMap);
             }
 
-            // Carla was inside when the server stopped. Her copy is gone, so she returns to the door.
+            // Carla was inside when the server stopped. Her copy is gone, so she returns outside the door.
             await using (var server = await Server.StartAsync(folder, ct))
             {
                 await using LiveClientSession carla = server.Client();
@@ -109,7 +109,7 @@ public sealed partial class OnlineTwoPlayerTests
                 await WaitUntilAsync(() => !carla.LocalPlayer.Key.IsEmpty && Sees(carla, carla), carla.Pump, ct);
 
                 Assert.Equal(WildsMap, carla.Runtime.Synchronizer.World.CurrentMap);
-                Assert.Equal(new TilePosition(30, 4), Self(carla).Position.Tile);
+                Assert.Equal(new TilePosition(30, 6), Self(carla).Position.Tile);
             }
         }
         finally
