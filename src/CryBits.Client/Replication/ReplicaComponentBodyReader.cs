@@ -339,6 +339,77 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
         return true;
     }
 
+    /// <summary>
+    /// Decodes a changed-slot inventory delta (or full inventory body) and merges it onto <paramref name="baseline"/>.
+    /// </summary>
+    public static bool TryReadInventoryDelta(
+        ReadOnlySpan<byte> body,
+        InventoryView baseline,
+        out InventoryView inventory)
+    {
+        inventory = baseline;
+        if (body.Length < InventoryHeaderSize)
+        {
+            return false;
+        }
+
+        ushort header = BinaryPrimitives.ReadUInt16LittleEndian(body);
+        if (header != ushort.MaxValue)
+        {
+            return TryReadInventory(body, out inventory);
+        }
+
+        if (body.Length < 2 * InventoryHeaderSize)
+        {
+            return false;
+        }
+
+        int changed = BinaryPrimitives.ReadUInt16LittleEndian(body.Slice(InventoryHeaderSize));
+        var slots = baseline.Slots.ToBuilder();
+        var offset = 2 * InventoryHeaderSize;
+        for (var i = 0; i < changed; i++)
+        {
+            if (offset + sizeof(ushort) + 1 > body.Length)
+            {
+                return false;
+            }
+
+            int slotIndex = BinaryPrimitives.ReadUInt16LittleEndian(body.Slice(offset));
+            offset += sizeof(ushort);
+            if (slotIndex >= slots.Count)
+            {
+                return false;
+            }
+
+            bool present = body[offset++] != 0;
+            if (!present)
+            {
+                slots[slotIndex] = InventorySlotView.Empty;
+            }
+            else
+            {
+                if (offset + GuidSize + sizeof(int) > body.Length)
+                {
+                    return false;
+                }
+
+                var item = new ContentId<ItemDefinition>(new Guid(body.Slice(offset, GuidSize)));
+                offset += GuidSize;
+                int amount = BinaryPrimitives.ReadInt32LittleEndian(body.Slice(offset));
+                offset += sizeof(int);
+                slots[slotIndex] = new InventorySlotView(item, amount);
+            }
+        }
+
+        if (offset != body.Length)
+        {
+            return false;
+        }
+
+        inventory = new InventoryView(slots.ToImmutable());
+        return true;
+    }
+
     private static bool TryReadInventory(ReadOnlySpan<byte> body, out InventoryView inventory)
     {
         inventory = InventoryView.CreateEmpty(0);

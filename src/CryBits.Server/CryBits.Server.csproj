@@ -1,6 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
+    <!-- The snapshot codec generator must load fresh in each worktree, so this project skips the shared compiler. -->
+    <UseSharedCompilation>false</UseSharedCompilation>
     <RootNamespace>CryBits.Server</RootNamespace>
     <AssemblyName>CryBits.Server</AssemblyName>
   </PropertyGroup>
@@ -17,6 +19,9 @@
     <ProjectReference Include="../CryBits.Networking/CryBits.Networking.csproj" />
     <ProjectReference Include="../CryBits.Persistence/CryBits.Persistence.csproj" />
     <ProjectReference Include="../CryBits.Simulation/CryBits.Simulation.csproj" />
+    <ProjectReference Include="../CryBits.CodeGen/CryBits.CodeGen.csproj"
+                      OutputItemType="Analyzer"
+                      ReferenceOutputAssembly="false" />
   </ItemGroup>
 
 </Project>

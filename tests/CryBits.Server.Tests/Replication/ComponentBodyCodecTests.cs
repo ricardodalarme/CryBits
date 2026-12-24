@@ -396,6 +396,115 @@ public sealed class ComponentBodyCodecTests
         Assert.NotNull(set.Inventory);
     }
 
+    [Fact]
+    public void Inventory_delta_sends_only_changed_slots_and_is_smaller_than_full_snapshot()
+    {
+        InventoryState baseline = InventoryState.Empty
+            .WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 5))
+            .WithSlot(4, new ItemStack(ReplicationTestKit.ItemId, 2));
+        InventoryState updated = baseline
+            .WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 6));
+        InventoryState cleared = baseline.WithSlot(4, default);
+
+        byte[] full = Write(w => SnapshotComponentBodyCodec.WriteInventory(w, updated));
+        byte[] singleChange = Write(w => SnapshotComponentBodyCodec.WriteInventoryDelta(w, baseline, updated));
+        byte[] singleClear = Write(w => SnapshotComponentBodyCodec.WriteInventoryDelta(w, baseline, cleared));
+
+        Assert.True(singleChange.Length < full.Length);
+        Assert.Equal(4 + 2 + 1 + 16 + 4, singleChange.Length);
+        Assert.Equal(4 + 2 + 1, singleClear.Length);
+
+        Assert.True(SnapshotComponentBodyCodec.TryReadInventoryDelta(singleChange, baseline, out InventoryState decodedUpdated));
+        Assert.Equal(updated, decodedUpdated);
+
+        Assert.True(SnapshotComponentBodyCodec.TryReadInventoryDelta(singleClear, baseline, out InventoryState decodedCleared));
+        Assert.Equal(cleared, decodedCleared);
+
+        // Full bodies also decode through TryReadInventoryDelta.
+        Assert.True(SnapshotComponentBodyCodec.TryReadInventoryDelta(full, InventoryState.Empty, out InventoryState decodedFull));
+        Assert.Equal(updated, decodedFull);
+
+        // Truncated delta is rejected.
+        Assert.False(SnapshotComponentBodyCodec.TryReadInventoryDelta(singleChange.AsSpan(0, 5), baseline, out _));
+    }
+
+    [Fact]
+    public void Owner_only_components_never_reach_other_players()
+    {
+        ushort[] ownerOnly =
+        [
+            SnapshotComponentId.Inventory,
+            SnapshotComponentId.Hotbar,
+            SnapshotComponentId.Progression,
+            SnapshotComponentId.QuestLog,
+            SnapshotComponentId.CustomVitals,
+        ];
+
+        foreach (ushort id in ownerOnly)
+        {
+            Assert.True(SnapshotComponentBodyCodec.IsOwnerOnlyComponent(id));
+            Assert.True(ReplicationComponentFilter.Default.IsReplicated(CryBits.Contracts.Events.EntityKind.Player, id, isOwner: true));
+            Assert.False(ReplicationComponentFilter.Default.IsReplicated(CryBits.Contracts.Events.EntityKind.Player, id, isOwner: false));
+        }
+
+        Assert.False(SnapshotComponentBodyCodec.IsOwnerOnlyComponent(SnapshotComponentId.Position));
+        Assert.False(SnapshotComponentBodyCodec.IsOwnerOnlyComponent(SnapshotComponentId.Equipment));
+
+        // Prove end-to-end through SnapshotBuilder that another player never receives owner-only components
+        // on spawn or on subsequent updates after mutating inventory, hotbar, and progression.
+        var harness = new ReplicationHarness();
+        EntityHandle other = ReplicationTestKit.NewPlayer(harness.Zone, 10, 11, "Other");
+        var otherKey = harness.Zone.World.Entities.Key(other);
+
+        SnapshotBuildResult spawnSnapshot = harness.Tick();
+        harness.Ack(spawnSnapshot.SnapshotSequence);
+        EntitySpawnSnapshot otherSpawn = ReplicationHarness.Decode(spawnSnapshot).Spawns
+            .Single(record => record.Key == otherKey);
+        foreach (ushort id in ownerOnly)
+        {
+            Assert.DoesNotContain(id, ReadComponentIds(otherSpawn.Components.Span));
+        }
+
+        // Mutate owner-only components on the other player and confirm no update leaks them.
+        SnapshotBuildResult updateSnapshot = harness.Tick(zone =>
+        {
+            using (var write = zone.World.Write<InventoryState>(other))
+            {
+                write.Value = InventoryState.Empty.WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 9));
+            }
+
+            using (var write = zone.World.Write<Progression>(other))
+            {
+                write.Value = write.Value with { Experience = 500, Level = 3, StatPoints = 2 };
+            }
+
+            using (var write = zone.World.Write<Position>(other))
+            {
+                write.Value = ReplicationTestKit.Place(10, 12);
+            }
+        });
+        EntityUpdateSnapshot otherUpdate = ReplicationHarness.Decode(updateSnapshot).Updates
+            .Single(record => record.Id == otherSpawn.Id);
+        foreach (ushort id in ownerOnly)
+        {
+            Assert.DoesNotContain(id, ReadComponentIds(otherUpdate.Components.Span));
+        }
+    }
+
+    private static ushort[] ReadComponentIds(ReadOnlySpan<byte> components)
+    {
+        var ids = new List<ushort>();
+        int offset = 0;
+        while (offset + 4 <= components.Length)
+        {
+            ids.Add(BinaryPrimitives.ReadUInt16LittleEndian(components.Slice(offset)));
+            ushort length = BinaryPrimitives.ReadUInt16LittleEndian(components.Slice(offset + 2));
+            offset += 4 + length;
+        }
+
+        return ids.ToArray();
+    }
+
     private static byte[] Write(Action<IBufferWriter<byte>> write)
     {
         var buffer = new ArrayBufferWriter<byte>();
