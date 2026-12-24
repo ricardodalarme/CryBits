@@ -70,7 +70,12 @@ internal sealed class DuplexChannel : ISessionChannel
         }
 
         byte[] copy = payload.ToArray();
-        Sent.Add((options.Channel, copy));
+        // Senders run concurrently in tests, and List<T> loses entries without this.
+        lock (Sent)
+        {
+            Sent.Add((options.Channel, copy));
+        }
+
         Tapped?.Invoke(this, options.Channel, copy);
         _peer!.Deliver(TransportReceiveResult.Ok(options.Channel, copy));
         return ValueTask.CompletedTask;
