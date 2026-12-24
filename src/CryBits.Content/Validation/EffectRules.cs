@@ -36,6 +36,11 @@ internal static class EffectRules
             }
         }
 
+        foreach (var definition in context.Definitions.Classes.All)
+        {
+            ValidateLevelRewards(context, definition);
+        }
+
         foreach (var definition in context.Definitions.Get<DialogueDefinition>().All)
         {
             ValidateDialogue(context, definition);
@@ -215,6 +220,42 @@ internal static class EffectRules
                         choices[choice].Effects[index],
                         source,
                         FormattableString.Invariant($"{at}.effects[{index}]"));
+                }
+            }
+        }
+    }
+
+    private static void ValidateLevelRewards(ValidationContext context, ClassDefinition definition)
+    {
+        var source = ValidationSources.Definition("class", definition.Id.Value);
+        for (var reward = 0; reward < definition.LevelRewards.Length; reward++)
+        {
+            var effects = definition.LevelRewards[reward].Effects;
+            for (var index = 0; index < effects.Length; index++)
+            {
+                var effect = effects[index];
+                var field = FormattableString.Invariant($"levelRewards[{reward}].effects[{index}]");
+                ValidateEffect(context, effect, source, field);
+
+                if (effect is TakeItemEffect or DamageEffect or DrainEffect or ChangeVitalEffect or ChangeClassEffect
+                    or ResetStatsEffect or GiveExperienceEffect or ReviveEffect)
+                {
+                    context.Error(
+                        ValidationCodes.InvalidEffect,
+                        FormattableString.Invariant(
+                            $"The field '{field}' uses '{effect.Type}', which is not a reward. Use items, stat points, variables, statuses, healing or a warp."),
+                        source);
+                }
+                else if (effect is GiveItemEffect
+                    && (effect.ChancePercent != 100 || !effect.Conditions.IsDefaultOrEmpty || effect.DelayTicks != 0
+                        || effect.RepeatCount != 0 || effect.Target != EffectTarget.Target
+                        || !string.IsNullOrWhiteSpace(effect.AmountFormula)))
+                {
+                    context.Error(
+                        ValidationCodes.InvalidEffect,
+                        FormattableString.Invariant(
+                            $"The item reward '{field}' must be plain: no chance, conditions, delay, formula or other target."),
+                        source);
                 }
             }
         }
@@ -402,6 +443,18 @@ internal static class EffectRules
 
             case GiveStatPointsEffect statPoints:
                 Positive(context, statPoints.Amount, source, $"{field}.amount", typeName);
+                break;
+
+            case ChangeClassEffect changeClass:
+                if (!context.TryGetClass(changeClass.ClassId, out _))
+                {
+                    context.Error(
+                        ValidationCodes.MissingClass,
+                        FormattableString.Invariant(
+                            $"The field '{field}.class' references a class that does not exist in the class catalog."),
+                        source);
+                }
+
                 break;
         }
     }

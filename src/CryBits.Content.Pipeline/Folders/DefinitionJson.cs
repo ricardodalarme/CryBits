@@ -23,7 +23,7 @@ internal static class DefinitionJson
         var all = new Dictionary<(string, Guid), JsonObject>();
         foreach (var value in set.Classes.Items)
         {
-            all.Add(("classes", value.Id.Value), Write(value));
+            all.Add(("classes", value.Id.Value), Write(value, registry));
         }
 
         foreach (var value in set.Items.Items)
@@ -114,7 +114,7 @@ internal static class DefinitionJson
         var registry = effects ?? EffectRegistry.BuiltIn;
         return definition switch
         {
-            ClassDefinition value => Write(value),
+            ClassDefinition value => Write(value, registry),
             ItemDefinition value => Write(value, registry),
             NpcDefinition value => Write(value),
             ShopDefinition value => Write(value),
@@ -143,7 +143,7 @@ internal static class DefinitionJson
         return json;
     }
 
-    private static JsonObject Write(ClassDefinition value)
+    private static JsonObject Write(ClassDefinition value, EffectRegistry registry)
     {
         var json = Head(value.Id.Value, value.Name.Value, value.Description?.Value);
         json["sprite"] = value.Sprite.Value.ToString("D");
@@ -190,6 +190,57 @@ internal static class DefinitionJson
         if (!value.StatModifiers.IsDefaultOrEmpty)
         {
             json["statModifiers"] = WriteStatModifiers(value.StatModifiers);
+        }
+
+        if (value.Locked)
+        {
+            json["locked"] = true;
+        }
+
+        Optional(json, "parentClass", value.ParentClass?.Value.ToString("D"));
+        if (value.RequiredLevel != 0)
+        {
+            json["requiredLevel"] = value.RequiredLevel;
+        }
+
+        if (!value.KeepLevelOnChange)
+        {
+            json["keepLevelOnChange"] = false;
+        }
+
+        if (value.ResetStatsOnChange)
+        {
+            json["resetStatsOnChange"] = true;
+        }
+
+        if (value.StatPointsPerLevel is { } points)
+        {
+            json["statPointsPerLevel"] = points;
+        }
+
+        Optional(json, "experienceFormula", value.ExperienceFormula);
+        if (!value.ExperienceTable.IsDefaultOrEmpty)
+        {
+            json["experienceTable"] = new JsonArray([.. value.ExperienceTable.Select(static xp => (JsonNode)JsonValue.Create(xp))]);
+        }
+
+        if (!value.LevelRewards.IsDefaultOrEmpty)
+        {
+            json["levelRewards"] = Array(value.LevelRewards, reward =>
+            {
+                var entry = new JsonObject { ["level"] = reward.Level };
+                if (reward.StatPoints != 0)
+                {
+                    entry["statPoints"] = reward.StatPoints;
+                }
+
+                if (!reward.Effects.IsDefaultOrEmpty)
+                {
+                    entry["effects"] = new JsonArray([.. reward.Effects.Select(effect => (JsonNode)WriteEffect(effect, registry))]);
+                }
+
+                return entry;
+            });
         }
 
         return json;
@@ -342,6 +393,12 @@ internal static class DefinitionJson
                 ["type"] = EffectTypes.Revive,
                 ["hpPercent"] = revive.HpPercent,
             },
+            ChangeClassEffect changeClass => new JsonObject
+            {
+                ["type"] = EffectTypes.ChangeClass,
+                ["class"] = changeClass.ClassId.Value.ToString("D"),
+            },
+            ResetStatsEffect => new JsonObject { ["type"] = EffectTypes.ResetStats },
             GiveStatPointsEffect statPoints => new JsonObject
             {
                 ["type"] = EffectTypes.GiveStatPoints,
@@ -461,6 +518,11 @@ internal static class DefinitionJson
         if (value.Appears != NpcPresence.Always)
         {
             json["appears"] = Name(value.Appears);
+        }
+
+        if (value.Level != 1)
+        {
+            json["level"] = value.Level;
         }
 
         if (!value.Resistances.IsDefaultOrEmpty)

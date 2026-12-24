@@ -382,6 +382,21 @@ internal static class ReferenceRules
             ValidateAsset(context, female, source, "female sprite");
         }
 
+        if (definition.ParentClass is { } parent)
+        {
+            if (parent == definition.Id)
+            {
+                context.Error(ValidationCodes.MissingClass, "A class cannot be promoted from itself.", source);
+            }
+            else if (!context.TryGetClass(parent, out _))
+            {
+                context.Error(
+                    ValidationCodes.MissingClass,
+                    FormattableString.Invariant($"The parent class '{parent.Value:D}' does not exist in the class catalog."),
+                    source);
+            }
+        }
+
         if (!context.TryGetMap(definition.StartMap, out _))
         {
             context.Error(

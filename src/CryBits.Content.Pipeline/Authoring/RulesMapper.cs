@@ -201,7 +201,12 @@ internal static class RulesMapper
             AuthoringValues.Int(diagnostics, dto.ExperienceGrowthPerMille, source, "experienceGrowthPerMille"),
             AuthoringValues.Int(diagnostics, dto.MaxLevel, source, "maxLevel"),
             AuthoringValues.Int(diagnostics, dto.StatPointsPerLevel, source, "statPointsPerLevel"),
-            AuthoringValues.Int(diagnostics, dto.PartySharePercent, source, "partySharePercent"));
+            AuthoringValues.Int(diagnostics, dto.PartySharePercent, source, "partySharePercent"))
+        {
+            LevelDifferenceScalePercent = dto.LevelDifferenceScalePercent ?? 0,
+            ExperienceBonusPerMille = dto.ExperienceBonusPerMille ?? 0,
+            PartyBonusPerMemberPerMille = dto.PartyBonusPerMemberPerMille ?? 0,
+        };
 
     private static ClockRules MapClock(ClockDto dto, string source, CompileDiagnosticBag diagnostics)
     {

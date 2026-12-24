@@ -88,7 +88,7 @@ internal static class DefinitionMapper
             for (var i = 0; i < classDtos.Count; i++)
             {
                 var source = CompileSources.Entry(relativePath, FormattableString.Invariant($"classes[{i}]"));
-                if (TryMap(source, diagnostics, () => MapClass(classDtos[i], source, diagnostics), out var mapped))
+                if (TryMap(source, diagnostics, () => MapClass(classDtos[i], source, diagnostics, registry), out var mapped))
                 {
                     classes.Add(mapped);
                 }
@@ -227,7 +227,8 @@ internal static class DefinitionMapper
     private static ClassDefinition? MapClass(
         ClassDto? dto,
         string source,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics,
+        EffectRegistry effects)
     {
         if (dto is null)
         {
@@ -265,7 +266,42 @@ internal static class DefinitionMapper
             Resistances = MapResistances(diagnostics, dto.Resistances, source),
             Modifiers = MapModifiers(diagnostics, dto.Modifiers, source),
             StatModifiers = MapStatModifiers(diagnostics, dto.StatModifiers, source),
+            Locked = dto.Locked ?? false,
+            ParentClass = OptionalId<ClassDefinition>(diagnostics, dto.ParentClass, source, "parentClass"),
+            RequiredLevel = dto.RequiredLevel ?? 0,
+            KeepLevelOnChange = dto.KeepLevelOnChange ?? true,
+            ResetStatsOnChange = dto.ResetStatsOnChange ?? false,
+            StatPointsPerLevel = dto.StatPointsPerLevel,
+            ExperienceFormula = AuthoringValues.OptionalText(dto.ExperienceFormula),
+            ExperienceTable = dto.ExperienceTable is { } table ? [.. table] : [],
+            LevelRewards = MapLevelRewards(diagnostics, dto.LevelRewards, source, effects),
         };
+    }
+
+    private static System.Collections.Immutable.ImmutableArray<LevelRewardDefinition> MapLevelRewards(
+        CompileDiagnosticBag diagnostics,
+        List<LevelRewardDto>? rewards,
+        string source,
+        EffectRegistry effects)
+    {
+        if (rewards is null)
+        {
+            return [];
+        }
+
+        var builder = System.Collections.Immutable.ImmutableArray.CreateBuilder<LevelRewardDefinition>(rewards.Count);
+        for (var index = 0; index < rewards.Count; index++)
+        {
+            var at = FormattableString.Invariant($"{source} levelRewards[{index}]");
+            builder.Add(new LevelRewardDefinition
+            {
+                Level = AuthoringValues.Int(diagnostics, rewards[index]?.Level, at, "level"),
+                StatPoints = rewards[index]?.StatPoints ?? 0,
+                Effects = MapEffects(diagnostics, rewards[index]?.Effects, at, effects),
+            });
+        }
+
+        return builder.ToImmutable();
     }
 
     private static StatDefinition? MapStat(StatDto? dto, string source, CompileDiagnosticBag diagnostics)
@@ -993,6 +1029,7 @@ internal static class DefinitionMapper
             Shop = shop is { } shopValue ? new ContentId<ShopDefinition>(shopValue) : null,
             Conversation = conversation,
             RespawnSeconds = AuthoringValues.Int(diagnostics, dto.RespawnSeconds, source, "respawnSeconds"),
+            Level = dto.Level ?? 1,
         };
     }
 
@@ -1609,6 +1646,18 @@ internal static class DefinitionMapper
         if (effectType == typeof(GiveStatPointsEffect))
         {
             return new GiveStatPointsEffect(EffectInt(diagnostics, dto, "amount", source));
+        }
+
+        if (effectType == typeof(ChangeClassEffect))
+        {
+            var text = EffectText(diagnostics, dto, "class", source);
+            return new ChangeClassEffect(new ContentId<ClassDefinition>(
+                AuthoringValues.RequiredGuid(diagnostics, text, source, "class")));
+        }
+
+        if (effectType == typeof(ResetStatsEffect))
+        {
+            return new ResetStatsEffect();
         }
 
         if (!registry.TryGetCodec(effectType, out var codec))

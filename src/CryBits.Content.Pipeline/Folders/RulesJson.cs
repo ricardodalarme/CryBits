@@ -48,6 +48,9 @@ internal static class RulesJson
             ["maxLevel"] = rules.Progression.MaxLevel,
             ["statPointsPerLevel"] = rules.Progression.StatPointsPerLevel,
             ["partySharePercent"] = rules.Progression.PartySharePercent,
+            ["levelDifferenceScalePercent"] = rules.Progression.LevelDifferenceScalePercent,
+            ["experienceBonusPerMille"] = rules.Progression.ExperienceBonusPerMille,
+            ["partyBonusPerMemberPerMille"] = rules.Progression.PartyBonusPerMemberPerMille,
         },
         ["loot"] = new JsonObject
         {
