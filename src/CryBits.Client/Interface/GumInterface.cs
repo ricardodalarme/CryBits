@@ -292,6 +292,16 @@ public sealed partial class GumInterface
     /// <summary>The list name of the active grid, or empty when none is active.</summary>
     internal string ActiveGridName => _activeGrid?.Name ?? string.Empty;
 
+    /// <summary>Where the pointer was pressed this frame on the world, not on a widget, in window pixels.</summary>
+    public static (int X, int Y)? WorldClick
+    {
+        get
+        {
+            var cursor = GumService.Default.Cursor;
+            return cursor.PrimaryPush && cursor.VisualOver is null ? (cursor.X, cursor.Y) : null;
+        }
+    }
+
     private void UpdatePointer()
     {
         if (_tooltip is null)

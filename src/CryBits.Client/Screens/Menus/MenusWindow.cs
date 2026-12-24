@@ -8,6 +8,7 @@ namespace CryBits.Client.Screens.Menus;
 public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
 {
     private readonly CombatState _combat = CombatState.Of(context);
+    private readonly PartyRoster _party = PartyRoster.Of(context);
     private readonly ClassPicker _picker = context.Shared(static c => new ClassPicker(c));
     private Func<Task>? _pending;
 
@@ -585,6 +586,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
     /// <summary>Signs in and moves to the character screen.</summary>
     public void LogIn(string user, string password) => Run(async () =>
     {
+        _party.Clear();
         Status = Context.Texts.Local("ui.login.signing_in", "Signing in...");
         ClientCommandResult result = await Context.Session.LoginAsync(user, password);
         if (!result.Succeeded)

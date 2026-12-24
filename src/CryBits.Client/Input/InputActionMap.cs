@@ -90,14 +90,16 @@ public sealed class InputActionMap
         Attack = Space, MouseLeft, GamepadX
         Interact = E, GamepadA
         TargetNext = Tab, GamepadShoulderLeft
+        TargetAlly = R, GamepadB
+        TargetClear = X, GamepadStickRight
         Inventory = I, GamepadY
         Chat = Enter
         Menu = Escape, GamepadStart
         ToggleDebug = F3
-        Hotbar1 = Digit1
-        Hotbar2 = Digit2
-        Hotbar3 = Digit3
-        Hotbar4 = Digit4
+        Hotbar1 = Digit1, GamepadRightStickUp
+        Hotbar2 = Digit2, GamepadRightStickRight
+        Hotbar3 = Digit3, GamepadRightStickDown
+        Hotbar4 = Digit4, GamepadRightStickLeft
         Hotbar5 = Digit5
         Hotbar6 = Digit6
         Hotbar7 = Digit7
@@ -143,6 +145,36 @@ public sealed class InputActionMap
         }
 
         return false;
+    }
+
+    /// <summary>
+    /// Adds the default bindings newer than a saved map, leaving out any control the map already uses.
+    /// </summary>
+    /// <returns>A new map, or this one when nothing was missing.</returns>
+    public InputActionMap WithNewDefaults()
+    {
+        var map = this;
+        foreach (var action in (ReadOnlySpan<InputAction>)[InputAction.TargetAlly, InputAction.TargetClear])
+        {
+            if (!map.IsBound(action))
+            {
+                foreach (var binding in Default[action])
+                {
+                    map = map.WithUnused(action, binding.Control);
+                }
+            }
+        }
+
+        map = map.WithUnused(InputAction.Hotbar1, InputControl.GamepadRightStickUp);
+        map = map.WithUnused(InputAction.Hotbar2, InputControl.GamepadRightStickRight);
+        map = map.WithUnused(InputAction.Hotbar3, InputControl.GamepadRightStickDown);
+        return map.WithUnused(InputAction.Hotbar4, InputControl.GamepadRightStickLeft);
+    }
+
+    private InputActionMap WithUnused(InputAction action, InputControl control)
+    {
+        var binding = new InputBinding(control);
+        return _bindings.Values.Any(bound => Array.IndexOf(bound, binding) >= 0) ? this : WithBinding(action, control);
     }
 
     /// <summary>Returns a new map with one more binding for an action.</summary>

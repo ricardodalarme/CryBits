@@ -93,9 +93,11 @@ public sealed partial class LiveClientSession
         }
     }
 
-    /// <summary>Attacks another entity.</summary>
+    /// <summary>Attacks another entity, or with an empty key swings the way the character faces.</summary>
     public Task<ClientCommandResult> AttackAsync(EntityKey target, CancellationToken cancellationToken = default) =>
-        SendTargetAsync(target, (actor, sequence, handle) => new AttackCommand(actor, sequence, handle), "attack", cancellationToken);
+        target.IsEmpty
+            ? SendAsync((actor, sequence) => new AttackCommand(actor, sequence, EntityHandle.None), "attack", cancellationToken)
+            : SendTargetAsync(target, (actor, sequence, handle) => new AttackCommand(actor, sequence, handle), "attack", cancellationToken);
 
     /// <summary>Casts a known spell.</summary>
     /// <param name="spellId">The spell.</param>

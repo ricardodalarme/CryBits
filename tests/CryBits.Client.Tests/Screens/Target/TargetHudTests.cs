@@ -2,6 +2,7 @@ using CryBits.Client;
 using CryBits.Client.Events;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
+using CryBits.Client.Screens.Menus;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
@@ -23,6 +24,10 @@ public sealed class TargetHudTests
     private static readonly EntityKey Local = new(Guid.Parse("22222222-2222-2222-2222-222222222222"));
     private static readonly EntityKey FirstNpc = new(Guid.Parse("44444444-4444-4444-8444-444444444444"));
     private static readonly EntityKey SecondNpc = new(Guid.Parse("55555555-5555-4555-8555-555555555555"));
+
+    private static readonly EntityKey Near = new(Guid.Parse("66666666-6666-4666-8666-666666666666"));
+    private static readonly EntityKey Far = new(Guid.Parse("77777777-7777-4777-8777-777777777777"));
+    private static readonly EntityKey Stranger = new(Guid.Parse("88888888-8888-4888-8888-888888888888"));
 
     [Fact]
     public void Hud_file_binds_the_target_display_by_name()
@@ -277,6 +282,132 @@ public sealed class TargetHudTests
         screens.Update();
         Assert.Equal(FirstNpc, screens.Get<PlayerTarget>().Key);
     }
+
+    [Fact]
+    public void Ally_keys_walk_the_party_and_attacks_leave_friends_alone()
+    {
+        ContentSnapshot content = ClientContentFixture.StorySnapshot();
+        var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
+        var player = new ClientUiLocalPlayer { Key = Local, Name = "Hero" };
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
+        var runtime = new ClientRuntime(sync);
+        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var screens = new ScreenList(session, runtime, world, player, () => content);
+
+        Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
+            1,
+            keyframe: true,
+            spawns:
+            [
+                LocalSpawn(4, 6),
+                NpcSpawn(9, FirstNpc, ClientContentFixture.Spider, 6, 6, 40),
+                PlayerSpawn(11, Near, 5, 6),
+                PlayerSpawn(12, Far, 8, 6),
+                PlayerSpawn(13, Stranger, 4, 7),
+            ],
+            map: ClientContentFixture.Map))).Applied);
+        PlayerTarget target = screens.Get<PlayerTarget>();
+        runtime.Publish(ClientEvent.PartyRoster(
+            100,
+            Local,
+            [new ClientPartyMember(Local, "Hero", 100, 100), new ClientPartyMember(Far, "Far", 100, 100), new ClientPartyMember(Near, "Near", 100, 100)]));
+        screens.Update();
+
+        // Party order, not distance, and never the stranger.
+        Assert.True(target.CycleAlly());
+        Assert.Equal(Far, target.Key);
+        Assert.True(target.CycleAlly());
+        Assert.Equal(Near, target.Key);
+        Assert.True(target.CycleAlly());
+        Assert.Equal(Far, target.Key);
+
+        // The healer's own damage does not pull the choice off a friend, and a swing never picks one.
+        runtime.Publish(ClientEvent.Damage(101, Local, FirstNpc, 5, critical: false));
+        screens.Update();
+        Assert.Equal(Far, target.Key);
+        Assert.True(target.Select(Near));
+        Assert.Equal(Stranger, target.ResolveAttack(2 * WorldUnits.PerTile)?.Key);
+        Assert.Equal(FirstNpc, target.ResolveAttack(2 * WorldUnits.PerTile, monstersOnly: true)?.Key);
+
+        // Enemy cycling skips the party.
+        Assert.True(target.Cycle());
+        Assert.NotEqual(Near, target.Key);
+        Assert.NotEqual(Far, target.Key);
+
+        target.Clear();
+        Assert.Equal(EntityKey.Empty, target.Key);
+    }
+
+    [Fact]
+    public void Signing_in_again_forgets_the_old_party_and_a_warp_does_not()
+    {
+        ContentSnapshot content = ClientContentFixture.StorySnapshot();
+        var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
+        var player = new ClientUiLocalPlayer { Key = Local, Name = "Hero" };
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
+        var runtime = new ClientRuntime(sync);
+        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var screens = new ScreenList(session, runtime, world, player, () => content);
+        PartyRoster party = screens.Get<PartyRoster>();
+        runtime.Publish(ClientEvent.PartyRoster(
+            100,
+            Local,
+            [new ClientPartyMember(Local, "Hero", 100, 100), new ClientPartyMember(Near, "Near", 100, 100)]));
+        screens.Update();
+
+        runtime.Publish(ClientEvent.ReplicaReset(101));
+        screens.Update();
+        Assert.True(party.Contains(Near));
+
+        screens.Get<MenusWindow>().LogIn("hero", "password");
+        screens.Update();
+        Assert.Empty(party.Others);
+    }
+
+    [Fact]
+    public void A_stranger_chosen_as_an_ally_is_not_swung_at()
+    {
+        ContentSnapshot content = ClientContentFixture.StorySnapshot();
+        var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
+        var player = new ClientUiLocalPlayer { Key = Local, Name = "Hero" };
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
+        var runtime = new ClientRuntime(sync);
+        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var screens = new ScreenList(session, runtime, world, player, () => content);
+        Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
+            1,
+            keyframe: true,
+            spawns: [LocalSpawn(4, 6), PlayerSpawn(13, Stranger, 4, 7)],
+            map: ClientContentFixture.Map))).Applied);
+        screens.Update();
+        PlayerTarget target = screens.Get<PlayerTarget>();
+
+        Assert.True(target.CycleAlly());
+        Assert.Equal(Stranger, target.Key);
+        Assert.Null(target.ResolveAttack(2 * WorldUnits.PerTile));
+
+        // Choosing the same player as anyone else means they can be attacked.
+        Assert.True(target.Select(Stranger));
+        Assert.Equal(Stranger, target.ResolveAttack(2 * WorldUnits.PerTile)?.Key);
+    }
+
+    private static EntitySpawnSnapshot PlayerSpawn(uint alias, EntityKey key, int tileX, int tileY) =>
+        SnapshotFactory.Spawn(
+            alias,
+            key,
+            EntityKind.Player,
+            SnapshotFactory.Set(
+                (SnapshotComponentId.Position, SnapshotFactory.Position(
+                    tileX,
+                    tileY,
+                    (tileX * WorldUnits.PerTile) + 512,
+                    (tileY * WorldUnits.PerTile) + 512,
+                    Direction.Down)),
+                (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
+                (SnapshotComponentId.Vitals, SnapshotFactory.Vitals(100, 50, 100, 50)),
+                (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
+                    Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
+                (SnapshotComponentId.PlayerProfile, [.. Guid.Parse("33333333-3333-3333-3333-333333333333").ToByteArray(), 0, 4, .. "Ally"u8])));
 
     private static EntitySpawnSnapshot LocalSpawn(int tileX, int tileY) =>
         SnapshotFactory.Spawn(
