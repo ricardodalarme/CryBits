@@ -1,12 +1,11 @@
-using CryBits.Client.Screens;
-using CryBits.Client.Screens.Dialogue;
-using CryBits.Client.Startup;
-using System.Buffers;
 using CryBits.Client;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
 using CryBits.Client.Replication;
+using CryBits.Client.Screens;
+using CryBits.Client.Screens.Dialogue;
 using CryBits.Client.Session;
+using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -17,6 +16,7 @@ using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
+using System.Buffers;
 
 namespace CryBits.Client.Tests.Screens.Dialogue;
 

@@ -1,4 +1,3 @@
-using System.Globalization;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
@@ -8,6 +7,7 @@ using CryBits.Content.Maps;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using Gum.Forms.Controls;
+using System.Globalization;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
 
 namespace CryBits.Client.Screens.Hud;

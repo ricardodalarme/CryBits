@@ -1,7 +1,7 @@
 using CryBits.Client.Game;
+using CryBits.Client.Input;
 using System.Globalization;
 using System.Text;
-using CryBits.Client.Input;
 
 namespace CryBits.Client.Settings;
 

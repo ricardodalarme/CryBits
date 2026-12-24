@@ -1,6 +1,6 @@
-using CryBits.Content.Definitions;
 using CryBits.Client.Events;
 using CryBits.Client.Settings;
+using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using Microsoft.Xna.Framework.Audio;
 

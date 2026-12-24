@@ -1,18 +1,18 @@
+using CryBits.Client;
+using CryBits.Client.Screens.Dialogue;
 using CryBits.Client.Screens.Shop;
 using CryBits.Client.Screens.Trade;
-using CryBits.Client.Screens.Dialogue;
-using CryBits.Contracts.Events;
-using System.ComponentModel;
-using System.Globalization;
-using CryBits.Client;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
+using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
 using ModelContextProtocol;
 using ModelContextProtocol.Protocol;
 using ModelContextProtocol.Server;
+using System.ComponentModel;
+using System.Globalization;
 
 namespace CryBits.Cli.Mcp;
 

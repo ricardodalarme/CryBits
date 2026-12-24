@@ -1,12 +1,12 @@
-using CryBits.Client.Screens;
-using CryBits.Client.Startup;
-using System.Text.Json;
-using CryBits.Client.Session;
 using CryBits.Client;
 using CryBits.Client.Replication;
+using CryBits.Client.Screens;
+using CryBits.Client.Session;
+using CryBits.Client.Startup;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
+using System.Text.Json;
 
 namespace CryBits.Client.Tests;
 

@@ -1,4 +1,3 @@
-using CryBits.Client.Startup;
 using CryBits.Client;
 using CryBits.Client.Commands;
 using CryBits.Client.Content;
@@ -6,6 +5,7 @@ using CryBits.Client.Events;
 using CryBits.Client.Prediction;
 using CryBits.Client.Replication;
 using CryBits.Client.Session;
+using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Contracts.Commands;

@@ -1,4 +1,3 @@
-using System.Globalization;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
@@ -7,6 +6,7 @@ using CryBits.Client.Session;
 using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
+using System.Globalization;
 
 namespace CryBits.Client.Screens.Party;
 
@@ -331,37 +331,37 @@ public sealed class PartyWindow(ScreenContext context) : ClientWindow(context)
                 break;
 
             case PartyChangeKind.Joined when self:
-            {
-                _partyWaiting = false;
-                _partyInvited = false;
-                bool outgoingInvite = !_partyPendingInvite.IsEmpty;
-                EntityKey partner = _partyPendingTarget;
-                EntityKey leader = !raised.Target.IsEmpty ? raised.Target : _partyInviteLeader;
-                _partyInviteLeader = EntityKey.Empty;
-                AddPartyMember(Context.Player.Key);
-                if (!leader.IsEmpty && leader != Context.Player.Key)
                 {
-                    AddPartyMember(leader);
-                }
-                else if (!partner.IsEmpty && partner != Context.Player.Key)
-                {
-                    AddPartyMember(partner);
-                }
+                    _partyWaiting = false;
+                    _partyInvited = false;
+                    bool outgoingInvite = !_partyPendingInvite.IsEmpty;
+                    EntityKey partner = _partyPendingTarget;
+                    EntityKey leader = !raised.Target.IsEmpty ? raised.Target : _partyInviteLeader;
+                    _partyInviteLeader = EntityKey.Empty;
+                    AddPartyMember(Context.Player.Key);
+                    if (!leader.IsEmpty && leader != Context.Player.Key)
+                    {
+                        AddPartyMember(leader);
+                    }
+                    else if (!partner.IsEmpty && partner != Context.Player.Key)
+                    {
+                        AddPartyMember(partner);
+                    }
 
-                if (!leader.IsEmpty)
-                {
-                    _partyLeader = leader;
-                }
-                else if (_partyLeader.IsEmpty)
-                {
-                    _partyLeader = outgoingInvite || partner.IsEmpty ? Context.Player.Key : partner;
-                }
+                    if (!leader.IsEmpty)
+                    {
+                        _partyLeader = leader;
+                    }
+                    else if (_partyLeader.IsEmpty)
+                    {
+                        _partyLeader = outgoingInvite || partner.IsEmpty ? Context.Player.Key : partner;
+                    }
 
-                _partyPendingTarget = EntityKey.Empty;
-                _partyPendingInvite = EntityKey.Empty;
-                _partyMessage = Context.Texts.Local("ui.party.joined_self", "Party joined.");
-                break;
-            }
+                    _partyPendingTarget = EntityKey.Empty;
+                    _partyPendingInvite = EntityKey.Empty;
+                    _partyMessage = Context.Texts.Local("ui.party.joined_self", "Party joined.");
+                    break;
+                }
 
             case PartyChangeKind.Joined:
                 if (InParty || changed == _partyPendingInvite)

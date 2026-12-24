@@ -1,4 +1,3 @@
-using System.Globalization;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
@@ -9,6 +8,7 @@ using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 using Microsoft.Xna.Framework.Input;
+using System.Globalization;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
 
 namespace CryBits.Client.Screens.Trade;

@@ -1,4 +1,3 @@
-using System.Globalization;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
@@ -7,6 +6,7 @@ using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
 using CryBits.Rendering.Views;
 using Microsoft.Xna.Framework.Input;
+using System.Globalization;
 
 namespace CryBits.Client.Screens.Hotbar;
 

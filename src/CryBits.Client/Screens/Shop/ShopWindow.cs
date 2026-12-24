@@ -1,9 +1,9 @@
-using System.Globalization;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens.Shared;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
+using System.Globalization;
 
 namespace CryBits.Client.Screens.Shop;
 

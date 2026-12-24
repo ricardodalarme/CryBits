@@ -1,6 +1,6 @@
+using CryBits.Client.Events;
 using CryBits.Content.Definitions;
 using System.Globalization;
-using CryBits.Client.Events;
 
 namespace CryBits.Client.Screens.Shared;
 

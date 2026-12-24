@@ -1,16 +1,16 @@
-using CryBits.Contracts.Commands;
 using CryBits.Client.Diagnostics;
 using CryBits.Client.Events;
 using CryBits.Client.Prediction;
 using CryBits.Client.Replication;
 using CryBits.Content.Catalogs;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
-using CryBits.Rendering.Views;
 using CryBits.Networking.Snapshots;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
+using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Startup;
 

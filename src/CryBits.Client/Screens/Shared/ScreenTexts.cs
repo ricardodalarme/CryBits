@@ -1,6 +1,6 @@
-using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
+using System.Globalization;
 
 namespace CryBits.Client.Screens.Shared;
 

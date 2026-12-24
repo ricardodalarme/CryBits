@@ -1,7 +1,7 @@
-using CryBits.Client.Screens.Menus;
 using CryBits.Client.Audio;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
+using CryBits.Client.Screens.Menus;
 using CryBits.Client.World;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;

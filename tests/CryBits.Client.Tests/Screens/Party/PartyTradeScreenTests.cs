@@ -1,19 +1,19 @@
-using CryBits.Client.Screens;
-using CryBits.Client.Screens.Inventory;
-using CryBits.Client.Screens.Trade;
-using CryBits.Client.Screens.Party;
-using CryBits.Client.Startup;
-using System.Collections.Immutable;
 using CryBits.Client;
 using CryBits.Client.Events;
 using CryBits.Client.Interface;
+using CryBits.Client.Screens;
+using CryBits.Client.Screens.Inventory;
+using CryBits.Client.Screens.Party;
+using CryBits.Client.Screens.Trade;
+using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Commands;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Contracts.Commands;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
+using System.Collections.Immutable;
 using PartyChange = CryBits.Contracts.Events.PartyChangeKind;
 
 namespace CryBits.Client.Tests.Screens.Party;

@@ -1,7 +1,7 @@
-using CryBits.Rendering.Views;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens.Shared;
 using CryBits.Content.Definitions;
+using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Screens.Target;
 

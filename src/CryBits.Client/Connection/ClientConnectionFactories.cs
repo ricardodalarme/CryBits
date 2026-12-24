@@ -1,5 +1,5 @@
-using CryBits.Client.Startup;
 using CryBits.Client.Login;
+using CryBits.Client.Startup;
 using CryBits.Core.Hashing;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Loopback;

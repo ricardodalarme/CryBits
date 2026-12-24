@@ -1,15 +1,15 @@
+using CryBits.Client;
 using CryBits.Client.Startup;
+using CryBits.Core.Hashing;
+using CryBits.Networking.Messages;
+using CryBits.Networking.Security;
+using CryBits.Networking.Udp;
 using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Authentication;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
-using CryBits.Client;
-using CryBits.Core.Hashing;
-using CryBits.Networking.Messages;
-using CryBits.Networking.Security;
-using CryBits.Networking.Udp;
 
 namespace CryBits.Client.Login;
 
