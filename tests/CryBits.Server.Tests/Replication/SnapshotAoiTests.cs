@@ -95,8 +95,8 @@ public sealed class SnapshotAoiTests
 
         // Both observers alias their own local player as the same numeric value; the identity behind the
         // alias is resolved per session, so the value can never cross the boundary.
-        Assert.Equal(0u, mine.SpawnCount > 0 ? ReplicationHarness.Decode(mine).Spawns[0].Id.Value : 0u);
-        Assert.Equal(0u, theirs.SpawnCount > 0 ? ReplicationHarness.Decode(theirs).Spawns[0].Id.Value : 0u);
+        Assert.Equal(1u, mine.SpawnCount > 0 ? ReplicationHarness.Decode(mine).Spawns[0].Id.Value : 0u);
+        Assert.Equal(1u, theirs.SpawnCount > 0 ? ReplicationHarness.Decode(theirs).Spawns[0].Id.Value : 0u);
 
         WireEntityId myNpcAlias = harness.Observer.Aliases.TryGetAlias(nearbyNpc, out WireEntityId value)
             ? value

@@ -121,8 +121,8 @@ public sealed class ObserverAliasTable
             return false;
         }
 
-        var value = (uint)_next;
-        _next++;
+        // Aliases start at 1: commands send 0 for "no target".
+        var value = (uint)++_next;
         alias = new WireEntityId(value);
         _byAlias.Add(value, new Binding(handle, key));
         _byHandle.Add(handle, alias);
