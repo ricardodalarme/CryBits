@@ -177,6 +177,50 @@ public sealed class QuestScreenTests
         Assert.DoesNotContain("ready", screens.Bindings.Values["chat.log"](), StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void An_npc_is_marked_for_a_quest_on_offer_and_one_ready_to_hand_in()
+    {
+        ContentSnapshot content = ClientContentFixture.StorySnapshot();
+        var giver = content.Definitions.Npcs.Items[0];
+        var talk = new ContentId<DialogueDefinition>(Guid.Parse("f5555555-5555-4555-8555-555555555555"));
+        var spiders = ClientContentFixture.SpiderQuest;
+        var dialogue = new DialogueDefinition
+        {
+            Id = talk,
+            Name = new("quest.spiders.name"),
+            Nodes =
+            [
+                new DialogueNode
+                {
+                    Key = "start",
+                    Text = new("quest.spiders.name"),
+                    Choices =
+                    [
+                        new DialogueChoice { Text = new("quest.spiders.name"), StartsQuest = spiders },
+                        new DialogueChoice { Text = new("quest.spiders.name"), FinishesQuest = spiders },
+                    ],
+                },
+            ],
+        };
+        var set = content.Definitions;
+        content = content.WithDefinitions(new DefinitionSet(
+            set.Classes, set.Items, new([giver with { Conversation = talk }]), set.Shops, set.Tilesets)
+        {
+            Dialogues = new([dialogue]),
+            Quests = set.Quests,
+        });
+
+        string Mark(QuestLog log) => ScreensWithLog(log, content).Screens.Get<QuestsWindow>().MarkFor(giver.Id);
+
+        QuestLog With(int kills, bool done) =>
+            default(QuestLog).With(0, new QuestEntry(spiders, kills, 0, 0, 0, done));
+
+        Assert.Equal("!", Mark(default));
+        Assert.Equal(string.Empty, Mark(With(1, done: false)));
+        Assert.Equal("?", Mark(With(2, done: false)));
+        Assert.Equal(string.Empty, Mark(With(2, done: true)));
+    }
+
     private static (ScreenList Screens, ReplicaSynchronizer Sync) ScreensWithLog(
         QuestLog log,
         ContentSnapshot? content = null,

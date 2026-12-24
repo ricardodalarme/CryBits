@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Client.Events;
 using CryBits.Client.Game;
 using CryBits.Client.Interface;
@@ -252,6 +253,9 @@ internal sealed partial class WorldView : IDisposable
 
     /// <summary>Whether ordinary hits under a twentieth of the target's health show no number.</summary>
     public bool HideSmallNumbers { get; set; }
+
+    /// <summary>The quest mark an NPC shows the local player, or empty.</summary>
+    public Func<ContentId<NpcDefinition>, string>? QuestMark { get; set; }
 
     /// <summary>Looks up the localized words floating over characters; unset uses English.</summary>
     public Func<string, string, string>? Words { get; set; }

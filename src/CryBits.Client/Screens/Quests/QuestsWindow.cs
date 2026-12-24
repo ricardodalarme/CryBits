@@ -21,6 +21,80 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
     /// <summary>The local player's replicated quest log, or <see langword="null"/> before placement.</summary>
     public QuestLogView? QuestLog => Context.Self?.QuestLog;
 
+    /// <summary>
+    /// The mark above an NPC: "?" when a quest can be handed in to them, "!" when they have one to offer, and
+    /// empty otherwise. An offer behind other conditions is not marked: the player's program cannot judge them.
+    /// </summary>
+    /// <param name="npc">The kind of NPC.</param>
+    /// <returns>The mark.</returns>
+    public string MarkFor(ContentId<NpcDefinition> npc)
+    {
+        var definitions = Context.Content.Definitions;
+        if (!definitions.Npcs.TryGet(npc, out NpcDefinition? speaker)
+            || speaker.Conversation is not { } conversation
+            || !definitions.Get<DialogueDefinition>().TryGet(conversation, out DialogueDefinition? dialogue))
+        {
+            return string.Empty;
+        }
+
+        var offered = false;
+        foreach (DialogueNode node in dialogue.Nodes)
+        {
+            foreach (DialogueChoice choice in node.Choices)
+            {
+                if (choice.FinishesQuest is { } finished && StateOf(finished) == QuestState.Ready)
+                {
+                    return "?";
+                }
+
+                offered |= choice.StartsQuest is { } started
+                    && node.Conditions.IsEmpty
+                    && choice.Conditions.IsEmpty
+                    && StateOf(started) == QuestState.Available
+                    && definitions.Get<QuestDefinition>().TryGet(started, out QuestDefinition? quest)
+                    && quest.StartConditions.IsEmpty
+                    && Meets(node.When)
+                    && Meets(choice.When);
+            }
+        }
+
+        return offered ? "!" : string.Empty;
+    }
+
+    private bool Meets(in DialogueCondition when) =>
+        Context.Player.Level >= when.MinLevel && (when.Quest is not { } quest || StateOf(quest) == when.Is);
+
+    // What the server would answer, as far as the replicated log and level tell.
+    private QuestState StateOf(ContentId<QuestDefinition> id)
+    {
+        if (Entry(id) is { } entry)
+        {
+            return entry.Done ? QuestState.Done : IsReady(entry) ? QuestState.Ready : QuestState.Active;
+        }
+
+        return Context.Content.Definitions.Get<QuestDefinition>().TryGet(id, out QuestDefinition? quest)
+            && Context.Player.Level >= quest.MinLevel
+            && (quest.Requires is not { } before || Entry(before) is { Done: true })
+                ? QuestState.Available
+                : QuestState.Locked;
+    }
+
+    private QuestEntryView? Entry(ContentId<QuestDefinition> id)
+    {
+        if (Context.Self?.QuestLog is { } log)
+        {
+            foreach (QuestEntryView entry in log.Entries)
+            {
+                if (entry.Quest == id)
+                {
+                    return entry;
+                }
+            }
+        }
+
+        return null;
+    }
+
     /// <summary>The accepted quests with their localized progress, in slot order.</summary>
     /// <returns>The quest lines.</returns>
     public IReadOnlyList<QuestLine> Quests()

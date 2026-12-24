@@ -94,7 +94,8 @@ internal sealed partial class WorldView
                 Localized(definition.Name),
                 friendly ? new Rgba(255, 225, 120, 255) : new Rgba(255, 140, 130, 255),
                 friendly && health >= 1 ? null : health,
-                definition.Title is { } title ? Localized(title) : string.Empty);
+                definition.Title is { } title ? Localized(title) : string.Empty,
+                QuestMark?.Invoke(npc) ?? string.Empty);
         }
 
         return entity.GroundItem is { } ground && _content.Definitions.Items.TryGet(ground.Item, out var item)
