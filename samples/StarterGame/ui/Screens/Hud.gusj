@@ -716,7 +716,7 @@
           "Name": "CharacterWindow.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 300.0
+          "ValueAsFloat": 560.0
         },
         {
           "Name": "CharacterWindow.WidthUnits",
@@ -12780,6 +12780,84 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "combat.log.numbers"
+        },
+        {
+          "Name": "CharacterSummary.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CharacterWindow"
+        },
+        {
+          "Name": "CharacterSummary.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 300.0
+        },
+        {
+          "Name": "CharacterSummary.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "CharacterSummary.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CharacterSummary.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CharacterSummary.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CharacterSummary.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CharacterSummary.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "CharacterSummary.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "character.summary"
+        },
+        {
+          "Name": "CharacterSummary.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 248.0
+        },
+        {
+          "Name": "CharacterSummary.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CharacterSummary.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 350.0
+        },
+        {
+          "Name": "CharacterSummary.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
         }
       ]
     }
@@ -13436,6 +13514,10 @@
     {
       "Name": "CombatLogNumbersButton",
       "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "CharacterSummary",
+      "BaseType": "Controls/Label"
     }
   ]
 }
