@@ -87,6 +87,34 @@ public sealed class CharacterSpawnerTests
     }
 
     [Fact]
+    public void Spawn_restores_spells_their_cooldowns_and_a_spell_on_the_hotbar()
+    {
+        var content = OnlineServerHarness.BuildContent();
+        ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
+        // The content of this test defines no spell: a removed one must survive the next save too.
+        var spell = Guid.Parse("e2201000-0000-4000-8000-0000000000aa");
+        var record = TestData.Character(characterId: Guid.Parse("d2000000-0000-4000-8000-0000000000ae"));
+        record = record.WithState(
+            record.State with
+            {
+                Spells = [new SpellState(spell, 45)],
+                Hotbar = [new HotbarSlotState(3, new ContentId<ItemDefinition>(spell), IsSpell: true)],
+            },
+            record.ContentRevision,
+            record.UpdatedAt,
+            record.LastSeenAt);
+        var spawner = new CharacterSpawner();
+
+        var result = spawner.Spawn(zone, content, SpawnRequest(record));
+
+        Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : string.Empty);
+        var book = zone.World.Read<Spellbook>(result.Value);
+        var slot = book.Slots[book.IndexOf(new ContentId<SpellDefinition>(spell))];
+        Assert.True(slot.ReadyAtTick > 0);
+        Assert.Equal(SlotType.Spell, zone.World.Read<HotbarState>(result.Value).Slots[3].Type);
+    }
+
+    [Fact]
     public void Spawn_restores_the_durable_quest_log()
     {
         var content = OnlineServerHarness.BuildContent();
