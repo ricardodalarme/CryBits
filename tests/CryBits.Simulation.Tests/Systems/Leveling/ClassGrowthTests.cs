@@ -135,6 +135,29 @@ public sealed class ClassGrowthTests
     }
 
     [Fact]
+    public void Starting_over_in_another_class_leaves_no_points_and_pays_no_reward_twice()
+    {
+        var zone = NewZone();
+        var hero = zone.AddPlayer(1, new TilePosition(1, 1), endurance: 2);
+        Award(zone, 1, (hero, 60));
+        zone.RunPhase(SystemPhase.Simulation, 2);
+
+        Run(zone, hero, new ChangeClassEffect(InventoryTestKit.MageClass));
+
+        var reset = zone.World.Read<Progression>(hero);
+        Assert.Equal((1, 0, 0), (reset.Level, reset.StatPoints, reset.Endurance));
+
+        Run(zone, hero, new ChangeClassEffect(InventoryTestKit.HeroClass));
+        Award(zone, 3, (hero, 60));
+        zone.RunPhase(SystemPhase.Simulation, 4);
+
+        // Three for the level again; the class reward of level 2 was already received.
+        Assert.Equal(2, zone.World.Read<Progression>(hero).Level);
+        Assert.Equal(3, zone.World.Read<Progression>(hero).StatPoints);
+        Assert.Equal(2, Count(zone, hero, InventoryTestKit.Rock));
+    }
+
+    [Fact]
     public void A_paid_reset_keeps_the_price_when_nothing_was_spent()
     {
         var zone = NewZone();
@@ -200,6 +223,7 @@ public sealed class ClassGrowthTests
         var basis = InventoryTestKit.NewContent();
         var hero = basis.Definitions.Classes.Get(InventoryTestKit.HeroClass) with
         {
+            KeepLevelOnChange = false,
             ExperienceTable = [50, 100000],
             LevelRewards =
             [
@@ -211,7 +235,11 @@ public sealed class ClassGrowthTests
                 },
             ],
         };
-        var mage = basis.Definitions.Classes.Get(InventoryTestKit.MageClass) with { ExperienceFormula = "level * 500" };
+        var mage = basis.Definitions.Classes.Get(InventoryTestKit.MageClass) with
+        {
+            ExperienceFormula = "level * 500",
+            KeepLevelOnChange = false,
+        };
         var paladin = hero with
         {
             Id = Paladin,
@@ -220,6 +248,7 @@ public sealed class ClassGrowthTests
             BaseVitals = new ContentVitals(300, 50, 300, 50),
             ExperienceTable = [],
             LevelRewards = [],
+            KeepLevelOnChange = true,
             Locked = true,
             ParentClass = InventoryTestKit.HeroClass,
             RequiredLevel = 10,

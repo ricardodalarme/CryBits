@@ -11,5 +11,9 @@ namespace CryBits.Contracts.Components;
 /// </remarks>
 /// <param name="Level">The lowest level still owed, or zero when nothing is owed.</param>
 /// <param name="Told">Whether the player was already told that the reward is waiting.</param>
+/// <param name="Rewarded">
+/// The level up to which rewards were already received before the character started over at level 1.
+/// Rewards are only owed above it.
+/// </param>
 [Component("rpg.level_reward", Saved = true)]
-public readonly record struct PendingLevelReward(int Level, bool Told = false);
+public readonly record struct PendingLevelReward(int Level, bool Told = false, ushort Rewarded = 0);

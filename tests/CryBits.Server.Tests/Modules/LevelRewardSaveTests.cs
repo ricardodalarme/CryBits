@@ -9,10 +9,13 @@ using CryBits.Persistence.Models;
 using CryBits.Server.Characters;
 using CryBits.Server.Persistence;
 using CryBits.Server.Tests.Integration;
+using CryBits.Server.Composition;
+using CryBits.Server.Ticking;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Effects;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
@@ -57,6 +60,57 @@ public sealed class LevelRewardSaveTests
         (zone, player) = Spawn(model, content, record);
         Deliver(zone, content);
         Assert.Equal(points + 4, zone.World.Read<Progression>(player).StatPoints);
+    }
+
+    [Fact]
+    public void Starting_over_runs_with_the_declared_writes_the_server_enforces()
+    {
+        var content = ContentWithTwoClasses(out var other);
+        var layout = new ProductionServerZoneLayout([TestData.Zone], new RecordingSink());
+        var zone = layout.Zones[0].Factory!(content);
+        var plan = ZoneTickPlan.Create(zone, layout.Zones[0].ScheduledSystems);
+        var record = TestData.Character("Alice", characterId: Guid.Parse("d3000000-0000-4000-8000-0000000000b2"));
+        var spawn = CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel: 0);
+        var player = new CharacterSpawner().Spawn(zone, content, spawn.Value).Value;
+        using (var write = zone.World.Write<Progression>(player))
+        {
+            write.Value = write.Value with { Level = 5, StatPoints = 12 };
+        }
+
+        plan.Boundary.Commands.Add(new EffectRequest(player, player, new ChangeClassEffect(other)));
+        var context = new SystemContext(
+            zone.World,
+            content,
+            TickContext.Create(new Tick(1), new TickRate(30), content.Revision, layout.WorldSeed),
+            zone.Spatial,
+            zone.Journal,
+            zone.Random,
+            plan.Boundary.Commands,
+            plan.Boundary.Events,
+            plan.Boundary.Structural);
+        plan.Graph.ExecutePhase(SystemPhase.Simulation, in context);
+
+        Assert.Equal(other, zone.World.Read<PlayerProfile>(player).Class);
+        Assert.Equal(0, zone.World.Read<Progression>(player).StatPoints);
+        Assert.Equal((ushort)5, zone.World.Read<PendingLevelReward>(player).Rewarded);
+    }
+
+    private static ContentSnapshot ContentWithTwoClasses(out ContentId<ClassDefinition> other)
+    {
+        var content = OnlineServerHarness.BuildContent();
+        var first = content.Definitions.Classes.Items[0];
+        var second = first with
+        {
+            Id = new ContentId<ClassDefinition>(Guid.Parse("d3000000-0000-4000-8000-0000000000c1")),
+            KeepLevelOnChange = false,
+        };
+        other = second.Id;
+        return content.WithDefinitions(new DefinitionSet(
+            new DefinitionCatalog<ClassDefinition>([.. content.Definitions.Classes.Items, second]),
+            content.Definitions.Items,
+            content.Definitions.Npcs,
+            content.Definitions.Shops,
+            content.Definitions.Tilesets));
     }
 
     private static ContentSnapshot ContentWithReward()

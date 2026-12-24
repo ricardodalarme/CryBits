@@ -47,12 +47,19 @@ internal static class ClassChange
         var progression = world.Read<ProgressionComponent>(handle);
         var rules = content.Rules.Progression;
 
-        progression = definition.KeepLevelOnChange
-            ? progression with { Experience = CarryExperience(rules, previous, definition, progression) }
-            : progression with { Level = 1, Experience = 0 };
-        if (definition.ResetStatsOnChange || !definition.KeepLevelOnChange)
+        if (definition.KeepLevelOnChange)
         {
-            progression = Refund(progression);
+            progression = progression with { Experience = CarryExperience(rules, previous, definition, progression) };
+            if (definition.ResetStatsOnChange)
+            {
+                progression = Refund(progression);
+            }
+        }
+        else
+        {
+            // Starting over keeps nothing of the old levels, and their rewards are not paid a second time.
+            RememberRewarded(world, handle, progression.Level);
+            progression = Refund(progression) with { Level = 1, Experience = 0, StatPoints = 0 };
         }
 
         using (var write = world.Write<PlayerProfile>(handle))
@@ -77,6 +84,20 @@ internal static class ClassChange
 
         Recompute(world, content, handle);
         return true;
+    }
+
+    private static void RememberRewarded(World world, EntityHandle handle, int level)
+    {
+        var reached = (ushort)Math.Min(level, ushort.MaxValue);
+        if (!world.Has<PendingLevelReward>(handle))
+        {
+            world.Add(handle, new PendingLevelReward(0, Rewarded: reached));
+        }
+        else if (world.Read<PendingLevelReward>(handle).Rewarded < reached)
+        {
+            using var write = world.Write<PendingLevelReward>(handle);
+            write.Value = write.Value with { Rewarded = reached };
+        }
     }
 
     /// <summary>Moves every allocated point back to the unspent points.</summary>

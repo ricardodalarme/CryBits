@@ -25,7 +25,8 @@ experience changes with the difference between the player's level and the monste
 
 A reward names a level, extra stat points and effects, such as giving items or a full recovery. A reward is
 paid whole or not at all. When its items do not fit in the bag it waits, the player is told once, and it is
-paid as soon as there is room. It also waits across logging out.
+paid as soon as there is room. It also waits across logging out. Each level's reward is paid once per
+character: after a class change that starts over at level 1, rewards come again only above the old level.
 
 ## A class that opens later
 
@@ -33,7 +34,8 @@ To make a paladin that a knight can become at level 10:
 
 1. Turn on **Locked**, so it is not offered to new characters.
 2. Set **Parent class** to the knight and **Required level** to 10.
-3. Choose whether changing **keeps the level** and whether it **resets spent stat points**.
+3. Choose whether changing **keeps the level** and whether it **resets spent stat points**. Without keeping
+   the level the character starts over, with no stat points at all.
 4. Give a dialogue choice, item or quest reward the effect **Change class**.
 
 The **Reset stats** effect gives spent points back. Put a `take_item` effect before it in the same choice

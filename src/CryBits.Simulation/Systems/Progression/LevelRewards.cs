@@ -27,6 +27,11 @@ internal static class LevelRewards
             return;
         }
 
+        if (context.World.Has<PendingLevelReward>(handle))
+        {
+            previousLevel = Math.Max(previousLevel, context.World.Read<PendingLevelReward>(handle).Rewarded);
+        }
+
         if (TryFindNext(definition, previousLevel + 1, level, out var first))
         {
             Set(context, handle, new PendingLevelReward(first.Level));
@@ -145,8 +150,11 @@ internal static class LevelRewards
         if (!world.Has<PendingLevelReward>(handle))
         {
             world.Add(handle, value);
+            return;
         }
-        else if (world.Read<PendingLevelReward>(handle) != value)
+
+        value = value with { Rewarded = world.Read<PendingLevelReward>(handle).Rewarded };
+        if (world.Read<PendingLevelReward>(handle) != value)
         {
             using var write = world.Write<PendingLevelReward>(handle);
             write.Value = value;

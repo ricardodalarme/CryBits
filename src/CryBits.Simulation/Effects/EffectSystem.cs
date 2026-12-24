@@ -96,6 +96,7 @@ namespace CryBits.Simulation.Effects;
         typeof(Progression),
         typeof(ActiveStatuses),
         typeof(StatusImmunity),
+        typeof(PendingLevelReward),
     ],
     After = [typeof(DialogueSystemType)],
     Before = [typeof(ChatSystemType)],
