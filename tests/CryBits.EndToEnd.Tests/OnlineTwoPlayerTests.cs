@@ -1032,7 +1032,13 @@ public sealed class OnlineTwoPlayerTests
                 int aliceBefore = Count(alice, lootItem);
                 int brunoBefore = Count(bruno, lootItem);
                 var ticks = 0;
-                while (Count(alice, lootItem) == aliceBefore && Count(bruno, lootItem) == brunoBefore)
+
+                // A bag count also changes for other reasons, and reads zero until a respawned player's bag
+                // arrives. Only a bigger bag with the stack out of that player's sight is the pickup.
+                bool Took(LiveClientSession client, int before) =>
+                    Count(client, lootItem) - before >= amount
+                    && !client.Runtime.Synchronizer.World.TryGet(drop.Key, out _);
+                while (!Took(alice, aliceBefore) && !Took(bruno, brunoBefore))
                 {
                     lootDeadline.Token.ThrowIfCancellationRequested();
                     foreach (LiveClientSession client in players)
