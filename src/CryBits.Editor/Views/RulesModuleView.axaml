@@ -170,7 +170,7 @@
             <ItemsControl ItemsSource="{Binding Fields}">
                 <ItemsControl.ItemTemplate>
                     <DataTemplate x:DataType="rules:RuleField">
-                        <Grid ColumnDefinitions="140,260,160" Margin="0,3">
+                        <Grid ColumnDefinitions="140,420,160" Margin="0,3">
                             <TextBlock Text="{Binding Group}" Opacity="0.6" VerticalAlignment="Center" />
                             <TextBlock Grid.Column="1" Text="{Binding Label}" VerticalAlignment="Center" />
                             <properties:WholeNumberField
