@@ -11,21 +11,58 @@ namespace CryBits.Simulation.Systems.Events;
 public sealed class EventStage
 {
     private readonly Dictionary<EntityHandle, SceneWalk> _walks = [];
+
+    // Where an NPC stood before each leg, so it can retrace them when the scene lets it go.
+    private readonly Dictionary<EntityHandle, List<WorldPosition>> _trails = [];
     private readonly Dictionary<EntityHandle, (ContentId<ShopDefinition> Shop, MapId Map, WorldPosition At)> _counters = [];
     private readonly List<EntityHandle> _released = [];
 
+    /// <summary>Whether another player's scene has this one, so it cannot be moved yet.</summary>
+    /// <param name="entity">Who would be moved.</param>
+    /// <param name="owner">The player who asks.</param>
+    public bool IsTaken(EntityHandle entity, EntityKey owner) =>
+        _walks.TryGetValue(entity, out var walk) && walk.Owner != EntityKey.Empty && walk.Owner != owner;
+
     /// <summary>Sends an entity to a point, instead of where its input or its own plans take it.</summary>
-    /// <param name="entity">Who walks.</param>
+    /// <param name="entity">Who walks; it must not be taken by another player.</param>
     /// <param name="owner">The player whose event asks.</param>
-    /// <param name="map">The map the point is on.</param>
-    /// <param name="target">The point.</param>
-    public void Walk(EntityHandle entity, EntityKey owner, MapId map, WorldPosition target) =>
+    /// <param name="map">The map of both points.</param>
+    /// <param name="from">Where it stands.</param>
+    /// <param name="target">Where it goes.</param>
+    /// <param name="goesBack">Whether it returns to where the scene found it once released.</param>
+    public void Walk(
+        EntityHandle entity, EntityKey owner, MapId map, WorldPosition from, WorldPosition target, bool goesBack)
+    {
         _walks[entity] = new SceneWalk(owner, map, target, Arrived: false);
+        if (!goesBack)
+        {
+            return;
+        }
+
+        if (!_trails.TryGetValue(entity, out var trail))
+        {
+            _trails[entity] = trail = [];
+        }
+
+        // Coming back to a point already passed forgets the loop, so a repeating scene stays small.
+        var known = trail.IndexOf(from);
+        if (known < 0)
+        {
+            trail.Add(from);
+        }
+        else
+        {
+            trail.RemoveRange(known + 1, trail.Count - known - 1);
+        }
+    }
 
     /// <summary>Finds the walk of an entity.</summary>
     public bool TryGetWalk(EntityHandle entity, out SceneWalk walk) => _walks.TryGetValue(entity, out walk);
 
-    /// <summary>Records that a walk is over. An NPC is kept at its place until <see cref="Release"/>.</summary>
+    /// <summary>
+    /// Records that a walk is over, arrived or blocked. An NPC of a scene is kept at its place until
+    /// <see cref="Release"/>; one on its way back takes its next leg.
+    /// </summary>
     public void Arrive(EntityHandle entity, bool keep)
     {
         if (!_walks.TryGetValue(entity, out var walk))
@@ -33,20 +70,37 @@ public sealed class EventStage
             return;
         }
 
-        if (keep)
+        if (walk.Owner == EntityKey.Empty)
+        {
+            var trail = _trails[entity];
+            trail.RemoveAt(trail.Count - 1);
+            if (trail.Count == 0)
+            {
+                Stop(entity);
+            }
+            else
+            {
+                _walks[entity] = walk with { Target = trail[^1] };
+            }
+        }
+        else if (keep)
         {
             _walks[entity] = walk with { Arrived = true };
         }
         else
         {
-            _walks.Remove(entity);
+            Stop(entity);
         }
     }
 
-    /// <summary>Ends one walk.</summary>
-    public void Stop(EntityHandle entity) => _walks.Remove(entity);
+    /// <summary>Forgets a walk and the way back, as when a fight takes over.</summary>
+    public void Stop(EntityHandle entity)
+    {
+        _walks.Remove(entity);
+        _trails.Remove(entity);
+    }
 
-    /// <summary>Lets everyone a player's event walked go about their business again.</summary>
+    /// <summary>Lets everyone a player's event moved walk back and go about their business.</summary>
     public void Release(EntityKey owner)
     {
         if (_walks.Count == 0)
@@ -65,7 +119,14 @@ public sealed class EventStage
 
         foreach (var entity in _released)
         {
-            _walks.Remove(entity);
+            if (_trails.TryGetValue(entity, out var trail))
+            {
+                _walks[entity] = _walks[entity] with { Owner = EntityKey.Empty, Target = trail[^1], Arrived = false };
+            }
+            else
+            {
+                _walks.Remove(entity);
+            }
         }
     }
 
@@ -82,7 +143,7 @@ public sealed class EventStage
 }
 
 /// <summary>One entity an event is walking.</summary>
-/// <param name="Owner">The player whose event asks.</param>
+/// <param name="Owner">The player whose event asks, or empty while it walks back after one.</param>
 /// <param name="Map">The map of the target.</param>
 /// <param name="Target">Where it goes.</param>
 /// <param name="Arrived">Whether it is there, or was stopped, and only waits.</param>

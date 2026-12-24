@@ -69,6 +69,9 @@ public sealed class EventSystem : ISystem
     private const int StepsPerTick = 64;
     private const int StepsWithoutPause = 1000;
 
+    // How long a scene waits for an NPC another player's scene has, before it goes on without moving it.
+    private const int TakenWaitTicks = 30 * 20;
+
     private readonly VariableStore _variables;
     private readonly IPartyQuery? _parties;
     private readonly EventStage _stage;
@@ -618,6 +621,14 @@ public sealed class EventSystem : ISystem
                     run = run with { Step = run.Step + 1 };
                     break;
                 case FaceCommand face:
+                    if (WaitsFor(context, actor, key, session, face.Npc))
+                    {
+                        Pause(context, actor, run, page.HoldsPlayer, views);
+                        Save(key, run);
+                        session.Taken = 0;
+                        return;
+                    }
+
                     Face(context, actor, key, run.Placement, face);
                     run = run with { Step = run.Step + 1 };
                     break;
@@ -708,6 +719,25 @@ public sealed class EventSystem : ISystem
         return cast != EntityHandle.None;
     }
 
+    // An NPC belongs to the first scene that moves it until that scene ends.
+    private bool WaitsFor(
+        in SystemContext context, EntityHandle actor, EntityKey key, Session session, ContentId<NpcDefinition> npc)
+    {
+        if (npc.IsEmpty || !TryCast(context, actor, npc, out var cast) || !_stage.IsTaken(cast, key))
+        {
+            session.TakenSince = -1;
+            return false;
+        }
+
+        var now = context.Tick.Tick.Value;
+        if (session.TakenSince < 0)
+        {
+            session.TakenSince = now;
+        }
+
+        return now - session.TakenSince < TakenWaitTicks;
+    }
+
     private bool Walking(
         in SystemContext context, EntityHandle actor, EntityKey key, Session session, int step, WalkCommand command)
     {
@@ -715,7 +745,15 @@ public sealed class EventSystem : ISystem
         var now = context.Tick.Tick.Value;
         if (session.WalkStep != step)
         {
-            if (!TryCast(context, actor, command.Npc, out var cast) || !world.Has<MovementComponent>(cast))
+            if (WaitsFor(context, actor, key, session, command.Npc))
+            {
+                return true;
+            }
+
+            // Still taken after the wait: the scene goes on without this walk.
+            if (!TryCast(context, actor, command.Npc, out var cast)
+                || _stage.IsTaken(cast, key)
+                || !world.Has<MovementComponent>(cast))
             {
                 return false;
             }
@@ -729,7 +767,7 @@ public sealed class EventSystem : ISystem
                 Direction.Left => new WorldPosition(from.World.X - length, from.World.Y),
                 _ => new WorldPosition(from.World.X + length, from.World.Y),
             };
-            _stage.Walk(cast, key, from.Map, target);
+            _stage.Walk(cast, key, from.Map, from.World, target, goesBack: cast != actor);
             session.WalkStep = step;
             session.Walker = cast;
 
@@ -746,7 +784,12 @@ public sealed class EventSystem : ISystem
             return true;
         }
 
-        _stage.Arrive(session.Walker, keep: session.Walker != actor);
+        // Another scene may have the NPC by now, and its walk is not ours to end.
+        if (_stage.TryGetWalk(session.Walker, out var ended) && ended.Owner == key)
+        {
+            _stage.Arrive(session.Walker, keep: session.Walker != actor);
+        }
+
         session.WalkStep = -1;
         return false;
     }
@@ -755,7 +798,7 @@ public sealed class EventSystem : ISystem
         in SystemContext context, EntityHandle actor, EntityKey key, Guid placement, FaceCommand command)
     {
         var world = context.World;
-        if (!TryCast(context, actor, command.Npc, out var cast))
+        if (!TryCast(context, actor, command.Npc, out var cast) || _stage.IsTaken(cast, key))
         {
             return;
         }
@@ -787,7 +830,8 @@ public sealed class EventSystem : ISystem
         if (cast != actor)
         {
             // Kept where it is, so it does not turn away while the scene goes on.
-            _stage.Walk(cast, key, position.Map, position.World);
+            _stage.Walk(cast, key, position.Map, position.World, position.World, goesBack: true);
+            _stage.Arrive(cast, keep: true);
         }
 
         if (position.Facing != facing)
@@ -903,6 +947,7 @@ public sealed class EventSystem : ISystem
     {
         _stage.Release(key);
         session.WalkStep = -1;
+        session.TakenSince = -1;
         _variables.SetText(VariableScope.Character, key.Value, EventRun.Key, string.Empty);
         session.Taken = 0;
         session.WaitStep = -1;
@@ -940,6 +985,7 @@ public sealed class EventSystem : ISystem
         public int WaitStep = -1;
         public int WalkStep = -1;
         public EntityHandle Walker;
+        public long TakenSince = -1;
         public long ResumeAt;
         public readonly HashSet<Guid> Standing = [];
     }

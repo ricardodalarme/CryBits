@@ -85,6 +85,12 @@ public sealed class MovementSystem : ISystem
             if ((world.Has<VitalsComponent>(handle) && world.Read<VitalsComponent>(handle).IsDead)
                 || StatusRules.HasRestriction(context.Content, world, handle, CryBits.Content.Definitions.StatusRestriction.CannotMove))
             {
+                // Whoever falls or is held fast is no longer part of a scene.
+                if (world.Has<VitalsComponent>(handle) && world.Read<VitalsComponent>(handle).IsDead)
+                {
+                    _stage?.Stop(handle);
+                }
+
                 Stop(world, handle, movement);
             }
             else if (TryGetScene(world, handle, out var scene))

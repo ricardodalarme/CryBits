@@ -100,15 +100,82 @@ public sealed class EventSceneTests
         game.Use(player);
         game.Run(90);
 
+        Assert.NotEqual(home, game.Position(npc));
         game.World.Spatial.Remove(player);
         game.World.World.Destroy(player);
-        game.Run(1);
-        using (var path = game.World.World.Write<PathFollow>(npc))
-        {
-            path.Value = new PathFollow(home, Active: true);
-        }
-
         game.Run(90);
+
+        Assert.Equal(home, game.Position(npc));
+    }
+
+    [Theory]
+    [InlineData(2)]
+    [InlineData(10)]
+    [InlineData(80)]
+    public void A_second_player_waits_for_the_npc_and_both_scenes_play_whole(int ticksLater)
+    {
+        var game = new Game(
+            holds: true,
+            new WalkCommand(Kit.Plain, Direction.Down, 6),
+            new SayCommand(new("event.hello")),
+            new WalkCommand(Kit.Plain, Direction.Up, 6));
+        var first = game.Join(1);
+        var second = game.Join(2);
+        var npc = game.World.AddNpc(50, new TilePosition(6, 1), Kit.Plain);
+        var home = game.Position(npc);
+        var there = home.Y + (6 * WorldUnits.PerTile);
+
+        game.Use(first);
+        game.Run(ticksLater);
+        game.Use(second);
+        game.Run(200);
+
+        // The first has the NPC: it walked its whole way, and the second has not started.
+        Assert.Equal(there, game.Position(npc).Y);
+        Assert.Equal(1, game.Prompt(first).Step);
+        Assert.Equal(0, game.Prompt(second).Step);
+
+        game.Continue(first);
+        game.Run(400);
+        Assert.Equal(1, game.Prompt(second).Step);
+        Assert.Equal(there, game.Position(npc).Y);
+
+        game.Continue(second);
+        game.Run(200);
+        Assert.False(game.Prompt(first).IsOpen);
+        Assert.False(game.Prompt(second).IsOpen);
+        Assert.Equal(home, game.Position(npc));
+    }
+
+    [Fact]
+    public void A_scene_that_waited_too_long_goes_on_without_moving_the_npc()
+    {
+        var game = new Game(holds: true, new WalkCommand(Kit.Plain, Direction.Down, 2), new SayCommand(new("event.hello")));
+        var first = game.Join(1);
+        var second = game.Join(2);
+        var npc = game.World.AddNpc(50, new TilePosition(6, 2), Kit.Plain);
+        var home = game.Position(npc);
+
+        game.Use(first);
+        game.Run(5);
+        game.Use(second);
+        game.Run(700);
+
+        Assert.Equal(1, game.Prompt(second).Step);
+        Assert.Equal(home.Y + (2 * WorldUnits.PerTile), game.Position(npc).Y);
+    }
+
+    [Fact]
+    public void An_npc_walks_back_around_the_corner_it_came()
+    {
+        var game = new Game(
+            holds: true, new WalkCommand(Kit.Plain, Direction.Down, 2), new WalkCommand(Kit.Plain, Direction.Right, 2));
+        var player = game.Join(1);
+        var npc = game.World.AddNpc(50, new TilePosition(5, 2), Kit.Plain);
+        var home = game.Position(npc);
+
+        game.Use(player);
+        game.Run(200);
 
         Assert.Equal(home, game.Position(npc));
     }
@@ -189,6 +256,12 @@ public sealed class EventSceneTests
         public void Use(EntityHandle player)
         {
             World.AddCommand(new EventInteractCommand(player, 1, 0));
+            Run(1);
+        }
+
+        public void Continue(EntityHandle player)
+        {
+            World.AddCommand(new EventAnswerCommand(player, 2, Prompt(player).Step, EventAnswerCommand.Continue));
             Run(1);
         }
 
