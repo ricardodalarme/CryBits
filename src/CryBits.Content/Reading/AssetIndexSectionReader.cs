@@ -189,7 +189,17 @@ internal static class AssetIndexSectionReader
                             [.. marks]));
                 }
 
-                sheet = new SpriteSheetDefinition(directions, animations.ToImmutable());
+                var anchorCount = reader.ReadUInt16();
+                reader.EnsureCount(anchorCount, 18);
+                var anchors = new SheetAnchor[anchorCount];
+                for (var anchor = 0; anchor < anchors.Length; anchor++)
+                {
+                    anchors[anchor] = new SheetAnchor(
+                        reader.ReadInt32(), reader.ReadInt32(), reader.ReadBool(), (AnchorPoint)reader.ReadByte(),
+                        reader.ReadInt32(), reader.ReadInt32());
+                }
+
+                sheet = new SpriteSheetDefinition(directions, animations.ToImmutable(), [.. anchors]);
             }
 
             if ((flags & FlagHasAudio) != 0)

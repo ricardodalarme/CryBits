@@ -1,3 +1,4 @@
+using CryBits.Content.Assets;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
@@ -1209,6 +1210,9 @@ internal static class DefinitionMapper
                 Tint = MapTint(diagnostics, dto?.Tint, layerSource),
                 Order = dto?.Order ?? 0,
                 DirectionOrder = directionOrder,
+                HeldAt = dto?.HeldAt is { Length: > 0 } heldAt
+                    ? AuthoringValues.Enum<AnchorPoint>(diagnostics, heldAt, layerSource, "heldAt")
+                    : AnchorPoint.None,
             });
         }
 

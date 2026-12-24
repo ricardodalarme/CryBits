@@ -1483,6 +1483,8 @@ internal static class ContentSectionWriters
             {
                 writer.WriteInt32(order);
             }
+
+            writer.WriteByte((byte)layer.HeldAt);
         }
     }
 

@@ -1,3 +1,4 @@
+using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
@@ -111,6 +112,15 @@ internal static class LookFormFields
             Getter = static row => FormatDirectionOrder(((LookLayer)row).DirectionOrder),
             Setter = static (row, value) =>
                 ((LookLayer)row) with { DirectionOrder = ParseDirectionOrder(value as string) },
+        },
+        new DefinitionListColumn
+        {
+            Name = "HeldAt",
+            DisplayName = "Held at",
+            ValueType = typeof(AnchorPoint),
+            Kind = DefinitionFieldKind.Enum,
+            Optional = false,
+            DefaultValue = AnchorPoint.None,
         },
     ];
 

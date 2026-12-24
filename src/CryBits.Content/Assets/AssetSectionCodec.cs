@@ -194,6 +194,17 @@ public static class AssetSectionCodec
                         writer.WriteGuid(mark.Reference);
                     }
                 }
+
+                writer.WriteUInt16(checked((ushort)sheet.Anchors.Length));
+                foreach (var anchor in sheet.Anchors)
+                {
+                    writer.WriteInt32(anchor.PictureX);
+                    writer.WriteInt32(anchor.PictureY);
+                    writer.WriteBool(anchor.Mirrored);
+                    writer.WriteByte((byte)anchor.Point);
+                    writer.WriteInt32(anchor.X);
+                    writer.WriteInt32(anchor.Y);
+                }
             }
 
             if (asset.Audio is { } audio)
@@ -425,7 +436,15 @@ public static class AssetSectionCodec
                     animations.Add(new SpriteSheetAnimation(name, [.. indices], loop, frameTicks, next, [.. marks]));
                 }
 
-                sheet = new SpriteSheetDefinition(directions, animations.ToImmutable());
+                var anchors = new SheetAnchor[reader.ReadUInt16()];
+                for (var anchor = 0; anchor < anchors.Length; anchor++)
+                {
+                    anchors[anchor] = new SheetAnchor(
+                        reader.ReadInt32(), reader.ReadInt32(), reader.ReadBool(), (AnchorPoint)reader.ReadByte(),
+                        reader.ReadInt32(), reader.ReadInt32());
+                }
+
+                sheet = new SpriteSheetDefinition(directions, animations.ToImmutable(), [.. anchors]);
             }
 
             AudioMetadata? audio = null;

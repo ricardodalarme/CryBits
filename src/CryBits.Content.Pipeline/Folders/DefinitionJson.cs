@@ -1,3 +1,4 @@
+using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
@@ -300,6 +301,11 @@ internal static class DefinitionJson
         if (!layer.DirectionOrder.IsDefaultOrEmpty)
         {
             json["directionOrder"] = Array(layer.DirectionOrder, static order => JsonValue.Create(order));
+        }
+
+        if (layer.HeldAt != AnchorPoint.None)
+        {
+            json["heldAt"] = Name(layer.HeldAt);
         }
 
         return json;

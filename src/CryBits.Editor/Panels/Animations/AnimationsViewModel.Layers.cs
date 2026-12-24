@@ -192,7 +192,13 @@ public sealed partial class AnimationsViewModel
         worn.AddRange(shown.Select(layer => new WornSheet("Preview", layer.Sheet)));
 
         var lines = new List<string>();
-        var others = worn.Where(sheet => sheet.Sheet != entry.Id).DistinctBy(static sheet => sheet.Sheet).ToArray();
+        // A held picture follows the hand or head, so it need not match this sheet.
+        var held = _looks.SelectMany(static choice => choice.Look?.Layers ?? [])
+            .Concat(_wearables.SelectMany(static item => item.Appearance.AddLayers))
+            .Where(static layer => layer.HeldAt != AnchorPoint.None)
+            .Select(static layer => layer.Sheet)
+            .ToHashSet();
+        var others = worn.Where(sheet => sheet.Sheet != entry.Id && !held.Contains(sheet.Sheet)).DistinctBy(static sheet => sheet.Sheet).ToArray();
         foreach (var other in others)
         {
             var file = Path.GetFileName(_images.FileOf(other.Sheet)) ?? "a missing file";

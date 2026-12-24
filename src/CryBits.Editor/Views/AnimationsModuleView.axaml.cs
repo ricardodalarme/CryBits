@@ -20,6 +20,8 @@ public sealed partial class AnimationsModuleView : UserControl
         _clock.Tick += (_, _) => (DataContext as AnimationsViewModel)?.Advance();
         this.FindControl<SheetPictureControl>("Sheet")!.Picked += (_, at) =>
             (DataContext as AnimationsViewModel)?.PickPicture(at.X, at.Y);
+        this.FindControl<AnchorControl>("Anchor")!.Picked += (_, at) =>
+            (DataContext as AnimationsViewModel)?.PlacePoint(at.X, at.Y);
     }
 
     /// <inheritdoc />

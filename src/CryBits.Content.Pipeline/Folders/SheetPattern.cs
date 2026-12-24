@@ -244,8 +244,9 @@ public static class SheetPatterns
 
     /// <summary>Numbers the pictures of animations, each different picture once.</summary>
     /// <param name="clips">The animations, all with the same number of directions.</param>
+    /// <param name="anchors">Where the hand and head are on the pictures.</param>
     /// <returns>The pictures and animations.</returns>
-    public static SheetCut Build(IReadOnlyList<SheetClip> clips)
+    public static SheetCut Build(IReadOnlyList<SheetClip> clips, ImmutableArray<SheetAnchor> anchors = default)
     {
         ArgumentNullException.ThrowIfNull(clips);
         var frames = new List<AnimationFrame>();
@@ -272,7 +273,7 @@ public static class SheetPatterns
             clip.Next is { } next && names.Contains(next) ? next : null,
             clip.Marks.IsDefault ? [] : [.. clip.Marks.Where(mark => mark.Step < clip.Directions[0].Count)])).ToImmutableArray();
         var directions = (SpriteSheetDirections)clips[0].Directions.Count;
-        return new SheetCut([.. frames], new SpriteSheetDefinition(directions, animations));
+        return new SheetCut([.. frames], new SpriteSheetDefinition(directions, animations, anchors));
     }
 
     // The row or column of the sheet for up, right, down and left, and whether it is flipped.

@@ -84,6 +84,20 @@ public static class CharacterLookResolver
             return comparison != 0 ? comparison : left.Sequence.CompareTo(right.Sequence);
         });
 
+        // What held layers follow: the picture the body shows.
+        AssetDescriptor? body = null;
+        AnimationFrame pose = default;
+        var row = 0;
+        if (layers.Exists(static source => source.Layer.HeldAt != AnchorPoint.None)
+            && assets.TryGet(BodySheet(entity, definitions), out body)
+            && body?.SpriteSheet is { } bodySheet
+            && CharacterAnimationSelector.Playing(entity, body, cue, tick) is { } playing)
+        {
+            row = CharacterAnimationPlayer.DirectionIndex(bodySheet.Directions, entity);
+            var picture = CharacterAnimationPlayer.Picture(entity, body, playing, shown, worldUnitsPerPixel);
+            pose = body.Frames[playing.Clip.FrameIndices[(row * playing.Clip.FramesPerDirection(bodySheet.Directions)) + picture]];
+        }
+
         var resolved = new List<ResolvedLookLayer>(layers.Count);
         foreach (LayerSource source in layers)
         {
@@ -109,6 +123,17 @@ public static class CharacterLookResolver
                 continue;
             }
 
+            if (source.Layer.HeldAt != AnchorPoint.None)
+            {
+                if (body?.SpriteSheet is { } held && pose.Width > 0)
+                {
+                    resolved.Add(Held(
+                        source.Layer, descriptor, frame, mirrored, body, held, pose, row, facing, shown, worldUnitsPerPixel));
+                }
+
+                continue;
+            }
+
             // A flipped picture stands on the same spot, so its pivot is counted from the other side.
             long pivotX = mirrored && frame is { } flipped ? (long)flipped.Width - descriptor.PivotX : descriptor.PivotX;
             var destination = new RectF(
@@ -116,9 +141,7 @@ public static class CharacterLookResolver
                 shown.Y - (int)((long)descriptor.PivotY * worldUnitsPerPixel),
                 (int)((long)(frame?.Width ?? descriptor.Width) * worldUnitsPerPixel),
                 (int)((long)(frame?.Height ?? descriptor.Height) * worldUnitsPerPixel));
-            var tint = source.Layer.Tint is { } colour
-                ? new Rgba(colour.R, colour.G, colour.B, colour.A)
-                : Rgba.White;
+            var tint = TintOf(source.Layer);
             resolved.Add(new ResolvedLookLayer(
                 source.Layer.Sheet,
                 source.Layer.Role,
@@ -130,6 +153,52 @@ public static class CharacterLookResolver
         }
 
         return [.. resolved];
+    }
+
+    private static Rgba TintOf(LookLayer layer) =>
+        layer.Tint is { } colour ? new Rgba(colour.R, colour.G, colour.B, colour.A) : Rgba.White;
+
+    // A held layer's own grip, or its middle, lands on the body's hand or head.
+    private static ResolvedLookLayer Held(
+        LookLayer layer,
+        AssetDescriptor asset,
+        RectF? frame,
+        bool mirrored,
+        AssetDescriptor body,
+        SpriteSheetDefinition bodySheet,
+        AnimationFrame pose,
+        int row,
+        Direction facing,
+        WorldPosition shown,
+        int worldUnitsPerPixel)
+    {
+        var width = (int)(frame?.Width ?? asset.Width);
+        var height = (int)(frame?.Height ?? asset.Height);
+        var grip = (X: width / 2, Y: height / 2);
+        if (frame is { } source
+            && asset.SpriteSheet?.AnchorOn(
+                new AnimationFrame((int)source.X, (int)source.Y, width, height, 1, mirrored), layer.HeldAt) is { } own)
+        {
+            grip = own;
+        }
+
+        // A sheet with its own directions draws each side itself; one picture is flipped to face left.
+        if (asset.SpriteSheet is not { Directions: not SpriteSheetDirections.One }
+            && SheetAnchors.FacesLeft(bodySheet.Directions, row))
+        {
+            mirrored = !mirrored;
+            grip.X = width - grip.X;
+        }
+
+        var (x, y) = SheetAnchors.On(body, pose, row, layer.HeldAt);
+        var bodyPivot = pose.Mirrored ? pose.Width - body.PivotX : body.PivotX;
+        var destination = new RectF(
+            shown.X + ((x - bodyPivot - grip.X) * worldUnitsPerPixel),
+            shown.Y + ((y - body.PivotY - grip.Y) * worldUnitsPerPixel),
+            width * worldUnitsPerPixel,
+            height * worldUnitsPerPixel);
+        return new ResolvedLookLayer(
+            layer.Sheet, layer.Role, destination, frame, TintOf(layer), layer.OrderFor(facing), mirrored);
     }
 
     /// <summary>The sheet that draws an entity's body, whose animation marks it obeys.</summary>

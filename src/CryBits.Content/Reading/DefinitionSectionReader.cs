@@ -1,3 +1,4 @@
+using CryBits.Content.Assets;
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -278,9 +279,18 @@ internal static class DefinitionSectionReader
                 directionOrder = orders.MoveToImmutable();
             }
 
+            var heldAt = (AnchorPoint)reader.ReadByte();
+            if (!Enum.IsDefined(heldAt))
+            {
+                throw new SectionDecodeException(
+                    FormattableString.Invariant($"The look layer anchor {(byte)heldAt} is not defined."),
+                    reader.Offset);
+            }
+
             builder.Add(
                 new LookLayer
                 {
+                    HeldAt = heldAt,
                     Role = (LookLayerRole)rawRole,
                     Sheet = sheet,
                     Tint = tint,

@@ -204,5 +204,6 @@ public sealed partial class AnimationsViewModel
         OnPropertyChanged(nameof(SoundHere));
         OnPropertyChanged(nameof(SelectedSound));
         OnPropertyChanged(nameof(SelectedEffect));
+        RaiseAnchorStates();
     }
 }

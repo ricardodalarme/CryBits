@@ -123,6 +123,14 @@
                         <TextBlock Text="An effect starts" VerticalAlignment="Center" />
                         <ComboBox Width="200" AutomationProperties.Name="Step effect" ItemsSource="{Binding Effects}" SelectedItem="{Binding SelectedEffect, Mode=TwoWay}" />
                     </WrapPanel>
+                    <WrapPanel ItemSpacing="8" LineSpacing="8">
+                        <TextBlock Text="Where weapons and hats sit" FontWeight="SemiBold" VerticalAlignment="Center" />
+                        <ComboBox Width="110" AutomationProperties.Name="Hand or head" ItemsSource="{Binding PointChoices}" SelectedItem="{Binding SelectedPoint, Mode=TwoWay}" />
+                        <Button Content="Use for all steps facing this way" Command="{Binding CopyPointCommand}" />
+                        <Button Content="Remove point" Command="{Binding RemovePointCommand}" />
+                    </WrapPanel>
+                    <TextBlock Text="{Binding AnchorHint}" TextWrapping="Wrap" />
+                    <rendering:AnchorControl x:Name="Anchor" HorizontalAlignment="Left" AutomationProperties.Name="Point on the picture" ImagePath="{Binding ImagePath}" Picture="{Binding StepPicture}" Point="{Binding StepAnchor}" OwnPoint="{Binding HasOwnAnchor}" />
                 </StackPanel>
             </ScrollViewer>
             <ScrollViewer Grid.Column="2" MaxWidth="460" HorizontalScrollBarVisibility="Auto">
