@@ -1,23 +1,8 @@
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
-using CryBits.Client.Screens.Character;
-using CryBits.Client.Screens.CombatLog;
-using CryBits.Client.Screens.Dialogue;
-using CryBits.Client.Screens.Equipment;
-using CryBits.Client.Screens.Hotbar;
-using CryBits.Client.Screens.Hud;
-using CryBits.Client.Screens.Inventory;
-using CryBits.Client.Screens.KeyBindings;
-using CryBits.Client.Screens.Menus;
-using CryBits.Client.Screens.Party;
-using CryBits.Client.Screens.Quests;
-using CryBits.Client.Screens.Settings;
+using CryBits.Client.Modules;
 using CryBits.Client.Screens.Shared;
-using CryBits.Client.Screens.Shop;
-using CryBits.Client.Screens.Statuses;
-using CryBits.Client.Screens.Target;
-using CryBits.Client.Screens.Trade;
 using CryBits.Client.Session;
 using CryBits.Client.Settings;
 using CryBits.Client.Startup;
@@ -48,13 +33,15 @@ public sealed class ScreenList
     /// <param name="player">Who plays.</param>
     /// <param name="content">The game's content.</param>
     /// <param name="options">The user options file store, or <see langword="null"/> for in-memory defaults.</param>
+    /// <param name="modules">The game's client modules, or <see langword="null"/> for the built-in windows alone.</param>
     public ScreenList(
         LiveClientSession session,
         ClientRuntime runtime,
         ReplicaWorld world,
         ClientUiLocalPlayer player,
         Func<ContentSnapshot> content,
-        ClientOptionsStore? options = null)
+        ClientOptionsStore? options = null,
+        ClientModel? modules = null)
     {
         ArgumentNullException.ThrowIfNull(runtime);
         _session = session;
@@ -62,22 +49,11 @@ public sealed class ScreenList
         _context = new ScreenContext(session, world, player, content, options, _bindings, _parts.Add);
         _hud = new HudWatch(_context, PlayerTarget.Of(_context));
         CombatState.Of(_context);
-        _parts.Add(new MenusWindow(_context));
-        _parts.Add(new CombatLogWindow(_context));
-        _parts.Add(new StatusesWindow(_context));
-        _parts.Add(new TargetWindow(_context));
-        _parts.Add(new SettingsWindow(_context));
-        _parts.Add(new DialogueWindow(_context));
-        _parts.Add(new KeyBindingsWindow(_context));
-        _parts.Add(new HudWindow(_context));
-        _parts.Add(new QuestsWindow(_context));
-        _parts.Add(new PartyWindow(_context));
-        _parts.Add(new TradeWindow(_context));
-        _parts.Add(new InventoryWindow(_context));
-        _parts.Add(new EquipmentWindow(_context));
-        _parts.Add(new CharacterWindow(_context));
-        _parts.Add(new ShopWindow(_context));
-        _parts.Add(new HotbarWindow(_context));
+        foreach (ModuleWindow window in (modules ?? BuiltInWindows.Alone()).Windows)
+        {
+            _parts.Add(window.Create(_context));
+        }
+
         Bind(_bindings);
     }
 

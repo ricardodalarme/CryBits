@@ -88,7 +88,8 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             _graph.World,
             _graph.Player,
             () => _graph.Game.Snapshot,
-            optionsStore);
+            optionsStore,
+            _graph.Modules.Client);
         _inputState = new InputState(_screens.Preferences.Current.Bindings);
         if (!hasOptions && _options.Volume != ClientOptions.DefaultMasterVolume)
         {

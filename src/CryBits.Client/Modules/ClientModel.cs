@@ -23,7 +23,8 @@ public sealed class ClientModel
         ImmutableArray<EntityVisual> visuals = default,
         ImmutableArray<ModuleSound> sounds = default,
         ImmutableArray<ModuleEventSound> eventSounds = default,
-        ImmutableArray<ModuleScreen> screens = default)
+        ImmutableArray<ModuleScreen> screens = default,
+        ImmutableArray<ModuleWindow> windows = default)
     {
         Values = values.IsDefault ? [] : values;
         Bindings = bindings.IsDefault ? [] : bindings;
@@ -33,6 +34,8 @@ public sealed class ClientModel
         Sounds = sounds.IsDefault ? [] : sounds;
         EventSounds = eventSounds.IsDefault ? [] : eventSounds;
         Screens = screens.IsDefault ? [] : screens;
+
+        Windows = windows.IsDefault ? [] : windows;
 
         _values = Values.ToDictionary(v => v.Name, StringComparer.Ordinal);
         _bindings = Bindings.ToDictionary(b => b.Name, StringComparer.Ordinal);
@@ -69,6 +72,9 @@ public sealed class ClientModel
 
     /// <summary>Every default module screen, in name order.</summary>
     public ImmutableArray<ModuleScreen> Screens { get; }
+
+    /// <summary>Every window: the engine's first, then the modules', each in registration order.</summary>
+    public ImmutableArray<ModuleWindow> Windows { get; }
 
     /// <summary>The value with a name, or <see langword="null"/>.</summary>
     public NamedValue? Value(string name) => _values.GetValueOrDefault(name);

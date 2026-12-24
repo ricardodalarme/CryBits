@@ -1,3 +1,4 @@
+using CryBits.Client.Screens;
 using CryBits.Contracts.Modules;
 
 namespace CryBits.Client.Modules;
@@ -68,7 +69,7 @@ public sealed class ClientModuleHost
             builder.AddClient(module);
         }
 
-        builder.AddClient(new EngineClientModule());
+        builder.AddClient(new BuiltInWindows());
         GameModel model = builder.Build();
         foreach (var file in skipped)
         {
@@ -76,13 +77,5 @@ public sealed class ClientModuleHost
         }
 
         return new ClientModuleHost(model);
-    }
-}
-
-/// <summary>Attaches the client part to a game even when the game adds no client module.</summary>
-internal sealed class EngineClientModule : IClientModule
-{
-    public void Configure(ClientBuilder client)
-    {
     }
 }
