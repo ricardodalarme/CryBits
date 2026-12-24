@@ -320,6 +320,8 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
             _reloading = false;
         }
 
+        _selected = null;
+        OnPropertyChanged(nameof(SelectedSheet));
         _selected = sheets.FirstOrDefault(entry => entry.Id == previous) ?? sheets.FirstOrDefault();
         OnPropertyChanged(nameof(SelectedSheet));
         if (_selected?.Id != previous)
@@ -369,6 +371,9 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
             _reloading = false;
         }
 
+        // A refilled box has dropped its choice. Saying "none" first makes it take the same name again.
+        _clip = null;
+        OnPropertyChanged(nameof(SelectedClip));
         _clip = previous is not null && names.Contains(previous) ? previous
             : names.Contains("walk") ? "walk"
             : names.FirstOrDefault();

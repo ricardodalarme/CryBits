@@ -42,6 +42,26 @@ public sealed class CharacterAnimationTests
             CharacterAnimationSelector.Select(running, Sheet));
     }
 
+    /// <summary>A sheet that does not draw being hit goes on with what it was doing.</summary>
+    [Fact]
+    public void A_hit_reaction_a_sheet_cannot_show_does_not_cancel_the_attack()
+    {
+        var noHurt = new AssetDescriptor(
+            Sheet.Id, Sheet.Kind, Sheet.ContentHash, Sheet.Width, Sheet.Height, 0, 0, 0, Sheet.Frames,
+            new SpriteSheetDefinition(
+                Sheet.SpriteSheet!.Directions,
+                [.. Sheet.SpriteSheet.Animations.Where(clip => clip.Name != "hurt")]));
+        ReplicaEntity standing = Entity(Direction.Down);
+        ReplicaEntity walking = Entity(Direction.Down, movement: new MovementView(17, MovementPace.Walk, true));
+        var hitMidSwing = new CharacterAnimationCue(CharacterAnimation.Hurt, 11, AttackStartTick: 10);
+
+        Assert.Equal(CharacterAnimation.Attack, CharacterAnimationSelector.Select(standing, noHurt, hitMidSwing, 11));
+        Assert.Equal(CharacterAnimation.Hurt, CharacterAnimationSelector.Select(standing, Sheet, hitMidSwing, 11));
+        Assert.Equal(
+            CharacterAnimation.Walk,
+            CharacterAnimationSelector.Select(walking, noHurt, new CharacterAnimationCue(CharacterAnimation.Hurt, 11), 11));
+    }
+
     /// <summary>Vitals below zero health select the death clip over movement.</summary>
     [Fact]
     public void Select_prefers_death_when_health_is_gone()

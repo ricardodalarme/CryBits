@@ -41,7 +41,8 @@ public sealed class WorldAnimationCues
                 if ((HitOutcome)raised.Detail is not (HitOutcome.Miss or HitOutcome.Dodge
                     or HitOutcome.Immune or HitOutcome.Absorbed or HitOutcome.Heal))
                 {
-                    _cues[raised.Target] = new CharacterAnimationCue(CharacterAnimation.Hurt, tick);
+                    _cues[raised.Target] = new CharacterAnimationCue(
+                        CharacterAnimation.Hurt, tick, AttackUnder(raised.Target));
                 }
 
                 break;
@@ -58,6 +59,12 @@ public sealed class WorldAnimationCues
                 break;
         }
     }
+
+    // The attack a hit reaction is about to cover, for sheets that do not draw being hit.
+    private ulong? AttackUnder(EntityKey entity) =>
+        !_cues.TryGetValue(entity, out CharacterAnimationCue cue) ? null
+        : cue.Animation == CharacterAnimation.Attack ? cue.StartTick
+        : cue.AttackStartTick;
 
     /// <summary>
     /// Follows an entity's health, so a death clip still running when it comes back to life stops.

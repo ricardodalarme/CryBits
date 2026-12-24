@@ -36,6 +36,11 @@ public static class CharacterAnimationSelector
             return CharacterAnimation.Death;
         }
 
+        if (asset.SpriteSheet is { } sheet)
+        {
+            cue = Playable(sheet, cue);
+        }
+
         if (cue is { } active
             && active.Animation != CharacterAnimation.Idle
             && IsCueActive(asset, active, tick))
@@ -44,6 +49,27 @@ public static class CharacterAnimationSelector
         }
 
         return state;
+    }
+
+    /// <summary>The cue a sheet can show: one it has no clip for must not hide what it is doing.</summary>
+    /// <param name="sheet">The sprite sheet definition.</param>
+    /// <param name="cue">The cue the events started.</param>
+    /// <returns>
+    /// The cue, the attack it interrupted when the sheet cannot show the hit, or <see langword="null"/>.
+    /// </returns>
+    public static CharacterAnimationCue? Playable(SpriteSheetDefinition sheet, CharacterAnimationCue? cue)
+    {
+        ArgumentNullException.ThrowIfNull(sheet);
+
+        if (cue is not { } wanted || sheet.TryGetAnimation(CharacterAnimationNames.NameOf(wanted.Animation), out _))
+        {
+            return cue;
+        }
+
+        return wanted is { Animation: CharacterAnimation.Hurt, AttackStartTick: { } start }
+            && sheet.TryGetAnimation(CharacterAnimationNames.Attack, out _)
+                ? new CharacterAnimationCue(CharacterAnimation.Attack, start)
+                : null;
     }
 
     /// <summary>Chooses the animation implied by replicated movement and vitals.</summary>
@@ -200,6 +226,7 @@ public static class CharacterAnimationPlayer
             return LegacyFrame(entity, asset, shown, worldUnitsPerPixel);
         }
 
+        cue = CharacterAnimationSelector.Playable(sheet, cue);
         CharacterAnimation animation = CharacterAnimationSelector.Select(entity, asset, cue, tick);
         if (!CharacterAnimationSelector.TryResolveClip(sheet, animation, out SpriteSheetAnimation? clip))
         {
