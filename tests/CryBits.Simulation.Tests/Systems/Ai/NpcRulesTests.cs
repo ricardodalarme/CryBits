@@ -46,6 +46,17 @@ public sealed class NpcRulesTests
         Effects = [new HealEffect(1)],
     };
 
+    private static readonly SpellDefinition Slam = new()
+    {
+        Id = new ContentId<SpellDefinition>(Guid.Parse("22222222-2222-4222-8222-00000000007a")),
+        Name = new LocalizationKey("spell.slam"),
+        Key = "slam",
+        RadiusTiles = 2,
+        Target = SpellTarget.Enemy,
+        CastTicks = 10,
+        Effects = [new DamageEffect(5)],
+    };
+
     private static readonly StatusDefinition Mute = new()
     {
         Id = new ContentId<StatusDefinition>(Guid.Parse("22222222-2222-4222-8222-000000000079")),
@@ -75,7 +86,7 @@ public sealed class NpcRulesTests
             content.Definitions.Shops,
             content.Definitions.Tilesets)
         {
-            Spells = new DefinitionCatalog<SpellDefinition>([Mend, Bolt]),
+            Spells = new DefinitionCatalog<SpellDefinition>([Mend, Bolt, Slam]),
             Statuses = new DefinitionCatalog<StatusDefinition>([Mute]),
         });
         return new AiZone(content);
@@ -279,6 +290,45 @@ public sealed class NpcRulesTests
         Assert.Equal(1, said.Length);
         Assert.Equal(caster, said[0].Sender);
         Assert.Equal("boss.beware", said[0].Message.ToString());
+    }
+
+    /// <summary>A slow spell with no range lands around the boss, so walking away from it works.</summary>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void A_warned_slam_misses_whoever_walks_away(bool walksAway, bool hit)
+    {
+        var zone = NewZone(npc => npc with
+        {
+            MovementSpeed = 0,
+            Rules = [new BehaviorRule { When = BehaviorWhen.Fighting, Do = BehaviorDo.CastSpell, Spell = Slam.Id }],
+        });
+        var caster = Npc(zone, 1, 2, 2);
+        _ = Spellbook.Empty.TryLearn(Slam.Id, out var book);
+        zone.World.Add(caster, book);
+        zone.World.Add(caster, Casting.Empty);
+        var player = AiTestKit.AddPlayer(zone, 2, new TilePosition(3, 2));
+        Hurt(zone, player, caster);
+        var full = zone.World.Read<VitalsComponent>(player).Hp;
+        var spells = new SpellSystem();
+        var effects = new EffectSystem();
+
+        for (var tick = 1L; tick <= 15; tick++)
+        {
+            zone.RunGameplay(tick);
+            spells.Execute(zone.Context(tick));
+            zone.Boundary.Events.EndPhase();
+            effects.Execute(zone.Context(tick));
+            zone.Boundary.Events.EndPhase();
+
+            if (tick == 2 && walksAway)
+            {
+                using var write = zone.World.Write<Position>(player);
+                write.Value = write.Value with { World = WorldPosition.FromTile(new TilePosition(8, 2)) };
+            }
+        }
+
+        Assert.Equal(hit, zone.World.Read<VitalsComponent>(player).Hp < full);
     }
 
     [Theory]
