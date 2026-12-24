@@ -50,4 +50,13 @@ public sealed record WeaponProfile
 
     /// <summary>The sound of an attack; empty uses the game's swing sound.</summary>
     public AssetId SwingSound { get; init; } = AssetId.Empty;
+
+    /// <summary>The effect on the attacker when it swings or shoots.</summary>
+    public ContentId<VisualEffectDefinition>? SwingVisual { get; init; }
+
+    /// <summary>The effect that trails a shot.</summary>
+    public ContentId<VisualEffectDefinition>? ProjectileVisual { get; init; }
+
+    /// <summary>The effect on whom the attack hits, or where a shot ends.</summary>
+    public ContentId<VisualEffectDefinition>? ImpactVisual { get; init; }
 }

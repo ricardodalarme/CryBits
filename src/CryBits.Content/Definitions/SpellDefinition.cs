@@ -123,6 +123,18 @@ public sealed partial record SpellDefinition : Definition<SpellDefinition>
     /// <summary>The sound of a cast.</summary>
     public AssetId CastSound { get; init; } = AssetId.Empty;
 
+    /// <summary>The effect on the caster while the spell is being cast.</summary>
+    public ContentId<VisualEffectDefinition>? CastingVisual { get; init; }
+
+    /// <summary>The effect on the caster when the spell goes off.</summary>
+    public ContentId<VisualEffectDefinition>? CastVisual { get; init; }
+
+    /// <summary>The effect that trails a projectile.</summary>
+    public ContentId<VisualEffectDefinition>? ProjectileVisual { get; init; }
+
+    /// <summary>The effect where the spell lands: on whom it hits, or where a projectile ends.</summary>
+    public ContentId<VisualEffectDefinition>? ImpactVisual { get; init; }
+
     /// <summary>Whether a text is a usable spell key.</summary>
     public static bool IsValidKey(string? key) =>
         !string.IsNullOrWhiteSpace(key) && key.Length <= MaxKeyLength && KeyPattern().IsMatch(key);

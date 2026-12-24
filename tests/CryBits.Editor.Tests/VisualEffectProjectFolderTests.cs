@@ -51,6 +51,10 @@ public sealed class VisualEffectProjectFolderTests : IDisposable
             FlashColor = new LookTint(9, 8, 7),
             FlashMs = 90,
             Priority = VisualEffectPriority.High,
+            Moment = VisualEffectMoment.LevelUp,
+            HitStopMs = 60,
+            PushPixels = 4,
+            VictimFlashMs = 120,
         };
 
         await Save(new AddDefinitionEdit<VisualEffectDefinition>(authored));
@@ -68,6 +72,38 @@ public sealed class VisualEffectProjectFolderTests : IDisposable
 
         await Save(new RemoveDefinitionEdit<VisualEffectDefinition>(id));
         Assert.Equal(before, Effects().Count);
+    }
+
+    [Fact]
+    public async Task The_effects_of_spells_weapons_and_statuses_come_back_from_the_folder()
+    {
+        ContentId<VisualEffectDefinition> effect = Effects()[0].Id;
+        var before = ProjectFolder.Open(_game).Snapshot.Definitions;
+        var spell = before.Get<SpellDefinition>().Items[0] with
+        {
+            CastingVisual = effect,
+            CastVisual = effect,
+            ProjectileVisual = effect,
+            ImpactVisual = effect,
+        };
+        var status = before.Get<StatusDefinition>().Items[0] with { Visual = effect };
+        var sword = before.Items.Items.First(static item => item.Weapon is not null);
+        sword = sword with
+        {
+            Weapon = sword.Weapon! with { SwingVisual = effect, ProjectileVisual = effect, ImpactVisual = effect },
+        };
+
+        await Save(new UpdateDefinitionEdit<SpellDefinition>(spell.Id, spell));
+        await Save(new UpdateDefinitionEdit<StatusDefinition>(status.Id, status));
+        await Save(new UpdateDefinitionEdit<ItemDefinition>(sword.Id, sword));
+
+        var after = ProjectFolder.Open(_game).Snapshot.Definitions;
+        var saved = after.Get<SpellDefinition>().Items.Single(value => value.Id == spell.Id);
+        Assert.Equal(
+            (effect, effect, effect, effect),
+            (saved.CastingVisual!.Value, saved.CastVisual!.Value, saved.ProjectileVisual!.Value, saved.ImpactVisual!.Value));
+        Assert.Equal(effect, after.Get<StatusDefinition>().Items.Single(value => value.Id == status.Id).Visual);
+        Assert.Equal(sword.Weapon, after.Items.Items.Single(value => value.Id == sword.Id).Weapon);
     }
 
     private IReadOnlyList<VisualEffectDefinition> Effects() =>

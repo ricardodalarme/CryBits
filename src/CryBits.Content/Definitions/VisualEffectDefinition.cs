@@ -49,6 +49,37 @@ public enum VisualEffectPriority : byte
     High = 2,
 }
 
+/// <summary>A thing that happens in every game, on which an effect can play without being asked.</summary>
+public enum VisualEffectMoment : byte
+{
+    /// <summary>Only where the effect is chosen.</summary>
+    None = 0,
+
+    /// <summary>A character gains a level.</summary>
+    LevelUp = 1,
+
+    /// <summary>A character dies.</summary>
+    Death = 2,
+
+    /// <summary>A character is healed.</summary>
+    Heal = 3,
+
+    /// <summary>A critical hit lands.</summary>
+    Critical = 4,
+
+    /// <summary>A hit is blocked.</summary>
+    Block = 5,
+
+    /// <summary>An attack misses or is dodged.</summary>
+    Miss = 6,
+
+    /// <summary>A character picks something up.</summary>
+    PickUp = 7,
+
+    /// <summary>A character appears after death or a warp.</summary>
+    Appear = 8,
+}
+
 /// <summary>
 /// Something a player sees and hears when a thing happens: a burst of sparks, a puff of dust, a healing
 /// shimmer. It is only for show and never changes the game.
@@ -101,6 +132,30 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
 
     /// <summary>The faintest flash, in percent.</summary>
     public const int MinFlashOpacity = 5;
+
+    /// <summary>The longest a hit may stop, in milliseconds.</summary>
+    public const int MaxHitStopMs = 100;
+
+    /// <summary>The farthest a hit may push a character, in art pixels.</summary>
+    public const int MaxPushPixels = 8;
+
+    /// <summary>The longest a character may flash, in milliseconds.</summary>
+    public const int MaxVictimFlashMs = 500;
+
+    /// <summary>What also makes the effect play, without being chosen anywhere.</summary>
+    public VisualEffectMoment Moment { get; init; }
+
+    /// <summary>
+    /// How long the two characters stand still when the effect hits one of them, in milliseconds. Only the
+    /// picture stops, never the game.
+    /// </summary>
+    public int HitStopMs { get; init; }
+
+    /// <summary>How far the character it happens to is knocked in the picture, in art pixels.</summary>
+    public int PushPixels { get; init; }
+
+    /// <summary>How long the character it happens to flashes white, in milliseconds.</summary>
+    public int VictimFlashMs { get; init; }
 
     /// <summary>What is kept when there are too many effects to draw.</summary>
     public VisualEffectPriority Priority { get; init; } = VisualEffectPriority.Normal;
