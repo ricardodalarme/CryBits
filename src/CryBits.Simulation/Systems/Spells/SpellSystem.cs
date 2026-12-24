@@ -336,7 +336,9 @@ public sealed class SpellSystem : ISystem
                 target = EntityHandle.None;
                 return true;
 
-            case SpellTarget.Ally when target.IsNone || target == caster:
+            // A helping spell aimed at nobody, or at someone it cannot help, lands on the caster.
+            case SpellTarget.Ally when target.IsNone || !world.Entities.IsAlive(target) || !IsAlly(world, caster, target, wholeParty: false)
+                || target == caster:
                 target = caster;
                 return true;
         }

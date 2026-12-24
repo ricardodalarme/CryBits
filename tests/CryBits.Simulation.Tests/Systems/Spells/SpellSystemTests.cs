@@ -224,4 +224,22 @@ public sealed class SpellSystemTests
 
         Assert.Equal(70, field.Hp(bruna));
     }
+
+    [Fact]
+    public void A_heal_with_an_enemy_selected_lands_on_the_caster()
+    {
+        var field = new Field();
+        var alice = field.Caster(1, 2, 2);
+        var bruna = field.Caster(2, 2, 3);
+        using (var write = field.World.Write<VitalsComponent>(alice))
+        {
+            write.Value = write.Value with { Hp = 50 };
+        }
+
+        // An entity that is no character at all stands in for anything the spell cannot help.
+        field.World.Remove<PlayerProfile>(bruna);
+        field.Cast(alice, Mend, bruna, 1000);
+
+        Assert.Equal(70, field.Hp(alice));
+    }
 }
