@@ -1,4 +1,5 @@
 using CryBits.Contracts.Modules;
+using System.Reflection;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
@@ -110,8 +111,11 @@ public sealed class ComponentRegistry
     {
         public void Component<T>(string name, ushort number)
             where T : unmanaged =>
-            // The other engine components that persist have their own place in the character save.
-            registry.Register<T>(number, number == CryBits.Contracts.Components.ComponentId.PendingLevelReward ? name : null);
+            // [Component(Saved = true)] is what the production registry reads too. The other engine
+            // components that persist have their own place in the character save.
+            registry.Register<T>(
+                number,
+                typeof(T).GetCustomAttribute<ComponentAttribute>() is { Saved: true } ? name : null);
     }
 
     /// <summary>Captures every saved component present on an entity into named sections.</summary>

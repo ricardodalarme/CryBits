@@ -1,0 +1,134 @@
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
+using CryBits.Core.Ids;
+using CryBits.Core.Time;
+using CryBits.Persistence.EntityFrameworkCore.Json;
+using CryBits.Persistence.Models;
+using CryBits.Server.Characters;
+using CryBits.Server.Persistence;
+using CryBits.Server.Tests.Integration;
+using CryBits.Simulation.Buffers;
+using CryBits.Simulation.Domain.Party;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Modules;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Snapshots;
+using CryBits.Simulation.Systems.Progression;
+using CryBits.Simulation.Zones;
+using Xunit;
+using Progression = CryBits.Contracts.Components.Progression;
+using SimulationSnapshot = CryBits.Simulation.Snapshots.CharacterSnapshot;
+
+namespace CryBits.Server.Tests.Modules;
+
+/// <summary>A waiting level reward through the registry the production server uses.</summary>
+public sealed class LevelRewardSaveTests
+{
+    private static readonly DateTimeOffset Written = DateTimeOffset.UnixEpoch.AddHours(2);
+
+    [Fact]
+    public void A_waiting_reward_is_saved_and_paid_exactly_once_after_relogs()
+    {
+        var content = ContentWithReward();
+        var model = new GameBuilder().Add<RpgShared>().AddServer<RpgServer>().Build();
+        var record = TestData.Character("Alice", characterId: Guid.Parse("d3000000-0000-4000-8000-0000000000b1"));
+
+        // First life: the character reached level 2 and its reward is still waiting.
+        var (zone, player) = Spawn(model, content, record);
+        using (var write = zone.World.Write<Progression>(player))
+        {
+            write.Value = write.Value with { Level = 2 };
+        }
+
+        Assert.True(zone.World.Add(player, new PendingLevelReward(2)));
+        var points = zone.World.Read<Progression>(player).StatPoints;
+        record = Save(zone, content, record);
+
+        // Second life: it is still owed, and paid.
+        (zone, player) = Spawn(model, content, record);
+        Deliver(zone, content);
+        Assert.Equal(points + 4, zone.World.Read<Progression>(player).StatPoints);
+        record = Save(zone, content, record);
+
+        // Third life: nothing is paid again.
+        (zone, player) = Spawn(model, content, record);
+        Deliver(zone, content);
+        Assert.Equal(points + 4, zone.World.Read<Progression>(player).StatPoints);
+    }
+
+    private static ContentSnapshot ContentWithReward()
+    {
+        var content = OnlineServerHarness.BuildContent();
+        var classes = content.Definitions.Classes.Items.Select(static item => item with
+        {
+            LevelRewards = [new LevelRewardDefinition { Level = 2, StatPoints = 4 }],
+        });
+        return content.WithDefinitions(new DefinitionSet(
+            new DefinitionCatalog<ClassDefinition>(classes),
+            content.Definitions.Items,
+            content.Definitions.Npcs,
+            content.Definitions.Shops,
+            content.Definitions.Tilesets));
+    }
+
+    private static (ZoneState Zone, EntityHandle Player) Spawn(
+        GameModel model,
+        ContentSnapshot content,
+        CharacterRecord record)
+    {
+        var world = new CryBits.Simulation.Ecs.World();
+        model.Server().RegisterComponents(world);
+        var zone = new ZoneState(
+            TestData.Zone, world, content, new ZoneSpatialIndex(), new ReplicationJournal(), 7);
+        var spawn = CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel: 0);
+        Assert.True(spawn.IsSuccess);
+        var player = new CharacterSpawner().Spawn(zone, content, spawn.Value);
+        Assert.True(player.IsSuccess);
+        return (zone, player.Value);
+    }
+
+    private static CharacterRecord Save(ZoneState zone, ContentSnapshot content, CharacterRecord record)
+    {
+        var sink = new RecordingSink();
+        var context = Context(zone, content);
+        new CharacterSnapshotSystem(sink).Execute(in context);
+        var snapshot = Assert.Single(sink.Snapshots);
+        Assert.True(
+            CharacterSnapshotProjector.TryProject(record, in snapshot, Written, out var saved, out var error),
+            error);
+        var decoded = CharacterStateJson.TryDeserialize(CharacterStateJson.Serialize(saved.State));
+        Assert.True(decoded.IsSuccess);
+        return saved.WithState(decoded.Value, saved.ContentRevision, saved.UpdatedAt, saved.LastSeenAt);
+    }
+
+    private static void Deliver(ZoneState zone, ContentSnapshot content)
+    {
+        var context = Context(zone, content);
+        new LevelRewardSystem().Execute(in context);
+    }
+
+    private static SystemContext Context(ZoneState zone, ContentSnapshot content) => new(
+        zone.World,
+        content,
+        TickContext.Create(new Tick(5), new TickRate(30), content.Revision, 7),
+        zone.Spatial,
+        zone.Journal,
+        zone.Random,
+        new CommandBuffer(),
+        new EventBuffer(),
+        null);
+
+    private sealed class RecordingSink : ICharacterSnapshotSink
+    {
+        public List<SimulationSnapshot> Snapshots { get; } = [];
+
+        public bool TryEnqueue(in SimulationSnapshot snapshot)
+        {
+            Snapshots.Add(snapshot);
+            return true;
+        }
+    }
+}
