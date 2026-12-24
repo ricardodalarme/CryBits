@@ -232,6 +232,276 @@
           "follows": true
         }
       ]
+    },
+    {
+      "id": "e27f0000-0000-4000-8000-000000000004",
+      "name": "effect.gathering_flame.name",
+      "particles": [
+        {
+          "anchor": "center",
+          "offsetX": 0,
+          "offsetY": 0,
+          "startMs": 0,
+          "emitMs": 500,
+          "count": 16,
+          "lifeMs": 500,
+          "areaRadius": 9,
+          "direction": 270,
+          "spread": 40,
+          "speed": 14,
+          "gravity": -30,
+          "sizeStart": 2,
+          "sizeEnd": 1,
+          "colorStart": {
+            "r": 255,
+            "g": 210,
+            "b": 110,
+            "a": 255
+          },
+          "colorEnd": {
+            "r": 230,
+            "g": 70,
+            "b": 20,
+            "a": 0
+          },
+          "additive": true,
+          "glowsInDark": true,
+          "follows": true
+        }
+      ],
+      "lightRadius": 2,
+      "lightColor": {
+        "r": 255,
+        "g": 150,
+        "b": 70,
+        "a": 255
+      },
+      "lightMs": 600,
+      "lightFlickers": true
+    },
+    {
+      "id": "e27f0000-0000-4000-8000-000000000005",
+      "name": "effect.ember_trail.name",
+      "particles": [
+        {
+          "anchor": "center",
+          "offsetX": 0,
+          "offsetY": 0,
+          "startMs": 0,
+          "emitMs": 300,
+          "count": 24,
+          "lifeMs": 350,
+          "areaRadius": 2,
+          "direction": 0,
+          "spread": 360,
+          "speed": 8,
+          "gravity": 0,
+          "sizeStart": 3,
+          "sizeEnd": 1,
+          "colorStart": {
+            "r": 255,
+            "g": 190,
+            "b": 80,
+            "a": 255
+          },
+          "colorEnd": {
+            "r": 200,
+            "g": 40,
+            "b": 10,
+            "a": 0
+          },
+          "additive": true,
+          "glowsInDark": true
+        }
+      ],
+      "lightRadius": 2,
+      "lightColor": {
+        "r": 255,
+        "g": 150,
+        "b": 70,
+        "a": 255
+      },
+      "lightMs": 600
+    },
+    {
+      "id": "e27f0000-0000-4000-8000-000000000006",
+      "name": "effect.venom_drips.name",
+      "particles": [
+        {
+          "anchor": "head",
+          "offsetX": 0,
+          "offsetY": 0,
+          "startMs": 0,
+          "emitMs": 900,
+          "count": 8,
+          "lifeMs": 700,
+          "areaRadius": 6,
+          "direction": 90,
+          "spread": 10,
+          "speed": 4,
+          "gravity": 40,
+          "sizeStart": 2,
+          "sizeEnd": 1,
+          "colorStart": {
+            "r": 130,
+            "g": 235,
+            "b": 120,
+            "a": 255
+          },
+          "colorEnd": {
+            "r": 60,
+            "g": 160,
+            "b": 70,
+            "a": 0
+          },
+          "follows": true
+        }
+      ],
+      "priority": "low"
+    },
+    {
+      "id": "e27f0000-0000-4000-8000-000000000007",
+      "name": "effect.ward_shimmer.name",
+      "particles": [
+        {
+          "anchor": "center",
+          "offsetX": 0,
+          "offsetY": 0,
+          "startMs": 0,
+          "emitMs": 1000,
+          "count": 12,
+          "lifeMs": 800,
+          "areaRadius": 10,
+          "direction": 270,
+          "spread": 20,
+          "speed": 6,
+          "gravity": 0,
+          "sizeStart": 1,
+          "sizeEnd": 2,
+          "colorStart": {
+            "r": 150,
+            "g": 210,
+            "b": 255,
+            "a": 255
+          },
+          "colorEnd": {
+            "r": 90,
+            "g": 120,
+            "b": 255,
+            "a": 0
+          },
+          "follows": true,
+          "additive": true
+        }
+      ],
+      "priority": "low"
+    },
+    {
+      "id": "e27f0000-0000-4000-8000-000000000008",
+      "name": "effect.sparks.name",
+      "particles": [
+        {
+          "anchor": "center",
+          "offsetX": 0,
+          "offsetY": 0,
+          "startMs": 0,
+          "emitMs": 0,
+          "count": 10,
+          "lifeMs": 220,
+          "areaRadius": 2,
+          "direction": 0,
+          "spread": 360,
+          "speed": 70,
+          "gravity": 0,
+          "sizeStart": 2,
+          "sizeEnd": 1,
+          "colorStart": {
+            "r": 255,
+            "g": 250,
+            "b": 210,
+            "a": 255
+          },
+          "colorEnd": {
+            "r": 255,
+            "g": 170,
+            "b": 60,
+            "a": 0
+          },
+          "additive": true
+        }
+      ]
+    },
+    {
+      "id": "e27f0000-0000-4000-8000-000000000009",
+      "name": "effect.arrow_hit.name",
+      "particles": [
+        {
+          "anchor": "center",
+          "offsetX": 0,
+          "offsetY": 0,
+          "startMs": 0,
+          "emitMs": 0,
+          "count": 8,
+          "lifeMs": 350,
+          "areaRadius": 2,
+          "direction": 0,
+          "spread": 360,
+          "speed": 35,
+          "gravity": 140,
+          "sizeStart": 2,
+          "sizeEnd": 1,
+          "colorStart": {
+            "r": 210,
+            "g": 180,
+            "b": 130,
+            "a": 255
+          },
+          "colorEnd": {
+            "r": 150,
+            "g": 110,
+            "b": 70,
+            "a": 0
+          }
+        }
+      ]
+    },
+    {
+      "id": "e27f0000-0000-4000-8000-000000000010",
+      "name": "effect.ground_slam.name",
+      "particles": [
+        {
+          "anchor": "feet",
+          "offsetX": 0,
+          "offsetY": 0,
+          "startMs": 0,
+          "emitMs": 0,
+          "count": 40,
+          "lifeMs": 600,
+          "areaRadius": 6,
+          "direction": 0,
+          "spread": 360,
+          "speed": 60,
+          "gravity": 0,
+          "sizeStart": 3,
+          "sizeEnd": 2,
+          "colorStart": {
+            "r": 170,
+            "g": 150,
+            "b": 120,
+            "a": 255
+          },
+          "colorEnd": {
+            "r": 120,
+            "g": 105,
+            "b": 85,
+            "a": 0
+          },
+          "depth": "behind"
+        }
+      ],
+      "shakePixels": 3,
+      "shakeMs": 300,
+      "priority": "high"
     }
   ]
 }

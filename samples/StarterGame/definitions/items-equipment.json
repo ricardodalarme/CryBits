@@ -142,6 +142,7 @@
       ],
       "effects": [],
       "weapon": {
+        "impactVisual": "e27f0000-0000-4000-8000-000000000008",
         "shape": "circle",
         "rangeTiles": 1,
         "attackTicks": 39,
@@ -170,6 +171,7 @@
       ],
       "effects": [],
       "weapon": {
+        "impactVisual": "e27f0000-0000-4000-8000-000000000008",
         "shape": "line",
         "rangeTiles": 2,
         "attackTicks": 27,
@@ -444,6 +446,7 @@
       ],
       "effects": [],
       "weapon": {
+        "impactVisual": "e27f0000-0000-4000-8000-000000000008",
         "shape": "arc",
         "rangeTiles": 1,
         "attackTicks": 11,
@@ -492,6 +495,7 @@
       ],
       "effects": [],
       "weapon": {
+        "impactVisual": "e27f0000-0000-4000-8000-000000000009",
         "shape": "projectile",
         "rangeTiles": 7,
         "attackTicks": 33,
