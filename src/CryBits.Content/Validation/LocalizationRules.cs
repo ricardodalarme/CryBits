@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 
@@ -129,6 +130,16 @@ internal static class LocalizationRules
             }
         }
 
+        foreach (var definition in context.Definitions.Events.All)
+        {
+            Add(definition.Name);
+            AddOptional(definition.Description, Add);
+            foreach (var page in definition.Pages)
+            {
+                AddCommands(page.Commands, Add);
+            }
+        }
+
         foreach (var definition in context.Definitions.Get<QuestDefinition>().All)
         {
             Add(definition.Name);
@@ -141,6 +152,32 @@ internal static class LocalizationRules
         }
 
         return keys;
+    }
+
+    private static void AddCommands(ImmutableArray<EventCommand> commands, Action<LocalizationKey> add)
+    {
+        foreach (var command in commands)
+        {
+            switch (command)
+            {
+                case SayCommand say:
+                    add(say.Text);
+                    break;
+                case ChoicesCommand question:
+                    add(question.Text);
+                    foreach (var choice in question.Choices)
+                    {
+                        add(choice.Text);
+                        AddCommands(choice.Commands, add);
+                    }
+
+                    break;
+                case IfCommand branch:
+                    AddCommands(branch.Then, add);
+                    AddCommands(branch.Else, add);
+                    break;
+            }
+        }
     }
 
     private static void AddOptional(LocalizationKey? key, Action<LocalizationKey> add)

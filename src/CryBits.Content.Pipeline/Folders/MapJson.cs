@@ -140,6 +140,26 @@ internal static class MapJson
             head["death"] = death;
         }
 
+        if (!map.Events.IsEmpty)
+        {
+            head["events"] = new JsonArray([.. map.Events.Select(static placement =>
+            {
+                var json = new JsonObject
+                {
+                    ["key"] = placement.Key.ToString("D"),
+                    ["event"] = placement.Event.Value.ToString("D"),
+                    ["position"] = Position(placement.Position),
+                };
+                if (placement.Width != 1 || placement.Height != 1)
+                {
+                    json["width"] = placement.Width;
+                    json["height"] = placement.Height;
+                }
+
+                return (JsonNode)json;
+            })]);
+        }
+
         if (!map.Areas.IsEmpty)
         {
             head["areas"] = new JsonArray([.. map.Areas.Select(Area)]);

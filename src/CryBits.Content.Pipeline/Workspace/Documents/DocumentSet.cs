@@ -60,6 +60,7 @@ internal sealed class DocumentSet
         AddDefinitions(documents, DefinitionKind.Status, snapshot.Definitions.Statuses);
         AddDefinitions(documents, DefinitionKind.Spell, snapshot.Definitions.Spells);
         AddDefinitions(documents, DefinitionKind.LootTable, snapshot.Definitions.LootTables);
+        AddDefinitions(documents, DefinitionKind.Event, snapshot.Definitions.Events);
 
         foreach (var map in snapshot.Maps.Items)
         {

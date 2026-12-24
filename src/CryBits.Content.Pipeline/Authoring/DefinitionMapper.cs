@@ -45,6 +45,7 @@ internal static class DefinitionMapper
     /// <param name="Statuses">The mapped statuses.</param>
     /// <param name="Spells">The mapped spells.</param>
     /// <param name="LootTables">The mapped loot tables.</param>
+    /// <param name="Events">The mapped map events.</param>
     internal readonly record struct Definitions(
         List<ClassDefinition> Classes,
         List<ItemDefinition> Items,
@@ -63,7 +64,8 @@ internal static class DefinitionMapper
         List<VariableDefinition> Variables,
         List<StatusDefinition> Statuses,
         List<SpellDefinition> Spells,
-        List<LootTableDefinition> LootTables);
+        List<LootTableDefinition> LootTables,
+        List<EventDefinition> Events);
 
     /// <summary>Maps one definition document.</summary>
     /// <param name="relativePath">The root-relative document path.</param>
@@ -182,6 +184,7 @@ internal static class DefinitionMapper
         var weathers = MapList(document.Weathers, relativePath, "weathers", diagnostics, MapWeather);
         var variables = MapList(document.Variables, relativePath, "variables", diagnostics, MapVariable);
         var statuses = MapList(document.Statuses, relativePath, "statuses", diagnostics, (dto, src, diag) => MapStatus(dto, src, diag, registry));
+        var events = MapList(document.Events, relativePath, "events", diagnostics, (dto, src, diag) => MapEvent(dto, src, diag, registry));
         var spells = MapList(document.Spells, relativePath, "spells", diagnostics, (dto, src, diag) => MapSpell(dto, src, diag, registry));
 
         return new Definitions(
@@ -202,7 +205,8 @@ internal static class DefinitionMapper
             variables,
             statuses,
             spells,
-            MapList(document.LootTables, relativePath, "lootTables", diagnostics, MapLootTable));
+            MapList(document.LootTables, relativePath, "lootTables", diagnostics, MapLootTable),
+            events);
     }
 
     private static List<T> MapList<TDto, T>(
@@ -621,6 +625,129 @@ internal static class DefinitionMapper
             ClientVisible = dto.ClientVisible ?? false,
             TrackLeaderboard = dto.TrackLeaderboard ?? false,
         };
+    }
+
+    private static EventDefinition? MapEvent(
+        EventDto? dto,
+        string source,
+        CompileDiagnosticBag diagnostics,
+        EffectRegistry registry)
+    {
+        if (dto is null)
+        {
+            throw new InvalidOperationException("An event entry is null.");
+        }
+
+        var id = AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id");
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        var pages = ImmutableArray.CreateBuilder<EventPage>();
+        foreach (var page in dto.Pages ?? [])
+        {
+            var at = CompileSources.Entry(source, FormattableString.Invariant($"pages[{pages.Count}]"));
+            var picture = AuthoringValues.OptionalGuid(diagnostics, page?.Picture, at, "picture");
+            pages.Add(new EventPage
+            {
+                Conditions = MapConditions(diagnostics, page?.Conditions, at, "conditions"),
+                Trigger = string.IsNullOrWhiteSpace(page?.Trigger)
+                    ? EventTrigger.Talk
+                    : AuthoringValues.Enum<EventTrigger>(diagnostics, page.Trigger, at, "trigger"),
+                Picture = picture is { } asset ? new AssetId(asset) : AssetId.Empty,
+                Blocks = page?.Blocks ?? false,
+                Layer = string.IsNullOrWhiteSpace(page?.Layer)
+                    ? EventLayer.Same
+                    : AuthoringValues.Enum<EventLayer>(diagnostics, page.Layer, at, "layer"),
+                Commands = MapCommands(diagnostics, page?.Commands, at, "commands", registry, 0),
+            });
+        }
+
+        return new EventDefinition
+        {
+            Id = new ContentId<EventDefinition>(id),
+            Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
+            Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
+            OneAtATime = dto.OneAtATime ?? false,
+            Pages = pages.ToImmutable(),
+        };
+    }
+
+    private static ImmutableArray<EventCommand> MapCommands(
+        CompileDiagnosticBag diagnostics,
+        List<EventCommandDto>? dtos,
+        string source,
+        string field,
+        EffectRegistry registry,
+        int depth)
+    {
+        if (dtos is null || dtos.Count == 0)
+        {
+            return [];
+        }
+
+        var commands = ImmutableArray.CreateBuilder<EventCommand>(dtos.Count);
+        for (var i = 0; i < dtos.Count; i++)
+        {
+            var at = CompileSources.Entry(source, FormattableString.Invariant($"{field}[{i}]"));
+            var dto = dtos[i];
+            if (depth > EventDefinition.MaxDepth)
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    FormattableString.Invariant($"Commands nest more than {EventDefinition.MaxDepth} deep."),
+                    at,
+                    "Flatten the branches.");
+                return [];
+            }
+
+            LocalizationKey Line() => new(AuthoringValues.Text(diagnostics, dto?.Text, at, "text"));
+
+            switch (dto?.Do?.Trim().ToLowerInvariant())
+            {
+                case "effects":
+                    commands.Add(new EffectsCommand(MapEffects(diagnostics, dto.Effects, at, registry)));
+                    break;
+                case "say":
+                    commands.Add(new SayCommand(Line()));
+                    break;
+                case "choices":
+                    var choices = ImmutableArray.CreateBuilder<EventChoice>();
+                    foreach (var choice in dto.Choices ?? [])
+                    {
+                        var chosen = CompileSources.Entry(at, FormattableString.Invariant($"choices[{choices.Count}]"));
+                        choices.Add(new EventChoice(
+                            new LocalizationKey(AuthoringValues.Text(diagnostics, choice?.Text, chosen, "text")),
+                            MapConditions(diagnostics, choice?.Conditions, chosen, "conditions"),
+                            MapCommands(diagnostics, choice?.Commands, chosen, "commands", registry, depth + 1)));
+                    }
+
+                    commands.Add(new ChoicesCommand(Line(), choices.ToImmutable()));
+                    break;
+                case "if":
+                    commands.Add(new IfCommand(
+                        MapConditions(diagnostics, dto.Conditions, at, "conditions"),
+                        MapCommands(diagnostics, dto.Then, at, "then", registry, depth + 1),
+                        MapCommands(diagnostics, dto.Else, at, "else", registry, depth + 1)));
+                    break;
+                case "wait":
+                    commands.Add(new WaitCommand(dto.Ticks ?? 0));
+                    break;
+                case "end":
+                    commands.Add(new EndCommand());
+                    break;
+                default:
+                    diagnostics.Error(
+                        CompileDiagnosticCodes.InvalidValue,
+                        FormattableString.Invariant($"The event command '{dto?.Do}' is not known."),
+                        at,
+                        "Use effects, say, choices, if, wait or end.");
+                    break;
+            }
+        }
+
+        return commands.ToImmutable();
     }
 
     private static SpellDefinition? MapSpell(

@@ -101,6 +101,11 @@ internal static class DefinitionJson
             all.Add(("statuses", value.Id.Value), Write(value, registry));
         }
 
+        foreach (var value in set.Events.Items)
+        {
+            all.Add(("events", value.Id.Value), Write(value, registry));
+        }
+
         foreach (var value in set.Spells.Items)
         {
             all.Add(("spells", value.Id.Value), Write(value, registry));
@@ -142,6 +147,7 @@ internal static class DefinitionJson
             StatusDefinition value => Write(value, registry),
             SpellDefinition value => Write(value, registry),
             LootTableDefinition value => Write(value),
+            EventDefinition value => Write(value, registry),
             _ => throw new ArgumentException(
                 FormattableString.Invariant($"The definition type '{definition.GetType().Name}' has no authoring JSON writer."),
                 nameof(definition)),
@@ -997,6 +1003,90 @@ internal static class DefinitionJson
 
         return obj;
     }
+
+    private static JsonObject Write(EventDefinition value, EffectRegistry registry)
+    {
+        var json = Head(value.Id.Value, value.Name.Value, value.Description?.Value);
+        if (value.OneAtATime)
+        {
+            json["oneAtATime"] = true;
+        }
+
+        json["pages"] = Array(value.Pages, page =>
+        {
+            var written = new JsonObject { ["trigger"] = Name(page.Trigger) };
+            if (!page.Conditions.IsDefaultOrEmpty)
+            {
+                written["conditions"] = ConditionJson.WriteArray(page.Conditions);
+            }
+
+            if (!page.Picture.IsEmpty)
+            {
+                written["picture"] = page.Picture.Value.ToString("D");
+            }
+
+            if (page.Blocks)
+            {
+                written["blocks"] = true;
+            }
+
+            if (page.Layer != EventLayer.Same)
+            {
+                written["layer"] = Name(page.Layer);
+            }
+
+            written["commands"] = WriteCommands(page.Commands, registry);
+            return written;
+        });
+        return json;
+    }
+
+    private static JsonArray WriteCommands(ImmutableArray<EventCommand> commands, EffectRegistry registry) =>
+        Array(commands, command =>
+        {
+            switch (command)
+            {
+                case EffectsCommand effects:
+                    return new JsonObject
+                    {
+                        ["do"] = "effects",
+                        ["effects"] = Array(effects.Effects, e => WriteEffect(e, registry)),
+                    };
+                case SayCommand say:
+                    return new JsonObject { ["do"] = "say", ["text"] = say.Text.Value };
+                case ChoicesCommand question:
+                    return new JsonObject
+                    {
+                        ["do"] = "choices",
+                        ["text"] = question.Text.Value,
+                        ["choices"] = Array(question.Choices, choice =>
+                        {
+                            var written = new JsonObject { ["text"] = choice.Text.Value };
+                            if (!choice.Conditions.IsDefaultOrEmpty)
+                            {
+                                written["conditions"] = ConditionJson.WriteArray(choice.Conditions);
+                            }
+
+                            written["commands"] = WriteCommands(choice.Commands, registry);
+                            return written;
+                        }),
+                    };
+                case IfCommand branch:
+                    return new JsonObject
+                    {
+                        ["do"] = "if",
+                        ["conditions"] = ConditionJson.WriteArray(branch.Conditions),
+                        ["then"] = WriteCommands(branch.Then, registry),
+                        ["else"] = WriteCommands(branch.Else, registry),
+                    };
+                case WaitCommand wait:
+                    return new JsonObject { ["do"] = "wait", ["ticks"] = wait.Ticks };
+                case EndCommand:
+                    return new JsonObject { ["do"] = "end" };
+                default:
+                    throw new InvalidOperationException($"The event command {command.GetType().Name} cannot be written.");
+            }
+        });
 
     private static JsonObject Write(SpellDefinition value, EffectRegistry registry)
     {

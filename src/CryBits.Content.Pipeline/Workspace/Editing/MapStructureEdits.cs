@@ -154,6 +154,57 @@ public sealed record RemoveNpcPlacementEdit(MapId MapId, TilePosition Position) 
     }
 }
 
+/// <summary>Puts a copy of an event on a map, or moves and resizes the copy with the same key.</summary>
+/// <param name="MapId">The owning map identity.</param>
+/// <param name="Placement">The copy.</param>
+public sealed record SetEventPlacementEdit(MapId MapId, EventPlacement Placement) : WorkspaceEdit
+{
+    /// <inheritdoc />
+    public override DocumentPath Path => DocumentPath.Map(MapId);
+
+    /// <inheritdoc />
+    internal override object? ApplyTo(IWorkspaceEditContext context, object? current)
+    {
+        ArgumentNullException.ThrowIfNull(Placement);
+
+        var definition = EditValidation.RequireMap(context, MapId);
+        if (Placement.Event.IsEmpty)
+        {
+            throw EditValidation.Reject("An event placement needs an event.");
+        }
+
+        EditValidation.RequirePosition(definition, Placement.Position, "The event");
+
+        var events = definition.Events.RemoveAll(existing => existing.Key == Placement.Key);
+        if (events.Length >= EventPlacement.MaxPerMap)
+        {
+            throw EditValidation.Reject(
+                FormattableString.Invariant($"A map holds at most {EventPlacement.MaxPerMap} events."));
+        }
+
+        return definition with { Events = events.Add(Placement) };
+    }
+}
+
+/// <summary>Removes one event copy from a map.</summary>
+/// <param name="MapId">The owning map identity.</param>
+/// <param name="Key">The copy.</param>
+public sealed record RemoveEventPlacementEdit(MapId MapId, Guid Key) : WorkspaceEdit
+{
+    /// <inheritdoc />
+    public override DocumentPath Path => DocumentPath.Map(MapId);
+
+    /// <inheritdoc />
+    internal override object? ApplyTo(IWorkspaceEditContext context, object? current)
+    {
+        var definition = EditValidation.RequireMap(context, MapId);
+        var events = definition.Events.RemoveAll(existing => existing.Key == Key);
+        return events.Length == definition.Events.Length
+            ? throw EditValidation.Reject("The map has no event with that key.")
+            : definition with { Events = events };
+    }
+}
+
 /// <summary>
 /// Adds one named spawn point to a map.
 /// </summary>

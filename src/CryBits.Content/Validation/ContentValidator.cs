@@ -49,6 +49,7 @@ public static class ContentValidator
         GameplayRules.Validate(context);
         StatRules.Validate(context);
         AssetRules.Validate(context);
+        EventRules.Validate(context);
         LocalizationRules.Validate(context);
 
         return context.ToReport();

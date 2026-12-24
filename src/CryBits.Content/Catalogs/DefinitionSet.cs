@@ -90,6 +90,8 @@ public sealed record DefinitionSet
     /// <summary>The loot tables NPCs share.</summary>
     public DefinitionCatalog<LootTableDefinition> LootTables { get; init; } =
         DefinitionCatalog<LootTableDefinition>.Empty;
+    /// <summary>Gets the map events.</summary>
+    public DefinitionCatalog<EventDefinition> Events { get; init; } = DefinitionCatalog<EventDefinition>.Empty;
 
     /// <summary>The catalog of one definition type, including the types modules add.</summary>
     /// <typeparam name="T">The definition type.</typeparam>
@@ -172,7 +174,8 @@ public sealed record DefinitionSet
         type == typeof(VariableDefinition) ||
         type == typeof(StatusDefinition) ||
         type == typeof(SpellDefinition) ||
-        type == typeof(LootTableDefinition);
+        type == typeof(LootTableDefinition) ||
+        type == typeof(EventDefinition);
 
     /// <summary>Whether an id exists; <see langword="null"/> when the set has no catalog of the type.</summary>
     internal bool? Knows(Type definitionType, Guid id)
@@ -196,6 +199,7 @@ public sealed record DefinitionSet
             : definitionType == typeof(StatusDefinition) ? Statuses
             : definitionType == typeof(SpellDefinition) ? Spells
             : definitionType == typeof(LootTableDefinition) ? LootTables
+            : definitionType == typeof(EventDefinition) ? Events
             : GetModuleCatalog(definitionType);
         return catalog?.Contains(id);
     }
@@ -219,7 +223,8 @@ public sealed record DefinitionSet
         ?? (object)Variables as DefinitionCatalog<T>
         ?? (object)Statuses as DefinitionCatalog<T>
         ?? (object)Spells as DefinitionCatalog<T>
-        ?? (object)LootTables as DefinitionCatalog<T>;
+        ?? (object)LootTables
+        ?? (object)Events as DefinitionCatalog<T>;
 
     /// <summary>A set whose catalogs are all empty.</summary>
     public static DefinitionSet Empty { get; } = new(

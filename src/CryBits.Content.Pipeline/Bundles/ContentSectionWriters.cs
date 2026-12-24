@@ -45,7 +45,7 @@ internal static class ContentSectionWriters
 
         var writer = new SectionWriter(4096);
         writer.WriteUInt32(DefinitionsMagic);
-        writer.WriteUInt16(7);
+        writer.WriteUInt16(8);
         writer.WriteUInt16(0);
 
         writer.WriteUInt32(checked((uint)definitions.Classes.Count));
@@ -233,6 +233,7 @@ internal static class ContentSectionWriters
         WriteStatuses(writer, definitions.Statuses, registry);
         WriteSpells(writer, definitions.Spells, registry);
         WriteLootTables(writer, definitions.LootTables);
+        WriteEvents(writer, definitions.Events, registry);
 
         return writer.ToArray();
     }
@@ -785,7 +786,7 @@ internal static class ContentSectionWriters
 
         var writer = new SectionWriter(4096);
         writer.WriteUInt32(MapsMagic);
-        writer.WriteUInt16(3);
+        writer.WriteUInt16(4);
         writer.WriteUInt16(0);
         writer.WriteUInt32(checked((uint)ordered.Count));
 
@@ -850,6 +851,17 @@ internal static class ContentSectionWriters
                     writer.WriteInt32(world.X);
                     writer.WriteInt32(world.Y);
                 }
+            }
+
+            writer.WriteUInt32(checked((uint)definition.Events.Length));
+            foreach (var placement in definition.Events)
+            {
+                writer.WriteGuid(placement.Key);
+                writer.WriteGuid(placement.Event.Value);
+                writer.WriteInt32(placement.Position.X);
+                writer.WriteInt32(placement.Position.Y);
+                writer.WriteByte((byte)placement.Width);
+                writer.WriteByte((byte)placement.Height);
             }
 
             writer.WriteUInt32(checked((uint)definition.Warps.Length));
@@ -1010,6 +1022,78 @@ internal static class ContentSectionWriters
 
             writer.WriteString(ConditionJson.SerializeList(definition.StartConditions));
             writer.WriteString(ConditionJson.SerializeList(definition.CompleteConditions));
+        }
+    }
+
+    private static void WriteEvents(
+        SectionWriter writer,
+        DefinitionCatalog<EventDefinition> events,
+        EffectRegistry registry)
+    {
+        writer.WriteUInt32(checked((uint)events.Count));
+        foreach (var definition in events.All)
+        {
+            WriteCommon(writer, definition.Id.Value, definition.Name, definition.Description);
+            writer.WriteBool(definition.OneAtATime);
+            writer.WriteUInt32(checked((uint)definition.Pages.Length));
+            foreach (var page in definition.Pages)
+            {
+                writer.WriteString(ConditionJson.SerializeList(page.Conditions));
+                writer.WriteByte((byte)page.Trigger);
+                writer.WriteGuid(page.Picture.Value);
+                writer.WriteBool(page.Blocks);
+                writer.WriteByte((byte)page.Layer);
+                WriteCommands(writer, page.Commands, registry);
+            }
+        }
+    }
+
+    private static void WriteCommands(
+        SectionWriter writer,
+        ImmutableArray<EventCommand> commands,
+        EffectRegistry registry)
+    {
+        writer.WriteUInt32(checked((uint)commands.Length));
+        foreach (var command in commands)
+        {
+            switch (command)
+            {
+                case EffectsCommand effects:
+                    writer.WriteByte(1);
+                    WriteEffectList(writer, effects.Effects, registry);
+                    break;
+                case SayCommand say:
+                    writer.WriteByte(2);
+                    writer.WriteString(say.Text.Value);
+                    break;
+                case ChoicesCommand question:
+                    writer.WriteByte(3);
+                    writer.WriteString(question.Text.Value);
+                    writer.WriteUInt32(checked((uint)question.Choices.Length));
+                    foreach (var choice in question.Choices)
+                    {
+                        writer.WriteString(choice.Text.Value);
+                        writer.WriteString(ConditionJson.SerializeList(choice.Conditions));
+                        WriteCommands(writer, choice.Commands, registry);
+                    }
+
+                    break;
+                case IfCommand branch:
+                    writer.WriteByte(4);
+                    writer.WriteString(ConditionJson.SerializeList(branch.Conditions));
+                    WriteCommands(writer, branch.Then, registry);
+                    WriteCommands(writer, branch.Else, registry);
+                    break;
+                case WaitCommand wait:
+                    writer.WriteByte(5);
+                    writer.WriteInt32(wait.Ticks);
+                    break;
+                case EndCommand:
+                    writer.WriteByte(6);
+                    break;
+                default:
+                    throw new InvalidOperationException($"The event command {command.GetType().Name} cannot be written.");
+            }
         }
     }
 

@@ -36,7 +36,7 @@ internal static class DefinitionSectionReader
     {
         var registry = effects ?? EffectRegistry.BuiltIn;
         var reader = new SectionPayloadReader(payload);
-        reader.ReadHeader(DefinitionsMagic, "definitions", 7);
+        reader.ReadHeader(DefinitionsMagic, "definitions", 8);
 
         var classes = ReadClasses(ref reader, registry);
         var items = ReadItems(ref reader, registry);
@@ -64,6 +64,7 @@ internal static class DefinitionSectionReader
         var statuses = ReadStatusDefinitions(ref reader, registry);
         var spells = ReadSpellDefinitions(ref reader, registry);
         var lootTables = ReadLootTables(ref reader);
+        var events = ReadEventDefinitions(ref reader, registry);
 
         reader.EnsureEnd();
 
@@ -92,6 +93,7 @@ internal static class DefinitionSectionReader
                 Statuses = new DefinitionCatalog<StatusDefinition>(statuses),
                 Spells = new DefinitionCatalog<SpellDefinition>(spells),
                 LootTables = new DefinitionCatalog<LootTableDefinition>(lootTables),
+                Events = new DefinitionCatalog<EventDefinition>(events),
             };
         }
         catch (ArgumentException exception)
@@ -1019,6 +1021,102 @@ internal static class DefinitionSectionReader
                 Name = LocalizationKey.Empty,
                 Nodes = nodes.MoveToImmutable(),
             });
+        }
+
+        return builder.MoveToImmutable();
+    }
+
+    private static ImmutableArray<EventDefinition> ReadEventDefinitions(
+        ref SectionPayloadReader reader,
+        EffectRegistry registry)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 16);
+        var builder = ImmutableArray.CreateBuilder<EventDefinition>(checked((int)count));
+        for (var i = 0; i < count; i++)
+        {
+            var (id, name, description) = ReadCommon(ref reader);
+            var oneAtATime = reader.ReadBool();
+            var pageCount = reader.ReadUInt32();
+            reader.EnsureCount(pageCount, 8);
+            var pages = ImmutableArray.CreateBuilder<EventPage>(checked((int)pageCount));
+            for (var p = 0; p < pageCount; p++)
+            {
+                pages.Add(new EventPage
+                {
+                    Conditions = ReadConditionList(ref reader),
+                    Trigger = ReadEnumValue<EventTrigger>(reader.ReadByte(), "event trigger", reader.Offset),
+                    Picture = new AssetId(reader.ReadGuid()),
+                    Blocks = reader.ReadBool(),
+                    Layer = ReadEnumValue<EventLayer>(reader.ReadByte(), "event layer", reader.Offset),
+                    Commands = ReadCommands(ref reader, registry, 0),
+                });
+            }
+
+            builder.Add(new EventDefinition
+            {
+                Id = new ContentId<EventDefinition>(RequireIdentity(id, "event")),
+                Name = name,
+                Description = description,
+                OneAtATime = oneAtATime,
+                Pages = pages.MoveToImmutable(),
+            });
+        }
+
+        return builder.MoveToImmutable();
+    }
+
+    private static ImmutableArray<EventCommand> ReadCommands(
+        ref SectionPayloadReader reader,
+        EffectRegistry registry,
+        int depth)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 1);
+        if (depth > EventDefinition.MaxDepth || count > EventDefinition.MaxCommands)
+        {
+            throw new SectionDecodeException("An event page holds too many or too deeply nested commands.", reader.Offset);
+        }
+
+        var builder = ImmutableArray.CreateBuilder<EventCommand>(checked((int)count));
+        for (var i = 0; i < count; i++)
+        {
+            switch (reader.ReadByte())
+            {
+                case 1:
+                    builder.Add(new EffectsCommand(ReadEffectList(ref reader, registry)));
+                    break;
+                case 2:
+                    builder.Add(new SayCommand(new LocalizationKey(reader.ReadString())));
+                    break;
+                case 3:
+                    var question = new LocalizationKey(reader.ReadString());
+                    var choiceCount = reader.ReadUInt32();
+                    reader.EnsureCount(choiceCount, 8);
+                    var choices = ImmutableArray.CreateBuilder<EventChoice>(checked((int)choiceCount));
+                    for (var c = 0; c < choiceCount; c++)
+                    {
+                        var text = new LocalizationKey(reader.ReadString());
+                        var conditions = ReadConditionList(ref reader);
+                        choices.Add(new EventChoice(text, conditions, ReadCommands(ref reader, registry, depth + 1)));
+                    }
+
+                    builder.Add(new ChoicesCommand(question, choices.MoveToImmutable()));
+                    break;
+                case 4:
+                    var test = ReadConditionList(ref reader);
+                    var then = ReadCommands(ref reader, registry, depth + 1);
+                    builder.Add(new IfCommand(test, then, ReadCommands(ref reader, registry, depth + 1)));
+                    break;
+                case 5:
+                    builder.Add(new WaitCommand(reader.ReadInt32()));
+                    break;
+                case 6:
+                    builder.Add(new EndCommand());
+                    break;
+                default:
+                    throw new SectionDecodeException("An event command kind is not known.", reader.Offset);
+            }
         }
 
         return builder.MoveToImmutable();

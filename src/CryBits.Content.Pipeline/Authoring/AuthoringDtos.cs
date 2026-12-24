@@ -54,6 +54,64 @@ internal sealed class DefinitionDocumentDto
     public List<StatusDto>? Statuses { get; set; }
 
     public List<SpellDto>? Spells { get; set; }
+
+    public List<EventDto>? Events { get; set; }
+}
+
+internal sealed class EventDto
+{
+    public string? Id { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? Description { get; set; }
+
+    public bool? OneAtATime { get; set; }
+
+    public List<EventPageDto>? Pages { get; set; }
+}
+
+internal sealed class EventPageDto
+{
+    public List<System.Text.Json.JsonElement>? Conditions { get; set; }
+
+    public string? Trigger { get; set; }
+
+    public string? Picture { get; set; }
+
+    public bool? Blocks { get; set; }
+
+    public string? Layer { get; set; }
+
+    public List<EventCommandDto>? Commands { get; set; }
+}
+
+internal sealed class EventCommandDto
+{
+    public string? Do { get; set; }
+
+    public List<System.Text.Json.JsonElement>? Effects { get; set; }
+
+    public string? Text { get; set; }
+
+    public List<EventChoiceDto>? Choices { get; set; }
+
+    public List<System.Text.Json.JsonElement>? Conditions { get; set; }
+
+    public List<EventCommandDto>? Then { get; set; }
+
+    public List<EventCommandDto>? Else { get; set; }
+
+    public int? Ticks { get; set; }
+}
+
+internal sealed class EventChoiceDto
+{
+    public string? Text { get; set; }
+
+    public List<System.Text.Json.JsonElement>? Conditions { get; set; }
+
+    public List<EventCommandDto>? Commands { get; set; }
 }
 
 internal sealed class SpellDto
@@ -947,6 +1005,8 @@ internal sealed class MapDocumentDto
 
     public List<NpcPlacementDto>? Npcs { get; set; }
 
+    public List<EventPlacementDto>? Events { get; set; }
+
     public List<WarpDto>? Warps { get; set; }
 
     public List<AreaDto>? Areas { get; set; }
@@ -995,6 +1055,19 @@ internal sealed class NpcPlacementDto
     public PositionDto? Position { get; set; }
 
     public int? RespawnSeconds { get; set; }
+}
+
+internal sealed class EventPlacementDto
+{
+    public string? Key { get; set; }
+
+    public string? Event { get; set; }
+
+    public PositionDto? Position { get; set; }
+
+    public int? Width { get; set; }
+
+    public int? Height { get; set; }
 }
 
 internal sealed class AreaDto

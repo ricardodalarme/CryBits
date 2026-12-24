@@ -1,0 +1,133 @@
+using System.Collections.Immutable;
+using CryBits.Content.Localization;
+using CryBits.Core.Ids;
+
+namespace CryBits.Content.Definitions;
+
+/// <summary>What starts an event page.</summary>
+public enum EventTrigger : byte
+{
+    /// <summary>The player presses the talk key near it.</summary>
+    Talk = 0,
+
+    /// <summary>The player walks onto its area.</summary>
+    Enter = 1,
+
+    /// <summary>The player walks off its area.</summary>
+    Leave = 2,
+}
+
+/// <summary>Where an event picture is drawn compared with characters.</summary>
+public enum EventLayer : byte
+{
+    /// <summary>Among the characters.</summary>
+    Same = 0,
+
+    /// <summary>Under the characters, such as a floor plate.</summary>
+    Below = 1,
+
+    /// <summary>Over the characters, such as an arch.</summary>
+    Above = 2,
+}
+
+/// <summary>Something on a map that reacts to players: a chest, a gate, a trap, a sign.</summary>
+/// <remarks>
+/// The last page whose conditions hold is the active one, decided for each player, so two players can see
+/// different pages at the same place. A map places an event as often as it likes; every placement keeps its
+/// own <c>self.</c> variables.
+/// </remarks>
+public sealed record EventDefinition : Definition<EventDefinition>
+{
+    /// <summary>The most pages an event can have.</summary>
+    public const int MaxPages = 16;
+
+    /// <summary>The most commands one page can hold, counting nested ones.</summary>
+    public const int MaxCommands = 256;
+
+    /// <summary>The deepest a choice or branch can nest.</summary>
+    public const int MaxDepth = 8;
+
+    /// <summary>The most choices one question can offer.</summary>
+    public const int MaxChoices = 8;
+
+    /// <summary>A variable key that starts with this belongs to one placement of the event.</summary>
+    public const string SelfPrefix = "self.";
+
+    private readonly ImmutableArray<EventPage> _pages = [];
+
+    /// <summary>The pages, weakest first.</summary>
+    public ImmutableArray<EventPage> Pages
+    {
+        get => _pages;
+        init => _pages = ContentArrays.Normalize(value);
+    }
+
+    /// <summary>Whether only one player at a time can run it.</summary>
+    public bool OneAtATime { get; init; }
+}
+
+/// <summary>One state of an event.</summary>
+public sealed record EventPage
+{
+    private readonly ImmutableArray<Condition> _conditions = [];
+    private readonly ImmutableArray<EventCommand> _commands = [];
+
+    /// <summary>What a player must meet to see this page; none means always.</summary>
+    public ImmutableArray<Condition> Conditions
+    {
+        get => _conditions;
+        init => _conditions = ContentArrays.Normalize(value);
+    }
+
+    /// <summary>What starts the commands.</summary>
+    public EventTrigger Trigger { get; init; }
+
+    /// <summary>The texture drawn on each tile of the placement, or empty for nothing.</summary>
+    public AssetId Picture { get; init; } = AssetId.Empty;
+
+    /// <summary>Whether characters cannot walk through it.</summary>
+    public bool Blocks { get; init; }
+
+    /// <summary>Where the picture is drawn.</summary>
+    public EventLayer Layer { get; init; }
+
+    /// <summary>What happens, in order.</summary>
+    public ImmutableArray<EventCommand> Commands
+    {
+        get => _commands;
+        init => _commands = ContentArrays.Normalize(value);
+    }
+}
+
+/// <summary>One step of an event page.</summary>
+public abstract record EventCommand;
+
+/// <summary>Applies effects to the player, all together or not at all.</summary>
+public sealed record EffectsCommand(ImmutableArray<Effect> Effects) : EventCommand;
+
+/// <summary>Shows a line and waits for the player.</summary>
+public sealed record SayCommand(LocalizationKey Text) : EventCommand;
+
+/// <summary>Asks a question and runs the commands of the chosen answer.</summary>
+public sealed record ChoicesCommand(LocalizationKey Text, ImmutableArray<EventChoice> Choices) : EventCommand;
+
+/// <summary>One answer to a <see cref="ChoicesCommand"/>.</summary>
+/// <param name="Text">What the player reads.</param>
+/// <param name="Conditions">What the player must meet for it to be offered.</param>
+/// <param name="Commands">What it does.</param>
+public sealed record EventChoice(
+    LocalizationKey Text,
+    ImmutableArray<Condition> Conditions,
+    ImmutableArray<EventCommand> Commands);
+
+/// <summary>Runs one of two command lists.</summary>
+public sealed record IfCommand(
+    ImmutableArray<Condition> Conditions,
+    ImmutableArray<EventCommand> Then,
+    ImmutableArray<EventCommand> Else) : EventCommand;
+
+/// <summary>Pauses the event for a number of ticks.</summary>
+public sealed record WaitCommand(int Ticks) : EventCommand;
+
+/// <summary>Stops the event.</summary>
+public sealed record EndCommand : EventCommand;

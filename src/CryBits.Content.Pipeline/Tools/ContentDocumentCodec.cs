@@ -38,6 +38,7 @@ internal static class ContentDocumentCodec
         [DefinitionKind.Status] = ("statuses", typeof(StatusDto)),
         [DefinitionKind.Spell] = ("spells", typeof(SpellDto)),
         [DefinitionKind.LootTable] = ("lootTables", typeof(LootTableDto)),
+        [DefinitionKind.Event] = ("events", typeof(EventDto)),
     };
 
     private static readonly Dictionary<Type, Dictionary<string, Type>> FieldCache = [];
@@ -104,6 +105,7 @@ internal static class ContentDocumentCodec
             DefinitionKind.Status => mapped.Statuses.Cast<object>().ToArray(),
             DefinitionKind.Spell => mapped.Spells.Cast<object>().ToArray(),
             DefinitionKind.LootTable => mapped.LootTables.Cast<object>().ToArray(),
+            DefinitionKind.Event => mapped.Events.Cast<object>().ToArray(),
             _ => [],
         };
         return values.Length == 1
