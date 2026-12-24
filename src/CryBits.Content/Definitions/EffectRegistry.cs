@@ -230,7 +230,9 @@ public sealed partial class EffectRegistry
             .Register<FullRestoreEffect>(EffectTypes.FullRestore)
             .Register<DrainEffect>(EffectTypes.Drain)
             .Register<ReviveEffect>(EffectTypes.Revive)
-            .Register<GiveStatPointsEffect>(EffectTypes.GiveStatPoints);
+            .Register<GiveStatPointsEffect>(EffectTypes.GiveStatPoints)
+            .Register<ChangeClassEffect>(EffectTypes.ChangeClass)
+            .Register<ResetStatsEffect>(EffectTypes.ResetStats);
 
     [GeneratedRegex(@"^[a-z0-9_]+(\.[a-z0-9_]+)*$")]
     private static partial Regex NamePattern();

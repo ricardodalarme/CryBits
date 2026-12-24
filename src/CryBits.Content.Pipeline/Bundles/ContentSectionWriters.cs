@@ -72,6 +72,27 @@ internal static class ContentSectionWriters
             WriteResistances(writer, definition.Resistances);
             WriteModifiers(writer, definition.Modifiers);
             WriteStatModifiers(writer, definition.StatModifiers);
+            writer.WriteBool(definition.Locked);
+            WriteOptionalGuid(writer, definition.ParentClass?.Value);
+            writer.WriteInt32(definition.RequiredLevel);
+            writer.WriteBool(definition.KeepLevelOnChange);
+            writer.WriteBool(definition.ResetStatsOnChange);
+            writer.WriteBool(definition.StatPointsPerLevel is not null);
+            writer.WriteInt32(definition.StatPointsPerLevel ?? 0);
+            writer.WriteString(definition.ExperienceFormula ?? string.Empty);
+            writer.WriteUInt32(checked((uint)definition.ExperienceTable.Length));
+            foreach (var threshold in definition.ExperienceTable)
+            {
+                writer.WriteUInt64(checked((ulong)threshold));
+            }
+
+            writer.WriteUInt32(checked((uint)definition.LevelRewards.Length));
+            foreach (var reward in definition.LevelRewards)
+            {
+                writer.WriteInt32(reward.Level);
+                writer.WriteInt32(reward.StatPoints);
+                WriteEffectList(writer, reward.Effects, registry);
+            }
         }
 
         writer.WriteUInt32(checked((uint)definitions.Items.Count));
@@ -129,6 +150,7 @@ internal static class ContentSectionWriters
             writer.WriteInt32(definition.RespawnSeconds);
             writer.WriteInt32((int)definition.Appears);
             WriteResistances(writer, definition.Resistances);
+            writer.WriteInt32(definition.Level);
         }
 
         writer.WriteUInt32(checked((uint)definitions.Shops.Count));
@@ -532,6 +554,9 @@ internal static class ContentSectionWriters
         writer.WriteInt32(rules.Progression.MaxLevel);
         writer.WriteInt32(rules.Progression.StatPointsPerLevel);
         writer.WriteInt32(rules.Progression.PartySharePercent);
+        writer.WriteInt32(rules.Progression.LevelDifferenceScalePercent);
+        writer.WriteInt32(rules.Progression.ExperienceBonusPerMille);
+        writer.WriteInt32(rules.Progression.PartyBonusPerMemberPerMille);
         writer.WriteInt32(rules.Loot.GlobalChanceMultiplierPerMille);
         writer.WriteInt32(rules.Shops.BuyMultiplierPerMille);
         writer.WriteInt32(rules.Shops.SellMultiplierPerMille);
@@ -974,6 +999,13 @@ internal static class ContentSectionWriters
 
             case GiveStatPointsEffect statPoints:
                 writer.WriteInt32(statPoints.Amount);
+                break;
+
+            case ChangeClassEffect changeClass:
+                writer.WriteGuid(changeClass.ClassId.Value);
+                break;
+
+            case ResetStatsEffect:
                 break;
 
             default:

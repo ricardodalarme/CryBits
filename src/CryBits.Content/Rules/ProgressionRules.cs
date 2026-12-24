@@ -104,6 +104,18 @@ public readonly record struct ProgressionRules
     /// </remarks>
     public int PartySharePercent { get; }
 
+    /// <summary>
+    /// The percentage points of experience gained or lost for every level the defeated enemy is above or
+    /// below the player. Zero turns level-difference scaling off.
+    /// </summary>
+    public int LevelDifferenceScalePercent { get; init; }
+
+    /// <summary>A bonus applied to every experience award in parts per thousand; 1000 doubles it (double-experience weekends).</summary>
+    public int ExperienceBonusPerMille { get; init; }
+
+    /// <summary>The extra experience per additional party member in parts per thousand; zero turns the party bonus off.</summary>
+    public int PartyBonusPerMemberPerMille { get; init; }
+
     /// <summary>The experience threshold of <see cref="MaxLevel"/>, precomputed during construction.</summary>
     /// <remarks>This is the accumulated experience at the final level, not the amount for the last level-up.</remarks>
     public long ExperienceToReachMaxLevel { get; }

@@ -135,3 +135,18 @@ public sealed record GiveStatPointsEffect(int Amount) : Effect
     /// <inheritdoc />
     public override string Type => EffectTypes.GiveStatPoints;
 }
+
+/// <summary>Changes the target character's class to <see cref="ClassId"/>.</summary>
+/// <param name="ClassId">The destination class definition.</param>
+public sealed record ChangeClassEffect(ContentId<ClassDefinition> ClassId) : Effect
+{
+    /// <inheritdoc />
+    public override string Type => EffectTypes.ChangeClass;
+}
+
+/// <summary>Refunds all allocated primary and custom stat points back to unspent stat points.</summary>
+public sealed record ResetStatsEffect() : Effect
+{
+    /// <inheritdoc />
+    public override string Type => EffectTypes.ResetStats;
+}

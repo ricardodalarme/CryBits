@@ -10,14 +10,75 @@ namespace CryBits.Content.Definitions;
 public sealed record ClassDefinition : Definition<ClassDefinition>
 {
     private readonly AssetId? _femaleSprite;
+    private readonly ContentId<ClassDefinition>? _parentClass;
     private readonly ImmutableArray<ItemStackDefinition> _startingItems = [];
     private readonly ImmutableArray<LookDefinition> _looks = [];
     private readonly ImmutableArray<DamageResistance> _resistances = [];
     private readonly ImmutableArray<AttributeModifier> _modifiers = [];
     private readonly ImmutableArray<StatModifier> _statModifiers = [];
+    private readonly ImmutableArray<long> _experienceTable = [];
+    private readonly ImmutableArray<LevelRewardDefinition> _levelRewards = [];
 
     /// <summary>The asset used to render the male avatar, and the default avatar for both genders.</summary>
     public required AssetId Sprite { get; init; }
+
+    /// <summary>
+    /// Whether this class is locked at character creation and can only be reached by class promotion or effect.
+    /// </summary>
+    public bool Locked { get; init; }
+
+    /// <summary>
+    /// Optional parent class in a class tree (e.g. Knight promotes to Paladin).
+    /// When set, only characters of this parent class may promote into this class.
+    /// </summary>
+    /// <exception cref="ArgumentException">The value is an empty <see cref="ContentId{T}"/>.</exception>
+    public ContentId<ClassDefinition>? ParentClass
+    {
+        get => _parentClass;
+        init
+        {
+            if (value is { IsEmpty: true })
+            {
+                throw new ArgumentException(
+                    "An optional parent class reference must be null or a non-empty content identity.",
+                    nameof(ParentClass));
+            }
+
+            _parentClass = value;
+        }
+    }
+
+    /// <summary>Minimum level required to promote into this class. Zero means no level requirement.</summary>
+    public int RequiredLevel { get; init; }
+
+    /// <summary>Whether changing into this class keeps the character's current level. Defaults to <see langword="true"/>.</summary>
+    public bool KeepLevelOnChange { get; init; } = true;
+
+    /// <summary>Whether changing into this class refunds allocated stat points back to unspent points.</summary>
+    public bool ResetStatsOnChange { get; init; }
+
+    /// <summary>Optional per-class override for stat points granted per level; <see langword="null"/> uses global rules.</summary>
+    public int? StatPointsPerLevel { get; init; }
+
+    /// <summary>Optional per-class experience formula (variables: <c>level</c>, <c>base</c>); empty uses global curve.</summary>
+    public string? ExperienceFormula { get; init; }
+
+    /// <summary>
+    /// Optional per-class explicit experience table (index 0 = level 2, index k = level k + 2).
+    /// Overrides <see cref="ExperienceFormula"/> and global rules when non-empty.
+    /// </summary>
+    public ImmutableArray<long> ExperienceTable
+    {
+        get => _experienceTable;
+        init => _experienceTable = ContentArrays.Normalize(value);
+    }
+
+    /// <summary>Rewards granted automatically when a character of this class reaches chosen levels.</summary>
+    public ImmutableArray<LevelRewardDefinition> LevelRewards
+    {
+        get => _levelRewards;
+        init => _levelRewards = ContentArrays.Normalize(value);
+    }
 
     /// <summary>
     /// The asset used to render the female avatar, or <see langword="null"/> to reuse
