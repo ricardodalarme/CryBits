@@ -173,6 +173,22 @@ public sealed class SnapshotComponentSetWriter
         SnapshotComponentBodyCodec.WriteActiveStatuses(_buffer, value);
     }
 
+    /// <summary>Writes a <c>Spellbook</c> entry.</summary>
+    /// <param name="value">Known spells to encode.</param>
+    public void WriteSpellbook(in Spellbook value)
+    {
+        Begin(SnapshotComponentId.Spellbook, SnapshotComponentBodyCodec.SpellbookBodySize(in value));
+        SnapshotComponentBodyCodec.WriteSpellbook(_buffer, value);
+    }
+
+    /// <summary>Writes a <c>Casting</c> entry.</summary>
+    /// <param name="value">The cast and projectiles to encode.</param>
+    public void WriteCasting(in Casting value)
+    {
+        Begin(SnapshotComponentId.Casting, SnapshotComponentBodyCodec.CastingBodySize(in value));
+        SnapshotComponentBodyCodec.WriteCasting(_buffer, value);
+    }
+
     /// <summary>Writes a <c>Progression</c> entry.</summary>
     /// <param name="value">Progression to encode.</param>
     public void WriteProgression(in Progression value)

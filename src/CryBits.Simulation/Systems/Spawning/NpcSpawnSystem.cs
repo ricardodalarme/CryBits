@@ -72,6 +72,8 @@ namespace CryBits.Simulation.Systems.Spawning;
         typeof(Aggro),
         typeof(CombatComponent),
         typeof(PathFollow),
+        typeof(Spellbook),
+        typeof(Casting),
         typeof(SpawnComponent),
     ],
     After = [typeof(CryBits.Simulation.Systems.GroundItems.GroundItemSystem)],
@@ -387,6 +389,18 @@ public sealed class NpcSpawnSystem : ISystem
         world.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         world.Add(handle, new CombatComponent(EntityHandle.None, 0, context.Content.Rules.Combat.AttackCooldownTicks));
         world.Add(handle, PathFollow.Empty);
+        if (!entry.Definition.Spells.IsDefaultOrEmpty)
+        {
+            var book = Spellbook.Empty;
+            foreach (var spell in entry.Definition.Spells)
+            {
+                _ = book.TryLearn(spell, out book);
+            }
+
+            world.Add(handle, book);
+            world.Add(handle, Casting.Empty);
+        }
+
         world.Add(
             handle,
             new SpawnComponent(

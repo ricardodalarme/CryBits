@@ -189,6 +189,7 @@ public sealed class DialogueQuestFolderTests : IDisposable
                 ItemCategories = snapshot.Definitions.ItemCategories,
                 DamageTypes = snapshot.Definitions.DamageTypes,
                 Rarities = snapshot.Definitions.Rarities,
+                Spells = snapshot.Definitions.Spells,
             },
             snapshot.Maps,
             snapshot.Assets,

@@ -111,6 +111,11 @@ public sealed partial class ContentProject
             AddRows(rows, DefinitionKind.Variable, snapshot.Definitions.Variables.Items, snapshot);
         }
 
+        if (kind is null or DefinitionKind.Spell)
+        {
+            AddRows(rows, DefinitionKind.Spell, snapshot.Definitions.Spells.Items, snapshot);
+        }
+
         if (kind is null or DefinitionKind.Status)
         {
             AddRows(rows, DefinitionKind.Status, snapshot.Definitions.Statuses.Items, snapshot);
@@ -293,6 +298,9 @@ public sealed partial class ContentProject
             case DefinitionKind.Variable when definitions.Variables.TryGet(new ContentId<VariableDefinition>(id), out var value):
                 definition = value;
                 return true;
+            case DefinitionKind.Spell when definitions.Spells.TryGet(new ContentId<SpellDefinition>(id), out var value):
+                definition = value;
+                return true;
             case DefinitionKind.Status when definitions.Statuses.TryGet(new ContentId<StatusDefinition>(id), out var value):
                 definition = value;
                 return true;
@@ -358,6 +366,7 @@ public sealed partial class ContentProject
             DefinitionKind.Weather => new AddDefinitionEdit<WeatherDefinition>((WeatherDefinition)definition),
             DefinitionKind.Variable => new AddDefinitionEdit<VariableDefinition>((VariableDefinition)definition),
             DefinitionKind.Status => new AddDefinitionEdit<StatusDefinition>((StatusDefinition)definition),
+            DefinitionKind.Spell => new AddDefinitionEdit<SpellDefinition>((SpellDefinition)definition),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a definition kind."),
         };
 
@@ -409,6 +418,9 @@ public sealed partial class ContentProject
             DefinitionKind.Variable => new UpdateDefinitionEdit<VariableDefinition>(
                 new ContentId<VariableDefinition>(id),
                 (VariableDefinition)definition),
+            DefinitionKind.Spell => new UpdateDefinitionEdit<SpellDefinition>(
+                new ContentId<SpellDefinition>(id),
+                (SpellDefinition)definition),
             DefinitionKind.Status => new UpdateDefinitionEdit<StatusDefinition>(
                 new ContentId<StatusDefinition>(id),
                 (StatusDefinition)definition),
@@ -434,6 +446,7 @@ public sealed partial class ContentProject
             DefinitionKind.Weather => new RemoveDefinitionEdit<WeatherDefinition>(new ContentId<WeatherDefinition>(id)),
             DefinitionKind.Variable => new RemoveDefinitionEdit<VariableDefinition>(new ContentId<VariableDefinition>(id)),
             DefinitionKind.Status => new RemoveDefinitionEdit<StatusDefinition>(new ContentId<StatusDefinition>(id)),
+            DefinitionKind.Spell => new RemoveDefinitionEdit<SpellDefinition>(new ContentId<SpellDefinition>(id)),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a definition kind."),
         };
 }

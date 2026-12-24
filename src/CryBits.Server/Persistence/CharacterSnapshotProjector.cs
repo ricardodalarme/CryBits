@@ -169,7 +169,10 @@ public static class CharacterSnapshotProjector
                 snapshot.ActiveStatuses.IsDefaultOrEmpty
                     ? ImmutableArray<ActiveStatusState>.Empty
                     : [.. snapshot.ActiveStatuses.Select(static s => new ActiveStatusState(
-                        s.Key, s.Caster, s.RemainingTicks, s.ShieldRemaining, s.Stacks, s.CountsOffline))]);
+                        s.Key, s.Caster, s.RemainingTicks, s.ShieldRemaining, s.Stacks, s.CountsOffline))],
+                snapshot.Spells.IsDefaultOrEmpty
+                    ? ImmutableArray<SpellState>.Empty
+                    : [.. snapshot.Spells.Select(static s => new SpellState(s.SpellId, s.CooldownTicks))]);
             return true;
         }
         catch (ArgumentException)
@@ -443,7 +446,7 @@ public static class CharacterSnapshotProjector
 
             if (!slot.IsEmpty)
             {
-                builder.Add(new HotbarSlotState(index, slot.Item));
+                builder.Add(new HotbarSlotState(index, slot.Item, slot.Type == CryBits.Contracts.Components.SlotType.Spell));
             }
         }
 

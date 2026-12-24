@@ -1,6 +1,8 @@
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
+using CryBits.Contracts.Movement.Collision;
+using CryBits.Core.Ids;
 using CryBits.Core.Determinism;
 using CryBits.Core.Math;
 using CryBits.Simulation.Systems.Progression;
@@ -8,6 +10,7 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Systems.Combat;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Inventory;
+using CryBits.Simulation.Systems.Spells;
 using CryBits.Simulation.Systems.Statuses;
 using Combat = CryBits.Contracts.Components.Combat;
 using InventoryState = CryBits.Contracts.Components.InventoryState;
@@ -543,6 +546,71 @@ internal sealed class GiveStatPointsEffectHandler : IEffectHandler<GiveStatPoint
         {
             StatPoints = (int)Math.Min(int.MaxValue, (long)progression.StatPoints + effect.Amount),
         };
+        return true;
+    }
+}
+
+/// <summary>Teaches a player a spell; refused when they cannot learn it, so a scroll is not spent.</summary>
+internal sealed class LearnSpellEffectHandler : IEffectHandler<LearnSpellEffect>
+{
+    /// <inheritdoc />
+    public bool Apply(EffectContext context, LearnSpellEffect effect)
+    {
+        if (SpellRules.ByKey(context.Content, effect.Spell) is not { } spell
+            || !SpellRules.TryTeach(context.World, context.Target, spell))
+        {
+            return false;
+        }
+
+        context.Events?.Emit(new SpellEvent(
+            context.Target, EntityHandle.None, spell.Id, SpellEventKind.Learned, context.Tick.Tick));
+        return true;
+    }
+}
+
+/// <summary>Moves a target forward, stopping before anything solid.</summary>
+internal sealed class DashEffectHandler : IEffectHandler<DashEffect>
+{
+    /// <inheritdoc />
+    public bool Apply(EffectContext context, DashEffect effect)
+    {
+        var world = context.World;
+        if (effect.Tiles <= 0 || !world.Has<Position>(context.Target))
+        {
+            return false;
+        }
+
+        var position = world.Read<Position>(context.Target);
+        var (stepX, stepY) = position.Facing switch
+        {
+            Direction.Up => (0, -1),
+            Direction.Left => (-1, 0),
+            Direction.Right => (1, 0),
+            _ => (0, 1),
+        };
+        var collision = new MapCatalogCollision(context.Content.Maps);
+        var reached = position.World;
+        for (var tiles = 1; tiles <= effect.Tiles; tiles++)
+        {
+            var next = new WorldPosition(
+                position.World.X + (stepX * tiles * WorldUnits.PerTile),
+                position.World.Y + (stepY * tiles * WorldUnits.PerTile));
+            if (collision.IsBlocked(position.Map, next.ToTile())
+                || !AttackGeometry.HasLineOfSight(collision, position.Map, reached, next))
+            {
+                break;
+            }
+
+            reached = next;
+        }
+
+        if (reached == position.World)
+        {
+            return false;
+        }
+
+        using var write = world.Write<Position>(context.Target);
+        write.Value = position with { World = reached };
         return true;
     }
 }

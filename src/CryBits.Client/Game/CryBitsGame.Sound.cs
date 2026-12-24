@@ -1,4 +1,6 @@
 using CryBits.Client.Audio;
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Events;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Screens.Menus;
@@ -38,6 +40,12 @@ internal sealed partial class CryBitsGame
 
         while (_heard.TryRead(out ClientEvent raised))
         {
+            if (raised.Kind == ClientEventKind.Spell)
+            {
+                HearSpell(raised, self, listener);
+                continue;
+            }
+
             string? cue = SoundBoard.Cue(raised, self);
             if (cue is null)
             {
@@ -89,6 +97,27 @@ internal sealed partial class CryBitsGame
         if (_screens.Get<MenusWindow>().Screen == "Hud")
         {
             _input.ReadSoundKeys((cue, varyPitch) => _sound.Play(cue, varyPitch: varyPitch));
+        }
+    }
+
+    private void HearSpell(in ClientEvent raised, EntityKey self, WorldPosition? listener)
+    {
+        if ((SpellEventKind)raised.Detail != SpellEventKind.Cast
+            || !Guid.TryParse(raised.Message, out var id)
+            || !_graph.Game.Snapshot.Definitions.Spells.TryGet(new ContentId<SpellDefinition>(id), out var spell)
+            || spell.CastSound.IsEmpty)
+        {
+            return;
+        }
+
+        if (raised.Subject != self && listener is { } ears && _graph.World.TryGet(raised.Subject, out ReplicaEntity? source))
+        {
+            SpatialAudio.Attenuate(source.Position.World.X, source.Position.World.Y, ears.X, ears.Y, out float volume, out float pan);
+            _sound.PlayAsset(spell.CastSound, volume, pan, varyPitch: true);
+        }
+        else
+        {
+            _sound.PlayAsset(spell.CastSound, varyPitch: true);
         }
     }
 

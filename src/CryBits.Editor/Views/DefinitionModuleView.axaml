@@ -38,6 +38,7 @@
                         <TabItem Header="Weather" />
                         <TabItem Header="Variables" />
                         <TabItem Header="Statuses" />
+                        <TabItem Header="Spells" />
                     </TabControl>
                     <ListBox
                         Grid.Row="2"

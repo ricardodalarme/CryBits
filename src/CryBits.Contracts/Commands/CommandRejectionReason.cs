@@ -78,4 +78,16 @@ public enum CommandRejectionReason
 
     /// <summary>A level reward does not fit in the bag and waits until there is room.</summary>
     RewardWaiting = 21,
+
+    /// <summary>The spell is not known.</summary>
+    UnknownSpell = 22,
+
+    /// <summary>The caster lacks mana or health.</summary>
+    NotEnoughMana = 23,
+
+    /// <summary>The caster lacks the item the spell spends.</summary>
+    MissingCostItem = 24,
+
+    /// <summary>The caster is already preparing a spell.</summary>
+    AlreadyCasting = 25,
 }

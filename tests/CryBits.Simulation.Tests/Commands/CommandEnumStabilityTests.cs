@@ -47,7 +47,11 @@ public sealed class CommandEnumStabilityTests
         Assert.Equal(19, (int)CommandRejectionReason.ShopClosed);
         Assert.Equal(20, (int)CommandRejectionReason.StatusPrevented);
         Assert.Equal(21, (int)CommandRejectionReason.RewardWaiting);
-        Assert.Equal(22, Enum.GetValues<CommandRejectionReason>().Length);
+        Assert.Equal(22, (int)CommandRejectionReason.UnknownSpell);
+        Assert.Equal(23, (int)CommandRejectionReason.NotEnoughMana);
+        Assert.Equal(24, (int)CommandRejectionReason.MissingCostItem);
+        Assert.Equal(25, (int)CommandRejectionReason.AlreadyCasting);
+        Assert.Equal(26, Enum.GetValues<CommandRejectionReason>().Length);
     }
 
     /// <summary>The reasons stay distinct, so no two causes share one wire value.</summary>

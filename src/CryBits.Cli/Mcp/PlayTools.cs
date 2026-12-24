@@ -424,6 +424,15 @@ public sealed class PlayTools(PlaySession game)
     public Task<string> UseItem(string player, string item, CancellationToken cancellationToken = default) =>
         Act(player, who => who.Session.UseItemAsync(game.Slot(who, item), cancellationToken), cancellationToken);
 
+    [McpServerTool(Name = "cast"), Description("Cast a known spell, at a target (#id or part of a name) or with none. observe lists the spells and their cooldowns.")]
+    public Task<string> Cast(string player, string spell, string target = "", CancellationToken cancellationToken = default) => Run(() =>
+    {
+        Player who = game.Find(player);
+        var wanted = game.With(() => game.Spell(who, spell));
+        var at = game.With(() => target.Length == 0 ? CryBits.Core.Ids.EntityKey.Empty : game.Target(who, target).Key);
+        return Act(player, w => w.Session.CastSpellAsync(wanted, at, cancellationToken), cancellationToken);
+    });
+
     [McpServerTool(Name = "equip"), Description("Equip an inventory item.")]
     public Task<string> Equip(string player, string item, CancellationToken cancellationToken = default) =>
         Act(player, who => who.Session.EquipAsync(game.Slot(who, item), cancellationToken), cancellationToken);

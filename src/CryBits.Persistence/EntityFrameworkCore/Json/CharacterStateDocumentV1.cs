@@ -290,6 +290,7 @@ internal sealed record CharacterStateDocumentV4(
 /// <param name="CustomEquipment">The occupied content-defined equipment slots.</param>
 /// <param name="CustomVitals">The current values of content-defined vital pools, by key.</param>
 /// <param name="ActiveStatuses">Active status effects persisted across logout/login, or null when absent.</param>
+/// <param name="Spells">Known spells, or null when none.</param>
 internal sealed record CharacterStateDocumentV5(
     int SchemaVersion,
     Guid Zone,
@@ -318,7 +319,8 @@ internal sealed record CharacterStateDocumentV5(
     NamedStatDocument[]? Stats,
     CustomEquipmentSlotDocument[]? CustomEquipment,
     NamedVitalDocument[]? CustomVitals,
-    ActiveStatusDocument[]? ActiveStatuses = null);
+    ActiveStatusDocument[]? ActiveStatuses = null,
+    SpellDocument[]? Spells = null);
 
 /// <summary>The storage shape of one persisted active status effect.</summary>
 /// <param name="Key">The stable status definition key.</param>
@@ -365,7 +367,12 @@ internal sealed record EquipmentSlotDocument(string Slot, Guid Item);
 /// <summary>The storage shape of one hotbar binding.</summary>
 /// <param name="Slot">The zero-based hotbar slot index.</param>
 /// <param name="Item">The bound item identity, or the empty identity.</param>
-internal sealed record HotbarSlotDocument(int Slot, Guid Item);
+/// <param name="Spell">Whether the identity is a spell; absent in documents written before spells.</param>
+internal sealed record HotbarSlotDocument(
+    int Slot,
+    Guid Item,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    bool Spell = false);
 
 /// <summary>The storage shape of one accepted or finished quest slot.</summary>
 /// <param name="Slot">The zero-based quest slot index.</param>
@@ -383,3 +390,8 @@ internal sealed record QuestSlotDocument(
     int Kills2,
     int Kills3,
     bool Done);
+
+/// <summary>The storage shape of one known spell.</summary>
+/// <param name="Spell">The spell definition identity.</param>
+/// <param name="CooldownTicks">Ticks left before it can be cast again.</param>
+internal sealed record SpellDocument(Guid Spell, long CooldownTicks);

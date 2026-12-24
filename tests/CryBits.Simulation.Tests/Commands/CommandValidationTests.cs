@@ -50,6 +50,8 @@ public sealed class CommandValidationTests
         new(nameof(TradeCancelCommand), (actor, sequence) => new TradeCancelCommand(actor, sequence, Target)),
         new(nameof(AllocateStatCommand), (actor, sequence) => new AllocateStatCommand(actor, sequence, AttributeKind.Will)),
         new(nameof(CancelStatusCommand), (actor, sequence) => new CancelStatusCommand(actor, sequence, new ContentId<StatusDefinition>(Guid.Parse("018f0000-0000-7000-8000-000000000003")))),
+        new(nameof(CastSpellCommand), (actor, sequence) => new CastSpellCommand(actor, sequence, new ContentId<SpellDefinition>(Guid.Parse("018f0000-0000-7000-8000-000000000004")), Target)),
+        new(nameof(BindSpellCommand), (actor, sequence) => new BindSpellCommand(actor, sequence, 0, new ContentId<SpellDefinition>(Guid.Parse("018f0000-0000-7000-8000-000000000004")))),
     ];
 
     /// <summary>Every command must reject the sequence zero reserved for system commands.</summary>

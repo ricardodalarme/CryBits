@@ -66,6 +66,7 @@ namespace CryBits.Persistence.Models;
 /// The current values of the game's content-defined vital pools, stored by vital key, or a default
 /// array when the character has none.
 /// </param>
+/// <param name="Spells">Known spells in the order they were learned.</param>
 /// <param name="ActiveStatuses">
 /// Active status effects persisted across logout/login, or a default array when none are active.
 /// </param>
@@ -95,7 +96,8 @@ public sealed record CharacterState(
     ImmutableArray<StatValueState> Stats = default,
     ImmutableArray<CustomEquipmentSlotState> CustomEquipment = default,
     ImmutableArray<CustomVitalState> CustomVitals = default,
-    ImmutableArray<ActiveStatusState> ActiveStatuses = default)
+    ImmutableArray<ActiveStatusState> ActiveStatuses = default,
+    ImmutableArray<SpellState> Spells = default)
 {
     /// <summary>The document schema version this build writes.</summary>
     public const int CurrentSchemaVersion = 5;
@@ -123,6 +125,7 @@ public sealed record CharacterState(
     private readonly ImmutableArray<CustomEquipmentSlotState> _customEquipment = NormalizeCustomEquipment(CustomEquipment);
     private readonly ImmutableArray<CustomVitalState> _customVitals = NormalizeCustomVitals(CustomVitals);
     private readonly ImmutableArray<ActiveStatusState> _activeStatuses = ActiveStatuses.IsDefault ? ImmutableArray<ActiveStatusState>.Empty : ActiveStatuses;
+    private readonly ImmutableArray<SpellState> _spells = Spells.IsDefault ? ImmutableArray<SpellState>.Empty : Spells;
     private readonly long _playedTicks = ValidateNonNegative(PlayedTicks, nameof(PlayedTicks));
 
     /// <summary>The durable document schema version.</summary>
@@ -298,6 +301,13 @@ public sealed record CharacterState(
         init => _activeStatuses = value.IsDefault ? ImmutableArray<ActiveStatusState>.Empty : value;
     }
 
+    /// <summary>Known spells and what is left of their cooldowns.</summary>
+    public ImmutableArray<SpellState> Spells
+    {
+        get => _spells;
+        init => _spells = value.IsDefault ? ImmutableArray<SpellState>.Empty : value;
+    }
+
     /// <summary>The total played time in authoritative ticks.</summary>
     /// <exception cref="ArgumentOutOfRangeException">The value is negative.</exception>
     public long PlayedTicks
@@ -345,7 +355,8 @@ public sealed record CharacterState(
         && StatsEqual(Stats, other.Stats)
         && CustomEquipmentEqual(CustomEquipment, other.CustomEquipment)
         && CustomVitalsEqual(CustomVitals, other.CustomVitals)
-        && ActiveStatuses.SequenceEqual(other.ActiveStatuses);
+        && ActiveStatuses.SequenceEqual(other.ActiveStatuses)
+        && Spells.SequenceEqual(other.Spells);
 
     private static bool CustomVitalsEqual(
         ImmutableArray<CustomVitalState> left,

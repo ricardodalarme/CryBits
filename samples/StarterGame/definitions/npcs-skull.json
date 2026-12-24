@@ -15,9 +15,9 @@
       },
       "vitals": {
         "hp": 110,
-        "mp": 0,
+        "mp": 60,
         "maxHp": 110,
-        "maxMp": 0
+        "maxMp": 60
       },
       "aggroRangeTiles": 5,
       "movementSpeed": 52,
@@ -54,7 +54,10 @@
           "maxAmount": 1
         }
       ],
-      "respawnSeconds": 35
+      "respawnSeconds": 35,
+      "spells": [
+        "e2201000-0000-4000-8000-000000000001"
+      ]
     }
   ]
 }

@@ -63,6 +63,15 @@ public static class MessageIds
     public const ushort PartyRoster = 55;
     public const ushort TradeUpdated = 56;
     public const ushort CancelStatus = 57;
+
+    /// <summary>Cast a spell.</summary>
+    public const ushort CastSpell = 58;
+
+    /// <summary>Put a spell on the hotbar.</summary>
+    public const ushort BindSpell = 59;
+
+    /// <summary>A spell was started, cast, interrupted or learned.</summary>
+    public const ushort SpellNotice = 60;
     public const ushort Register = 100;
     public const ushort RegisterResult = 101;
     public const ushort CreateCharacter = 102;

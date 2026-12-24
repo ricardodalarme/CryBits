@@ -75,4 +75,7 @@ public enum GameplayEventKind : byte
 
     /// <summary>A trade session state changed (<c>TradeUpdatedEvent</c>).</summary>
     TradeUpdated = 21,
+
+    /// <summary>A spell was started, cast, interrupted or learned.</summary>
+    SpellNotice = 22,
 }

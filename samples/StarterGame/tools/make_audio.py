@@ -192,3 +192,8 @@ save_wav("weather-thunder.wav", make_weather_thunder())
 save_wav("step-grass.wav", make_step_grass())
 save_wav("step-stone.wav", make_step_stone())
 save_wav("step-wood.wav", make_step_wood())
+
+# Spell casts: assets the spell definitions name.
+save_wav("spell-fire.wav", lowpass(make_cue([220.0, 165.0, 110.0], 0.35, 8.0, 0.6), 0.3))
+save_wav("spell-holy.wav", make_cue([523.25, 659.25, 783.99, 1046.5], 0.5, 6.0))
+save_wav("spell-wind.wav", lowpass(make_cue([330.0, 440.0], 0.3, 9.0, 0.8), 0.15))

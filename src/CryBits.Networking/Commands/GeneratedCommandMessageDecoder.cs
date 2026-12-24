@@ -145,6 +145,8 @@ public sealed class GeneratedCommandMessageDecoder
             GameplayCommandKind.DialogueChoose => ValidateDialogueChoose(decoded, expectedActor, out command, out error),
             GameplayCommandKind.AllocateStat => ValidateAllocateStat(decoded, expectedActor, out command, out error),
             GameplayCommandKind.CancelStatus => ValidateCancelStatus(decoded, expectedActor, out command, out error),
+            GameplayCommandKind.CastSpell => ValidateCastSpell(decoded, expectedActor, out command, out error),
+            GameplayCommandKind.BindSpell => ValidateBindSpell(decoded, expectedActor, out command, out error),
             _ => Fail(
                 GameplayCommandDecodeErrorCode.UnknownMessageId,
                 "The command kind is not declared by the gameplay schema.",
@@ -180,6 +182,62 @@ public sealed class GeneratedCommandMessageDecoder
         }
 
         return Succeed(GameplayCommandKind.CancelStatus, cancel.Actor, cancel.Sequence, cancel, out command, out error);
+    }
+
+    private static bool ValidateCastSpell(
+        object? decoded,
+        uint expectedActor,
+        out DecodedGameplayCommand command,
+        out GameplayCommandDecodeError error)
+    {
+        if (decoded is not CastSpell cast)
+        {
+            return WrongPayload(out command, out error);
+        }
+
+        if (!ValidateIdentity(cast.Actor, cast.Sequence, expectedActor, out error))
+        {
+            command = default;
+            return false;
+        }
+
+        if (cast.SpellId == Guid.Empty)
+        {
+            return Fail(GameplayCommandDecodeErrorCode.OutOfRange, "CastSpell requires a spell identity.", out command, out error);
+        }
+
+        return Succeed(GameplayCommandKind.CastSpell, cast.Actor, cast.Sequence, cast, out command, out error);
+    }
+
+    private static bool ValidateBindSpell(
+        object? decoded,
+        uint expectedActor,
+        out DecodedGameplayCommand command,
+        out GameplayCommandDecodeError error)
+    {
+        if (decoded is not BindSpell bind)
+        {
+            return WrongPayload(out command, out error);
+        }
+
+        if (!ValidateIdentity(bind.Actor, bind.Sequence, expectedActor, out error))
+        {
+            command = default;
+            return false;
+        }
+
+        if (!ValidateSlot(bind.HotbarSlot, "hotbar_slot", out error))
+        {
+            command = default;
+            return false;
+        }
+
+        if (bind.SpellId == Guid.Empty)
+        {
+            return Fail(GameplayCommandDecodeErrorCode.OutOfRange, "BindSpell requires a spell identity.", out command, out error);
+        }
+
+        return Succeed(GameplayCommandKind.BindSpell, bind.Actor, bind.Sequence, bind, out command, out error);
     }
 
     private static bool ValidateMove(

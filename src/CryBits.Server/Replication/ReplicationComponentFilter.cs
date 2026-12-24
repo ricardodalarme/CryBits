@@ -59,6 +59,7 @@ public record ReplicationComponentFilter
                 return true;
 
             case SnapshotComponentId.ActiveStatuses:
+            case SnapshotComponentId.Casting:
                 return kind is EntityKind.Player or EntityKind.Npc;
 
             case SnapshotComponentId.PlayerProfile:
@@ -78,6 +79,7 @@ public record ReplicationComponentFilter
             case SnapshotComponentId.Progression:
             case SnapshotComponentId.QuestLog:
             case SnapshotComponentId.CustomVitals:
+            case SnapshotComponentId.Spellbook:
                 return kind == EntityKind.Player && isOwner;
 
             default:

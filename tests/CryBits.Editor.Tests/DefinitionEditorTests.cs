@@ -482,6 +482,7 @@ public sealed class DefinitionEditorTests
                 DefinitionEditorKind.Weather,
                 DefinitionEditorKind.Variable,
                 DefinitionEditorKind.Status,
+                DefinitionEditorKind.Spell,
             ],
             module.Kinds);
 

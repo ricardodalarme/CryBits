@@ -12858,6 +12858,1036 @@
           "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBookWindow.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "SpellBookWindow.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "SpellBookWindow.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "SpellBookWindow.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SpellBookWindow.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 7
+        },
+        {
+          "Name": "SpellBookWindow.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SpellBookWindow.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 460.0
+        },
+        {
+          "Name": "SpellBookWindow.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBookWindow.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 360.0
+        },
+        {
+          "Name": "SpellBookWindow.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBookWindow.HasEvents",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "SpellBookWindow.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "window.spells"
+        },
+        {
+          "Name": "SpellBookWindowBack.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SpellBookWindow"
+        },
+        {
+          "Name": "SpellBookWindowBack.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "SpellBookWindowBack.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "SpellBookWindowBack.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBookWindowBack.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBookWindowBack.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SpellBookWindowBack.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBookWindowBack.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "SpellBookWindowBack.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "SpellBookWindowBack.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "SpellBookWindowBack.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "SpellBookWindowBack.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "SpellBookWindowBack.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "SpellBookWindowBack.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 20
+        },
+        {
+          "Name": "SpellBookWindowBack.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 30
+        },
+        {
+          "Name": "SpellBookWindowBack.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 235
+        },
+        {
+          "Name": "SpellBookWindowBack.StrokeRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "SpellBookWindowBack.StrokeGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 100
+        },
+        {
+          "Name": "SpellBookWindowBack.StrokeBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "SpellBookWindowBack.StrokeWidth",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 1.0
+        },
+        {
+          "Name": "SpellBookWindowTitle.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SpellBookWindow"
+        },
+        {
+          "Name": "SpellBookWindowTitle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "SpellBookWindowTitle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "SpellBookWindowTitle.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBookWindowTitle.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBookWindowTitle.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SpellBookWindowTitle.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBookWindowTitle.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SpellBookWindowTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "spells.title"
+        },
+        {
+          "Name": "SpellBookWindowClose.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SpellBookWindow"
+        },
+        {
+          "Name": "SpellBookWindowClose.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "SpellBookWindowClose.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "SpellBookWindowClose.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "SpellBookWindowClose.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "SpellBookWindowClose.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SpellBookWindowClose.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBookWindowClose.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "SpellBookWindowClose.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBookWindowClose.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "SpellBookWindowClose.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBookWindowClose.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "X"
+        },
+        {
+          "Name": "SpellBookWindowClose.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.close_spells"
+        },
+        {
+          "Name": "SpellBookGrid.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "SpellBookGrid.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 48.0
+        },
+        {
+          "Name": "SpellBookGrid.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBookGrid.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBookGrid.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SpellBookGrid.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBookGrid.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 432.0
+        },
+        {
+          "Name": "SpellBookGrid.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBookGrid.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 96.0
+        },
+        {
+          "Name": "SpellBookGrid.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBookGrid.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBookGrid.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "spells.list"
+        },
+        {
+          "Name": "SpellBookGrid.CellComponent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Items/ItemCell",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "SpellBookGrid.CellWidth",
+          "Type": "string",
+          "SetsValue": true,
+          "IsCustomVariable": true,
+          "ValueAsString": "44"
+        },
+        {
+          "Name": "SpellBookGrid.CellHeight",
+          "Type": "string",
+          "SetsValue": true,
+          "IsCustomVariable": true,
+          "ValueAsString": "44"
+        },
+        {
+          "Name": "SpellBookGrid.CellGap",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "4",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "SpellBookGrid.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SpellBookWindow"
+        },
+        {
+          "Name": "SpellDetailText.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SpellBookWindow"
+        },
+        {
+          "Name": "SpellDetailText.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "SpellDetailText.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 152.0
+        },
+        {
+          "Name": "SpellDetailText.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellDetailText.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellDetailText.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SpellDetailText.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellDetailText.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 432.0
+        },
+        {
+          "Name": "SpellDetailText.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellDetailText.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 112.0
+        },
+        {
+          "Name": "SpellDetailText.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellDetailText.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SpellDetailText.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "spells.detail"
+        },
+        {
+          "Name": "SpellCastButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SpellBookWindow"
+        },
+        {
+          "Name": "SpellCastButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "SpellCastButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 272.0
+        },
+        {
+          "Name": "SpellCastButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellCastButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellCastButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SpellCastButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellCastButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 206.0
+        },
+        {
+          "Name": "SpellCastButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellCastButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "SpellCastButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellCastButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SpellCastButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.cast_selected_spell"
+        },
+        {
+          "Name": "SpellCastButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.spells_cast"
+        },
+        {
+          "Name": "SpellBindButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SpellBookWindow"
+        },
+        {
+          "Name": "SpellBindButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 240.0
+        },
+        {
+          "Name": "SpellBindButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 272.0
+        },
+        {
+          "Name": "SpellBindButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBindButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBindButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SpellBindButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBindButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 206.0
+        },
+        {
+          "Name": "SpellBindButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBindButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "SpellBindButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBindButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SpellBindButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.bind_selected_spell"
+        },
+        {
+          "Name": "SpellBindButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.spells_bind"
+        },
+        {
+          "Name": "SpellBookWindowHint.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SpellBookWindow"
+        },
+        {
+          "Name": "SpellBookWindowHint.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "SpellBookWindowHint.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "SpellBookWindowHint.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBookWindowHint.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBookWindowHint.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "SpellBookWindowHint.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "SpellBookWindowHint.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 432.0
+        },
+        {
+          "Name": "SpellBookWindowHint.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellBookWindowHint.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SpellBookWindowHint.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "spells.hint"
+        },
+        {
+          "Name": "SpellsButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "SpellsButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -146.0
+        },
+        {
+          "Name": "SpellsButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "SpellsButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "SpellsButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "SpellsButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "SpellsButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 122.0
+        },
+        {
+          "Name": "SpellsButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellsButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "SpellsButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SpellsButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SpellsButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.toggle_spells"
+        },
+        {
+          "Name": "SpellsButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.spells_button"
+        },
+        {
+          "Name": "CastBarPanel.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "CastBarPanel.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -150.0
+        },
+        {
+          "Name": "CastBarPanel.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "CastBarPanel.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CastBarPanel.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "CastBarPanel.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "CastBarPanel.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 320.0
+        },
+        {
+          "Name": "CastBarPanel.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CastBarPanel.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 44.0
+        },
+        {
+          "Name": "CastBarPanel.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CastBarPanel.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "casting.visible"
+        },
+        {
+          "Name": "CastBarText.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CastBarPanel"
+        },
+        {
+          "Name": "CastBarText.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "CastBarText.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "CastBarText.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CastBarText.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CastBarText.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CastBarText.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CastBarText.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "CastBarText.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "casting.label"
+        },
+        {
+          "Name": "CastBarProgress.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CastBarPanel"
+        },
+        {
+          "Name": "CastBarProgress.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "CastBarProgress.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 22.0
+        },
+        {
+          "Name": "CastBarProgress.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CastBarProgress.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CastBarProgress.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CastBarProgress.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CastBarProgress.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 320.0
+        },
+        {
+          "Name": "CastBarProgress.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CastBarProgress.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 18.0
+        },
+        {
+          "Name": "CastBarProgress.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CastBarProgress.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "casting.percent"
+        },
+        {
+          "Name": "CastBarProgress.IndicatorInstance.Red",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 110
+        },
+        {
+          "Name": "CastBarProgress.IndicatorInstance.Green",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "CastBarProgress.IndicatorInstance.Blue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 230
         }
       ]
     }
@@ -13518,6 +14548,58 @@
     {
       "Name": "CharacterSummary",
       "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "SpellBookWindow",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "SpellBookWindowBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "SpellBookWindowTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "SpellBookWindowClose",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SpellBookGrid",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "SpellDetailText",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "SpellCastButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SpellBindButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SpellBookWindowHint",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "SpellsButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "CastBarPanel",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "CastBarText",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "CastBarProgress",
+      "BaseType": "Controls/ProgressBar"
     }
   ]
 }

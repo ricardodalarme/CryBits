@@ -1320,6 +1320,12 @@ public sealed class ServerTickHost :
             EmitFact(entry, chat[index]);
         }
 
+        var spells = batch.Read<SpellEvent>();
+        for (var index = 0; index < spells.Length; index++)
+        {
+            EmitFact(entry, spells[index]);
+        }
+
         var damage = batch.Read<DamageDealtEvent>();
         for (var index = 0; index < damage.Length; index++)
         {
@@ -1470,6 +1476,10 @@ public sealed class ServerTickHost :
 
     /// <summary>Frames one chat fact for one observer.</summary>
     private void EmitFact(ServerObserverReplication entry, in ChatMessageEvent fact) =>
+        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+
+    /// <summary>Frames one damage fact for one observer.</summary>
+    private void EmitFact(ServerObserverReplication entry, in SpellEvent fact) =>
         SendEvent(entry, entry.Emitter.EmitAsync(fact));
 
     /// <summary>Frames one damage fact for one observer.</summary>

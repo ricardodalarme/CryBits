@@ -87,6 +87,22 @@ public sealed record RemoveStatusEffect(string Status, StatusCategory Category =
     public override string Type => EffectTypes.RemoveStatus;
 }
 
+/// <summary>Teaches a player a spell.</summary>
+/// <param name="Spell">The key of the spell.</param>
+public sealed record LearnSpellEffect(string Spell) : Effect
+{
+    /// <inheritdoc />
+    public override string Type => EffectTypes.LearnSpell;
+}
+
+/// <summary>Moves a target up to a number of tiles the way it faces, stopping before anything solid.</summary>
+/// <param name="Tiles">The farthest it moves; must be positive.</param>
+public sealed record DashEffect(int Tiles) : Effect
+{
+    /// <inheritdoc />
+    public override string Type => EffectTypes.Dash;
+}
+
 /// <summary>Mutates a character or world variable or switch.</summary>
 /// <param name="Key">The variable key to mutate.</param>
 /// <param name="Scope">Whether the variable belongs to the character or the whole world.</param>

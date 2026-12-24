@@ -16,4 +16,7 @@ public enum SlotType
 
     /// <summary>The entry is bound to the hotbar itself.</summary>
     Hotbar = 2,
+
+    /// <summary>A known spell; the binding carries the spell identity.</summary>
+    Spell = 3,
 }

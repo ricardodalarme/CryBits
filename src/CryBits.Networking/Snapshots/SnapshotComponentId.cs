@@ -111,8 +111,14 @@ public static class SnapshotComponentId
     /// <summary>Diminishing-returns and immunity timers. Server-only.</summary>
     public const ushort StatusImmunity = 23;
 
+    /// <summary>Known spells and their cooldowns. Sent to the owner only.</summary>
+    public const ushort Spellbook = 24;
+
+    /// <summary>The spell being prepared and the projectiles in flight. Public.</summary>
+    public const ushort Casting = 25;
+
     /// <summary>The highest id this build declares.</summary>
-    public const ushort Highest = StatusImmunity;
+    public const ushort Highest = Casting;
 
     /// <summary>Returns whether this build declares <paramref name="id"/>.</summary>
     /// <param name="id">Component id to test.</param>
