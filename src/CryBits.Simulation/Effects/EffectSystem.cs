@@ -400,6 +400,8 @@ public sealed class EffectSystem : ISystem
 
     private void Refuse(in SystemContext context, in EffectRequest request, CommandRejectionReason reason)
     {
+        request.Action?.OnRefused?.Invoke();
+
         if (!request.Consumed.Item.IsEmpty)
         {
             // Giving the item back tells the player.
@@ -408,7 +410,7 @@ public sealed class EffectSystem : ISystem
         }
 
         context.Events?.Emit(new CommandRejectedEvent(
-            request.Source, request.Action!.Sequence, reason, context.Tick.Tick));
+            request.Action!.Actor ?? request.Source, request.Action.Sequence, reason, context.Tick.Tick));
     }
 
     private bool GateHolds(in SystemContext context, EntityHandle actor, EffectAction action)

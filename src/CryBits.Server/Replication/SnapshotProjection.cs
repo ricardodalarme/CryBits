@@ -399,6 +399,14 @@ public sealed class SnapshotProjection
 
                 break;
 
+            case SnapshotComponentId.EventViews:
+                if (Has<EventViews>(zone, handle))
+                {
+                    _writer.WriteEventViews(zone.World.Read<EventViews>(handle));
+                }
+
+                break;
+
             case SnapshotComponentId.QuestLog:
                 if (Has<QuestLog>(zone, handle))
                 {

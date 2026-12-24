@@ -42,7 +42,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
     private DevServer? _server;
 
-    private ContentSnapshot Content { get; set; } = ContentSnapshot.Empty;
+    internal ContentSnapshot Content { get; private set; } = ContentSnapshot.Empty;
 
     /// <summary>The deterministic world seed of the running development server.</summary>
     public ulong Seed { get; private set; } = 1;
@@ -506,6 +506,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         text.Append("spells: ").AppendLine(spells.Length == 0 ? "(none)" : spells);
         text.Append("equipped: ").AppendLine(Slots(self.Equipment));
         text.AppendLine(Dialogue(player));
+        text.Append(Events(player));
         text.AppendLine(Trade(player));
         text.AppendLine("quests:");
         foreach (string line in Quests(player).Split('\n'))
@@ -531,6 +532,33 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         text.AppendLine("new messages:").Append(News(player));
         return text.ToString();
     }
+
+    /// <summary>The map events the player sees, with the page of each. Call inside <see cref="With{T}"/>.</summary>
+    public string Events(Player player)
+    {
+        if (player.Self is not { } self || !Content.Maps.TryGet(self.Events.Map, out var map))
+        {
+            return string.Empty;
+        }
+
+        var text = new StringBuilder("events (#index name page tile):\n");
+        foreach (var seen in self.Events.Seen)
+        {
+            if (seen.Placement >= map.Definition.Events.Length
+                || !Content.Definitions.Events.TryGet(map.Definition.Events[seen.Placement].Event, out var definition))
+            {
+                continue;
+            }
+
+            var at = map.Definition.Events[seen.Placement].Position;
+            text.AppendLine(CultureInfo.InvariantCulture, $"  #{seen.Placement} {EventName(definition)} page {seen.Page + 1} at {at.X},{at.Y}");
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>The localized name of an event.</summary>
+    public string EventName(EventDefinition definition) => Text(definition.Name);
 
     /// <summary>The entity named by <c>#number</c> or by the nearest one whose name contains the text.</summary>
     /// <param name="player">The player who sees the entity.</param>

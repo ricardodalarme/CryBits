@@ -300,6 +300,12 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
                 destination.Add(new BindHotbarCommand(actor, decoded.Sequence, bind.HotbarSlot, bind.InventorySlot));
                 return true;
 
+            case GameplayCommandKind.EventInteract when decoded.Payload is EventInteract interact:
+                destination.Add(new EventInteractCommand(actor, decoded.Sequence, interact.Placement));
+                return true;
+            case GameplayCommandKind.EventAnswer when decoded.Payload is EventAnswer answer:
+                destination.Add(new EventAnswerCommand(actor, decoded.Sequence, answer.Step, answer.Choice));
+                return true;
             case GameplayCommandKind.DialogueChoose when decoded.Payload is DialogueChoose choose:
                 destination.Add(new DialogueChooseCommand(actor, decoded.Sequence, choose.Node, choose.Choice));
                 return true;

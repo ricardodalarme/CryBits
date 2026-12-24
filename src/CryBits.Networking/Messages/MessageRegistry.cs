@@ -66,6 +66,8 @@ public static class MessageRegistry
         Define<DialogueShown>(MessageIds.DialogueShown, MessageChannel.Control),
         Define<DialogueClosed>(MessageIds.DialogueClosed, MessageChannel.Control),
         Define<DialogueChoose>(MessageIds.DialogueChoose, MessageChannel.Commands),
+        Define<EventInteract>(MessageIds.EventInteract, MessageChannel.Commands),
+        Define<EventAnswer>(MessageIds.EventAnswer, MessageChannel.Commands),
         Define<PartyRoster>(MessageIds.PartyRoster, MessageChannel.Control),
         Define<TradeUpdated>(MessageIds.TradeUpdated, MessageChannel.Control),
         Define<CancelStatus>(MessageIds.CancelStatus, MessageChannel.Commands),

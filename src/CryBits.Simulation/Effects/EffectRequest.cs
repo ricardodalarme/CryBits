@@ -34,7 +34,14 @@ public readonly record struct EffectRequest(
 /// <param name="Sequence">The command sequence a refusal answers.</param>
 /// <param name="Gate">Conditions the actor must still meet when the effects apply.</param>
 /// <param name="GateSeed">The seed that makes chance conditions in the gate roll as they did before.</param>
-public sealed record EffectAction(uint Sequence, ImmutableArray<Condition> Gate, ulong GateSeed);
+public sealed record EffectAction(uint Sequence, ImmutableArray<Condition> Gate, ulong GateSeed)
+{
+    /// <summary>Called in the same tick when the action is refused, so its author can take its own step back.</summary>
+    public Action? OnRefused { get; init; }
+
+    /// <summary>Who is told of a refusal when the requests have another source.</summary>
+    public EntityHandle? Actor { get; init; }
+}
 
 /// <summary>
 /// The item a consumption spent on an effect request. When none of one consumption's requests applies, the

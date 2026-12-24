@@ -1,0 +1,648 @@
+using System.Collections.Immutable;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Maps;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
+using CryBits.Core.Determinism;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Simulation.Conditions;
+using CryBits.Simulation.Domain.Party;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Effects;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Movement;
+using CryBits.Simulation.Variables;
+using ProgressionComponent = CryBits.Contracts.Components.Progression;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
+
+namespace CryBits.Simulation.Systems.Events;
+
+/// <summary>
+/// Runs map events: decides which page of each event a player sees, starts pages on their triggers and
+/// runs their commands for that player while everyone else keeps playing.
+/// </summary>
+/// <remarks>
+/// A running event is a position in a list of commands, kept in the character's variables. Effects are
+/// appended for the <see cref="EffectSystem"/>, which applies them later in the same tick; if it refuses
+/// them, the event steps back and can be used again. A player runs one event at a time.
+/// </remarks>
+[System(
+    Phase = SystemPhase.Simulation,
+    Reads = [
+        typeof(EventViews),
+        typeof(Position),
+        typeof(PlayerProfile),
+        typeof(VitalsComponent),
+        typeof(ProgressionComponent),
+        typeof(InventoryState),
+        typeof(EquipmentState),
+        typeof(QuestLog),
+        typeof(ActiveStatuses),
+        typeof(ZoneTransfer),
+    ],
+    Writes = [typeof(EventViews)],
+    After = [typeof(MapAreaSystem)],
+    Before = [typeof(EffectSystem)],
+    Cadence = 1)]
+public sealed class EventSystem : ISystem
+{
+    /// <summary>How close to an event a player must be to use it, in world units.</summary>
+    public const int InteractionRange = WorldUnits.PerTile + (WorldUnits.PerTile / 2);
+
+    // How often the pages a player sees are looked at again when nothing of theirs changed.
+    private const int ViewCadence = 6;
+
+    // The most steps one event takes in a tick, and without stopping for its player or the clock.
+    private const int StepsPerTick = 64;
+    private const int StepsWithoutPause = 1000;
+
+    private readonly VariableStore _variables;
+    private readonly IPartyQuery? _parties;
+    private readonly Dictionary<EntityKey, Session> _sessions = [];
+    private readonly Dictionary<EventPage, ImmutableArray<EventStep>> _programs = new(ReferenceEqualityComparer.Instance);
+    private readonly Dictionary<(Guid Placement, EventPage Page), ImmutableArray<Condition>> _pageConditions = [];
+    private readonly List<EventView> _views = [];
+    private readonly List<EntityKey> _gone = [];
+    private ContentSnapshot? _content;
+
+    /// <summary>Initializes the system.</summary>
+    /// <param name="variables">Where switches, variables and running events are kept.</param>
+    /// <param name="parties">Optional party query for conditions.</param>
+    public EventSystem(VariableStore? variables = null, IPartyQuery? parties = null)
+    {
+        _variables = variables ?? new VariableStore();
+        _parties = parties;
+    }
+
+    /// <inheritdoc />
+    public void Execute(in SystemContext context)
+    {
+        var world = context.World;
+        if (!ReferenceEquals(_content, context.Content))
+        {
+            _content = context.Content;
+            _programs.Clear();
+            _pageConditions.Clear();
+        }
+
+        var tick = context.Tick.Tick.Value;
+        foreach (var actor in world.Query<EventViews>())
+        {
+            if (!world.Has<Position>(actor) || !context.Content.Maps.TryGet(world.Read<Position>(actor).Map, out var content))
+            {
+                continue;
+            }
+
+            var key = world.Entities.Key(actor);
+            if (!_sessions.TryGetValue(key, out var session))
+            {
+                _sessions[key] = session = new Session();
+            }
+
+            session.Seen = tick;
+            Play(context, actor, key, content.Definition, session);
+        }
+
+        _gone.Clear();
+        foreach (var (key, session) in _sessions)
+        {
+            if (session.Seen != tick)
+            {
+                _gone.Add(key);
+            }
+        }
+
+        foreach (var key in _gone)
+        {
+            _sessions.Remove(key);
+        }
+    }
+
+    private void Play(in SystemContext context, EntityHandle actor, EntityKey key, MapDefinition map, Session session)
+    {
+        var world = context.World;
+        var views = world.Read<EventViews>(actor);
+        var position = world.Read<Position>(actor);
+        var arrived = session.Map != map.Id;
+        session.Map = map.Id;
+        if (map.Events.IsEmpty && views.Count == 0 && !views.Prompt.IsOpen && !HasRun(key))
+        {
+            return;
+        }
+
+        var dead = world.Has<VitalsComponent>(actor) && world.Read<VitalsComponent>(actor).IsDead;
+        if (arrived
+            || views.Map != map.Id
+            || session.Dirty
+            || (context.Tick.Tick.Value + actor.Index) % ViewCadence == 0)
+        {
+            session.Dirty = false;
+            views = Refresh(context, actor, map, views);
+        }
+
+        if (dead)
+        {
+            return;
+        }
+
+        if (context.Commands is { } commands)
+        {
+            var interactions = commands.Get<EventInteractCommand>();
+            for (var index = 0; index < interactions.Length; index++)
+            {
+                if (interactions[index].Actor == actor)
+                {
+                    Interact(context, interactions[index], key, map, views);
+                }
+            }
+
+            var answers = commands.Get<EventAnswerCommand>();
+            for (var index = 0; index < answers.Length; index++)
+            {
+                if (answers[index].Actor == actor)
+                {
+                    Answer(context, answers[index], key, session, ref views);
+                }
+            }
+        }
+
+        Triggers(context, actor, key, map, views, position, session, arrived);
+        Advance(context, actor, key, session, views);
+    }
+
+    // The pages the player sees now, written only when they change.
+    private EventViews Refresh(in SystemContext context, EntityHandle actor, MapDefinition map, EventViews current)
+    {
+        _views.Clear();
+        for (var index = 0; index < map.Events.Length && index < EventViews.Capacity; index++)
+        {
+            var placement = map.Events[index];
+            if (!context.Content.Definitions.Events.TryGet(placement.Event, out var definition))
+            {
+                continue;
+            }
+
+            for (var page = definition.Pages.Length - 1; page >= 0; page--)
+            {
+                if (PageHolds(context, actor, placement, definition.Pages[page]))
+                {
+                    _views.Add(new EventView(index, page));
+                    break;
+                }
+            }
+        }
+
+        var next = EventViews.Create(map.Id, current.Prompt, System.Runtime.InteropServices.CollectionsMarshal.AsSpan(_views));
+        Write(context.World, actor, next);
+        return next;
+    }
+
+    private bool PageHolds(in SystemContext context, EntityHandle actor, EventPlacement placement, EventPage page)
+    {
+        if (page.Conditions.IsDefaultOrEmpty)
+        {
+            return true;
+        }
+
+        if (!_pageConditions.TryGetValue((placement.Key, page), out var bound))
+        {
+            _pageConditions[(placement.Key, page)] = bound = EventSelf.Bind(page.Conditions, placement.Key);
+        }
+
+        // A page seen must not flicker, so a chance condition rolls the same for one player and copy.
+        var seed = (ulong)context.World.Entities.Key(actor).Value.GetHashCode() ^ (ulong)placement.Key.GetHashCode();
+        return Holds(context, actor, bound, DeterministicRandom.Create(seed));
+    }
+
+    private bool Holds(
+        in SystemContext context,
+        EntityHandle actor,
+        ImmutableArray<Condition> conditions,
+        DeterministicRandom random)
+    {
+        if (conditions.IsDefaultOrEmpty)
+        {
+            return true;
+        }
+
+        var condition = new ConditionContext(
+            context.World,
+            context.Content,
+            actor,
+            variables: _variables,
+            parties: _parties,
+            random: random);
+        return ConditionEvaluator.EvaluateAll(in condition, conditions).Passed;
+    }
+
+    private void Interact(
+        in SystemContext context,
+        in EventInteractCommand command,
+        EntityKey key,
+        MapDefinition map,
+        EventViews views)
+    {
+        var actor = command.Actor;
+        var page = views.PageOf(command.Placement);
+        if (page < 0 || command.Placement >= map.Events.Length)
+        {
+            Reject(context, actor, command.Sequence, CommandRejectionReason.UnknownTarget);
+            return;
+        }
+
+        var placement = map.Events[command.Placement];
+        if (!context.Content.Definitions.Events.TryGet(placement.Event, out var definition)
+            || page >= definition.Pages.Length
+            || definition.Pages[page].Trigger != EventTrigger.Talk
+            || views.Prompt.IsOpen)
+        {
+            Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
+        }
+
+        var from = context.World.Read<Position>(actor).World;
+        var area = Area(placement);
+        long dx = Math.Max(0, Math.Max(area.X - (long)from.X, from.X - (area.Right - 1)));
+        long dy = Math.Max(0, Math.Max(area.Y - (long)from.Y, from.Y - (area.Bottom - 1)));
+        if ((dx * dx) + (dy * dy) > (long)InteractionRange * InteractionRange)
+        {
+            Reject(context, actor, command.Sequence, CommandRejectionReason.OutOfRangeTarget);
+            return;
+        }
+
+        if (!Start(key, placement, definition, page, out var reason))
+        {
+            Reject(context, actor, command.Sequence, reason);
+        }
+    }
+
+    private bool Start(
+        EntityKey key,
+        EventPlacement placement,
+        EventDefinition definition,
+        int page,
+        out CommandRejectionReason reason)
+    {
+        reason = CommandRejectionReason.InvalidState;
+        if (HasRun(key) || definition.Pages[page].Commands.IsEmpty)
+        {
+            return false;
+        }
+
+        if (definition.OneAtATime && IsUsed(placement.Key))
+        {
+            reason = CommandRejectionReason.Busy;
+            return false;
+        }
+
+        var run = new EventRun(definition.Id.Value, placement.Key, page, 0, Applied: false);
+        var parked = _variables.GetText(VariableScope.Character, key.Value, EventRun.ParkedKey(placement.Key));
+        if (EventRun.TryRead(parked, out var stopped) && stopped.Event == definition.Id.Value)
+        {
+            run = stopped;
+            _variables.SetText(VariableScope.Character, key.Value, EventRun.ParkedKey(placement.Key), string.Empty);
+        }
+
+        return _variables.SetText(VariableScope.Character, key.Value, EventRun.Key, run.Write());
+    }
+
+    // Whether any player of this zone is running the copy.
+    private bool IsUsed(Guid placement)
+    {
+        foreach (var other in _sessions.Keys)
+        {
+            if (TryRun(other, out var run) && run.Placement == placement)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private void Answer(
+        in SystemContext context,
+        in EventAnswerCommand command,
+        EntityKey key,
+        Session session,
+        ref EventViews views)
+    {
+        var actor = command.Actor;
+        if (!views.Prompt.IsOpen
+            || command.Step != views.Prompt.Step
+            || !TryRun(key, out var run)
+            || !TryProgram(context, run, out var program)
+            || run.Step != command.Step
+            || run.Step >= program.Length)
+        {
+            Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
+        }
+
+        var step = program[run.Step];
+        int next;
+        switch (step.Command)
+        {
+            case SayCommand when command.Choice == EventAnswerCommand.Continue:
+                next = run.Step + 1;
+                break;
+            case ChoicesCommand when (uint)command.Choice < (uint)step.Targets.Length
+                && (views.Prompt.Choices & (1 << command.Choice)) != 0:
+                next = step.Targets[command.Choice];
+                break;
+            default:
+                Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
+                return;
+        }
+
+        Save(key, run with { Step = next });
+        session.Taken = 0;
+        views = views.WithPrompt(default);
+        Write(context.World, actor, views);
+    }
+
+    private void Triggers(
+        in SystemContext context,
+        EntityHandle actor,
+        EntityKey key,
+        MapDefinition map,
+        EventViews views,
+        in Position position,
+        Session session,
+        bool arrived)
+    {
+        if (arrived)
+        {
+            session.Standing.Clear();
+        }
+
+        for (var index = 0; index < map.Events.Length; index++)
+        {
+            var placement = map.Events[index];
+            var inside = Area(placement).Contains(position.World);
+            var was = session.Standing.Contains(placement.Key);
+            if (inside == was)
+            {
+                continue;
+            }
+
+            if (inside)
+            {
+                session.Standing.Add(placement.Key);
+            }
+            else
+            {
+                session.Standing.Remove(placement.Key);
+            }
+
+            // Arriving on an event does not set it off: only walking onto or off it does.
+            if (arrived
+                || views.PageOf(index) is not (>= 0 and var page)
+                || !context.Content.Definitions.Events.TryGet(placement.Event, out var definition)
+                || page >= definition.Pages.Length
+                || definition.Pages[page].Trigger != (inside ? EventTrigger.Enter : EventTrigger.Leave))
+            {
+                continue;
+            }
+
+            Start(key, placement, definition, page, out _);
+        }
+    }
+
+    private void Advance(
+        in SystemContext context,
+        EntityHandle actor,
+        EntityKey key,
+        Session session,
+        EventViews views)
+    {
+        if (!TryRun(key, out var run))
+        {
+            if (views.Prompt.IsOpen)
+            {
+                Write(context.World, actor, views.WithPrompt(default));
+            }
+
+            return;
+        }
+
+        if (!TryProgram(context, run, out var program))
+        {
+            End(key, session);
+            Write(context.World, actor, views.WithPrompt(default));
+            return;
+        }
+
+        for (var taken = 0; taken < StepsPerTick; taken++)
+        {
+            if (run.Step >= program.Length)
+            {
+                End(key, session);
+                return;
+            }
+
+            if (++session.Taken > StepsWithoutPause)
+            {
+                // A loop that never stops for its player or the clock is a mistake in the event.
+                End(key, session);
+                Reject(context, actor, 0, CommandRejectionReason.RateLimited);
+                return;
+            }
+
+            var step = program[run.Step];
+            switch (step.Command)
+            {
+                case null:
+                    run = run with { Step = step.Jump };
+                    break;
+                case IfCommand branch:
+                    var random = ConditionRandom.For(context, actor, (uint)run.Step);
+                    run = run with
+                    {
+                        Step = Holds(context, actor, EventSelf.Bind(branch.Conditions, run.Placement), random)
+                            ? run.Step + 1
+                            : step.Jump,
+                    };
+                    break;
+                case SayCommand:
+                    Ask(context, actor, run, 0, views);
+                    Save(key, run);
+                    session.Taken = 0;
+                    return;
+                case ChoicesCommand question:
+                    var offered = 0;
+                    for (var choice = 0; choice < question.Choices.Length; choice++)
+                    {
+                        var seed = ConditionRandom.For(context, actor, (uint)choice);
+                        if (Holds(context, actor, EventSelf.Bind(question.Choices[choice].Conditions, run.Placement), seed))
+                        {
+                            offered |= 1 << choice;
+                        }
+                    }
+
+                    if (offered == 0)
+                    {
+                        End(key, session);
+                        return;
+                    }
+
+                    if (views.Prompt.IsOpen && views.Prompt.Step == run.Step)
+                    {
+                        offered = views.Prompt.Choices;
+                    }
+
+                    Ask(context, actor, run, offered, views);
+                    Save(key, run);
+                    session.Taken = 0;
+                    return;
+                case WaitCommand wait:
+                    var now = context.Tick.Tick.Value;
+                    if (session.WaitStep != run.Step)
+                    {
+                        session.WaitStep = run.Step;
+                        session.ResumeAt = now + wait.Ticks;
+                    }
+
+                    if (now < session.ResumeAt)
+                    {
+                        Save(key, run);
+                        session.Taken = 0;
+                        return;
+                    }
+
+                    session.WaitStep = -1;
+                    run = run with { Step = run.Step + 1 };
+                    break;
+                case EffectsCommand effects:
+                    Apply(context, actor, key, session, run, effects);
+                    return;
+                default:
+                    End(key, session);
+                    return;
+            }
+        }
+
+        Save(key, run);
+    }
+
+    private void Apply(
+        in SystemContext context,
+        EntityHandle actor,
+        EntityKey key,
+        Session session,
+        EventRun run,
+        EffectsCommand command)
+    {
+        if (context.Commands is not { } commands)
+        {
+            return;
+        }
+
+        var next = run with { Step = run.Step + 1, Applied = true };
+        var action = new EffectAction(0, ImmutableArray<Condition>.Empty, 0)
+        {
+            Actor = actor,
+
+            // Nothing moved, so the event stays before this command. Had it already given something, it
+            // is kept there for the next use; otherwise it simply starts over.
+            OnRefused = () =>
+            {
+                if (run.Applied)
+                {
+                    _variables.SetText(
+                        VariableScope.Character, key.Value, EventRun.ParkedKey(run.Placement), run.Write());
+                }
+
+                End(key, session);
+            },
+        };
+
+        Save(key, next);
+        session.Dirty = true;
+        foreach (var effect in command.Effects)
+        {
+            var source = effect is DamageEffect or DrainEffect ? EntityHandle.None : actor;
+            commands.Add(new EffectRequest(source, actor, EventSelf.Bind(effect, run.Placement), Action: action));
+        }
+    }
+
+    private void Ask(in SystemContext context, EntityHandle actor, in EventRun run, int offered, EventViews views)
+    {
+        var prompt = new EventPrompt(new ContentId<EventDefinition>(run.Event), run.Page, run.Step, offered);
+        if (views.Prompt != prompt)
+        {
+            Write(context.World, actor, views.WithPrompt(prompt));
+        }
+    }
+
+    private bool TryProgram(in SystemContext context, in EventRun run, out ImmutableArray<EventStep> program)
+    {
+        program = [];
+        if (!context.Content.Definitions.Events.TryGet(new ContentId<EventDefinition>(run.Event), out var definition)
+            || run.Page >= definition.Pages.Length)
+        {
+            return false;
+        }
+
+        var page = definition.Pages[run.Page];
+        if (!_programs.TryGetValue(page, out program))
+        {
+            _programs[page] = program = EventProgram.Compile(page.Commands);
+        }
+
+        return true;
+    }
+
+    private bool HasRun(EntityKey key) => TryRun(key, out _);
+
+    private bool TryRun(EntityKey key, out EventRun run)
+    {
+        run = default;
+        return _variables.TryGet(VariableScope.Character, key.Value, EventRun.Key, out var value)
+            && EventRun.TryRead(value.TextValue, out run);
+    }
+
+    private void Save(EntityKey key, in EventRun run) =>
+        _variables.SetText(VariableScope.Character, key.Value, EventRun.Key, run.Write());
+
+    private void End(EntityKey key, Session session)
+    {
+        _variables.SetText(VariableScope.Character, key.Value, EventRun.Key, string.Empty);
+        session.Taken = 0;
+        session.WaitStep = -1;
+        session.Dirty = true;
+    }
+
+    private static WorldRect Area(EventPlacement placement) => new(
+        placement.Position.X * WorldUnits.PerTile,
+        placement.Position.Y * WorldUnits.PerTile,
+        placement.Width * WorldUnits.PerTile,
+        placement.Height * WorldUnits.PerTile);
+
+    private static void Write(World world, EntityHandle actor, in EventViews views)
+    {
+        if (world.Read<EventViews>(actor) != views)
+        {
+            using var write = world.Write<EventViews>(actor);
+            write.Value = views;
+        }
+    }
+
+    private static void Reject(in SystemContext context, EntityHandle actor, uint sequence, CommandRejectionReason reason) =>
+        context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
+
+    // What is not worth saving: it is rebuilt after a relog, and the event goes on from its saved step.
+    private sealed class Session
+    {
+        public long Seen;
+        public MapId Map;
+        public bool Dirty;
+        public int Taken;
+        public int WaitStep = -1;
+        public long ResumeAt;
+        public readonly HashSet<Guid> Standing = [];
+    }
+}

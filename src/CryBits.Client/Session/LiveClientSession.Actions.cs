@@ -244,6 +244,20 @@ public sealed partial class LiveClientSession
             "dialogue choice",
             cancellationToken);
 
+    /// <summary>Uses the map event with this index.</summary>
+    public Task<ClientCommandResult> UseEventAsync(int placement, CancellationToken cancellationToken = default) =>
+        SendAsync(
+            (actor, sequence) => new EventInteractCommand(actor, sequence, placement),
+            "event use",
+            cancellationToken);
+
+    /// <summary>Reads on from, or answers, what a map event shows.</summary>
+    public Task<ClientCommandResult> AnswerEventAsync(int step, int choice, CancellationToken cancellationToken = default) =>
+        SendAsync(
+            (actor, sequence) => new EventAnswerCommand(actor, sequence, step, choice),
+            "event answer",
+            cancellationToken);
+
     /// <summary>Moves, merges, swaps, or splits inventory stacks.</summary>
     public Task<ClientCommandResult> MoveItemAsync(int from, int to, int amount, CancellationToken cancellationToken = default) =>
         SendAsync((actor, sequence) => new MoveItemCommand(actor, sequence, from, to, amount), "item move", cancellationToken);

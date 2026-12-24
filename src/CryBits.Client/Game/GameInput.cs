@@ -270,7 +270,12 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
 
     private void Talk()
     {
-        if (Nearest(EntityKind.Npc) is { } npc)
+        var npc = Nearest(EntityKind.Npc);
+        if (NearestEvent() is { } use && (npc is null || use.Distance <= DistanceSquared(npc)))
+        {
+            _screens.Context.Requests.Send(() => _graph.Session.UseEventAsync(use.Placement));
+        }
+        else if (npc is not null)
         {
             _screens.Context.Requests.Send(() => _graph.Session.InteractAsync(npc.Key));
         }
@@ -334,6 +339,56 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
             _ => Keys.None,
         };
         return key != Keys.None;
+    }
+
+    private long DistanceSquared(ReplicaEntity entity)
+    {
+        var self = _screens.Player!.Position.World;
+        long x = entity.Position.World.X - self.X;
+        long y = entity.Position.World.Y - self.Y;
+        return (x * x) + (y * y);
+    }
+
+    // The event in reach that answers the talk key, and how far the nearest tile of it is.
+    private (int Placement, long Distance)? NearestEvent()
+    {
+        if (_screens.Player is not { } self
+            || !_screens.Context.Content.Maps.TryGet(self.Events.Map, out var map))
+        {
+            return null;
+        }
+
+        // The server's reach for events: a tile and a half.
+        long reach = WorldUnits.PerTile + (WorldUnits.PerTile / 2);
+        (int Placement, long Distance)? best = null;
+        var at = self.Position.World;
+        foreach (var seen in self.Events.Seen)
+        {
+            if (seen.Placement >= map.Definition.Events.Length)
+            {
+                continue;
+            }
+
+            var placement = map.Definition.Events[seen.Placement];
+            if (!_screens.Context.Content.Definitions.Events.TryGet(placement.Event, out var definition)
+                || seen.Page >= definition.Pages.Length
+                || definition.Pages[seen.Page] is not { Trigger: EventTrigger.Talk, Commands.IsEmpty: false })
+            {
+                continue;
+            }
+
+            long left = (long)placement.Position.X * WorldUnits.PerTile;
+            long top = (long)placement.Position.Y * WorldUnits.PerTile;
+            long x = Math.Max(0, Math.Max(left - at.X, at.X - (left + ((long)placement.Width * WorldUnits.PerTile) - 1)));
+            long y = Math.Max(0, Math.Max(top - at.Y, at.Y - (top + ((long)placement.Height * WorldUnits.PerTile) - 1)));
+            var distance = (x * x) + (y * y);
+            if (distance <= reach * reach && (best is null || distance < best.Value.Distance))
+            {
+                best = (seen.Placement, distance);
+            }
+        }
+
+        return best;
     }
 
     private ReplicaEntity? Nearest(params EntityKind[] kinds)

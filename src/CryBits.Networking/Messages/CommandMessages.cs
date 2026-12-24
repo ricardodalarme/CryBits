@@ -100,6 +100,14 @@ public readonly partial record struct BindHotbar(uint Actor, uint Sequence, int 
 [Message("rpg.dialogue_choose")]
 public readonly partial record struct DialogueChoose(uint Actor, uint Sequence, int Node, int Choice);
 
+/// <summary>Use the map event with this index.</summary>
+[Message("rpg.dialogue_choose")]
+public readonly partial record struct EventInteract(uint Actor, uint Sequence, int Placement);
+
+/// <summary>Read on, or answer, the line a map event shows.</summary>
+[Message("rpg.dialogue_choose")]
+public readonly partial record struct EventAnswer(uint Actor, uint Sequence, int Step, int Choice);
+
 /// <summary>Cancel (right-click remove) a beneficial active status effect.</summary>
 [Message("rpg.cancel_status")]
 public readonly partial record struct CancelStatus(uint Actor, uint Sequence, Guid StatusId);

@@ -606,6 +606,39 @@ public sealed class ContentTools(ContentSession projects)
             },
             cancellationToken).ConfigureAwait(false));
 
+    /// <summary>Puts a copy of a map event on a map.</summary>
+    [McpServerTool(Name = "place_event"), Description("Put a copy of an event definition (kind 'event') on a map. width and height make it cover an area, such as a gate or a trap floor.")]
+    public Task<string> PlaceEvent(
+        string project,
+        [Description("Map UUID")] string map,
+        [Description("Event definition UUID")] string eventId,
+        [Description("Left tile")] int x,
+        [Description("Top tile")] int y,
+        [Description("Tiles across")] int width = 1,
+        [Description("Tiles down")] int height = 1,
+        CancellationToken cancellationToken = default) => Run(async () =>
+        await projects.WithProjectAsync(
+            project,
+            content => Mutation(
+                FormattableString.Invariant($"place event at {x},{y}"),
+                content.PlaceEvent(ParseMapId(map), ParseId(eventId, "event"), x, y, width, height)),
+            cancellationToken).ConfigureAwait(false));
+
+    /// <summary>Removes the events that cover a tile.</summary>
+    [McpServerTool(Name = "remove_event"), Description("Remove the map events that cover a tile.")]
+    public Task<string> RemoveEvent(
+        string project,
+        [Description("Map UUID")] string map,
+        [Description("Tile X")] int x,
+        [Description("Tile Y")] int y,
+        CancellationToken cancellationToken = default) => Run(async () =>
+        await projects.WithProjectAsync(
+            project,
+            content => Mutation(
+                FormattableString.Invariant($"remove event at {x},{y}"),
+                content.RemoveEvent(ParseMapId(map), x, y)),
+            cancellationToken).ConfigureAwait(false));
+
     /// <summary>Places a player or event spawn on a map tile.</summary>
     /// <param name="project">The project folder path.</param>
     /// <param name="map">The map UUID.</param>

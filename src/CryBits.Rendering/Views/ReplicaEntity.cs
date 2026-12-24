@@ -71,6 +71,9 @@ public sealed class ReplicaEntity
     /// <summary>The latest authoritative cast and projectiles.</summary>
     public CastingView Casting { get; private set; } = CastingView.Empty;
 
+    /// <summary>What the player sees of map events; only the local player has it.</summary>
+    public EventViewsView Events { get; private set; } = EventViewsView.Empty;
+
     /// <summary>The latest authoritative avatar description.</summary>
     public AppearanceView Appearance { get; private set; }
 
@@ -315,5 +318,6 @@ public sealed class ReplicaEntity
         ActiveStatuses = components.ActiveStatuses ?? ActiveStatuses;
         Spellbook = components.Spellbook ?? Spellbook;
         Casting = components.Casting ?? Casting;
+        Events = components.Events ?? Events;
     }
 }

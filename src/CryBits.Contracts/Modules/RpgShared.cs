@@ -53,6 +53,7 @@ public sealed class RpgShared : IGameModule
         visitor.Component<PendingLevelReward>("rpg.level_reward", ComponentId.PendingLevelReward, 8, ComponentFlags.ServerOnly | ComponentFlags.Persistent);
         visitor.Component<Spellbook>("rpg.spellbook", ComponentId.Spellbook, 768, ComponentFlags.Replicated | ComponentFlags.Persistent);
         visitor.Component<Casting>("rpg.casting", ComponentId.Casting, 336, ComponentFlags.Replicated);
+        visitor.Component<EventViews>("rpg.event_views", ComponentId.EventViews, 564, ComponentFlags.Replicated);
     }
 
     private sealed class BuilderSink(GameBuilder game) : IComponentSchemaVisitor

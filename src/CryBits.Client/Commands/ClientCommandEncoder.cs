@@ -204,6 +204,10 @@ public sealed class ClientCommandEncoder
                 && Frame(GameplayCommandKind.MoveItem, new MoveItem(_wireActor.Value, move.Sequence, move.From, move.To, move.Amount), move.Sequence, destination, out error),
             BindHotbarCommand bind => Validate(bind.Actor, bind.Sequence, GameplayCommandKind.BindHotbar, out error)
                 && Frame(GameplayCommandKind.BindHotbar, new BindHotbar(_wireActor.Value, bind.Sequence, bind.HotbarSlot, bind.InventorySlot), bind.Sequence, destination, out error),
+            EventInteractCommand use => Validate(use.Actor, use.Sequence, GameplayCommandKind.EventInteract, out error)
+                && Frame(GameplayCommandKind.EventInteract, new EventInteract(_wireActor.Value, use.Sequence, use.Placement), use.Sequence, destination, out error),
+            EventAnswerCommand answer => Validate(answer.Actor, answer.Sequence, GameplayCommandKind.EventAnswer, out error)
+                && Frame(GameplayCommandKind.EventAnswer, new EventAnswer(_wireActor.Value, answer.Sequence, answer.Step, answer.Choice), answer.Sequence, destination, out error),
             DialogueChooseCommand choose => Validate(choose.Actor, choose.Sequence, GameplayCommandKind.DialogueChoose, out error)
                 && Frame(GameplayCommandKind.DialogueChoose, new DialogueChoose(_wireActor.Value, choose.Sequence, choose.Node, choose.Choice), choose.Sequence, destination, out error),
             _ => Fail(CommandEncodeErrorCode.UnknownCommand, 0, "The value is not a W3-B command contract.", out error),
@@ -692,6 +696,14 @@ public sealed class ClientCommandEncoder
             case BindHotbarCommand bind:
                 kind = GameplayCommandKind.BindHotbar;
                 sequence = bind.Sequence;
+                return true;
+            case EventInteractCommand use:
+                kind = GameplayCommandKind.EventInteract;
+                sequence = use.Sequence;
+                return true;
+            case EventAnswerCommand answer:
+                kind = GameplayCommandKind.EventAnswer;
+                sequence = answer.Sequence;
                 return true;
             case DialogueChooseCommand choose:
                 kind = GameplayCommandKind.DialogueChoose;

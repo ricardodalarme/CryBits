@@ -467,6 +467,58 @@ public sealed partial class ContentProject
             : ApplyEdits(edits);
     }
 
+    /// <summary>Puts a copy of an event on a map.</summary>
+    /// <param name="mapId">The map identity.</param>
+    /// <param name="eventId">The event definition identity.</param>
+    /// <param name="x">The left tile.</param>
+    /// <param name="y">The top tile.</param>
+    /// <param name="width">How many tiles across.</param>
+    /// <param name="height">How many tiles down.</param>
+    /// <returns>The save and validation outcome.</returns>
+    /// <exception cref="ContentToolException">The map, event or size is invalid.</exception>
+    public ContentEditResult PlaceEvent(MapId mapId, Guid eventId, int x, int y, int width = 1, int height = 1)
+    {
+        var map = RequireMap(mapId);
+        if (!Snapshot.Definitions.Events.TryGet(new ContentId<EventDefinition>(eventId), out _))
+        {
+            throw new ContentToolException(
+                "content.event.not-found",
+                FormattableString.Invariant($"No event with id '{eventId:D}' exists."));
+        }
+
+        if (width is < 1 or > EventPlacement.MaxTiles || height is < 1 or > EventPlacement.MaxTiles
+            || !map.Definition.Bounds.Contains(new TilePosition(x, y)))
+        {
+            throw new ContentToolException(
+                "content.event.position",
+                FormattableString.Invariant($"An event needs a tile inside the map and 1 to {EventPlacement.MaxTiles} tiles a side."));
+        }
+
+        var placement = new EventPlacement(
+            Guid.CreateVersion7(), new ContentId<EventDefinition>(eventId), new TilePosition(x, y), width, height);
+        return ApplyEdits([new SetEventPlacementEdit(mapId, placement)]);
+    }
+
+    /// <summary>Removes the event copies that cover a tile.</summary>
+    /// <param name="mapId">The map identity.</param>
+    /// <param name="x">The tile X.</param>
+    /// <param name="y">The tile Y.</param>
+    /// <returns>The save and validation outcome.</returns>
+    /// <exception cref="ContentToolException">No event covers the tile.</exception>
+    public ContentEditResult RemoveEvent(MapId mapId, int x, int y)
+    {
+        ImmutableArray<WorkspaceEdit> edits =
+        [
+            .. RequireMap(mapId).Definition.Events
+                .Where(placement => x >= placement.Position.X && x < placement.Position.X + placement.Width
+                    && y >= placement.Position.Y && y < placement.Position.Y + placement.Height)
+                .Select(placement => (WorkspaceEdit)new RemoveEventPlacementEdit(mapId, placement.Key)),
+        ];
+        return edits.IsEmpty
+            ? throw new ContentToolException("content.event.not-found", FormattableString.Invariant($"No event covers {x},{y}."))
+            : ApplyEdits(edits);
+    }
+
     /// <summary>Places an NPC definition on a free map tile and writes its tile mirror.</summary>
     /// <param name="mapId">The map identity.</param>
     /// <param name="npcId">The NPC definition identity.</param>

@@ -176,7 +176,8 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 & zone.World.Add(handle, new MapAreaContact(0))
                 & zone.World.Add(handle, BuildActiveStatuses(content, spawn, tick))
                 & zone.World.Add(handle, BuildSpellbook(spawn, tick))
-                & zone.World.Add(handle, Casting.Empty);
+                & zone.World.Add(handle, Casting.Empty)
+                & zone.World.Add(handle, default(EventViews));
 
             // A save at no health was written after its death was charged.
             if (components.Vitals.IsDead)

@@ -74,7 +74,7 @@ public sealed class VariableStore
     public const string CharacterSectionName = "rpg.variables";
 
     /// <summary>The maximum number of variables stored per owner.</summary>
-    public const int MaxVariablesPerOwner = 256;
+    public const int MaxVariablesPerOwner = 4096;
 
     /// <summary>The maximum number of world-scoped variables.</summary>
     public const int MaxWorldVariables = 1024;

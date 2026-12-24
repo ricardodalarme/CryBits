@@ -47,6 +47,8 @@ public sealed class ClientRuntime : IReplicaChangeSink
 
     private PredictionQueue? _prediction;
     private ContentRevision _predictionRevision;
+    private readonly EventWalls _eventWalls = new();
+    private MapWalls _walls;
     private ulong _tick;
     private ulong _serverTick;
 
@@ -146,6 +148,10 @@ public sealed class ClientRuntime : IReplicaChangeSink
                 local.Position.Facing);
 
             EnsurePrediction(authoritative);
+            if (Synchronizer.World.TryGet(Synchronizer.LocalPlayerKey, out ReplicaEntity? self))
+            {
+                UpdateEventWalls(map, self.Events);
+            }
 
             if (_prediction is not null)
             {
@@ -223,6 +229,27 @@ public sealed class ClientRuntime : IReplicaChangeSink
         _tick = 0;
     }
 
+    // The events the player sees as solid are walls to the prediction, as they are to the server.
+    private void UpdateEventWalls(MapId map, EventViewsView seen)
+    {
+        if (_content is null || _walls.Map != map)
+        {
+            return;
+        }
+
+        _eventWalls.Reset(_walls, seen.Asks && seen.Map == map);
+        if (seen.Map != map)
+        {
+            return;
+        }
+
+        ContentSnapshot content = _content();
+        foreach (EventSeen one in seen.Seen)
+        {
+            _eventWalls.Add(content, one.Placement, one.Page);
+        }
+    }
+
     private void EnsurePrediction(in Position start)
     {
         if (_content is null || Synchronizer.LocalPlayerKey.IsEmpty)
@@ -246,8 +273,9 @@ public sealed class ClientRuntime : IReplicaChangeSink
         // The client has no simulation handle. The queue only needs a stable, non-none identity, and the
         // wire alias is unique for the life of this session.
         var actor = new EntityHandle(local.WireId.Value, 1);
-        var walls = new MapWalls(new MapCatalogCollision(content.Maps), start.Map);
-        _prediction = new PredictionQueue(actor, start, walls, content.Rules.Movement);
+        _walls = new MapWalls(new MapCatalogCollision(content.Maps), start.Map);
+        _eventWalls.Reset(_walls, held: false);
+        _prediction = new PredictionQueue(actor, start, _eventWalls, content.Rules.Movement);
         _predictionRevision = content.Revision;
     }
 

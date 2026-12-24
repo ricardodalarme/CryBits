@@ -70,10 +70,13 @@ public readonly record struct ReplicaComponentSet(
     /// <summary>The entity's cast and projectiles, or <see langword="null"/> when none is replicated.</summary>
     public CastingView? Casting { get; init; }
 
+    /// <summary>What the player sees of map events, or <see langword="null"/> when unchanged.</summary>
+    public EventViewsView? Events { get; init; }
+
     /// <summary>Returns whether the set carries nothing.</summary>
     public bool IsEmpty =>
         Position is null && Vitals is null && Appearance is null && Inventory is null && InventoryDelta is null
         && Movement is null && Profile is null && Progression is null && Equipment is null && Npc is null
         && GroundItem is null && QuestLog is null && Hotbar is null && CustomVitals is null && ActiveStatuses is null
-        && Spellbook is null && Casting is null;
+        && Spellbook is null && Casting is null && Events is null;
 }

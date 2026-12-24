@@ -72,6 +72,12 @@ public static class MessageIds
 
     /// <summary>A spell was started, cast, interrupted or learned.</summary>
     public const ushort SpellNotice = 60;
+
+    /// <summary>Use a map event.</summary>
+    public const ushort EventInteract = 61;
+
+    /// <summary>Answer a map event.</summary>
+    public const ushort EventAnswer = 62;
     public const ushort Register = 100;
     public const ushort RegisterResult = 101;
     public const ushort CreateCharacter = 102;

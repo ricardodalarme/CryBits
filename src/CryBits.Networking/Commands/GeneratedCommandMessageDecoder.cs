@@ -143,6 +143,8 @@ public sealed class GeneratedCommandMessageDecoder
             GameplayCommandKind.MoveItem => ValidateMoveItem(decoded, expectedActor, out command, out error),
             GameplayCommandKind.BindHotbar => ValidateBindHotbar(decoded, expectedActor, out command, out error),
             GameplayCommandKind.DialogueChoose => ValidateDialogueChoose(decoded, expectedActor, out command, out error),
+            GameplayCommandKind.EventInteract => ValidateEventInteract(decoded, expectedActor, out command, out error),
+            GameplayCommandKind.EventAnswer => ValidateEventAnswer(decoded, expectedActor, out command, out error),
             GameplayCommandKind.AllocateStat => ValidateAllocateStat(decoded, expectedActor, out command, out error),
             GameplayCommandKind.CancelStatus => ValidateCancelStatus(decoded, expectedActor, out command, out error),
             GameplayCommandKind.CastSpell => ValidateCastSpell(decoded, expectedActor, out command, out error),
@@ -616,6 +618,76 @@ public sealed class GeneratedCommandMessageDecoder
             choose.Actor,
             choose.Sequence,
             choose,
+            out command,
+            out error);
+    }
+
+    private static bool ValidateEventInteract(
+        object? decoded,
+        uint expectedActor,
+        out DecodedGameplayCommand command,
+        out GameplayCommandDecodeError error)
+    {
+        if (decoded is not EventInteract interact)
+        {
+            return WrongPayload(out command, out error);
+        }
+
+        if (!ValidateIdentity(interact.Actor, interact.Sequence, expectedActor, out error))
+        {
+            command = default;
+            return false;
+        }
+
+        if (interact.Placement < 0)
+        {
+            return Fail(
+                GameplayCommandDecodeErrorCode.OutOfRange,
+                "An event index must be non-negative.",
+                out command,
+                out error);
+        }
+
+        return Succeed(
+            GameplayCommandKind.EventInteract,
+            interact.Actor,
+            interact.Sequence,
+            interact,
+            out command,
+            out error);
+    }
+
+    private static bool ValidateEventAnswer(
+        object? decoded,
+        uint expectedActor,
+        out DecodedGameplayCommand command,
+        out GameplayCommandDecodeError error)
+    {
+        if (decoded is not EventAnswer answer)
+        {
+            return WrongPayload(out command, out error);
+        }
+
+        if (!ValidateIdentity(answer.Actor, answer.Sequence, expectedActor, out error))
+        {
+            command = default;
+            return false;
+        }
+
+        if (answer.Step < 0 || answer.Choice < -1)
+        {
+            return Fail(
+                GameplayCommandDecodeErrorCode.OutOfRange,
+                "An event step must be non-negative and a choice must be -1 or a non-negative index.",
+                out command,
+                out error);
+        }
+
+        return Succeed(
+            GameplayCommandKind.EventAnswer,
+            answer.Actor,
+            answer.Sequence,
+            answer,
             out command,
             out error);
     }

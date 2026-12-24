@@ -4,6 +4,7 @@ using CryBits.Client.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
+using CryBits.Rendering.Views;
 using Microsoft.Xna.Framework.Input;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
 
@@ -20,6 +21,8 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
     private readonly List<DialogueChoiceOption> _dialogueChoices = [];
     private bool _dialogueWaiting;
     private bool _dialogueSingleLine;
+    private EventViewsView _event = EventViewsView.Empty;
+    private bool _eventOpen;
     private int _dialogueNode;
     private int _dialogueSelected = -1;
     private string _dialogueSpeakerName = string.Empty;
@@ -44,6 +47,9 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
 
     /// <summary>Whether the last answer was sent and the server has not answered yet.</summary>
     public bool DialogueWaiting => _dialogueWaiting;
+
+    /// <summary>Whether what is on screen comes from a map event.</summary>
+    public bool ShowsEvent => _eventOpen;
 
     /// <summary>Whether the open dialogue is the single line of an NPC without a conversation.</summary>
     public bool DialogueSingleLine => _dialogueSingleLine;
@@ -107,7 +113,15 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
             if (_dialogueChoices[index].Choice == choice)
             {
                 _dialogueSelected = index;
-                SendDialogueChoice(_dialogueNode, choice);
+                if (_eventOpen)
+                {
+                    SendEventAnswer(choice);
+                }
+                else
+                {
+                    SendDialogueChoice(_dialogueNode, choice);
+                }
+
                 return;
             }
         }
@@ -131,6 +145,12 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
     {
         if (!IsOpen || _dialogueWaiting)
         {
+            return;
+        }
+
+        if (_eventOpen && _dialogueChoices.Count == 0)
+        {
+            SendEventAnswer(EventAnswerCommand.Continue);
             return;
         }
 
@@ -159,6 +179,17 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
             return;
         }
 
+        if (_eventOpen)
+        {
+            // An event is left by answering it: a question has to be answered.
+            if (_dialogueChoices.Count == 0)
+            {
+                SendEventAnswer(EventAnswerCommand.Continue);
+            }
+
+            return;
+        }
+
         if (_dialogueSingleLine)
         {
             CloseDialogue();
@@ -171,7 +202,7 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
     /// <summary>Leaves the open conversation, or closes a single line without a server request.</summary>
     public void LeaveDialogue()
     {
-        if (!IsOpen || _dialogueWaiting)
+        if (!IsOpen || _dialogueWaiting || _eventOpen)
         {
             return;
         }
@@ -242,8 +273,87 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
         base.IsOpen = true;
     }
 
+    /// <inheritdoc />
+    public override void Update()
+    {
+        var seen = Context.Self?.Events ?? EventViewsView.Empty;
+        if (seen.Prompt == _event.Prompt && seen.PromptPage == _event.PromptPage
+            && seen.PromptStep == _event.PromptStep && seen.PromptChoices == _event.PromptChoices)
+        {
+            return;
+        }
+
+        _event = seen;
+        if (seen.Asks)
+        {
+            ShowEvent(seen);
+        }
+        else if (_eventOpen)
+        {
+            CloseDialogue();
+        }
+    }
+
+    private void ShowEvent(EventViewsView seen)
+    {
+        ContentSnapshot content = Context.Content;
+        if (!content.Definitions.Events.TryGet(seen.Prompt, out var definition)
+            || seen.PromptPage >= definition.Pages.Length)
+        {
+            return;
+        }
+
+        var program = EventProgram.Compile(definition.Pages[seen.PromptPage].Commands);
+        if ((uint)seen.PromptStep >= (uint)program.Length)
+        {
+            return;
+        }
+
+        _dialogueChoices.Clear();
+        switch (program[seen.PromptStep].Command)
+        {
+            case SayCommand say:
+                _dialogueText = Context.Texts.Text(say.Text);
+                break;
+            case ChoicesCommand question:
+                _dialogueText = Context.Texts.Text(question.Text);
+                for (var index = 0; index < question.Choices.Length; index++)
+                {
+                    if ((seen.PromptChoices & (1 << index)) != 0)
+                    {
+                        _dialogueChoices.Add(
+                            new DialogueChoiceOption(index, Context.Texts.Text(question.Choices[index].Text)));
+                    }
+                }
+
+                break;
+            default:
+                return;
+        }
+
+        _eventOpen = true;
+        _dialogueSingleLine = false;
+        _dialogueSpeakerName = Context.Texts.Text(definition.Name);
+        _dialogueSelected = _dialogueChoices.Count > 0 ? 0 : -1;
+        _dialogueWaiting = false;
+        base.IsOpen = true;
+    }
+
+    private void SendEventAnswer(int choice)
+    {
+        if (_dialogueWaiting)
+        {
+            return;
+        }
+
+        _dialogueWaiting = true;
+        var step = _event.PromptStep;
+        _ = Context.Requests.Run(() => CompleteAsync(() => Context.Session.AnswerEventAsync(step, choice)));
+    }
+
     private void CloseDialogue()
     {
+        _eventOpen = false;
         base.IsOpen = false;
         _dialogueWaiting = false;
         _dialogueSingleLine = false;
@@ -262,15 +372,15 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
         }
 
         _dialogueWaiting = true;
-        _ = Context.Requests.Run(() => CompleteDialogueChoiceAsync(node, choice));
+        _ = Context.Requests.Run(() => CompleteAsync(() => Context.Session.ChooseDialogueAsync(node, choice)));
     }
 
-    private async Task CompleteDialogueChoiceAsync(int node, int choice)
+    private async Task CompleteAsync(Func<Task<ClientCommandResult>> send)
     {
         ClientCommandResult result;
         try
         {
-            result = await Context.Session.ChooseDialogueAsync(node, choice);
+            result = await send();
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
@@ -377,6 +487,10 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
 
     private string DialogueStatus() =>
         _dialogueWaiting ? Context.Texts.Local("ui.common.waiting", "Waiting for the server...")
+        : _eventOpen
+            ? _dialogueChoices.Count == 0
+                ? Context.Texts.Local("ui.dialogue.continue", "Press Enter, E or Escape to continue.")
+                : Context.Texts.Local("ui.dialogue.answer", "Choose with the mouse, arrows and Enter, or 1-8.")
         : _dialogueSingleLine
             ? Context.Texts.Local("ui.dialogue.continue", "Press Enter, E or Escape to continue.")
             : _dialogueChoices.Count == 0

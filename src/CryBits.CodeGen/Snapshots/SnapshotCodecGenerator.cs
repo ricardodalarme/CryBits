@@ -40,6 +40,7 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
         ("CryBits.Contracts.Components.ActiveStatuses", ["Capacity", "ActiveCount", "Slots"]),
         ("CryBits.Contracts.Components.Spellbook", ["Capacity", "Slots"]),
         ("CryBits.Contracts.Components.Casting", ["ProjectileCapacity", "Spell", "Target", "StartTick", "FinishTick", "StartX", "StartY", "IsCasting", "Projectiles"]),
+        ("CryBits.Contracts.Components.EventViews", ["Capacity", "Map", "Count", "Prompt"]),
         ("CryBits.Contracts.Components.Progression", ["Experience", "Level", "StatPoints", "Strength", "Endurance", "Intelligence", "Agility", "Will", "CustomStats"]),
         ("CryBits.Contracts.Components.Combat", ["LastAttackTick", "CooldownTicks", "FightUntilTick", "LastHitTick"]),
         ("CryBits.Contracts.Components.Aggro", ["Threat", "LastUpdatedTick"]),
@@ -252,6 +253,35 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
                 }
 
                 return GuidSize + (2 * sizeof(long)) + 1 + (count * (GuidSize + (4 * sizeof(int))));
+            }
+
+            /// <summary>Returns the encoded size of an <see cref="EventViews"/> body.</summary>
+            public static int EventViewsBodySize(in EventViews value) =>
+                (2 * GuidSize) + 2 + (2 * sizeof(int)) + (value.Count * sizeof(uint));
+
+            /// <summary>Writes the pages a player sees and what an event asks them.</summary>
+            public static void WriteEventViews(IBufferWriter<byte> writer, in EventViews value)
+            {
+                ArgumentNullException.ThrowIfNull(writer);
+                var size = EventViewsBodySize(in value);
+                Span<byte> body = writer.GetSpan(size);
+                value.Map.Value.TryWriteBytes(body.Slice(0, GuidSize));
+                var prompt = value.Prompt;
+                prompt.Event.Value.TryWriteBytes(body.Slice(GuidSize, GuidSize));
+                body[2 * GuidSize] = (byte)value.Count;
+                body[(2 * GuidSize) + 1] = (byte)prompt.Page;
+                BinaryPrimitives.WriteInt32LittleEndian(body.Slice((2 * GuidSize) + 2), prompt.Step);
+                BinaryPrimitives.WriteInt32LittleEndian(body.Slice((2 * GuidSize) + 2 + sizeof(int)), prompt.Choices);
+                var offset = (2 * GuidSize) + 2 + (2 * sizeof(int));
+                for (var i = 0; i < value.Count; i++)
+                {
+                    var view = value[i];
+                    BinaryPrimitives.WriteUInt32LittleEndian(
+                        body.Slice(offset), ((uint)view.Placement << 8) | (byte)view.Page);
+                    offset += sizeof(uint);
+                }
+
+                writer.Advance(size);
             }
 
             /// <summary>The size of a <c>Combat</c> body.</summary>

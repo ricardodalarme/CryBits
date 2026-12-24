@@ -90,4 +90,7 @@ public enum CommandRejectionReason
 
     /// <summary>The caster is already preparing a spell.</summary>
     AlreadyCasting = 25,
+
+    /// <summary>Another player is using it.</summary>
+    Busy = 26,
 }
