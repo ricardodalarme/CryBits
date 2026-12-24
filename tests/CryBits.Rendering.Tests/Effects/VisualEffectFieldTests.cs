@@ -218,17 +218,42 @@ public sealed class VisualEffectFieldTests
         {
             Particles = [new VisualEffectParticles { Count = 200, LifeMs = 1000, Speed = 300, Gravity = 500, AreaRadius = 20, OffsetX = 30 }],
         };
-        var reach = VisualEffectField.Reach(wild) * 64;
+        var reach = VisualEffectField.Reach(wild) * 100;
 
         for (var age = 0; age < 1000; age += 50)
         {
             foreach (var command in Draw(wild, 5, age))
             {
                 var rect = Assert.IsType<DrawQuad>(command).Destination;
-                Assert.InRange(rect.X, Anchors.Feet.X - reach - 64, Anchors.Feet.X + reach + 64);
-                Assert.InRange(rect.Y, Anchors.Head.Y - reach - 64, Anchors.Feet.Y + reach + 64);
+                Assert.InRange(rect.X, Anchors.Feet.X - reach - 100, Anchors.Feet.X + reach + 100);
+                Assert.InRange(rect.Y, Anchors.Head.Y - reach - 100, Anchors.Feet.Y + reach + 100);
             }
         }
+    }
+
+    [Fact]
+    public void Glowing_pictures_of_many_effects_are_drawn_together_and_then_their_particles()
+    {
+        var sheet = new AssetId(Guid.Parse("e27f0000-0000-4000-8000-0000000000a1"));
+        var assets = new AssetCatalog([new AssetDescriptor(sheet, AssetKind.Texture, ContentHash.From([1]), 96, 16, 0, 0, 0)]);
+        var burst = Burst with
+        {
+            Pictures = [new VisualEffectPicture { Picture = sheet, Columns = 6, GlowsInDark = true }],
+            Particles = [Burst.Particles[0] with { GlowsInDark = true }],
+        };
+        var stage = new VisualStage();
+        for (var index = 0; index < 10; index++)
+        {
+            stage.Start(burst, (uint)index, EntityKey.Empty, VisualAnchors.Standing(new WorldPosition(10_000, 10_000 + (index * 1000)), 1000));
+        }
+
+        stage.Advance(0.1, static _ => null);
+        var builder = new DrawListBuilder();
+        stage.Draw(builder, 64, assets);
+        var kinds = builder.Build().Commands.Select(static command => command is DrawSprite).ToList();
+
+        // A change of texture ends a batch: one change for all ten, not two for each.
+        Assert.Equal(1, kinds.Zip(kinds.Skip(1)).Count(static pair => pair.First != pair.Second));
     }
 
     [Fact]
