@@ -15,9 +15,9 @@
       },
       "baseVitals": {
         "hp": 130,
-        "mp": 0,
+        "mp": 40,
         "maxHp": 130,
-        "maxMp": 0
+        "maxMp": 40
       },
       "startingItems": [
         {
@@ -144,9 +144,9 @@
       },
       "baseVitals": {
         "hp": 105,
-        "mp": 0,
+        "mp": 60,
         "maxHp": 105,
-        "maxMp": 0
+        "maxMp": 60
       },
       "startingItems": [
         {
@@ -272,9 +272,9 @@
       },
       "baseVitals": {
         "hp": 115,
-        "mp": 0,
+        "mp": 50,
         "maxHp": 115,
-        "maxMp": 0
+        "maxMp": 50
       },
       "startingItems": [
         {
