@@ -63,7 +63,11 @@ internal static class ClassChange
         if (world.Has<Appearance>(handle))
         {
             using var write = world.Write<Appearance>(handle);
-            write.Value = write.Value with { Sprite = definition.Sprite, Look = default };
+            write.Value = write.Value with
+            {
+                Sprite = definition.Sprite,
+                Look = definition.Looks.IsEmpty ? default : definition.Looks[0].Id,
+            };
         }
 
         using (var write = world.Write<ProgressionComponent>(handle))

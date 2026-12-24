@@ -145,7 +145,10 @@ public sealed class CharacterSpawner : ICharacterSpawner
             Gender: 0,
             Hair: 0,
             Body: 0,
-            Look: new ContentId<LookDefinition>(spawn.State.LookId ?? Guid.Empty));
+            // After a change of class the saved look may not be one the class offers.
+            Look: spawn.State.LookId is { } saved && !classDefinition.Looks.IsEmpty && !classDefinition.TryGetLook(saved, out _)
+                ? classDefinition.Looks[0].Id
+                : new ContentId<LookDefinition>(spawn.State.LookId ?? Guid.Empty));
 
         EntityHandle handle = EntityHandle.None;
         var indexed = false;

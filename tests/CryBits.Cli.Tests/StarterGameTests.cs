@@ -47,7 +47,7 @@ public sealed class StarterGameTests
                 new ContentId<WeatherDefinition>(Guid.Parse("5eaa0000-0000-4000-8000-000000000003")));
             Assert.NotNull(storm.Sound);
             Assert.NotNull(storm.Thunder);
-            Assert.Equal(3, game.Definitions.Classes.Items.Count);
+            Assert.Equal(4, game.Definitions.Classes.Items.Count);
             Assert.Equal(26, game.Definitions.Items.Items.Count);
             Assert.Equal(4, game.Definitions.Statuses.Items.Count);
             Assert.Single(game.Definitions.Shops.Items);

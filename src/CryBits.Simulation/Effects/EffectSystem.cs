@@ -444,6 +444,15 @@ public sealed class EffectSystem : ISystem
                 return CommandRejectionReason.RequirementNotMet;
             }
 
+            // Nor may a paid reset take the price when there is nothing to give back.
+            if (planned.Effect is ResetStatsEffect
+                && world.Has<Progression>(recipient)
+                && Systems.Progression.ClassChange.Refund(world.Read<Progression>(recipient)).StatPoints
+                    == world.Read<Progression>(recipient).StatPoints)
+            {
+                return CommandRejectionReason.InvalidState;
+            }
+
             var (item, amount) = planned.Effect switch
             {
                 GiveItemEffect give => (give.Item, give.Amount),
