@@ -60,7 +60,7 @@ public sealed class SpellSystemTests
             {
                 FairPlay = new FairPlayRules { PlayersCanFight = duel, ProtectionSeconds = 0 },
             };
-            var content = CoreSystemTestKit.NewContent(rules, blocked: blocked);
+            var content = CoreSystemTestKit.NewContent(rules, blocked: blocked, includeWarpMap: true);
             content = content.WithDefinitions(content.Definitions with
             {
                 Spells = new DefinitionCatalog<SpellDefinition>([Bolt, Slow, Whirl, Arrow, Dash, Mend]),
@@ -195,6 +195,28 @@ public sealed class SpellSystemTests
         }
 
         Assert.Equal(hp, field.Hp(bruna));
+        Assert.All(field.World.Read<Casting>(alice).Projectiles.ToArray(), shot => Assert.True(shot.IsEmpty));
+    }
+
+    [Fact]
+    public void A_projectile_does_not_follow_its_caster_to_another_map()
+    {
+        var field = new Field();
+        var alice = field.Caster(1, 2, 2);
+        var bruna = field.Caster(2, 2, 6);
+        field.Cast(alice, Arrow, EntityHandle.None, 1000);
+        foreach (var entity in new[] { alice, bruna })
+        {
+            using var write = field.World.Write<Position>(entity);
+            write.Value = write.Value with { Map = CoreSystemTestKit.WarpMap };
+        }
+
+        for (var tick = 1001; tick < 1006; tick++)
+        {
+            field.Run(tick);
+        }
+
+        Assert.Equal(100, field.Hp(bruna));
         Assert.All(field.World.Read<Casting>(alice).Projectiles.ToArray(), shot => Assert.True(shot.IsEmpty));
     }
 

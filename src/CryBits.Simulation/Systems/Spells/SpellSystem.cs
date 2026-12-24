@@ -814,7 +814,8 @@ public sealed class SpellSystem : ISystem
             velocityY,
             spell.RangeTiles * WorldUnits.PerTile,
             1 + spell.ProjectilePierce,
-            EntityHandle.None));
+            EntityHandle.None,
+            position.Map));
     }
 
     private static (int X, int Y) Velocity(long x, long y, int speed)
@@ -857,7 +858,13 @@ public sealed class SpellSystem : ISystem
             return default;
         }
 
-        var map = world.Read<Position>(caster).Map;
+        // Fight rules compare the two characters, so a shot ends when its caster leaves the map.
+        var map = shot.Map;
+        if (world.Read<Position>(caster).Map != map)
+        {
+            return default;
+        }
+
         if (!shot.Target.IsNone
             && world.Entities.IsAlive(shot.Target)
             && world.Has<Position>(shot.Target)
