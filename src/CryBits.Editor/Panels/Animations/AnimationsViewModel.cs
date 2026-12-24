@@ -76,6 +76,7 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
         PlayPauseCommand = new RelayCommand(() => IsPlaying = !IsPlaying);
         StepCommand = new RelayCommand(Step);
         InitializeEditing();
+        InitializeAnchors();
     }
 
     /// <summary>Raised after an edit, so the shell validates.</summary>
@@ -449,10 +450,9 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
 
         var first = clips[0].Directions[0][0];
         var (kept, dropped) = OtherClips(asset, clips[0].Directions.Count, first);
-        var cut = SheetPatterns.Build([.. clips, .. kept]);
-
-        // A pivot the maker already has for pictures of this size stays.
+        // A pivot, and the hands and heads, the maker already has for pictures of this size stay.
         var sameSize = asset.Frames is [var old, ..] && old.Width == first.Width && old.Height == first.Height;
+        var cut = SheetPatterns.Build([.. clips, .. kept], sameSize ? asset.SpriteSheet?.Anchors ?? default : default);
         var (x, y) = sameSize && (asset.PivotX, asset.PivotY) != (0, 0)
             ? (asset.PivotX, asset.PivotY)
             : SheetPatterns.Pivot(first.Width, first.Height, _tileSize);

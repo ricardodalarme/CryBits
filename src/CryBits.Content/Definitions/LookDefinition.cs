@@ -1,3 +1,4 @@
+using CryBits.Content.Assets;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 
@@ -78,6 +79,12 @@ public sealed record LookLayer
 
     /// <summary>The colour multiplied into the layer, or <see langword="null"/> for no tint.</summary>
     public LookTint? Tint { get; init; }
+
+    /// <summary>
+    /// Where the layer is held. <see cref="AnchorPoint.None"/> draws it picture by picture over the body;
+    /// otherwise it follows the body's hand or head, so one picture is enough for a weapon or a hat.
+    /// </summary>
+    public AnchorPoint HeldAt { get; init; }
 
     /// <summary>The sort order of the layer; lower values draw first.</summary>
     public int Order { get; init; }

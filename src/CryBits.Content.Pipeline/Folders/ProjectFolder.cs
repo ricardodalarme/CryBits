@@ -856,6 +856,27 @@ public sealed class ProjectFolder
                     return (JsonNode)written;
                 })]),
             };
+
+            if (sheet.Anchors.Length > 0)
+            {
+                json["sheet"]!["anchors"] = new JsonArray([.. sheet.Anchors.Select(static anchor =>
+                {
+                    var entry = new JsonObject
+                    {
+                        ["pictureX"] = anchor.PictureX,
+                        ["pictureY"] = anchor.PictureY,
+                        ["point"] = anchor.Point.ToString().ToLowerInvariant(),
+                        ["x"] = anchor.X,
+                        ["y"] = anchor.Y,
+                    };
+                    if (anchor.Mirrored)
+                    {
+                        entry["mirrored"] = true;
+                    }
+
+                    return (JsonNode)entry;
+                })]);
+            }
         }
 
         return json;

@@ -610,6 +610,8 @@ internal sealed class LookLayerDto
     public int? Order { get; set; }
 
     public List<int>? DirectionOrder { get; set; }
+
+    public string? HeldAt { get; set; }
 }
 
 internal sealed class LookTintDto
@@ -1596,6 +1598,23 @@ internal sealed class SpriteSheetDto
     public int? Directions { get; set; }
 
     public List<SpriteSheetAnimationDto>? Animations { get; set; }
+
+    public List<SheetAnchorDto>? Anchors { get; set; }
+}
+
+internal sealed class SheetAnchorDto
+{
+    public int PictureX { get; set; }
+
+    public int PictureY { get; set; }
+
+    public bool Mirrored { get; set; }
+
+    public string? Point { get; set; }
+
+    public int X { get; set; }
+
+    public int Y { get; set; }
 }
 
 internal sealed class SpriteSheetAnimationDto

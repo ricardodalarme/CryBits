@@ -41,6 +41,32 @@ public enum AnimationMarkKind : byte
 /// </param>
 public readonly record struct AnimationMark(int Step, AnimationMarkKind Kind, Guid Reference = default);
 
+/// <summary>A place on a character that something can be drawn at.</summary>
+public enum AnchorPoint : byte
+{
+    /// <summary>No place: a layer drawn picture by picture over the body.</summary>
+    None = 0,
+
+    /// <summary>The hand, for weapons and tools.</summary>
+    Hand = 1,
+
+    /// <summary>The head, for hats and helmets.</summary>
+    Head = 2,
+}
+
+/// <summary>Where a place is on one picture of a sheet.</summary>
+/// <remarks>
+/// A picture is named by where it is cut from and whether it is flipped, so the place stays with it
+/// however animations are put together.
+/// </remarks>
+/// <param name="PictureX">The left edge of the picture on the sheet.</param>
+/// <param name="PictureY">The top edge of the picture on the sheet.</param>
+/// <param name="Mirrored">Whether the picture is the flipped one.</param>
+/// <param name="Point">Which place.</param>
+/// <param name="X">Pixels from the left of the picture, as it shows.</param>
+/// <param name="Y">Pixels from the top of the picture.</param>
+public readonly record struct SheetAnchor(int PictureX, int PictureY, bool Mirrored, AnchorPoint Point, int X, int Y);
+
 /// <summary>
 /// One named animation of a sprite sheet.
 /// </summary>
@@ -188,6 +214,7 @@ public sealed record SpriteSheetDefinition
     /// <summary>Creates a sprite sheet definition.</summary>
     /// <param name="directions">The number of directions the sheet declares.</param>
     /// <param name="animations">The named animations. Names must be unique and non-empty.</param>
+    /// <param name="anchors">Where the hand and head are on the pictures.</param>
     /// <exception cref="ArgumentException">
     /// <paramref name="directions"/> is not defined, <paramref name="animations"/> is empty, a name
     /// repeats, no animation is named <see cref="IdleAnimationName"/>, or an animation does not
@@ -195,7 +222,8 @@ public sealed record SpriteSheetDefinition
     /// </exception>
     public SpriteSheetDefinition(
         SpriteSheetDirections directions,
-        ImmutableArray<SpriteSheetAnimation> animations)
+        ImmutableArray<SpriteSheetAnimation> animations,
+        ImmutableArray<SheetAnchor> anchors = default)
     {
         if (!Enum.IsDefined(directions))
         {
@@ -257,8 +285,17 @@ public sealed record SpriteSheetDefinition
             }
         }
 
+        foreach (var anchor in anchors.IsDefault ? [] : anchors)
+        {
+            if (anchor.Point is AnchorPoint.None || !Enum.IsDefined(anchor.Point))
+            {
+                throw new ArgumentException("An anchor names the hand or the head.", nameof(anchors));
+            }
+        }
+
         Directions = directions;
         Animations = animations;
+        Anchors = anchors.IsDefault ? [] : anchors;
     }
 
     /// <summary>The number of directions the sheet declares.</summary>
@@ -266,6 +303,34 @@ public sealed record SpriteSheetDefinition
 
     /// <summary>The named animations, in authored order.</summary>
     public ImmutableArray<SpriteSheetAnimation> Animations { get; }
+
+    /// <summary>Where the hand and head are on the pictures.</summary>
+    public ImmutableArray<SheetAnchor> Anchors { get; }
+
+    /// <summary>
+    /// Where a place is on a picture. A flipped picture without its own takes the unflipped one, flipped.
+    /// </summary>
+    /// <param name="frame">The picture.</param>
+    /// <param name="point">The place.</param>
+    /// <returns>Pixels from the picture's top left, or <see langword="null"/> when not set.</returns>
+    public (int X, int Y)? AnchorOn(AnimationFrame frame, AnchorPoint point)
+    {
+        (int X, int Y)? flipped = null;
+        foreach (var anchor in Anchors)
+        {
+            if (anchor.Point == point && anchor.PictureX == frame.X && anchor.PictureY == frame.Y)
+            {
+                if (anchor.Mirrored == frame.Mirrored)
+                {
+                    return (anchor.X, anchor.Y);
+                }
+
+                flipped = (frame.Width - anchor.X, anchor.Y);
+            }
+        }
+
+        return flipped;
+    }
 
     /// <summary>Looks up a named animation.</summary>
     /// <param name="name">The animation name.</param>

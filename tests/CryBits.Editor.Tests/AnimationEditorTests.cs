@@ -339,6 +339,43 @@ public sealed class AnimationEditorTests : IDisposable
     });
 
     [Fact]
+    public Task Hand_and_head_points_are_set_saved_and_stay_with_their_picture() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var game = StarterGameCopy.Create();
+        using var provider = Build(out var shell);
+        await shell.OpenProjectAsync(game, ct);
+        var module = shell.Modules.OfType<AnimationsViewModel>().Single();
+        module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
+        module.SelectedClip = "attack";
+        module.SelectedStep = 1;
+        var picture = module.StepPicture!.Value;
+        Assert.False(module.HasOwnAnchor);
+
+        module.PlacePoint(3, 5);
+        Assert.Equal((3, 5), module.StepAnchor);
+        module.Milliseconds = 500;
+        Assert.Equal((3, 5), module.StepAnchor);
+        module.SelectedPoint = "Head";
+        module.PlacePoint(7, 1);
+        module.CopyPointCommand.Execute(null);
+        module.SelectedStep = 0;
+        Assert.Equal((7, 1), module.StepAnchor);
+        await shell.SaveAsync(ct);
+        Assert.Equal("Saved.", shell.StatusMessage);
+
+        var saved = ProjectFolder.Open(game).Snapshot.Assets.Get(module.Shown!.Id).SpriteSheet!;
+        Assert.Equal((3, 5), saved.AnchorOn(picture, AnchorPoint.Hand));
+        Assert.Equal((7, 1), saved.AnchorOn(picture, AnchorPoint.Head));
+
+        module.SelectedStep = 1;
+        module.SelectedPoint = "Hand";
+        module.RemovePointCommand.Execute(null);
+        Assert.False(module.HasOwnAnchor);
+        Directory.Delete(game, recursive: true);
+    });
+
+    [Fact]
     public Task The_screen_shows_the_sheet_and_every_direction() => AvaloniaTestHost.RunAsync(async () =>
     {
         var ct = TestContext.Current.CancellationToken;

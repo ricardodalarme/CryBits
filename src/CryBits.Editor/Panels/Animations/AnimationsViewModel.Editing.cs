@@ -327,7 +327,7 @@ public sealed partial class AnimationsViewModel
             return;
         }
 
-        var cut = SheetPatterns.Build(clips);
+        var cut = SheetPatterns.Build(clips, asset.SpriteSheet?.Anchors ?? default);
         Status = said;
         _session.Apply(new SetSheetAnimationsEdit(asset.Id, cut.Frames, cut.Sheet, asset.PivotX, asset.PivotY));
         EditStaged?.Invoke(this, EventArgs.Empty);

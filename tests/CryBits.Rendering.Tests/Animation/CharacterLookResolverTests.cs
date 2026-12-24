@@ -328,6 +328,57 @@ public sealed class CharacterLookResolverTests
         Assert.Equal(new Rgba(255, 128, 0, 255), draws[1].Tint);
     }
 
+    /// <summary>A held picture follows the body's hand and is flipped when the character faces left.</summary>
+    [Theory]
+    [InlineData(Direction.Right, false, 8 + 2)]
+    [InlineData(Direction.Left, true, 8 + 2)]
+    public void A_held_layer_follows_the_hand(Direction facing, bool mirrored, int handY)
+    {
+        var row = facing == Direction.Right ? 1 : 3;
+        var body = Sheet(BodySheet, "body");
+        var held = new AssetDescriptor(
+            WeaponSheet, AssetKind.Texture, ContentHash.FromUtf8("sword"), 6, 4, 0, 0, 0, [], null);
+        var assets = new AssetCatalog(
+        [
+            new AssetDescriptor(
+                body.Id, body.Kind, body.ContentHash, body.Width, body.Height, body.PivotX, body.PivotY, 0, body.Frames,
+                new SpriteSheetDefinition(
+                    body.SpriteSheet!.Directions,
+                    body.SpriteSheet.Animations,
+                    [new SheetAnchor(0, row * FrameSize, false, AnchorPoint.Hand, 12, handY)])),
+            held,
+        ]);
+        var definitions = new DefinitionSet(
+            new DefinitionCatalog<ClassDefinition>([]),
+            new DefinitionCatalog<ItemDefinition>(
+            [
+                Definitions.Items.Items.Single(item => item.Id == Sword) with
+                {
+                    Appearance = new ItemAppearance
+                    {
+                        AddLayers = [new LookLayer { Role = LookLayerRole.Weapon, Sheet = WeaponSheet, Order = 30, HeldAt = AnchorPoint.Hand }],
+                    },
+                },
+            ]),
+            new DefinitionCatalog<NpcDefinition>([]),
+            new DefinitionCatalog<ShopDefinition>([]),
+            new DefinitionCatalog<TilesetDefinition>([]));
+        var entity = Player(facing, look: default, new InventoryView([new InventorySlotView(Sword, 1)]));
+        entity = Spawn(
+            EntityKind.Player, facing, new AppearanceView(BodySheet, 0, 0, 0, 0), new ProfileView("Aria", Class),
+            entity.Equipment);
+
+        var layers = CharacterLookResolver.ResolveLayers(
+            entity, assets, definitions, cue: null, tick: 0, new WorldPosition(0, 0), WorldUnitsPerPixel);
+
+        var sword = layers.Single(layer => layer.Sheet == WeaponSheet);
+        Assert.Equal(mirrored, sword.Mirrored);
+        // The middle of the 6 x 4 picture is on the hand; the body's pivot is at 8, 10.
+        Assert.Equal(
+            new RectF((12 - 8 - 3) * WorldUnitsPerPixel, (handY - 10 - 2) * WorldUnitsPerPixel, 6 * WorldUnitsPerPixel, 4 * WorldUnitsPerPixel),
+            sword.Destination);
+    }
+
     private static ResolvedLookLayer[] Resolve(ReplicaEntity entity) =>
         CharacterLookResolver.ResolveLayers(
             entity,

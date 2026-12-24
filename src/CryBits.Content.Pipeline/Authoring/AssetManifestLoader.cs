@@ -450,9 +450,28 @@ internal static class AssetManifestLoader
             return null;
         }
 
+        var anchors = ImmutableArray.CreateBuilder<SheetAnchor>();
+        foreach (var anchor in dto.Anchors ?? [])
+        {
+            if (anchor is null
+                || !Enum.TryParse<AnchorPoint>(anchor.Point, ignoreCase: true, out var point)
+                || point is AnchorPoint.None
+                || !Enum.IsDefined(point))
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    "A sheet anchor has no place the game knows.",
+                    sheetSource,
+                    "Give each anchor a 'point' of hand or head.");
+                return null;
+            }
+
+            anchors.Add(new SheetAnchor(anchor.PictureX, anchor.PictureY, anchor.Mirrored, point, anchor.X, anchor.Y));
+        }
+
         try
         {
-            var definition = new SpriteSheetDefinition(directions, animations.ToImmutable());
+            var definition = new SpriteSheetDefinition(directions, animations.ToImmutable(), anchors.ToImmutable());
             definition.ValidateFrames(frameCount);
             return definition;
         }
