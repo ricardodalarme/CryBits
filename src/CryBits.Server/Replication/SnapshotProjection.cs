@@ -181,6 +181,9 @@ public sealed class SnapshotProjection
     /// <param name="baselineInventory">
     /// The last inventory state the observer acknowledged for this entity, or <see langword="null"/> to send a full inventory.
     /// </param>
+    /// <param name="forceInventorySlotMask">
+    /// Bitmask of inventory slots touched by unacknowledged snapshots that must be re-emitted even if equal to <paramref name="baselineInventory"/>.
+    /// </param>
     /// <returns>
     /// <see cref="ProjectionStatus.Empty"/> when no replicated component changed,
     /// <see cref="ProjectionStatus.Encoded"/> when a body was written, or an invariant failure.
@@ -191,7 +194,8 @@ public sealed class SnapshotProjection
         EntityKind kind,
         BitSet256 changed,
         bool isOwner,
-        InventoryState? baselineInventory = null)
+        InventoryState? baselineInventory = null,
+        uint forceInventorySlotMask = 0)
     {
         ArgumentNullException.ThrowIfNull(zone);
 
@@ -218,7 +222,7 @@ public sealed class SnapshotProjection
                 continue;
             }
 
-            WriteOne(zone, handle, kind, componentId, isOwner, baselineInventory);
+            WriteOne(zone, handle, kind, componentId, isOwner, baselineInventory, forceInventorySlotMask);
         }
 
         return _writer.Mask == 0
@@ -249,13 +253,15 @@ public sealed class SnapshotProjection
     /// <param name="componentId">The wire component id.</param>
     /// <param name="isOwner">Whether the observer owns the entity.</param>
     /// <param name="baselineInventory">The last inventory state acknowledged by the observer, if any.</param>
+    /// <param name="forceInventorySlotMask">Bitmask of inventory slots touched by unacknowledged snapshots.</param>
     private void WriteOne(
         ZoneState zone,
         EntityHandle handle,
         EntityKind kind,
         ushort componentId,
         bool isOwner,
-        InventoryState? baselineInventory = null)
+        InventoryState? baselineInventory = null,
+        uint forceInventorySlotMask = 0)
     {
         switch (componentId)
         {
@@ -324,9 +330,9 @@ public sealed class SnapshotProjection
                 {
                     InventoryState current = zone.World.Read<InventoryState>(handle);
                     if (baselineInventory is { } previous
-                        && SnapshotComponentBodyCodec.InventoryDeltaBodySize(previous, current) < SnapshotComponentBodyCodec.InventoryBodySize)
+                        && SnapshotComponentBodyCodec.InventoryDeltaBodySize(previous, current, forceInventorySlotMask) < SnapshotComponentBodyCodec.InventoryBodySize)
                     {
-                        _writer.WriteInventoryDelta(previous, current);
+                        _writer.WriteInventoryDelta(previous, current, forceInventorySlotMask);
                     }
                     else
                     {

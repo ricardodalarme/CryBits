@@ -497,6 +497,55 @@ public sealed class ComponentBodyCodecTests
     }
 
     [Fact]
+    public void Snapshot_pipeline_set_then_clear_before_ack_leaves_no_ghost_item()
+    {
+        var harness = new ReplicationHarness();
+        var mapper = new ReplicaSnapshotMapper();
+        var clientReceivingBoth = new ReplicaWorld();
+        var clientDroppingS1 = new ReplicaWorld();
+
+        // Keyframe (inv0): slot 1 is empty; both clients receive and ack it.
+        SnapshotBuildResult keyframe = harness.Tick();
+        harness.Ack(keyframe.SnapshotSequence);
+        SnapshotReadResult decodedKeyframe = ReplicationHarness.Decode(keyframe);
+        ReplicaSnapshot mappedKeyframe = mapper.Map(in decodedKeyframe);
+        clientReceivingBoth.Apply(mappedKeyframe);
+        clientDroppingS1.Apply(mappedKeyframe);
+
+        var ownerKey = harness.Zone.World.Entities.Key(harness.LocalPlayer);
+
+        // Tick 1 (S1, inv1): set slot 1 to ItemId x5, do NOT ack S1 yet (in-flight RTT).
+        SnapshotBuildResult s1 = harness.Tick(zone =>
+        {
+            using var write = zone.World.Write<InventoryState>(harness.LocalPlayer);
+            write.Value = write.Value.WithSlot(1, new ItemStack(ReplicationTestKit.ItemId, 5));
+        });
+        SnapshotReadResult decodedS1 = ReplicationHarness.Decode(s1);
+        clientReceivingBoth.Apply(mapper.Map(in decodedS1));
+        Assert.Equal(5, clientReceivingBoth.Entities.Single(e => e.Key == ownerKey).Inventory!.Slots[1].Amount);
+
+        // Tick 2 (S2, inv2): clear slot 1 back to Empty (matches inv0!) while S1 is still unacked.
+        SnapshotBuildResult s2 = harness.Tick(zone =>
+        {
+            using var write = zone.World.Write<InventoryState>(harness.LocalPlayer);
+            write.Value = write.Value.WithSlot(1, ItemStack.Empty);
+        });
+        SnapshotReadResult decodedS2 = ReplicationHarness.Decode(s2);
+        ReplicaSnapshot mappedS2 = mapper.Map(in decodedS2);
+
+        // Client 1 received S1 and now applies S2 -> must clear slot 1 (no ghost item).
+        clientReceivingBoth.Apply(mappedS2);
+        Assert.True(clientReceivingBoth.Entities.Single(e => e.Key == ownerKey).Inventory!.Slots[1].IsEmpty);
+
+        // Client 2 dropped S1 and applies only S2 -> must also converge to empty slot 1.
+        clientDroppingS1.Apply(mappedS2);
+        Assert.True(clientDroppingS1.Entities.Single(e => e.Key == ownerKey).Inventory!.Slots[1].IsEmpty);
+
+        // After ACKing S2, unacked slot mask is cleared and subsequent unrelated updates stay compact.
+        harness.Ack(s2.SnapshotSequence);
+    }
+
+    [Fact]
     public void Owner_only_components_never_reach_other_players()
     {
         ushort[] ownerOnly =

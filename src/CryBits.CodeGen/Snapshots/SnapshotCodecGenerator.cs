@@ -541,15 +541,36 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
                 WriteSlots(writer, value.Slots, InventoryState.Capacity);
             }
 
+            /// <summary>Returns a bitmask of slots that changed or are forced by <paramref name="forceSlotMask"/>.</summary>
+            public static uint InventoryDeltaSlotMask(
+                in InventoryState previous,
+                in InventoryState current,
+                uint forceSlotMask = 0)
+            {
+                uint mask = forceSlotMask;
+                for (var index = 0; index < InventoryState.Capacity; index++)
+                {
+                    if (!previous.GetSlot(index).Equals(current.GetSlot(index)))
+                    {
+                        mask |= 1u << index;
+                    }
+                }
+
+                return mask;
+            }
+
             /// <summary>Computes the byte size of a changed-slot delta between two inventories.</summary>
-            public static int InventoryDeltaBodySize(in InventoryState previous, in InventoryState current)
+            public static int InventoryDeltaBodySize(
+                in InventoryState previous,
+                in InventoryState current,
+                uint forceSlotMask = 0)
             {
                 var size = InventoryDeltaHeaderSize;
                 for (var index = 0; index < InventoryState.Capacity; index++)
                 {
                     var oldSlot = previous.GetSlot(index);
                     var newSlot = current.GetSlot(index);
-                    if (oldSlot.Equals(newSlot))
+                    if ((forceSlotMask & (1u << index)) == 0 && oldSlot.Equals(newSlot))
                     {
                         continue;
                     }
@@ -560,11 +581,12 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
                 return size;
             }
 
-            /// <summary>Writes only the slots that changed between <paramref name="previous"/> and <paramref name="current"/>.</summary>
+            /// <summary>Writes only the slots that changed between <paramref name="previous"/> and <paramref name="current"/>, plus any slots in <paramref name="forceSlotMask"/>.</summary>
             public static void WriteInventoryDelta(
                 IBufferWriter<byte> writer,
                 in InventoryState previous,
-                in InventoryState current)
+                in InventoryState current,
+                uint forceSlotMask = 0)
             {
                 ArgumentNullException.ThrowIfNull(writer);
 
@@ -573,7 +595,7 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
                 for (var index = 0; index < InventoryState.Capacity; index++)
                 {
                     var newSlot = current.GetSlot(index);
-                    if (previous.GetSlot(index).Equals(newSlot))
+                    if ((forceSlotMask & (1u << index)) == 0 && previous.GetSlot(index).Equals(newSlot))
                     {
                         continue;
                     }
@@ -590,7 +612,7 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
                 for (var index = 0; index < InventoryState.Capacity; index++)
                 {
                     var newSlot = current.GetSlot(index);
-                    if (previous.GetSlot(index).Equals(newSlot))
+                    if ((forceSlotMask & (1u << index)) == 0 && previous.GetSlot(index).Equals(newSlot))
                     {
                         continue;
                     }

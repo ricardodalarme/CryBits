@@ -17,6 +17,7 @@ namespace CryBits.Server.Replication;
 /// </param>
 /// <param name="Despawns">The aliases the snapshot retires.</param>
 /// <param name="SentInventory">The owner's inventory state encoded in this snapshot, if any.</param>
+/// <param name="SentInventorySlotMask">Bitmask of inventory slots touched by this snapshot.</param>
 internal sealed record SentSnapshot(
     uint Sequence,
     long Tick,
@@ -24,7 +25,8 @@ internal sealed record SentSnapshot(
     (EntityHandle Handle, WireEntityId Alias)[] Spawns,
     WireEntityId[] Pending,
     WireEntityId[] Despawns,
-    InventoryState? SentInventory = null);
+    InventoryState? SentInventory = null,
+    uint SentInventorySlotMask = 0);
 
 /// <summary>
 /// The last keyframe payload one observer was answered with.
@@ -118,6 +120,23 @@ public sealed class ObserverReplicationLedger
 
     /// <summary>The last inventory state the client provably acknowledged for its own character.</summary>
     internal InventoryState? AckedInventory => _ackedInventory;
+
+    /// <summary>
+    /// Bitmask of inventory slots modified by any unacknowledged snapshot still in flight.
+    /// Re-emitting these slots prevents ghost items when a slot is set and cleared within one RTT.
+    /// </summary>
+    internal uint UnackedInventorySlotMask()
+    {
+        uint mask = 0;
+        for (var offset = 0; offset < _count; offset++)
+        {
+            SentSnapshot entry = _sent[(_start + offset) % _sent.Length]
+                ?? throw new InvalidOperationException("A sent snapshot slot is empty.");
+            mask |= entry.SentInventorySlotMask;
+        }
+
+        return mask;
+    }
 
     /// <summary>The aliases the client provably knows, mapped to the entity handle they name.</summary>
     /// <remarks>
@@ -382,6 +401,7 @@ public sealed class ObserverReplicationLedger
     /// <param name="despawns">The despawned aliases.</param>
     /// <param name="reliableKeyframe">Whether a keyframe was sent on the reliable channel.</param>
     /// <param name="sentInventory">The owner's inventory state encoded in this snapshot, if any.</param>
+    /// <param name="sentInventorySlotMask">Bitmask of inventory slots touched by this snapshot.</param>
     internal void Record(
         uint sequence,
         long tick,
@@ -390,7 +410,8 @@ public sealed class ObserverReplicationLedger
         WireEntityId[] pending,
         WireEntityId[] despawns,
         bool reliableKeyframe = false,
-        InventoryState? sentInventory = null)
+        InventoryState? sentInventory = null,
+        uint sentInventorySlotMask = 0)
     {
         if (_count == _sent.Length)
         {
@@ -406,7 +427,15 @@ public sealed class ObserverReplicationLedger
         }
 
         int slot = (_start + _count) % _sent.Length;
-        _sent[slot] = new SentSnapshot(sequence, tick, keyframe, spawns, pending, despawns, sentInventory);
+        _sent[slot] = new SentSnapshot(
+            sequence,
+            tick,
+            keyframe,
+            spawns,
+            pending,
+            despawns,
+            sentInventory,
+            sentInventorySlotMask);
         _count++;
 
         // Deltas wait for the first unconfirmed keyframe, not the newest one: a client a round trip behind
