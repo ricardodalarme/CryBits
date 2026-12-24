@@ -91,6 +91,29 @@ public sealed class EventSceneTests
     }
 
     [Fact]
+    public void A_player_who_leaves_in_the_middle_of_a_scene_lets_the_npc_go()
+    {
+        var game = new Game(holds: true, new WalkCommand(Kit.Plain, Direction.Down, 2), new SayCommand(new("event.hello")));
+        var player = game.Join(1);
+        var npc = game.World.AddNpc(50, new TilePosition(6, 2), Kit.Plain);
+        var home = game.Position(npc);
+        game.Use(player);
+        game.Run(90);
+
+        game.World.Spatial.Remove(player);
+        game.World.World.Destroy(player);
+        game.Run(1);
+        using (var path = game.World.World.Write<PathFollow>(npc))
+        {
+            path.Value = new PathFollow(home, Active: true);
+        }
+
+        game.Run(90);
+
+        Assert.Equal(home, game.Position(npc));
+    }
+
+    [Fact]
     public void A_scene_holds_the_player_through_a_wait_and_ignores_their_input()
     {
         var game = new Game(holds: true, new WaitCommand(20));

@@ -46,6 +46,29 @@ public sealed class SharedRewardValidationTests
         new CallCommand(Shared),
         new EffectsCommand([Mark])));
 
+    [Fact]
+    public void A_shop_that_does_not_exist_and_a_walk_with_no_way_are_refused()
+    {
+        var definition = new EventDefinition
+        {
+            Id = Shared,
+            Name = new("event.open"),
+            Pages =
+            [
+                new EventPage
+                {
+                    Commands = [new ShopCommand(new(Guid.NewGuid())), new WalkCommand(default, Core.Math.Direction.None, 0)],
+                },
+            ],
+        };
+
+        var messages = ContentValidator.Validate(ValidationTestData.CreateSnapshot(events: [definition]))
+            .Diagnostics.Select(static diagnostic => diagnostic.Message).ToList();
+
+        Assert.Contains(messages, static message => message.Contains("opens a shop that does not exist", StringComparison.Ordinal));
+        Assert.Contains(messages, static message => message.Contains("walks up, down, left or right", StringComparison.Ordinal));
+    }
+
     private static bool Warns(params EventCommand[] commands) => WarnsWith(null, commands);
 
     private static bool WarnsWith(EventDefinition? shared, params EventCommand[] commands)

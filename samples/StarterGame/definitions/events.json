@@ -240,6 +240,19 @@
           "layer": "same",
           "commands": [
             {
+              "do": "effects",
+              "effects": [
+                {
+                  "type": "play_visual",
+                  "visual": "e27f0000-0000-4000-8000-000000000001"
+                }
+              ]
+            },
+            {
+              "do": "wait",
+              "ticks": 30
+            },
+            {
               "do": "face",
               "npc": "cf0433df-c5f0-5e63-b88f-c469c67d2f9d"
             },
