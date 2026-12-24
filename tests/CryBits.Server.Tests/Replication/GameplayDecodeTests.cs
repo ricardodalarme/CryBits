@@ -410,6 +410,7 @@ public sealed class GameplayDecodeTests
         TradeOffer offer => offer.Sequence,
         TradeConfirm confirm => confirm.Sequence,
         TradeCancel cancel => cancel.Sequence,
+        CancelStatus cancel => cancel.Sequence,
         _ => 0,
     };
 

@@ -136,7 +136,7 @@ public sealed class EditorAgentTests
             await agent.ClickAsync("Items", ct);
             await agent.ClickAsync("Health potion", ct);
             await agent.TypeAsync("42", "Price", commit: true, ct);
-            EditorSnapshot gold = await agent.ClickAsync("Greater health potion", ct);
+            EditorSnapshot gold = await agent.ClickAsync("Aegis Scroll", ct);
             string? goldPrice = gold.Controls.Single(static c => c.Name == "Price").Value;
             await agent.ClickAsync("Price", ct);
             await agent.TypeAsync("7", "Price", commit: false, ct);

@@ -6,6 +6,7 @@ using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Ai;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Movement;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
@@ -30,7 +31,7 @@ namespace CryBits.Simulation.Systems.Statuses;
         typeof(StatusImmunity),
         typeof(VitalsComponent),
     ],
-    Before = [typeof(MovementSystem)],
+    Before = [typeof(MovementSystem), typeof(AggroSystem), typeof(NpcBrainSystem)],
     Cadence = 1)]
 public sealed class StatusSystem : ISystem
 {
