@@ -1,3 +1,4 @@
+using CryBits.Client.Screens;
 using CryBits.Content.Localization;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
@@ -221,6 +222,7 @@ public sealed class ClientBuilder : GamePartBuilder
     private readonly Dictionary<string, ModuleEventSound> _eventSounds = new(StringComparer.Ordinal);
     private readonly Dictionary<string, ModuleScreen> _screens = new(StringComparer.Ordinal);
     private readonly List<ModuleEventHandler> _eventHandlers = [];
+    private readonly List<ModuleWindow> _windows = [];
 
     private string Module => Game.CurrentModule?.Name ?? "(program)";
 
@@ -345,6 +347,26 @@ public sealed class ClientBuilder : GamePartBuilder
         return this;
     }
 
+    /// <summary>
+    /// Adds a window: a class with its own state, the names its screen file binds, and its keys. The
+    /// built-in windows are added the same way.
+    /// </summary>
+    /// <param name="name">The window's namespaced name (e.g. <c>mining.window</c>).</param>
+    /// <param name="create">Makes the window for one client.</param>
+    public ClientBuilder AddWindow(string name, Func<ScreenContext, ClientWindow> create)
+    {
+        ArgumentNullException.ThrowIfNull(create);
+        ModuleNames.Check("window", name, Game.CurrentModule);
+        if (_windows.Find(window => window.Name == name) is { } existing)
+        {
+            throw new ModuleException($"{Module}: window '{name}' is already added by {existing.Module}.");
+        }
+
+        bool builtIn = Game.CurrentModule?.Assembly == typeof(ClientBuilder).Assembly;
+        _windows.Add(new ModuleWindow(name, Module, builtIn, create));
+        return this;
+    }
+
     /// <summary>Registers a default screen file that games can copy into their <c>ui</c> folder and customize.</summary>
     /// <param name="name">The screen's namespaced name (e.g. <c>mining.window</c>).</param>
     /// <param name="relativePath">Relative path inside the game's <c>ui</c> folder.</param>
@@ -381,7 +403,8 @@ public sealed class ClientBuilder : GamePartBuilder
             [.. _visuals.Values.OrderBy(v => v.Name, StringComparer.Ordinal)],
             [.. _sounds.Values.OrderBy(s => s.Name, StringComparer.Ordinal)],
             [.. _eventSounds.Values.OrderBy(s => s.Name, StringComparer.Ordinal)],
-            [.. _screens.Values.OrderBy(s => s.Name, StringComparer.Ordinal)]);
+            [.. _screens.Values.OrderBy(s => s.Name, StringComparer.Ordinal)],
+            [.. _windows.OrderByDescending(w => w.BuiltIn)]);
 
         foreach (var value in client.Values)
         {
