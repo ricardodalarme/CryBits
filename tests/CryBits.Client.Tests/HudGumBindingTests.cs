@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Party;
 using CryBits.Client.Screens.KeyBindings;
 using CryBits.Client.Screens.Settings;
 using CryBits.Client.Startup;
@@ -42,8 +43,8 @@ public sealed class HudGumBindingTests
             Assert.True(bound.ContainsKey(window + "Close.ActionName"), window + "Close.ActionName");
         }
 
-        Assert.Equal(ClientScreens.PartyMembersList, bound["PartyMembers.ListName"]);
-        Assert.Equal(ClientScreens.PartyNearbyList, bound["PartyNearby.ListName"]);
+        Assert.Equal(PartyWindow.PartyMembersList, bound["PartyMembers.ListName"]);
+        Assert.Equal(PartyWindow.PartyNearbyList, bound["PartyNearby.ListName"]);
         Assert.Equal(ClientScreens.TradeInventoryList, bound["TradeInventory.ListName"]);
         Assert.Equal(ClientScreens.TradeYourOffersList, bound["TradeYourOffers.ListName"]);
         Assert.Equal(ClientScreens.TradeTheirOffersList, bound["TradeTheirOffers.ListName"]);
@@ -143,7 +144,7 @@ public sealed class HudGumBindingTests
             screens.Bindings.Actions["rpg.toggle_" + prefix]();
         }
 
-        Assert.True(screens.PartyOpen);
+        Assert.True(screens.Get<PartyWindow>().IsOpen);
         Assert.True(screens.TradeOpen);
         Assert.True(screens.Get<SettingsWindow>().IsOpen);
         Assert.True(screens.Get<KeyBindingsWindow>().IsOpen);
@@ -167,7 +168,7 @@ public sealed class HudGumBindingTests
 
         foreach (string list in new[]
         {
-            ClientScreens.PartyMembersList, ClientScreens.PartyNearbyList,
+            PartyWindow.PartyMembersList, PartyWindow.PartyNearbyList,
             ClientScreens.TradeInventoryList, ClientScreens.TradeYourOffersList,
             ClientScreens.TradeTheirOffersList, ClientScreens.TradeNearbyList,
             KeyBindingsWindow.KeyBindingsList,
@@ -181,7 +182,7 @@ public sealed class HudGumBindingTests
         screens.Bindings.Actions["rpg.close_trade"]();
         screens.Bindings.Actions["rpg.close_settings"]();
         screens.Bindings.Actions["rpg.close_key_bindings"]();
-        Assert.False(screens.PartyOpen || screens.TradeOpen || screens.Get<SettingsWindow>().IsOpen || screens.Get<KeyBindingsWindow>().IsOpen);
+        Assert.False(screens.Get<PartyWindow>().IsOpen || screens.TradeOpen || screens.Get<SettingsWindow>().IsOpen || screens.Get<KeyBindingsWindow>().IsOpen);
     }
 
     private static Dictionary<string, string> Variables(JsonDocument document)

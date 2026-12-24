@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Party;
 using CryBits.Client.Startup;
 using System.Collections.Immutable;
 using CryBits.Client;
@@ -23,9 +24,9 @@ public sealed class PartyTradeScreenTests
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
         ClientScreens screens = fixture.Screens;
 
-        Assert.True(screens.SelectPartyPlayer(SocialScreenFixture.Other));
-        Assert.Equal(SocialScreenFixture.Other, screens.SelectedPartyPlayer);
-        Assert.True(screens.InviteToParty(SocialScreenFixture.Other));
+        Assert.True(screens.Get<PartyWindow>().SelectPartyPlayer(SocialScreenFixture.Other));
+        Assert.Equal(SocialScreenFixture.Other, screens.Get<PartyWindow>().SelectedPartyPlayer);
+        Assert.True(screens.Get<PartyWindow>().InviteToParty(SocialScreenFixture.Other));
 
         FakeClientConnection.SentFrame frame =
             await fixture.SingleSentAsync(MessageIds.PartyInvite);
@@ -34,24 +35,24 @@ public sealed class PartyTradeScreenTests
         Assert.Equal(SocialScreenFixture.OtherAlias, invite.Target);
 
         await fixture.PumpUntilAsync(
-            () => !screens.PartyWaiting && screens.Bindings.Values["party.status"]().Contains("Invite sent", StringComparison.Ordinal),
+            () => !screens.Get<PartyWindow>().PartyWaiting && screens.Bindings.Values["party.status"]().Contains("Invite sent", StringComparison.Ordinal),
             "the invite send never completed");
 
         fixture.Runtime.Publish(ClientEvent.Party(101, SocialScreenFixture.Local, PartyChange.Joined));
         screens.Update();
 
-        Assert.Equal(2, screens.PartyMembers.Count);
-        Assert.Contains(SocialScreenFixture.Local, screens.PartyMembers);
-        Assert.Contains(SocialScreenFixture.Other, screens.PartyMembers);
-        Assert.Equal(SocialScreenFixture.Local, screens.PartyLeader);
+        Assert.Equal(2, screens.Get<PartyWindow>().PartyMembers.Count);
+        Assert.Contains(SocialScreenFixture.Local, screens.Get<PartyWindow>().PartyMembers);
+        Assert.Contains(SocialScreenFixture.Other, screens.Get<PartyWindow>().PartyMembers);
+        Assert.Equal(SocialScreenFixture.Local, screens.Get<PartyWindow>().PartyLeader);
 
-        IReadOnlyList<ListEntry> members = screens.Bindings.Lists[ClientScreens.PartyMembersList]();
+        IReadOnlyList<ListEntry> members = screens.Bindings.Lists[PartyWindow.PartyMembersList]();
         Assert.Contains(members, row => row.Text.Contains("leader: Hero (you)", StringComparison.Ordinal)
             && row.Text.Contains("HP 100/100", StringComparison.Ordinal));
         Assert.Contains(members, row => row.Text.Contains("member: Friend", StringComparison.Ordinal)
             && row.Text.Contains("HP 80/100", StringComparison.Ordinal));
 
-        IReadOnlyList<ListEntry> nearby = screens.Bindings.Lists[ClientScreens.PartyNearbyList]();
+        IReadOnlyList<ListEntry> nearby = screens.Bindings.Lists[PartyWindow.PartyNearbyList]();
         ListEntry friend = Assert.Single(nearby);
         Assert.Contains("Friend", friend.Text, StringComparison.Ordinal);
         Assert.Contains("HP 80/100", friend.Text, StringComparison.Ordinal);
@@ -87,15 +88,15 @@ public sealed class PartyTradeScreenTests
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         fixture.Connection.CommandGate = gate;
 
-        Assert.True(screens.InviteToParty(SocialScreenFixture.Other));
-        Assert.True(screens.PartyWaiting);
+        Assert.True(screens.Get<PartyWindow>().InviteToParty(SocialScreenFixture.Other));
+        Assert.True(screens.Get<PartyWindow>().PartyWaiting);
         Assert.True(screens.Bindings.Flags["party.waiting"]());
         Assert.Contains("Waiting", screens.Bindings.Values["party.status"](), StringComparison.OrdinalIgnoreCase);
-        Assert.False(screens.InviteToParty(SocialScreenFixture.Other));
+        Assert.False(screens.Get<PartyWindow>().InviteToParty(SocialScreenFixture.Other));
 
         gate.SetResult();
         await fixture.PumpUntilAsync(
-            () => !screens.PartyWaiting && screens.Bindings.Values["party.status"]().Contains("Invite sent", StringComparison.Ordinal),
+            () => !screens.Get<PartyWindow>().PartyWaiting && screens.Bindings.Values["party.status"]().Contains("Invite sent", StringComparison.Ordinal),
             "the held invite never completed");
 
         fixture.EnqueueRejection(CryBits.Contracts.Commands.CommandRejectionReason.InvalidState);
@@ -111,7 +112,7 @@ public sealed class PartyTradeScreenTests
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
         ClientScreens screens = fixture.Screens;
 
-        Assert.True(screens.AcceptPartyInvite(SocialScreenFixture.Other));
+        Assert.True(screens.Get<PartyWindow>().AcceptPartyInvite(SocialScreenFixture.Other));
         FakeClientConnection.SentFrame frame =
             await fixture.SingleSentAsync(MessageIds.PartyAccept);
         Assert.True(MessageRegistry.TryRead(MessageIds.PartyAccept, frame.Payload, out object? decoded));
@@ -119,13 +120,13 @@ public sealed class PartyTradeScreenTests
         Assert.Equal(SocialScreenFixture.OtherAlias, accept.Leader);
 
         await fixture.PumpUntilAsync(
-            () => screens.PartyMembers.Count == 2 && screens.PartyLeader == SocialScreenFixture.Other,
+            () => screens.Get<PartyWindow>().PartyMembers.Count == 2 && screens.Get<PartyWindow>().PartyLeader == SocialScreenFixture.Other,
             "the optimistic join never appeared");
-        Assert.Equal([SocialScreenFixture.Other, SocialScreenFixture.Local], screens.PartyMembers);
+        Assert.Equal([SocialScreenFixture.Other, SocialScreenFixture.Local], screens.Get<PartyWindow>().PartyMembers);
 
         fixture.EnqueueRejection(CryBits.Contracts.Commands.CommandRejectionReason.InvalidState);
         await fixture.PumpUntilAsync(
-            () => screens.PartyMembers.Count == 0 && screens.PartyLeader.IsEmpty
+            () => screens.Get<PartyWindow>().PartyMembers.Count == 0 && screens.Get<PartyWindow>().PartyLeader.IsEmpty
                 && screens.Bindings.Values["party.status"]().Contains("cannot do that now", StringComparison.Ordinal),
             "the refused accept never rolled back");
     }
@@ -139,17 +140,17 @@ public sealed class PartyTradeScreenTests
         fixture.Runtime.Publish(ClientEvent.Party(1, SocialScreenFixture.Local, PartyChange.Joined));
         fixture.Runtime.Publish(ClientEvent.Party(2, SocialScreenFixture.Other, PartyChange.Joined));
         screens.Update();
-        Assert.True(screens.InParty);
-        Assert.Equal(2, screens.PartyMembers.Count);
+        Assert.True(screens.Get<PartyWindow>().InParty);
+        Assert.Equal(2, screens.Get<PartyWindow>().PartyMembers.Count);
 
-        Assert.True(screens.LeaveParty());
+        Assert.True(screens.Get<PartyWindow>().LeaveParty());
         FakeClientConnection.SentFrame frame =
             await fixture.SingleSentAsync(MessageIds.PartyLeave);
         Assert.True(MessageRegistry.TryRead(MessageIds.PartyLeave, frame.Payload, out object? decoded));
         Assert.IsType<PartyLeave>(decoded);
 
         await fixture.PumpUntilAsync(
-            () => !screens.InParty && screens.PartyMembers.Count == 0,
+            () => !screens.Get<PartyWindow>().InParty && screens.Get<PartyWindow>().PartyMembers.Count == 0,
             "the leave never cleared the roster");
         Assert.Contains("left the party", screens.Bindings.Values["party.status"](), StringComparison.OrdinalIgnoreCase);
     }
@@ -166,12 +167,12 @@ public sealed class PartyTradeScreenTests
             new CryBits.Client.Session.ClientUiLocalPlayer { Key = SocialScreenFixture.Local, Name = "Hero" },
             () => ClientContentFixture.ItemSnapshot());
 
-        Assert.False(live.PartyOpen);
+        Assert.False(live.Get<PartyWindow>().IsOpen);
         live.Bindings.Actions["rpg.toggle_party"]();
-        Assert.True(live.PartyOpen);
+        Assert.True(live.Get<PartyWindow>().IsOpen);
         Assert.True(live.Bindings.Flags["window.party"]());
         live.Bindings.Actions["rpg.close_party"]();
-        Assert.False(live.PartyOpen);
+        Assert.False(live.Get<PartyWindow>().IsOpen);
 
         runtime.Publish(ClientEvent.Party(1, SocialScreenFixture.Local, PartyChange.Invited));
         live.Update();
@@ -179,12 +180,12 @@ public sealed class PartyTradeScreenTests
 
         runtime.Publish(ClientEvent.Party(2, SocialScreenFixture.Local, PartyChange.Joined));
         live.Update();
-        Assert.Contains(SocialScreenFixture.Local, live.PartyMembers);
-        Assert.Equal(SocialScreenFixture.Local, live.PartyLeader);
+        Assert.Contains(SocialScreenFixture.Local, live.Get<PartyWindow>().PartyMembers);
+        Assert.Equal(SocialScreenFixture.Local, live.Get<PartyWindow>().PartyLeader);
 
         runtime.Publish(ClientEvent.Party(3, SocialScreenFixture.Local, PartyChange.Disbanded));
         live.Update();
-        Assert.False(live.InParty);
+        Assert.False(live.Get<PartyWindow>().InParty);
         Assert.Contains("disbanded", live.Bindings.Values["party.status"](), StringComparison.OrdinalIgnoreCase);
     }
 
@@ -443,7 +444,7 @@ public sealed class PartyTradeScreenTests
         fixture.Connection.CommandGate = gate;
 
         Assert.True(screens.InviteToTrade(SocialScreenFixture.Other));
-        Assert.True(screens.InviteToParty(SocialScreenFixture.Other));
+        Assert.True(screens.Get<PartyWindow>().InviteToParty(SocialScreenFixture.Other));
         gate.SetResult();
 
         // Let both sends finish without a frame. The delay only gives a wrong, off-thread completion time to run.
@@ -456,11 +457,11 @@ public sealed class PartyTradeScreenTests
         await Task.Delay(200, TestContext.Current.CancellationToken);
 
         Assert.True(screens.TradeWaiting);
-        Assert.True(screens.PartyWaiting);
+        Assert.True(screens.Get<PartyWindow>().PartyWaiting);
         Assert.Contains("Inviting Friend", screens.Bindings.Values["trade.status"](), StringComparison.Ordinal);
 
         await fixture.PumpUntilAsync(
-            () => !screens.TradeWaiting && !screens.PartyWaiting,
+            () => !screens.TradeWaiting && !screens.Get<PartyWindow>().PartyWaiting,
             "the queued completions were never applied");
         Assert.Contains("Invite sent to Friend", screens.Bindings.Values["trade.status"](), StringComparison.Ordinal);
     }
@@ -474,8 +475,8 @@ public sealed class PartyTradeScreenTests
         fixture.Runtime.Publish(ClientEvent.Party(1, SocialScreenFixture.Local, PartyChange.Invited, SocialScreenFixture.Other));
         live.Update();
 
-        Assert.False(live.PartyWaiting);
-        Assert.Equal(SocialScreenFixture.Other, live.SelectedPartyPlayer);
+        Assert.False(live.Get<PartyWindow>().PartyWaiting);
+        Assert.Equal(SocialScreenFixture.Other, live.Get<PartyWindow>().SelectedPartyPlayer);
         Assert.Contains("Friend invited you", live.Bindings.Values["party.status"](), StringComparison.Ordinal);
 
         fixture.Runtime.Publish(ClientEvent.PartyRoster(
@@ -487,10 +488,10 @@ public sealed class PartyTradeScreenTests
             ]));
         live.Update();
 
-        Assert.True(live.InParty);
-        Assert.Equal(SocialScreenFixture.Other, live.PartyLeader);
-        Assert.Equal([SocialScreenFixture.Other, SocialScreenFixture.Local], live.PartyMembers);
-        IReadOnlyList<ListEntry> rows = live.Bindings.Lists[ClientScreens.PartyMembersList]();
+        Assert.True(live.Get<PartyWindow>().InParty);
+        Assert.Equal(SocialScreenFixture.Other, live.Get<PartyWindow>().PartyLeader);
+        Assert.Equal([SocialScreenFixture.Other, SocialScreenFixture.Local], live.Get<PartyWindow>().PartyMembers);
+        IReadOnlyList<ListEntry> rows = live.Bindings.Lists[PartyWindow.PartyMembersList]();
         Assert.Contains(rows, row => row.Text.Contains("leader: Friend", StringComparison.Ordinal)
             && row.Text.Contains("HP 80/100", StringComparison.Ordinal));
         Assert.Contains(rows, row => row.Text.Contains("member: Hero (you)", StringComparison.Ordinal)
@@ -505,7 +506,7 @@ public sealed class PartyTradeScreenTests
 
         fixture.Runtime.Publish(ClientEvent.Party(1, SocialScreenFixture.Local, PartyChange.Invited, SocialScreenFixture.Other));
         live.Update();
-        Assert.Equal(SocialScreenFixture.Other, live.SelectedPartyPlayer);
+        Assert.Equal(SocialScreenFixture.Other, live.Get<PartyWindow>().SelectedPartyPlayer);
 
         fixture.Runtime.Publish(ClientEvent.Party(2, SocialScreenFixture.Local, PartyChange.Declined, SocialScreenFixture.Other));
         live.Update();
@@ -615,7 +616,7 @@ public sealed class PartyTradeScreenTests
                 SocialScreenFixture.Other.Value,
                 10));
         await fixture.PumpUntilAsync(
-            () => screens.SelectedPartyPlayer == SocialScreenFixture.Other,
+            () => screens.Get<PartyWindow>().SelectedPartyPlayer == SocialScreenFixture.Other,
             "the party invite event never decoded");
         Assert.Contains("Friend invited you", screens.Bindings.Values["party.status"](), StringComparison.Ordinal);
 
@@ -631,9 +632,9 @@ public sealed class PartyTradeScreenTests
                 ],
                 11));
         await fixture.PumpUntilAsync(
-            () => screens.InParty && screens.PartyMembers.Count == 2,
+            () => screens.Get<PartyWindow>().InParty && screens.Get<PartyWindow>().PartyMembers.Count == 2,
             "the party roster event never decoded");
-        Assert.Equal(SocialScreenFixture.Other, screens.PartyLeader);
+        Assert.Equal(SocialScreenFixture.Other, screens.Get<PartyWindow>().PartyLeader);
 
         fixture.Connection.Enqueue(
             MessageIds.TradeUpdated,

@@ -100,13 +100,13 @@ public sealed partial class ClientScreens
     /// <returns><see langword="true"/> when the player is another player currently in the replica.</returns>
     public bool SelectTradePlayer(EntityKey player)
     {
-        if (player.IsEmpty || player == _player.Key || !IsNearbyPlayer(player))
+        if (player.IsEmpty || player == _player.Key || !_names.IsNearby(player))
         {
             return false;
         }
 
         _tradeSelected = player;
-        RememberName(player);
+        _names.Remember(player);
         _tradeMessage = string.Empty;
         Bindings.Changed();
         return true;
@@ -117,7 +117,7 @@ public sealed partial class ClientScreens
     /// <returns><see langword="true"/> when a nearby player is selected.</returns>
     public bool MoveTradePlayerSelection(int delta)
     {
-        List<EntityKey> players = SortedNearbyPlayers();
+        List<EntityKey> players = _names.Nearby();
         if (players.Count == 0)
         {
             return false;
@@ -140,7 +140,7 @@ public sealed partial class ClientScreens
             return false;
         }
 
-        if (target.IsEmpty || target == _player.Key || !IsNearbyPlayer(target))
+        if (target.IsEmpty || target == _player.Key || !_names.IsNearby(target))
         {
             _tradeMessage = Local("ui.trade.no_target", "Choose a nearby player first.");
             return false;
@@ -156,10 +156,10 @@ public sealed partial class ClientScreens
 
         _tradeSelected = target;
         _tradePartner = target;
-        RememberName(target);
+        _names.Remember(target);
         _tradeWaiting = true;
         _tradeSince = Environment.TickCount64;
-        _tradeMessage = Format("ui.trade.inviting", "Inviting {0} to trade...", NameOfKey(target));
+        _tradeMessage = Format("ui.trade.inviting", "Inviting {0} to trade...", _names.Name(target));
         _ = OnGameThread(() => CompleteTradeCommandAsync(
             TradePending.Invite,
             target,
@@ -336,7 +336,7 @@ public sealed partial class ClientScreens
                 _tradeMessage = Format(
                     "ui.trade.invite_sent",
                     "Invite sent to {0}. Waiting for an answer.",
-                    NameOfKey(target));
+                    _names.Name(target));
                 break;
 
             case TradePending.Offer:
@@ -392,7 +392,7 @@ public sealed partial class ClientScreens
         if (!partner.IsEmpty)
         {
             _tradePartner = partner;
-            RememberName(partner);
+            _names.Remember(partner);
         }
 
         _tradeVersion = raised.Amount;
@@ -423,8 +423,8 @@ public sealed partial class ClientScreens
                 _tradeMessage = _tradePartner.IsEmpty
                     ? Local("ui.trade.invited_unknown", "A trade invitation arrived.")
                     : invitedByMe
-                        ? Format("ui.trade.invite_sent", "Invite sent to {0}. Waiting for an answer.", NameOfKey(_tradePartner))
-                        : Format("ui.trade.invited", "{0} wants to trade. Offer items or confirm.", NameOfKey(_tradePartner));
+                        ? Format("ui.trade.invite_sent", "Invite sent to {0}. Waiting for an answer.", _names.Name(_tradePartner))
+                        : Format("ui.trade.invited", "{0} wants to trade. Offer items or confirm.", _names.Name(_tradePartner));
                 break;
 
             case TradeChangeKind.OfferChanged:
@@ -436,7 +436,7 @@ public sealed partial class ClientScreens
                     ? (raised.PartnerConfirmed
                         ? Local("ui.trade.both_confirmed", "Both confirmed. Committing...")
                         : Local("ui.trade.confirmed_waiting", "Confirmed. Waiting for the other player."))
-                    : Format("ui.trade.partner_confirmed", "{0} confirmed. Confirm to trade.", NameOfKey(_tradePartner));
+                    : Format("ui.trade.partner_confirmed", "{0} confirmed. Confirm to trade.", _names.Name(_tradePartner));
                 break;
 
             case TradeChangeKind.Cancelled:
@@ -478,7 +478,7 @@ public sealed partial class ClientScreens
         }
 
         EntityKey partner = raised.Subject == self ? raised.Target : raised.Subject;
-        string partnerName = partner.IsEmpty ? NameOfKey(_tradePartner) : NameOfKey(partner);
+        string partnerName = partner.IsEmpty ? _names.Name(_tradePartner) : _names.Name(partner);
         ClearTradeState(Format("ui.trade.complete", "Trade complete with {0}.", partnerName));
         TradeOpen = false;
         Log(_tradeMessage);
@@ -578,7 +578,7 @@ public sealed partial class ClientScreens
 
         if (_tradePartnerConfirmed)
         {
-            return Format("ui.trade.partner_confirmed", "{0} confirmed. Confirm to trade.", NameOfKey(_tradePartner));
+            return Format("ui.trade.partner_confirmed", "{0} confirmed. Confirm to trade.", _names.Name(_tradePartner));
         }
 
         if (_tradePartner.IsEmpty)
@@ -589,23 +589,23 @@ public sealed partial class ClientScreens
         return Format(
             "ui.trade.hint_partner",
             "Trading with {0}. Click bag items to offer, then Confirm.",
-            NameOfKey(_tradePartner));
+            _names.Name(_tradePartner));
     }
 
     private IReadOnlyList<ListEntry> TradeNearbyRows()
     {
         var rows = new List<ListEntry>();
-        List<EntityKey> players = SortedNearbyPlayers();
+        List<EntityKey> players = _names.Nearby();
         foreach (EntityKey key in players)
         {
             EntityKey at = key;
-            RememberName(key);
+            _names.Remember(key);
             string marker = key == _tradeSelected ? "> " : "  ";
             string health = _world.TryGet(key, out ReplicaEntity? entity)
                 ? string.Create(CultureInfo.InvariantCulture, $"HP {entity.Vitals.Hp}/{entity.Vitals.MaxHp}")
                 : Local("ui.party.health_unknown", "HP --");
             rows.Add(new ListEntry(
-                string.Create(CultureInfo.InvariantCulture, $"{marker}{NameOfKey(key)}  {health}"),
+                string.Create(CultureInfo.InvariantCulture, $"{marker}{_names.Name(key)}  {health}"),
                 () => SelectTradePlayer(at)));
         }
 
@@ -617,20 +617,6 @@ public sealed partial class ClientScreens
         return rows;
     }
 
-    private List<EntityKey> SortedNearbyPlayers()
-    {
-        var players = new List<EntityKey>();
-        foreach (ReplicaEntity entity in _world.Entities)
-        {
-            if (entity.Kind == EntityKind.Player && entity.Key != _player.Key && !entity.Key.IsEmpty)
-            {
-                players.Add(entity.Key);
-            }
-        }
-
-        players.Sort(static (left, right) => left.CompareTo(right));
-        return players;
-    }
 
     private IReadOnlyList<ListEntry> TradeInventoryRows()
     {

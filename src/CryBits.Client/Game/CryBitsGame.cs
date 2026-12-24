@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Party;
 using CryBits.Client.Screens.Dialogue;
 using CryBits.Client.Screens.Quests;
 using CryBits.Client.Screens;
@@ -375,7 +376,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
 
         if (_inputState.WasPressed(InputAction.Party))
         {
-            _screens.PartyOpen = !_screens.PartyOpen;
+            _screens.Get<PartyWindow>().IsOpen = !_screens.Get<PartyWindow>().IsOpen;
         }
 
         if (_inputState.WasPressed(InputAction.Trade))
@@ -396,7 +397,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         bool itemWindows = _screens.InventoryOpen || _screens.EquipmentOpen || _screens.Shop is not null;
         bool overlayWindows = _screens.Get<QuestsWindow>().IsOpen
             || _screens.Get<CombatLogWindow>().IsOpen
-            || _screens.PartyOpen
+            || _screens.Get<PartyWindow>().IsOpen
             || _screens.TradeOpen
             || _screens.Get<SettingsWindow>().IsOpen
             || _screens.Get<KeyBindingsWindow>().IsOpen;
@@ -588,7 +589,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
     {
         _screens.Get<QuestsWindow>().IsOpen = false;
         _screens.Get<CombatLogWindow>().IsOpen = false;
-        _screens.PartyOpen = false;
+        _screens.Get<PartyWindow>().IsOpen = false;
         _screens.TradeOpen = false;
         _screens.Get<SettingsWindow>().IsOpen = false;
         _screens.Get<KeyBindingsWindow>().IsOpen = false;
