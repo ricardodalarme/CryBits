@@ -50,4 +50,10 @@ public static class EffectTypes
 
     /// <summary>Grants unspent stat points to the target.</summary>
     public const string GiveStatPoints = "give_stat_points";
+
+    /// <summary>Changes the target's character class.</summary>
+    public const string ChangeClass = "change_class";
+
+    /// <summary>Refunds all allocated stat points back to unspent stat points.</summary>
+    public const string ResetStats = "reset_stats";
 }

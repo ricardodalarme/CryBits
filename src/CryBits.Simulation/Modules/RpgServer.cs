@@ -228,6 +228,9 @@ public sealed class RpgServer : IServerModule
                     Require<PartyRegistry>(services)),
                 name: "rpg.inventory"),
             static s => s.AddSystem(
+                services => new LevelRewardSystem(Require<TradeRegistry>(services)),
+                name: "rpg.level_rewards"),
+            static s => s.AddSystem(
                 services => new EffectSystem(
                     Require<TradeRegistry>(services),
                     Optional<EffectHandlerRegistry>(services),

@@ -65,11 +65,14 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
             Vitals("Ticks between regeneration", r => r.RegenIntervalTicks, (r, v) => new(v, r.HpPerRegen, r.MpPerRegen)),
             Vitals("HP regenerated", r => r.HpPerRegen, (r, v) => new(r.RegenIntervalTicks, v, r.MpPerRegen)),
             Vitals("MP regenerated", r => r.MpPerRegen, (r, v) => new(r.RegenIntervalTicks, r.HpPerRegen, v)),
-            Levels("Experience for level 2", p => p.BaseExperience, (p, v) => new(v, p.ExperienceGrowthPerMille, p.MaxLevel, p.StatPointsPerLevel, p.PartySharePercent)),
-            Levels("Experience growth (per mille)", p => p.ExperienceGrowthPerMille, (p, v) => new(p.BaseExperience, v, p.MaxLevel, p.StatPointsPerLevel, p.PartySharePercent)),
-            Levels("Highest level", p => p.MaxLevel, (p, v) => new(p.BaseExperience, p.ExperienceGrowthPerMille, v, p.StatPointsPerLevel, p.PartySharePercent)),
-            Levels("Stat points per level", p => p.StatPointsPerLevel, (p, v) => new(p.BaseExperience, p.ExperienceGrowthPerMille, p.MaxLevel, v, p.PartySharePercent)),
-            Levels("Party share (percent)", p => p.PartySharePercent, (p, v) => new(p.BaseExperience, p.ExperienceGrowthPerMille, p.MaxLevel, p.StatPointsPerLevel, v)),
+            Levels("Experience for level 2", p => p.BaseExperience, (p, v) => Progression(p, baseExperience: v)),
+            Levels("Experience growth (per mille)", p => p.ExperienceGrowthPerMille, (p, v) => Progression(p, growth: v)),
+            Levels("Highest level", p => p.MaxLevel, (p, v) => Progression(p, maxLevel: v)),
+            Levels("Stat points per level", p => p.StatPointsPerLevel, (p, v) => Progression(p, statPoints: v)),
+            Levels("Party share (percent)", p => p.PartySharePercent, (p, v) => Progression(p, partyShare: v)),
+            Levels("Experience per level of difference (percent, 0 = off)", p => p.LevelDifferenceScalePercent, (p, v) => p with { LevelDifferenceScalePercent = v }),
+            Levels("Experience bonus (per mille, 1000 = double)", p => p.ExperienceBonusPerMille, (p, v) => p with { ExperienceBonusPerMille = v }),
+            Levels("Party bonus per extra member (per mille)", p => p.PartyBonusPerMemberPerMille, (p, v) => p with { PartyBonusPerMemberPerMille = v }),
             Fair("Players can fight (1 yes, 0 no)", f => f.PlayersCanFight ? 1 : 0, (f, v) => f with { PlayersCanFight = Flag(v) }),
             Fair("Party members can hurt each other (1 yes, 0 no)", f => f.PartyCanHurt ? 1 : 0, (f, v) => f with { PartyCanHurt = Flag(v) }),
             Fair("No player combat below level (0 = off)", f => f.ProtectedBelowLevel, (f, v) => f with { ProtectedBelowLevel = v }),
@@ -663,6 +666,26 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
 
     private RuleField Vitals(string label, Func<VitalsRules, int> read, Func<VitalsRules, int, VitalsRules> write) =>
         Field("Health and mana", label, r => read(r.Vitals), (r, v) => r with { Vitals = write(r.Vitals, v) });
+
+    // The constructor checks the curve; the values set afterwards must be carried over.
+    private static ProgressionRules Progression(
+        ProgressionRules rules,
+        int? baseExperience = null,
+        int? growth = null,
+        int? maxLevel = null,
+        int? statPoints = null,
+        int? partyShare = null) =>
+        new(
+            baseExperience ?? rules.BaseExperience,
+            growth ?? rules.ExperienceGrowthPerMille,
+            maxLevel ?? rules.MaxLevel,
+            statPoints ?? rules.StatPointsPerLevel,
+            partyShare ?? rules.PartySharePercent)
+        {
+            LevelDifferenceScalePercent = rules.LevelDifferenceScalePercent,
+            ExperienceBonusPerMille = rules.ExperienceBonusPerMille,
+            PartyBonusPerMemberPerMille = rules.PartyBonusPerMemberPerMille,
+        };
 
     private RuleField Levels(string label, Func<ProgressionRules, int> read, Func<ProgressionRules, int, ProgressionRules> write) =>
         Field("Levels", label, r => read(r.Progression), (r, v) => r with { Progression = write(r.Progression, v) });

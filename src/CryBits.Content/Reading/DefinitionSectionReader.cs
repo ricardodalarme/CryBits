@@ -38,7 +38,7 @@ internal static class DefinitionSectionReader
         var reader = new SectionPayloadReader(payload);
         reader.ReadHeader(DefinitionsMagic, "definitions", 7);
 
-        var classes = ReadClasses(ref reader);
+        var classes = ReadClasses(ref reader, registry);
         var items = ReadItems(ref reader, registry);
         var npcs = ReadNpcs(ref reader);
         var shops = ReadShops(ref reader);
@@ -96,7 +96,7 @@ internal static class DefinitionSectionReader
         }
     }
 
-    private static ImmutableArray<ClassDefinition> ReadClasses(ref SectionPayloadReader reader)
+    private static ImmutableArray<ClassDefinition> ReadClasses(ref SectionPayloadReader reader, EffectRegistry registry)
     {
         var count = reader.ReadUInt32();
         reader.EnsureCount(count, 16);
@@ -136,6 +136,37 @@ internal static class DefinitionSectionReader
             var resistances = ReadResistances(ref reader);
             var classModifiers = ReadAttributeModifiers(ref reader);
             var classStatModifiers = ReadStatModifiers(ref reader);
+            var locked = reader.ReadBool();
+            var parentClass = ReadOptionalId<ClassDefinition>(ref reader);
+            var requiredLevel = reader.ReadInt32();
+            var keepLevel = reader.ReadBool();
+            var resetStats = reader.ReadBool();
+            var hasStatPoints = reader.ReadBool();
+            var statPointsValue = reader.ReadInt32();
+            var experienceFormula = reader.ReadString();
+            var tableCount = reader.ReadUInt32();
+            reader.EnsureCount(tableCount, 8);
+            var experienceTable = ImmutableArray.CreateBuilder<long>(checked((int)tableCount));
+            for (var row = 0; row < tableCount; row++)
+            {
+                experienceTable.Add(checked((long)reader.ReadUInt64()));
+            }
+
+            var rewardCount = reader.ReadUInt32();
+            reader.EnsureCount(rewardCount, 12);
+            var rewards = ImmutableArray.CreateBuilder<LevelRewardDefinition>(checked((int)rewardCount));
+            for (var reward = 0; reward < rewardCount; reward++)
+            {
+                var rewardLevel = reader.ReadInt32();
+                var rewardPoints = reader.ReadInt32();
+                rewards.Add(
+                    new LevelRewardDefinition
+                    {
+                        Level = rewardLevel,
+                        StatPoints = rewardPoints,
+                        Effects = ReadEffectList(ref reader, registry),
+                    });
+            }
 
             builder.Add(
                 new ClassDefinition
@@ -156,6 +187,15 @@ internal static class DefinitionSectionReader
                     Resistances = resistances,
                     Modifiers = classModifiers,
                     StatModifiers = classStatModifiers,
+                    Locked = locked,
+                    ParentClass = parentClass,
+                    RequiredLevel = requiredLevel,
+                    KeepLevelOnChange = keepLevel,
+                    ResetStatsOnChange = resetStats,
+                    StatPointsPerLevel = hasStatPoints ? statPointsValue : null,
+                    ExperienceFormula = experienceFormula.Length > 0 ? experienceFormula : null,
+                    ExperienceTable = experienceTable.MoveToImmutable(),
+                    LevelRewards = rewards.MoveToImmutable(),
                 });
         }
 
@@ -542,6 +582,17 @@ internal static class DefinitionSectionReader
             return new GiveStatPointsEffect(amount);
         }
 
+        if (effectType == typeof(ChangeClassEffect))
+        {
+            var classId = reader.ReadGuid();
+            return new ChangeClassEffect(new ContentId<ClassDefinition>(RequireIdentity(classId, "change class target")));
+        }
+
+        if (effectType == typeof(ResetStatsEffect))
+        {
+            return new ResetStatsEffect();
+        }
+
         if (registry.TryGetCodec(effectType, out var codec))
         {
             var fields = ReadEffectFields(ref reader);
@@ -674,6 +725,7 @@ internal static class DefinitionSectionReader
             }
 
             var npcResistances = ReadResistances(ref reader);
+            var npcLevel = reader.ReadInt32();
 
             builder.Add(
                 new NpcDefinition
@@ -694,6 +746,7 @@ internal static class DefinitionSectionReader
                     RespawnSeconds = respawnSeconds,
                     Appears = (NpcPresence)appears,
                     Resistances = npcResistances,
+                    Level = npcLevel,
                 });
         }
 

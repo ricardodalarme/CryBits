@@ -90,6 +90,11 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
         }
     }
 
+    /// <summary>The combat level of the NPC, used for level-difference experience scaling. Defaults to 1.</summary>
+    [DisplayName("Level")]
+    [Description("The combat level of the NPC, used when experience scales by level difference.")]
+    public int Level { get; init; } = 1;
+
     /// <summary>The delay in seconds before a defeated NPC respawns.</summary>
     public required int RespawnSeconds { get; init; }
 

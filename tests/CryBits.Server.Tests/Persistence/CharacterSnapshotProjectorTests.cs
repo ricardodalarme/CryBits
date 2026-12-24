@@ -141,17 +141,17 @@ public sealed class CharacterSnapshotProjectorTests
     }
 
     [Fact]
-    public void ProjectionRefusesAChangedClass()
+    public void ProjectionSavesAChangedClass()
     {
         var baseline = PersistenceTestKit.Record();
         var otherClass = new ContentId<ClassDefinition>(Guid.CreateVersion7());
         var snapshot = PersistenceTestKit.Snapshot(classId: otherClass);
 
-        Assert.False(
-            CharacterSnapshotProjector.TryProject(baseline, in snapshot, Written, out var record, out var error));
+        Assert.True(
+            CharacterSnapshotProjector.TryProject(baseline, in snapshot, Written, out var record, out _));
 
-        Assert.Equal("persistence.character.class_changed", error);
-        Assert.Equal(baseline.State, record.State);
+        Assert.Equal(otherClass, record.State.ClassId);
+        Assert.Equal(otherClass, record.ClassId);
     }
 
     [Fact]

@@ -100,6 +100,25 @@ public sealed class StarterGameContentTests
         }
     }
 
+    internal static ContentSnapshot LoadSample()
+    {
+        string sample = SampleRoot();
+        string output = Directory.CreateTempSubdirectory("crybits-client-sample-").FullName;
+        try
+        {
+            string bundle = Path.Combine(output, "content.cbz");
+            ContentCompileResult result = ContentCompiler.Compile(new ContentCompileRequest(
+                sample, Path.Combine(sample, "assets"), ContentRevision.New(), ContentSchemaVersion.Current, Strict: true, bundle));
+            Assert.True(result.Success);
+            return ContentBundleSnapshotReader.Read(
+                File.ReadAllBytes(bundle), ContentSchemaIdentity.Compute(ContentSchemaVersion.Current)).Snapshot!;
+        }
+        finally
+        {
+            Directory.Delete(output, recursive: true);
+        }
+    }
+
     private static string SampleRoot()
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)

@@ -38,8 +38,9 @@ namespace CryBits.Simulation.Systems.Progression;
         typeof(VitalsComponent),
         typeof(PlayerProfile),
         typeof(EquipmentState),
+        typeof(PendingLevelReward),
     ],
-    Writes = [typeof(ProgressionComponent), typeof(VitalsComponent)],
+    Writes = [typeof(ProgressionComponent), typeof(VitalsComponent), typeof(PendingLevelReward)],
     Cadence = 1)]
 public sealed class LevelingSystem : ISystem
 {
@@ -55,17 +56,13 @@ public sealed class LevelingSystem : ISystem
             }
         }
 
-        var events = context.Events;
-        if (events is null)
+        if (context.Events is { } events)
         {
-            return;
-        }
-
-        var awards = events.Read<ExperienceAwardedEvent>();
-
-        for (var i = 0; i < awards.Length; i++)
-        {
-            Award(context, awards[i].Entity, awards[i].Amount);
+            var awards = events.Read<ExperienceAwardedEvent>();
+            for (var i = 0; i < awards.Length; i++)
+            {
+                Award(context, awards[i].Entity, awards[i].Amount);
+            }
         }
     }
 
@@ -238,6 +235,8 @@ public sealed class LevelingSystem : ISystem
         long amount,
         in ProgressionRules rules)
     {
+        context.Content.Definitions.Classes.TryGet(world.Read<PlayerProfile>(handle).Class, out var definition);
+        var perLevel = definition?.StatPointsPerLevel ?? rules.StatPointsPerLevel;
         var progression = world.Read<ProgressionComponent>(handle);
         var vitals = world.Read<VitalsComponent>(handle);
 
@@ -245,10 +244,10 @@ public sealed class LevelingSystem : ISystem
         var level = progression.Level;
         var statPoints = progression.StatPoints;
 
-        while (level < rules.MaxLevel && experience >= ExperienceForLevel(rules, level + 1))
+        while (level < rules.MaxLevel && experience >= ExperienceCurve.ExperienceForLevel(rules, definition, level + 1))
         {
             level++;
-            statPoints = DerivedVitals.SaturatingAdd(statPoints, rules.StatPointsPerLevel);
+            statPoints = DerivedVitals.SaturatingAdd(statPoints, perLevel);
         }
 
         var leveled = level != progression.Level;
@@ -267,6 +266,10 @@ public sealed class LevelingSystem : ISystem
         if (leveled)
         {
             Recompute(context, world, handle, updatedProgression, vitals);
+            if (definition is not null)
+            {
+                LevelRewards.Owe(context, handle, definition, progression.Level, level);
+            }
         }
 
         if (!leveled)
@@ -284,40 +287,6 @@ public sealed class LevelingSystem : ISystem
         {
             events.Emit(new LevelUpEvent(handle, reached, context.Tick.Tick));
         }
-    }
-
-    /// <summary>Evaluates the accumulated experience threshold of one level.</summary>
-    /// <param name="rules">The progression tunables that define the curve.</param>
-    /// <param name="level">The level whose accumulated threshold is required. Must be positive.</param>
-    /// <returns>The accumulated experience needed to reach <paramref name="level"/>.</returns>
-    /// <remarks>
-    /// The recurrence mirrors <see cref="ProgressionRules.ExperienceToReachMaxLevel"/>:
-    /// <c>threshold(1) = BaseExperience</c> and
-    /// <c>threshold(n + 1) = threshold(n) * (1000 + growth) / 1000</c> with truncating division.
-    /// Saturation replaces the checked overflow so an extreme growth factor still yields a usable
-    /// threshold instead of aborting a tick.
-    /// </remarks>
-    private static long ExperienceForLevel(in ProgressionRules rules, int level)
-    {
-        if (level <= 1)
-        {
-            return rules.BaseExperience;
-        }
-
-        var required = (long)rules.BaseExperience;
-        var factor = 1000L + rules.ExperienceGrowthPerMille;
-
-        for (var current = 1; current < level; current++)
-        {
-            if (required > long.MaxValue / factor)
-            {
-                return long.MaxValue;
-            }
-
-            required = required * factor / 1000;
-        }
-
-        return required;
     }
 
     /// <summary>Adds two values, saturating at <see cref="long.MaxValue"/>.</summary>

@@ -275,7 +275,7 @@ public sealed class TickCharacterPersistenceTests
         var persistence = NewPersistence(worker, metrics);
         var record = PersistenceTestKit.Record();
         persistence.BindCharacter(PersistenceTestKit.Key, record);
-        var snapshot = PersistenceTestKit.Snapshot(classId: new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.ClassDefinition>(Guid.CreateVersion7()));
+        var snapshot = PersistenceTestKit.Snapshot(hp: 500);
 
         Assert.False(persistence.TryEnqueue(in snapshot));
         Assert.Equal(1, metrics.ProjectionFailureCount);

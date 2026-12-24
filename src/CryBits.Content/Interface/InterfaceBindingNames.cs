@@ -17,6 +17,7 @@ public static class InterfaceBindingNames
     /// <summary>The built-in ValueName text names.</summary>
     public static readonly ImmutableArray<string> Values =
     [
+        "character.summary",
         "chat.log",
         "client.class_info",
         "client.status",

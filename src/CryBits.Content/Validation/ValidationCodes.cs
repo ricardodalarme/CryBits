@@ -123,6 +123,9 @@ public static class ValidationCodes
     /// <summary>A class starting item is invalid for the starting inventory.</summary>
     public const string InvalidStartingItem = "content.gameplay.invalid-starting-item";
 
+    /// <summary>A class has a broken experience curve, level reward or class change setting.</summary>
+    public const string InvalidClassGrowth = "content.gameplay.invalid-class-growth";
+
     /// <summary>An item max stack is not usable.</summary>
     public const string InvalidMaxStack = "content.gameplay.invalid-max-stack";
 

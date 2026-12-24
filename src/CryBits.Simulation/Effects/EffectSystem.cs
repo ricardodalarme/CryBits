@@ -83,8 +83,12 @@ namespace CryBits.Simulation.Effects;
         typeof(NpcState),
         typeof(ActiveStatuses),
         typeof(StatusImmunity),
+        typeof(PendingLevelReward),
+        typeof(Appearance),
     ],
     Writes = [
+        typeof(PlayerProfile),
+        typeof(Appearance),
         typeof(Position),
         typeof(Vitals),
         typeof(InventoryState),
@@ -92,6 +96,7 @@ namespace CryBits.Simulation.Effects;
         typeof(Progression),
         typeof(ActiveStatuses),
         typeof(StatusImmunity),
+        typeof(PendingLevelReward),
     ],
     After = [typeof(DialogueSystemType)],
     Before = [typeof(ChatSystemType)],
@@ -433,6 +438,22 @@ public sealed class EffectSystem : ISystem
         foreach (var planned in _planned)
         {
             var recipient = planned.Recipient;
+            // A refused class change must keep the items the same action would take.
+            if (planned.Effect is ChangeClassEffect change
+                && !Systems.Progression.ClassChange.Allows(world, context.Content, recipient, change.ClassId))
+            {
+                return CommandRejectionReason.RequirementNotMet;
+            }
+
+            // Nor may a paid reset take the price when there is nothing to give back.
+            if (planned.Effect is ResetStatsEffect
+                && world.Has<Progression>(recipient)
+                && Systems.Progression.ClassChange.Refund(world.Read<Progression>(recipient)).StatPoints
+                    == world.Read<Progression>(recipient).StatPoints)
+            {
+                return CommandRejectionReason.InvalidState;
+            }
+
             var (item, amount) = planned.Effect switch
             {
                 GiveItemEffect give => (give.Item, give.Amount),

@@ -19,6 +19,7 @@ namespace CryBits.Content.Catalogs;
 /// rules bumped it to version 8. Adding shared conditions on items and dialogue, and targets, chance,
 /// formulas and conditions on effects, bumped it to version 9. Map darkness, styled tile lights,
 /// weathers and day-and-night rules bumped it to version 10.
+/// Class growth, level rewards, NPC levels and experience scaling bumped it to version 15.
 /// </para>
 /// <para>
 /// The value carries no validation of its own so a future version can be constructed before this
@@ -30,5 +31,5 @@ namespace CryBits.Content.Catalogs;
 public readonly record struct ContentSchemaVersion(int Value)
 {
     /// <summary>The schema version produced by the current content model.</summary>
-    public static readonly ContentSchemaVersion Current = new(13);
+    public static readonly ContentSchemaVersion Current = new(15);
 }

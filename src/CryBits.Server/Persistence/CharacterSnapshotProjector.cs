@@ -106,9 +106,9 @@ public static class CharacterSnapshotProjector
             return false;
         }
 
-        if (!snapshot.Profile.Class.Equals(baseline.State.ClassId))
+        if (snapshot.Profile.Class.IsEmpty)
         {
-            errorCode = "persistence.character.class_changed";
+            errorCode = "persistence.character.missing_class";
             return false;
         }
 
@@ -142,7 +142,7 @@ public static class CharacterSnapshotProjector
                 placement.Tile,
                 placement.World,
                 placement.Facing,
-                baseline.State.ClassId,
+                snapshot.Profile.Class,
                 name,
                 progression.Level,
                 progression.Experience,

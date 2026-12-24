@@ -18,6 +18,10 @@
             },
             {
               "text": "dialogue.elder.decline"
+            },
+            {
+              "text": "dialogue.elder.training",
+              "next": "training"
             }
           ]
         },
@@ -31,6 +35,10 @@
           "choices": [
             {
               "text": "dialogue.elder.bye"
+            },
+            {
+              "text": "dialogue.elder.training",
+              "next": "training"
             }
           ]
         },
@@ -62,6 +70,10 @@
           "choices": [
             {
               "text": "dialogue.elder.bye"
+            },
+            {
+              "text": "dialogue.elder.training",
+              "next": "training"
             }
           ]
         },
@@ -71,6 +83,10 @@
           "choices": [
             {
               "text": "dialogue.elder.bye"
+            },
+            {
+              "text": "dialogue.elder.training",
+              "next": "training"
             }
           ]
         },
@@ -87,6 +103,57 @@
           "key": "finished",
           "text": "dialogue.elder.finished",
           "choices": [
+            {
+              "text": "dialogue.elder.bye"
+            }
+          ]
+        },
+        {
+          "key": "training",
+          "text": "dialogue.elder.training.text",
+          "choices": [
+            {
+              "text": "dialogue.elder.paladin",
+              "conditions": [
+                {
+                  "type": "class",
+                  "classId": "1a9a5c01-68bf-4a6c-9a05-60e9654a7ef8",
+                  "hidden": true
+                },
+                {
+                  "type": "level",
+                  "value": 10,
+                  "message": "dialogue.elder.paladin_level"
+                }
+              ],
+              "effects": [
+                {
+                  "type": "change_class",
+                  "class": "7c3f2a10-5d4e-4b8a-9c11-2e6f0a1b2c3d"
+                }
+              ]
+            },
+            {
+              "text": "dialogue.elder.forget",
+              "conditions": [
+                {
+                  "type": "has_item",
+                  "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
+                  "value": 20,
+                  "message": "dialogue.elder.forget_price"
+                }
+              ],
+              "effects": [
+                {
+                  "type": "take_item",
+                  "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
+                  "amount": 20
+                },
+                {
+                  "type": "reset_stats"
+                }
+              ]
+            },
             {
               "text": "dialogue.elder.bye"
             }

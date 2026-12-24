@@ -50,6 +50,7 @@ public sealed class RpgShared : IGameModule
         visitor.Component<MapAreaContact>("rpg.map_area_contact", ComponentId.MapAreaContact, 4, ComponentFlags.ServerOnly);
         visitor.Component<ActiveStatuses>("rpg.active_statuses", ComponentId.ActiveStatuses, 896, ComponentFlags.Replicated | ComponentFlags.Persistent);
         visitor.Component<StatusImmunity>("rpg.status_immunity", ComponentId.StatusImmunity, 128, ComponentFlags.ServerOnly);
+        visitor.Component<PendingLevelReward>("rpg.level_reward", ComponentId.PendingLevelReward, 8, ComponentFlags.ServerOnly | ComponentFlags.Persistent);
     }
 
     private sealed class BuilderSink(GameBuilder game) : IComponentSchemaVisitor

@@ -1,5 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Domain.Party;
@@ -72,9 +73,11 @@ namespace CryBits.Simulation.Systems.Death;
         typeof(ProgressionComponent),
         typeof(EquipmentState),
         typeof(CustomVitals),
+        typeof(PendingLevelReward),
     ],
     Writes = [
         typeof(CustomVitals),
+        typeof(PendingLevelReward),
         typeof(ProgressionComponent),
         typeof(VitalsComponent),
         typeof(CombatComponent),
@@ -366,22 +369,23 @@ public sealed class DeathSystem : ISystem
             return;
         }
 
+        var rules = context.Content.Rules.Progression;
         var reward = definition.ExperienceReward;
         Span<EntityHandle> sharers = stackalloc EntityHandle[PartyRegistry.MaxMembers];
         var count = CollectSharers(world, killer, sharers);
         if (count < 2)
         {
-            GiveExperience(context, killer, reward);
+            GiveKillExperience(context, killer, reward, definition.Level, 1);
             return;
         }
 
-        var pool = PartyExperienceSplit.PartyPool(reward, context.Content.Rules.Progression.PartySharePercent);
+        var pool = PartyExperienceSplit.PartyPool(reward, rules.PartySharePercent);
         var share = PartyExperienceSplit.ShareOfPool(pool, count);
 
         for (var index = 0; index < count; index++)
         {
             var member = sharers[index];
-            GiveExperience(context, member, member == killer ? reward - pool + share : share);
+            GiveKillExperience(context, member, member == killer ? reward - pool + share : share, definition.Level, count);
         }
     }
 
@@ -418,6 +422,23 @@ public sealed class DeathSystem : ISystem
         }
 
         return count;
+    }
+
+    // Scales one member's part by the level gap to the enemy and the party bonus before awarding it.
+    private static void GiveKillExperience(in SystemContext context, EntityHandle handle, long amount, int enemyLevel, int sharers)
+    {
+        var rules = context.Content.Rules.Progression;
+        if (context.World.Has<ProgressionComponent>(handle))
+        {
+            var level = context.World.Read<ProgressionComponent>(handle).Level;
+            amount = ExperienceCurve.ScaleForLevelDifference(amount, level, enemyLevel, rules.LevelDifferenceScalePercent);
+        }
+
+        GiveExperience(
+            context,
+            handle,
+            ExperienceCurve.ApplyBonuses(
+                amount, rules.ExperienceBonusPerMille, sharers, rules.PartyBonusPerMemberPerMille, restedBonusPerMille: 0));
     }
 
     /// <summary>Publishes one award and applies it in the same phase.</summary>

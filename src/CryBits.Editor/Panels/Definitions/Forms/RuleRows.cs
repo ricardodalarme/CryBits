@@ -43,6 +43,8 @@ internal enum EffectKind
     SetVariable,
     ApplyStatus,
     RemoveStatus,
+    ChangeClass,
+    ResetStats,
 
     /// <summary>A module effect; kept exactly as authored.</summary>
     Other,
@@ -189,6 +191,8 @@ internal sealed record EffectRow
 
     public string Formula { get; init; } = string.Empty;
 
+    public ContentId<ClassDefinition>? Class { get; init; }
+
     public ContentId<ItemDefinition>? Item { get; init; }
 
     public ContentId<DamageTypeDefinition>? DamageType { get; init; }
@@ -255,6 +259,8 @@ internal sealed record EffectRow
             TakeItemEffect e => row with { Kind = EffectKind.TakeItem, Item = e.Item, Amount = e.Amount },
             GiveExperienceEffect e => row with { Kind = EffectKind.GiveExperience, Amount = e.Amount },
             GiveStatPointsEffect e => row with { Kind = EffectKind.GiveStatPoints, Amount = e.Amount },
+            ChangeClassEffect e => row with { Kind = EffectKind.ChangeClass, Class = e.ClassId },
+            ResetStatsEffect => row with { Kind = EffectKind.ResetStats },
             WarpEffect e => row with { Kind = EffectKind.Warp, Map = e.Map, X = e.Position.X, Y = e.Position.Y },
             SetVariableEffect e => row with
             {
@@ -290,6 +296,8 @@ internal sealed record EffectRow
             EffectKind.TakeItem => new TakeItemEffect(row.Item ?? default, amount),
             EffectKind.GiveExperience => new GiveExperienceEffect(amount),
             EffectKind.GiveStatPoints => new GiveStatPointsEffect(amount),
+            EffectKind.ChangeClass => new ChangeClassEffect(row.Class ?? default),
+            EffectKind.ResetStats => new ResetStatsEffect(),
             EffectKind.Warp => new WarpEffect(row.Map ?? default, new(row.X, row.Y)),
             EffectKind.SetVariable => new SetVariableEffect(
                 row.Name.Trim(), row.Scope, row.Operation, row.Amount, row.Max),

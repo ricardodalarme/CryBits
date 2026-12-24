@@ -90,6 +90,43 @@
             }
           ]
         }
+      ],
+      "modifiers": [
+        {
+          "kind": "endurance",
+          "amount": 2,
+          "perLevel": true
+        },
+        {
+          "kind": "strength",
+          "amount": 1,
+          "perLevel": true
+        }
+      ],
+      "levelRewards": [
+        {
+          "level": 2,
+          "effects": [
+            {
+              "type": "give_item",
+              "item": "3f3fbc82-1cc1-57c1-8981-958a3893510d",
+              "amount": 2
+            }
+          ]
+        },
+        {
+          "level": 5,
+          "statPoints": 2
+        },
+        {
+          "level": 10,
+          "statPoints": 3,
+          "effects": [
+            {
+              "type": "full_restore"
+            }
+          ]
+        }
       ]
     },
     {
@@ -179,6 +216,42 @@
                 "b": 160,
                 "a": 255
               }
+            }
+          ]
+        }
+      ],
+      "modifiers": [
+        {
+          "kind": "agility",
+          "amount": 2,
+          "perLevel": true
+        },
+        {
+          "kind": "strength",
+          "amount": 1,
+          "perLevel": true
+        }
+      ],
+      "experienceFormula": "(level - 1) * 60 + (level - 1) * (level - 1) * 5",
+      "statPointsPerLevel": 4,
+      "levelRewards": [
+        {
+          "level": 2,
+          "effects": [
+            {
+              "type": "give_item",
+              "item": "e2203100-0000-4000-8000-000000000004",
+              "amount": 2
+            }
+          ]
+        },
+        {
+          "level": 5,
+          "effects": [
+            {
+              "type": "give_item",
+              "item": "e2203100-0000-4000-8000-000000000001",
+              "amount": 3
             }
           ]
         }
@@ -275,6 +348,105 @@
           ]
         }
       ]
+    },
+    {
+      "id": "7c3f2a10-5d4e-4b8a-9c11-2e6f0a1b2c3d",
+      "name": "class.paladin.name",
+      "description": "class.paladin.description",
+      "sprite": "e389ad38-38f3-5197-9896-185e9a7e2175",
+      "allowedGenders": "unisex",
+      "baseStats": {
+        "strength": 9,
+        "endurance": 10,
+        "intelligence": 6,
+        "agility": 3,
+        "will": 8
+      },
+      "baseVitals": {
+        "hp": 150,
+        "mp": 40,
+        "maxHp": 150,
+        "maxMp": 40
+      },
+      "startingItems": [],
+      "startMap": "db9435c7-ef10-5a47-90c7-5de774dbf274",
+      "startPosition": {
+        "x": 19,
+        "y": 16
+      },
+      "startDirection": "down",
+      "looks": [
+        {
+          "id": "b1000000-0000-4000-8000-000000000007",
+          "name": "look.paladin.gold.name",
+          "layers": [
+            {
+              "role": "body",
+              "sheet": "e389ad38-38f3-5197-9896-185e9a7e2175",
+              "order": 0
+            },
+            {
+              "role": "hair",
+              "sheet": "a1000000-0000-4000-8000-000000000001",
+              "order": 10,
+              "tint": {
+                "r": 255,
+                "g": 220,
+                "b": 90,
+                "a": 255
+              }
+            }
+          ]
+        },
+        {
+          "id": "b1000000-0000-4000-8000-000000000008",
+          "name": "look.paladin.silver.name",
+          "layers": [
+            {
+              "role": "body",
+              "sheet": "e389ad38-38f3-5197-9896-185e9a7e2175",
+              "order": 0
+            },
+            {
+              "role": "hair",
+              "sheet": "a1000000-0000-4000-8000-000000000001",
+              "order": 10,
+              "tint": {
+                "r": 225,
+                "g": 230,
+                "b": 240,
+                "a": 255
+              }
+            }
+          ]
+        }
+      ],
+      "modifiers": [
+        {
+          "kind": "endurance",
+          "amount": 3,
+          "perLevel": true
+        },
+        {
+          "kind": "strength",
+          "amount": 1,
+          "perLevel": true
+        },
+        {
+          "kind": "will",
+          "amount": 1,
+          "perLevel": true
+        }
+      ],
+      "levelRewards": [
+        {
+          "level": 12,
+          "statPoints": 5
+        }
+      ],
+      "locked": true,
+      "parentClass": "1a9a5c01-68bf-4a6c-9a05-60e9654a7ef8",
+      "requiredLevel": 10
     }
   ]
 }

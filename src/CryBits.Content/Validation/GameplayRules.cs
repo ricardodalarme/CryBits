@@ -47,6 +47,7 @@ internal static class GameplayRules
             ValidateShop(context, definition);
         }
 
+        ValidatePlayableClass(context);
         ValidateTileSizes(context);
         ValidateRules(context);
     }
@@ -70,6 +71,8 @@ internal static class GameplayRules
     private static void ValidateClass(ValidationContext context, ClassDefinition definition)
     {
         var source = ValidationSources.Definition("class", definition.Id.Value);
+
+        ValidateClassGrowth(context, definition, source);
 
         foreach (var stack in definition.StartingItems)
         {
@@ -104,6 +107,88 @@ internal static class GameplayRules
                     FormattableString.Invariant(
                         $"The starting equipment item '{stack.Item.Value:D}' does not declare an equipment slot."),
                     source);
+            }
+        }
+    }
+
+    private static void ValidatePlayableClass(ValidationContext context)
+    {
+        ClassDefinition? locked = null;
+        foreach (var definition in context.Definitions.Classes.All)
+        {
+            if (!definition.Locked)
+            {
+                return;
+            }
+
+            locked = definition;
+        }
+
+        if (locked is not null)
+        {
+            context.Error(
+                ValidationCodes.InvalidClassGrowth,
+                "Every class is locked, so no character can be created. Unlock at least one class.",
+                ValidationSources.Definition("class", locked.Id.Value));
+        }
+    }
+
+    private static void ValidateClassGrowth(ValidationContext context, ClassDefinition definition, string source)
+    {
+        void Fail(string message) => context.Error(ValidationCodes.InvalidClassGrowth, message, source);
+
+        var maxLevel = context.Rules.Progression.MaxLevel;
+        if (definition.RequiredLevel < 0 || definition.RequiredLevel > maxLevel)
+        {
+            Fail(FormattableString.Invariant($"The field 'requiredLevel' must be between 0 and {maxLevel}."));
+        }
+
+        if (definition.StatPointsPerLevel < 0)
+        {
+            Fail("The field 'statPointsPerLevel' must not be negative.");
+        }
+
+        var previous = 0L;
+        for (var index = 0; index < definition.ExperienceTable.Length; index++)
+        {
+            if (definition.ExperienceTable[index] <= previous)
+            {
+                Fail(FormattableString.Invariant(
+                    $"The experience table must grow: level {index + 2} needs more than {previous} experience."));
+                break;
+            }
+
+            previous = definition.ExperienceTable[index];
+        }
+
+        if (!string.IsNullOrWhiteSpace(definition.ExperienceFormula))
+        {
+            if (!Formula.TryParse(definition.ExperienceFormula, out var formula, out var error))
+            {
+                Fail(FormattableString.Invariant($"The experience formula is invalid: {error?.Message}"));
+            }
+            else if (formula!.Identifiers.FirstOrDefault(static name => name is not ("level" or "base")) is { } unknown)
+            {
+                Fail(FormattableString.Invariant(
+                    $"The experience formula reads '{unknown}'. Only 'level' and 'base' are available."));
+            }
+        }
+
+        var levels = new HashSet<int>();
+        foreach (var reward in definition.LevelRewards)
+        {
+            if (reward.Level < 2 || reward.Level > maxLevel)
+            {
+                Fail(FormattableString.Invariant($"A level reward must be for a level from 2 to {maxLevel}, not {reward.Level}."));
+            }
+            else if (!levels.Add(reward.Level))
+            {
+                Fail(FormattableString.Invariant($"Level {reward.Level} has two rewards. Join them into one."));
+            }
+
+            if (reward.StatPoints < 0)
+            {
+                Fail(FormattableString.Invariant($"The reward of level {reward.Level} must not take stat points away."));
             }
         }
     }
@@ -246,6 +331,9 @@ internal static class GameplayRules
         Check(context, progression.MaxLevel is >= 1 and <= ProgressionRules.MaxSupportedLevel, source, "the maximum level must be between 1 and the supported maximum");
         Check(context, progression.StatPointsPerLevel >= 0, source, "the stat points per level must not be negative");
         Check(context, progression.PartySharePercent is >= 0 and <= 100, source, "the party share percentage must be between 0 and 100");
+        Check(context, progression.LevelDifferenceScalePercent is >= 0 and <= 100, source, "the level difference scale must be between 0 and 100 percent");
+        Check(context, progression.ExperienceBonusPerMille is >= 0 and <= 100000, source, "the experience bonus must be between 0 and 100000 per mille");
+        Check(context, progression.PartyBonusPerMemberPerMille is >= 0 and <= 100000, source, "the party bonus must be between 0 and 100000 per mille");
     }
 
     private static void ValidateLoot(ValidationContext context, LootRules loot)

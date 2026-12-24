@@ -59,7 +59,12 @@ internal static class RulesSectionReader
             reader.ReadInt32(),
             reader.ReadInt32(),
             reader.ReadInt32(),
-            reader.ReadInt32());
+            reader.ReadInt32())
+        {
+            LevelDifferenceScalePercent = reader.ReadInt32(),
+            ExperienceBonusPerMille = reader.ReadInt32(),
+            PartyBonusPerMemberPerMille = reader.ReadInt32(),
+        };
         var loot = new LootRules(reader.ReadInt32());
         var shops = new ShopRules(reader.ReadInt32(), reader.ReadInt32());
 

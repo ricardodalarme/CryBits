@@ -14,7 +14,7 @@ public static class NewCharacter
     /// Places a new character at its class start with the class items and a look the class offers.
     /// </summary>
     /// <param name="content">The live content.</param>
-    /// <param name="classId">The class, or empty for the game's first class.</param>
+    /// <param name="classId">The class, or empty for the game's first unlocked class.</param>
     /// <param name="name">The character name.</param>
     /// <param name="lookId">
     /// The look the player chose, or empty to take the class's first offered look. A non-empty look
@@ -37,7 +37,8 @@ public static class NewCharacter
         ClassDefinition? chosen = null;
         foreach (var candidate in content.Definitions.Classes.All)
         {
-            if (classId == Guid.Empty || candidate.Id.Value == classId)
+            // A locked class is reached only by changing class in the game.
+            if (!candidate.Locked && (classId == Guid.Empty || candidate.Id.Value == classId))
             {
                 chosen = candidate;
                 break;
@@ -87,7 +88,7 @@ public static class NewCharacter
 
     /// <summary>Places a new character at its class start with the class items.</summary>
     /// <param name="content">The live content.</param>
-    /// <param name="classId">The class, or empty for the game's first class.</param>
+    /// <param name="classId">The class, or empty for the game's first unlocked class.</param>
     /// <param name="name">The character name.</param>
     /// <returns>The request, or <see langword="null"/> when the class, look or start map is not in the game.</returns>
     public static CreateCharacterRequest? For(ContentSnapshot content, Guid classId, string name) =>
@@ -95,7 +96,7 @@ public static class NewCharacter
 
     /// <summary>Places a new character with a chosen look.</summary>
     /// <param name="content">The live content.</param>
-    /// <param name="classId">The class, or empty for the game's first class.</param>
+    /// <param name="classId">The class, or empty for the game's first unlocked class.</param>
     /// <param name="name">The character name.</param>
     /// <param name="lookId">The chosen look, or empty for the class's first offered look.</param>
     /// <returns>The request, or <see langword="null"/> when creation is refused.</returns>

@@ -187,6 +187,33 @@ internal sealed class ClassDto
     public List<ModifierDto>? Modifiers { get; set; }
 
     public List<StatModifierDto>? StatModifiers { get; set; }
+
+    public bool? Locked { get; set; }
+
+    public string? ParentClass { get; set; }
+
+    public int? RequiredLevel { get; set; }
+
+    public bool? KeepLevelOnChange { get; set; }
+
+    public bool? ResetStatsOnChange { get; set; }
+
+    public int? StatPointsPerLevel { get; set; }
+
+    public string? ExperienceFormula { get; set; }
+
+    public List<long>? ExperienceTable { get; set; }
+
+    public List<LevelRewardDto>? LevelRewards { get; set; }
+}
+
+internal sealed class LevelRewardDto
+{
+    public int? Level { get; set; }
+
+    public int? StatPoints { get; set; }
+
+    public List<JsonElement>? Effects { get; set; }
 }
 
 internal sealed class StatDto
@@ -543,6 +570,8 @@ internal sealed class NpcDto
     public string? Conversation { get; set; }
 
     public int? RespawnSeconds { get; set; }
+
+    public int? Level { get; set; }
 
     public string? Appears { get; set; }
 }
@@ -1081,6 +1110,12 @@ internal sealed class ProgressionRulesDto
     public int? StatPointsPerLevel { get; set; }
 
     public int? PartySharePercent { get; set; }
+
+    public int? LevelDifferenceScalePercent { get; set; }
+
+    public int? ExperienceBonusPerMille { get; set; }
+
+    public int? PartyBonusPerMemberPerMille { get; set; }
 }
 
 internal sealed class LootRulesDto
