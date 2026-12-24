@@ -94,6 +94,9 @@ namespace CryBits.Simulation.Systems.Death;
     Cadence = 1)]
 public sealed class DeathSystem : ISystem
 {
+    // A ledger tick for a death already charged whose wait has not started.
+    private const long WaitNotStarted = -1;
+
     private readonly IPartyQuery? _parties;
     private MapCatalogCollision? _collision;
     private ContentSnapshot? _collisionContent;
@@ -105,6 +108,22 @@ public sealed class DeathSystem : ISystem
     /// parties and the killer keeps the whole award.
     /// </param>
     public DeathSystem(IPartyQuery? parties = null) => _parties = parties;
+
+    /// <summary>
+    /// The ledger of a player loaded from a save while dead. That death was charged before it was saved, so
+    /// this brings the player back after the wait and takes nothing more.
+    /// </summary>
+    /// <param name="content">The published content.</param>
+    /// <param name="characterClass">The character's class.</param>
+    /// <param name="map">The map the character lies on.</param>
+    public static SpawnComponent LoadedDead(ContentSnapshot content, ClassDefinition characterClass, MapId map)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+
+        var place = DeathPenalty.ReturnPlace(
+            content.Maps.TryGet(map, out var found) ? found.Definition : null, characterClass);
+        return new SpawnComponent(ContentId<NpcDefinition>.Empty, place.Position, 0, WaitNotStarted, place.Map);
+    }
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -282,6 +301,17 @@ public sealed class DeathSystem : ISystem
         if (world.Has<SpawnComponent>(handle))
         {
             var spawn = world.Read<SpawnComponent>(handle);
+            if (spawn.RespawnAtTick == WaitNotStarted)
+            {
+                using var write = world.Write<SpawnComponent>(handle);
+                write.Value = spawn with
+                {
+                    RespawnAtTick = RespawnTick(
+                        context.Tick.Tick.Value, context.Content.Rules.Death.RespawnSeconds, context.Tick.Rate.Hertz),
+                };
+                return;
+            }
+
             if (spawn.RespawnAtTick != 0)
             {
                 if (spawn.RespawnAtTick <= context.Tick.Tick.Value)
