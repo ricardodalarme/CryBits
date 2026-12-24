@@ -11,7 +11,13 @@
             <TextBlock Text="Cut a sheet once. Then add animations, and click pictures on the sheet to fill their steps." TextWrapping="Wrap" />
         </StackPanel>
         <Grid Grid.Row="1" ColumnDefinitions="200,*,Auto" ColumnSpacing="12">
-            <ListBox AutomationProperties.Name="Character sheets" ItemsSource="{Binding Sheets}" SelectedItem="{Binding SelectedSheet, Mode=TwoWay}" />
+            <DockPanel>
+                <StackPanel DockPanel.Dock="Bottom" Spacing="4" Margin="0,8,0,0">
+                    <Button Content="New from many pictures…" HorizontalAlignment="Stretch" Click="OnImportPictures" />
+                    <TextBlock Text="Name them like hero_walk_down_1.png." FontSize="11" TextWrapping="Wrap" />
+                </StackPanel>
+                <ListBox AutomationProperties.Name="Character sheets" ItemsSource="{Binding Sheets}" SelectedItem="{Binding SelectedSheet, Mode=TwoWay}" />
+            </DockPanel>
             <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Spacing="12">
                     <WrapPanel ItemSpacing="8" LineSpacing="8">

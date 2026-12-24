@@ -413,6 +413,41 @@ public sealed class AnimationEditorTests : IDisposable
     });
 
     [Fact]
+    public Task Many_pictures_become_a_character_sheet() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var game = StarterGameCopy.Create();
+        using var provider = Build(out var shell);
+        await shell.OpenProjectAsync(game, ct);
+        var module = shell.Modules.OfType<AnimationsViewModel>().Single();
+        string[] files =
+        [
+            Picture("hero_walk_down_2.png", 16, 16),
+            Picture("hero_walk_down_10.png", 16, 16),
+            Picture("hero_walk_up_1.png", 16, 16),
+            Picture("hero_walk_right_1.png", 12, 14),
+            Picture("hero_attackDown1.png", 24, 16),
+            Picture("hero_wave_1.png", 16, 16),
+        ];
+
+        await module.ImportPictures!(files);
+
+        Assert.Equal("hero.png", module.SelectedSheet!.Name);
+        Assert.Contains("walk left is right, mirrored.", module.Status, StringComparison.Ordinal);
+        var saved = ProjectFolder.Open(game).Snapshot.Assets.Get(module.SelectedSheet.Id);
+        var sheet = saved.SpriteSheet!;
+        Assert.Equal(["idle", "walk", "attack", "wave"], sheet.Animations.Select(clip => clip.Name).OrderBy(name => name == "idle" ? 0 : name == "walk" ? 1 : name == "attack" ? 2 : 3));
+        Assert.True(sheet.TryGetAnimation("walk", out var walk));
+        Assert.Equal(2, walk!.FramesPerDirection(sheet.Directions));
+        // Left is the right picture flipped.
+        Assert.True(saved.Frames[walk.FrameIndices[6]].Mirrored);
+        Assert.Equal(24, saved.Frames[0].Width);
+        Assert.True(sheet.TryGetAnimation("attack", out var attack));
+        Assert.False(attack!.Loop);
+        Directory.Delete(game, recursive: true);
+    });
+
+    [Fact]
     public Task The_screen_shows_the_sheet_and_every_direction() => AvaloniaTestHost.RunAsync(async () =>
     {
         var ct = TestContext.Current.CancellationToken;
