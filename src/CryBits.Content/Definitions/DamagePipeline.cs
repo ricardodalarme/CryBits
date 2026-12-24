@@ -208,7 +208,7 @@ public static class DamagePipeline
         }
 
         // 5. Random spread
-        if (rules.RandomSpreadPerMille > 0)
+        if (rules.RandomSpreadPerMille > 0 && !input.BypassAvoidance)
         {
             var delta = rollSpread(rules.RandomSpreadPerMille);
             damage = Math.Max(rules.MinimumDamage, damage * (PerMille + delta) / PerMille);

@@ -202,16 +202,23 @@ public readonly record struct ClientEvent(
     /// <param name="serverTick">The authoritative tick.</param>
     /// <param name="attacker">The entity that dealt the damage.</param>
     /// <param name="victim">The entity that took it.</param>
-    /// <param name="amount">The damage amount.</param>
+    /// <param name="amount">The damage amount (or heal amount when outcome is Heal).</param>
     /// <param name="critical">Whether the hit was critical.</param>
+    /// <param name="outcome">The hit outcome (normal, crit, miss, dodge, block, immune, absorbed, heal).</param>
+    /// <param name="shieldAbsorbed">Amount of damage absorbed by shields.</param>
     /// <returns>The event.</returns>
     public static ClientEvent Damage(
         ulong serverTick,
         EntityKey attacker,
         EntityKey victim,
         int amount,
-        bool critical) =>
-        new(ClientEventKind.Damage, serverTick, attacker, victim, amount, 0, critical ? 1 : 0, default, default, null);
+        bool critical,
+        HitOutcome outcome = HitOutcome.Normal,
+        int shieldAbsorbed = 0)
+    {
+        var resolved = outcome == HitOutcome.Normal && critical ? HitOutcome.Critical : outcome;
+        return new(ClientEventKind.Damage, serverTick, attacker, victim, amount, shieldAbsorbed, (int)resolved, default, default, null);
+    }
 
     /// <summary>Creates a chat event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>

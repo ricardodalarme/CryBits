@@ -4,6 +4,7 @@ using CryBits.Contracts.Events;
 using CryBits.Core.Determinism;
 using CryBits.Core.Math;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Systems.Combat;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Systems.Statuses;
@@ -39,19 +40,24 @@ internal sealed class DamageEffectHandler : IEffectHandler<DamageEffect>
             return false;
         }
 
-        var amount = FightRules.ScaleDamage(
-            context.Content.Rules.FairPlay, world, context.Source, context.Target, effect.Amount);
-        var remaining = Math.Max(0L, (long)vitals.Hp - amount);
-        var applied = (int)(vitals.Hp - remaining);
-        using (var write = world.Write<Vitals>(context.Target))
-        {
-            write.Value = vitals with { Hp = (int)remaining };
-        }
+        // Effects share the damage pipeline with swords: resistances, shields, invulnerability and
+        // fair play apply, but periodic and effect damage never rolls to miss, so it starts no chain.
+        var input = DamageResolver.CreateInput(
+            context.Content,
+            world,
+            context.Source,
+            context.Target,
+            effect.Amount,
+            effect.DamageType,
+            periodic: true);
+        var result = DamageResolver.ResolveFixed(in input, context.Content.Rules.Combat);
+        var removed = DamageResolver.ApplyToTarget(world, context.Target, in result);
 
         FightRules.RecordHit(context.Content, world, context.Tick, context.Source, context.Target);
 
-        context.Events?.Emit(
-            new DamageDealtEvent(context.Source, context.Target, applied, false, context.Tick.Tick));
+        // Effect damage reports the hit points it removed, not the overkill.
+        var applied = result with { FinalDamage = removed };
+        DamageResolver.Emit(context.Events, context.Source, context.Target, context.Tick.Tick, in applied);
         return true;
     }
 }

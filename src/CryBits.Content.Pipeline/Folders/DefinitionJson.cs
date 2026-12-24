@@ -272,11 +272,18 @@ internal static class DefinitionJson
         return json;
     }
 
+    private static JsonObject WriteDamageEffect(DamageEffect damage)
+    {
+        var json = new JsonObject { ["type"] = EffectTypes.Damage, ["amount"] = damage.Amount };
+        Optional(json, "damageType", damage.DamageType?.Value.ToString("D"));
+        return json;
+    }
+
     private static JsonObject WriteEffect(Effect effect, EffectRegistry registry)
     {
         var json = effect switch
         {
-            DamageEffect damage => new JsonObject { ["type"] = EffectTypes.Damage, ["amount"] = damage.Amount },
+            DamageEffect damage => WriteDamageEffect(damage),
             HealEffect heal => new JsonObject { ["type"] = EffectTypes.Heal, ["amount"] = heal.Amount },
             ChangeVitalEffect change => new JsonObject
             {
@@ -888,6 +895,7 @@ internal static class DefinitionJson
         json["shieldAmount"] = value.ShieldAmount;
         json["periodicIntervalTicks"] = value.PeriodicIntervalTicks;
         json["periodicDamage"] = value.PeriodicDamage;
+        Optional(json, "periodicDamageType", value.PeriodicDamageType?.Value.ToString("D"));
         json["periodicHeal"] = value.PeriodicHeal;
         json["lightRadiusTiles"] = value.LightRadiusTiles;
         if (!string.IsNullOrEmpty(value.ResistStatKey))

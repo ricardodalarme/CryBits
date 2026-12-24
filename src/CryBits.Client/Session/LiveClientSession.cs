@@ -1739,7 +1739,9 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
                             KeyFor(damage.Attacker),
                             KeyFor(damage.Victim),
                             damage.Amount,
-                            damage.Critical));
+                            damage.Critical,
+                            damage.Outcome,
+                            damage.ShieldAbsorbed));
                     _eventCount++;
                 }
 

@@ -422,6 +422,7 @@ internal static class ContentSectionWriters
             writer.WriteInt32(definition.ShieldAmount);
             writer.WriteInt32(definition.PeriodicIntervalTicks);
             writer.WriteInt32(definition.PeriodicDamage);
+            WriteOptionalGuid(writer, definition.PeriodicDamageType?.Value);
             writer.WriteInt32(definition.PeriodicHeal);
             writer.WriteInt32(definition.LightRadiusTiles);
             writer.WriteString(definition.ResistStatKey);
@@ -908,6 +909,7 @@ internal static class ContentSectionWriters
         {
             case DamageEffect damage:
                 writer.WriteInt32(damage.Amount);
+                WriteOptionalGuid(writer, damage.DamageType?.Value);
                 break;
 
             case HealEffect heal:

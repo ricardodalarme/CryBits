@@ -264,6 +264,12 @@ public sealed partial record StatusDefinition : Definition<StatusDefinition>
     /// <summary>HP damage dealt per pulse per stack.</summary>
     public int PeriodicDamage { get; init; }
 
+    /// <summary>
+    /// Damage type of <see cref="PeriodicDamage"/>, which decides the target's resistance, or
+    /// <see langword="null"/> for untyped damage.
+    /// </summary>
+    public ContentId<DamageTypeDefinition>? PeriodicDamageType { get; init; }
+
     /// <summary>HP healed per pulse per stack.</summary>
     public int PeriodicHeal { get; init; }
 

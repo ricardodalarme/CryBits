@@ -94,6 +94,8 @@ internal sealed class StatusDto
 
     public int? PeriodicDamage { get; set; }
 
+    public string? PeriodicDamageType { get; set; }
+
     public int? PeriodicHeal { get; set; }
 
     public int? LightRadiusTiles { get; set; }

@@ -7,6 +7,12 @@ namespace CryBits.Content.Definitions;
 /// <param name="Amount">The hit points to remove; must be positive.</param>
 public sealed record DamageEffect(int Amount) : Effect
 {
+    /// <summary>
+    /// Gets the damage type that decides which resistance, weakness or immunity of the target applies, or
+    /// <see langword="null"/> for untyped damage.
+    /// </summary>
+    public ContentId<DamageTypeDefinition>? DamageType { get; init; }
+
     /// <inheritdoc />
     public override string Type => EffectTypes.Damage;
 }

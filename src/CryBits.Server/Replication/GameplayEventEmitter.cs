@@ -208,7 +208,9 @@ public sealed class GameplayEventEmitter
             victim.Value,
             fact.Amount,
             fact.Critical,
-            (ulong)fact.Tick.Value);
+            (ulong)fact.Tick.Value,
+            fact.Outcome,
+            fact.ShieldAbsorbed);
 
         return EmitAsync(GameplayEventKind.DamageDealt, payload, cancellationToken);
     }
