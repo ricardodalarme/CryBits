@@ -743,6 +743,13 @@ internal static class DefinitionSectionReader
 
             var npcResistances = ReadResistances(ref reader);
             var npcLevel = reader.ReadInt32();
+            var spellCount = reader.ReadUInt32();
+            reader.EnsureCount(spellCount, 16);
+            var npcSpells = ImmutableArray.CreateBuilder<ContentId<SpellDefinition>>(checked((int)spellCount));
+            for (var spell = 0; spell < spellCount; spell++)
+            {
+                npcSpells.Add(new ContentId<SpellDefinition>(RequireIdentity(reader.ReadGuid(), "npc spell")));
+            }
 
             builder.Add(
                 new NpcDefinition
@@ -764,6 +771,7 @@ internal static class DefinitionSectionReader
                     Appears = (NpcPresence)appears,
                     Resistances = npcResistances,
                     Level = npcLevel,
+                    Spells = npcSpells.MoveToImmutable(),
                 });
         }
 

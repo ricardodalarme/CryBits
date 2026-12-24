@@ -151,6 +151,12 @@ internal static class ContentSectionWriters
             writer.WriteInt32((int)definition.Appears);
             WriteResistances(writer, definition.Resistances);
             writer.WriteInt32(definition.Level);
+            writer.WriteUInt32(checked((uint)definition.Spells.Length));
+            foreach (var spell in definition.Spells)
+            {
+                writer.WriteGuid(spell.Value);
+            }
+
         }
 
         writer.WriteUInt32(checked((uint)definitions.Shops.Count));

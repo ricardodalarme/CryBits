@@ -32,6 +32,7 @@ namespace CryBits.Simulation.Systems.Ai;
         typeof(Aggro),
         typeof(PathFollow),
         typeof(ZoneTransfer),
+        typeof(Casting),
     ],
     Writes = [typeof(NpcState), typeof(PathFollow)],
     After = [typeof(AggroSystem)],
@@ -117,6 +118,13 @@ public sealed class NpcBrainSystem : ISystem
             {
                 using var write = world.Write<NpcState>(handle);
                 write.Value = npc with { Target = focus };
+            }
+
+            // A monster stands still while it prepares a spell.
+            if (world.Components.TryGet<Casting>(out _) && world.Has<Casting>(handle) && world.Read<Casting>(handle).IsCasting)
+            {
+                ClearPath(world, handle);
+                continue;
             }
 
             if (definition.MovementSpeed <= 0)

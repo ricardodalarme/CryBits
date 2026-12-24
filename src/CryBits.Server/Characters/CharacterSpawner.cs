@@ -173,7 +173,9 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 & zone.World.Add(handle, new Combat(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks))
                 & zone.World.Add(handle, BuildCustomVitals(content, spawn))
                 & zone.World.Add(handle, new MapAreaContact(0))
-                & zone.World.Add(handle, BuildActiveStatuses(content, spawn, tick));
+                & zone.World.Add(handle, BuildActiveStatuses(content, spawn, tick))
+                & zone.World.Add(handle, BuildSpellbook(content, spawn, tick))
+                & zone.World.Add(handle, Casting.Empty);
 
             if (!complete)
             {
@@ -228,6 +230,28 @@ public sealed class CharacterSpawner : ICharacterSpawner
         }
 
         return CustomVitalsRules.CreateFromContent(content, saved);
+    }
+
+    private static Spellbook BuildSpellbook(ContentSnapshot content, CharacterSpawnRequest spawn, Tick tick)
+    {
+        var book = Spellbook.Empty;
+        if (spawn.State.Spells.IsDefaultOrEmpty)
+        {
+            return book;
+        }
+
+        foreach (var saved in spawn.State.Spells)
+        {
+            // A spell that left the game is dropped; the rest keep their remaining cooldown.
+            var id = new ContentId<SpellDefinition>(saved.SpellId);
+            if (content.Definitions.Spells.TryGet(id, out _) && book.TryLearn(id, out var learned))
+            {
+                var ready = saved.CooldownTicks > 0 ? tick.Value + saved.CooldownTicks : 0;
+                book = learned.WithSlot(learned.IndexOf(id), new SpellSlot(id, ready));
+            }
+        }
+
+        return book;
     }
 
     private ActiveStatuses BuildActiveStatuses(ContentSnapshot content, CharacterSpawnRequest spawn, Tick tick)

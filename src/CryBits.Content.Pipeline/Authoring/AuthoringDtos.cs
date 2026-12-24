@@ -635,6 +635,7 @@ internal sealed class NpcDto
     public int? RespawnSeconds { get; set; }
 
     public int? Level { get; set; }
+    public List<string>? Spells { get; set; }
 
     public string? Appears { get; set; }
 }

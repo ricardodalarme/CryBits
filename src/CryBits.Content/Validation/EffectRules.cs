@@ -83,6 +83,20 @@ internal static class EffectRules
 
     private static void ValidateSpells(ValidationContext context)
     {
+        foreach (var npc in context.Definitions.Npcs.All)
+        {
+            foreach (var id in npc.Spells)
+            {
+                if (!context.Definitions.Spells.TryGet(id, out _))
+                {
+                    context.Error(
+                        ValidationCodes.InvalidEffect,
+                        FormattableString.Invariant($"A monster casts the spell '{id.Value:D}', which does not exist."),
+                        ValidationSources.Definition("npc", npc.Id.Value));
+                }
+            }
+        }
+
         var seen = new HashSet<string>(StringComparer.Ordinal);
         foreach (var spell in context.Definitions.Spells.All)
         {

@@ -290,6 +290,7 @@ internal sealed record CharacterStateDocumentV4(
 /// <param name="CustomEquipment">The occupied content-defined equipment slots.</param>
 /// <param name="CustomVitals">The current values of content-defined vital pools, by key.</param>
 /// <param name="ActiveStatuses">Active status effects persisted across logout/login, or null when absent.</param>
+/// <param name="Spells">Known spells, or null when none.</param>
 internal sealed record CharacterStateDocumentV5(
     int SchemaVersion,
     Guid Zone,
@@ -318,7 +319,8 @@ internal sealed record CharacterStateDocumentV5(
     NamedStatDocument[]? Stats,
     CustomEquipmentSlotDocument[]? CustomEquipment,
     NamedVitalDocument[]? CustomVitals,
-    ActiveStatusDocument[]? ActiveStatuses = null);
+    ActiveStatusDocument[]? ActiveStatuses = null,
+    SpellDocument[]? Spells = null);
 
 /// <summary>The storage shape of one persisted active status effect.</summary>
 /// <param name="Key">The stable status definition key.</param>
@@ -383,3 +385,8 @@ internal sealed record QuestSlotDocument(
     int Kills2,
     int Kills3,
     bool Done);
+
+/// <summary>The storage shape of one known spell.</summary>
+/// <param name="Spell">The spell definition identity.</param>
+/// <param name="CooldownTicks">Ticks left before it can be cast again.</param>
+internal sealed record SpellDocument(Guid Spell, long CooldownTicks);

@@ -533,6 +533,11 @@ internal static class DefinitionJson
             json["level"] = value.Level;
         }
 
+        if (!value.Spells.IsDefaultOrEmpty)
+        {
+            json["spells"] = Array(value.Spells, static spell => JsonValue.Create(spell.Value.ToString("D")));
+        }
+
         if (!value.Resistances.IsDefaultOrEmpty)
         {
             json["resistances"] = WriteResistances(value.Resistances);

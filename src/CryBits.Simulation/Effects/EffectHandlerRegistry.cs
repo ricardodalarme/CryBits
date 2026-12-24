@@ -134,6 +134,8 @@ public sealed class EffectHandlerRegistry
     private static EffectHandlerRegistry CreateBuiltIn() =>
         new(new Dictionary<Type, EffectHandler>
         {
+            [typeof(LearnSpellEffect)] = new TypedHandler<LearnSpellEffect>(new LearnSpellEffectHandler()),
+            [typeof(DashEffect)] = new TypedHandler<DashEffect>(new DashEffectHandler()),
             [typeof(DamageEffect)] = new TypedHandler<DamageEffect>(new DamageEffectHandler()),
             [typeof(HealEffect)] = new TypedHandler<HealEffect>(new HealEffectHandler()),
             [typeof(ChangeVitalEffect)] = new TypedHandler<ChangeVitalEffect>(new ChangeVitalEffectHandler()),

@@ -87,4 +87,10 @@ public static class ComponentId
 
     /// <summary>The level rewards a character is still owed.</summary>
     public const ushort PendingLevelReward = 24;
+
+    /// <summary>The spells a character knows.</summary>
+    public const ushort Spellbook = 25;
+
+    /// <summary>The spell being prepared and the projectiles in flight.</summary>
+    public const ushort Casting = 26;
 }

@@ -102,4 +102,7 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     [DisplayName("Appears")]
     [Description("When this NPC is in the world. Day and night come from the clock in the rules.")]
     public NpcPresence Appears { get; init; }
+
+    /// <summary>The spells this monster casts, tried in order.</summary>
+    public ImmutableArray<ContentId<SpellDefinition>> Spells { get; init; } = [];
 }

@@ -1,0 +1,227 @@
+using CombatComponent = CryBits.Contracts.Components.Combat;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Rules;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Effects;
+using CryBits.Simulation.Systems.Spells;
+using CryBits.Simulation.Tests.Systems.Core;
+using Position = CryBits.Contracts.Components.Position;
+using VitalsComponent = CryBits.Contracts.Components.Vitals;
+
+namespace CryBits.Simulation.Tests.Systems.Spells;
+
+/// <summary>Covers casting, its costs and refusals, areas, projectiles and dashing.</summary>
+public sealed class SpellSystemTests
+{
+    private static SpellDefinition Spell(int number, string key) => new()
+    {
+        Id = new ContentId<SpellDefinition>(Guid.Parse($"22222222-2222-4222-8222-{number:D12}")),
+        Name = new LocalizationKey("spell." + key),
+        Key = key,
+        RangeTiles = 5,
+        Effects = [new DamageEffect(7)],
+    };
+
+    private static readonly SpellDefinition Bolt = Spell(1, "bolt") with { ManaCost = 10, CooldownTicks = 60 };
+    private static readonly SpellDefinition Slow = Spell(2, "slow") with { CastTicks = 10, ManaCost = 10 };
+    private static readonly SpellDefinition Whirl = Spell(3, "whirl") with { RangeTiles = 0, RadiusTiles = 1 };
+    private static readonly SpellDefinition Arrow = Spell(4, "arrow") with
+    {
+        Target = SpellTarget.Direction,
+        RangeTiles = 8,
+        ProjectileSpeed = WorldUnits.PerTile * 3,
+    };
+
+    private static readonly SpellDefinition Dash = Spell(5, "dash") with
+    {
+        Target = SpellTarget.Self,
+        Effects = [],
+        CasterEffects = [new DashEffect(3)],
+    };
+
+    private static readonly SpellDefinition Mend = Spell(6, "mend") with
+    {
+        Target = SpellTarget.Ally,
+        Effects = [new HealEffect(20)],
+    };
+
+    private sealed class Field
+    {
+        internal Field(Func<TilePosition, bool>? blocked = null, bool duel = true)
+        {
+            var rules = GameRules.Default with
+            {
+                FairPlay = new FairPlayRules { PlayersCanFight = duel, ProtectionSeconds = 0 },
+            };
+            var content = CoreSystemTestKit.NewContent(rules, blocked: blocked);
+            content = content.WithDefinitions(content.Definitions with
+            {
+                Spells = new DefinitionCatalog<SpellDefinition>([Bolt, Slow, Whirl, Arrow, Dash, Mend]),
+            });
+            Zone = CoreSystemTestKit.NewZone(content, withSystems: false);
+        }
+
+        internal CoreZone Zone { get; }
+
+        internal World World => Zone.World;
+
+        internal EntityHandle Caster(int key, int x, int y, int mp = 50)
+        {
+            var player = CoreSystemTestKit.AddPlayer(Zone, key, new TilePosition(x, y), mp: mp);
+            return Teach(player);
+        }
+
+        internal EntityHandle Teach(EntityHandle entity)
+        {
+            var book = Spellbook.Empty;
+            foreach (var spell in new[] { Bolt, Slow, Whirl, Arrow, Dash, Mend })
+            {
+                Assert.True(book.TryLearn(spell.Id, out book));
+            }
+
+            World.Add(entity, book);
+            World.Add(entity, Casting.Empty);
+            return entity;
+        }
+
+        internal void Cast(EntityHandle caster, SpellDefinition spell, EntityHandle target, long tick)
+        {
+            Zone.AddCommand(new CastSpellCommand(caster, 1, spell.Id, target));
+            Run(tick);
+        }
+
+        internal void Run(long tick)
+        {
+            var context = Zone.Context(tick);
+            new SpellSystem().Execute(context);
+            new EffectSystem().Execute(context);
+            Zone.Boundary.Commands.Clear();
+        }
+
+        internal int Hp(EntityHandle entity) => World.Read<VitalsComponent>(entity).Hp;
+
+        internal int Mp(EntityHandle entity) => World.Read<VitalsComponent>(entity).Mp;
+    }
+
+    [Fact]
+    public void A_cast_takes_mana_hurts_and_waits_out_its_cooldown()
+    {
+        var field = new Field();
+        var alice = field.Caster(1, 2, 2);
+        var bruna = field.Caster(2, 2, 4);
+
+        field.Cast(alice, Bolt, bruna, 1000);
+        field.Cast(alice, Bolt, bruna, 1001);
+
+        Assert.Equal((93, 40), (field.Hp(bruna), field.Mp(alice)));
+
+        field.Cast(alice, Bolt, bruna, 1060);
+        Assert.Equal((86, 30), (field.Hp(bruna), field.Mp(alice)));
+    }
+
+    [Fact]
+    public void A_refused_cast_costs_nothing()
+    {
+        var field = new Field(duel: false);
+        var alice = field.Caster(1, 2, 2);
+        var bruna = field.Caster(2, 2, 4);
+        var poor = field.Caster(3, 3, 3, mp: 5);
+
+        field.Cast(alice, Bolt, bruna, 1000);
+        field.Cast(poor, Bolt, EntityHandle.None, 1001);
+
+        Assert.Equal((100, 50, 5), (field.Hp(bruna), field.Mp(alice), field.Mp(poor)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_cast_time_ends_in_the_spell_unless_the_caster_walks(bool walks)
+    {
+        var field = new Field();
+        var alice = field.Caster(1, 2, 2);
+        var bruna = field.Caster(2, 2, 4);
+
+        field.Cast(alice, Slow, bruna, 1000);
+        Assert.Equal((100, 50), (field.Hp(bruna), field.Mp(alice)));
+        if (walks)
+        {
+            var moved = field.World.Read<Position>(alice) with { World = new TilePosition(3, 2).ToWorldCenter() };
+            using var write = field.World.Write<Position>(alice);
+            write.Value = moved;
+        }
+
+        field.Run(1010);
+
+        Assert.Equal(walks ? (100, 50) : (93, 40), (field.Hp(bruna), field.Mp(alice)));
+        Assert.False(field.World.Read<Casting>(alice).IsCasting);
+    }
+
+    [Fact]
+    public void A_spell_without_range_hits_everyone_around_the_caster_once()
+    {
+        var field = new Field();
+        var alice = field.Caster(1, 2, 2);
+        var near = field.Caster(2, 3, 2);
+        var other = field.Caster(3, 2, 3);
+        var far = field.Caster(4, 6, 6);
+
+        field.Cast(alice, Whirl, EntityHandle.None, 1000);
+
+        Assert.Equal((100, 93, 93, 100), (field.Hp(alice), field.Hp(near), field.Hp(other), field.Hp(far)));
+    }
+
+    [Theory]
+    [InlineData(false, 93)]
+    [InlineData(true, 100)]
+    public void A_fast_projectile_hits_what_is_in_the_way_and_never_passes_a_wall(bool wall, int hp)
+    {
+        var field = new Field(blocked: tile => wall && tile.Y == 4);
+        var alice = field.Caster(1, 2, 2);
+        var bruna = field.Caster(2, 2, 6);
+
+        field.Cast(alice, Arrow, EntityHandle.None, 1000);
+        Assert.Equal(100, field.Hp(bruna));
+        for (var tick = 1001; tick < 1006; tick++)
+        {
+            field.Run(tick);
+        }
+
+        Assert.Equal(hp, field.Hp(bruna));
+        Assert.All(field.World.Read<Casting>(alice).Projectiles.ToArray(), shot => Assert.True(shot.IsEmpty));
+    }
+
+    [Fact]
+    public void A_dash_stops_before_a_wall()
+    {
+        var field = new Field(blocked: tile => tile.Y == 4);
+        var alice = field.Caster(1, 2, 1);
+
+        field.Cast(alice, Dash, EntityHandle.None, 1000);
+
+        Assert.Equal(new TilePosition(2, 3), field.World.Read<Position>(alice).Tile);
+    }
+
+    [Fact]
+    public void A_heal_restores_the_chosen_player()
+    {
+        var field = new Field();
+        var alice = field.Caster(1, 2, 2);
+        var bruna = field.Caster(2, 2, 3);
+        using (var write = field.World.Write<VitalsComponent>(bruna))
+        {
+            write.Value = write.Value with { Hp = 50 };
+        }
+
+        field.Cast(alice, Mend, bruna, 1000);
+
+        Assert.Equal(70, field.Hp(bruna));
+    }
+}

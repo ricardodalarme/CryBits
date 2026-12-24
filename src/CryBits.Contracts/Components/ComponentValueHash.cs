@@ -1,4 +1,5 @@
 using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
 using CryBits.Core.Hashing;
 using System.Buffers.Binary;
 
@@ -163,6 +164,57 @@ internal static class ComponentValueHash
         }
 
         return ToHash(buffer);
+    }
+
+    /// <summary>Hashes a spellbook's slots.</summary>
+    public static int HashSpellbook(ReadOnlySpan<SpellSlot> slots)
+    {
+        Span<byte> buffer = stackalloc byte[slots.Length * (GuidSize + 8)];
+        for (var i = 0; i < slots.Length; i++)
+        {
+            var dst = buffer[(i * (GuidSize + 8))..];
+            slots[i].Spell.Value.TryWriteBytes(dst);
+            BinaryPrimitives.WriteInt64LittleEndian(dst[GuidSize..], slots[i].ReadyAtTick);
+        }
+
+        return ToHash(buffer);
+    }
+
+    /// <summary>Hashes a casting state.</summary>
+    public static int HashCasting(in Casting value)
+    {
+        const int Head = GuidSize + 8 + 8 + 8 + 4 + 4;
+        const int Entry = GuidSize + 8 + (5 * 4) + 4 + 8;
+        Span<byte> buffer = stackalloc byte[Head + (Casting.ProjectileCapacity * Entry)];
+        value.Spell.Value.TryWriteBytes(buffer);
+        WriteHandle(buffer[GuidSize..], value.Target);
+        BinaryPrimitives.WriteInt64LittleEndian(buffer[(GuidSize + 8)..], value.StartTick);
+        BinaryPrimitives.WriteInt64LittleEndian(buffer[(GuidSize + 16)..], value.FinishTick);
+        BinaryPrimitives.WriteInt32LittleEndian(buffer[(GuidSize + 24)..], value.StartX);
+        BinaryPrimitives.WriteInt32LittleEndian(buffer[(GuidSize + 28)..], value.StartY);
+        var projectiles = value.Projectiles;
+        for (var i = 0; i < projectiles.Length; i++)
+        {
+            var dst = buffer[(Head + (i * Entry))..];
+            var shot = projectiles[i];
+            shot.Spell.Value.TryWriteBytes(dst);
+            WriteHandle(dst[GuidSize..], shot.Target);
+            BinaryPrimitives.WriteInt32LittleEndian(dst[(GuidSize + 8)..], shot.X);
+            BinaryPrimitives.WriteInt32LittleEndian(dst[(GuidSize + 12)..], shot.Y);
+            BinaryPrimitives.WriteInt32LittleEndian(dst[(GuidSize + 16)..], shot.VelocityX);
+            BinaryPrimitives.WriteInt32LittleEndian(dst[(GuidSize + 20)..], shot.VelocityY);
+            BinaryPrimitives.WriteInt32LittleEndian(dst[(GuidSize + 24)..], shot.Remaining);
+            BinaryPrimitives.WriteInt32LittleEndian(dst[(GuidSize + 28)..], shot.Hits);
+            WriteHandle(dst[(GuidSize + 32)..], shot.LastHit);
+        }
+
+        return ToHash(buffer);
+    }
+
+    private static void WriteHandle(Span<byte> dst, EntityHandle handle)
+    {
+        BinaryPrimitives.WriteUInt32LittleEndian(dst, handle.Index);
+        BinaryPrimitives.WriteUInt32LittleEndian(dst[4..], handle.Generation);
     }
 
     private static void WriteStatusInstance(Span<byte> dst, StatusInstance instance)

@@ -18,6 +18,7 @@ using CryBits.Simulation.Systems.Progression;
 using CryBits.Simulation.Systems.Quests;
 using CryBits.Simulation.Systems.Shops;
 using CryBits.Simulation.Systems.Spawning;
+using CryBits.Simulation.Systems.Spells;
 using CryBits.Simulation.Systems.Statuses;
 using CryBits.Simulation.Systems.Vitals;
 using CryBits.Simulation.Variables;
@@ -216,6 +217,12 @@ public sealed class RpgServer : IServerModule
             static s => s.AddSystem(
                 services => new CombatSystem(Require<PartyRegistry>(services), Optional<VariableStore>(services)),
                 name: "rpg.combat"),
+            static s => s.AddSystem(
+                services => new SpellSystem(
+                    Require<PartyRegistry>(services),
+                    Optional<VariableStore>(services),
+                    Require<TradeRegistry>(services)),
+                name: "rpg.spells"),
             static s => s.AddSystem<AggroSystem>(name: "rpg.aggro"),
             static s => s.AddSystem<NpcBrainSystem>(name: "rpg.npc_brain"),
             static s => s.AddSystem<VitalsRegenSystem>(name: "rpg.vitals_regen"),

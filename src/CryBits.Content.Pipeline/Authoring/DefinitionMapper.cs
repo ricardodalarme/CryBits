@@ -1107,6 +1107,8 @@ internal static class DefinitionMapper
             Dialogue = ToKey(AuthoringValues.OptionalText(dto.Dialogue)),
             Shop = shop is { } shopValue ? new ContentId<ShopDefinition>(shopValue) : null,
             Conversation = conversation,
+            Spells = [.. (dto.Spells ?? []).Select(spell => OptionalId<SpellDefinition>(diagnostics, spell, source, "spells"))
+                .Where(static spell => spell is not null).Select(static spell => spell!.Value)],
             RespawnSeconds = AuthoringValues.Int(diagnostics, dto.RespawnSeconds, source, "respawnSeconds"),
             Level = dto.Level ?? 1,
         };

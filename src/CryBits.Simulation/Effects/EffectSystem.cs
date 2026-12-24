@@ -85,6 +85,7 @@ namespace CryBits.Simulation.Effects;
         typeof(StatusImmunity),
         typeof(PendingLevelReward),
         typeof(Appearance),
+        typeof(Spellbook),
     ],
     Writes = [
         typeof(PlayerProfile),
@@ -97,6 +98,7 @@ namespace CryBits.Simulation.Effects;
         typeof(ActiveStatuses),
         typeof(StatusImmunity),
         typeof(PendingLevelReward),
+        typeof(Spellbook),
     ],
     After = [typeof(DialogueSystemType)],
     Before = [typeof(ChatSystemType)],
