@@ -13,6 +13,15 @@ namespace CryBits.Rendering.Atmosphere;
 /// <param name="Flickers">Whether the light wavers like a flame.</param>
 public readonly record struct LightSource(int X, int Y, int Radius, Rgba Color, bool Flickers)
 {
+    /// <summary>How bright the light is, from 0 to 1; a fading light is in between.</summary>
+    public float Strength { get; init; } = 1f;
+
+    /// <summary>
+    /// Whether lights like this one merge into one glow as bright as the brightest of them, instead of
+    /// adding up. So many of them never brighten or darken a place faster than one does.
+    /// </summary>
+    public bool Blends { get; init; }
+
     /// <summary>The colour of a tile light whose maker chose none.</summary>
     public static readonly Rgba Warm = new(255, 168, 82, 255);
 

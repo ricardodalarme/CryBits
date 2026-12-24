@@ -8,14 +8,13 @@ public sealed class SkyState
     // How long the sky takes to change its mind.
     private const double FadeSeconds = 4;
 
-    // No two strikes closer than this, whatever the clock or the content does.
-    private const double FlashGapSeconds = 1.2;
-
     private readonly SkyClock _clock = new();
     private object? _place;
     private long _flash = -1;
-    private double _sinceFlash = FlashGapSeconds;
     private bool _struck;
+
+    /// <summary>Keeps lightning apart from every other flash.</summary>
+    public FlashGate Gate { get; init; } = new();
 
     /// <summary>Seconds of the world.</summary>
     public double Seconds => _clock.Seconds;
@@ -68,21 +67,20 @@ public sealed class SkyState
 
     private void Strike(double frameSeconds)
     {
-        _sinceFlash += frameSeconds;
+        Gate.Advance(frameSeconds);
         var brightness = 0f;
         if (Weather is { LightningPerMinute: > 0 } weather && Amount > 0)
         {
             brightness = WeatherField.Lightning(weather.LightningPerMinute, Seconds, out var flash);
             if (brightness > 0 && flash != _flash)
             {
-                if (_sinceFlash < FlashGapSeconds)
+                if (!Gate.TryFlash())
                 {
                     brightness = 0;
                 }
                 else
                 {
                     _flash = flash;
-                    _sinceFlash = 0;
                     _struck = true;
                 }
             }

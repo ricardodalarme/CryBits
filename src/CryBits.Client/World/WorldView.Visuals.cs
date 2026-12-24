@@ -1,6 +1,9 @@
 using CryBits.Client.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Rendering.Camera;
+using CryBits.Rendering.DrawLists;
+using CryBits.Rendering.Scenes;
 using CryBits.Rendering.Effects;
 using CryBits.Rendering.Views;
 
@@ -24,6 +27,38 @@ internal sealed partial class WorldView
         var seed = VisualStage.SeedFor(raised.At, raised.ServerTick);
         var at = Anchors(raised.Subject) ?? VisualAnchors.Standing(raised.At, PlainHeight * ArtPixel);
         _visuals.Start(effect, seed, raised.Subject, at);
+    }
+
+    /// <summary>Whether effects on others are drawn with fewer particles.</summary>
+    public bool LessEffects
+    {
+        set => _visuals.LessEffects = value;
+    }
+
+    /// <summary>Whether the screen may shake.</summary>
+    public bool ScreenShake
+    {
+        set => _visuals.Shakes = value;
+    }
+
+    // Only what is drawn moves; clicks are still read with the steady camera.
+    private CameraView Shaken(CameraView camera)
+    {
+        var (x, y) = _visuals.Shake(ArtPixel);
+        return x == 0 && y == 0
+            ? camera
+            : new CameraView(
+                camera.OriginX + x, camera.OriginY + y, camera.ZoomNumerator, camera.ZoomDenominator,
+                camera.ViewportWidth, camera.ViewportHeight);
+    }
+
+    private void AddEffectFlash(DrawListBuilder overlays, CameraView camera)
+    {
+        if (_visuals.Flash() is { } color)
+        {
+            var view = camera.VisibleWorld;
+            overlays.Add(new DrawQuad(new RectF(view.X, view.Y, view.Width, view.Height), color, SceneLayers.Flash, 1));
+        }
     }
 
     private int ArtPixel => Math.Max(1, WorldUnits.PerTile / _content.Rules.TileSize);

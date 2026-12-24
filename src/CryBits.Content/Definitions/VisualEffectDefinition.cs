@@ -71,6 +71,51 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
     [Description("How long after the effect starts the sound plays, in thousandths of a second.")]
     public int SoundDelayMs { get; init; }
 
+    /// <summary>The widest light, in tiles.</summary>
+    public const int MaxLightRadius = 16;
+
+    /// <summary>The longest a light, flash or shake may last, in milliseconds.</summary>
+    public const int MaxPulseMs = 10_000;
+
+    /// <summary>The strongest shake, in art pixels.</summary>
+    public const int MaxShakePixels = 8;
+
+    /// <summary>The faintest flash, in percent.</summary>
+    public const int MinFlashOpacity = 5;
+
+    /// <summary>The strongest flash, in percent.</summary>
+    public const int MaxFlashOpacity = 60;
+
+    /// <summary>How far the light of the effect reaches, in tiles; zero for none. It shows in the dark.</summary>
+    public int LightRadius { get; init; }
+
+    /// <summary>The colour of the light.</summary>
+    public LookTint LightColor { get; init; } = new(255, 168, 82);
+
+    /// <summary>How long after the start the light comes on, in milliseconds.</summary>
+    public int LightStartMs { get; init; }
+
+    /// <summary>How long the light stays, in milliseconds.</summary>
+    public int LightMs { get; init; } = 400;
+
+    /// <summary>Whether the light flickers like fire.</summary>
+    public bool LightFlickers { get; init; }
+
+    /// <summary>How far the screen of the player it happens to shakes, in art pixels; zero for none.</summary>
+    public int ShakePixels { get; init; }
+
+    /// <summary>How long the shake takes to die down, in milliseconds.</summary>
+    public int ShakeMs { get; init; } = 200;
+
+    /// <summary>How strongly the screen of the player it happens to flashes, in percent; zero for none.</summary>
+    public int FlashOpacity { get; init; }
+
+    /// <summary>The colour of the flash.</summary>
+    public LookTint FlashColor { get; init; } = LookTint.White;
+
+    /// <summary>How long the flash takes to fade, in milliseconds.</summary>
+    public int FlashMs { get; init; } = 200;
+
     /// <summary>How long the whole effect is on screen, in milliseconds.</summary>
     public int DurationMs
     {
@@ -86,6 +131,10 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
             {
                 longest = Math.Max(longest, picture.StartMs + picture.ShownMs);
             }
+
+            longest = Math.Max(longest, LightRadius > 0 ? LightStartMs + LightMs : 0);
+            longest = Math.Max(longest, ShakePixels > 0 ? ShakeMs : 0);
+            longest = Math.Max(longest, FlashOpacity > 0 ? FlashMs : 0);
 
             return longest;
         }

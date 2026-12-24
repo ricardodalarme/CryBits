@@ -181,7 +181,27 @@
           "follows": false
         }
       ],
-      "sound": "46ab9c1b-33cb-5dd1-b819-29688ae012d0"
+      "sound": "46ab9c1b-33cb-5dd1-b819-29688ae012d0",
+      "lightRadius": 3,
+      "lightColor": {
+        "r": 255,
+        "g": 150,
+        "b": 60,
+        "a": 255
+      },
+      "lightStartMs": 0,
+      "lightMs": 600,
+      "lightFlickers": true,
+      "shakePixels": 2,
+      "shakeMs": 220,
+      "flashOpacity": 18,
+      "flashColor": {
+        "r": 255,
+        "g": 170,
+        "b": 80,
+        "a": 255
+      },
+      "flashMs": 180
     }
   ]
 }

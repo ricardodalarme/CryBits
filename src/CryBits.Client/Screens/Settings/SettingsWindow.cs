@@ -41,6 +41,14 @@ public sealed class SettingsWindow(ScreenContext context) : ClientWindow(context
     public void ToggleReduceFlashing() =>
         Context.Options.Apply(Current with { ReduceFlashing = !Current.ReduceFlashing });
 
+    /// <summary>Switches screen shake on or off.</summary>
+    public void ToggleScreenShake() =>
+        Context.Options.Apply(Current with { NoScreenShake = !Current.NoScreenShake });
+
+    /// <summary>Switches the effects of others between all of their particles and a third of them.</summary>
+    public void ToggleLessEffects() =>
+        Context.Options.Apply(Current with { LessEffects = !Current.LessEffects });
+
     /// <summary>Switches weather between all of its particles and a third of them.</summary>
     public void ToggleLessWeather() =>
         Context.Options.Apply(Current with { LessWeather = !Current.LessWeather });
@@ -85,6 +93,8 @@ public sealed class SettingsWindow(ScreenContext context) : ClientWindow(context
         b.Values["hud.settings_mute"] = () => texts.Local("ui.hud.settings_mute", "Sound on/off");
         b.Values["hud.settings_flashing"] = () => texts.Local("ui.hud.settings_flashing", "Reduce flashing");
         b.Values["hud.settings_weather"] = () => texts.Local("ui.hud.settings_weather", "Less weather");
+        b.Values["hud.settings_shake"] = () => texts.Local("ui.hud.settings_shake", "Screen shake");
+        b.Values["hud.settings_effects"] = () => texts.Local("ui.hud.settings_effects", "Effects of others");
         b.Values["hud.settings_keys"] = () => texts.Local("ui.hud.settings_keys", "Key bindings");
         b.Flags["window.settings"] = () => IsOpen;
         b.Values["settings.title"] = () => texts.Local("ui.settings.title", "Settings");
@@ -107,6 +117,12 @@ public sealed class SettingsWindow(ScreenContext context) : ClientWindow(context
         b.Values["settings.flashing"] = () => Current.ReduceFlashing
             ? texts.Local("ui.settings.flashing_reduced", "Lightning: soft glow")
             : texts.Local("ui.settings.flashing_full", "Lightning: flashes");
+        b.Values["settings.shake"] = () => Current.NoScreenShake
+            ? texts.Local("ui.settings.shake_off", "Shake: off")
+            : texts.Local("ui.settings.shake_on", "Shake: on");
+        b.Values["settings.effects"] = () => Current.LessEffects
+            ? texts.Local("ui.settings.effects_less", "Effects: less")
+            : texts.Local("ui.settings.effects_full", "Effects: full");
         b.Values["settings.weather"] = () => Current.LessWeather
             ? texts.Local("ui.settings.weather_less", "Weather: less")
             : texts.Local("ui.settings.weather_full", "Weather: full");
@@ -123,6 +139,8 @@ public sealed class SettingsWindow(ScreenContext context) : ClientWindow(context
         b.Actions["rpg.settings_mute"] = ToggleMute;
         b.Actions["rpg.settings_flashing"] = ToggleReduceFlashing;
         b.Actions["rpg.settings_weather"] = ToggleLessWeather;
+        b.Actions["rpg.settings_shake"] = ToggleScreenShake;
+        b.Actions["rpg.settings_effects"] = ToggleLessEffects;
         b.Actions["rpg.settings_scale"] = CycleInterfaceScale;
     }
 

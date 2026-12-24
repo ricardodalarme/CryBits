@@ -23,11 +23,17 @@ internal sealed partial class WorldView
     private MapContent? _litMap;
     private ImmutableArray<LightSource> _tileLights = [];
 
-    private readonly SkyState _sky = new();
+    // Lightning and effects share one limit on flashing.
+    private readonly FlashGate _flashes = new();
+    private readonly SkyState _sky;
     private bool _underRoof;
 
     /// <summary>Whether lightning is a soft glow that does not flicker.</summary>
-    public bool ReduceFlashing { get; set; }
+    public bool ReduceFlashing
+    {
+        get => _visuals.ReduceFlashing;
+        set => _visuals.ReduceFlashing = value;
+    }
 
     /// <summary>World ticks that had passed when the server's ticks started.</summary>
     public ulong ClockOffset { get; set; }
@@ -170,6 +176,7 @@ internal sealed partial class WorldView
             }
         }
 
+        _visuals.AddLights(_lights);
         _lightField.Add(
             overlays,
             view,

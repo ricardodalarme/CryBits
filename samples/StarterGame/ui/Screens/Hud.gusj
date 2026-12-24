@@ -7608,7 +7608,7 @@
           "Name": "SettingsWindow.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 424.0
+          "ValueAsFloat": 500.0
         },
         {
           "Name": "SettingsWindow.HeightUnits",
@@ -8850,7 +8850,7 @@
           "Name": "SettingsOpenKeysButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 346.0
+          "ValueAsFloat": 422.0
         },
         {
           "Name": "SettingsOpenKeysButton.XUnits",
@@ -8928,7 +8928,7 @@
           "Name": "SettingsWindowStatus.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 382.0
+          "ValueAsFloat": 458.0
         },
         {
           "Name": "SettingsWindowStatus.XUnits",
@@ -10221,6 +10221,138 @@
           "ValueAsString": "hud.settings_weather"
         },
         {
+          "Name": "SettingsEffectsLabel.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsEffectsLabel.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "SettingsEffectsLabel.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 388.0
+        },
+        {
+          "Name": "SettingsEffectsLabel.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsEffectsLabel.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsEffectsLabel.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsEffectsLabel.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsEffectsLabel.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 230.0
+        },
+        {
+          "Name": "SettingsEffectsLabel.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsEffectsLabel.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SettingsEffectsLabel.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "settings.effects"
+        },
+        {
+          "Name": "SettingsShakeLabel.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsShakeLabel.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "SettingsShakeLabel.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 350.0
+        },
+        {
+          "Name": "SettingsShakeLabel.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsShakeLabel.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsShakeLabel.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsShakeLabel.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsShakeLabel.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 230.0
+        },
+        {
+          "Name": "SettingsShakeLabel.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsShakeLabel.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SettingsShakeLabel.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "settings.shake"
+        },
+        {
           "Name": "SettingsWeatherLabel.Parent",
           "Type": "string",
           "SetsValue": true,
@@ -10657,6 +10789,174 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "settings.ambient"
+        },
+        {
+          "Name": "SettingsShakeButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsShakeButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 250.0
+        },
+        {
+          "Name": "SettingsShakeButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 346.0
+        },
+        {
+          "Name": "SettingsShakeButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsShakeButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsShakeButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsShakeButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsShakeButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 152.0
+        },
+        {
+          "Name": "SettingsShakeButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsShakeButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "SettingsShakeButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsShakeButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SettingsShakeButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.settings_shake"
+        },
+        {
+          "Name": "SettingsShakeButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.settings_shake"
+        },
+        {
+          "Name": "SettingsEffectsButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsEffectsButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 250.0
+        },
+        {
+          "Name": "SettingsEffectsButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 384.0
+        },
+        {
+          "Name": "SettingsEffectsButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsEffectsButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsEffectsButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsEffectsButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsEffectsButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 152.0
+        },
+        {
+          "Name": "SettingsEffectsButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsEffectsButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "SettingsEffectsButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsEffectsButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SettingsEffectsButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.settings_effects"
+        },
+        {
+          "Name": "SettingsEffectsButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.settings_effects"
         },
         {
           "Name": "KeyBindingsPrevButton.ValueName",
@@ -14407,6 +14707,22 @@
     },
     {
       "Name": "SettingsWeatherButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsShakeLabel",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "SettingsShakeButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsEffectsLabel",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "SettingsEffectsButton",
       "BaseType": "Controls/ButtonStandard"
     },
     {

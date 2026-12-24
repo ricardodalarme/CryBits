@@ -10,6 +10,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Animation;
 using CryBits.Rendering.Assets;
+using CryBits.Rendering.Atmosphere;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Effects;
@@ -35,7 +36,7 @@ internal sealed partial class WorldView : IDisposable
     private readonly MonoGameRenderer _renderer;
     private readonly Dictionary<EntityKey, WorldPosition> _shown = [];
     private readonly WorldAnimationCues _animationCues = new();
-    private readonly VisualStage _visuals = new();
+    private readonly VisualStage _visuals;
     private readonly ClientEventReader _events;
     private readonly WorldLabels _labels;
     private readonly Func<PredictionQueue?> _prediction;
@@ -64,6 +65,8 @@ internal sealed partial class WorldView : IDisposable
         images = new WithFontPage(images, page);
         _content = content;
         _replica = replica;
+        _sky = new SkyState { Gate = _flashes };
+        _visuals = new VisualStage { Gate = _flashes };
         _scenes = new SceneBuilder(
             new MapSceneBuilder(content.Assets, content.Rules.TileSize),
             content.Assets,
@@ -158,8 +161,9 @@ internal sealed partial class WorldView : IDisposable
     public void Draw(MapContent map, EntityKey player, int width, int height)
     {
         _player = player;
+        _visuals.Viewer = player;
         var scale = Display.WorldScale(width, height, _content.Rules.TileSize);
-        CameraView camera = Camera(player, width, height, scale);
+        CameraView camera = Shaken(Camera(player, width, height, scale));
 
         var overlays = new DrawListBuilder();
         foreach (ReplicaEntity entity in _replica.Entities)
@@ -196,6 +200,7 @@ internal sealed partial class WorldView : IDisposable
         AddProjectiles(overlays);
         _visuals.Draw(overlays, ArtPixel, _content.Assets);
         AddAtmosphere(overlays, map, camera);
+        AddEffectFlash(overlays, camera);
         SceneFrame frame = _scenes.Build(new SceneBuildRequest
         {
             Map = map,

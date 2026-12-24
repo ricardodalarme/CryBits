@@ -663,6 +663,7 @@ internal static class DefinitionMapper
             });
         }
 
+        var effectDefaults = new VisualEffectDefinition { Id = default, Name = default };
         return new VisualEffectDefinition
         {
             Id = new ContentId<VisualEffectDefinition>(id),
@@ -670,6 +671,16 @@ internal static class DefinitionMapper
             Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
             Particles = [.. groups],
             Pictures = [.. pictures],
+            LightRadius = dto.LightRadius ?? 0,
+            LightColor = dto.LightColor is { } lightColor ? MapColor(diagnostics, lightColor, source) : effectDefaults.LightColor,
+            LightStartMs = dto.LightStartMs ?? 0,
+            LightMs = dto.LightMs ?? effectDefaults.LightMs,
+            LightFlickers = dto.LightFlickers ?? false,
+            ShakePixels = dto.ShakePixels ?? 0,
+            ShakeMs = dto.ShakeMs ?? effectDefaults.ShakeMs,
+            FlashOpacity = dto.FlashOpacity ?? 0,
+            FlashColor = dto.FlashColor is { } flashColor ? MapColor(diagnostics, flashColor, source) : effectDefaults.FlashColor,
+            FlashMs = dto.FlashMs ?? effectDefaults.FlashMs,
             Sound = Asset(dto.Sound, "sound"),
             SoundDelayMs = dto.SoundDelayMs ?? 0,
         };

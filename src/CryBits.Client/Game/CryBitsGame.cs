@@ -143,6 +143,8 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         _inputState.SetMap(options.Bindings);
         _world.ReduceFlashing = options.ReduceFlashing;
         _world.LessWeather = options.LessWeather;
+        _world.LessEffects = options.LessEffects;
+        _world.ScreenShake = !options.NoScreenShake;
         _world.HideSmallNumbers = options.HideSmallNumbers;
         _world.Words = _screens.Context.Texts.Local;
     }
