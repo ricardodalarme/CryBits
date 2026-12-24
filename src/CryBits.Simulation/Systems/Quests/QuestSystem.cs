@@ -13,7 +13,7 @@ namespace CryBits.Simulation.Systems.Quests;
 /// <summary>Counts defeated NPCs towards the quests of the killer and of the killer's party on the same map.</summary>
 [System(
     Phase = SystemPhase.GlobalDomain,
-    Reads = [typeof(QuestLog), typeof(NpcState), typeof(Position), typeof(VitalsComponent)],
+    Reads = [typeof(QuestLog), typeof(NpcState), typeof(CryBits.Contracts.Components.Spawn), typeof(Position), typeof(VitalsComponent)],
     Writes = [typeof(QuestLog)],
     After = [typeof(GroundItemSystem), typeof(NpcSpawnSystem)],
     Cadence = 1)]
@@ -54,7 +54,9 @@ public sealed class QuestSystem : ISystem
             }
 
             var victim = world.Read<NpcState>(death.Entity).Definition;
-            Count(context, killer, victim);
+            // A rare version also counts for the kind it appeared in place of.
+            var kind = world.Has<Spawn>(death.Entity) ? world.Read<Spawn>(death.Entity).Definition : victim;
+            Count(context, killer, victim, kind);
 
             if (_parties is null || !world.Has<Position>(killer))
             {
@@ -72,13 +74,17 @@ public sealed class QuestSystem : ISystem
                     && world.Has<Position>(handle)
                     && world.Read<Position>(handle).Map == map)
                 {
-                    Count(context, handle, victim);
+                    Count(context, handle, victim, kind);
                 }
             }
         }
     }
 
-    private static void Count(in SystemContext context, EntityHandle player, ContentId<NpcDefinition> victim)
+    private static void Count(
+        in SystemContext context,
+        EntityHandle player,
+        ContentId<NpcDefinition> victim,
+        ContentId<NpcDefinition> kind)
     {
         var world = context.World;
         var log = world.Read<QuestLog>(player);
@@ -96,7 +102,7 @@ public sealed class QuestSystem : ISystem
             for (var index = 0; index < quest.Objectives.Length; index++)
             {
                 var objective = quest.Objectives[index];
-                if (objective.Kill == victim && entry.Kills(index) < objective.Count)
+                if ((objective.Kill == victim || objective.Kill == kind) && entry.Kills(index) < objective.Count)
                 {
                     entry = entry.WithKills(index, entry.Kills(index) + 1);
                 }

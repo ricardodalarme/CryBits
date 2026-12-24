@@ -45,7 +45,27 @@
       "lootTables": [
         "10070000-0000-4000-8000-000000000001"
       ],
-      "respawnSeconds": 25
+      "respawnSeconds": 25,
+      "leashTiles": 14,
+      "weapon": {
+        "shape": "projectile",
+        "rangeTiles": 5,
+        "attackTicks": 45,
+        "maxTargets": 1,
+        "damagePercent": 100,
+        "projectileSpeed": 192
+      },
+      "rules": [
+        {
+          "when": "fighting",
+          "do": "keepDistance",
+          "amount": 4
+        },
+        {
+          "when": "calm",
+          "do": "wander"
+        }
+      ]
     }
   ]
 }

@@ -354,6 +354,38 @@ internal static class ReferenceRules
         var source = Source("npc", definition.Id);
         ValidateAsset(context, definition.Sprite, source, "sprite");
 
+        if (definition.RareVersion is { } rare && (rare == definition.Id || !context.Definitions.Npcs.TryGet(rare, out _)))
+        {
+            context.Error(
+                ValidationCodes.InvalidRules,
+                "The rare version of an NPC must be another NPC that exists.",
+                source);
+        }
+
+        foreach (var rule in definition.Rules)
+        {
+            if (rule.Spell is { } spell && !context.Definitions.Get<SpellDefinition>().TryGet(spell, out _))
+            {
+                context.Error(
+                    ValidationCodes.InvalidRules,
+                    FormattableString.Invariant($"A behaviour rule casts the spell '{spell.Value:D}', which does not exist."),
+                    source);
+            }
+        }
+
+        if (definition.Weapon is { } weapon)
+        {
+            if (!weapon.ProjectileSprite.IsEmpty)
+            {
+                ValidateAsset(context, weapon.ProjectileSprite, source, "projectile picture");
+            }
+
+            if (!weapon.SwingSound.IsEmpty)
+            {
+                ValidateAsset(context, weapon.SwingSound, source, "swing sound");
+            }
+        }
+
         if (definition.Shop is { } shop && !context.TryGetShop(shop, out _))
         {
             context.Error(

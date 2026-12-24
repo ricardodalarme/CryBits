@@ -159,6 +159,10 @@ public static class CharacterLookResolver
                 {
                     Role = LookLayerRole.Body,
                     Sheet = entity.Appearance.Sprite,
+                    Tint = entity.Npc is { } kind && definitions is not null
+                        && definitions.Npcs.TryGet(kind, out NpcDefinition? npc) && npc.Tint != LookTint.White
+                        ? npc.Tint
+                        : null,
                 },
                 0));
         }

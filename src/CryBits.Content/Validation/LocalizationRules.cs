@@ -98,6 +98,7 @@ internal static class LocalizationRules
             Add(definition.Name);
             AddOptional(definition.Description, Add);
             AddOptional(definition.Dialogue, Add);
+            AddOptional(definition.Title, Add);
         }
 
         foreach (var definition in context.Definitions.LootTables.All)

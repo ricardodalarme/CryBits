@@ -65,6 +65,7 @@ namespace CryBits.Simulation.Systems.Spawning;
     Phase = SystemPhase.GlobalDomain,
     Reads = [typeof(NpcState), typeof(Position), typeof(SpawnComponent)],
     Writes = [
+        typeof(NpcMind),
         typeof(Position),
         typeof(MovementComponent),
         typeof(VitalsComponent),
@@ -268,7 +269,8 @@ public sealed class NpcSpawnSystem : ISystem
                 continue;
             }
 
-            if (!npc.Definition.Equals(_entries[entryIndex].Definition.Id))
+            // The placement's kind, which a rare version keeps.
+            if (!spawn.Definition.Equals(_entries[entryIndex].Definition.Id))
             {
                 continue;
             }
@@ -371,33 +373,30 @@ public sealed class NpcSpawnSystem : ISystem
             context.Tick.Tick,
             (entry.MapOrdinal * SpawnIndexStride) + entry.PlacementIndex);
 
+        var definition = NpcKit.Pick(context, entry.Definition, (ulong)(uint)entryIndex);
         var handle = world.Create(key);
         var position = new Position(entry.Map, entry.World ?? entry.Tile.ToWorldCenter(), Direction.Down);
 
         world.Add(handle, position);
         world.Add(
             handle,
-            new MovementComponent(0, MovementMode.Walk, Math.Max(entry.Definition.MovementSpeed, 0), Moving: false));
+            new MovementComponent(0, MovementMode.Walk, Math.Max(definition.MovementSpeed, 0), Moving: false));
         world.Add(
             handle,
             new VitalsComponent(
-                entry.Definition.Vitals.Hp,
-                entry.Definition.Vitals.Mp,
-                entry.Definition.Vitals.MaxHp,
-                entry.Definition.Vitals.MaxMp));
-        world.Add(handle, new NpcState(entry.Definition.Id, EntityHandle.None, entry.PlacementIndex, 0));
+                definition.Vitals.Hp,
+                definition.Vitals.Mp,
+                definition.Vitals.MaxHp,
+                definition.Vitals.MaxMp));
+        world.Add(handle, new NpcState(definition.Id, EntityHandle.None, entry.PlacementIndex, 0));
         world.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         world.Add(handle, new CombatComponent(EntityHandle.None, 0, context.Content.Rules.Combat.AttackCooldownTicks));
         world.Add(handle, PathFollow.Empty);
-        if (!entry.Definition.Spells.IsDefaultOrEmpty)
+        world.Add(handle, NpcMind.Empty);
+        // A later appearance may be the other version, so the parts for both are there from the start.
+        if (NpcKit.Casts(entry.Definition) || (NpcKit.Rare(context, entry.Definition) is { } rare && NpcKit.Casts(rare)))
         {
-            var book = Spellbook.Empty;
-            foreach (var spell in entry.Definition.Spells)
-            {
-                _ = book.TryLearn(spell, out book);
-            }
-
-            world.Add(handle, book);
+            world.Add(handle, NpcKit.Book(definition));
             world.Add(handle, Casting.Empty);
         }
 

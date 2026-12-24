@@ -178,6 +178,7 @@ public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
         foreach (ReplicaEntity entity in Context.World.Entities)
         {
             if (!IsTargetable(entity.Key, out ReplicaEntity? candidate) || Spares(entity.Key)
+                || IsUnattackable(candidate)
                 || (monstersOnly && !IsMonster(candidate)))
             {
                 continue;
@@ -251,6 +252,9 @@ public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
 
     // A friend: in the party, or picked with the ally key, which must never turn into a swing at a stranger.
     private bool Spares(EntityKey key) => _party.Contains(key) || (_asAlly && key == _key);
+
+    private bool IsUnattackable(ReplicaEntity entity) =>
+        entity.Npc is { } npc && Context.Content.Definitions.Npcs.TryGet(npc, out var definition) && definition.Unattackable;
 
     private bool IsMonster(ReplicaEntity entity) =>
         entity.Npc is { } npc

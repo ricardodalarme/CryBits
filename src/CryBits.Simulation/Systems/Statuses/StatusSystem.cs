@@ -23,6 +23,7 @@ namespace CryBits.Simulation.Systems.Statuses;
 [System(
     Phase = SystemPhase.Simulation,
     Reads = [
+        typeof(NpcMind),
         typeof(ActiveStatuses),
         typeof(StatusImmunity),
         typeof(VitalsComponent),

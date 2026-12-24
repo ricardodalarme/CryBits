@@ -40,7 +40,23 @@
       "lootTables": [
         "10070000-0000-4000-8000-000000000001"
       ],
-      "respawnSeconds": 25
+      "respawnSeconds": 25,
+      "leashTiles": 14,
+      "rules": [
+        {
+          "when": "healthBelow",
+          "do": "flee",
+          "value": 40
+        },
+        {
+          "when": "fighting",
+          "do": "attack"
+        },
+        {
+          "when": "calm",
+          "do": "wander"
+        }
+      ]
     }
   ]
 }

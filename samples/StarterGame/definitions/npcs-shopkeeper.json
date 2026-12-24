@@ -26,7 +26,9 @@
       "dialogue": "npc.shopkeeper.greeting",
       "shop": "6e59382d-8571-5f3e-91b4-c575f9830764",
       "respawnSeconds": 5,
-      "conversation": "d1a10000-0000-4000-8000-000000000001"
+      "conversation": "d1a10000-0000-4000-8000-000000000001",
+      "title": "npc.shopkeeper.title",
+      "unattackable": true
     }
   ]
 }

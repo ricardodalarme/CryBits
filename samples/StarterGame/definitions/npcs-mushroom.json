@@ -15,9 +15,9 @@
       },
       "vitals": {
         "hp": 90,
-        "mp": 0,
+        "mp": 60,
         "maxHp": 90,
-        "maxMp": 0
+        "maxMp": 60
       },
       "aggroRangeTiles": 4,
       "movementSpeed": 36,
@@ -45,7 +45,21 @@
       "lootTables": [
         "10070000-0000-4000-8000-000000000001"
       ],
-      "respawnSeconds": 30
+      "respawnSeconds": 30,
+      "leashTiles": 14,
+      "rules": [
+        {
+          "when": "allyHurt",
+          "do": "healAlly",
+          "value": 70,
+          "spell": "e2201000-0000-4000-8000-000000000002",
+          "cooldownSeconds": 4
+        },
+        {
+          "when": "fighting",
+          "do": "attack"
+        }
+      ]
     }
   ]
 }

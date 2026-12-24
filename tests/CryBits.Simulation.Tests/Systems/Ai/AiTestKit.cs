@@ -398,7 +398,7 @@ internal sealed class AiZone
     }
 
     /// <summary>Builds the tick context shared by the systems of one tick.</summary>
-    private SystemContext Context(long tick) =>
+    internal SystemContext Context(long tick) =>
         new(
             World,
             Content,

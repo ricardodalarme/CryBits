@@ -96,4 +96,7 @@ public static class ComponentId
 
     /// <summary>What a player sees of the events on their map.</summary>
     public const ushort EventViews = 27;
+
+    /// <summary>What an NPC remembers between ticks; server only.</summary>
+    public const ushort NpcMind = 28;
 }

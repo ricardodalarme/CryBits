@@ -52,7 +52,7 @@ public sealed class StarterGameTests
             Assert.Equal(4, game.Definitions.Spells.Items.Count);
             Assert.Equal(4, game.Definitions.Statuses.Items.Count);
             Assert.Single(game.Definitions.Shops.Items);
-            Assert.Equal(7, game.Definitions.Npcs.Items.Count(npc => npc.Behavior == NpcBehavior.Aggressive));
+            Assert.Equal(8, game.Definitions.Npcs.Items.Count(npc => npc.Behavior == NpcBehavior.Aggressive));
             Assert.Single(game.Definitions.Npcs.Items, npc => npc.Shop is not null);
 
             // The sample potions are authored through the shared effect registry, not a special type.
