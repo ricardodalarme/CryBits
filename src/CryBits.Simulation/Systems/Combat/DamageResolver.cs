@@ -160,6 +160,17 @@ public static class DamageResolver
             ? definition.Category
             : DamageCategory.Physical;
 
+    /// <summary>Does nothing when nothing was restored.</summary>
+    internal static void EmitHeal(EventBuffer? events, EntityHandle healer, EntityHandle target, Tick tick, int restored)
+    {
+        if (restored > 0)
+        {
+            // A healer who is gone still leaves a number over the one healed.
+            events?.Emit(new DamageDealtEvent(
+                healer.IsNone ? target : healer, target, restored, false, tick, HitOutcome.Heal, 0));
+        }
+    }
+
     internal static int AgilityOf(ContentSnapshot content, World world, EntityHandle handle)
     {
         if (TryEffectiveAttributes(content, world, handle, out var attributes))
@@ -182,7 +193,7 @@ public static class DamageResolver
     }
 
     internal static int LevelOf(World world, EntityHandle handle) =>
-        world.Has<ProgressionComponent>(handle) ? Math.Max(1, world.Read<ProgressionComponent>(handle).Level) : 1;
+        world.Has<ProgressionComponent>(handle) ? Math.Max(1, world.Read<ProgressionComponent>(handle).Level) : 0;
 
     internal static bool IsBackAttack(World world, EntityHandle attacker, EntityHandle target)
     {

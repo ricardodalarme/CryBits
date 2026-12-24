@@ -19,10 +19,10 @@ public readonly record struct DamageInput
     /// <summary>Target's agility used when dodge is enabled.</summary>
     public int TargetAgility { get; init; }
 
-    /// <summary>Attacker's level.</summary>
+    /// <summary>Attacker's level, or zero for something without levels, which skips the level step.</summary>
     public int AttackerLevel { get; init; }
 
-    /// <summary>Target's level.</summary>
+    /// <summary>Target's level, or zero for something without levels, which skips the level step.</summary>
     public int TargetLevel { get; init; }
 
     /// <summary>Whether the attack comes from behind the target's facing direction.</summary>
@@ -223,7 +223,8 @@ public static class DamagePipeline
         }
 
         // 7. Level difference
-        if (rules.LevelDifferenceScalePerMille > 0 && input.AttackerLevel != input.TargetLevel)
+        if (rules.LevelDifferenceScalePerMille > 0 && input.AttackerLevel > 0 && input.TargetLevel > 0
+            && input.AttackerLevel != input.TargetLevel)
         {
             var diff = Math.Clamp((input.AttackerLevel - input.TargetLevel) * rules.LevelDifferenceScalePerMille, -MaxLevelDiffPerMille, MaxLevelDiffPerMille);
             damage = Math.Max(rules.MinimumDamage, damage * (PerMille + diff) / PerMille);
@@ -234,7 +235,7 @@ public static class DamagePipeline
         var critical = !input.BypassAvoidance && !blocked && rules.CriticalChancePerMille > 0 && rollPerMille(rules.CriticalChancePerMille);
         if (critical)
         {
-            damage = damage * rules.CriticalMultiplierPerMille / PerMille;
+            damage = Math.Min(damage, int.MaxValue) * rules.CriticalMultiplierPerMille / PerMille;
             steps?.Add(new DamageStep("Critical", string.Create(CultureInfo.InvariantCulture, $"Critical x{rules.CriticalMultiplierPerMille / 1000}.{rules.CriticalMultiplierPerMille % 1000 / 100} -> {damage}."), ClampInt(damage)));
         }
         else if (recordSteps)
@@ -258,7 +259,7 @@ public static class DamagePipeline
             return new DamageResult(HitOutcome.Heal, 0, healing, 0, steps?.ToImmutable() ?? []);
         }
 
-        if (afterResist == 0)
+        if (afterResist == 0 && input.ResistancePerMille >= DamageMath.ImmunePerMille)
         {
             steps?.Add(new DamageStep("Resistance", "Immune (1000‰ resistance -> 0 damage).", 0));
             return new DamageResult(HitOutcome.Immune, 0, 0, 0, steps?.ToImmutable() ?? []);

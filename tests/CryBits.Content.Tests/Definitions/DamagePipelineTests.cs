@@ -92,4 +92,26 @@ public sealed class DamagePipelineTests
         Assert.Equal(0, absorbed.FinalDamage);
         Assert.Equal(20, absorbed.ShieldAbsorbed);
     }
+
+    [Fact]
+    public void A_hit_soaked_to_nothing_is_not_immunity()
+    {
+        var rules = DefaultCombat with { MinimumDamage = 0 };
+        var input = new DamageInput { BaseAmount = 1, DefenseStat = 100 };
+
+        var result = DamagePipeline.Resolve(in input, in rules, _ => false, _ => 0);
+
+        Assert.Equal((HitOutcome.Normal, 0), (result.Outcome, result.FinalDamage));
+    }
+
+    [Fact]
+    public void A_side_without_a_level_skips_the_level_difference()
+    {
+        var rules = DefaultCombat with { LevelDifferenceScalePerMille = 100 };
+        var input = new DamageInput { BaseAmount = 20, AttackerLevel = 9, TargetLevel = 0, UsePrecomputedBase = true };
+
+        var result = DamagePipeline.Resolve(in input, in rules, _ => false, _ => 0);
+
+        Assert.Equal(20, result.FinalDamage);
+    }
 }

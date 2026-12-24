@@ -72,7 +72,7 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
                         Context.Names.Of(raised.Subject),
                         raised.Message ?? string.Empty));
                 break;
-            case ClientEventKind.Damage:
+            case ClientEventKind.Damage when (HitOutcome)raised.Detail != HitOutcome.Heal:
                 var plain = (HitOutcome)raised.Detail is HitOutcome.Normal or HitOutcome.Critical;
                 if (raised.Subject == self && raised.Target != self)
                 {

@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Client.Events;
 using CryBits.Core.Ids;
 
@@ -59,10 +60,11 @@ public sealed class CombatState(ScreenContext context) : ScreenPart(context)
         var self = Context.Player.Key;
         switch (raised.Kind)
         {
-            case ClientEventKind.Damage when raised.Subject == self && raised.Target != self:
+            // Healing starts no fight and picks no target.
+            case ClientEventKind.Damage when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Subject == self && raised.Target != self:
                 Record(raised.Target);
                 break;
-            case ClientEventKind.Damage when raised.Target == self:
+            case ClientEventKind.Damage when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Target == self:
                 Record(raised.Subject);
                 break;
             case ClientEventKind.ReplicaReset:
