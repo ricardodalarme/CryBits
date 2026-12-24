@@ -16,6 +16,9 @@ public static class SceneLayers
     /// <summary>Items and effects lying on the ground.</summary>
     public const int GroundEntities = 100;
 
+    /// <summary>Visual effects lying on the ground.</summary>
+    public const int GroundEffects = 150;
+
     /// <summary>Players and non-player characters.</summary>
     public const int Characters = 200;
 
@@ -27,6 +30,9 @@ public static class SceneLayers
 
     /// <summary>The darkness and the glow of lights.</summary>
     public const int Lighting = 380;
+
+    /// <summary>Visual effects that stay bright at night.</summary>
+    public const int GlowingEffects = 385;
 
     /// <summary>Lightning, above the dark.</summary>
     public const int Flash = 390;

@@ -17,6 +17,19 @@ public enum VisualEffectAnchor : byte
     Head = 2,
 }
 
+/// <summary>How a part of a visual effect is layered with the world.</summary>
+public enum VisualEffectDepth : byte
+{
+    /// <summary>In front of the character.</summary>
+    Front = 0,
+
+    /// <summary>Behind the character.</summary>
+    Behind = 1,
+
+    /// <summary>On the ground, under everyone.</summary>
+    Ground = 2,
+}
+
 /// <summary>
 /// Something a player sees and hears when a thing happens: a burst of sparks, a puff of dust, a healing
 /// shimmer. It is only for show and never changes the game.
@@ -29,7 +42,18 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
     /// <summary>The most particles one effect has alive at once.</summary>
     public const int MaxAliveParticles = 400;
 
+    /// <summary>The most animated pictures one effect holds.</summary>
+    public const int MaxPictures = 4;
+
+    private readonly ImmutableArray<VisualEffectPicture> _pictures = [];
     private readonly ImmutableArray<VisualEffectParticles> _particles = [];
+
+    /// <summary>The animated pictures.</summary>
+    public ImmutableArray<VisualEffectPicture> Pictures
+    {
+        get => _pictures;
+        init => _pictures = ContentArrays.Normalize(value);
+    }
 
     /// <summary>The groups of particles.</summary>
     public ImmutableArray<VisualEffectParticles> Particles
@@ -56,6 +80,11 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
             foreach (var group in Particles)
             {
                 longest = Math.Max(longest, group.StartMs + group.EmitMs + group.LifeMs);
+            }
+
+            foreach (var picture in Pictures)
+            {
+                longest = Math.Max(longest, picture.StartMs + picture.ShownMs);
             }
 
             return longest;
@@ -143,4 +172,87 @@ public sealed record VisualEffectParticles
 
     /// <summary>Whether living pieces move with the character instead of staying where they started.</summary>
     public bool Follows { get; init; }
+
+    /// <summary>Whether the pieces brighten what is behind them, like fire and magic.</summary>
+    public bool Additive { get; init; }
+
+    /// <summary>In front of the character, behind it, or on the ground.</summary>
+    public VisualEffectDepth Depth { get; init; }
+
+    /// <summary>Whether the pieces stay bright at night.</summary>
+    public bool GlowsInDark { get; init; }
+}
+
+/// <summary>
+/// An animated picture: one image cut into a grid of frames, played left to right and top to bottom.
+/// </summary>
+public sealed record VisualEffectPicture
+{
+    /// <summary>The most frames across or down.</summary>
+    public const int MaxGrid = 64;
+
+    /// <summary>The shortest time one frame shows, in milliseconds.</summary>
+    public const int MinFrameMs = 16;
+
+    /// <summary>The longest time one frame shows, in milliseconds.</summary>
+    public const int MaxFrameMs = 1_000;
+
+    /// <summary>The longest a picture stays, in milliseconds.</summary>
+    public const int MaxDurationMs = 10_000;
+
+    /// <summary>The smallest size, in percent of the art.</summary>
+    public const int MinScalePercent = 10;
+
+    /// <summary>The largest size, in percent of the art.</summary>
+    public const int MaxScalePercent = 800;
+
+    /// <summary>The image holding the frames.</summary>
+    public AssetId Picture { get; init; }
+
+    /// <summary>How many frames across the image.</summary>
+    public int Columns { get; init; } = 1;
+
+    /// <summary>How many frames down the image.</summary>
+    public int Rows { get; init; } = 1;
+
+    /// <summary>How long each frame shows, in milliseconds.</summary>
+    public int FrameMs { get; init; } = 80;
+
+    /// <summary>How long after the effect starts, in milliseconds.</summary>
+    public int StartMs { get; init; }
+
+    /// <summary>How long it stays, repeating the frames; zero plays the frames once.</summary>
+    public int DurationMs { get; init; }
+
+    /// <summary>Where on the character its middle is.</summary>
+    public VisualEffectAnchor Anchor { get; init; } = VisualEffectAnchor.Center;
+
+    /// <summary>How far right of the anchor, in art pixels.</summary>
+    public int OffsetX { get; init; }
+
+    /// <summary>How far below the anchor, in art pixels.</summary>
+    public int OffsetY { get; init; }
+
+    /// <summary>The size in percent of the art.</summary>
+    public int ScalePercent { get; init; } = 100;
+
+    /// <summary>The colour multiplied into the picture.</summary>
+    public LookTint Tint { get; init; } = LookTint.White;
+
+    /// <summary>Whether it brightens what is behind it, like fire and magic.</summary>
+    public bool Additive { get; init; }
+
+    /// <summary>In front of the character, behind it, or on the ground.</summary>
+    public VisualEffectDepth Depth { get; init; }
+
+    /// <summary>Whether it stays bright at night.</summary>
+    public bool GlowsInDark { get; init; }
+
+    /// <summary>Whether it moves with the character instead of staying where it started.</summary>
+    public bool Follows { get; init; } = true;
+
+    /// <summary>How long it is on screen once it starts, in milliseconds.</summary>
+    public int ShownMs => DurationMs > 0
+        ? DurationMs
+        : Math.Max(1, Columns) * Math.Max(1, Rows) * Math.Max(1, FrameMs);
 }

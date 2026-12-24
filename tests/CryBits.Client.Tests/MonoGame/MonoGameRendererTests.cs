@@ -50,6 +50,17 @@ public sealed class MonoGameRendererTests
     }
 
     [Fact]
+    public void Draw_AdditiveQuadAddsItsColourWithoutCoveringAnything()
+    {
+        var batch = new RecordingSpriteBatch();
+        var renderer = new MonoGameRenderer(batch, new FakeTextureCache(), new RecordingGraphicsState(), FontAtlasCatalog.Empty);
+
+        renderer.Draw(List(new DrawQuad(new RectF(0, 0, 1024, 1024), new Rgba(200, 100, 0, 102), 5, 0) { Additive = true }), Camera);
+
+        Assert.Equal(new Rgba(80, 40, 0, 0), Assert.Single(batch.Draws).Tint);
+    }
+
+    [Fact]
     public void Draw_SeeThroughSpriteIsBlendedRatherThanAdded()
     {
         var textures = new FakeTextureCache();

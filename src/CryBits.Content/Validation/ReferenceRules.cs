@@ -118,11 +118,11 @@ internal static class ReferenceRules
             ValidateAsset(context, sound, source, "effect sound");
         }
 
-        if (definition.Particles.IsDefaultOrEmpty && definition.Sound is null)
+        if (definition.Particles.IsDefaultOrEmpty && definition.Pictures.IsDefaultOrEmpty && definition.Sound is null)
         {
             context.Warning(
                 ValidationCodes.InvalidDefinition,
-                "This effect shows and plays nothing. Add particles or a sound.",
+                "This effect shows and plays nothing. Add a picture, particles or a sound.",
                 source);
         }
 
@@ -136,6 +136,8 @@ internal static class ReferenceRules
         {
             Fail(FormattableString.Invariant($"The sound delay must be 0 to {VisualEffectParticles.MaxStartMs} ms."));
         }
+
+        ValidatePictures(context, definition, source);
 
         long alive = 0;
         for (var index = 0; index < definition.Particles.Length; index++)
@@ -179,6 +181,45 @@ internal static class ReferenceRules
         {
             Fail(FormattableString.Invariant(
                 $"The effect has {alive} particles alive at once; the most is {VisualEffectDefinition.MaxAliveParticles}. Lower 'How many' or 'Life'."));
+        }
+    }
+
+    private static void ValidatePictures(ValidationContext context, VisualEffectDefinition definition, string source)
+    {
+        if (definition.Pictures.Length > VisualEffectDefinition.MaxPictures)
+        {
+            context.Error(
+                ValidationCodes.InvalidDefinition,
+                FormattableString.Invariant($"An effect holds at most {VisualEffectDefinition.MaxPictures} pictures. Remove some."),
+                source);
+        }
+
+        for (var index = 0; index < definition.Pictures.Length; index++)
+        {
+            var picture = definition.Pictures[index];
+            var row = FormattableString.Invariant($"Pictures row {index + 1}");
+            ValidateAsset(context, picture.Picture, source, "effect picture");
+
+            void Range(int value, int minimum, int maximum, string field)
+            {
+                if (value < minimum || value > maximum)
+                {
+                    context.Error(
+                        ValidationCodes.InvalidDefinition,
+                        FormattableString.Invariant($"{row}: '{field}' must be {minimum} to {maximum}."),
+                        source);
+                }
+            }
+
+            const int far = VisualEffectParticles.MaxDistance;
+            Range(picture.Columns, 1, VisualEffectPicture.MaxGrid, "columns");
+            Range(picture.Rows, 1, VisualEffectPicture.MaxGrid, "rows");
+            Range(picture.FrameMs, VisualEffectPicture.MinFrameMs, VisualEffectPicture.MaxFrameMs, "frame time");
+            Range(picture.StartMs, 0, VisualEffectParticles.MaxStartMs, "start");
+            Range(picture.DurationMs, 0, VisualEffectPicture.MaxDurationMs, "duration");
+            Range(picture.OffsetX, -far, far, "right");
+            Range(picture.OffsetY, -far, far, "down");
+            Range(picture.ScalePercent, VisualEffectPicture.MinScalePercent, VisualEffectPicture.MaxScalePercent, "size");
         }
     }
 

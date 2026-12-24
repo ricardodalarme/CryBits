@@ -27,11 +27,21 @@ public sealed class VisualEffectProjectFolderTests : IDisposable
             ColorStart = new LookTint(1, 2, 3, 200),
             Follows = true,
         };
-        var authored = Effects()[0] with { Id = id, Particles = [group], SoundDelayMs = 120 };
+        var picture = new VisualEffectPicture
+        {
+            Picture = Effects().SelectMany(static effect => effect.Pictures).First().Picture,
+            Columns = 3,
+            Depth = VisualEffectDepth.Ground,
+            Additive = true,
+            Follows = false,
+            Tint = new LookTint(10, 20, 30, 40),
+        };
+        var authored = Effects()[0] with { Id = id, Particles = [group], Pictures = [picture], SoundDelayMs = 120 };
 
         await Save(new AddDefinitionEdit<VisualEffectDefinition>(authored));
         var created = Assert.Single(Effects(), effect => effect.Id == id);
         Assert.Equal(group, Assert.Single(created.Particles));
+        Assert.Equal(picture, Assert.Single(created.Pictures));
         Assert.Equal(120, created.SoundDelayMs);
         Assert.Equal(authored.Sound, created.Sound);
 

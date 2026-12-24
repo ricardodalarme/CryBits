@@ -64,6 +64,124 @@
         }
       ],
       "sound": "50d75906-68e9-51ca-be4c-341a34e85273"
+    },
+    {
+      "id": "e27f0000-0000-4000-8000-000000000002",
+      "name": "effect.fire_burst.name",
+      "particles": [
+        {
+          "anchor": "center",
+          "offsetX": 0,
+          "offsetY": 0,
+          "startMs": 0,
+          "emitMs": 0,
+          "count": 26,
+          "lifeMs": 550,
+          "areaRadius": 2,
+          "direction": 0,
+          "spread": 360,
+          "speed": 55,
+          "gravity": -20,
+          "sizeStart": 2,
+          "sizeEnd": 1,
+          "additive": true,
+          "glowsInDark": true,
+          "colorStart": {
+            "r": 255,
+            "g": 220,
+            "b": 120,
+            "a": 255
+          },
+          "colorEnd": {
+            "r": 220,
+            "g": 60,
+            "b": 20,
+            "a": 0
+          }
+        },
+        {
+          "anchor": "feet",
+          "offsetX": 0,
+          "offsetY": 0,
+          "startMs": 0,
+          "emitMs": 0,
+          "count": 10,
+          "lifeMs": 900,
+          "areaRadius": 6,
+          "direction": 0,
+          "spread": 360,
+          "speed": 8,
+          "gravity": -18,
+          "sizeStart": 3,
+          "sizeEnd": 5,
+          "depth": "behind",
+          "colorStart": {
+            "r": 70,
+            "g": 60,
+            "b": 60,
+            "a": 170
+          },
+          "colorEnd": {
+            "r": 40,
+            "g": 40,
+            "b": 40,
+            "a": 0
+          }
+        },
+        {
+          "anchor": "feet",
+          "offsetX": 0,
+          "offsetY": 0,
+          "startMs": 0,
+          "emitMs": 0,
+          "count": 14,
+          "lifeMs": 1400,
+          "areaRadius": 8,
+          "direction": 0,
+          "spread": 360,
+          "speed": 0,
+          "gravity": 0,
+          "sizeStart": 3,
+          "sizeEnd": 3,
+          "depth": "ground",
+          "colorStart": {
+            "r": 40,
+            "g": 28,
+            "b": 22,
+            "a": 190
+          },
+          "colorEnd": {
+            "r": 40,
+            "g": 28,
+            "b": 22,
+            "a": 0
+          }
+        }
+      ],
+      "pictures": [
+        {
+          "picture": "e27f0000-0000-4000-8000-0000000000a1",
+          "columns": 6,
+          "rows": 1,
+          "frameMs": 60,
+          "startMs": 0,
+          "durationMs": 0,
+          "anchor": "center",
+          "offsetX": 0,
+          "offsetY": 0,
+          "scalePercent": 100,
+          "tint": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 255
+          },
+          "additive": true,
+          "glowsInDark": true,
+          "follows": false
+        }
+      ],
+      "sound": "46ab9c1b-33cb-5dd1-b819-29688ae012d0"
     }
   ]
 }

@@ -182,7 +182,14 @@ public sealed class MonoGameRenderer
             return;
         }
 
-        _batch.Draw(texture, sprite.Destination, sprite.Source, Premultiplied(sprite.Tint), sprite.Flip);
+        _batch.Draw(texture, sprite.Destination, sprite.Source, Blended(sprite.Tint, sprite.Additive), sprite.Flip);
+    }
+
+    // Premultiplied colour with no alpha adds to what is behind, so glows need no second batch.
+    private static Rgba Blended(Rgba color, bool additive)
+    {
+        var premultiplied = Premultiplied(color);
+        return additive ? new Rgba(premultiplied.R, premultiplied.G, premultiplied.B, 0) : premultiplied;
     }
 
     // Draw lists carry straight alpha and the batch blends premultiplied colour.
@@ -199,7 +206,7 @@ public sealed class MonoGameRenderer
             return;
         }
 
-        _batch.Draw(_textures.GetWhite(), quad.Destination, null, Premultiplied(quad.Color), SpriteFlip.None);
+        _batch.Draw(_textures.GetWhite(), quad.Destination, null, Blended(quad.Color, quad.Additive), SpriteFlip.None);
     }
 
     private void DrawTextCommand(DrawText text)

@@ -56,7 +56,8 @@ public interface ISkiaCanvas
     /// <summary>Fills a rectangle.</summary>
     /// <param name="destination">The rectangle in viewport pixels.</param>
     /// <param name="color">The fill color.</param>
-    void DrawRect(RectF destination, Rgba color);
+    /// <param name="additive">Whether the colour is added to what is behind.</param>
+    void DrawRect(RectF destination, Rgba color, bool additive = false);
 
     /// <summary>Draws an image, optionally from a source rectangle, scaled into a destination.</summary>
     /// <param name="image">The image to draw.</param>
@@ -64,5 +65,6 @@ public interface ISkiaCanvas
     /// <param name="source">The source rectangle in image pixels, or <see langword="null"/> for the whole image.</param>
     /// <param name="tint">The color multiplied into the image.</param>
     /// <param name="flip">The mirroring to apply.</param>
-    void DrawImage(ISkiaImageHandle image, RectF destination, RectF? source, Rgba tint, SpriteFlip flip);
+    /// <param name="additive">Whether the colour is added to what is behind.</param>
+    void DrawImage(ISkiaImageHandle image, RectF destination, RectF? source, Rgba tint, SpriteFlip flip, bool additive = false);
 }
