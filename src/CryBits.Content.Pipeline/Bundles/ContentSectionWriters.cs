@@ -170,6 +170,13 @@ internal static class ContentSectionWriters
             writer.WriteByte(definition.Tint.B);
             writer.WriteByte(definition.Tint.A);
             writer.WriteBool(definition.Unattackable);
+            writer.WriteString(definition.Faction);
+            writer.WriteUInt32(checked((uint)definition.Enemies.Length));
+            foreach (var enemy in definition.Enemies)
+            {
+                writer.WriteString(enemy);
+            }
+
             WriteWeapon(writer, definition.Weapon);
             WriteOptionalGuid(writer, definition.RareVersion?.Value);
             writer.WriteInt32(definition.RareChancePerMille);

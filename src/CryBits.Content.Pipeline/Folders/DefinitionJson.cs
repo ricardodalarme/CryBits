@@ -587,6 +587,16 @@ internal static class DefinitionJson
             json["tint"] = WriteColor(value.Tint);
         }
 
+        if (value.Faction.Length > 0)
+        {
+            json["faction"] = value.Faction;
+        }
+
+        if (!value.Enemies.IsDefaultOrEmpty)
+        {
+            json["enemies"] = new JsonArray([.. value.Enemies.Select(static enemy => (JsonNode?)JsonValue.Create(enemy))]);
+        }
+
         if (value.Unattackable)
         {
             json["unattackable"] = true;

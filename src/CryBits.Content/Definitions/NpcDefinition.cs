@@ -28,6 +28,12 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     [DisplayName("Cannot be attacked")]
     public bool Unattackable { get; init; }
 
+    /// <summary>The side the NPC belongs to, such as <c>town</c>; empty for none.</summary>
+    public string Faction { get; init; } = string.Empty;
+
+    /// <summary>The factions whose NPCs it attacks on sight.</summary>
+    public ImmutableArray<string> Enemies { get; init; } = [];
+
     /// <summary>How the NPC attacks, or <see langword="null"/> to hit the tile in front.</summary>
     public WeaponProfile? Weapon { get; init; }
 

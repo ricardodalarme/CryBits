@@ -460,6 +460,12 @@ public sealed class GroundItemSystem : ISystem
                 continue;
             }
 
+            // What NPCs kill among themselves leaves nothing, or a guard would farm loot for anyone.
+            if (death.Killer is { } last && world.Entities.IsAlive(last) && world.Has<NpcState>(last))
+            {
+                continue;
+            }
+
             var npc = world.Read<NpcState>(death.Entity);
             if (!context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition))
             {

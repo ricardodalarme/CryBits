@@ -70,6 +70,7 @@ namespace CryBits.Simulation.Systems.Death;
         typeof(Position),
         typeof(PlayerProfile),
         typeof(NpcState),
+        typeof(NpcMind),
         typeof(SpawnComponent),
         typeof(ProgressionComponent),
         typeof(EquipmentState),
@@ -406,9 +407,32 @@ public sealed class DeathSystem : ISystem
             write.Value = default;
         }
 
-        var killer = FindKiller(world, handle, damage);
+        var killer = CreditPlayer(world, handle, FindKiller(world, handle, damage));
         context.Events?.Emit(new EntityDiedEvent(handle, killer, context.Tick.Tick));
         return killer;
+    }
+
+    // A player who helped bring an NPC down is not robbed of the kill by another NPC landing the last blow.
+    private static EntityHandle? CreditPlayer(World world, EntityHandle victim, EntityHandle? killer)
+    {
+        if (killer is not { } last || !world.Entities.IsAlive(last) || !world.Has<NpcState>(last)
+            || !world.Components.TryGet<NpcMind>(out _) || !world.Has<NpcMind>(victim))
+        {
+            return killer;
+        }
+
+        var found = killer;
+        var most = 0;
+        foreach (var entry in world.Read<NpcMind>(victim).Threat)
+        {
+            if (entry.Amount > most && !entry.Foe.IsNone && world.Entities.IsAlive(entry.Foe)
+                && world.Has<PlayerProfile>(entry.Foe))
+            {
+                (found, most) = (entry.Foe, entry.Amount);
+            }
+        }
+
+        return found;
     }
 
     /// <summary>

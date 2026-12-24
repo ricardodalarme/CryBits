@@ -691,6 +691,19 @@ internal static class BuiltInSchemas
                     ? string.Empty
                     : FormattableString.Invariant($"#{definition.Tint.R:X2}{definition.Tint.G:X2}{definition.Tint.B:X2}"),
                 static (definition, value) => definition with { Tint = ParseTint(value) })
+            .Text(
+                "Faction", "Faction", "Behavior",
+                "The side the NPC is on, such as town or beasts.",
+                static definition => definition.Faction,
+                static (definition, value) => definition with { Faction = value?.Trim() ?? string.Empty })
+            .Text(
+                "Enemies", "Attacks factions", "Behavior",
+                "NPCs of these factions are attacked on sight. Separate with commas.",
+                static definition => string.Join(", ", definition.Enemies),
+                static (definition, value) => definition with
+                {
+                    Enemies = [.. (value ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)],
+                })
             .Boolean(
                 "Unattackable", "Cannot be attacked", "Behavior",
                 "No attack or spell can harm this NPC.",

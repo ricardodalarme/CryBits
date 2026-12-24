@@ -1,4 +1,7 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using ProgressionComponent = CryBits.Contracts.Components.Progression;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -94,6 +97,62 @@ public sealed class NpcSpawningTests
 
         Assert.Empty(zone.Npcs());
         Assert.True(zone.World.Entities.IsAlive(player));
+    }
+
+    /// <summary>What a guard kills alone leaves no loot; whoever helped still gets the experience.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_kill_between_npcs_rewards_only_a_player_who_helped(bool helped)
+    {
+        var gold = new ContentId<ItemDefinition>(Guid.Parse("44444444-4444-4444-8444-000000000001"));
+        var content = AiTestKit.NewContent(placements:
+        [
+            new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(2, 2)),
+            new NpcPlacement(AiTestKit.IdleNpc, new TilePosition(3, 2)),
+        ]);
+        var guard = content.Definitions.Npcs.Get(AiTestKit.AggressiveNpc);
+        var wolf = content.Definitions.Npcs.Get(AiTestKit.IdleNpc);
+        content = content.WithDefinitions(new DefinitionSet(
+            content.Definitions.Classes,
+            new DefinitionCatalog<ItemDefinition>(
+            [
+                new ItemDefinition
+                {
+                    Id = gold, Name = new LocalizationKey("item.gold.name"), Icon = CoreSystemTestKit.Asset,
+                    Kind = ItemKind.Currency, Stackable = true, MaxStack = 999, Price = 1,
+                },
+            ]),
+            new DefinitionCatalog<NpcDefinition>(
+            [
+                guard with
+                {
+                    Behavior = NpcBehavior.Idle, Faction = "town", Enemies = ["beasts"],
+                    Rules = BehaviorRules.Preset(BehaviorPreset.Brawler), Stats = new StatBlock(30, 1, 1, 30, 1),
+                },
+                wolf with { Faction = "beasts", Drops = [new LootEntry(gold, 1000, 1, 1)] },
+            ]),
+            content.Definitions.Shops,
+            content.Definitions.Tilesets));
+        var zone = new SpawnZone(content);
+        var player = AiTestKit.AddPlayer(zone.World, zone.Spatial, 9, new TilePosition(7, 7));
+        zone.World.Add(player, new ProgressionComponent(0, 1, 0, 0, 0, 0, 0, 0));
+        zone.RunTick(0);
+        var prey = zone.Npcs().Single(npc => zone.World.Read<NpcState>(npc).Definition == AiTestKit.IdleNpc);
+        if (helped)
+        {
+            using var mind = zone.World.Write<NpcMind>(prey);
+            mind.Value = mind.Value.Angered(player, 5);
+        }
+
+        for (var tick = 1; tick < 600 && zone.World.Read<NpcState>(prey).RespawnTick == 0; tick++)
+        {
+            zone.RunTick(tick);
+        }
+
+        Assert.NotEqual(0, zone.World.Read<NpcState>(prey).RespawnTick);
+        Assert.Equal(helped ? 10 : 0, zone.World.Read<ProgressionComponent>(player).Experience);
+        Assert.Equal(helped ? 1 : 0, zone.Grounds().Length);
     }
 
     /// <summary>An area keeps its number of several kinds around its tile, more of them at night.</summary>

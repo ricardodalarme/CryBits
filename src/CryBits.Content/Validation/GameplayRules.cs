@@ -252,6 +252,17 @@ internal static class GameplayRules
             CheckWeapon(context, weapon, source);
         }
 
+        foreach (var enemy in definition.Enemies)
+        {
+            if (!context.Definitions.Npcs.All.ToArray().Any(other => other.Faction == enemy))
+            {
+                context.Warning(
+                    ValidationCodes.InvalidDefinition,
+                    FormattableString.Invariant($"No NPC belongs to the faction '{enemy}' it attacks."),
+                    source);
+            }
+        }
+
         Check(context, definition.LeashTiles >= 0, source, "the distance to give up after must not be negative");
         Check(context, definition.RareChancePerMille is >= 0 and <= 1000, source, "the rare chance must be 0 to 1000 per mille");
         Check(context, definition.Rules.Length <= BehaviorRule.MaxRules, source, "an NPC holds at most 12 behaviour rules");

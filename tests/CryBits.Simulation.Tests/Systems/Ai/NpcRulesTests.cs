@@ -71,7 +71,7 @@ public sealed class NpcRulesTests
             content.Definitions.Classes,
             content.Definitions.Items,
             new DefinitionCatalog<NpcDefinition>(
-                [idle(original), original with { Id = Rare, Vitals = new CryBits.Content.Definitions.Vitals(90, 0, 90, 0) }]),
+                [idle(original), original with { Id = Rare, Faction = "beasts", Vitals = new CryBits.Content.Definitions.Vitals(90, 0, 90, 0) }]),
             content.Definitions.Shops,
             content.Definitions.Tilesets)
         {
@@ -339,6 +339,26 @@ public sealed class NpcRulesTests
 
         Run(zone, 900, start: 6);
         Assert.False(zone.World.Read<NpcMind>(guard).Returning);
+    }
+
+    [Fact]
+    public void A_guard_hunts_the_enemy_faction_and_leaves_players_alone()
+    {
+        var zone = NewZone(npc => npc with
+        {
+            Rules = BehaviorRules.Preset(BehaviorPreset.Brawler),
+            Faction = "town",
+            Enemies = ["beasts"],
+        });
+        var guard = Npc(zone, 1, 2, 2);
+        var wolf = AiTestKit.AddNpc(zone, 2, new TilePosition(5, 2), Rare, 90);
+        zone.World.Add(wolf, NpcMind.Empty);
+        _ = AiTestKit.AddPlayer(zone, 3, new TilePosition(3, 3));
+
+        Run(zone, 60);
+
+        Assert.Equal(wolf, zone.World.Read<NpcState>(guard).Target);
+        Assert.InRange(Apart(zone, guard, wolf), 0, 1);
     }
 
     private static List<EntityHandle> Spawned(World world)

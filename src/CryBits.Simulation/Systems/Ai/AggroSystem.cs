@@ -3,6 +3,7 @@ using CryBits.Core.Math;
 using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Common;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Systems.Ai;
@@ -95,9 +96,9 @@ public sealed class AggroSystem : ISystem
             }
 
             // Only the temperaments that react on sight look for someone who did nothing.
-            if (definition.Behavior is not (CryBits.Content.Definitions.NpcBehavior.Aggressive
-                    or CryBits.Content.Definitions.NpcBehavior.Flee)
-                || definition.AggroRangeTiles <= 0)
+            var seesPlayers = definition.Behavior is CryBits.Content.Definitions.NpcBehavior.Aggressive
+                or CryBits.Content.Definitions.NpcBehavior.Flee;
+            if ((!seesPlayers && definition.Enemies.IsDefaultOrEmpty) || definition.AggroRangeTiles <= 0)
             {
                 Clear(world, handle, aggro);
                 continue;
@@ -106,9 +107,37 @@ public sealed class AggroSystem : ISystem
             var best = EntityHandle.None;
             var bestDistance = long.MaxValue;
 
+            if (!definition.Enemies.IsDefaultOrEmpty)
+            {
+                foreach (var candidate in world.Query<NpcState, Position>())
+                {
+                    if (candidate == handle
+                        || world.Read<NpcState>(candidate).RespawnTick != 0
+                        || Factions.Of(context.Content, world, candidate) is not { } other
+                        || !Factions.Hunts(definition, other)
+                        || !world.Has<VitalsComponent>(candidate)
+                        || world.Read<VitalsComponent>(candidate).IsDead
+                        || FightRules.IsUntouchable(context.Content, world, candidate))
+                    {
+                        continue;
+                    }
+
+                    var at = world.Read<Position>(candidate);
+                    var apart = ChebyshevDistance(position.Tile, at.Tile);
+                    if (at.Map == position.Map
+                        && apart <= definition.AggroRangeTiles
+                        && (apart < bestDistance || (apart == bestDistance && candidate.Index < best.Index)))
+                    {
+                        best = candidate;
+                        bestDistance = apart;
+                    }
+                }
+            }
+
             foreach (var candidate in world.Query<PlayerProfile, Position>())
             {
-                if (candidate == handle
+                if (!seesPlayers
+                    || candidate == handle
                     || !world.Has<VitalsComponent>(candidate)
                     || world.Read<VitalsComponent>(candidate).IsDead
                     || HasPendingTransfer(world, candidate))

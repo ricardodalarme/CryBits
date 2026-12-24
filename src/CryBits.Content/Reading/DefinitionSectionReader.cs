@@ -796,6 +796,15 @@ internal static class DefinitionSectionReader
             var title = ReadOptionalString(ref reader);
             var tint = new LookTint(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte());
             var unattackable = reader.ReadBool();
+            var faction = reader.ReadString();
+            var enemyCount = reader.ReadUInt32();
+            reader.EnsureCount(enemyCount, 4);
+            var enemies = ImmutableArray.CreateBuilder<string>(checked((int)enemyCount));
+            for (var j = 0; j < enemyCount; j++)
+            {
+                enemies.Add(reader.ReadString());
+            }
+
             var npcWeapon = ReadWeapon(ref reader);
             var hasRare = reader.ReadBool();
             var rareId = reader.ReadGuid();
@@ -821,6 +830,8 @@ internal static class DefinitionSectionReader
                     Title = title,
                     Tint = tint,
                     Unattackable = unattackable,
+                    Faction = faction,
+                    Enemies = enemies.MoveToImmutable(),
                     Weapon = npcWeapon,
                     RareVersion = hasRare ? new ContentId<NpcDefinition>(RequireIdentity(rareId, "npc rare version")) : null,
                     RareChancePerMille = rareChance,

@@ -26,6 +26,8 @@ public sealed class NpcFormTests : IDisposable
             form.SetValue("Title", "Gatekeeper");
             form.SetValue("Tint", "#80FF80");
             form.SetValue("Unattackable", true);
+            form.SetValue("Faction", "town");
+            form.SetValue("Enemies", "beasts, bandits");
             form.SetValue("LeashTiles", 9);
             form.SetValue("StartFrom", BehaviorPreset.Coward);
             form.SetValue("Weapon", true);
@@ -38,6 +40,8 @@ public sealed class NpcFormTests : IDisposable
         Assert.Equal(new LookTint(0x80, 0xFF, 0x80), made.Tint);
         Assert.Equal((true, 9, 3, 50), (made.Unattackable, made.LeashTiles, made.Weapon!.RangeTiles, made.RareChancePerMille));
         Assert.Equal(rare, made.RareVersion);
+        Assert.Equal("town", made.Faction);
+        Assert.Equal(["beasts", "bandits"], made.Enemies.AsEnumerable());
         Assert.NotNull(made.Title);
 
         var changed = Edit(id, form =>

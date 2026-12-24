@@ -370,7 +370,7 @@ public sealed class SpellSystem : ISystem
             if (world.Has<NpcState>(caster))
             {
                 reason = CommandRejectionReason.InvalidState;
-                if (!attacksPlayer)
+                if (!Factions.MayStrike(context.Content, world, caster, target))
                 {
                     return false;
                 }

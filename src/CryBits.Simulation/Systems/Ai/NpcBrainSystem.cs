@@ -8,6 +8,7 @@ using CryBits.Simulation.Ecs;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Spells;
 using CryBits.Simulation.Systems.Statuses;
 using System.Collections.Immutable;
@@ -250,7 +251,7 @@ public sealed class NpcBrainSystem : ISystem
                 BehaviorWhen.HealthBelow => IsBelow(world, handle, rule.Value),
                 BehaviorWhen.TargetWithin => far >= 0 && far <= rule.Value,
                 BehaviorWhen.TargetBeyond => far > rule.Value,
-                BehaviorWhen.AllyHurt => !(ally = HurtAlly(world, handle, position, rule.Value)).IsNone,
+                BehaviorWhen.AllyHurt => !(ally = HurtAlly(context.Content, world, handle, position, rule.Value)).IsNone,
                 // Rolled once a second, so the value reads as a chance per second.
                 BehaviorWhen.Chance => (tick + handle.Index) % context.Tick.Rate.Hertz == 0 && random.NextInt32(100) < rule.Value,
                 BehaviorWhen.ByDay => context.Content.Rules.Clock.Runs && !IsNight(context),
@@ -361,7 +362,7 @@ public sealed class NpcBrainSystem : ISystem
     }
 
     /// <summary>The most hurt NPC near, itself included, whose health is below the percent.</summary>
-    private static EntityHandle HurtAlly(World world, EntityHandle handle, in Position position, int percent)
+    private static EntityHandle HurtAlly(ContentSnapshot content, World world, EntityHandle handle, in Position position, int percent)
     {
         var found = EntityHandle.None;
         var lowest = long.MaxValue;
@@ -370,7 +371,8 @@ public sealed class NpcBrainSystem : ISystem
             var at = world.Read<Position>(other);
             if (at.Map != position.Map
                 || TileDistance(position.Tile, at.Tile) > AllyRadiusTiles
-                || !IsBelow(world, other, percent))
+                || !IsBelow(world, other, percent)
+                || Factions.Hostile(content, world, handle, other))
             {
                 continue;
             }
@@ -401,7 +403,7 @@ public sealed class NpcBrainSystem : ISystem
             && (spell.HealthCost <= 0 || world.Read<VitalsComponent>(handle).Hp > spell.HealthCost);
     }
 
-    /// <summary>Makes idle NPCs of the same kind near angry at the foe.</summary>
+    /// <summary>Makes idle NPCs of the same kind or faction near angry at the foe.</summary>
     private static void CallForHelp(
         in SystemContext context,
         World world,
@@ -417,11 +419,13 @@ public sealed class NpcBrainSystem : ISystem
         }
 
         var kind = KindOf(world, caller);
+        var faction = Factions.Of(context.Content, world, caller)?.Faction ?? string.Empty;
         foreach (var other in world.Query<NpcState, Position>())
         {
             var at = world.Read<Position>(other);
             if (other == caller
-                || KindOf(world, other) != kind
+                || (KindOf(world, other) != kind
+                    && (faction.Length == 0 || Factions.Of(context.Content, world, other)?.Faction != faction))
                 || at.Map != position.Map
                 || TileDistance(position.Tile, at.Tile) > rule.Amount
                 || !world.Has<NpcMind>(other))
