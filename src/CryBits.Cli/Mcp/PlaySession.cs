@@ -500,6 +500,10 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         }
 
         text.Append("inventory: ").AppendLine(Slots(self.Inventory));
+        var now = (long)player.World.LastServerTick;
+        var spells = string.Join(", ", self.Spellbook.Spells.Select(known =>
+            SpellName(known.Spell) + (known.ReadyAtTick > now ? $" (ready in {known.ReadyAtTick - now} ticks)" : string.Empty)));
+        text.Append("spells: ").AppendLine(spells.Length == 0 ? "(none)" : spells);
         text.Append("equipped: ").AppendLine(Slots(self.Equipment));
         text.AppendLine(Dialogue(player));
         text.AppendLine(Trade(player));
@@ -569,6 +573,25 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
     /// <summary>The loaded game content.</summary>
     public ContentSnapshot Snapshot => Content;
+
+    /// <summary>The known spell whose name contains the text.</summary>
+    public ContentId<SpellDefinition> Spell(Player player, string name)
+    {
+        var known = player.Self?.Spellbook.Spells ?? [];
+        foreach (var spell in known)
+        {
+            if (SpellName(spell.Spell).Contains(name, StringComparison.OrdinalIgnoreCase))
+            {
+                return spell.Spell;
+            }
+        }
+
+        throw new InvalidOperationException(
+            $"{player.Name} does not know '{name}'. Spells: {string.Join(", ", known.Select(spell => SpellName(spell.Spell)))}.");
+    }
+
+    private string SpellName(ContentId<SpellDefinition> id) =>
+        Content.Definitions.Spells.TryGet(id, out SpellDefinition? spell) ? Text(spell.Name) : "unknown spell";
 
     /// <summary>The slot of the first inventory item whose name contains the text.</summary>
     public int Slot(Player player, string item)
