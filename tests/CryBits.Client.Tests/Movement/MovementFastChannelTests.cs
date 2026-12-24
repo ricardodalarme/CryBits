@@ -1,5 +1,3 @@
-using CryBits.Client.Startup;
-using System.Buffers;
 using CryBits.Client;
 using CryBits.Client.Commands;
 using CryBits.Client.Connection;
@@ -8,6 +6,7 @@ using CryBits.Client.Events;
 using CryBits.Client.Prediction;
 using CryBits.Client.Replication;
 using CryBits.Client.Session;
+using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
@@ -15,13 +14,14 @@ using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Hashing;
-using CryBits.Core.Math;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Versioning;
 using CryBits.Rendering.Views;
+using System.Buffers;
 
 namespace CryBits.Client.Tests.FastMovement;
 

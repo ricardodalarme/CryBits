@@ -1,15 +1,15 @@
 using CryBits.Client.Game;
-using System.Diagnostics.CodeAnalysis;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Rendering.Views;
 using CryBits.Rendering.Assets;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Text;
+using CryBits.Rendering.Views;
 using Microsoft.Xna.Framework.Graphics;
+using System.Diagnostics.CodeAnalysis;
 
 namespace CryBits.Client.World;
 

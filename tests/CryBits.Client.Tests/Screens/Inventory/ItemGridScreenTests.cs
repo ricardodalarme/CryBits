@@ -1,17 +1,16 @@
-using CryBits.Client.Screens;
-using CryBits.Client.Screens.Shop;
-using CryBits.Client.Screens.Shared;
-using CryBits.Client.Screens.Inventory;
-using CryBits.Client.Screens.Hotbar;
-using CryBits.Client.Screens.Equipment;
-using CryBits.Client.Startup;
-using System.Buffers;
 using CryBits.Client;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
 using CryBits.Client.Interface;
 using CryBits.Client.Replication;
+using CryBits.Client.Screens;
+using CryBits.Client.Screens.Equipment;
+using CryBits.Client.Screens.Hotbar;
+using CryBits.Client.Screens.Inventory;
+using CryBits.Client.Screens.Shared;
+using CryBits.Client.Screens.Shop;
 using CryBits.Client.Session;
+using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -24,8 +23,9 @@ using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
 using CryBits.Networking.Versioning;
 using CryBits.Rendering.Views;
+using System.Buffers;
 
-namespace CryBits.Client.Tests.Interface;
+namespace CryBits.Client.Tests.Screens.Inventory;
 
 public sealed class ItemGridScreenTests
 {

@@ -1,5 +1,5 @@
-using CryBits.Client.Screens.Trade;
 using CryBits.Client.Game;
+using CryBits.Client.Screens.Trade;
 using CryBits.Client.Script;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Input;

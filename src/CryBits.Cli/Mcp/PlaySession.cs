@@ -1,21 +1,21 @@
+using CryBits.Client;
+using CryBits.Client.Events;
 using CryBits.Client.Screens;
+using CryBits.Client.Screens.Dialogue;
+using CryBits.Client.Screens.Quests;
 using CryBits.Client.Screens.Shop;
 using CryBits.Client.Screens.Trade;
-using CryBits.Client.Screens.Quests;
-using CryBits.Client.Screens.Dialogue;
-using CryBits.Contracts.Events;
-using System.Diagnostics;
-using System.Globalization;
-using System.Text;
-using CryBits.Client;
 using CryBits.Client.Session;
-using CryBits.Client.Events;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
+using System.Diagnostics;
+using System.Globalization;
+using System.Text;
 
 namespace CryBits.Cli.Mcp;
 

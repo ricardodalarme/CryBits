@@ -1,6 +1,6 @@
 using CryBits.Client.Audio;
-using CryBits.Content.Definitions;
 using CryBits.Client.Events;
+using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
 namespace CryBits.Client.Tests.Audio;

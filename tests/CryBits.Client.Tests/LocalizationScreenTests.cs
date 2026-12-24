@@ -1,22 +1,22 @@
-using CryBits.Client.Screens.Shared;
-using CryBits.Client.Screens;
-using CryBits.Client.Screens.Menus;
-using CryBits.Client.Screens.Quests;
-using CryBits.Client.Startup;
-using CryBits.Contracts.Commands;
-using System.Collections.Immutable;
-using System.Text.Json;
-using System.Text.RegularExpressions;
 using CryBits.Client;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Replication;
+using CryBits.Client.Screens;
+using CryBits.Client.Screens.Menus;
+using CryBits.Client.Screens.Quests;
+using CryBits.Client.Screens.Shared;
 using CryBits.Client.Session;
+using CryBits.Client.Startup;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Contracts.Commands;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
+using System.Collections.Immutable;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace CryBits.Client.Tests;
 

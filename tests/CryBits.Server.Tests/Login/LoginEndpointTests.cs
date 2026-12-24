@@ -1,13 +1,6 @@
-using CryBits.Client.Startup;
-using System.Buffers;
-using System.Buffers.Binary;
-using System.Net;
-using System.Net.Security;
-using System.Net.Sockets;
-using System.Security.Authentication;
-using System.Security.Cryptography.X509Certificates;
 using CryBits.Client;
 using CryBits.Client.Login;
+using CryBits.Client.Startup;
 using CryBits.Core.Hashing;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Errors;
@@ -20,6 +13,13 @@ using CryBits.Server.Login;
 using CryBits.Server.Options;
 using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Integration;
+using System.Buffers;
+using System.Buffers.Binary;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
 
 namespace CryBits.Server.Tests.Login;
 
@@ -107,16 +107,16 @@ public sealed class LoginEndpointTests
             string? pinStorePath = null,
             LoginTrustMode? mode = LoginTrustMode.Pinned,
             Func<LoginPinRequest, string?>? pinEntry = null) => new()
-        {
-            Host = "127.0.0.1",
-            Port = 7777,
-            LoginHost = "127.0.0.1",
-            LoginPort = Endpoint.LocalAddress!.Value.Port,
-            TrustMode = mode,
-            Pin = pin,
-            PinStorePath = pinStorePath ?? string.Empty,
-            PinEntry = pinEntry,
-        };
+            {
+                Host = "127.0.0.1",
+                Port = 7777,
+                LoginHost = "127.0.0.1",
+                LoginPort = Endpoint.LocalAddress!.Value.Port,
+                TrustMode = mode,
+                Pin = pin,
+                PinStorePath = pinStorePath ?? string.Empty,
+                PinEntry = pinEntry,
+            };
 
         public TlsLoginClient LoginClient(ClientConnectionOptions? options = null, ContentHash? contract = null) =>
             new(

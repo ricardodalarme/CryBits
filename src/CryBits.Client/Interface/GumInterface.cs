@@ -1,6 +1,7 @@
-using System.Globalization;
 using CryBits.Client.Script;
 using CryBits.Client.Settings;
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
 using Gum;
 using Gum.DataTypes;
 using Gum.DataTypes.Variables;
@@ -10,11 +11,10 @@ using Gum.GueDeriving;
 using Gum.Input;
 using Gum.Managers;
 using Gum.Wireframe;
-using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using RenderingLibrary.Graphics;
+using System.Globalization;
 
 namespace CryBits.Client.Interface;
 

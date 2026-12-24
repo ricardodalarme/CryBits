@@ -1,23 +1,23 @@
-using CryBits.Client.Screens;
-using CryBits.Client.Screens.Hud;
-using CryBits.Client.Screens.Trade;
-using CryBits.Client.Screens.Party;
-using CryBits.Client.Screens.KeyBindings;
-using CryBits.Client.Screens.Shared;
-using CryBits.Client.Screens.Settings;
-using CryBits.Client.Startup;
-using CryBits.Client.Game;
 using CryBits.Client;
 using CryBits.Client.Events;
+using CryBits.Client.Game;
 using CryBits.Client.Input;
 using CryBits.Client.Replication;
+using CryBits.Client.Screens;
+using CryBits.Client.Screens.Hud;
+using CryBits.Client.Screens.KeyBindings;
+using CryBits.Client.Screens.Party;
+using CryBits.Client.Screens.Settings;
+using CryBits.Client.Screens.Shared;
+using CryBits.Client.Screens.Trade;
 using CryBits.Client.Session;
 using CryBits.Client.Settings;
+using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client.Tests;
+namespace CryBits.Client.Tests.Screens.Settings;
 
 /// <summary>Settings, key bindings, window positions and their options file.</summary>
 public sealed class SettingsScreensTests

@@ -1,8 +1,8 @@
-using CryBits.Client.MonoGame;
-using System.Globalization;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
+using CryBits.Client.MonoGame;
 using Microsoft.Xna.Framework.Input;
+using System.Globalization;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
 
 namespace CryBits.Client.Screens.KeyBindings;

@@ -1,15 +1,15 @@
-using CryBits.Client.Startup;
-using CryBits.Client.Session;
-using CryBits.Client.Content;
 using CryBits.Client;
+using CryBits.Client.Content;
 using CryBits.Client.Events;
 using CryBits.Client.Replication;
+using CryBits.Client.Session;
+using CryBits.Client.Startup;
 using CryBits.Content.Catalogs;
-using CryBits.Rendering.Views;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
+using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests;
 
