@@ -49,6 +49,9 @@ public sealed record ClientOptions
     /// <summary>Whether weather draws fewer particles. It changes nothing a player can see by playing.</summary>
     public bool LessWeather { get; init; }
 
+    /// <summary>Whether ordinary hits that barely hurt show no number over the target.</summary>
+    public bool HideSmallNumbers { get; init; }
+
     /// <summary>The interface scale preference, from <see cref="Display.MinimumInterfaceScale"/> to <see cref="Display.MaximumInterfaceScale"/>.</summary>
     public int InterfaceScale { get; init; } = Display.MinimumInterfaceScale;
 

@@ -498,19 +498,30 @@ public sealed partial class ClientScreens
                         NameOf(raised.Subject),
                         raised.Message ?? string.Empty));
                 break;
-            case ClientEventKind.Damage when raised.Subject == self:
-                SelectTarget(raised.Target);
-                RecordCombat(raised.Target);
-                Log(Format("ui.chat.hit_dealt", "You hit {0} for {1}.", NameOf(raised.Target), raised.Amount));
-                break;
-            case ClientEventKind.Damage when raised.Target == self:
-                if (TargetKey.IsEmpty)
+            case ClientEventKind.Damage:
+                RecordHitLine(raised);
+                var plain = (HitOutcome)raised.Detail is HitOutcome.Normal or HitOutcome.Critical;
+                if (raised.Subject == self && raised.Target != self)
                 {
-                    SelectTarget(raised.Subject);
+                    SelectTarget(raised.Target);
+                    RecordCombat(raised.Target);
+                    Log(plain
+                        ? Format("ui.chat.hit_dealt", "You hit {0} for {1}.", NameOf(raised.Target), raised.Amount)
+                        : HitLine(raised));
+                }
+                else if (raised.Target == self)
+                {
+                    if (TargetKey.IsEmpty)
+                    {
+                        SelectTarget(raised.Subject);
+                    }
+
+                    RecordCombat(raised.Subject);
+                    Log(plain
+                        ? Format("ui.chat.hit_taken", "{0} hits you for {1}.", NameOf(raised.Subject), raised.Amount)
+                        : HitLine(raised));
                 }
 
-                RecordCombat(raised.Subject);
-                Log(Format("ui.chat.hit_taken", "{0} hits you for {1}.", NameOf(raised.Subject), raised.Amount));
                 break;
             case ClientEventKind.ShopOpened when raised.Subject == self:
                 Shop = raised.ShopId;
@@ -688,6 +699,7 @@ public sealed partial class ClientScreens
         BindStatuses(bindings);
         BindDialogue(bindings);
         BindQuests(bindings);
+        BindCombatLog(bindings);
         BindWindows(bindings);
         BindParty(bindings);
         BindTrade(bindings);

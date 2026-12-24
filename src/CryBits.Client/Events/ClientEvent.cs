@@ -83,8 +83,8 @@ public enum ClientEventKind : byte
 /// without boxing or inheritance.
 /// </para>
 /// <para>
-/// <see cref="Detail"/> is a kind-specific number: for <see cref="ClientEventKind.Damage"/> it is one when
-/// the hit was critical, for <see cref="ClientEventKind.Party"/> it is the
+/// <see cref="Detail"/> is a kind-specific number: for <see cref="ClientEventKind.Damage"/> it is the
+/// <c>HitOutcome</c> value (and <see cref="Price"/> is what a shield absorbed), for <see cref="ClientEventKind.Party"/> it is the
 /// <see cref="PartyChangeKind"/> value, for <see cref="ClientEventKind.CommandRejected"/> it is the
 /// <see cref="CommandRejectionReason"/> value, and for <see cref="ClientEventKind.DialogueShown"/> it is
 /// the offered-choices bitmask while <see cref="Amount"/> is the node index.

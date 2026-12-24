@@ -100,7 +100,7 @@ internal sealed partial class WorldView : IDisposable
             }
 
             _animationCues.Record(raised, _animationTick);
-            Feedback.Show(_labels, raised, player);
+            Feedback.Show(_labels, raised, player, Words, HideSmallNumbers && IsSmallHit(raised));
         }
 
         ulong newest = 0;
@@ -245,4 +245,15 @@ internal sealed partial class WorldView : IDisposable
         var pixel = Math.Floor((double)units * tile / WorldUnits.PerTile);
         return (int)Math.Ceiling(pixel * WorldUnits.PerTile / tile);
     }
+
+    /// <summary>Whether ordinary hits under a twentieth of the target's health show no number.</summary>
+    public bool HideSmallNumbers { get; set; }
+
+    /// <summary>Looks up the localized words floating over characters; unset uses English.</summary>
+    public Func<string, string, string>? Words { get; set; }
+
+    private bool IsSmallHit(in ClientEvent raised) =>
+        raised.Kind == ClientEventKind.Damage
+        && _replica.TryGet(raised.Target, out ReplicaEntity? target)
+        && (long)raised.Amount * 20 < target.Vitals.MaxHp;
 }

@@ -10,9 +10,9 @@ RATE = 22050
 OUT = pathlib.Path(__file__).resolve().parent.parent / "assets" / "audio"
 
 
-def save_wav(name: str, samples: list[float]) -> None:
-    OUT.mkdir(parents=True, exist_ok=True)
-    path = OUT / name
+def save_wav(name: str, samples: list[float], folder: pathlib.Path = OUT) -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    path = folder / name
     with wave.open(str(path), "wb") as wav:
         wav.setnchannels(1)
         wav.setsampwidth(2)
@@ -160,6 +160,28 @@ def make_step_wood() -> list[float]:
         out.append(thud + creak)
     return out
 
+
+def make_cue(tones: list[float], seconds: float, decay: float, noise: float = 0.0) -> list[float]:
+    # A short combat cue: tones played one after the other, with optional noise.
+    rng = random.Random(7)
+    n = int(RATE * seconds)
+    out = [0.0] * n
+    step = max(1, n // len(tones))
+    for i in range(n):
+        freq = tones[min(len(tones) - 1, i // step)]
+        local = (i % step) / RATE
+        env = math.exp(-local * decay) * min(1.0, local / 0.004)
+        out[i] = (math.sin(2 * math.pi * freq * i / RATE) * 0.35 + rng.uniform(-1, 1) * noise) * env
+    return out
+
+
+# The sound board loads these by name from the game's own audio folder.
+CUES = OUT.parent.parent / "audio"
+save_wav("miss.wav", lowpass(make_cue([180.0], 0.16, 18.0, 0.5), 0.25), CUES)
+save_wav("block.wav", make_cue([240.0, 190.0], 0.14, 40.0, 0.2), CUES)
+save_wav("shield.wav", make_cue([523.25, 783.99], 0.18, 16.0), CUES)
+save_wav("immune.wav", make_cue([130.81, 130.81], 0.2, 22.0), CUES)
+save_wav("heal.wav", make_cue([392.00, 523.25, 659.25], 0.3, 10.0), CUES)
 
 save_wav("music-village.wav", make_music_village())
 save_wav("music-cave.wav", make_music_cave())

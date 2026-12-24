@@ -124,6 +124,8 @@ internal sealed partial class CryBitsGame : Game
         _inputState.SetMap(options.Bindings);
         _world.ReduceFlashing = options.ReduceFlashing;
         _world.LessWeather = options.LessWeather;
+        _world.HideSmallNumbers = options.HideSmallNumbers;
+        _world.Words = _screens.Local;
     }
 
     protected override void Update(GameTime gameTime)
@@ -358,6 +360,11 @@ internal sealed partial class CryBitsGame : Game
             _screens.QuestLogOpen = !_screens.QuestLogOpen;
         }
 
+        if (_inputState.WasPressed(InputAction.CombatLog))
+        {
+            _screens.CombatLogOpen = !_screens.CombatLogOpen;
+        }
+
         if (_inputState.WasPressed(InputAction.Party))
         {
             _screens.PartyOpen = !_screens.PartyOpen;
@@ -380,6 +387,7 @@ internal sealed partial class CryBitsGame : Game
 
         bool itemWindows = _screens.InventoryOpen || _screens.EquipmentOpen || _screens.Shop is not null;
         bool overlayWindows = _screens.QuestLogOpen
+            || _screens.CombatLogOpen
             || _screens.PartyOpen
             || _screens.TradeOpen
             || _screens.SettingsOpen
@@ -687,6 +695,7 @@ internal sealed partial class CryBitsGame : Game
     private void CloseOverlayAndItemWindows()
     {
         _screens.QuestLogOpen = false;
+        _screens.CombatLogOpen = false;
         _screens.PartyOpen = false;
         _screens.TradeOpen = false;
         _screens.SettingsOpen = false;

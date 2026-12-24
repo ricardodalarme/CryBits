@@ -1,4 +1,5 @@
 using CryBits.Client.Events;
+using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Animation;
 using CryBits.Rendering.Views;
@@ -32,8 +33,17 @@ public sealed class WorldAnimationCues
         switch (raised.Kind)
         {
             case ClientEventKind.Damage:
-                _cues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Attack, tick);
-                _cues[raised.Target] = new CharacterAnimationCue(CharacterAnimation.Hurt, tick);
+                if ((HitOutcome)raised.Detail != HitOutcome.Heal)
+                {
+                    _cues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Attack, tick);
+                }
+
+                if ((HitOutcome)raised.Detail is not (HitOutcome.Miss or HitOutcome.Dodge
+                    or HitOutcome.Immune or HitOutcome.Absorbed or HitOutcome.Heal))
+                {
+                    _cues[raised.Target] = new CharacterAnimationCue(CharacterAnimation.Hurt, tick);
+                }
+
                 break;
             case ClientEventKind.EntityDied:
                 _cues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Death, tick);

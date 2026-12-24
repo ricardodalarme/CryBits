@@ -1,5 +1,6 @@
 using System.Globalization;
 using CryBits.Client.Events;
+using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
 
@@ -12,7 +13,14 @@ public static class Feedback
     /// <param name="labels">Where the text floats.</param>
     /// <param name="raised">What happened.</param>
     /// <param name="self">The player's character.</param>
-    public static void Show(WorldLabels labels, in ClientEvent raised, EntityKey self)
+    /// <param name="words">Looks up a localized word by key with an English fallback.</param>
+    /// <param name="hideNumber">Whether an ordinary hit is too small to be worth a number.</param>
+    public static void Show(
+        WorldLabels labels,
+        in ClientEvent raised,
+        EntityKey self,
+        Func<string, string, string>? words = null,
+        bool hideNumber = false)
     {
         ArgumentNullException.ThrowIfNull(labels);
 
@@ -20,13 +28,36 @@ public static class Feedback
         switch (raised.Kind)
         {
             case ClientEventKind.Damage:
-                var critical = raised.Detail != 0;
+                var outcome = (HitOutcome)raised.Detail;
+                if (hideNumber && outcome == HitOutcome.Normal)
+                {
+                    break;
+                }
+
+                string Word(string key, string fallback) => words?.Invoke(key, fallback) ?? fallback;
+
+                // Words and signs carry the meaning; colour only repeats it.
+                var (text, color) = outcome switch
+                {
+                    HitOutcome.Miss => (Word("ui.float.miss", "Miss"), new Rgba(190, 190, 190, 255)),
+                    HitOutcome.Dodge => (Word("ui.float.dodge", "Dodge"), new Rgba(190, 190, 190, 255)),
+                    HitOutcome.Immune => (Word("ui.float.immune", "Immune"), new Rgba(190, 190, 190, 255)),
+                    HitOutcome.Absorbed => (
+                        Word("ui.float.shield", "Shield") + " " + Number(raised.Price),
+                        new Rgba(120, 190, 255, 255)),
+                    HitOutcome.Heal => ("+" + Number(raised.Amount), new Rgba(110, 230, 110, 255)),
+                    HitOutcome.Block => (
+                        Word("ui.float.block", "Block") + " " + Number(raised.Amount),
+                        new Rgba(160, 200, 235, 255)),
+                    HitOutcome.Critical => (Number(raised.Amount) + "!", new Rgba(255, 200, 60, 255)),
+                    _ => (Number(raised.Amount), new Rgba(255, 255, 255, 255)),
+                };
                 labels.Float(
                     raised.Target,
-                    critical ? Number(raised.Amount) + "!" : Number(raised.Amount),
-                    raised.Target == self ? new Rgba(255, 90, 90, 255)
-                    : critical ? new Rgba(255, 200, 60, 255)
-                    : new Rgba(255, 255, 255, 255));
+                    text,
+                    raised.Target == self && outcome is HitOutcome.Normal or HitOutcome.Critical
+                        ? new Rgba(255, 90, 90, 255)
+                        : color);
                 break;
             case ClientEventKind.Experience when raised.Subject == self:
                 labels.Float(self, "+" + Number(raised.Amount) + " XP", new Rgba(190, 140, 255, 255));

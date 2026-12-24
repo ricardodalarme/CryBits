@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Client.Events;
 using CryBits.Client.Settings;
 using CryBits.Core.Ids;
@@ -84,7 +85,16 @@ public sealed class SoundBoard : IDisposable
     /// <param name="self">The player's character.</param>
     public static string? Cue(in ClientEvent raised, EntityKey self) => raised.Kind switch
     {
-        ClientEventKind.Damage => raised.Target == self ? "hurt" : raised.Subject == self ? "hit" : null,
+        ClientEventKind.Damage when raised.Target != self && raised.Subject != self => null,
+        ClientEventKind.Damage => (HitOutcome)raised.Detail switch
+        {
+            HitOutcome.Miss or HitOutcome.Dodge => "miss",
+            HitOutcome.Block => "block",
+            HitOutcome.Absorbed => "shield",
+            HitOutcome.Immune => "immune",
+            HitOutcome.Heal => "heal",
+            _ => raised.Target == self ? "hurt" : "hit",
+        },
         ClientEventKind.EntityDied => raised.Subject == self ? "death" : "kill",
         ClientEventKind.LevelUp when raised.Subject == self => "levelup",
         ClientEventKind.Shop when raised.Subject == self => "coin",
