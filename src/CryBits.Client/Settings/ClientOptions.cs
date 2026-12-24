@@ -50,6 +50,12 @@ public sealed record ClientOptions
     /// <summary>Whether weather draws fewer particles. It changes nothing a player can see by playing.</summary>
     public bool LessWeather { get; init; }
 
+    /// <summary>Whether effects on other characters draw fewer particles.</summary>
+    public bool LessEffects { get; init; }
+
+    /// <summary>Whether the screen never shakes.</summary>
+    public bool NoScreenShake { get; init; }
+
     /// <summary>Whether ordinary hits that barely hurt show no number over the target.</summary>
     public bool HideSmallNumbers { get; init; }
 

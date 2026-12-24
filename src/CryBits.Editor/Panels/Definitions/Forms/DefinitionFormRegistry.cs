@@ -1246,6 +1246,63 @@ internal static class BuiltInSchemas
                 static definition => definition.Particles,
                 static (definition, value) => definition with { Particles = value },
                 ParticleColumns())
+            .Integer(
+                "LightRadius", "Light radius (tiles, 0 none)", "Light",
+                "A light around the character. It can only be seen in the dark.",
+                static definition => definition.LightRadius,
+                static (definition, value) => definition with { LightRadius = value },
+                minimum: 0, maximum: VisualEffectDefinition.MaxLightRadius)
+            .Text(
+                "LightColor", "Light colour", "Light",
+                "The colour of the light, such as #ffa852.",
+                static definition => LookFormFields.FormatTint(definition.LightColor),
+                static (definition, value) => definition with { LightColor = LookFormFields.ParseTint(value) ?? definition.LightColor })
+            .Integer(
+                "LightStartMs", "Light starts (ms)", "Light",
+                "How long after the effect starts the light comes on.",
+                static definition => definition.LightStartMs,
+                static (definition, value) => definition with { LightStartMs = value },
+                minimum: 0, maximum: VisualEffectParticles.MaxStartMs)
+            .Integer(
+                "LightMs", "Light lasts (ms)", "Light",
+                "How long the light stays.",
+                static definition => definition.LightMs,
+                static (definition, value) => definition with { LightMs = value },
+                minimum: 0, maximum: VisualEffectDefinition.MaxPulseMs)
+            .Boolean(
+                "LightFlickers", "Light flickers", "Light",
+                "Whether the light moves like fire.",
+                static definition => definition.LightFlickers,
+                static (definition, value) => definition with { LightFlickers = value })
+            .Integer(
+                "ShakePixels", "Screen shake (pixels, 0 none)", "Screen",
+                "Shakes the screen of the player the effect happens to. Players can switch it off.",
+                static definition => definition.ShakePixels,
+                static (definition, value) => definition with { ShakePixels = value },
+                minimum: 0, maximum: VisualEffectDefinition.MaxShakePixels)
+            .Integer(
+                "ShakeMs", "Shake lasts (ms)", "Screen",
+                "How long the shake takes to die down.",
+                static definition => definition.ShakeMs,
+                static (definition, value) => definition with { ShakeMs = value },
+                minimum: 50, maximum: 1_000)
+            .Integer(
+                "FlashOpacity", "Screen flash (%, 0 none)", "Screen",
+                "Flashes the screen of the player the effect happens to, 5 to 60. Flashes are kept apart for safety.",
+                static definition => definition.FlashOpacity,
+                static (definition, value) => definition with { FlashOpacity = value },
+                minimum: 0, maximum: VisualEffectDefinition.MaxFlashOpacity)
+            .Text(
+                "FlashColor", "Flash colour", "Screen",
+                "The colour of the flash, such as #ffffff.",
+                static definition => LookFormFields.FormatTint(definition.FlashColor),
+                static (definition, value) => definition with { FlashColor = LookFormFields.ParseTint(value) ?? definition.FlashColor })
+            .Integer(
+                "FlashMs", "Flash lasts (ms)", "Screen",
+                "How long the flash takes to fade.",
+                static definition => definition.FlashMs,
+                static (definition, value) => definition with { FlashMs = value },
+                minimum: 80, maximum: 1_000)
             .OptionalAsset(
                 "Sound", "Sound", "Sound",
                 "A sound that plays once with the effect.",

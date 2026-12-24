@@ -36,7 +36,19 @@ public sealed class VisualEffectProjectFolderTests : IDisposable
             Follows = false,
             Tint = new LookTint(10, 20, 30, 40),
         };
-        var authored = Effects()[0] with { Id = id, Particles = [group], Pictures = [picture], SoundDelayMs = 120 };
+        var authored = Effects()[0] with { Id = id, Particles = [group], Pictures = [picture],
+            SoundDelayMs = 120,
+            LightRadius = 4,
+            LightColor = new LookTint(1, 2, 3),
+            LightStartMs = 10,
+            LightMs = 250,
+            LightFlickers = true,
+            ShakePixels = 3,
+            ShakeMs = 150,
+            FlashOpacity = 30,
+            FlashColor = new LookTint(9, 8, 7),
+            FlashMs = 90,
+        };
 
         await Save(new AddDefinitionEdit<VisualEffectDefinition>(authored));
         var created = Assert.Single(Effects(), effect => effect.Id == id);
@@ -44,6 +56,9 @@ public sealed class VisualEffectProjectFolderTests : IDisposable
         Assert.Equal(picture, Assert.Single(created.Pictures));
         Assert.Equal(120, created.SoundDelayMs);
         Assert.Equal(authored.Sound, created.Sound);
+        Assert.Equal(
+            authored with { Id = id, Particles = [], Pictures = [] },
+            created with { Particles = [], Pictures = [] });
 
         await Save(new UpdateDefinitionEdit<VisualEffectDefinition>(id, created with { Particles = [group with { Count = 9 }] }));
         Assert.Equal(9, Effects().Single(effect => effect.Id == id).Particles[0].Count);

@@ -1041,6 +1041,26 @@ internal sealed class VisualEffectDto
 
     public List<VisualEffectPictureDto>? Pictures { get; set; }
 
+    public int? LightRadius { get; set; }
+
+    public ColorDto? LightColor { get; set; }
+
+    public int? LightStartMs { get; set; }
+
+    public int? LightMs { get; set; }
+
+    public bool? LightFlickers { get; set; }
+
+    public int? ShakePixels { get; set; }
+
+    public int? ShakeMs { get; set; }
+
+    public int? FlashOpacity { get; set; }
+
+    public ColorDto? FlashColor { get; set; }
+
+    public int? FlashMs { get; set; }
+
     public string? Sound { get; set; }
 
     public int? SoundDelayMs { get; set; }

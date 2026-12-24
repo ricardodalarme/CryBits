@@ -121,6 +121,67 @@ public sealed class VisualEffectFieldTests
         Assert.Equal(VisualStage.ParticleBudget, builder.Build().Count);
     }
 
+    [Fact]
+    public void Only_the_viewers_effects_shake_and_flash_the_screen()
+    {
+        var viewer = new EntityKey(Guid.Parse("e27f0000-0000-4000-8000-000000000011"));
+        var blow = Burst with { ShakePixels = 4, FlashOpacity = 40 };
+        var other = new VisualStage { Viewer = viewer };
+        other.Start(blow, 1, EntityKey.Empty, Anchors);
+
+        Assert.Null(other.Flash());
+        Assert.Equal((0, 0), other.Shake(100));
+
+        var own = new VisualStage { Viewer = viewer };
+        own.Start(blow, 1, viewer, Anchors);
+
+        Assert.Equal(102, own.Flash()!.Value.A);
+        var (x, y) = own.Shake(100);
+        Assert.True(Math.Abs(x) <= 400 && Math.Abs(y) <= 400 && (x, y) != (0, 0));
+        own.Shakes = false;
+        Assert.Equal((0, 0), own.Shake(100));
+    }
+
+    [Fact]
+    public void Flashes_never_start_closer_than_the_gate_allows()
+    {
+        var viewer = new EntityKey(Guid.Parse("e27f0000-0000-4000-8000-000000000012"));
+        var blow = Burst with { FlashOpacity = 40 };
+        var stage = new VisualStage { Viewer = viewer };
+        var started = new List<double>();
+        var lit = false;
+        for (var time = 0.0; time < 600; time += 0.1)
+        {
+            stage.Gate.Advance(0.1);
+            stage.Advance(0.1, static _ => null);
+            stage.Start(blow, 1, viewer, Anchors);
+            var now = stage.Flash() is not null;
+            if (now && !lit)
+            {
+                started.Add(time);
+            }
+
+            lit = now;
+        }
+
+        Assert.NotEmpty(started);
+        Assert.All(started.Zip(started.Skip(1)), pair => Assert.True(pair.Second - pair.First >= 1.1));
+    }
+
+    [Fact]
+    public void Reduced_flashing_is_a_faint_tint_that_does_not_pulse()
+    {
+        var viewer = new EntityKey(Guid.Parse("e27f0000-0000-4000-8000-000000000013"));
+        var stage = new VisualStage { Viewer = viewer, ReduceFlashing = true };
+        stage.Start(Burst with { FlashOpacity = 60, FlashMs = 400 }, 1, viewer, Anchors);
+
+        var first = stage.Flash()!.Value;
+        stage.Advance(0.2, static _ => null);
+
+        Assert.True(first.A <= 21);
+        Assert.Equal(first, stage.Flash());
+    }
+
     private static List<DrawCommand> Draw(VisualEffectDefinition effect, uint seed, double age, VisualAnchors? now = null)
     {
         var builder = new DrawListBuilder();

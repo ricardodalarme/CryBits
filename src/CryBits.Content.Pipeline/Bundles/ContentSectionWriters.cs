@@ -319,6 +319,16 @@ internal static class ContentSectionWriters
                 writer.WriteBool(picture.Follows);
             }
 
+            writer.WriteInt32(definition.LightRadius);
+            WriteTint(writer, definition.LightColor);
+            writer.WriteInt32(definition.LightStartMs);
+            writer.WriteInt32(definition.LightMs);
+            writer.WriteBool(definition.LightFlickers);
+            writer.WriteInt32(definition.ShakePixels);
+            writer.WriteInt32(definition.ShakeMs);
+            writer.WriteInt32(definition.FlashOpacity);
+            WriteTint(writer, definition.FlashColor);
+            writer.WriteInt32(definition.FlashMs);
             WriteOptionalGuid(writer, definition.Sound?.Value);
             writer.WriteInt32(definition.SoundDelayMs);
         }

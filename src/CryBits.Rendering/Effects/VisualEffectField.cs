@@ -23,6 +23,8 @@ public static class VisualEffectField
     /// <param name="pixel">The side of one art pixel in world units.</param>
     /// <param name="assets">Gives the size of each picture; without it pictures are left out.</param>
     /// <param name="particleLimit">The most particles to draw.</param>
+    /// <param name="thinning">Draws one particle in this many, for players who asked for fewer.</param>
+    /// <param name="dimGlows">Whether glows are half as bright.</param>
     /// <returns>How many particles were drawn.</returns>
     public static int Add(
         DrawListBuilder into,
@@ -33,7 +35,9 @@ public static class VisualEffectField
         in VisualAnchors now,
         int pixel,
         AssetCatalog? assets = null,
-        int particleLimit = int.MaxValue)
+        int particleLimit = int.MaxValue,
+        int thinning = 1,
+        bool dimGlows = false)
     {
         ArgumentNullException.ThrowIfNull(into);
         ArgumentNullException.ThrowIfNull(effect);
@@ -41,7 +45,7 @@ public static class VisualEffectField
 
         foreach (var picture in effect.Pictures)
         {
-            AddPicture(into, picture, ageMs, picture.Follows ? now : origin, pixel, assets);
+            AddPicture(into, picture, ageMs, picture.Follows ? now : origin, pixel, assets, dimGlows);
         }
 
         var drawn = 0;
@@ -49,7 +53,7 @@ public static class VisualEffectField
         {
             var group = effect.Particles[index];
             drawn += AddGroup(
-                into, group, Scramble(seed + (uint)(index * 7919)), ageMs, group.Follows ? now : origin, pixel, particleLimit - drawn);
+                into, group, Scramble(seed + (uint)(index * 7919)), ageMs, group.Follows ? now : origin, pixel, particleLimit - drawn, Math.Max(1, thinning), dimGlows);
         }
 
         return drawn;
@@ -61,7 +65,8 @@ public static class VisualEffectField
         double ageMs,
         in VisualAnchors anchors,
         int pixel,
-        AssetCatalog? assets)
+        AssetCatalog? assets,
+        bool dimGlows)
     {
         var age = ageMs - picture.StartMs;
         if (age < 0 || age >= picture.ShownMs || assets is null || !assets.TryGet(picture.Picture, out var asset))
@@ -89,7 +94,7 @@ public static class VisualEffectField
             Snap(anchor.Y + (picture.OffsetY * pixel) - (high / 2), pixel),
             wide,
             high);
-        var tint = new Rgba(picture.Tint.R, picture.Tint.G, picture.Tint.B, picture.Tint.A);
+        var tint = new Rgba(picture.Tint.R, picture.Tint.G, picture.Tint.B, (byte)(picture.Additive && dimGlows ? picture.Tint.A / 2 : picture.Tint.A));
         into.Add(new DrawSprite(picture.Picture, destination, source, layer, sort, tint, SpriteFlip.None)
         {
             Additive = picture.Additive,
@@ -115,14 +120,16 @@ public static class VisualEffectField
         double ageMs,
         in VisualAnchors anchors,
         int pixel,
-        int limit)
+        int limit,
+        int thinning,
+        bool dimGlows)
     {
         var drawn = 0;
         var count = Math.Clamp(group.Count, 0, VisualEffectDefinition.MaxAliveParticles);
         var life = Math.Max(1, group.LifeMs);
         var anchor = anchors.At(group.Anchor);
         var (layer, sort) = Place(group.Depth, group.GlowsInDark, anchors.Feet);
-        for (var index = 0; index < count && drawn < limit; index++)
+        for (var index = 0; index < count && drawn < limit; index += thinning)
         {
             var birth = group.StartMs + (group.EmitMs <= 0 ? 0 : (double)index * group.EmitMs / count);
             var age = ageMs - birth;
@@ -144,6 +151,11 @@ public static class VisualEffectField
             var t = age / life;
             var size = Math.Max(1, (int)Math.Round(group.SizeStart + ((group.SizeEnd - group.SizeStart) * t)));
             var color = Blend(group.ColorStart, group.ColorEnd, t);
+            if (group.Additive && dimGlows)
+            {
+                color = new Rgba(color.R, color.G, color.B, (byte)(color.A / 2));
+            }
+
             if (color.A == 0)
             {
                 continue;

@@ -98,6 +98,8 @@ public sealed class ClientOptionsStore
         text.Append("ambient = ").AppendLine(normalized.AmbientVolume.ToString("R", CultureInfo.InvariantCulture));
         text.Append("reduce_flashing = ").AppendLine(normalized.ReduceFlashing ? "true" : "false");
         text.Append("less_weather = ").AppendLine(normalized.LessWeather ? "true" : "false");
+        text.Append("less_effects = ").AppendLine(normalized.LessEffects ? "true" : "false");
+        text.Append("no_screen_shake = ").AppendLine(normalized.NoScreenShake ? "true" : "false");
         text.Append("hide_small_numbers = ").AppendLine(normalized.HideSmallNumbers ? "true" : "false");
         text.Append("interface_scale = ").AppendLine(
             normalized.InterfaceScale.ToString(CultureInfo.InvariantCulture));
@@ -128,6 +130,8 @@ public sealed class ClientOptionsStore
         float ambient = ClientOptions.DefaultAmbientVolume;
         bool reduceFlashing = false;
         bool lessWeather = false;
+        bool lessEffects = false;
+        bool noScreenShake = false;
         bool hideSmallNumbers = false;
         int interfaceScale = Display.MinimumInterfaceScale;
         var bindingLines = new List<string>();
@@ -199,6 +203,12 @@ public sealed class ClientOptionsStore
                 case "less_weather":
                     lessWeather = bool.TryParse(value, out bool parsedLess) ? parsedLess : lessWeather;
                     break;
+                case "less_effects":
+                    lessEffects = bool.TryParse(value, out bool parsedEffects) ? parsedEffects : lessEffects;
+                    break;
+                case "no_screen_shake":
+                    noScreenShake = bool.TryParse(value, out bool parsedShake) ? parsedShake : noScreenShake;
+                    break;
                 case "hide_small_numbers":
                     hideSmallNumbers = bool.TryParse(value, out bool parsedSmall) ? parsedSmall : hideSmallNumbers;
                     break;
@@ -231,6 +241,8 @@ public sealed class ClientOptionsStore
             AmbientVolume = ambient,
             ReduceFlashing = reduceFlashing,
             LessWeather = lessWeather,
+            LessEffects = lessEffects,
+            NoScreenShake = noScreenShake,
             HideSmallNumbers = hideSmallNumbers,
             InterfaceScale = interfaceScale,
             Bindings = bindings,

@@ -2,6 +2,7 @@ using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Rendering.Atmosphere;
 using CryBits.Rendering.DrawLists;
 
 namespace CryBits.Rendering.Effects;
@@ -19,7 +20,25 @@ public sealed class VisualStage
     /// <summary>The most particles of all effects drawn at once; the oldest effects lose theirs first.</summary>
     public const int ParticleBudget = 2_000;
 
+    /// <summary>The most particles of other characters' effects when the player asked for fewer.</summary>
+    public const int FewerBudget = 500;
+
     private readonly List<Playing> _playing = [];
+
+    /// <summary>Keeps the flashes of effects apart from each other and from lightning.</summary>
+    public FlashGate Gate { get; init; } = new();
+
+    /// <summary>The character of the player looking. Only effects on it shake and flash the screen.</summary>
+    public EntityKey Viewer { get; set; }
+
+    /// <summary>Whether flashes are a faint tint that does not pulse, and glows are dimmer.</summary>
+    public bool ReduceFlashing { get; set; }
+
+    /// <summary>Whether effects on other characters draw fewer particles.</summary>
+    public bool LessEffects { get; set; }
+
+    /// <summary>Whether the screen may shake.</summary>
+    public bool Shakes { get; set; } = true;
 
     /// <summary>How many effects are playing.</summary>
     public int Count => _playing.Count;
@@ -84,13 +103,133 @@ public sealed class VisualStage
     public void Draw(DrawListBuilder into, int pixel, AssetCatalog? assets = null)
     {
         var left = ParticleBudget;
-        for (var index = _playing.Count - 1; index >= 0; index--)
+        var fewer = FewerBudget;
+        // The viewer's own effects first: they are what must not be lost.
+        for (var own = 1; own >= 0; own--)
         {
-            var playing = _playing[index];
-            left -= VisualEffectField.Add(
-                into, playing.Effect, playing.Seed, playing.AgeMs, playing.Origin, playing.Now, pixel, assets, left);
+            for (var index = _playing.Count - 1; index >= 0; index--)
+            {
+                var playing = _playing[index];
+                if (IsViewers(playing) != (own == 1))
+                {
+                    continue;
+                }
+
+                var reduced = LessEffects && own == 0;
+                var drawn = VisualEffectField.Add(
+                    into, playing.Effect, playing.Seed, playing.AgeMs, playing.Origin, playing.Now, pixel, assets,
+                    reduced ? Math.Min(left, fewer) : left, reduced ? 3 : 1, ReduceFlashing);
+                left -= drawn;
+                fewer -= reduced ? drawn : 0;
+            }
         }
     }
+
+    /// <summary>Appends the lights of the playing effects.</summary>
+    /// <param name="into">The lights of the frame.</param>
+    public void AddLights(List<LightSource> into)
+    {
+        ArgumentNullException.ThrowIfNull(into);
+        foreach (var playing in _playing)
+        {
+            var effect = playing.Effect;
+            var age = playing.AgeMs - effect.LightStartMs;
+            if (effect.LightRadius <= 0 || age < 0 || age >= effect.LightMs)
+            {
+                continue;
+            }
+
+            var color = effect.LightColor;
+            into.Add(new LightSource(
+                playing.Now.Center.X,
+                playing.Now.Center.Y,
+                effect.LightRadius * WorldUnits.PerTile,
+                new Rgba(color.R, color.G, color.B, color.A),
+                effect.LightFlickers && !ReduceFlashing));
+        }
+    }
+
+    /// <summary>The flash over the screen now, or <see langword="null"/> for none.</summary>
+    public Rgba? Flash()
+    {
+        Rgba? brightest = null;
+        foreach (var playing in _playing)
+        {
+            var effect = playing.Effect;
+            if (effect.FlashOpacity <= 0 || playing.AgeMs >= effect.FlashMs || !IsViewers(playing))
+            {
+                continue;
+            }
+
+            double opacity;
+            if (ReduceFlashing)
+            {
+                opacity = Math.Min(effect.FlashOpacity, 8) / 100.0;
+            }
+            else
+            {
+                // Asked once, when it would first be seen.
+                playing.MayFlash ??= Gate.TryFlash();
+                if (playing.MayFlash != true)
+                {
+                    continue;
+                }
+
+                opacity = Math.Min(effect.FlashOpacity, VisualEffectDefinition.MaxFlashOpacity) / 100.0
+                    * (1 - (playing.AgeMs / effect.FlashMs));
+            }
+
+            var alpha = (byte)Math.Round(opacity * 255);
+            if (alpha > (brightest?.A ?? 0))
+            {
+                brightest = new Rgba(effect.FlashColor.R, effect.FlashColor.G, effect.FlashColor.B, alpha);
+            }
+        }
+
+        return brightest;
+    }
+
+    /// <summary>How far the camera is pushed now, in world units; whole art pixels.</summary>
+    /// <param name="pixel">The side of one art pixel in world units.</param>
+    public (int X, int Y) Shake(int pixel)
+    {
+        if (!Shakes)
+        {
+            return default;
+        }
+
+        var strength = 0;
+        uint step = 0;
+        foreach (var playing in _playing)
+        {
+            var effect = playing.Effect;
+            if (effect.ShakePixels <= 0 || playing.AgeMs >= effect.ShakeMs || !IsViewers(playing))
+            {
+                continue;
+            }
+
+            var now = (int)Math.Ceiling(Math.Min(effect.ShakePixels, VisualEffectDefinition.MaxShakePixels)
+                * (1 - (playing.AgeMs / effect.ShakeMs)));
+            if (now > strength)
+            {
+                strength = now;
+                // A new push thirty times a second, however fast the screen draws.
+                step = playing.Seed + (uint)(playing.AgeMs / 33);
+            }
+        }
+
+        if (strength == 0)
+        {
+            return default;
+        }
+
+        var span = (uint)((strength * 2) + 1);
+        return (
+            ((int)(ArtMath.Scramble(step) % span) - strength) * pixel,
+            ((int)(ArtMath.Scramble(step + 7919) % span) - strength) * pixel);
+    }
+
+    private bool IsViewers(Playing playing) => playing.Subject != EntityKey.Empty && playing.Subject == Viewer;
 
     private sealed class Playing(VisualEffectDefinition effect, uint seed, EntityKey subject, VisualAnchors origin)
     {
@@ -105,5 +244,7 @@ public sealed class VisualStage
         public VisualAnchors Now { get; set; }
 
         public double AgeMs { get; set; }
+
+        public bool? MayFlash { get; set; }
     }
 }

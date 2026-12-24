@@ -118,11 +118,12 @@ internal static class ReferenceRules
             ValidateAsset(context, sound, source, "effect sound");
         }
 
-        if (definition.Particles.IsDefaultOrEmpty && definition.Pictures.IsDefaultOrEmpty && definition.Sound is null)
+        if (definition.Particles.IsDefaultOrEmpty && definition.Pictures.IsDefaultOrEmpty && definition.Sound is null
+            && definition.LightRadius == 0 && definition.ShakePixels == 0 && definition.FlashOpacity == 0)
         {
             context.Warning(
                 ValidationCodes.InvalidDefinition,
-                "This effect shows and plays nothing. Add a picture, particles or a sound.",
+                "This effect shows and plays nothing. Add a picture, particles, a light or a sound.",
                 source);
         }
 
@@ -135,6 +136,25 @@ internal static class ReferenceRules
         if (definition.SoundDelayMs is < 0 or > VisualEffectParticles.MaxStartMs)
         {
             Fail(FormattableString.Invariant($"The sound delay must be 0 to {VisualEffectParticles.MaxStartMs} ms."));
+        }
+
+        void Value(int value, int minimum, int maximum, string field)
+        {
+            if (value < minimum || value > maximum)
+            {
+                Fail(FormattableString.Invariant($"'{field}' must be {minimum} to {maximum}."));
+            }
+        }
+
+        Value(definition.LightRadius, 0, VisualEffectDefinition.MaxLightRadius, "light radius");
+        Value(definition.LightStartMs, 0, VisualEffectParticles.MaxStartMs, "light start");
+        Value(definition.LightMs, 0, VisualEffectDefinition.MaxPulseMs, "light time");
+        Value(definition.ShakePixels, 0, VisualEffectDefinition.MaxShakePixels, "shake");
+        Value(definition.ShakeMs, 50, 1_000, "shake time");
+        Value(definition.FlashMs, 80, 1_000, "flash time");
+        if (definition.FlashOpacity != 0)
+        {
+            Value(definition.FlashOpacity, VisualEffectDefinition.MinFlashOpacity, VisualEffectDefinition.MaxFlashOpacity, "flash strength");
         }
 
         ValidatePictures(context, definition, source);

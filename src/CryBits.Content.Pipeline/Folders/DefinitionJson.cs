@@ -1173,6 +1173,28 @@ internal static class DefinitionJson
             });
         }
 
+        if (value.LightRadius != 0)
+        {
+            json["lightRadius"] = value.LightRadius;
+            json["lightColor"] = WriteColor(value.LightColor);
+            json["lightStartMs"] = value.LightStartMs;
+            json["lightMs"] = value.LightMs;
+            json["lightFlickers"] = value.LightFlickers;
+        }
+
+        if (value.ShakePixels != 0)
+        {
+            json["shakePixels"] = value.ShakePixels;
+            json["shakeMs"] = value.ShakeMs;
+        }
+
+        if (value.FlashOpacity != 0)
+        {
+            json["flashOpacity"] = value.FlashOpacity;
+            json["flashColor"] = WriteColor(value.FlashColor);
+            json["flashMs"] = value.FlashMs;
+        }
+
         Optional(json, "sound", value.Sound?.Value.ToString("D"));
         if (value.SoundDelayMs != 0)
         {
