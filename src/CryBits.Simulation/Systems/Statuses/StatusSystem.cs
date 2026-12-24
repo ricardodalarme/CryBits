@@ -3,6 +3,7 @@ using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
+using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
@@ -10,6 +11,7 @@ using CryBits.Simulation.Systems.Combat;
 using CryBits.Simulation.Systems.Ai;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Movement;
+using CombatComponent = CryBits.Contracts.Components.Combat;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Systems.Statuses;
@@ -26,16 +28,26 @@ namespace CryBits.Simulation.Systems.Statuses;
         typeof(VitalsComponent),
         typeof(PlayerProfile),
         typeof(Position),
+        typeof(CombatComponent),
+        typeof(DialogueSession),
+        typeof(ShopSession),
     ],
     Writes = [
         typeof(ActiveStatuses),
         typeof(StatusImmunity),
         typeof(VitalsComponent),
+        typeof(CombatComponent),
     ],
     Before = [typeof(MovementSystem), typeof(AggroSystem), typeof(NpcBrainSystem)],
     Cadence = 1)]
 public sealed class StatusSystem : ISystem
 {
+    private readonly IPartyQuery? _parties;
+
+    /// <summary>Initializes the status system.</summary>
+    /// <param name="parties">The parties, or <see langword="null"/> when the host has none.</param>
+    public StatusSystem(IPartyQuery? parties = null) => _parties = parties;
+
     /// <inheritdoc />
     public void Execute(in SystemContext context)
     {
@@ -90,7 +102,7 @@ public sealed class StatusSystem : ISystem
         }
     }
 
-    private static void TickActiveStatuses(in SystemContext context, World world)
+    private void TickActiveStatuses(in SystemContext context, World world)
     {
         var now = context.Tick.Tick.Value;
         var content = context.Content;
@@ -158,7 +170,7 @@ public sealed class StatusSystem : ISystem
         }
     }
 
-    private static void ApplyPeriodicPulse(
+    private void ApplyPeriodicPulse(
         in SystemContext context,
         World world,
         EntityHandle target,
@@ -180,7 +192,11 @@ public sealed class StatusSystem : ISystem
 
         var casterHandle = ResolveCaster(world, slot.Caster);
 
-        if (def.PeriodicDamage > 0 && !StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Invulnerable))
+        // Damage over time obeys the fight rules on every pulse: safety and protection stop it. A caster
+        // who is gone cannot be judged, so shelter alone decides.
+        if (def.PeriodicDamage > 0
+            && !StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Invulnerable)
+            && (slot.Caster.IsEmpty || MayPulse(context, world, casterHandle, target)))
         {
             var rawDamage = DerivedVitals.SaturatingMultiply(def.PeriodicDamage, slot.Stacks);
 
@@ -214,6 +230,7 @@ public sealed class StatusSystem : ISystem
 
             DamageResolver.ApplyToTarget(world, target, in result, drainShields: false);
             vitals = world.Read<VitalsComponent>(target);
+            FightRules.RecordHit(context.Content, world, context.Tick, casterHandle, target);
             DamageResolver.Emit(context.Events, casterHandle, target, context.Tick.Tick, in result);
         }
 
@@ -223,11 +240,20 @@ public sealed class StatusSystem : ISystem
             var nextHp = (int)Math.Min(vitals.MaxHp, (long)vitals.Hp + heal);
             if (nextHp != vitals.Hp)
             {
-                using var write = world.Write<VitalsComponent>(target);
-                write.Value = vitals with { Hp = nextHp };
+                using (var write = world.Write<VitalsComponent>(target))
+                {
+                    write.Value = vitals with { Hp = nextHp };
+                }
+
+                DamageResolver.EmitHeal(context.Events, casterHandle, target, context.Tick.Tick, nextHp - vitals.Hp);
             }
         }
     }
+
+    private bool MayPulse(in SystemContext context, World world, EntityHandle caster, EntityHandle target) =>
+        caster.IsNone
+            ? !FightRules.IsInShelter(context.Content, world, context.Tick, target)
+            : FightRules.MayHurt(context.Content, world, context.Tick, caster, target, _parties, out _);
 
     private static EntityHandle ResolveCaster(World world, EntityKey key)
     {

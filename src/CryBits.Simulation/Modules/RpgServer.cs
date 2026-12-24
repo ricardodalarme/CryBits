@@ -205,7 +205,8 @@ public sealed class RpgServer : IServerModule
 
         Action<ServerBuilder>[] registrations =
         [
-            static s => s.AddSystem<StatusSystem>(name: "rpg.statuses"),
+            static s => s.AddSystem<StatusSystem>(
+                services => new StatusSystem(Require<PartyRegistry>(services)), name: "rpg.statuses"),
             static s => s.AddSystem(
                 services => new MovementSystem(Optional<VariableStore>(services), Require<PartyRegistry>(services)),
                 name: "rpg.movement"),
