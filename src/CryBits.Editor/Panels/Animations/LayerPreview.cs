@@ -2,6 +2,7 @@ using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Rendering.Animation;
 
 namespace CryBits.Editor.Panels.Animations;
 
@@ -15,6 +16,14 @@ public sealed record PreviewLayer(string? ImagePath, AssetDescriptor Asset, Look
 /// <param name="Name">The item or look that wears it.</param>
 /// <param name="Sheet">The sheet.</param>
 public sealed record WornSheet(string Name, AssetId Sheet);
+
+/// <summary>One layer's picture and where it goes.</summary>
+/// <param name="Layer">The layer.</param>
+/// <param name="Frame">The picture, already flipped where the game flips it.</param>
+/// <param name="Before">The picture of the step before, for showing it lightly; none when it cannot line up.</param>
+/// <param name="X">Art pixels from the left of the body's picture.</param>
+/// <param name="Y">Art pixels from the top of the body's picture.</param>
+public sealed record PlacedPicture(PreviewLayer Layer, AnimationFrame Frame, AnimationFrame? Before, int X, int Y);
 
 /// <summary>Dresses a sheet the way the game does, and says which layers do not fit it.</summary>
 public static class LayerPreview
@@ -66,6 +75,70 @@ public static class LayerPreview
             SpriteSheetDirections.Eight => cardinal * 2,
             _ => 0,
         };
+    }
+
+    /// <summary>The pictures of a dressed character at one moment, in the order they are drawn.</summary>
+    /// <param name="body">The sheet that leads.</param>
+    /// <param name="layers">What is drawn, the body included.</param>
+    /// <param name="animation">The animation name; a layer without it stands.</param>
+    /// <param name="direction">The body's direction row.</param>
+    /// <param name="pictureOf">Which picture a sheet shows for a clip and direction row.</param>
+    public static IEnumerable<PlacedPicture> Place(
+        AssetDescriptor body,
+        IReadOnlyList<PreviewLayer> layers,
+        string animation,
+        int direction,
+        Func<AssetDescriptor, SpriteSheetAnimation, int, int> pictureOf)
+    {
+        ArgumentNullException.ThrowIfNull(body);
+        ArgumentNullException.ThrowIfNull(layers);
+        ArgumentNullException.ThrowIfNull(pictureOf);
+        var sheet = body.SpriteSheet!;
+        if (!sheet.TryGetAnimation(animation, out var clip))
+        {
+            yield break;
+        }
+
+        var facing = Facing(sheet.Directions, direction);
+        var pose = body.Frames[clip!.FrameIndices[
+            (direction * clip.FramesPerDirection(sheet.Directions)) + pictureOf(body, clip, direction)]];
+        foreach (var layer in layers.OrderBy(layer => layer.Layer.OrderFor(facing)))
+        {
+            var theirs = layer.Asset.SpriteSheet;
+            if (theirs is null
+                || (!theirs.TryGetAnimation(animation, out var played) && !theirs.TryGetAnimation("idle", out played)))
+            {
+                continue;
+            }
+
+            var row = Row(sheet.Directions, direction, theirs.Directions);
+            var picture = pictureOf(layer.Asset, played!, row);
+            var count = played!.FramesPerDirection(theirs.Directions);
+            var frame = layer.Asset.Frames[played.FrameIndices[(row * count) + picture]];
+            var before = count > 1
+                ? layer.Asset.Frames[played.FrameIndices[(row * count) + ((picture + count - 1) % count)]]
+                : (AnimationFrame?)null;
+
+            // Layers meet at their pivots, as in the game.
+            var x = body.PivotX - layer.Asset.PivotX;
+            var y = body.PivotY - layer.Asset.PivotY;
+            if (layer.Layer.HeldAt is var held and not AnchorPoint.None)
+            {
+                var (atX, atY) = SheetAnchors.On(body, pose, direction, held);
+                var grip = theirs.AnchorOn(frame, held) ?? (frame.Width / 2, frame.Height / 2);
+                var flipped = theirs.Directions == SpriteSheetDirections.One
+                    && SheetAnchors.FacesLeft(sheet.Directions, direction);
+                x = atX - (flipped ? frame.Width - grip.X : grip.X);
+                y = atY - grip.Y;
+                if (flipped)
+                {
+                    frame = frame with { Mirrored = !frame.Mirrored };
+                    before = null;
+                }
+            }
+
+            yield return new PlacedPicture(layer, frame, before, x, y);
+        }
     }
 
     /// <summary>What does not match between a sheet and one worn with it, in words.</summary>

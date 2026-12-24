@@ -423,51 +423,30 @@ public sealed class SheetPreviewControl : Control
             var cell = new Rect(column * (Box + Gap), row * (Box + LabelHeight + Gap), Box, Box);
             context.FillRectangle(Brushes.DimGray, cell);
             var corner = new Point(cell.Center.X - (size.Width * zoom / 2), cell.Center.Y - (size.Height * zoom / 2));
-            var facing = LayerPreview.Facing(sheet.Directions, direction);
             using (context.PushClip(cell))
             using (context.PushRenderOptions(new RenderOptions { BitmapInterpolationMode = BitmapInterpolationMode.None }))
             {
-                foreach (var layer in layers.OrderBy(layer => layer.Layer.OrderFor(facing)))
+                foreach (var placed in LayerPreview.Place(
+                    body, layers, Animation, direction,
+                    (asset, played, row) => CharacterAnimationPlayer.PictureAt(asset, played, row, elapsed)))
                 {
-                    var theirs = layer.Asset.SpriteSheet!;
-                    if (ImageOf(layer) is not { } image
-                        || (!theirs.TryGetAnimation(Animation, out var played) && !theirs.TryGetAnimation("idle", out played)))
+                    if (ImageOf(placed.Layer) is not { } image)
                     {
                         continue;
                     }
 
-                    var facingRow = LayerPreview.Row(sheet.Directions, direction, theirs.Directions);
-                    var picture = CharacterAnimationPlayer.PictureAt(layer.Asset, played!, facingRow, elapsed);
-                    var count = played!.FramesPerDirection(theirs.Directions);
-                    var frame = layer.Asset.Frames[played.FrameIndices[(facingRow * count) + picture]];
-                    // Layers meet at their pivots, as in the game.
-                    var at = corner + new Point(
-                        (body.PivotX - layer.Asset.PivotX) * zoom,
-                        (body.PivotY - layer.Asset.PivotY) * zoom);
-                    var mirrored = false;
-                    if (layer.Layer.HeldAt is var held and not AnchorPoint.None)
+                    var to = new Rect(
+                        corner + new Point(placed.X * zoom, placed.Y * zoom),
+                        new Size(placed.Frame.Width * zoom, placed.Frame.Height * zoom));
+                    if (ShowPrevious && placed.Before is { } before)
                     {
-                        var pose = body.Frames[clip!.FrameIndices[
-                            (direction * clip.FramesPerDirection(sheet.Directions))
-                            + CharacterAnimationPlayer.PictureAt(body, clip, direction, elapsed)]];
-                        var (x, y) = SheetAnchors.On(body, pose, direction, held);
-                        var grip = theirs.AnchorOn(frame, held) ?? (frame.Width / 2, frame.Height / 2);
-                        mirrored = theirs.Directions == SpriteSheetDirections.One
-                            && SheetAnchors.FacesLeft(sheet.Directions, direction);
-                        at = corner + new Point((x - (mirrored ? frame.Width - grip.X : grip.X)) * zoom, (y - grip.Y) * zoom);
-                    }
-
-                    var to = new Rect(at, new Size(frame.Width * zoom, frame.Height * zoom));
-                    if (ShowPrevious && count > 1 && !mirrored)
-                    {
-                        var before = layer.Asset.Frames[played.FrameIndices[(facingRow * count) + ((picture + count - 1) % count)]];
                         using (context.PushOpacity(0.35))
                         {
                             Draw(context, image, before, to);
                         }
                     }
 
-                    Draw(context, image, mirrored ? frame with { Mirrored = !frame.Mirrored } : frame, to);
+                    Draw(context, image, placed.Frame, to);
                 }
             }
 

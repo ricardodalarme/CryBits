@@ -58,6 +58,14 @@
                     </StackPanel>
                     <rendering:SheetPreviewControl HorizontalAlignment="Left" Asset="{Binding Shown}" Animation="{Binding SelectedClip}" Layers="{Binding Layers}" Tick="{Binding Tick}" ShowPrevious="{Binding ShowPrevious}" />
                     <WrapPanel ItemSpacing="8" LineSpacing="8">
+                        <CheckBox Content="On a map" IsChecked="{Binding ShowOnMap, Mode=TwoWay}" />
+                        <ComboBox Width="220" AutomationProperties.Name="Preview map" IsVisible="{Binding ShowOnMap}" ItemsSource="{Binding MapPicks}" SelectedItem="{Binding SelectedMap, Mode=TwoWay}" />
+                        <TextBlock Text="It faces the way chosen under “Steps facing”. Click the map to move it." IsVisible="{Binding ShowOnMap}" VerticalAlignment="Center" />
+                    </WrapPanel>
+                    <Border Height="300" IsVisible="{Binding ShowOnMap}">
+                        <rendering:MapCanvasControl AutomationProperties.Name="Preview on a map" Source="{Binding MapPreview}" />
+                    </Border>
+                    <WrapPanel ItemSpacing="8" LineSpacing="8">
                         <TextBlock Text="Preview with" VerticalAlignment="Center" />
                         <ComboBox Width="220" AutomationProperties.Name="Class look" ItemsSource="{Binding Looks}" SelectedItem="{Binding SelectedLook, Mode=TwoWay}" />
                         <ItemsControl ItemsSource="{Binding Wearables}">

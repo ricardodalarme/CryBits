@@ -77,6 +77,7 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
         StepCommand = new RelayCommand(Step);
         InitializeEditing();
         InitializeAnchors();
+        InitializeMap();
     }
 
     /// <summary>Raised after an edit, so the shell validates.</summary>
@@ -306,6 +307,7 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
 
         _assets = AssetCatalog.Empty;
         _definitions = null;
+        ShowMaps(null);
         _looks.Clear();
         _wearables.Clear();
         _look = null;
@@ -329,6 +331,7 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
         _tileSize = draft.Rules.TileSize;
         ShowWearables(draft.Definitions, draft.Localization);
         ShowMarkChoices(draft);
+        ShowMaps(draft);
         var previous = _selected?.Id;
         SheetEntry[] sheets =
         [

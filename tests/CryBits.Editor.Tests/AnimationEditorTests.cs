@@ -7,6 +7,7 @@ using CryBits.Content.Pipeline.Folders;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Animations;
+using CryBits.Rendering.DrawLists;
 using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
 using CryBits.Editor.Views;
@@ -376,6 +377,42 @@ public sealed class AnimationEditorTests : IDisposable
     });
 
     [Fact]
+    public Task The_character_walks_on_a_chosen_map() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var game = StarterGameCopy.Create();
+        using var provider = Build(out var shell);
+        await shell.OpenProjectAsync(game, ct);
+        var module = shell.Modules.OfType<AnimationsViewModel>().Single();
+        module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
+        module.SelectedClip = "walk";
+        module.SelectedLook = module.Looks[1];
+        module.IsPlaying = false;
+        module.ShowOnMap = true;
+        module.SelectedMap = module.MapPicks[1];
+        var map = module.MapPreview;
+
+        Assert.NotNull(map.BuildFrame(640, 360));
+        var first = map.Character().OfType<DrawSprite>().ToArray();
+        module.IsPlaying = true;
+        for (var tick = 0; tick < 8; tick++)
+        {
+            module.Advance();
+        }
+
+        var later = map.Character().OfType<DrawSprite>().ToArray();
+
+        // Body and hair, moving down together.
+        Assert.Equal(2, first.Length);
+        Assert.True(later[0].Destination.Y > first[0].Destination.Y);
+        Assert.Equal(later[0].Destination.Y - first[0].Destination.Y, later[1].Destination.Y - first[1].Destination.Y);
+
+        map.SelectTile(40, 40);
+        Assert.NotEqual(later[0].Destination.X, map.Character().OfType<DrawSprite>().First().Destination.X);
+        Directory.Delete(game, recursive: true);
+    });
+
+    [Fact]
     public Task The_screen_shows_the_sheet_and_every_direction() => AvaloniaTestHost.RunAsync(async () =>
     {
         var ct = TestContext.Current.CancellationToken;
@@ -387,6 +424,7 @@ public sealed class AnimationEditorTests : IDisposable
         module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
         module.SelectedLook = module.Looks[1];
         module.Wearables.First().IsWorn = true;
+        module.ShowOnMap = true;
 
         var window = new ShellWindow { DataContext = shell, Width = 1440, Height = 900 };
         window.Show();
