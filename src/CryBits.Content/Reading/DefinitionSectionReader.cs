@@ -286,6 +286,34 @@ internal static class DefinitionSectionReader
         return builder.MoveToImmutable();
     }
 
+    private static WeaponProfile? ReadWeapon(ref SectionPayloadReader reader)
+    {
+        if (!reader.ReadBool())
+        {
+            return null;
+        }
+
+        var shape = reader.ReadByte();
+        if (!Enum.IsDefined((WeaponShape)shape))
+        {
+            throw new SectionDecodeException(
+                FormattableString.Invariant($"The weapon shape {shape} is not defined."),
+                reader.Offset);
+        }
+
+        return new WeaponProfile
+        {
+            Shape = (WeaponShape)shape,
+            RangeTiles = reader.ReadInt32(),
+            AttackTicks = reader.ReadInt32(),
+            MaxTargets = reader.ReadInt32(),
+            DamagePercent = reader.ReadInt32(),
+            ProjectileSpeed = reader.ReadInt32(),
+            ProjectileSprite = new AssetId(reader.ReadGuid()),
+            SwingSound = new AssetId(reader.ReadGuid()),
+        };
+    }
+
     private static ItemAppearance? ReadItemAppearance(ref SectionPayloadReader reader)
     {
         if (!reader.ReadBool())
@@ -365,6 +393,7 @@ internal static class DefinitionSectionReader
             var statModifiers = ReadStatModifiers(ref reader);
             var itemResistances = ReadResistances(ref reader);
             var useConditions = ReadConditionList(ref reader);
+            var weapon = ReadWeapon(ref reader);
 
             builder.Add(
                 new ItemDefinition
@@ -384,6 +413,7 @@ internal static class DefinitionSectionReader
                     Effects = effects.MoveToImmutable(),
                     UseConditions = useConditions,
                     Appearance = appearance,
+                    Weapon = weapon,
                     EquipSlotId = equipSlotId,
                     Category = category,
                     Rarity = rarity,

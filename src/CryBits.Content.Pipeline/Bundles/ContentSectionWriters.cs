@@ -123,6 +123,7 @@ internal static class ContentSectionWriters
             WriteStatModifiers(writer, definition.StatModifiers);
             WriteResistances(writer, definition.Resistances);
             writer.WriteString(ConditionJson.SerializeList(definition.UseConditions));
+            WriteWeapon(writer, definition.Weapon);
         }
 
         writer.WriteUInt32(checked((uint)definitions.Npcs.Count));
@@ -1133,6 +1134,24 @@ internal static class ContentSectionWriters
             WriteCommon(writer, look.Id.Value, look.Name, look.Description);
             WriteLookLayers(writer, look.Layers);
         }
+    }
+
+    private static void WriteWeapon(SectionWriter writer, WeaponProfile? weapon)
+    {
+        writer.WriteBool(weapon is not null);
+        if (weapon is null)
+        {
+            return;
+        }
+
+        writer.WriteByte((byte)weapon.Shape);
+        writer.WriteInt32(weapon.RangeTiles);
+        writer.WriteInt32(weapon.AttackTicks);
+        writer.WriteInt32(weapon.MaxTargets);
+        writer.WriteInt32(weapon.DamagePercent);
+        writer.WriteInt32(weapon.ProjectileSpeed);
+        writer.WriteGuid(weapon.ProjectileSprite.Value);
+        writer.WriteGuid(weapon.SwingSound.Value);
     }
 
     private static void WriteItemAppearance(SectionWriter writer, ItemAppearance? appearance)

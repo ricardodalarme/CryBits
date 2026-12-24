@@ -972,6 +972,29 @@ internal static class DefinitionMapper
         return (byte)channel;
     }
 
+    private static WeaponProfile? MapWeapon(CompileDiagnosticBag diagnostics, WeaponDto? dto, string source)
+    {
+        if (dto is null)
+        {
+            return null;
+        }
+
+        AssetId Asset(string? text, string field) =>
+            AuthoringValues.OptionalGuid(diagnostics, text, source, field) is { } value ? new AssetId(value) : AssetId.Empty;
+
+        return new WeaponProfile
+        {
+            Shape = AuthoringValues.OptionalEnum<WeaponShape>(diagnostics, dto.Shape, source, "weapon.shape") ?? WeaponShape.Arc,
+            RangeTiles = dto.RangeTiles ?? 1,
+            AttackTicks = dto.AttackTicks ?? 0,
+            MaxTargets = dto.MaxTargets ?? 0,
+            DamagePercent = dto.DamagePercent ?? 100,
+            ProjectileSpeed = dto.ProjectileSpeed ?? 0,
+            ProjectileSprite = Asset(dto.ProjectileSprite, "weapon.projectileSprite"),
+            SwingSound = Asset(dto.SwingSound, "weapon.swingSound"),
+        };
+    }
+
     private static ItemAppearance? MapItemAppearance(
         CompileDiagnosticBag diagnostics,
         ItemAppearanceDto? dto,
@@ -1060,6 +1083,7 @@ internal static class DefinitionMapper
             Effects = MapEffects(diagnostics, dto.Effects, source, effects),
             UseConditions = MapConditions(diagnostics, dto.UseConditions, source, "useConditions"),
             Appearance = MapItemAppearance(diagnostics, dto.Appearance, source),
+            Weapon = MapWeapon(diagnostics, dto.Weapon, source),
         };
     }
 

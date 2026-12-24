@@ -119,6 +119,12 @@ public sealed record ItemDefinition : Definition<ItemDefinition>
     }
 
     /// <summary>
+    /// How attacks with the item reach and how fast they are, or <see langword="null"/> to attack with
+    /// the game's combat rules. Only an item worn in the weapon slot may set it.
+    /// </summary>
+    public WeaponProfile? Weapon { get; init; }
+
+    /// <summary>
     /// The look layers the item adds or hides while equipped, or <see langword="null"/> when wearing
     /// it does not change a character's look.
     /// </summary>

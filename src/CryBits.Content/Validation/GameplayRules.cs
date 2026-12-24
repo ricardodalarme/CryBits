@@ -214,6 +214,22 @@ internal static class GameplayRules
                 "A stackable item must have a max stack greater than 1.",
                 source);
         }
+
+        if (definition.Weapon is not { } weapon)
+        {
+            return;
+        }
+
+        Check(context, definition.EquipSlot == EquipmentSlot.Weapon, source, "only an item worn in the weapon slot may set how it attacks");
+        Check(context, Enum.IsDefined(weapon.Shape), source, "the weapon shape is not defined");
+        Check(context, weapon.RangeTiles is >= 1 and <= WeaponProfile.MaxTiles, source, "the weapon reach must be 1 to 32 tiles");
+        Check(context, weapon.AttackTicks >= 0 && weapon.MaxTargets >= 0, source, "the attack ticks and the most targets must not be negative");
+        Check(context, weapon.DamagePercent is >= 1 and <= 1000, source, "the weapon damage must be 1 to 1000 percent");
+        Check(
+            context,
+            weapon.Shape == WeaponShape.Projectile ? weapon.ProjectileSpeed > 0 : weapon.ProjectileSpeed == 0,
+            source,
+            "a projectile weapon needs a projectile speed, and other shapes must leave it at zero");
     }
 
     private static void ValidateNpc(ValidationContext context, NpcDefinition definition)
