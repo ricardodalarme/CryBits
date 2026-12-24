@@ -63,6 +63,9 @@ public enum DefinitionKind : byte
     /// <summary>A spell.</summary>
     Spell = 17,
 
+    /// <summary>A loot table.</summary>
+    LootTable = 21,
+
     /// <summary>A definition type a module adds, identified by its content name.</summary>
     Module = 14,
 
@@ -100,6 +103,7 @@ internal static class DefinitionKinds
             var type when type == typeof(VariableDefinition) => DefinitionKind.Variable,
             var type when type == typeof(StatusDefinition) => DefinitionKind.Status,
             var type when type == typeof(SpellDefinition) => DefinitionKind.Spell,
+            var type when type == typeof(LootTableDefinition) => DefinitionKind.LootTable,
             _ => DefinitionKind.Module,
         };
 
@@ -127,6 +131,7 @@ internal static class DefinitionKinds
             DefinitionKind.Variable => typeof(VariableDefinition),
             DefinitionKind.Status => typeof(StatusDefinition),
             DefinitionKind.Spell => typeof(SpellDefinition),
+            DefinitionKind.LootTable => typeof(LootTableDefinition),
             _ => throw new ArgumentOutOfRangeException(
                 nameof(kind),
                 kind,

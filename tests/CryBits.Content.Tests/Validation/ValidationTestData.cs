@@ -156,6 +156,7 @@ internal static class ValidationTestData
     /// <param name="assets">The asset catalog, or <see langword="null"/> for the valid fixture.</param>
     /// <param name="rules">The rules, or <see langword="null"/> for <see cref="GameRules.Default"/>.</param>
     /// <param name="localization">The localization set, or <see langword="null"/> for the fixture keys.</param>
+    /// <param name="lootTables">The loot tables, none by default.</param>
     /// <returns>A published snapshot carrying the supplied or default content.</returns>
     public static ContentSnapshot CreateSnapshot(
         IEnumerable<ClassDefinition>? classes = null,
@@ -168,7 +169,8 @@ internal static class ValidationTestData
         IEnumerable<MapContent>? maps = null,
         IEnumerable<AssetDescriptor>? assets = null,
         GameRules? rules = null,
-        LocalizationSet? localization = null) =>
+        LocalizationSet? localization = null,
+        IEnumerable<LootTableDefinition>? lootTables = null) =>
         new(
             Revision,
             ContentSchemaVersion.Current,
@@ -181,6 +183,7 @@ internal static class ValidationTestData
             {
                 Dialogues = new DefinitionCatalog<DialogueDefinition>(dialogues ?? [CreateDialogue()]),
                 Quests = new DefinitionCatalog<QuestDefinition>(quests ?? [CreateQuest()]),
+                LootTables = new DefinitionCatalog<LootTableDefinition>(lootTables ?? []),
                 Weathers = new DefinitionCatalog<WeatherDefinition>(
                     [new WeatherDefinition { Id = WeatherId, Name = FirstMapNameKey }]),
             },

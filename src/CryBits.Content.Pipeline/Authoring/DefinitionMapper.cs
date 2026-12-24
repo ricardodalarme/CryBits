@@ -44,6 +44,7 @@ internal static class DefinitionMapper
     /// <param name="Variables">The mapped variables.</param>
     /// <param name="Statuses">The mapped statuses.</param>
     /// <param name="Spells">The mapped spells.</param>
+    /// <param name="LootTables">The mapped loot tables.</param>
     internal readonly record struct Definitions(
         List<ClassDefinition> Classes,
         List<ItemDefinition> Items,
@@ -61,7 +62,8 @@ internal static class DefinitionMapper
         List<WeatherDefinition> Weathers,
         List<VariableDefinition> Variables,
         List<StatusDefinition> Statuses,
-        List<SpellDefinition> Spells);
+        List<SpellDefinition> Spells,
+        List<LootTableDefinition> LootTables);
 
     /// <summary>Maps one definition document.</summary>
     /// <param name="relativePath">The root-relative document path.</param>
@@ -198,7 +200,9 @@ internal static class DefinitionMapper
             rarities,
             weathers,
             variables,
-            statuses, spells);
+            statuses,
+            spells,
+            MapList(document.LootTables, relativePath, "lootTables", diagnostics, MapLootTable));
     }
 
     private static List<T> MapList<TDto, T>(
@@ -1127,6 +1131,8 @@ internal static class DefinitionMapper
             MovementSpeed = AuthoringValues.Int(diagnostics, dto.MovementSpeed, source, "movementSpeed"),
             ExperienceReward = dto.ExperienceReward ?? 0,
             Drops = MapDrops(diagnostics, dto.Drops, source),
+            LootTables = [.. (dto.LootTables ?? []).Select(table => OptionalId<LootTableDefinition>(diagnostics, table, source, "lootTables"))
+                .OfType<ContentId<LootTableDefinition>>()],
             Resistances = MapResistances(diagnostics, dto.Resistances, source),
             Dialogue = ToKey(AuthoringValues.OptionalText(dto.Dialogue)),
             Shop = shop is { } shopValue ? new ContentId<ShopDefinition>(shopValue) : null,
@@ -2052,6 +2058,47 @@ internal static class DefinitionMapper
         return new TilePosition(
             EffectInt(diagnostics, value, "x", source),
             EffectInt(diagnostics, value, "y", source));
+    }
+
+    private static LootTableDefinition? MapLootTable(LootTableDto? dto, string source, CompileDiagnosticBag diagnostics)
+    {
+        if (dto is null)
+        {
+            throw new InvalidOperationException("A loot table entry is null.");
+        }
+
+        var id = AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id");
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        var entries = new List<LootTableEntry>(dto.Entries?.Count ?? 0);
+        for (var i = 0; i < (dto.Entries?.Count ?? 0); i++)
+        {
+            var row = dto.Entries![i];
+            var rowSource = CompileSources.Entry(source, FormattableString.Invariant($"entries[{i}]"));
+            entries.Add(new LootTableEntry
+            {
+                Item = OptionalId<ItemDefinition>(diagnostics, row?.Item, rowSource, "item"),
+                Table = OptionalId<LootTableDefinition>(diagnostics, row?.Table, rowSource, "table"),
+                Weight = row?.Weight ?? 0,
+                ChancePerMille = row?.ChancePerMille ?? 1000,
+                MinAmount = row?.MinAmount ?? 1,
+                MaxAmount = row?.MaxAmount ?? 1,
+                Conditions = MapConditions(diagnostics, row?.Conditions, rowSource, "conditions"),
+            });
+        }
+
+        return new LootTableDefinition
+        {
+            Id = new ContentId<LootTableDefinition>(id),
+            Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
+            Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
+            Rolls = dto.Rolls ?? 1,
+            NoRepeats = dto.NoRepeats ?? false,
+            Entries = [.. entries],
+        };
     }
 
     private static System.Collections.Immutable.ImmutableArray<LootEntry> MapDrops(

@@ -57,6 +57,8 @@ public static class ContentSchema
         ["statuses"] = typeof(StatusDefinition),
         ["spell"] = typeof(SpellDefinition),
         ["spells"] = typeof(SpellDefinition),
+        ["loottable"] = typeof(LootTableDefinition),
+        ["loottables"] = typeof(LootTableDefinition),
         ["map"] = typeof(MapDefinition),
         ["maps"] = typeof(MapDefinition),
         ["rules"] = typeof(GameRules),

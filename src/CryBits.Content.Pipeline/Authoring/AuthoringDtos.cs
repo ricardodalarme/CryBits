@@ -29,6 +29,8 @@ internal sealed class DefinitionDocumentDto
 
     public List<ShopDto>? Shops { get; set; }
 
+    public List<LootTableDto>? LootTables { get; set; }
+
     public List<TilesetDto>? Tilesets { get; set; }
 
     public List<DialogueDto>? Dialogues { get; set; }
@@ -658,6 +660,8 @@ internal sealed class NpcDto
     public int? Level { get; set; }
     public List<string>? Spells { get; set; }
 
+    public List<string>? LootTables { get; set; }
+
     public string? Appears { get; set; }
 }
 
@@ -878,6 +882,38 @@ internal sealed class LootEntryDto
     public int? MinAmount { get; set; }
 
     public int? MaxAmount { get; set; }
+}
+
+internal sealed class LootTableDto
+{
+    public string? Id { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? Description { get; set; }
+
+    public int? Rolls { get; set; }
+
+    public bool? NoRepeats { get; set; }
+
+    public List<LootTableEntryDto>? Entries { get; set; }
+}
+
+internal sealed class LootTableEntryDto
+{
+    public string? Item { get; set; }
+
+    public string? Table { get; set; }
+
+    public int? Weight { get; set; }
+
+    public int? ChancePerMille { get; set; }
+
+    public int? MinAmount { get; set; }
+
+    public int? MaxAmount { get; set; }
+
+    public List<JsonElement>? Conditions { get; set; }
 }
 
 internal sealed class ShopItemDto

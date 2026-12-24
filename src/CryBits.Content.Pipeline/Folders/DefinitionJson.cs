@@ -106,6 +106,11 @@ internal static class DefinitionJson
             all.Add(("spells", value.Id.Value), Write(value, registry));
         }
 
+        foreach (var value in set.LootTables.Items)
+        {
+            all.Add(("lootTables", value.Id.Value), Write(value));
+        }
+
         return all;
     }
 
@@ -136,6 +141,7 @@ internal static class DefinitionJson
             VariableDefinition value => Write(value),
             StatusDefinition value => Write(value, registry),
             SpellDefinition value => Write(value, registry),
+            LootTableDefinition value => Write(value),
             _ => throw new ArgumentException(
                 FormattableString.Invariant($"The definition type '{definition.GetType().Name}' has no authoring JSON writer."),
                 nameof(definition)),
@@ -559,6 +565,39 @@ internal static class DefinitionJson
             json["resistances"] = WriteResistances(value.Resistances);
         }
 
+        if (!value.LootTables.IsDefaultOrEmpty)
+        {
+            json["lootTables"] = Array(value.LootTables, static table => JsonValue.Create(table.Value.ToString("D")));
+        }
+
+        return json;
+    }
+
+    private static JsonObject Write(LootTableDefinition value)
+    {
+        var json = Head(value.Id.Value, value.Name.Value, value.Description?.Value);
+        json["rolls"] = value.Rolls;
+        if (value.NoRepeats)
+        {
+            json["noRepeats"] = true;
+        }
+
+        json["entries"] = Array(value.Entries, static entry =>
+        {
+            var row = new JsonObject();
+            Optional(row, "item", entry.Item?.Value.ToString("D"));
+            Optional(row, "table", entry.Table?.Value.ToString("D"));
+            row["weight"] = entry.Weight;
+            row["chancePerMille"] = entry.ChancePerMille;
+            row["minAmount"] = entry.MinAmount;
+            row["maxAmount"] = entry.MaxAmount;
+            if (!entry.Conditions.IsDefaultOrEmpty)
+            {
+                row["conditions"] = ConditionJson.WriteArray(entry.Conditions);
+            }
+
+            return row;
+        });
         return json;
     }
 

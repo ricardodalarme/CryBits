@@ -14,6 +14,7 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     private readonly long _experienceReward;
     private readonly ImmutableArray<LootEntry> _drops = [];
     private readonly ImmutableArray<DamageResistance> _resistances = [];
+    private readonly ImmutableArray<ContentId<LootTableDefinition>> _lootTables = [];
 
     /// <summary>The asset used to render the NPC.</summary>
     public required AssetId Sprite { get; init; }
@@ -50,6 +51,15 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     {
         get => _drops;
         init => _drops = ContentArrays.Normalize(value);
+    }
+
+    /// <summary>Shared loot tables rolled when the NPC dies, after <see cref="Drops"/>.</summary>
+    [DisplayName("Loot tables")]
+    [Description("Shared loot tables rolled when this NPC dies.")]
+    public ImmutableArray<ContentId<LootTableDefinition>> LootTables
+    {
+        get => _lootTables;
+        init => _lootTables = ContentArrays.Normalize(value);
     }
 
     /// <summary>How the NPC reacts to each damage type; a missing type is neutral.</summary>

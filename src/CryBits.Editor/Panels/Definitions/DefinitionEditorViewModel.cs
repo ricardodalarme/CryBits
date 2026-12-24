@@ -1,6 +1,8 @@
 using CryBits.Content.Catalogs;
 using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
+using CryBits.Content.Rules;
+using CryBits.Core.Determinism;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
@@ -118,6 +120,10 @@ public readonly record struct DefinitionEditorKind
     public static readonly DefinitionEditorKind Spell =
         new("Spells", "spell", "spell", typeof(SpellDefinition), DefinitionKind.Spell);
 
+    /// <summary>A shared loot table.</summary>
+    public static readonly DefinitionEditorKind LootTable =
+        new("Loot", "lootTable", "loot-table", typeof(LootTableDefinition), DefinitionKind.LootTable);
+
     /// <summary>The kind of a definition type a module adds.</summary>
     /// <param name="definitionType">The definition type the module registered.</param>
     /// <returns>The kind named by the type's definition attribute, or its type name.</returns>
@@ -164,6 +170,7 @@ public readonly record struct DefinitionEditorKind
             DefinitionKind.Variable => Variable,
             DefinitionKind.Status => Status,
             DefinitionKind.Spell => Spell,
+            DefinitionKind.LootTable => LootTable,
             _ => null,
         };
 
@@ -217,6 +224,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DefinitionEditorKind.Variable,
         DefinitionEditorKind.Status,
         DefinitionEditorKind.Spell,
+        DefinitionEditorKind.LootTable,
     ];
 
     private readonly ObservableCollection<DefinitionListEntry> _definitions = [];
@@ -266,6 +274,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         VariableForm = new DefinitionForm(typeof(VariableDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         StatusForm = new DefinitionForm(typeof(StatusDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         SpellForm = new DefinitionForm(typeof(SpellDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
+        LootTableForm = new DefinitionForm(typeof(LootTableDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         DialogueForm = new DialogueEditorForm();
         foreach (var form in GeneratedForms)
         {
@@ -276,6 +285,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DialogueForm.EditStaged += OnFormEditStaged;
         DialogueForm.DiagnosticsChanged += OnDialogueDiagnosticsChanged;
         DialogueForm.PropertyChanged += OnFormPropertyChanged;
+        RollLootCommand = new RelayCommand(RollLoot, () => _session is not null);
         NewCommand = new RelayCommand(StartNew, () => _session is not null);
         SaveCommand = new RelayCommand(Save, () => _session is not null);
         DeleteCommand = new RelayCommand(Delete, () => _session is not null && SelectedDefinition is not null);
@@ -417,6 +427,18 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     /// <summary>The spell form.</summary>
     public DefinitionForm SpellForm { get; }
 
+    /// <summary>The loot table form.</summary>
+    public DefinitionForm LootTableForm { get; }
+
+    /// <summary>Whether the selection drops loot that can be test rolled.</summary>
+    public bool CanRollLoot => SelectedKind == DefinitionEditorKind.LootTable || SelectedKind == DefinitionEditorKind.Npc;
+
+    /// <summary>What the last test roll gave, one line per item.</summary>
+    public IReadOnlyList<string> LootRollLines => _lootRollLines;
+
+    /// <summary>Rolls the selected loot source many times.</summary>
+    public RelayCommand RollLootCommand { get; }
+
     /// <summary>The dialogue node and choice editor.</summary>
     public DialogueEditorForm DialogueForm { get; }
 
@@ -441,6 +463,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DefinitionKind.Variable => VariableForm,
         DefinitionKind.Status => StatusForm,
         DefinitionKind.Spell => SpellForm,
+        DefinitionKind.LootTable => LootTableForm,
         DefinitionKind.Module => ModuleFormFor(_kind.DefinitionType),
         _ => null,
     };
@@ -457,6 +480,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         {
             ClassForm, ItemForm, NpcForm, ShopForm, QuestForm, StatForm, VitalForm, EquipmentSlotForm,
             ItemCategoryForm, DamageTypeForm, RarityForm, WeatherForm, VariableForm, StatusForm, SpellForm,
+            LootTableForm,
         }.Concat(_moduleForms.Values);
 
     private DefinitionForm? ModuleFormFor(Type definitionType) =>
@@ -1017,6 +1041,14 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
                 break;
 
+            case DefinitionKind.LootTable:
+                foreach (var definition in draft.Definitions.LootTables.Items)
+                {
+                    AddEntry(DefinitionEditorKind.LootTable, definition.Id.Value, definition.Name);
+                }
+
+                break;
+
             case DefinitionKind.Spell:
                 foreach (var definition in draft.Definitions.Spells.Items)
                 {
@@ -1117,6 +1149,10 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             case DefinitionKind.Variable:
                 return _draft.Definitions.Variables.TryGet(new ContentId<VariableDefinition>(entry.Id), out var variable)
                     ? variable
+                    : null;
+            case DefinitionKind.LootTable:
+                return _draft.Definitions.LootTables.TryGet(new ContentId<LootTableDefinition>(entry.Id), out var lootTable)
+                    ? lootTable
                     : null;
             case DefinitionKind.Spell:
                 return _draft.Definitions.Spells.TryGet(new ContentId<SpellDefinition>(entry.Id), out var spell)
@@ -1280,8 +1316,66 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         OnPropertyChanged(nameof(IsDialogueKind));
         OnPropertyChanged(nameof(IsQuestKind));
         OnPropertyChanged(nameof(IsStatKind));
+        OnPropertyChanged(nameof(CanRollLoot));
+        SetLootRollLines([]);
         OnPropertyChanged(nameof(SourcePrefix));
         OnPropertyChanged(nameof(CurrentGeneratedForm));
+    }
+
+    private const int LootTestRolls = 10_000;
+
+    private IReadOnlyList<string> _lootRollLines = [];
+
+    private void RollLoot()
+    {
+        if (_draft is null || SelectedDefinition is not { } entry)
+        {
+            return;
+        }
+
+        var tables = _draft.Definitions.LootTables;
+        var multiplier = _draft.Rules.Loot.GlobalChanceMultiplierPerMille;
+        LootSource? source = null;
+        if (FindDefinition(entry) is LootTableDefinition table)
+        {
+            source = (ref DeterministicRandom random, ICollection<LootResult> results) =>
+                LootRoller.Roll(table, tables, ref random, multiplier, null, results);
+        }
+        else if (FindDefinition(entry) is NpcDefinition npc)
+        {
+            source = (ref DeterministicRandom random, ICollection<LootResult> results) =>
+                LootRoller.Roll(npc, tables, ref random, multiplier, null, results);
+        }
+
+        if (source is null)
+        {
+            SetLootRollLines(["Save the definition first."]);
+            return;
+        }
+
+        var tallies = LootTest.Run(LootTestRolls, 1, source);
+        var lines = new List<string> { FormattableString.Invariant($"{LootTestRolls:N0} rolls, conditions treated as met:") };
+        foreach (var tally in tallies)
+        {
+            var name = _draft.Definitions.Items.TryGet(tally.Item, out var item)
+                ? DefinitionLabel.For(item.Id.Value, item.Name, _draft.Localization)
+                : "missing item";
+            lines.Add(FormattableString.Invariant(
+                $"{name}: {tally.Uses * 100.0 / LootTestRolls:0.0}% of rolls, {(double)tally.Amount / LootTestRolls:0.00} per roll"));
+        }
+
+        if (tallies.Count == 0)
+        {
+            lines.Add("Nothing drops.");
+        }
+
+        SetLootRollLines(lines);
+    }
+
+    private void SetLootRollLines(IReadOnlyList<string> lines)
+    {
+        _lootRollLines = lines;
+        OnPropertyChanged(nameof(LootRollLines));
     }
 
     private IReadOnlyList<DefinitionExampleRow> BuildStatExamples()

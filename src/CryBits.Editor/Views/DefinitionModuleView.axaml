@@ -6,6 +6,12 @@
     xmlns:props="using:CryBits.Editor.Panels.Properties"
     xmlns:pg="clr-namespace:Avalonia.PropertyGrid.Controls;assembly=Avalonia.PropertyGrid"
     x:DataType="def:DefinitionEditorViewModel">
+    <UserControl.Styles>
+        <Style Selector="TabControl#DefinitionKinds > TabItem">
+            <Setter Property="MinHeight" Value="24" />
+            <Setter Property="Padding" Value="10,2" />
+        </Style>
+    </UserControl.Styles>
     <Grid Margin="16" RowDefinitions="Auto,*" RowSpacing="12">
         <StackPanel Grid.Row="0" Orientation="Horizontal" Spacing="8">
             <Button Content="New" AutomationProperties.Name="New definition" Command="{Binding NewCommand}" />
@@ -13,9 +19,9 @@
             <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Opacity="0.8" TextWrapping="Wrap" />
         </StackPanel>
 
-        <Grid Grid.Row="1" ColumnDefinitions="280,*" ColumnSpacing="16">
+        <Grid Grid.Row="1" ColumnDefinitions="340,*" ColumnSpacing="16">
             <Border Grid.Column="0" Padding="10" CornerRadius="6" Background="{DynamicResource PanelBackground2}">
-                <Grid RowDefinitions="Auto,Auto,*" RowSpacing="8">
+                <Grid RowDefinitions="Auto,*" RowSpacing="8" ColumnDefinitions="Auto,*" ColumnSpacing="8">
                     <TextBlock Text="Definition kind" FontWeight="SemiBold" />
                     <TabControl
                         x:Name="DefinitionKinds"
@@ -39,9 +45,11 @@
                         <TabItem Header="Variables" />
                         <TabItem Header="Statuses" />
                         <TabItem Header="Spells" />
+                        <TabItem Header="Loot" />
                     </TabControl>
                     <ListBox
-                        Grid.Row="2"
+                        Grid.Row="1"
+                        Grid.Column="1"
                         AutomationProperties.Name="Definitions"
                         ItemsSource="{Binding Definitions}"
                         SelectedItem="{Binding SelectedDefinition, Mode=TwoWay}"
@@ -57,7 +65,7 @@
             </Border>
 
             <Grid Grid.Column="1">
-                <Grid IsVisible="{Binding !IsDialogueKind}" Margin="0,0,16,0" RowDefinitions="*,Auto">
+                <Grid IsVisible="{Binding !IsDialogueKind}" Margin="0,0,16,0" RowDefinitions="*,Auto,Auto">
                     <pg:PropertyGrid
                         x:Name="DefinitionPropertyGrid"
                         AutomationProperties.Name="Definition form"
@@ -98,6 +106,18 @@
                             </StackPanel>
                         </Grid>
                     </Border>
+                    <StackPanel Grid.Row="2" IsVisible="{Binding CanRollLoot}" Margin="0,10,0,0" Spacing="4">
+                        <Button Content="Roll 10,000 times" AutomationProperties.Name="Roll loot" Command="{Binding RollLootCommand}" />
+                        <ScrollViewer MaxHeight="140">
+                            <ItemsControl AutomationProperties.Name="Loot roll result" ItemsSource="{Binding LootRollLines}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="x:String">
+                                        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                    </StackPanel>
                 </Grid>
 
                 <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsDialogueKind}">

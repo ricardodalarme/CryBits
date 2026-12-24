@@ -36,6 +36,9 @@
           "maxAmount": 2
         }
       ],
+      "lootTables": [
+        "10070000-0000-4000-8000-000000000001"
+      ],
       "respawnSeconds": 15,
       "resistances": [
         {

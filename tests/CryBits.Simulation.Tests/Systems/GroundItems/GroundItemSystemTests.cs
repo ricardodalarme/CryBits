@@ -1,3 +1,4 @@
+using CryBits.Core.Determinism;
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
@@ -622,6 +623,45 @@ public sealed class GroundItemSystemTests
     {
         using var write = zone.World.Write<VitalsComponent>(npc);
         write.Value = zone.World.Read<VitalsComponent>(npc) with { Hp = 0 };
+    }
+
+    /// <summary>What the editor's test roll shows is what real kills give.</summary>
+    [Fact]
+    public void Ten_thousand_kills_match_the_test_roll()
+    {
+        const int Kills = 10_000;
+        var drops = ImmutableArray.Create(
+            new LootEntry(GroundItemTestKit.Rock, 250, 1, 3),
+            new LootEntry(GroundItemTestKit.Elixir, 40, 1, 1));
+        var content = GroundItemTestKit.NewContent(drops);
+        var zone = new GroundZone(content);
+        var npc = zone.AddNpc(1, new TilePosition(4, 4), GroundItemTestKit.Looter);
+        Kill(zone, npc);
+        var real = new Dictionary<ContentId<ItemDefinition>, int>();
+
+        for (var tick = 1; tick <= Kills; tick++)
+        {
+            zone.StageEvent(new EntityDiedEvent(npc, null, new Tick(tick)));
+            zone.RunPhase(SystemPhase.GlobalDomain, tick);
+            foreach (var ground in Grounds(zone))
+            {
+                var item = zone.World.Read<GroundItem>(ground).Item;
+                real[item] = real.GetValueOrDefault(item) + 1;
+                zone.Spatial.Remove(ground);
+                _ = zone.World.Destroy(ground);
+            }
+        }
+
+        var definition = content.Definitions.Npcs.Items[0];
+        var rolled = LootTest.Run(Kills, 1, (ref DeterministicRandom random, ICollection<LootResult> results) =>
+            LootRoller.Roll(definition, content.Definitions.LootTables, ref random, 1000, null, results));
+
+        Assert.Equal(2, rolled.Count);
+        foreach (var tally in rolled)
+        {
+            // Two independent samples of the same chance: two percentage points is over four deviations.
+            Assert.InRange(real[tally.Item], tally.Uses - (Kills / 50), tally.Uses + (Kills / 50));
+        }
     }
 
     /// <summary>Monster loot belongs to its killer for the configured time, then anyone may take it.</summary>

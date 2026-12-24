@@ -1,3 +1,4 @@
+using CryBits.Core.Ids;
 using CryBits.Content.Formulas;
 using CryBits.Core.Math;
 using CryBits.Content.Definitions;
@@ -35,6 +36,11 @@ internal static class GameplayRules
         foreach (var definition in context.Definitions.Items.All)
         {
             ValidateItem(context, definition);
+        }
+
+        foreach (var table in context.Definitions.LootTables.All)
+        {
+            ValidateLootTable(context, table);
         }
 
         foreach (var definition in context.Definitions.Npcs.All)
@@ -236,6 +242,39 @@ internal static class GameplayRules
     {
         var source = ValidationSources.Definition("npc", definition.Id.Value);
 
+        foreach (var table in definition.LootTables)
+        {
+            if (!context.Definitions.LootTables.TryGet(table, out _))
+            {
+                context.Error(
+                    ValidationCodes.MissingItem,
+                    FormattableString.Invariant($"The NPC references the loot table '{table.Value:D}', which does not exist."),
+                    source);
+            }
+        }
+
+        var known = new Dictionary<ContentId<LootTableDefinition>, LootUse>();
+        long stacks = definition.Drops.Length;
+        long steps = 0;
+        foreach (var id in definition.LootTables)
+        {
+            if (context.Definitions.LootTables.TryGet(id, out var table))
+            {
+                var use = WorstUse(context, table, known);
+                stacks = Cap(stacks + use.Stacks);
+                steps = Cap(steps + use.Steps);
+            }
+        }
+
+        if (stacks > LootRoller.MaxStacks || steps > LootRoller.MaxSteps)
+        {
+            context.Error(
+                ValidationCodes.InvalidLootRange,
+                FormattableString.Invariant(
+                    $"One defeat can make {steps} picks and give {stacks} stacks; the limits are {LootRoller.MaxSteps} and {LootRoller.MaxStacks}."),
+                source);
+        }
+
         foreach (var drop in definition.Drops)
         {
             if (drop.ChancePerMille is < 0 or > 1000)
@@ -257,6 +296,139 @@ internal static class GameplayRules
             }
         }
     }
+
+    private static void ValidateLootTable(ValidationContext context, LootTableDefinition table)
+    {
+        var source = ValidationSources.Definition("loot table", table.Id.Value);
+        Check(context, table.Rolls is >= 0 and <= LootTableDefinition.MaxRolls, source, "the picks must be 0 to 20");
+        Check(context, table.Entries.Length <= LootTableDefinition.MaxEntries, source, "a loot table holds at most 100 entries");
+
+        foreach (var entry in table.Entries)
+        {
+            if (entry.ChancePerMille is < 0 or > 1000)
+            {
+                context.Error(
+                    ValidationCodes.InvalidLootChance,
+                    FormattableString.Invariant(
+                        $"The loot chance must be between 0 and 1000 per mille, but it is {entry.ChancePerMille}."),
+                    source);
+            }
+
+            if (entry.MinAmount <= 0 || entry.MinAmount > entry.MaxAmount)
+            {
+                context.Error(
+                    ValidationCodes.InvalidLootRange,
+                    FormattableString.Invariant(
+                        $"The loot amount range {entry.MinAmount}..{entry.MaxAmount} must be positive and non-empty."),
+                    source);
+            }
+
+            Check(context, entry.Weight >= 0, source, "a loot weight must not be negative");
+            Check(context, entry.Item is null || entry.Table is null, source, "a loot entry gives an item or a table, not both");
+            if (entry.Weight == 0 && entry.ChancePerMille == 0)
+            {
+                context.Warning(
+                    ValidationCodes.InvalidLootChance,
+                    "A loot entry without a weight has a chance of zero, so it can never drop.",
+                    source);
+            }
+
+            if (entry.Item is { } item && !context.TryGetItem(item, out _))
+            {
+                context.Error(
+                    ValidationCodes.MissingItem,
+                    FormattableString.Invariant($"The loot table references the item '{item.Value:D}', which does not exist."),
+                    source);
+            }
+
+            if (entry.Table is { } nested && !context.Definitions.LootTables.TryGet(nested, out _))
+            {
+                context.Error(
+                    ValidationCodes.MissingItem,
+                    FormattableString.Invariant($"The loot table references the table '{nested.Value:D}', which does not exist."),
+                    source);
+            }
+        }
+
+        var worst = WorstUse(context, table, []);
+        if (worst.Loops)
+        {
+            context.Error(ValidationCodes.InvalidLootRange, "A loot table contains itself.", source);
+        }
+        else if (worst.Height > LootTableDefinition.MaxDepth)
+        {
+            context.Error(
+                ValidationCodes.InvalidLootRange,
+                FormattableString.Invariant($"Loot tables are nested more than {LootTableDefinition.MaxDepth} deep."),
+                source);
+        }
+        else if (worst.Stacks > LootRoller.MaxStacks || worst.Steps > LootRoller.MaxSteps)
+        {
+            context.Error(
+                ValidationCodes.InvalidLootRange,
+                FormattableString.Invariant(
+                    $"One use can make {worst.Steps} picks and give {worst.Stacks} stacks; the limits are {LootRoller.MaxSteps} and {LootRoller.MaxStacks}."),
+                source);
+        }
+    }
+
+    // The most one use of a table can do, counted the way the roller spends its budget.
+    private static LootUse WorstUse(
+        ValidationContext context,
+        LootTableDefinition table,
+        Dictionary<ContentId<LootTableDefinition>, LootUse> known)
+    {
+        if (known.TryGetValue(table.Id, out var done))
+        {
+            return done;
+        }
+
+        // Reaching a table that is still being counted means it contains itself.
+        known[table.Id] = new LootUse(0, 0, 0, Loops: true);
+
+        long stacks = 0;
+        long steps = 1;
+        var height = 1;
+        var loops = false;
+        var weighted = new List<LootUse>();
+        foreach (var entry in table.Entries)
+        {
+            var use = new LootUse(entry.Item is null ? 0 : 1, 0, 0, Loops: false);
+            if (entry.Table is { } nested && context.Definitions.LootTables.TryGet(nested, out var inner))
+            {
+                use = WorstUse(context, inner, known);
+                height = Math.Max(height, use.Height + 1);
+                loops |= use.Loops;
+            }
+
+            if (entry.Weight > 0)
+            {
+                weighted.Add(use);
+                continue;
+            }
+
+            stacks = Cap(stacks + use.Stacks);
+            steps = Cap(steps + 1 + use.Steps);
+        }
+
+        var rolls = Math.Clamp(table.Rolls, 0, LootTableDefinition.MaxRolls);
+        if (weighted.Count > 0)
+        {
+            stacks = Cap(stacks + (table.NoRepeats
+                ? weighted.Select(static use => use.Stacks).OrderDescending().Take(rolls).Sum()
+                : rolls * weighted.Max(static use => use.Stacks)));
+            var picks = table.NoRepeats ? Math.Min(rolls, weighted.Count) : rolls;
+            steps = Cap(steps + (table.NoRepeats
+                ? picks + weighted.Select(static use => use.Steps).OrderDescending().Take(picks).Sum()
+                : picks * (1 + weighted.Max(static use => use.Steps))));
+        }
+
+        return known[table.Id] = new LootUse(stacks, steps, height, loops);
+    }
+
+    private static long Cap(long value) => Math.Min(value, 1_000_000_000);
+
+    private readonly record struct LootUse(long Stacks, long Steps, int Height, bool Loops);
 
     private static void ValidateShop(ValidationContext context, ShopDefinition definition)
     {
