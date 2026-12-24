@@ -1,3 +1,5 @@
+using CryBits.Content;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Contracts.Commands;
@@ -44,6 +46,43 @@ public sealed class DialogueEffectTests
 
         Assert.Equal(InventoryState.Empty, zone.World.Read<InventoryState>(player));
         Assert.Equal(9u, Assert.Single(zone.Events<CommandRejectedEvent>().ToArray()).Sequence);
+    }
+
+    [Fact]
+    public void A_lesson_in_a_spell_already_known_is_not_paid_for()
+    {
+        var lesson = new DialogueChoice
+        {
+            Text = new LocalizationKey("dialogue.lesson"),
+            Effects =
+            [
+                new TakeItemEffect(DialogueQuestTestKit.Pelt, 5),
+                new LearnSpellEffect("bolt"),
+            ],
+        };
+        var bolt = new SpellDefinition
+        {
+            Id = new ContentId<SpellDefinition>(Guid.Parse("e2201000-0000-4000-8000-0000000000aa")),
+            Name = new LocalizationKey("spell.bolt"),
+            Key = "bolt",
+        };
+        var content = DialogueQuestTestKit.NewContent([lesson]);
+        content = content.WithDefinitions(content.Definitions with
+        {
+            Spells = new DefinitionCatalog<SpellDefinition>([bolt]),
+        });
+        var zone = new DialogueQuestZone(content);
+        var paid = InventoryState.Empty.WithSlot(0, new ItemStack(DialogueQuestTestKit.Pelt, 5));
+        var player = Talk(zone, 1, paid);
+        Assert.True(Spellbook.Empty.TryLearn(bolt.Id, out var book));
+        zone.World.Add(player, book);
+
+        Choose(zone, player, sequence: 9);
+
+        Assert.Equal(paid, zone.World.Read<InventoryState>(player));
+        Assert.Equal(
+            CommandRejectionReason.RequirementNotMet,
+            Assert.Single(zone.Events<CommandRejectedEvent>().ToArray()).Reason);
     }
 
     [Fact]
