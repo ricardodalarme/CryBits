@@ -1425,6 +1425,7 @@ internal static class DefinitionMapper
             Tint = MapColor(diagnostics, dto.Tint, source),
             Unattackable = dto.Unattackable ?? false,
             Boss = dto.Boss ?? false,
+            LootEveryKill = dto.LootEveryKill ?? false,
             Faction = dto.Faction ?? string.Empty,
             Enemies = [.. dto.Enemies ?? []],
             Weapon = MapWeapon(diagnostics, dto.Weapon, source),

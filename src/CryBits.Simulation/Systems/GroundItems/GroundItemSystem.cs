@@ -1,4 +1,7 @@
 using CryBits.Core.History;
+using CryBits.Simulation.Systems.Quests;
+using CryBits.Core.Collections;
+using CryBits.Content.Localization;
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
 using CryBits.Simulation.Conditions;
@@ -89,6 +92,7 @@ public sealed class GroundItemSystem : ISystem
     private readonly IItemHistoryJournal? _history;
     private readonly IPartyQuery? _parties;
     private readonly VariableStore? _variables;
+    private readonly IGameDay? _day;
     private readonly List<LootResult> _rolled = [];
     private readonly int _despawnTicks;
     private readonly List<EntityHandle> _removing = [];
@@ -115,13 +119,15 @@ public sealed class GroundItemSystem : ISystem
     /// <param name="history">The item history port, or <see langword="null"/> when history is off.</param>
     /// <param name="parties">The party query that lets party members share loot ownership, or <see langword="null"/>.</param>
     /// <param name="variables">The variables loot conditions read, or <see langword="null"/> when the game has none.</param>
+    /// <param name="day">Which real day it is, for boss loot; without it a boss pays on every kill.</param>
     public GroundItemSystem(
         IInventoryReservationQuery? reservations = null,
         int despawnTicks = DefaultDespawnTicks,
         IItemCustodyJournal? custody = null,
         IItemHistoryJournal? history = null,
         IPartyQuery? parties = null,
-        VariableStore? variables = null)
+        VariableStore? variables = null,
+        IGameDay? day = null)
     {
         _reservations = reservations;
         _despawnTicks = despawnTicks;
@@ -129,6 +135,7 @@ public sealed class GroundItemSystem : ISystem
         _history = history;
         _parties = parties;
         _variables = variables;
+        _day = day;
     }
 
     /// <inheritdoc />
@@ -493,18 +500,19 @@ public sealed class GroundItemSystem : ISystem
 
             if (definition.Boss)
             {
-                CollectHelpers(world, death.Entity, position.Map);
-                if (_helpers.Count > 0)
+                CollectHelpers(world, death.Entity, death.Killer, position.Map);
+                foreach (var helper in _helpers)
                 {
-                    foreach (var helper in _helpers)
+                    if (!definition.LootEveryKill && !PayToday(context, world, death.Entity, helper, definition))
                     {
-                        var key = world.Entities.Key(helper);
-                        DropLoot(context, world, definition, ref random, multiplier, helper, index, position, tick, key,
-                            personal: true, ownedUntil: 0, ref spawnIndex);
+                        continue;
                     }
 
-                    continue;
+                    DropLoot(context, world, definition, ref random, multiplier, helper, index, position, tick,
+                        world.Entities.Key(helper), personal: true, ownedUntil: 0, ref spawnIndex);
                 }
+
+                continue;
             }
 
             DropLoot(context, world, definition, ref random, multiplier, death.Killer, index, position, tick, lootOwner,
@@ -581,10 +589,45 @@ public sealed class GroundItemSystem : ISystem
         }
     }
 
+    // Once a day, remembered with the character like a finished daily quest.
+    private bool PayToday(
+        in SystemContext context,
+        World world,
+        EntityHandle boss,
+        EntityHandle player,
+        NpcDefinition definition)
+    {
+        if (_variables is null || _day is null)
+        {
+            return true;
+        }
+
+        var owner = world.Entities.Key(player);
+        var key = $"boss.{definition.Id.Value:N}";
+        var today = _day.Today;
+        if (_variables.GetNumber(VariableScope.Character, owner.Value, key) != today)
+        {
+            _variables.SetNumber(VariableScope.Character, owner.Value, key, today);
+            return true;
+        }
+
+        var text = context.Content.Localization.TryGet(new LocalizationKey("rpg.boss.paid"), out var said)
+            ? said
+            : "You already got this boss's loot today.";
+        context.Events?.Emit(new ChatMessageEvent(
+            boss, ChatChannel.System, FixedString256.From(text), context.Tick.Tick, owner));
+        return false;
+    }
+
     // Who helped: every player on the map who hurt it, and their party members there, such as a healer.
-    private void CollectHelpers(World world, EntityHandle boss, MapId map)
+    private void CollectHelpers(World world, EntityHandle boss, EntityHandle? killer, MapId map)
     {
         _helpers.Clear();
+        if (killer is { } last && world.Entities.IsAlive(last))
+        {
+            Add(last);
+        }
+
         if (!world.Has<NpcMind>(boss))
         {
             return;

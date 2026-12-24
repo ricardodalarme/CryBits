@@ -731,6 +731,11 @@ internal static class BuiltInSchemas
                 "Players see a large health bar with the phase, one phase for each 'health below' rule, and everyone who helped kill it gets loot of their own.",
                 static definition => definition.Boss,
                 static (definition, value) => definition with { Boss = value })
+            .Boolean(
+                "LootEveryKill", "Boss pays on every kill", "Behavior",
+                "Off, each player gets a boss's loot once per real day. Only for bosses.",
+                static definition => definition.LootEveryKill,
+                static (definition, value) => definition with { LootEveryKill = value })
             .Integer(
                 "LeashTiles", "Gives up after (tiles)", "Behavior",
                 "Led this far from where it appeared, it walks back and heals. Zero never does.",

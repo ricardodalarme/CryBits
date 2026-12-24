@@ -30,6 +30,10 @@ who calls their kind is fighting.
 
 ## Loot rules to know
 
+- Each player gets a boss's loot **once per real day**, so killing it again, or re-forming the party for a
+  fresh dungeon, pays nothing until tomorrow. The player is told so. Experience is still given. Turn on
+  **Boss pays on every kill** (`"lootEveryKill": true`) to change that.
+
 - A player must be on the boss's map when it falls. One who died and has not returned yet still counts.
 - A party member who never hurt it, such as a healer, counts only while a party member who did is in
   the party.
@@ -41,5 +45,5 @@ who calls their kind is fighting.
 
 ## Current limits
 
-No arena door, enrage timer, shield, damage list, daily or weekly loot limit, or stronger boss for more
+No arena door, enrage timer, shield, damage list, weekly loot limit, or stronger boss for more
 players.

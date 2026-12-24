@@ -9,6 +9,8 @@ using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Quests;
+using CryBits.Simulation.Variables;
 using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Simulation.Tests.Systems.Inventory;
 using System.Collections.Immutable;
@@ -702,6 +704,36 @@ public sealed class GroundItemSystemTests
         zone.AddCommand(new PickupItemCommand(alice, 2, brunas));
         zone.RunPhase(SystemPhase.GlobalDomain, 11);
         AssertRejected(zone, CommandRejectionReason.NotYourLoot);
+    }
+
+    /// <summary>A boss pays each player once a real day, however often it is killed again.</summary>
+    [Fact]
+    public void Boss_loot_is_paid_once_a_day()
+    {
+        var drops = ImmutableArray.Create(new LootEntry(GroundItemTestKit.Rock, 1000, 1, 1));
+        var content = GroundItemTestKit.NewContent(drops: drops, boss: true);
+        var day = new TestDay { Today = 7 };
+        var zone = new GroundZone(content, variables: new VariableStore(), day: day);
+        var alice = zone.AddPlayer(1, Tile);
+
+        int Stacks(int npcKey, long tick)
+        {
+            var npc = zone.AddNpc(npcKey, Tile, GroundItemTestKit.Looter);
+            Kill(zone, npc);
+            zone.StageEvent(new EntityDiedEvent(npc, alice, new Tick(tick)));
+            zone.RunPhase(SystemPhase.GlobalDomain, tick);
+            return Grounds(zone).Length;
+        }
+
+        Assert.Equal(1, Stacks(10, 1));
+        Assert.Equal(1, Stacks(11, 2));
+        day.Today = 8;
+        Assert.Equal(2, Stacks(12, 3));
+    }
+
+    private sealed class TestDay : IGameDay
+    {
+        public int Today { get; set; }
     }
 
     /// <summary>Monster loot belongs to its killer for the configured time, then anyone may take it.</summary>

@@ -102,6 +102,7 @@
     "map.wilds.name": "Old wilds",
     "rpg.copy.left_party": "You left the party, so you were sent outside.",
     "rpg.copy.party_ended": "Your party broke up, so you were sent outside.",
+    "rpg.boss.paid": "You already got this boss's loot today.",
     "rpg.copy.full": "That place is full right now. Try again soon.",
     "map.cave.name": "Cyclops cave",
     "tileset.nature.name": "Nature",

@@ -1,3 +1,5 @@
+using CryBits.Simulation.Systems.Quests;
+using CryBits.Simulation.Variables;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -209,12 +211,16 @@ internal sealed class GroundZone
     /// <param name="despawnTicks">The lifetime of a new stack, or a negative value for never.</param>
     /// <param name="custody">The durable item-custody seam, or <see langword="null"/>.</param>
     /// <param name="parties">Optional party registry for shared loot ownership.</param>
+    /// <param name="variables">Optional variables, where boss payments are remembered.</param>
+    /// <param name="day">Optional source of the real day.</param>
     internal GroundZone(
         ContentSnapshot content,
         IInventoryReservationQuery? reservations = null,
         int despawnTicks = GroundItemSystem.DefaultDespawnTicks,
         IItemCustodyJournal? custody = null,
-        IPartyQuery? parties = null)
+        IPartyQuery? parties = null,
+        VariableStore? variables = null,
+        IGameDay? day = null)
     {
         Content = content;
         World = GroundItemTestKit.NewWorld();
@@ -224,7 +230,7 @@ internal sealed class GroundZone
         Random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
 
         var descriptor = SystemDescriptor.FromInstance(
-            new GroundItemSystem(reservations, despawnTicks, custody, parties: parties));
+            new GroundItemSystem(reservations, despawnTicks, custody, parties: parties, variables: variables, day: day));
         Graph = SystemGraph.Build(World.Components, [descriptor], Boundary);
     }
 

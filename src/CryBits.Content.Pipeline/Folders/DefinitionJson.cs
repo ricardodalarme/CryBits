@@ -625,6 +625,11 @@ internal static class DefinitionJson
             json["boss"] = true;
         }
 
+        if (value.LootEveryKill)
+        {
+            json["lootEveryKill"] = true;
+        }
+
         if (value.Weapon is { } weapon)
         {
             json["weapon"] = WriteProfile(weapon);

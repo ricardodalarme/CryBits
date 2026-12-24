@@ -750,6 +750,8 @@ internal sealed class NpcDto
 
     public bool? Boss { get; set; }
 
+    public bool? LootEveryKill { get; set; }
+
     public string? Faction { get; set; }
 
     public List<string>? Enemies { get; set; }
