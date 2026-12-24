@@ -13,6 +13,7 @@ public sealed class SheetPatternTests
     [InlineData(576, 384, SheetPatternKind.RpgMakerEight)]
     [InlineData(384, 256, SheetPatternKind.RpgMakerEight)]
     [InlineData(128, 192, SheetPatternKind.RpgMakerXp)]
+    [InlineData(384, 768, SheetPatternKind.Walk3x4)]
     [InlineData(64, 16, SheetPatternKind.Strip)]
     public void The_size_of_an_image_suggests_its_layout(int width, int height, SheetPatternKind expected) =>
         Assert.Equal(expected, SheetPatterns.Guess(width, height).Pattern);

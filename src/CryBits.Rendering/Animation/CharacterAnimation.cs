@@ -77,4 +77,10 @@ public static class CharacterAnimationNames
 /// </summary>
 /// <param name="Animation">The animation to play.</param>
 /// <param name="StartTick">The shared animation clock tick at which it started.</param>
-public readonly record struct CharacterAnimationCue(CharacterAnimation Animation, ulong StartTick);
+/// <param name="AttackStartTick">
+/// When the attack a hit reaction interrupted had started. A sheet with no hurt clip goes on with it.
+/// </param>
+public readonly record struct CharacterAnimationCue(
+    CharacterAnimation Animation,
+    ulong StartTick,
+    ulong? AttackStartTick = null);

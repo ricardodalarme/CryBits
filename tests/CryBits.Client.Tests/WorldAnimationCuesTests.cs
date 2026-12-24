@@ -37,6 +37,19 @@ public sealed class WorldAnimationCuesTests
         Assert.Null(cues.CueFor(Self));
     }
 
+    /// <summary>Being hit remembers the swing it interrupted, through more than one hit.</summary>
+    [Fact]
+    public void A_hit_keeps_when_the_interrupted_attack_started()
+    {
+        var cues = new WorldAnimationCues();
+
+        cues.Record(ClientEvent.Damage(1, Self, Spider, 12, critical: false), tick: 10);
+        cues.Record(ClientEvent.Damage(2, Spider, Self, 3, critical: false), tick: 11);
+        cues.Record(ClientEvent.Damage(3, Spider, Self, 3, critical: false), tick: 12);
+
+        Assert.Equal(new CharacterAnimationCue(CharacterAnimation.Hurt, 12, 10), cues.CueFor(Self));
+    }
+
     /// <summary>A respawn stops a death clip that is still running, but an early death event is kept.</summary>
     [Fact]
     public void A_death_cue_ends_when_the_entity_comes_back_to_life()

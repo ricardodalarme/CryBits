@@ -1,4 +1,7 @@
+using Avalonia.Automation;
+using Avalonia.Controls;
 using Avalonia.Headless;
+using Avalonia.VisualTree;
 using CryBits.Content.Assets;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Core.Hashing;
@@ -165,6 +168,59 @@ public sealed class AnimationEditorTests : IDisposable
         Assert.True(module.Wearables.First().IsWorn);
         Directory.Delete(game, recursive: true);
     });
+
+    [Fact]
+    public Task The_boxes_keep_showing_their_choice_after_the_sheet_changes() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var game = StarterGameCopy.Create();
+        using var provider = Build(out var shell);
+        await shell.OpenProjectAsync(game, ct);
+        var module = shell.Modules.OfType<AnimationsViewModel>().Single();
+        shell.SelectedModule = module;
+        var window = new ShellWindow { DataContext = shell, Width = 1440, Height = 900 };
+        window.Show();
+        AvaloniaTestHost.Pump();
+
+        // The spider has other animations than the knight, so the list is refilled.
+        foreach (var sheet in new[] { "knight.png", "spider.png", "look-armor.png", "knight.png" })
+        {
+            module.SelectedSheet = module.Sheets.Single(entry => entry.Name == sheet);
+            AvaloniaTestHost.Pump();
+            foreach (var name in new[] { "Animation", "Facing", "Class look", "Directions" })
+            {
+                Assert.True(Box(window, name).SelectedItem is not null, $"{name} is blank for {sheet}");
+            }
+        }
+
+        module.NewName = "sit";
+        module.AddClipCommand.Execute(null);
+        AvaloniaTestHost.Pump();
+        Assert.Equal("sit", Box(window, "Animation").SelectedItem);
+        window.Close();
+        Directory.Delete(game, recursive: true);
+    });
+
+    [Fact]
+    public Task Changing_the_speed_of_a_body_says_which_layers_now_drift() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var game = StarterGameCopy.Create();
+        using var provider = Build(out var shell);
+        await shell.OpenProjectAsync(game, ct);
+        var module = shell.Modules.OfType<AnimationsViewModel>().Single();
+        module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
+        module.SelectedClip = "attack";
+
+        module.Milliseconds = 500;
+
+        Assert.Contains(module.Report, line => line.Contains("look-weapon-sword.png): attack runs at a different speed.", StringComparison.Ordinal));
+        Assert.Contains("own animations", module.Report[0], StringComparison.Ordinal);
+        Directory.Delete(game, recursive: true);
+    });
+
+    private static ComboBox Box(Window window, string name) =>
+        window.GetVisualDescendants().OfType<ComboBox>().Single(box => AutomationProperties.GetName(box) == name);
 
     [Fact]
     public void A_layer_that_differs_is_reported_in_words()

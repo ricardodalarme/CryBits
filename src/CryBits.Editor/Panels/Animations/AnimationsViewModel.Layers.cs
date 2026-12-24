@@ -118,6 +118,8 @@ public sealed partial class AnimationsViewModel
             }
         }
 
+        _look = null;
+        OnPropertyChanged(nameof(SelectedLook));
         _look = _looks.FirstOrDefault(choice => choice.Look?.Id == chosen) ?? _looks[0];
         _wearables.Clear();
         foreach (var item in definitions.Items.Items)
@@ -200,7 +202,11 @@ public sealed partial class AnimationsViewModel
             lines.AddRange(problems.Select(problem => $"{other.Name} ({file}): {problem}"));
         }
 
-        if (lines.Count == 0 && others.Length > 0)
+        if (lines.Count > 0)
+        {
+            lines.Insert(0, "Each sheet worn with this one plays its own animations. Make the same change on the sheets below.");
+        }
+        else if (others.Length > 0)
         {
             lines.Add("Everything worn with this sheet matches it.");
         }

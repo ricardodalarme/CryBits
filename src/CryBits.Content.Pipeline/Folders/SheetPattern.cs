@@ -64,7 +64,7 @@ public static class SheetPatterns
     public static SheetCutOptions Guess(int width, int height)
     {
         if (width > 0 && height > 0 && width % 12 == 0 && height % 8 == 0
-            && width / 12 is 32 or 48 && height / 8 >= width / 12)
+            && width / 12 is 32 or 48 && height / 8 == width / 12)
         {
             return new SheetCutOptions(SheetPatternKind.RpgMakerEight);
         }
