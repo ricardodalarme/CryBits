@@ -36,6 +36,12 @@ public static class EffectTypes
     /// <summary>Removes a named status from the target.</summary>
     public const string RemoveStatus = "remove_status";
 
+    /// <summary>Teaches a spell.</summary>
+    public const string LearnSpell = "learn_spell";
+
+    /// <summary>Moves a target forward.</summary>
+    public const string Dash = "dash";
+
     /// <summary>Mutates a character or world variable or switch.</summary>
     public const string SetVariable = "set_variable";
 

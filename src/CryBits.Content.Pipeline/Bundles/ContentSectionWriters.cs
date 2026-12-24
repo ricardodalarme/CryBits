@@ -219,6 +219,7 @@ internal static class ContentSectionWriters
         WriteWeathers(writer, definitions.Weathers);
         WriteVariables(writer, definitions.Variables);
         WriteStatuses(writer, definitions.Statuses, registry);
+        WriteSpells(writer, definitions.Spells, registry);
 
         return writer.ToArray();
     }
@@ -458,6 +459,49 @@ internal static class ContentSectionWriters
             WriteEffectList(writer, definition.OnMaxStackEffects, registry);
             WriteEffectList(writer, definition.OnHitEffects, registry);
             WriteEffectList(writer, definition.WhenHitEffects, registry);
+        }
+    }
+
+    private static void WriteSpells(
+        SectionWriter writer,
+        DefinitionCatalog<SpellDefinition> spells,
+        EffectRegistry registry)
+    {
+        writer.WriteUInt32(checked((uint)spells.Count));
+        foreach (var spell in spells.All)
+        {
+            WriteCommon(writer, spell.Id.Value, spell.Name, spell.Description);
+            writer.WriteString(spell.Key);
+            writer.WriteGuid(spell.Icon.Value);
+            writer.WriteString(spell.School);
+            writer.WriteByte((byte)spell.Target);
+            writer.WriteInt32(spell.RangeTiles);
+            writer.WriteInt32(spell.RadiusTiles);
+            writer.WriteInt32(spell.MaxTargets);
+            writer.WriteInt32(spell.ManaCost);
+            writer.WriteInt32(spell.HealthCost);
+            WriteOptionalGuid(writer, spell.CostItem?.Value);
+            writer.WriteInt32(spell.CostItemCount);
+            writer.WriteInt32(spell.CastTicks);
+            writer.WriteInt32(spell.CooldownTicks);
+            writer.WriteString(spell.CooldownGroup);
+            writer.WriteBool(spell.MoveWhileCasting);
+            writer.WriteBool(spell.InterruptedByDamage);
+            writer.WriteInt32(spell.LearnAtLevel);
+            writer.WriteInt32(spell.ProjectileSpeed);
+            writer.WriteInt32(spell.ProjectilePierce);
+            writer.WriteBool(spell.ProjectileHoming);
+            writer.WriteGuid(spell.ProjectileSprite.Value);
+            writer.WriteGuid(spell.CastSound.Value);
+            writer.WriteUInt32(checked((uint)spell.Classes.Length));
+            foreach (var classId in spell.Classes)
+            {
+                writer.WriteGuid(classId.Value);
+            }
+
+            WriteEffectList(writer, spell.Effects, registry);
+            WriteEffectList(writer, spell.CasterEffects, registry);
+            writer.WriteString(ConditionJson.SerializeList(spell.Conditions));
         }
     }
 
@@ -975,6 +1019,14 @@ internal static class ContentSectionWriters
             case RemoveStatusEffect remove:
                 writer.WriteString(remove.Status);
                 writer.WriteByte((byte)remove.Category);
+                break;
+
+            case LearnSpellEffect learn:
+                writer.WriteString(learn.Spell);
+                break;
+
+            case DashEffect dash:
+                writer.WriteInt32(dash.Tiles);
                 break;
 
             case SetVariableEffect setVar:

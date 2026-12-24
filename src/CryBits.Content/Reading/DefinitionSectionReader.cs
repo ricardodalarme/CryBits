@@ -62,6 +62,7 @@ internal static class DefinitionSectionReader
         var weathers = ReadWeatherDefinitions(ref reader);
         var variables = ReadVariableDefinitions(ref reader);
         var statuses = ReadStatusDefinitions(ref reader, registry);
+        var spells = ReadSpellDefinitions(ref reader, registry);
 
         reader.EnsureEnd();
 
@@ -88,6 +89,7 @@ internal static class DefinitionSectionReader
                 Weathers = new DefinitionCatalog<WeatherDefinition>(weathers),
                 Variables = new DefinitionCatalog<VariableDefinition>(variables),
                 Statuses = new DefinitionCatalog<StatusDefinition>(statuses),
+                Spells = new DefinitionCatalog<SpellDefinition>(spells),
             };
         }
         catch (ArgumentException exception)
@@ -545,6 +547,21 @@ internal static class DefinitionSectionReader
             }
 
             return new RemoveStatusEffect(status, category);
+        }
+
+        if (effectType == typeof(LearnSpellEffect))
+        {
+            var spell = reader.ReadString();
+            return SpellDefinition.IsValidKey(spell)
+                ? new LearnSpellEffect(spell)
+                : throw new SectionDecodeException("A learn spell effect needs a spell key.", reader.Offset);
+        }
+
+        if (effectType == typeof(DashEffect))
+        {
+            var tiles = reader.ReadInt32();
+            RequirePositive(tiles, "dash tiles", reader.Offset);
+            return new DashEffect(tiles);
         }
 
         if (effectType == typeof(SetVariableEffect))
@@ -1357,6 +1374,65 @@ internal static class DefinitionSectionReader
                 OnMaxStackEffects = onMaxStack,
                 OnHitEffects = onHit,
                 WhenHitEffects = whenHit,
+            });
+        }
+
+        return builder.MoveToImmutable();
+    }
+
+    private static ImmutableArray<SpellDefinition> ReadSpellDefinitions(
+        ref SectionPayloadReader reader,
+        EffectRegistry registry)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 32);
+        var builder = ImmutableArray.CreateBuilder<SpellDefinition>(checked((int)count));
+        for (var i = 0; i < count; i++)
+        {
+            var (id, name, description) = ReadCommon(ref reader);
+            var spell = new SpellDefinition
+            {
+                Id = new ContentId<SpellDefinition>(RequireIdentity(id, "spell")),
+                Name = name,
+                Description = description,
+                Key = reader.ReadString(),
+                Icon = new AssetId(reader.ReadGuid()),
+                School = reader.ReadString(),
+                Target = ReadEnumValue<SpellTarget>(reader.ReadByte(), "spell target", reader.Offset),
+                RangeTiles = reader.ReadInt32(),
+                RadiusTiles = reader.ReadInt32(),
+                MaxTargets = reader.ReadInt32(),
+                ManaCost = reader.ReadInt32(),
+                HealthCost = reader.ReadInt32(),
+                CostItem = ReadOptionalId<ItemDefinition>(ref reader),
+                CostItemCount = reader.ReadInt32(),
+                CastTicks = reader.ReadInt32(),
+                CooldownTicks = reader.ReadInt32(),
+                CooldownGroup = reader.ReadString(),
+                MoveWhileCasting = reader.ReadBool(),
+                InterruptedByDamage = reader.ReadBool(),
+                LearnAtLevel = reader.ReadInt32(),
+                ProjectileSpeed = reader.ReadInt32(),
+                ProjectilePierce = reader.ReadInt32(),
+                ProjectileHoming = reader.ReadBool(),
+                ProjectileSprite = new AssetId(reader.ReadGuid()),
+                CastSound = new AssetId(reader.ReadGuid()),
+            };
+
+            var classes = reader.ReadUInt32();
+            reader.EnsureCount(classes, 16);
+            var classIds = ImmutableArray.CreateBuilder<ContentId<ClassDefinition>>(checked((int)classes));
+            for (var c = 0; c < classes; c++)
+            {
+                classIds.Add(new ContentId<ClassDefinition>(RequireIdentity(reader.ReadGuid(), "spell class")));
+            }
+
+            builder.Add(spell with
+            {
+                Classes = classIds.MoveToImmutable(),
+                Effects = ReadEffectList(ref reader, registry),
+                CasterEffects = ReadEffectList(ref reader, registry),
+                Conditions = ReadConditionList(ref reader),
             });
         }
 

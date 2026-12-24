@@ -226,6 +226,8 @@ public sealed partial class EffectRegistry
             .Register<WarpEffect>(EffectTypes.Warp)
             .Register<ApplyStatusEffect>(EffectTypes.ApplyStatus)
             .Register<RemoveStatusEffect>(EffectTypes.RemoveStatus)
+            .Register<LearnSpellEffect>(EffectTypes.LearnSpell)
+            .Register<DashEffect>(EffectTypes.Dash)
             .Register<SetVariableEffect>(EffectTypes.SetVariable)
             .Register<FullRestoreEffect>(EffectTypes.FullRestore)
             .Register<DrainEffect>(EffectTypes.Drain)

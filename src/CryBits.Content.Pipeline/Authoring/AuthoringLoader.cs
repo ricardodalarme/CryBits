@@ -28,6 +28,7 @@ namespace CryBits.Content.Pipeline.Authoring;
 /// <param name="Weathers">The mapped weathers.</param>
 /// <param name="Variables">The mapped variables.</param>
 /// <param name="Statuses">The mapped status effects.</param>
+/// <param name="Spells">The mapped spells.</param>
 /// <param name="Maps">The mapped map drafts.</param>
 /// <param name="Rules">The mapped game rules.</param>
 /// <param name="FallbackLocale">The localization fallback locale.</param>
@@ -53,6 +54,7 @@ internal sealed record LoadedAuthoring(
     ImmutableArray<WeatherDefinition> Weathers,
     ImmutableArray<VariableDefinition> Variables,
     ImmutableArray<StatusDefinition> Statuses,
+    ImmutableArray<SpellDefinition> Spells,
     ImmutableArray<MapMapper.MapDraft> Maps,
     GameRules Rules,
     string FallbackLocale,
@@ -139,6 +141,7 @@ internal static class AuthoringLoader
         var weathers = new List<WeatherDefinition>();
         var variables = new List<VariableDefinition>();
         var statuses = new List<StatusDefinition>();
+        var spells = new List<SpellDefinition>();
 
         string[] contentRoots = [authoringRoot, .. overlays ?? []];
         foreach (var root in contentRoots)
@@ -169,6 +172,7 @@ internal static class AuthoringLoader
                 weathers.AddRange(mapped.Weathers);
                 variables.AddRange(mapped.Variables);
                 statuses.AddRange(mapped.Statuses);
+                spells.AddRange(mapped.Spells);
             }
         }
 
@@ -248,6 +252,7 @@ internal static class AuthoringLoader
             [.. weathers],
             [.. variables],
             [.. statuses],
+            [.. spells],
             [.. maps],
             rules.Rules,
             rules.FallbackLocale,

@@ -78,6 +78,69 @@ internal static class EffectRules
 
         ValidateVariables(context);
         ValidateStatuses(context);
+        ValidateSpells(context);
+    }
+
+    private static void ValidateSpells(ValidationContext context)
+    {
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var spell in context.Definitions.Spells.All)
+        {
+            var source = ValidationSources.Definition("spell", spell.Id.Value);
+            void Refuse(string message) =>
+                context.Error(ValidationCodes.InvalidLimit, FormattableString.Invariant($"Spell '{spell.Key}' {message}"), source);
+
+            if (!seen.Add(spell.Key))
+            {
+                context.Error(
+                    ValidationCodes.DuplicateId,
+                    FormattableString.Invariant($"Another spell already uses the key '{spell.Key}'. Choose a unique key."),
+                    source);
+            }
+
+            if (spell.RangeTiles is < 0 or > SpellDefinition.MaxTiles || spell.RadiusTiles is < 0 or > SpellDefinition.MaxTiles)
+            {
+                Refuse(FormattableString.Invariant($"range and radius must be 0 to {SpellDefinition.MaxTiles} tiles."));
+            }
+
+            if (spell.ManaCost < 0 || spell.HealthCost < 0 || spell.CostItemCount < 0 || spell.CastTicks < 0
+                || spell.CooldownTicks < 0 || spell.MaxTargets < 0 || spell.LearnAtLevel < 0
+                || spell.ProjectileSpeed < 0 || spell.ProjectilePierce < 0)
+            {
+                Refuse("has a number below zero.");
+            }
+
+            if (spell.ProjectileSpeed > 0 && spell.Target is not (SpellTarget.Enemy or SpellTarget.Direction))
+            {
+                Refuse("can throw a projectile only at an enemy or in a direction.");
+            }
+
+            if (spell.ProjectileHoming && (spell.Target != SpellTarget.Enemy || spell.ProjectileSpeed == 0))
+            {
+                Refuse("can follow a target only as a projectile aimed at an enemy.");
+            }
+
+            if (spell.CostItem is { } item)
+            {
+                ValidateItemReference(context, item, source, "cost");
+                if (spell.CostItemCount == 0)
+                {
+                    Refuse("names a cost item, so costItemCount must be above zero.");
+                }
+            }
+
+            foreach (var classId in spell.Classes)
+            {
+                if (!context.Definitions.Classes.TryGet(classId, out _))
+                {
+                    Refuse(FormattableString.Invariant($"names the class '{classId.Value:D}', which does not exist."));
+                }
+            }
+
+            ValidateEffectList(context, spell.Effects, source, "effects");
+            ValidateEffectList(context, spell.CasterEffects, source, "casterEffects");
+            ConditionRules.Validate(context, spell.Conditions, source, "conditions");
+        }
     }
 
     private static void ValidateStatuses(ValidationContext context)
@@ -420,6 +483,21 @@ internal static class EffectRules
                         source);
                 }
 
+                break;
+
+            case LearnSpellEffect learn:
+                if (!context.Definitions.Spells.Items.Any(spell => spell.Key == learn.Spell))
+                {
+                    context.Error(
+                        ValidationCodes.InvalidEffect,
+                        FormattableString.Invariant($"The field '{field}.spell' names the spell '{learn.Spell}', which does not exist."),
+                        source);
+                }
+
+                break;
+
+            case DashEffect dash:
+                Positive(context, dash.Tiles, source, $"{field}.tiles", typeName);
                 break;
 
             case SetVariableEffect setVar:

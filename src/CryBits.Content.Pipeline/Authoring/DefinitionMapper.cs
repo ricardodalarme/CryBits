@@ -43,6 +43,7 @@ internal static class DefinitionMapper
     /// <param name="Weathers">The mapped weathers.</param>
     /// <param name="Variables">The mapped variables.</param>
     /// <param name="Statuses">The mapped statuses.</param>
+    /// <param name="Spells">The mapped spells.</param>
     internal readonly record struct Definitions(
         List<ClassDefinition> Classes,
         List<ItemDefinition> Items,
@@ -59,7 +60,8 @@ internal static class DefinitionMapper
         List<RarityDefinition> Rarities,
         List<WeatherDefinition> Weathers,
         List<VariableDefinition> Variables,
-        List<StatusDefinition> Statuses);
+        List<StatusDefinition> Statuses,
+        List<SpellDefinition> Spells);
 
     /// <summary>Maps one definition document.</summary>
     /// <param name="relativePath">The root-relative document path.</param>
@@ -178,6 +180,7 @@ internal static class DefinitionMapper
         var weathers = MapList(document.Weathers, relativePath, "weathers", diagnostics, MapWeather);
         var variables = MapList(document.Variables, relativePath, "variables", diagnostics, MapVariable);
         var statuses = MapList(document.Statuses, relativePath, "statuses", diagnostics, (dto, src, diag) => MapStatus(dto, src, diag, registry));
+        var spells = MapList(document.Spells, relativePath, "spells", diagnostics, (dto, src, diag) => MapSpell(dto, src, diag, registry));
 
         return new Definitions(
             classes,
@@ -195,7 +198,7 @@ internal static class DefinitionMapper
             rarities,
             weathers,
             variables,
-            statuses);
+            statuses, spells);
     }
 
     private static List<T> MapList<TDto, T>(
@@ -613,6 +616,82 @@ internal static class DefinitionMapper
             MaxValue = dto.MaxValue,
             ClientVisible = dto.ClientVisible ?? false,
             TrackLeaderboard = dto.TrackLeaderboard ?? false,
+        };
+    }
+
+    private static SpellDefinition? MapSpell(
+        SpellDto? dto,
+        string source,
+        CompileDiagnosticBag diagnostics,
+        EffectRegistry registry)
+    {
+        if (dto is null)
+        {
+            throw new InvalidOperationException("A spell entry is null.");
+        }
+
+        var id = AuthoringValues.RequiredGuid(diagnostics, dto.Id, source, "id");
+        if (id == Guid.Empty)
+        {
+            return null;
+        }
+
+        var key = AuthoringValues.Text(diagnostics, dto.Key, source, "key");
+        if (!SpellDefinition.IsValidKey(key))
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                FormattableString.Invariant($"Spell key '{key}' must be lowercase letters, digits, underscores, or dots."),
+                CompileSources.Entry(source, "key"),
+                "Use a key like 'fireball' or 'heal'.");
+            return null;
+        }
+
+        var classes = ImmutableArray.CreateBuilder<ContentId<ClassDefinition>>();
+        foreach (var entry in dto.Classes ?? [])
+        {
+            if (OptionalId<ClassDefinition>(diagnostics, entry, source, "classes") is { } classId)
+            {
+                classes.Add(classId);
+            }
+        }
+
+        AssetId Asset(string? text, string field) =>
+            AuthoringValues.OptionalGuid(diagnostics, text, source, field) is { } guid ? new AssetId(guid) : AssetId.Empty;
+
+        return new SpellDefinition
+        {
+            Id = new ContentId<SpellDefinition>(id),
+            Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
+            Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
+            Key = key,
+            Icon = Asset(dto.Icon, "icon"),
+            School = dto.School ?? string.Empty,
+            Target = string.IsNullOrWhiteSpace(dto.Target)
+                ? SpellTarget.Enemy
+                : AuthoringValues.Enum<SpellTarget>(diagnostics, dto.Target, source, "target"),
+            RangeTiles = dto.RangeTiles ?? 1,
+            RadiusTiles = dto.RadiusTiles ?? 0,
+            MaxTargets = dto.MaxTargets ?? 0,
+            ManaCost = dto.ManaCost ?? 0,
+            HealthCost = dto.HealthCost ?? 0,
+            CostItem = OptionalId<ItemDefinition>(diagnostics, dto.CostItem, source, "costItem"),
+            CostItemCount = dto.CostItemCount ?? 0,
+            CastTicks = dto.CastTicks ?? 0,
+            CooldownTicks = dto.CooldownTicks ?? 0,
+            CooldownGroup = dto.CooldownGroup ?? string.Empty,
+            MoveWhileCasting = dto.MoveWhileCasting ?? false,
+            InterruptedByDamage = dto.InterruptedByDamage ?? false,
+            LearnAtLevel = dto.LearnAtLevel ?? 0,
+            Classes = classes.ToImmutable(),
+            Effects = MapEffects(diagnostics, dto.Effects, source, registry),
+            CasterEffects = MapEffects(diagnostics, dto.CasterEffects, source, registry),
+            Conditions = MapConditions(diagnostics, dto.Conditions, source, "conditions"),
+            ProjectileSpeed = dto.ProjectileSpeed ?? 0,
+            ProjectilePierce = dto.ProjectilePierce ?? 0,
+            ProjectileHoming = dto.ProjectileHoming ?? false,
+            ProjectileSprite = Asset(dto.ProjectileSprite, "projectileSprite"),
+            CastSound = Asset(dto.CastSound, "castSound"),
         };
     }
 
@@ -1591,6 +1670,16 @@ internal static class DefinitionMapper
             return new ApplyStatusEffect(
                 EffectText(diagnostics, dto, "status", source),
                 EffectInt(diagnostics, dto, "durationTicks", source));
+        }
+
+        if (effectType == typeof(LearnSpellEffect))
+        {
+            return new LearnSpellEffect(EffectText(diagnostics, dto, "spell", source));
+        }
+
+        if (effectType == typeof(DashEffect))
+        {
+            return new DashEffect(EffectInt(diagnostics, dto, "tiles", source));
         }
 
         if (effectType == typeof(RemoveStatusEffect))

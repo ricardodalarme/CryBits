@@ -241,6 +241,7 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
             DefinitionKind.Weather => "weather",
             DefinitionKind.Variable => "variable",
             DefinitionKind.Status => "status",
+            DefinitionKind.Spell => "spell",
             _ => "definition",
         };
 }

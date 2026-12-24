@@ -50,6 +50,69 @@ internal sealed class DefinitionDocumentDto
     public List<WeatherDto>? Weathers { get; set; }
     public List<VariableDto>? Variables { get; set; }
     public List<StatusDto>? Statuses { get; set; }
+
+    public List<SpellDto>? Spells { get; set; }
+}
+
+internal sealed class SpellDto
+{
+    public string? Id { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? Description { get; set; }
+
+    public string? Key { get; set; }
+
+    public string? Icon { get; set; }
+
+    public string? School { get; set; }
+
+    public string? Target { get; set; }
+
+    public int? RangeTiles { get; set; }
+
+    public int? RadiusTiles { get; set; }
+
+    public int? MaxTargets { get; set; }
+
+    public int? ManaCost { get; set; }
+
+    public int? HealthCost { get; set; }
+
+    public string? CostItem { get; set; }
+
+    public int? CostItemCount { get; set; }
+
+    public int? CastTicks { get; set; }
+
+    public int? CooldownTicks { get; set; }
+
+    public string? CooldownGroup { get; set; }
+
+    public bool? MoveWhileCasting { get; set; }
+
+    public bool? InterruptedByDamage { get; set; }
+
+    public int? LearnAtLevel { get; set; }
+
+    public List<string>? Classes { get; set; }
+
+    public List<System.Text.Json.JsonElement>? Effects { get; set; }
+
+    public List<System.Text.Json.JsonElement>? CasterEffects { get; set; }
+
+    public List<System.Text.Json.JsonElement>? Conditions { get; set; }
+
+    public int? ProjectileSpeed { get; set; }
+
+    public int? ProjectilePierce { get; set; }
+
+    public bool? ProjectileHoming { get; set; }
+
+    public string? ProjectileSprite { get; set; }
+
+    public string? CastSound { get; set; }
 }
 
 internal sealed class StatusDto

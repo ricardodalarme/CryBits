@@ -69,6 +69,7 @@ internal static class ContentMaterializer
             Weathers = MaterializeCatalog(definitions.Weathers, DefinitionKind.Weather, overlay),
             Variables = MaterializeCatalog(definitions.Variables, DefinitionKind.Variable, overlay),
             Statuses = MaterializeCatalog(definitions.Statuses, DefinitionKind.Status, overlay),
+            Spells = MaterializeCatalog(definitions.Spells, DefinitionKind.Spell, overlay),
         };
 
         materializedDefinitions = MaterializeModuleCatalogs(definitions, materializedDefinitions, overlay);
@@ -114,6 +115,7 @@ internal static class ContentMaterializer
             Weathers = BuildCatalog<WeatherDefinition>(documents, DefinitionKind.Weather),
             Variables = BuildCatalog<VariableDefinition>(documents, DefinitionKind.Variable),
             Statuses = BuildCatalog<StatusDefinition>(documents, DefinitionKind.Status),
+            Spells = BuildCatalog<SpellDefinition>(documents, DefinitionKind.Spell),
         };
 
         foreach (var catalog in source.Definitions.ModuleCatalogs)

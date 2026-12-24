@@ -101,6 +101,11 @@ internal static class DefinitionJson
             all.Add(("statuses", value.Id.Value), Write(value, registry));
         }
 
+        foreach (var value in set.Spells.Items)
+        {
+            all.Add(("statuses", value.Id.Value), Write(value, registry));
+        }
+
         return all;
     }
 
@@ -130,6 +135,7 @@ internal static class DefinitionJson
             WeatherDefinition value => Write(value),
             VariableDefinition value => Write(value),
             StatusDefinition value => Write(value, registry),
+            SpellDefinition value => Write(value, registry),
             _ => throw new ArgumentException(
                 FormattableString.Invariant($"The definition type '{definition.GetType().Name}' has no authoring JSON writer."),
                 nameof(definition)),
@@ -372,6 +378,8 @@ internal static class DefinitionJson
                 ["durationTicks"] = apply.DurationTicks,
             },
             RemoveStatusEffect remove => WriteRemoveStatusEffect(remove),
+            LearnSpellEffect learn => new JsonObject { ["type"] = EffectTypes.LearnSpell, ["spell"] = learn.Spell },
+            DashEffect dash => new JsonObject { ["type"] = EffectTypes.Dash, ["tiles"] = dash.Tiles },
             SetVariableEffect setVar => new JsonObject
             {
                 ["type"] = EffectTypes.SetVariable,
@@ -928,6 +936,74 @@ internal static class DefinitionJson
         }
 
         return obj;
+    }
+
+    private static JsonObject Write(SpellDefinition value, EffectRegistry registry)
+    {
+        var json = Head(value.Id.Value, value.Name.Value, value.Description?.Value);
+        json["key"] = value.Key;
+        if (!value.Icon.IsEmpty)
+        {
+            json["icon"] = value.Icon.Value.ToString("D");
+        }
+
+        if (value.School.Length > 0)
+        {
+            json["school"] = value.School;
+        }
+
+        json["target"] = Name(value.Target);
+        json["rangeTiles"] = value.RangeTiles;
+        json["radiusTiles"] = value.RadiusTiles;
+        json["maxTargets"] = value.MaxTargets;
+        json["manaCost"] = value.ManaCost;
+        json["healthCost"] = value.HealthCost;
+        Optional(json, "costItem", value.CostItem?.Value.ToString("D"));
+        json["costItemCount"] = value.CostItemCount;
+        json["castTicks"] = value.CastTicks;
+        json["cooldownTicks"] = value.CooldownTicks;
+        if (value.CooldownGroup.Length > 0)
+        {
+            json["cooldownGroup"] = value.CooldownGroup;
+        }
+
+        json["moveWhileCasting"] = value.MoveWhileCasting;
+        json["interruptedByDamage"] = value.InterruptedByDamage;
+        json["learnAtLevel"] = value.LearnAtLevel;
+        if (!value.Classes.IsDefaultOrEmpty)
+        {
+            json["classes"] = Array(value.Classes, static c => JsonValue.Create(c.Value.ToString("D")));
+        }
+
+        if (!value.Effects.IsDefaultOrEmpty)
+        {
+            json["effects"] = Array(value.Effects, e => WriteEffect(e, registry));
+        }
+
+        if (!value.CasterEffects.IsDefaultOrEmpty)
+        {
+            json["casterEffects"] = Array(value.CasterEffects, e => WriteEffect(e, registry));
+        }
+
+        if (!value.Conditions.IsDefaultOrEmpty)
+        {
+            json["conditions"] = ConditionJson.WriteArray(value.Conditions);
+        }
+
+        json["projectileSpeed"] = value.ProjectileSpeed;
+        json["projectilePierce"] = value.ProjectilePierce;
+        json["projectileHoming"] = value.ProjectileHoming;
+        if (!value.ProjectileSprite.IsEmpty)
+        {
+            json["projectileSprite"] = value.ProjectileSprite.Value.ToString("D");
+        }
+
+        if (!value.CastSound.IsEmpty)
+        {
+            json["castSound"] = value.CastSound.Value.ToString("D");
+        }
+
+        return json;
     }
 
     private static JsonObject Write(StatusDefinition value, EffectRegistry registry)
