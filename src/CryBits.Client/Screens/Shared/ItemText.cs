@@ -106,6 +106,20 @@ public static class ItemText
             }
         }
 
+        if (item.Weapon is { } weapon)
+        {
+            var ticks = weapon.AttackTicks > 0 ? weapon.AttackTicks : context.Content.Rules.Combat.AttackCooldownTicks;
+            text.Append('\n').Append(context.Texts.Local("ui.item.weapon.shape." + weapon.Shape, weapon.Shape.ToString()));
+            text.Append('\n').Append(context.Texts.Format("ui.item.weapon.reach", "Reach {0}", weapon.RangeTiles));
+            if (ticks > 0)
+            {
+                text.Append('\n').Append(context.Texts.Format(
+                    "ui.item.weapon.speed",
+                    "{0} attacks per second",
+                    (30.0 / ticks).ToString("0.#", CultureInfo.CurrentCulture)));
+            }
+        }
+
         foreach (var effect in item.Effects)
         {
             text.Append('\n').Append(DescribeEffect(context, effect));
