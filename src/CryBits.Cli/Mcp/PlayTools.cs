@@ -510,6 +510,46 @@ public sealed class PlayTools(PlaySession game)
             ? Act(player, who => who.Session.AllocateStatAsync(kind, cancellationToken), cancellationToken)
             : throw new InvalidOperationException("Unknown attribute."));
 
+    /// <summary>Invites another nearby player into a party.</summary>
+    /// <param name="player">The player inviting.</param>
+    /// <param name="target">The other player's character name or #id.</param>
+    /// <param name="cancellationToken">Cancels the command.</param>
+    /// <returns>The inviter's state and messages.</returns>
+    [McpServerTool(Name = "party_invite"), Description("Invite another player in view into the party. They join with party_accept. A party shares experience and, on maps made one copy per party, the same private copy.")]
+    public Task<string> PartyInvite(
+        string player,
+        [Description("The other player's character name or #id")] string target,
+        CancellationToken cancellationToken = default) => Run(async () =>
+    {
+        Player who = game.Find(player);
+        ReplicaEntity partner = await WaitForPlayerAsync(who, target, cancellationToken).ConfigureAwait(false);
+        return await Act(player, p => p.Session.PartyInviteAsync(partner.Key, cancellationToken), cancellationToken).ConfigureAwait(false);
+    });
+
+    /// <summary>Accepts the party invite of another player in view.</summary>
+    /// <param name="player">The player accepting.</param>
+    /// <param name="leader">The inviter's character name or #id.</param>
+    /// <param name="cancellationToken">Cancels the command.</param>
+    /// <returns>The player's state and messages.</returns>
+    [McpServerTool(Name = "party_accept"), Description("Accept the party invite of another player in view.")]
+    public Task<string> PartyAccept(
+        string player,
+        [Description("The inviter's character name or #id")] string leader,
+        CancellationToken cancellationToken = default) => Run(async () =>
+    {
+        Player who = game.Find(player);
+        ReplicaEntity inviter = await WaitForPlayerAsync(who, leader, cancellationToken).ConfigureAwait(false);
+        return await Act(player, p => p.Session.PartyAcceptAsync(inviter.Key, cancellationToken), cancellationToken).ConfigureAwait(false);
+    });
+
+    /// <summary>Leaves the current party.</summary>
+    /// <param name="player">The player leaving.</param>
+    /// <param name="cancellationToken">Cancels the command.</param>
+    /// <returns>The player's state and messages.</returns>
+    [McpServerTool(Name = "party_leave"), Description("Leave the current party.")]
+    public Task<string> PartyLeave(string player, CancellationToken cancellationToken = default) => Run(() =>
+        Act(player, who => who.Session.PartyLeaveAsync(cancellationToken), cancellationToken));
+
     /// <summary>Invites another nearby player to trade.</summary>
     /// <param name="player">The player inviting.</param>
     /// <param name="target">The other player's character name or #id.</param>
