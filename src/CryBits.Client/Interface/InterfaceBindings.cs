@@ -152,6 +152,29 @@ public sealed class InterfaceBindings
     /// </summary>
     public Func<string, Action?>? DynamicActions { get; set; }
 
+    /// <summary>Adds another table's names.</summary>
+    /// <param name="other">The names to add.</param>
+    /// <exception cref="ArgumentException">A name is already declared.</exception>
+    public void Add(InterfaceBindings other)
+    {
+        ArgumentNullException.ThrowIfNull(other);
+        Merge(Values, other.Values);
+        Merge(Percents, other.Percents);
+        Merge(Flags, other.Flags);
+        Merge(Actions, other.Actions);
+        Merge(Lists, other.Lists);
+        Merge(GridDrops, other.GridDrops);
+        Merge(GridWaiting, other.GridWaiting);
+    }
+
+    private static void Merge<T>(Dictionary<string, T> into, Dictionary<string, T> from)
+    {
+        foreach (var (name, value) in from)
+        {
+            into.Add(name, value);
+        }
+    }
+
     /// <summary>Looks up a value name, checking the content-defined names when the fixed table misses.</summary>
     /// <param name="name">The name the screen uses.</param>
     /// <param name="value">The bound function when found.</param>

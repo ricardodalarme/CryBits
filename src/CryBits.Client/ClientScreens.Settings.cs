@@ -10,15 +10,18 @@ namespace CryBits.Client;
 public sealed partial class ClientScreens
 {
     private bool _settingsOpen;
-    private ClientOptionsStore? _optionsStore;
-    private ClientOptions _options = ClientOptions.Default;
-    private string _settingsMessage = string.Empty;
 
     /// <summary>The client options currently in effect.</summary>
-    public ClientOptions Options => _options;
+    public ClientOptions Options => _context.Options.Current;
+
+    private ClientOptions _options => _context.Options.Current;
 
     /// <summary>Raised after options that affect audio, scale or input bindings change.</summary>
-    public event Action<ClientOptions>? OptionsChanged;
+    public event Action<ClientOptions>? OptionsChanged
+    {
+        add => _context.Options.Changed += value;
+        remove => _context.Options.Changed -= value;
+    }
 
     /// <summary>Whether the settings window is open.</summary>
     public bool SettingsOpen
@@ -52,37 +55,37 @@ public sealed partial class ClientScreens
     /// <summary>Changes the master volume and saves the options.</summary>
     /// <param name="volume">The new volume; clamped to 0..1.</param>
     public void SetMasterVolume(float volume) =>
-        ApplyOptions(_options with { MasterVolume = ClientOptions.ClampVolume(volume, _options.MasterVolume) }, messageKey: "ui.settings.saved");
+        _context.Options.Apply(_options with { MasterVolume = ClientOptions.ClampVolume(volume, _options.MasterVolume) }, "ui.settings.saved");
 
     /// <summary>Changes the music volume share and saves the options.</summary>
     /// <param name="volume">The new share; clamped to 0..1.</param>
     public void SetMusicVolume(float volume) =>
-        ApplyOptions(_options with { MusicVolume = ClientOptions.ClampVolume(volume, _options.MusicVolume) }, messageKey: "ui.settings.saved");
+        _context.Options.Apply(_options with { MusicVolume = ClientOptions.ClampVolume(volume, _options.MusicVolume) }, "ui.settings.saved");
 
     /// <summary>Changes the sound-effect volume share and saves the options.</summary>
     /// <param name="volume">The new share; clamped to 0..1.</param>
     public void SetSoundVolume(float volume) =>
-        ApplyOptions(_options with { SoundVolume = ClientOptions.ClampVolume(volume, _options.SoundVolume) }, messageKey: "ui.settings.saved");
+        _context.Options.Apply(_options with { SoundVolume = ClientOptions.ClampVolume(volume, _options.SoundVolume) }, "ui.settings.saved");
 
     /// <summary>Sets the volume of the sounds of places and weather.</summary>
     public void SetAmbientVolume(float volume) =>
-        ApplyOptions(_options with { AmbientVolume = ClientOptions.ClampVolume(volume, _options.AmbientVolume) }, messageKey: "ui.settings.saved");
+        _context.Options.Apply(_options with { AmbientVolume = ClientOptions.ClampVolume(volume, _options.AmbientVolume) }, "ui.settings.saved");
 
     /// <summary>Switches lightning between flashes and a soft glow.</summary>
     public void ToggleReduceFlashing() =>
-        ApplyOptions(_options with { ReduceFlashing = !_options.ReduceFlashing }, messageKey: "ui.settings.saved");
+        _context.Options.Apply(_options with { ReduceFlashing = !_options.ReduceFlashing }, "ui.settings.saved");
 
     /// <summary>Switches weather between all of its particles and a third of them.</summary>
     public void ToggleLessWeather() =>
-        ApplyOptions(_options with { LessWeather = !_options.LessWeather }, messageKey: "ui.settings.saved");
+        _context.Options.Apply(_options with { LessWeather = !_options.LessWeather }, "ui.settings.saved");
 
     /// <summary>Shows every damage number, or only the ones that matter.</summary>
     public void ToggleSmallNumbers() =>
-        ApplyOptions(_options with { HideSmallNumbers = !_options.HideSmallNumbers }, messageKey: "ui.settings.saved");
+        _context.Options.Apply(_options with { HideSmallNumbers = !_options.HideSmallNumbers }, "ui.settings.saved");
 
     /// <summary>Switches all sound off or on.</summary>
     public void ToggleMute() =>
-        ApplyOptions(_options with { Mute = !_options.Mute }, messageKey: _options.Mute ? "ui.settings.unmuted" : "ui.settings.muted");
+        _context.Options.Apply(_options with { Mute = !_options.Mute }, _options.Mute ? "ui.settings.unmuted" : "ui.settings.muted");
 
     /// <summary>Cycles the interface scale preference between its minimum and maximum.</summary>
     public void CycleInterfaceScale()
@@ -90,104 +93,22 @@ public sealed partial class ClientScreens
         int next = _options.InterfaceScale >= Display.MaximumInterfaceScale
             ? Display.MinimumInterfaceScale
             : _options.InterfaceScale + 1;
-        ApplyOptions(_options with { InterfaceScale = next }, messageKey: "ui.settings.saved");
+        _context.Options.Apply(_options with { InterfaceScale = next });
     }
 
     /// <summary>Sets the interface scale preference and saves the options.</summary>
     /// <param name="scale">The scale preference; clamped to the supported range.</param>
     public void SetInterfaceScale(int scale) =>
-        ApplyOptions(_options with { InterfaceScale = Math.Clamp(scale, Display.MinimumInterfaceScale, Display.MaximumInterfaceScale) }, messageKey: "ui.settings.saved");
-
-    /// <summary>Returns the remembered position of one window for the current player and size.</summary>
-    /// <param name="window">The window element name.</param>
-    /// <param name="width">The window width in pixels.</param>
-    /// <param name="height">The window height in pixels.</param>
-    /// <returns>The saved position, or <see langword="null"/> when none was remembered.</returns>
-    public WindowPosition? WindowPositionFor(string window, int width, int height)
-    {
-        if (string.IsNullOrWhiteSpace(window) || width <= 0 || height <= 0)
-        {
-            return null;
-        }
-
-        return _options.Windows.TryGet(window, PlayerKeyText(), width, height, out WindowPosition position)
-            ? position
-            : null;
-    }
-
-    /// <summary>Remembers one window position for the current player and size and saves the options.</summary>
-    /// <param name="window">The window element name.</param>
-    /// <param name="width">The window width in pixels.</param>
-    /// <param name="height">The window height in pixels.</param>
-    /// <param name="x">The new horizontal position.</param>
-    /// <param name="y">The new vertical position.</param>
-    public void RememberWindowPosition(string window, int width, int height, float x, float y)
-    {
-        if (string.IsNullOrWhiteSpace(window)
-            || width <= 0
-            || height <= 0
-            || !float.IsFinite(x)
-            || !float.IsFinite(y))
-        {
-            return;
-        }
-
-        WindowLayout windows = _options.Windows.With(window, PlayerKeyText(), width, height, new WindowPosition(x, y));
-        SetOptions(_options with { Windows = windows }, notify: false);
-    }
-
-    private string PlayerKeyText() =>
-        _player.Key.IsEmpty ? string.Empty : _player.Key.Value.ToString("D");
-
-    private void ApplyOptions(ClientOptions options, string messageKey)
-    {
-        SetOptions(options, notify: true);
-        _settingsMessage = Local(messageKey, string.Empty);
-    }
-
-    private void SetOptions(ClientOptions options, bool notify)
-    {
-        ClientOptions next = options.Normalized();
-        _options = next;
-        if (_optionsStore is not null)
-        {
-            try
-            {
-                _optionsStore.Save(next);
-            }
-            catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-            {
-                _settingsMessage = Local("ui.settings.save_failed", "Could not save the options file.");
-            }
-        }
-
-        if (notify)
-        {
-            OptionsChanged?.Invoke(next);
-        }
-    }
+        _context.Options.Apply(_options with { InterfaceScale = Math.Clamp(scale, Display.MinimumInterfaceScale, Display.MaximumInterfaceScale) }, "ui.settings.saved");
 
     private string SettingsStatus()
     {
-        if (_settingsMessage.Length > 0)
+        if (_context.Options.Message.Length > 0)
         {
-            return _settingsMessage;
+            return _context.Options.Message;
         }
 
         return Local("ui.settings.hint", "Changes save automatically.");
-    }
-
-    internal string Local(string key, string fallback)
-    {
-        var localizationKey = new LocalizationKey(key);
-        return Content.Localization.TryGet(localizationKey, out string? text) ? text : fallback;
-    }
-
-    private string Format(string key, string fallback, params object[] arguments)
-    {
-        var localizationKey = new LocalizationKey(key);
-        string format = Content.Localization.TryGet(localizationKey, out string? text) ? text : fallback;
-        return string.Format(CultureInfo.InvariantCulture, format, arguments);
     }
 
     private void BindSettings(InterfaceBindings b)

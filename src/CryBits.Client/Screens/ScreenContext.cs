@@ -1,0 +1,101 @@
+using CryBits.Rendering.Views;
+using CryBits.Client.Interface;
+using CryBits.Client.Screens.Shared;
+using CryBits.Client.Session;
+using CryBits.Content.Catalogs;
+using CryBits.Core.Ids;
+
+namespace CryBits.Client.Screens;
+
+/// <summary>
+/// What every window can see, and nothing else. What two windows need beyond this is a small class of its
+/// own, reached with <see cref="Shared{T}"/>.
+/// </summary>
+public sealed class ScreenContext
+{
+    private readonly Dictionary<Type, object> _shared = [];
+    private readonly Func<ContentSnapshot> _content;
+    private readonly Action<ScreenPart> _added;
+
+    internal ScreenContext(
+        LiveClientSession session,
+        ReplicaWorld world,
+        ClientUiLocalPlayer player,
+        Func<ContentSnapshot> content,
+        Settings.ClientOptionsStore? options,
+        InterfaceBindings bindings,
+        Action<ScreenPart> added)
+    {
+        Session = session;
+        World = world;
+        Player = player;
+        _content = content;
+        _added = added;
+        Bindings = bindings;
+        Texts = new ScreenTexts(content);
+        Log = new ChatLog(Changed);
+        Options = new ClientPreferences(options, Texts, player);
+        Names = new EntityNames(world, content, Texts);
+        Requests = new ScreenRequests(Log, Changed);
+    }
+
+    /// <summary>The session requests are sent with.</summary>
+    public LiveClientSession Session { get; }
+
+    /// <summary>The replicated world.</summary>
+    public ReplicaWorld World { get; }
+
+    /// <summary>Who plays.</summary>
+    public ClientUiLocalPlayer Player { get; }
+
+    /// <summary>The game's content.</summary>
+    public ContentSnapshot Content => _content();
+
+    /// <summary>The player's replicated entity, once in the world.</summary>
+    public ReplicaEntity? Self => World.TryGet(Player.Key, out ReplicaEntity? entity) ? entity : null;
+
+    /// <summary>The player's own options.</summary>
+    public ClientPreferences Options { get; }
+
+    /// <summary>The game's texts.</summary>
+    public ScreenTexts Texts { get; }
+
+    /// <summary>The chat log and the large notices.</summary>
+    public ChatLog Log { get; }
+
+    /// <summary>The names of the items and characters.</summary>
+    public EntityNames Names { get; }
+
+    /// <summary>Requests, whose answers are applied on the game thread.</summary>
+    public ScreenRequests Requests { get; }
+
+    private InterfaceBindings Bindings { get; }
+
+    /// <summary>Marks every bound widget for the next refresh.</summary>
+    public void Changed() => Bindings.Changed();
+
+    /// <summary>
+    /// The one instance of a small class two windows need. A <see cref="ScreenPart"/> is also fed frames
+    /// and events, before the windows that asked for it.
+    /// </summary>
+    /// <typeparam name="T">The class.</typeparam>
+    /// <param name="create">Makes it the first time.</param>
+    public T Shared<T>(Func<ScreenContext, T> create)
+        where T : class
+    {
+        ArgumentNullException.ThrowIfNull(create);
+        if (_shared.TryGetValue(typeof(T), out object? existing))
+        {
+            return (T)existing;
+        }
+
+        T made = create(this);
+        _shared.Add(typeof(T), made);
+        if (made is ScreenPart part)
+        {
+            _added(part);
+        }
+
+        return made;
+    }
+}

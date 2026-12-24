@@ -1,0 +1,80 @@
+using CryBits.Client.Input;
+using CryBits.Client.Interface;
+
+namespace CryBits.Client.Screens;
+
+/// <summary>How a window behaves while it is open.</summary>
+public enum WindowKind
+{
+    /// <summary>Part of the screen: Escape leaves it alone.</summary>
+    Fixed,
+
+    /// <summary>Escape closes it; the game keys keep working.</summary>
+    Panel,
+
+    /// <summary>Escape closes it; while it is open the game keys do nothing and only WASD walks.</summary>
+    Modal,
+
+    /// <summary>Like <see cref="Modal"/>, with item squares the keyboard and gamepad move between.</summary>
+    Items,
+}
+
+/// <summary>
+/// One window of the game. A new window is a class like this and one <c>AddWindow</c> line on the client
+/// builder. Opening, closing, Escape and which keys reach whom are decided by the window list.
+/// </summary>
+/// <param name="context">What every window can see.</param>
+public abstract class ClientWindow(ScreenContext context) : ScreenPart(context)
+{
+    private bool _open;
+
+    /// <summary>Whether the window is on screen.</summary>
+    public virtual bool IsOpen
+    {
+        get => _open;
+        set
+        {
+            if (_open != value)
+            {
+                _open = value;
+                Context.Changed();
+            }
+        }
+    }
+
+    /// <summary>How the window behaves while open.</summary>
+    public virtual WindowKind Kind => WindowKind.Fixed;
+
+    /// <summary>The action whose key opens and closes the window.</summary>
+    public virtual InputAction ToggleAction => InputAction.None;
+
+    /// <summary>Whether the window lists the players around, so it is redrawn when they change.</summary>
+    public virtual bool ShowsNearbyPlayers => false;
+
+    /// <summary>Closes the window, as Escape does.</summary>
+    public virtual void Close() => IsOpen = false;
+
+    /// <summary>Takes the whole keyboard, as a text box or a question does.</summary>
+    /// <param name="keys">This frame's keys.</param>
+    /// <returns><see langword="true"/> when no one else may read this frame.</returns>
+    public virtual bool ReadCapturedKeys(ScreenKeys keys) => false;
+
+    /// <summary>Reads keys while the window is open and no item window is.</summary>
+    /// <param name="keys">This frame's keys.</param>
+    public virtual void ReadOpenKeys(ScreenKeys keys)
+    {
+    }
+
+    /// <summary>Reads keys while no window is in the way of the game.</summary>
+    /// <param name="keys">This frame's keys.</param>
+    public virtual void ReadWorldKeys(ScreenKeys keys)
+    {
+    }
+
+    /// <summary>A screen file was put on display; a window that reads typed text takes hold of its boxes.</summary>
+    /// <param name="screen">The screen's name.</param>
+    /// <param name="ui">The interface showing it.</param>
+    public virtual void Shown(string screen, GumInterface ui)
+    {
+    }
+}

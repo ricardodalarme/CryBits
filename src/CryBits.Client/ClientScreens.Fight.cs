@@ -1,58 +1,16 @@
 using CryBits.Content.Maps;
 using CryBits.Client.Interface;
-using CryBits.Core.Ids;
 
 namespace CryBits.Client;
 
-/// <summary>Tells the player when they walk into, or out of, a place where players can hurt them, and tracks combat state.</summary>
+/// <summary>Tells the player when they walk into, or out of, a place where players can hurt them.</summary>
 public sealed partial class ClientScreens
 {
     private bool _inDanger;
-    private long _combatUntilMs;
-
-    /// <summary>Gets whether the local player recently gave or took a hit and is still in combat.</summary>
-    public bool InCombat => CombatSecondsLeft > 0;
-
-    /// <summary>Gets the whole seconds remaining until the local player leaves combat, or zero when out of combat.</summary>
-    public int CombatSecondsLeft
-    {
-        get
-        {
-            var remainingMs = _combatUntilMs - Environment.TickCount64;
-            return remainingMs > 0 ? (int)((remainingMs + 999) / 1000) : 0;
-        }
-    }
-
-    /// <summary>Marks the local player as in combat for the game's configured combat duration.</summary>
-    internal void RecordCombat(EntityKey other)
-    {
-        var rules = Content.Rules.FairPlay;
-        var seconds = _world.TryGet(other, out var entity) && entity.Profile is not null ? rules.PlayerCombatSeconds : rules.CombatSeconds;
-        if (seconds <= 0)
-        {
-            return;
-        }
-
-        _combatUntilMs = Math.Max(_combatUntilMs, Environment.TickCount64 + (seconds * 1000L));
-        Bindings.Changed();
-    }
-
-    /// <summary>Clears the local player's combat timer (for example on death or disconnect).</summary>
-    internal void ClearCombat()
-    {
-        if (_combatUntilMs == 0)
-        {
-            return;
-        }
-
-        _combatUntilMs = 0;
-        Bindings.Changed();
-    }
-
     private void BindFight(InterfaceBindings b)
     {
-        b.Flags["player.in_combat"] = () => InCombat;
-        b.Values["player.combat_seconds"] = () => CombatSecondsLeft is > 0 and var left
+        b.Flags["player.in_combat"] = () => _combat.InCombat;
+        b.Values["player.combat_seconds"] = () => _combat.SecondsLeft is > 0 and var left
             ? Format("ui.fight.in_combat", "In combat ({0}s)", left)
             : _inDanger ? Local("ui.fight.danger_zone", "Danger zone") : string.Empty;
     }

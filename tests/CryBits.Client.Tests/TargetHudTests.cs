@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Shared;
 using CryBits.Client.Startup;
 using System.Text.Json;
 using CryBits.Client;
@@ -100,7 +101,7 @@ public sealed class TargetHudTests
         screens.Update();
 
         Assert.True(screens.Bindings.Flags["target.visible"]());
-        Assert.Equal(FirstNpc, screens.TargetKey);
+        Assert.Equal(FirstNpc, screens.Get<PlayerTarget>().Key);
         Assert.Equal("Forest spider", screens.Bindings.Values["target.name"]());
         Assert.Equal("Health 40/40", screens.Bindings.Values["target.health"]());
         Assert.Equal(100d, screens.Bindings.Percents["target.health_percent"]());
@@ -126,7 +127,7 @@ public sealed class TargetHudTests
         screens.Update();
 
         Assert.False(screens.Bindings.Flags["target.visible"]());
-        Assert.Equal(EntityKey.Empty, screens.TargetKey);
+        Assert.Equal(EntityKey.Empty, screens.Get<PlayerTarget>().Key);
         Assert.Equal(string.Empty, screens.Bindings.Values["target.name"]());
         Assert.Equal(string.Empty, screens.Bindings.Values["target.health"]());
         Assert.Equal(0d, screens.Bindings.Percents["target.health_percent"]());
@@ -155,12 +156,12 @@ public sealed class TargetHudTests
             map: ClientContentFixture.Map))).Applied);
         screens.Update();
 
-        Assert.True(screens.CycleTarget());
-        Assert.Equal(FirstNpc, screens.TargetKey);
-        Assert.True(screens.CycleTarget());
-        Assert.Equal(SecondNpc, screens.TargetKey);
-        Assert.True(screens.SelectTarget(FirstNpc));
-        Assert.Equal(FirstNpc, screens.TargetKey);
+        Assert.True(screens.Get<PlayerTarget>().Cycle());
+        Assert.Equal(FirstNpc, screens.Get<PlayerTarget>().Key);
+        Assert.True(screens.Get<PlayerTarget>().Cycle());
+        Assert.Equal(SecondNpc, screens.Get<PlayerTarget>().Key);
+        Assert.True(screens.Get<PlayerTarget>().Select(FirstNpc));
+        Assert.Equal(FirstNpc, screens.Get<PlayerTarget>().Key);
 
         // The target moves beyond the HUD's range: the next frame hides and forgets it.
         Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
@@ -181,7 +182,7 @@ public sealed class TargetHudTests
         screens.Update();
 
         Assert.False(screens.Bindings.Flags["target.visible"]());
-        Assert.Equal(EntityKey.Empty, screens.TargetKey);
+        Assert.Equal(EntityKey.Empty, screens.Get<PlayerTarget>().Key);
         Assert.Equal(string.Empty, screens.Bindings.Values["target.name"]());
     }
 
@@ -209,12 +210,12 @@ public sealed class TargetHudTests
         screens.Update();
 
         // Tab-select FirstNpc, then SecondNpc (2 tiles away, still within 2-tile attack reach).
-        Assert.True(screens.CycleTarget());
-        Assert.Equal(FirstNpc, screens.TargetKey);
-        Assert.True(screens.CycleTarget());
-        Assert.Equal(SecondNpc, screens.TargetKey);
+        Assert.True(screens.Get<PlayerTarget>().Cycle());
+        Assert.Equal(FirstNpc, screens.Get<PlayerTarget>().Key);
+        Assert.True(screens.Get<PlayerTarget>().Cycle());
+        Assert.Equal(SecondNpc, screens.Get<PlayerTarget>().Key);
 
-        ReplicaEntity? chosen = screens.ResolveAttackTarget(2 * WorldUnits.PerTile);
+        ReplicaEntity? chosen = screens.Get<PlayerTarget>().ResolveAttack(2 * WorldUnits.PerTile);
         Assert.NotNull(chosen);
         Assert.Equal(SecondNpc, chosen.Key);
 
@@ -236,8 +237,8 @@ public sealed class TargetHudTests
             map: ClientContentFixture.Map))).Applied);
         screens.Update();
 
-        Assert.Equal(SecondNpc, screens.TargetKey);
-        ReplicaEntity? fallback = screens.ResolveAttackTarget(2 * WorldUnits.PerTile);
+        Assert.Equal(SecondNpc, screens.Get<PlayerTarget>().Key);
+        ReplicaEntity? fallback = screens.Get<PlayerTarget>().ResolveAttack(2 * WorldUnits.PerTile);
         Assert.NotNull(fallback);
         Assert.Equal(FirstNpc, fallback.Key);
     }
@@ -265,15 +266,15 @@ public sealed class TargetHudTests
             map: ClientContentFixture.Map))).Applied);
         screens.Update();
 
-        Assert.True(screens.SelectTarget(SecondNpc));
+        Assert.True(screens.Get<PlayerTarget>().Select(SecondNpc));
         runtime.Publish(ClientEvent.Damage(101, FirstNpc, Local, 5, critical: false));
         screens.Update();
-        Assert.Equal(SecondNpc, screens.TargetKey);
+        Assert.Equal(SecondNpc, screens.Get<PlayerTarget>().Key);
 
-        screens.ClearTarget();
+        screens.Get<PlayerTarget>().Clear();
         runtime.Publish(ClientEvent.Damage(102, FirstNpc, Local, 5, critical: false));
         screens.Update();
-        Assert.Equal(FirstNpc, screens.TargetKey);
+        Assert.Equal(FirstNpc, screens.Get<PlayerTarget>().Key);
     }
 
     private static EntitySpawnSnapshot LocalSpawn(int tileX, int tileY) =>

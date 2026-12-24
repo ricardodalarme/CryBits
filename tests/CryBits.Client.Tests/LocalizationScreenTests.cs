@@ -19,17 +19,16 @@ namespace CryBits.Client.Tests;
 /// <summary>Client screen texts resolve through content localization in every shipped locale.</summary>
 public sealed class LocalizationScreenTests
 {
-    private static readonly string[] CoveredScreenFiles =
-    [
-        "ClientScreens.cs",
-        "ClientScreens.Target.cs",
-        "ClientScreens.Menus.cs",
-        "ClientScreens.Items.cs",
-        "ClientScreens.Quests.cs",
-        "ClientScreens.Dialogue.cs",
-        "ClientScreens.Settings.cs",
-        "ClientScreens.KeyBindings.cs",
-    ];
+    // Every file of the screens, so a new window is covered without being listed.
+    private static string[] CoveredScreenFiles()
+    {
+        string client = Path.Combine(RepositoryRoot(), "src", "CryBits.Client");
+        return
+        [
+            .. Directory.GetFiles(client, "ClientScreens*.cs"),
+            .. Directory.GetFiles(Path.Combine(client, "Screens"), "*.cs", SearchOption.AllDirectories),
+        ];
+    }
 
     [Fact]
     public void Every_ui_key_referenced_by_client_screens_exists_in_both_sample_locales()
@@ -146,9 +145,9 @@ public sealed class LocalizationScreenTests
             @"Pending\s*=\s*""[A-Za-z]",
         ];
 
-        foreach (string file in CoveredScreenFiles)
+        foreach (string file in CoveredScreenFiles())
         {
-            string text = File.ReadAllText(Path.Combine(root, "src", "CryBits.Client", file));
+            string text = File.ReadAllText(file);
             foreach (string pattern in patterns)
             {
                 Assert.False(
@@ -208,11 +207,8 @@ public sealed class LocalizationScreenTests
 
     private static SortedSet<string> ReferencedUiKeys()
     {
-        string root = RepositoryRoot();
         var keys = new SortedSet<string>(StringComparer.Ordinal);
-        foreach (string file in Directory.EnumerateFiles(
-            Path.Combine(root, "src", "CryBits.Client"),
-            "ClientScreens*.cs"))
+        foreach (string file in CoveredScreenFiles())
         {
             string text = File.ReadAllText(file);
             foreach (Match match in Regex.Matches(text, "\"(ui\\.[A-Za-z0-9_.]+)\""))

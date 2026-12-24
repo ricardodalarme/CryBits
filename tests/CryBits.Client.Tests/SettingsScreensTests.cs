@@ -195,20 +195,20 @@ public sealed class SettingsScreensTests
         using var fixture = new OfflineScreens();
         ClientScreens screens = fixture.Screens;
 
-        Assert.Null(screens.WindowPositionFor("PartyWindow", 1280, 720));
-        screens.RememberWindowPosition("PartyWindow", 1280, 720, 120, 80);
-        screens.RememberWindowPosition("PartyWindow", 1920, 1080, 260, 140);
-        screens.RememberWindowPosition("TradeWindow", 1280, 720, 40, 50);
+        Assert.Null(screens.Preferences.WindowPositionFor("PartyWindow", 1280, 720));
+        screens.Preferences.RememberWindowPosition("PartyWindow", 1280, 720, 120, 80);
+        screens.Preferences.RememberWindowPosition("PartyWindow", 1920, 1080, 260, 140);
+        screens.Preferences.RememberWindowPosition("TradeWindow", 1280, 720, 40, 50);
 
-        Assert.Equal(new WindowPosition(120, 80), screens.WindowPositionFor("PartyWindow", 1280, 720));
-        Assert.Equal(new WindowPosition(260, 140), screens.WindowPositionFor("PartyWindow", 1920, 1080));
-        Assert.Equal(new WindowPosition(40, 50), screens.WindowPositionFor("TradeWindow", 1280, 720));
-        Assert.Null(screens.WindowPositionFor("SettingsWindow", 1280, 720));
+        Assert.Equal(new WindowPosition(120, 80), screens.Preferences.WindowPositionFor("PartyWindow", 1280, 720));
+        Assert.Equal(new WindowPosition(260, 140), screens.Preferences.WindowPositionFor("PartyWindow", 1920, 1080));
+        Assert.Equal(new WindowPosition(40, 50), screens.Preferences.WindowPositionFor("TradeWindow", 1280, 720));
+        Assert.Null(screens.Preferences.WindowPositionFor("SettingsWindow", 1280, 720));
 
         fixture.Player.Key = Other;
-        Assert.Null(screens.WindowPositionFor("PartyWindow", 1280, 720));
-        screens.RememberWindowPosition("PartyWindow", 1280, 720, 10, 20);
-        Assert.Equal(new WindowPosition(10, 20), screens.WindowPositionFor("PartyWindow", 1280, 720));
+        Assert.Null(screens.Preferences.WindowPositionFor("PartyWindow", 1280, 720));
+        screens.Preferences.RememberWindowPosition("PartyWindow", 1280, 720, 10, 20);
+        Assert.Equal(new WindowPosition(10, 20), screens.Preferences.WindowPositionFor("PartyWindow", 1280, 720));
 
         ClientOptions saved = fixture.Store.Load();
         Assert.Equal(4, saved.Windows.Count);
@@ -223,11 +223,11 @@ public sealed class SettingsScreensTests
         Assert.Equal(new WindowPosition(first.X, first.Y), parsed.Position);
 
         using var reloadedLocal = new OfflineScreens(saved, Local);
-        Assert.Equal(new WindowPosition(120, 80), reloadedLocal.Screens.WindowPositionFor("PartyWindow", 1280, 720));
-        Assert.Equal(new WindowPosition(40, 50), reloadedLocal.Screens.WindowPositionFor("TradeWindow", 1280, 720));
+        Assert.Equal(new WindowPosition(120, 80), reloadedLocal.Screens.Preferences.WindowPositionFor("PartyWindow", 1280, 720));
+        Assert.Equal(new WindowPosition(40, 50), reloadedLocal.Screens.Preferences.WindowPositionFor("TradeWindow", 1280, 720));
         using var reloadedOther = new OfflineScreens(saved, Other);
-        Assert.Equal(new WindowPosition(10, 20), reloadedOther.Screens.WindowPositionFor("PartyWindow", 1280, 720));
-        Assert.Null(reloadedOther.Screens.WindowPositionFor("TradeWindow", 1280, 720));
+        Assert.Equal(new WindowPosition(10, 20), reloadedOther.Screens.Preferences.WindowPositionFor("PartyWindow", 1280, 720));
+        Assert.Null(reloadedOther.Screens.Preferences.WindowPositionFor("TradeWindow", 1280, 720));
     }
 
     [Fact]

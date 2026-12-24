@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Shared;
 using CryBits.Client.Startup;
 using CryBits.Client;
 using CryBits.Client.Events;
@@ -35,8 +36,8 @@ public sealed class FightScreensTests
                 () => ClientContentFixture.ItemSnapshot(),
                 store);
 
-            Assert.False(screens.InCombat);
-            Assert.Equal(0, screens.CombatSecondsLeft);
+            Assert.False(screens.Get<CombatState>().InCombat);
+            Assert.Equal(0, screens.Get<CombatState>().SecondsLeft);
             Assert.False(screens.Bindings.Flags["player.in_combat"]());
             Assert.Equal(string.Empty, screens.Bindings.Values["player.combat_seconds"]());
 
@@ -44,8 +45,8 @@ public sealed class FightScreensTests
             runtime.Publish(ClientEvent.Damage(10, Monster, Local, 12, critical: false));
             screens.Update();
 
-            Assert.True(screens.InCombat);
-            Assert.True(screens.CombatSecondsLeft > 0);
+            Assert.True(screens.Get<CombatState>().InCombat);
+            Assert.True(screens.Get<CombatState>().SecondsLeft > 0);
             Assert.True(screens.Bindings.Flags["player.in_combat"]());
             Assert.Contains("In combat", screens.Bindings.Values["player.combat_seconds"](), StringComparison.Ordinal);
 
@@ -58,8 +59,8 @@ public sealed class FightScreensTests
             runtime.Publish(ClientEvent.EntityDied(20, Local, Monster));
             screens.Update();
 
-            Assert.False(screens.InCombat);
-            Assert.Equal(0, screens.CombatSecondsLeft);
+            Assert.False(screens.Get<CombatState>().InCombat);
+            Assert.Equal(0, screens.Get<CombatState>().SecondsLeft);
         }
         finally
         {

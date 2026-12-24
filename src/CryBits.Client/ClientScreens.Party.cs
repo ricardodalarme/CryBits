@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Shared;
 using CryBits.Contracts.Events;
 using System.Globalization;
 using CryBits.Client.Events;
@@ -609,7 +610,7 @@ public sealed partial class ClientScreens
                 health = Local("ui.party.health_unknown", "HP --");
             }
 
-            string statuses = FormatPartyStatuses(member);
+            string statuses = StatusText.Summary(_context, member);
             rows.Add(new ListEntry(
                 string.Create(
                     CultureInfo.InvariantCulture,

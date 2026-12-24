@@ -1,3 +1,5 @@
+using CryBits.Client.Screens.CombatLog;
+using CryBits.Client.Screens.Shared;
 using CryBits.Client.Startup;
 using CryBits.Contracts.Events;
 using System.Globalization;
@@ -95,8 +97,8 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             Icon,
             _script,
             () => (GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height),
-            _screens.WindowPositionFor,
-            _screens.RememberWindowPosition);
+            _screens.Preferences.WindowPositionFor,
+            _screens.Preferences.RememberWindowPosition);
         _world = new WorldView(
             GraphicsDevice,
             _graph.Game,
@@ -363,7 +365,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
 
         if (_inputState.WasPressed(InputAction.CombatLog))
         {
-            _screens.CombatLogOpen = !_screens.CombatLogOpen;
+            _screens.Get<CombatLogWindow>().IsOpen = !_screens.Get<CombatLogWindow>().IsOpen;
         }
 
         if (_inputState.WasPressed(InputAction.Party))
@@ -388,7 +390,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
 
         bool itemWindows = _screens.InventoryOpen || _screens.EquipmentOpen || _screens.Shop is not null;
         bool overlayWindows = _screens.QuestLogOpen
-            || _screens.CombatLogOpen
+            || _screens.Get<CombatLogWindow>().IsOpen
             || _screens.PartyOpen
             || _screens.TradeOpen
             || _screens.SettingsOpen
@@ -434,12 +436,12 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
 
         if (!modal && _inputState.WasPressed(InputAction.TargetNext))
         {
-            _screens.CycleTarget();
+            _screens.Get<PlayerTarget>().Cycle();
         }
 
-        if (!modal && _inputState.WasPressed(InputAction.Attack) && _screens.ResolveAttackTarget(ReachUnits) is { } foe)
+        if (!modal && _inputState.WasPressed(InputAction.Attack) && _screens.Get<PlayerTarget>().ResolveAttack(ReachUnits) is { } foe)
         {
-            _screens.SelectTarget(foe.Key);
+            _screens.Get<PlayerTarget>().Select(foe.Key);
             _screens.Send(() => _graph.Session.AttackAsync(foe.Key));
         }
 
@@ -696,7 +698,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
     private void CloseOverlayAndItemWindows()
     {
         _screens.QuestLogOpen = false;
-        _screens.CombatLogOpen = false;
+        _screens.Get<CombatLogWindow>().IsOpen = false;
         _screens.PartyOpen = false;
         _screens.TradeOpen = false;
         _screens.SettingsOpen = false;

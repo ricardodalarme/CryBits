@@ -1,10 +1,13 @@
 using CryBits.Client.Startup;
 using CryBits.Contracts.Commands;
-using System.Text;
 using CryBits.Client.Session;
 using CryBits.Client.Interface;
 using CryBits.Client.Settings;
-using CryBits.Client;
+using CryBits.Client.Screens;
+using CryBits.Client.Screens.CombatLog;
+using CryBits.Client.Screens.Shared;
+using CryBits.Client.Screens.Statuses;
+using CryBits.Client.Screens.Target;
 using CryBits.Client.Events;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -21,24 +24,22 @@ namespace CryBits.Client;
 /// </summary>
 public sealed partial class ClientScreens
 {
+    private readonly ScreenContext _context;
+    private readonly List<ScreenPart> _parts = [];
+    private readonly InterfaceBindings _bindings = new();
+    private readonly ClientEventReader _events;
+    private readonly PlayerTarget _target;
+    private readonly CombatState _combat;
     private readonly LiveClientSession _session;
     private int? _minute;
     private readonly ReplicaWorld _world;
     private readonly ClientUiLocalPlayer _player;
     private readonly Func<ContentSnapshot> _content;
-    private readonly ClientEventReader _events;
-    private readonly List<string> _chat = [];
 
-    // The HUD chat label holds six lines of about 24 characters in the starter screen. Older messages
-    // are dropped from what is shown so the newest lines stay visible inside the fixed chat box.
-    private const int ChatLogLineBudget = 6;
-    private const int ChatLogCharactersPerLine = 24;
     private Func<Task>? _pending;
     private Task _running = Task.CompletedTask;
     private IReadOnlyList<CharacterSummary> _characters = [];
     private int _character;
-    private string _notice = string.Empty;
-    private long _noticeUntil;
     private string _status = string.Empty;
     private bool _inventoryOpen;
     private bool _equipmentOpen;
@@ -68,14 +69,26 @@ public sealed partial class ClientScreens
         _world = world;
         _player = player;
         _content = content;
-        _optionsStore = options;
-        _options = options?.Load() ?? ClientOptions.Default;
         _events = runtime.Events.Subscribe();
-        Bindings = Bind();
+        _context = new ScreenContext(session, world, player, content, options, _bindings, _parts.Add);
+        _target = PlayerTarget.Of(_context);
+        _combat = CombatState.Of(_context);
+        _parts.Add(new CombatLogWindow(_context));
+        _parts.Add(new StatusesWindow(_context));
+        _parts.Add(new TargetWindow(_context));
+        Bind(_bindings);
     }
 
+    /// <summary>The player's options.</summary>
+    public ClientPreferences Preferences => _context.Options;
+
+    /// <summary>One window, or one of the small classes windows share.</summary>
+    /// <typeparam name="T">Its class.</typeparam>
+    public T Get<T>()
+        where T : ScreenPart => _parts.OfType<T>().Single();
+
     /// <summary>The names screen files can use.</summary>
-    public InterfaceBindings Bindings { get; }
+    public InterfaceBindings Bindings => _bindings;
 
     /// <summary>The screen to show: <c>Login</c>, <c>Register</c>, <c>Recover</c>, <c>Characters</c>, <c>Account</c> or <c>Hud</c>.</summary>
     public string Screen { get; private set; } = "Login";
@@ -184,8 +197,12 @@ public sealed partial class ClientScreens
     {
         long snapshots = _session.SnapshotCount;
         var eventsRead = false;
-        ApplyCompletions();
-        ValidateTarget();
+        _context.Requests.Apply();
+        foreach (ScreenPart part in _parts)
+        {
+            part.BeginFrame();
+        }
+
         LeaveIfDisconnected();
 
         if (_running.IsCompleted)
@@ -199,13 +216,18 @@ public sealed partial class ClientScreens
             if (_pending is { } next)
             {
                 _pending = null;
-                _running = OnGameThread(next);
+                _running = _context.Requests.Run(next);
             }
         }
 
         while (_events.TryRead(out ClientEvent raised))
         {
             eventsRead = true;
+            foreach (ScreenPart part in _parts)
+            {
+                part.OnEvent(raised);
+            }
+
             Record(raised);
         }
 
@@ -214,12 +236,7 @@ public sealed partial class ClientScreens
         UpdatePartyWaiting();
         UpdateTradeWaiting();
 
-        bool noticeExpired = _noticeUntil != 0 && Environment.TickCount64 >= _noticeUntil;
-        if (noticeExpired)
-        {
-            _noticeUntil = 0;
-            _notice = string.Empty;
-        }
+        bool noticeExpired = _context.Log.Expire();
 
         bool snapshotChanged = false;
         if (snapshots != _lastSnapshotCount)
@@ -243,7 +260,7 @@ public sealed partial class ClientScreens
     private HudStamp CaptureHudStamp()
     {
         ReplicaEntity? self = Player;
-        ReplicaEntity? target = CurrentTarget();
+        ReplicaEntity? target = _target.Entity;
         int nearbyHash = 0;
         if (_partyOpen || _tradeOpen)
         {
@@ -360,66 +377,22 @@ public sealed partial class ClientScreens
     public void Say(string text) => Send(() => _session.SendChatAsync(text));
 
     /// <summary>Sends a request and shows its failure in the chat log.</summary>
-    public void Send(Func<Task<ClientCommandResult>> request) => _ = OnGameThread(() => ReportAsync(request));
+    public void Send(Func<Task<ClientCommandResult>> request) => _context.Requests.Send(request);
 
     /// <summary>Adds a line to the chat log.</summary>
-    public void Log(string line)
-    {
-        lock (_chat)
-        {
-            _chat.Add(line);
-            if (_chat.Count > 8)
-            {
-                _chat.RemoveAt(0);
-            }
-        }
-
-        Bindings.Changed();
-    }
-
-    /// <summary>The newest chat lines that fit inside the chat window.</summary>
-    /// <returns>The visible chat lines, oldest first, joined by newlines.</returns>
-    private string ChatLogText()
-    {
-        lock (_chat)
-        {
-            if (_chat.Count == 0)
-            {
-                return string.Empty;
-            }
-
-            int start = _chat.Count;
-            int lines = 0;
-            for (int index = _chat.Count - 1; index >= 0; index--)
-            {
-                int needed = Math.Max(1, (_chat[index].Length + ChatLogCharactersPerLine - 1) / ChatLogCharactersPerLine);
-                if (start < _chat.Count && lines + needed > ChatLogLineBudget)
-                {
-                    break;
-                }
-
-                lines += needed;
-                start = index;
-            }
-
-            var text = new StringBuilder();
-            for (int index = start; index < _chat.Count; index++)
-            {
-                if (text.Length > 0)
-                {
-                    text.Append('\n');
-                }
-
-                text.Append(_chat[index]);
-            }
-
-            return text.ToString();
-        }
-    }
+    public void Log(string line) => _context.Log.Add(line);
 
     /// <summary>The localized name of a definition, or its key.</summary>
-    public string Text(LocalizationKey key) =>
-        Content.Localization.TryGet(key, out string? value) ? value : key.Value;
+    public string Text(LocalizationKey key) => _context.Texts.Text(key);
+
+    internal string Local(string key, string fallback) => _context.Texts.Local(key, fallback);
+
+    private string Format(string key, string fallback, params object[] arguments) =>
+        _context.Texts.Format(key, fallback, arguments);
+
+    private string Friendly(string error) => _context.Texts.Friendly(error);
+
+    private Task OnGameThread(Func<Task> work) => _context.Requests.Run(work);
 
     /// <summary>
     /// The localized name of the map the local player stands on, with the time of day when the game has a
@@ -458,15 +431,6 @@ public sealed partial class ClientScreens
         Bindings.Changed();
     }
 
-    private async Task ReportAsync(Func<Task<ClientCommandResult>> request)
-    {
-        ClientCommandResult result = await request();
-        if (!result.Succeeded)
-        {
-            Log(result.Error!);
-        }
-    }
-
     private void Run(Func<Task> work)
     {
         if (_running.IsCompleted)
@@ -500,27 +464,18 @@ public sealed partial class ClientScreens
                         raised.Message ?? string.Empty));
                 break;
             case ClientEventKind.Damage:
-                RecordHitLine(raised);
                 var plain = (HitOutcome)raised.Detail is HitOutcome.Normal or HitOutcome.Critical;
                 if (raised.Subject == self && raised.Target != self)
                 {
-                    SelectTarget(raised.Target);
-                    RecordCombat(raised.Target);
                     Log(plain
                         ? Format("ui.chat.hit_dealt", "You hit {0} for {1}.", NameOf(raised.Target), raised.Amount)
-                        : HitLine(raised));
+                        : HitText.Of(_context, raised));
                 }
                 else if (raised.Target == self)
                 {
-                    if (TargetKey.IsEmpty)
-                    {
-                        SelectTarget(raised.Subject);
-                    }
-
-                    RecordCombat(raised.Subject);
                     Log(plain
                         ? Format("ui.chat.hit_taken", "{0} hits you for {1}.", NameOf(raised.Subject), raised.Amount)
-                        : HitLine(raised));
+                        : HitText.Of(_context, raised));
                 }
 
                 break;
@@ -585,19 +540,12 @@ public sealed partial class ClientScreens
                 CloseDialogue();
                 ClearPendingHotbar();
                 ResetTradeOnZoneChange();
-                ClearTarget();
-                ClearCombat();
                 break;
             case ClientEventKind.EntityDied when raised.Subject == self:
-                ClearTarget();
-                ClearCombat();
                 Log(Local("ui.chat.defeated", "You were defeated."));
                 Announce(Local(
                     "ui.notice.defeated",
                     "You were defeated!\nYou wake up back at the start."), 5);
-                break;
-            case ClientEventKind.EntityDied when raised.Subject == _targetKey:
-                ClearTarget();
                 break;
         }
     }
@@ -660,47 +608,20 @@ public sealed partial class ClientScreens
     /// <summary>Shows a large message in the middle of the screen for a while.</summary>
     /// <param name="text">The message.</param>
     /// <param name="seconds">How long it stays.</param>
-    public void Announce(string text, double seconds = 3)
+    public void Announce(string text, double seconds = 3) => _context.Log.Announce(text, seconds);
+
+    private string NameOf(EntityKey key) => _context.Names.Of(key);
+
+    private string ItemName(ContentId<ItemDefinition> id) => _context.Names.Item(id);
+
+    private void Bind(InterfaceBindings bindings)
     {
-        _notice = text;
-        Bindings.Changed();
-        _noticeUntil = Environment.TickCount64 + (long)(seconds * 1000);
-    }
-
-    private string NameOf(EntityKey key)
-    {
-        if (!_world.TryGet(key, out ReplicaEntity? entity))
-        {
-            return Local("ui.common.someone", "Someone");
-        }
-
-        if (entity.Profile is { } profile)
-        {
-            return profile.Name;
-        }
-
-        return entity.Npc is { } npc && Content.Definitions.Npcs.TryGet(npc, out var definition)
-            ? Text(definition.Name)
-            : Local("ui.common.someone", "Someone");
-    }
-
-    private string ItemName(ContentId<ItemDefinition> id) =>
-        Content.Definitions.Items.TryGet(id, out var item)
-            ? Text(item.Name)
-            : Local("ui.item.unknown", "Unknown item");
-
-    private InterfaceBindings Bind()
-    {
-        var bindings = new InterfaceBindings();
         BindMenus(bindings);
         BindLabels(bindings);
         BindPlayer(bindings);
         BindFight(bindings);
-        BindTarget(bindings);
-        BindStatuses(bindings);
         BindDialogue(bindings);
         BindQuests(bindings);
-        BindCombatLog(bindings);
         BindWindows(bindings);
         BindParty(bindings);
         BindTrade(bindings);
@@ -710,7 +631,12 @@ public sealed partial class ClientScreens
         bindings.DynamicPercents = ResolveDynamicPercent;
         bindings.DynamicFlags = ResolveDynamicFlag;
         bindings.DynamicActions = ResolveDynamicAction;
-        return bindings;
+        foreach (ScreenPart part in _parts)
+        {
+            var own = new InterfaceBindings();
+            part.Bind(own);
+            bindings.Add(own);
+        }
     }
 
     private void BindPlayer(InterfaceBindings b)
@@ -746,12 +672,12 @@ public sealed partial class ClientScreens
         Stat(b, "intelligence", AttributeKind.Intelligence, p => p.Intelligence);
         Stat(b, "agility", AttributeKind.Agility, p => p.Agility);
         Stat(b, "will", AttributeKind.Will, p => p.Will);
-        b.Values["chat.log"] = ChatLogText;
+        b.Values["chat.log"] = _context.Log.Text;
 
         b.Values["player.gold"] = () => Format("ui.hud.gold", "{0} gold", Gold());
         b.Values["map.name"] = MapName;
         b.Values["game.hint"] = () => string.Empty;
-        b.Values["game.notice"] = () => Environment.TickCount64 < _noticeUntil ? _notice : string.Empty;
+        b.Values["game.notice"] = () => _context.Log.Notice;
     }
 
     private void BindLabels(InterfaceBindings b)
@@ -772,7 +698,6 @@ public sealed partial class ClientScreens
         b.Values["hud.quest_log_title"] = () => Local("ui.hud.quest_log_title", "Quest log");
         b.Values["hud.party_button"] = () => Local("ui.hud.party_button", "Party (P)");
         b.Values["hud.trade_button"] = () => Local("ui.hud.trade_button", "Trade (T)");
-        b.Values["hud.target_title"] = () => Local("ui.hud.target_title", "Target");
         b.Values["hud.settings_button"] = () => Local("ui.hud.settings_button", "Options (O)");
         b.Values["hud.keys_button"] = () => Local("ui.hud.keys_button", "Keys (K)");
         b.Values["hud.settings_scale"] = () => Local("ui.hud.settings_scale", "Change");

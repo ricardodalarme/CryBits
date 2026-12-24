@@ -1,26 +1,28 @@
+using CryBits.Core.Ids;
 using System.Globalization;
 using System.Text;
 using CryBits.Client.Interface;
+using CryBits.Client.Screens.Shared;
 using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client;
+namespace CryBits.Client.Screens.Statuses;
 
 /// <summary>
-/// Active status icons, remaining time, stacks, tooltips, and click-to-cancel bindings
-/// for the local player HUD, target frame, and party roster.
+/// The status icons of the player and of the target: remaining time, stacks, tooltips, and click to
+/// cancel on the player's own.
 /// </summary>
-public sealed partial class ClientScreens
+public sealed class StatusesWindow(ScreenContext context) : ClientWindow(context)
 {
-    private const long TicksPerSecond = 20;
+    private readonly PlayerTarget _target = PlayerTarget.Of(context);
 
-    private void BindStatuses(InterfaceBindings bindings)
+    /// <inheritdoc />
+    public override void Bind(InterfaceBindings bindings)
     {
-        bindings.Lists["player.statuses"] = () => StatusSlotsFor(Player, isSelf: true);
-        bindings.Flags["player.statuses_visible"] = () => HasVisibleStatuses(Player);
-        bindings.Lists["target.statuses"] = () => StatusSlotsFor(CurrentTarget(), isSelf: false);
-        bindings.Flags["target.statuses_visible"] = () => CurrentTarget() is { } target && HasVisibleStatuses(target);
+        bindings.Lists["player.statuses"] = () => StatusSlotsFor(Context.Self, isSelf: true);
+        bindings.Flags["player.statuses_visible"] = () => HasVisibleStatuses(Context.Self);
+        bindings.Lists["target.statuses"] = () => StatusSlotsFor(_target.Entity, isSelf: false);
+        bindings.Flags["target.statuses_visible"] = () => _target.Entity is { } target && HasVisibleStatuses(target);
     }
 
     private bool HasVisibleStatuses(ReplicaEntity? entity) =>
@@ -38,7 +40,7 @@ public sealed partial class ClientScreens
         for (var i = 0; i < entries.Length; i++)
         {
             var entry = entries[i];
-            if (Content.Definitions.Statuses.TryGet(entry.StatusId, out var def))
+            if (Context.Content.Definitions.Statuses.TryGet(entry.StatusId, out var def))
             {
                 ordered.Add((entry, def));
             }
@@ -50,7 +52,7 @@ public sealed partial class ClientScreens
         }
 
         // Own effects first, then Positive, then Negative, then Neutral, then name order.
-        var selfKey = _player.Key;
+        var selfKey = Context.Player.Key;
         ordered.Sort((a, b) =>
         {
             var aOwn = a.Entry.Caster == selfKey ? 0 : 1;
@@ -70,90 +72,27 @@ public sealed partial class ClientScreens
             return string.Compare(a.Def.Key, b.Def.Key, StringComparison.Ordinal);
         });
 
-        var currentTick = (long)_world.LastServerTick;
+        var currentTick = (long)Context.World.LastServerTick;
         var rows = new List<ListEntry>(ordered.Count);
         foreach (var (entry, def) in ordered)
         {
             var statusId = entry.StatusId;
             var canCancel = isSelf && def.Polarity == StatusPolarity.Positive;
-            var seconds = RemainingSeconds(entry.ExpiresAtTick, currentTick);
+            var seconds = StatusText.RemainingSeconds(entry.ExpiresAtTick, currentTick);
             var badge = FormatStatusBadge(entry.Stacks, seconds);
             var tooltip = FormatStatusTooltip(def, entry, seconds, canCancel);
             var accent = def.Tint ?? StatusAccent(def.Polarity);
             AssetId? icon = def.Icon.IsEmpty ? null : def.Icon;
 
             rows.Add(new ListEntry(
-                Text(def.Name),
+                Context.Texts.Text(def.Name),
                 canCancel
-                    ? () => Send(() => _session.CancelStatusAsync(statusId))
+                    ? () => Context.Requests.Send(() => Context.Session.CancelStatusAsync(statusId))
                     : static () => { },
                 Slot: new ItemSlot(icon, badge, tooltip, Accent: accent)));
         }
 
         return rows;
-    }
-
-    private string FormatPartyStatuses(EntityKey memberKey)
-    {
-        if (!_world.TryGet(memberKey, out var entity) || entity.ActiveStatuses.IsEmpty)
-        {
-            return string.Empty;
-        }
-
-        var currentTick = (long)_world.LastServerTick;
-        var sb = new StringBuilder();
-        var count = 0;
-        foreach (var entry in entity.ActiveStatuses.Entries)
-        {
-            if (!Content.Definitions.Statuses.TryGet(entry.StatusId, out var def))
-            {
-                continue;
-            }
-
-            if (count > 0)
-            {
-                sb.Append(", ");
-            }
-
-            sb.Append(Text(def.Name));
-            if (entry.Stacks > 1)
-            {
-                sb.Append('x');
-                sb.Append(entry.Stacks.ToString(CultureInfo.InvariantCulture));
-            }
-
-            var seconds = RemainingSeconds(entry.ExpiresAtTick, currentTick);
-            if (seconds > 0)
-            {
-                sb.Append(' ');
-                sb.Append(seconds.ToString(CultureInfo.InvariantCulture));
-                sb.Append('s');
-            }
-
-            count++;
-            if (count >= 4)
-            {
-                break;
-            }
-        }
-
-        return count > 0 ? $"  [{sb}]" : string.Empty;
-    }
-
-    private static int RemainingSeconds(long expiresAtTick, long currentTick)
-    {
-        if (expiresAtTick <= 0)
-        {
-            return 0;
-        }
-
-        var remaining = expiresAtTick - currentTick;
-        if (remaining <= 0)
-        {
-            return 1;
-        }
-
-        return (int)((remaining + TicksPerSecond - 1) / TicksPerSecond);
     }
 
     private static string FormatStatusBadge(byte stacks, int seconds)
@@ -176,7 +115,7 @@ public sealed partial class ClientScreens
     private string FormatStatusTooltip(StatusDefinition def, ActiveStatusView entry, int seconds, bool canCancel)
     {
         var sb = new StringBuilder();
-        sb.Append(Text(def.Name));
+        sb.Append(Context.Texts.Text(def.Name));
         if (entry.Stacks > 1)
         {
             sb.Append(string.Create(CultureInfo.InvariantCulture, $" (x{entry.Stacks})"));
@@ -184,7 +123,7 @@ public sealed partial class ClientScreens
 
         if (def.Description is { } descKey)
         {
-            var desc = Text(descKey);
+            var desc = Context.Texts.Text(descKey);
             if (!string.IsNullOrWhiteSpace(desc))
             {
                 sb.AppendLine();
@@ -195,19 +134,19 @@ public sealed partial class ClientScreens
         if (entry.ShieldRemaining > 0)
         {
             sb.AppendLine();
-            sb.Append(Format("ui.status.shield", "Shield: {0}", entry.ShieldRemaining));
+            sb.Append(Context.Texts.Format("ui.status.shield", "Shield: {0}", entry.ShieldRemaining));
         }
 
         if (seconds > 0)
         {
             sb.AppendLine();
-            sb.Append(Format("ui.status.remaining", "{0}s remaining", seconds));
+            sb.Append(Context.Texts.Format("ui.status.remaining", "{0}s remaining", seconds));
         }
 
         if (canCancel)
         {
             sb.AppendLine();
-            sb.Append(Local("ui.status.cancel_hint", "Click to cancel"));
+            sb.Append(Context.Texts.Local("ui.status.cancel_hint", "Click to cancel"));
         }
 
         return sb.ToString();

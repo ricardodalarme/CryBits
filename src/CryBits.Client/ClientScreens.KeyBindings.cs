@@ -110,7 +110,7 @@ public sealed partial class ClientScreens
 
         InputActionMap map = _options.Bindings.ReplaceBinding(action, control);
         _bindingCaptureAction = null;
-        SetOptions(_options with { Bindings = map }, notify: true);
+        _context.Options.Apply(_options with { Bindings = map }, messageKey: null);
         _bindingsMessage = Format(
             "ui.keys.bound",
             "{0} is now {1}.",
@@ -123,7 +123,7 @@ public sealed partial class ClientScreens
     public void ResetBindings()
     {
         _bindingCaptureAction = null;
-        SetOptions(_options with { Bindings = InputActionMap.Default }, notify: true);
+        _context.Options.Apply(_options with { Bindings = InputActionMap.Default }, messageKey: null);
         _bindingsMessage = Local("ui.keys.reset", "Bindings reset to defaults.");
     }
 

@@ -1,23 +1,27 @@
 using System.Collections.Concurrent;
+using CryBits.Client.Session;
 
-namespace CryBits.Client;
+namespace CryBits.Client.Screens.Shared;
 
 /// <summary>
 /// Keeps screen state on the game thread. A request completes on whatever thread the network used, so
-/// everything after its <see langword="await"/> is queued here and applied by <see cref="Update"/>.
+/// everything after its <see langword="await"/> is queued here and applied by the next update.
 /// </summary>
 /// <remarks>
-/// Start every async screen flow with <see cref="OnGameThread"/>, and never use
-/// <c>ConfigureAwait(false)</c> inside one: that would move it off the game thread again.
+/// Start every async screen flow with <see cref="Run"/>, and never use <c>ConfigureAwait(false)</c>
+/// inside one: that would move it off the game thread again.
 /// </remarks>
-public sealed partial class ClientScreens
+public sealed class ScreenRequests(ChatLog log, Action changed)
 {
-    private readonly GameThreadQueue _gameThread = new();
+    private readonly GameThreadQueue _queue = new();
 
-    private Task OnGameThread(Func<Task> work)
+    /// <summary>Starts a flow whose continuations come back to the game thread.</summary>
+    /// <param name="work">The flow.</param>
+    public Task Run(Func<Task> work)
     {
+        ArgumentNullException.ThrowIfNull(work);
         SynchronizationContext? previous = SynchronizationContext.Current;
-        SynchronizationContext.SetSynchronizationContext(_gameThread);
+        SynchronizationContext.SetSynchronizationContext(_queue);
         try
         {
             return work();
@@ -28,21 +32,32 @@ public sealed partial class ClientScreens
         }
     }
 
-    // The context is current while draining, so a flow with several awaits comes back here each time.
-    private void ApplyCompletions()
+    /// <summary>Sends a request and shows its failure in the chat log.</summary>
+    /// <param name="request">The request.</param>
+    public void Send(Func<Task<ClientCommandResult>> request) => _ = Run(async () =>
     {
-        if (_gameThread.IsEmpty)
+        ClientCommandResult result = await request();
+        if (!result.Succeeded)
+        {
+            log.Add(result.Error!);
+        }
+    });
+
+    // The queue is current while draining, so a flow with several awaits comes back here each time.
+    internal void Apply()
+    {
+        if (_queue.IsEmpty)
         {
             return;
         }
 
         SynchronizationContext? previous = SynchronizationContext.Current;
-        SynchronizationContext.SetSynchronizationContext(_gameThread);
+        SynchronizationContext.SetSynchronizationContext(_queue);
         try
         {
-            if (_gameThread.Drain())
+            if (_queue.Drain())
             {
-                Bindings.Changed();
+                changed();
             }
         }
         finally

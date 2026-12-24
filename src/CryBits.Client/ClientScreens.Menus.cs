@@ -94,17 +94,6 @@ public sealed partial class ClientScreens
         }
     }
 
-    // Transport and handshake failures read like logs; a player needs to know what to do.
-    private string Friendly(string error) =>
-        error.Contains("unreachable", StringComparison.OrdinalIgnoreCase)
-            ? Local(
-                "ui.connection.unreachable",
-                "The server is not answering. Check that it is running, then try again.")
-            : error.Contains("credential", StringComparison.OrdinalIgnoreCase)
-                || error.Contains("protocol error", StringComparison.OrdinalIgnoreCase)
-                ? Local("ui.connection.bad_credentials", "Wrong user name or password.")
-                : error;
-
     private void BindMenus(InterfaceBindings b)
     {
         b.Values["client.status"] = () => Status;
@@ -133,12 +122,12 @@ public sealed partial class ClientScreens
         b.Actions["client.play"] = () => Play();
         b.Actions["client.logout"] = () =>
         {
-            if (InCombat && Content.Rules.FairPlay.LingerInCombat)
+            if (_combat.InCombat && Content.Rules.FairPlay.LingerInCombat)
             {
                 var why = Format(
                     "ui.fight.logout_blocked",
                     "In combat: wait {0}s before logging out.",
-                    CombatSecondsLeft);
+                    _combat.SecondsLeft);
                 Log(why);
                 Announce(why);
                 return;
@@ -146,7 +135,7 @@ public sealed partial class ClientScreens
 
             Run(async () =>
             {
-                ClearCombat();
+                _combat.Clear();
                 await _session.DisconnectAsync();
                 Open("Login");
             });
