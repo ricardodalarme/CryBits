@@ -133,6 +133,11 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
     public static DocumentPath UiDocument(UiDocumentId id) =>
         new(DocumentKind.UiDocument, DefinitionKind.None, id.Value, default, false, string.Empty, default);
 
+    /// <summary>The path of an asset's metadata.</summary>
+    /// <param name="id">The asset identity.</param>
+    public static DocumentPath Asset(AssetId id) =>
+        new(DocumentKind.Asset, DefinitionKind.None, id.Value, default, false, string.Empty, default);
+
     /// <summary>Creates the path of one definition document a module adds.</summary>
     /// <param name="definitionType">The definition type.</param>
     /// <param name="id">The definition identity.</param>
@@ -219,6 +224,7 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
             DocumentKind.Localization => FormattableString.Invariant(
                 $"localization/{Locale}/{Key.Value}"),
             DocumentKind.UiDocument => FormattableString.Invariant($"ui/{Id:D}"),
+            DocumentKind.Asset => FormattableString.Invariant($"asset/{Id:D}"),
             _ => "none",
         };
 

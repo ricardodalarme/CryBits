@@ -210,7 +210,7 @@ public static class CharacterAnimationPlayer
         int framesPerDirection = clip!.FramesPerDirection(sheet.Directions);
         int frame = IsMovement(animation)
             ? MovementFrame(asset, clip, direction, framesPerDirection, entity, shown, worldUnitsPerPixel)
-            : TimedFrame(asset, clip, direction, framesPerDirection, animation, cue, tick);
+            : TimedFrame(asset, clip, direction, animation, cue, tick);
 
         int frameIndex = clip.FrameIndices[(direction * framesPerDirection) + frame];
         AnimationFrame source = asset.Frames[frameIndex];
@@ -297,7 +297,6 @@ public static class CharacterAnimationPlayer
         AssetDescriptor asset,
         SpriteSheetAnimation clip,
         int direction,
-        int framesPerDirection,
         CharacterAnimation animation,
         CharacterAnimationCue? cue,
         ulong tick)
@@ -310,6 +309,24 @@ public static class CharacterAnimationPlayer
             elapsed = tick - active.StartTick;
         }
 
+        return PictureAt(asset, clip, direction, elapsed);
+    }
+
+    /// <summary>Gets which picture of one direction of a clip shows after a time on the shared clock.</summary>
+    /// <param name="asset">The asset that owns the clip's frames.</param>
+    /// <param name="clip">The clip.</param>
+    /// <param name="direction">The zero-based direction row.</param>
+    /// <param name="elapsed">The ticks since the clip started.</param>
+    /// <returns>
+    /// The zero-based picture within the direction. A clip that does not repeat stays on its last one.
+    /// </returns>
+    public static int PictureAt(AssetDescriptor asset, SpriteSheetAnimation clip, int direction, ulong elapsed)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(clip);
+        ArgumentNullException.ThrowIfNull(asset.SpriteSheet);
+
+        int framesPerDirection = clip.FramesPerDirection(asset.SpriteSheet.Directions);
         int total = 0;
         for (var frame = 0; frame < framesPerDirection; frame++)
         {

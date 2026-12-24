@@ -27,7 +27,7 @@ public sealed class ShellHeadlessTests
         window.Show();
         AvaloniaTestHost.Pump();
 
-        Assert.Equal(7, shell.Modules.Count);
+        Assert.Equal(8, shell.Modules.Count);
         foreach (var module in shell.Modules)
         {
             shell.SelectedModule = module;
@@ -75,6 +75,10 @@ public sealed class ShellHeadlessTests
         shell.SelectedModule = shell.Modules.Single(static module => module.Id == "assets");
         AvaloniaTestHost.Pump();
         Assert.IsType<AssetsModuleView>(FindModuleHost(window)!.Presenter?.Child);
+
+        shell.SelectedModule = shell.Modules.Single(static module => module.Id == "animations");
+        AvaloniaTestHost.Pump();
+        Assert.IsType<AnimationsModuleView>(FindModuleHost(window)!.Presenter?.Child);
 
         window.Close();
         AvaloniaTestHost.Pump();

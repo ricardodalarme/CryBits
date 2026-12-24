@@ -30,4 +30,7 @@ public enum DocumentKind : byte
 
     /// <summary>One typed UI document.</summary>
     UiDocument = 6,
+
+    /// <summary>The metadata of one asset: how a sheet is cut and animated.</summary>
+    Asset = 7,
 }

@@ -20,9 +20,9 @@ public sealed class ShellViewModelTests
         var gateway = new FakeContentStore();
         using var shell = CreateShell(gateway);
 
-        Assert.Equal(7, shell.Modules.Count);
+        Assert.Equal(8, shell.Modules.Count);
         Assert.Equal(
-            ["maps", "definitions", "tilesets", "assets", "localization", "rules", "validation"],
+            ["maps", "definitions", "tilesets", "assets", "animations", "localization", "rules", "validation"],
             shell.Modules.Select(static module => module.Id));
     }
 

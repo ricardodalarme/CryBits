@@ -216,6 +216,7 @@ public sealed class ProjectFolder
         SaveModuleDefinitions(draft, documents, removedModuleFiles, created);
         SaveLocalization(draft.Localization, documents);
         SaveRules(draft.Rules, documents);
+        SaveAssets(draft.Assets, documents);
         var maps = ChangedMaps(draft.Maps);
 
         var changed = documents.Keys.Concat(maps.Keys).Concat(removedModuleFiles)
@@ -522,18 +523,16 @@ public sealed class ProjectFolder
             _ => ("textures", "texture"),
         };
         var entry = new JsonObject { ["kind"] = kind };
-        var frames = use == AssetUse.Character ? CharacterFrames(source) : null;
-
         var name = System.IO.Path.GetFileNameWithoutExtension(source);
+        if (use == AssetUse.Character)
+        {
+            CutCharacter(source, name, entry);
+        }
+
         var path = $"{directory}/{name}{extension}";
         for (var number = 2; File.Exists(Full($"assets/{path}")); number++)
         {
             path = $"{directory}/{name}-{number}{extension}";
-        }
-
-        if (frames is not null)
-        {
-            entry["frames"] = frames;
         }
 
         var content = File.ReadAllBytes(source);
@@ -649,33 +648,66 @@ public sealed class ProjectFolder
         }
     }
 
-    private static JsonArray CharacterFrames(string source)
+    // A 3 by 4 sheet needs no animations: the game walks it as it is. Other sizes are cut here.
+    private void CutCharacter(string source, string name, JsonObject entry)
     {
         using var codec = SKCodec.Create(source)
             ?? throw new ProjectFolderException("The file is not an image that can be read.");
         var (width, height) = (codec.Info.Width, codec.Info.Height);
-        if (width % 3 != 0 || height % 4 != 0)
+        var guess = SheetPatterns.Guess(width, height);
+        // RPG Maker names a sheet of one character with a leading $.
+        if (guess.Pattern == SheetPatternKind.Walk3x4 && name.TrimStart('!').StartsWith('$'))
         {
-            throw new ProjectFolderException(
-                $"A character sheet has 3 columns and 4 rows of equal frames. {width}x{height} cannot be cut that way.");
+            guess = new SheetCutOptions(SheetPatternKind.RpgMakerSingle);
         }
 
-        return new JsonArray(
-        [
-            .. Enumerable.Range(0, 12).Select(index => (JsonNode)new JsonObject
-            {
-                ["x"] = index % 3 * (width / 3),
-                ["y"] = index / 3 * (height / 4),
-                ["width"] = width / 3,
-                ["height"] = height / 4,
-                ["durationTicks"] = 6,
-            }),
-        ]);
+        if (guess.Pattern == SheetPatternKind.Strip && width % height != 0)
+        {
+            throw new ProjectFolderException(
+                $"No character layout divides {width}x{height}. A sheet has 3 or 4 columns and 4 rows of equal pictures, or is one row of square ones.");
+        }
+
+        SheetCut cut;
+        try
+        {
+            cut = SheetPatterns.Build(SheetPatterns.Cut(width, height, guess));
+        }
+        catch (ArgumentException exception)
+        {
+            throw new ProjectFolderException(exception.Message, exception);
+        }
+
+        var first = cut.Frames[0];
+        var (pivotX, pivotY) = guess.Pattern == SheetPatternKind.Walk3x4
+            ? (0, 0)
+            : SheetPatterns.Pivot(first.Width, first.Height, Snapshot.Rules.TileSize);
+        var asset = new AssetDescriptor(
+            new AssetId(Guid.NewGuid()),
+            AssetKind.SpriteSheet,
+            ContentHash.From(File.ReadAllBytes(source)),
+            width,
+            height,
+            pivotX,
+            pivotY,
+            0,
+            cut.Frames,
+            guess.Pattern == SheetPatternKind.Walk3x4 ? null : cut.Sheet);
+        foreach (var (key, value) in SheetJson(asset))
+        {
+            entry[key] = value!.DeepClone();
+        }
     }
 
     private void RejectUnsupported(ContentSnapshot draft)
     {
-        if (!draft.Assets.Items.SequenceEqual(Snapshot.Assets.Items))
+        // Cuts, animations and pivot are edited here; adding and removing files is an import.
+        var sameFiles = draft.Assets.Count == Snapshot.Assets.Count && draft.Assets.Items.All(asset =>
+            Snapshot.Assets.TryGet(asset.Id, out var saved)
+            && saved.Kind == asset.Kind
+            && saved.ContentHash == asset.ContentHash
+            && saved.Width == asset.Width
+            && saved.Height == asset.Height);
+        if (!sameFiles)
         {
             throw new ProjectFolderException(
                 "Saving changes to images and sounds into a folder is not supported yet. Nothing was written; undo those changes to save the rest.");
@@ -720,6 +752,81 @@ public sealed class ProjectFolder
 
         var document = Load(documents, "rules.json");
         document.Merge(RulesJson.Write(Snapshot.Rules), RulesJson.Write(draft), document.Root, []);
+    }
+
+    private void SaveAssets(AssetCatalog draft, Dictionary<string, Document> documents)
+    {
+        foreach (var asset in draft.Items)
+        {
+            var saved = Snapshot.Assets.Get(asset.Id);
+            var (before, after) = (SheetJson(saved), SheetJson(asset));
+            if (ReferenceEquals(saved, asset) || JsonNode.DeepEquals(before, after))
+            {
+                continue;
+            }
+
+            var document = Load(documents, "assets.json");
+            var list = document.Root["assets"] as JsonArray ?? [];
+            var index = list.Select(static (node, at) => (node, at)).Where(pair =>
+                Guid.TryParse((string?)pair.node?["id"], out var id) && id == asset.Id.Value)
+                .Select(static pair => (int?)pair.at)
+                .FirstOrDefault()
+                ?? throw new ProjectFolderException(
+                    "assets.json no longer lists an edited sheet. Open the project again.");
+            document.Merge(before, after, (JsonObject)list[index]!, ["assets", index]);
+        }
+    }
+
+    // The fields of one assets.json entry that the editor changes.
+    private static JsonObject SheetJson(AssetDescriptor asset)
+    {
+        var json = new JsonObject();
+        if (asset.PivotX != 0)
+        {
+            json["pivotX"] = asset.PivotX;
+        }
+
+        if (asset.PivotY != 0)
+        {
+            json["pivotY"] = asset.PivotY;
+        }
+
+        if (!asset.Frames.IsEmpty)
+        {
+            json["frames"] = new JsonArray([.. asset.Frames.Select(static frame => (JsonNode)new JsonObject
+            {
+                ["x"] = frame.X,
+                ["y"] = frame.Y,
+                ["width"] = frame.Width,
+                ["height"] = frame.Height,
+                ["durationTicks"] = frame.DurationTicks,
+            })]);
+        }
+
+        if (asset.SpriteSheet is { } sheet)
+        {
+            json["sheet"] = new JsonObject
+            {
+                ["directions"] = (int)sheet.Directions,
+                ["animations"] = new JsonArray([.. sheet.Animations.Select(static clip =>
+                {
+                    var written = new JsonObject
+                    {
+                        ["name"] = clip.Name,
+                        ["frames"] = new JsonArray([.. clip.FrameIndices.Select(static index => (JsonNode)index)]),
+                        ["loop"] = clip.Loop,
+                    };
+                    if (clip.FrameTicks is { } ticks)
+                    {
+                        written["frameTicks"] = ticks;
+                    }
+
+                    return (JsonNode)written;
+                })]),
+            };
+        }
+
+        return json;
     }
 
     private void SaveDefinitions(ContentSnapshot draft, Dictionary<string, Document> documents)
