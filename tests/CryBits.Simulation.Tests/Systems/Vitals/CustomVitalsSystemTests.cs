@@ -119,7 +119,7 @@ public sealed class CustomVitalsSystemTests
         var player = AddPlayer(zone, 1, current: 10);
 
         // The pool empties on tick 1000; the respawn follows the authored delay.
-        for (var tick = 1000; tick < 1010 + (DeathSystem.PlayerRespawnDelaySeconds * 30); tick++)
+        for (var tick = 1000; tick < 1010 + (CryBits.Content.Rules.DeathRules.DefaultRespawnSeconds * 30); tick++)
         {
             zone.RunGameplay(tick);
         }

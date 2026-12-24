@@ -189,6 +189,9 @@
     }
   ],
   "revision": 1,
+  "death": {
+    "experiencePercent": 5
+  },
   "chunks": [
     {
       "x": 0,

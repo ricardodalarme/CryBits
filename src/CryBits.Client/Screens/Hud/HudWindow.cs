@@ -2,6 +2,7 @@ using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens.Shared;
+using CryBits.Content.Rules;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Contracts.Commands;
@@ -93,11 +94,36 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
                 break;
             case ClientEventKind.EntityDied when raised.Subject == self:
                 Context.Log.Add(Context.Texts.Local("ui.chat.defeated", "You were defeated."));
-                Context.Log.Announce(Context.Texts.Local(
-                    "ui.notice.defeated",
-                    "You were defeated!\nYou wake up back at the start."), 5);
+                Context.Log.Announce(DeathNotice(), 6);
                 break;
         }
+    }
+
+    // Told at the moment of death, while the client still shows the map the character died on.
+    private string DeathNotice()
+    {
+        var defeated = Context.Texts.Local("ui.chat.defeated", "You were defeated.");
+        if (Context.Self?.Profile is not { } profile
+            || !Context.Content.Definitions.Classes.TryGet(profile.Class, out var characterClass))
+        {
+            return defeated;
+        }
+
+        var map = Context.Content.Maps.TryGet(Context.World.CurrentMap, out MapContent? found) ? found.Definition : null;
+        var percent = DeathPenalty.Percent(
+            Context.Content.Rules.Death, map, Context.Self.Progression?.Level ?? Context.Player.Level);
+        var cost = percent > 0
+            ? Context.Texts.Format("ui.death.cost", "You lose {0}% of this level's experience.", percent)
+            : Context.Texts.Local("ui.death.free", "You lose no experience here.");
+        var place = DeathPenalty.ReturnPlace(map, characterClass);
+        return Context.Content.Maps.TryGet(place.Map, out MapContent? back)
+            ? Context.Texts.Format(
+                "ui.death.return",
+                "{0}\n{1}\nYou wake up in {2}.",
+                defeated,
+                cost,
+                Context.Texts.Text(back.Definition.Name))
+            : defeated + "\n" + cost;
     }
 
     /// <summary>

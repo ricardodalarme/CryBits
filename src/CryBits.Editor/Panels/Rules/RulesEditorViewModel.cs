@@ -98,6 +98,9 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
             Clock("Night ends at (hour)", c => c.DawnHour, (c, v) => c with { DawnHour = Within(v, 23) }),
             Clock("Night begins at (hour)", c => c.DuskHour, (c, v) => c with { DuskHour = Within(v, 23) }),
             Clock("Night darkness (0 to 100)", c => c.NightDarkness, (c, v) => c with { NightDarkness = Within(v, 100) }),
+            Death("Experience lost, % of the level", d => d.ExperiencePercent, (d, v) => d with { ExperiencePercent = v }),
+            Death("Seconds before coming back", d => d.RespawnSeconds, (d, v) => d with { RespawnSeconds = v }),
+            Death("Nothing lost below level (0 = off)", d => d.ProtectedBelowLevel, (d, v) => d with { ProtectedBelowLevel = v }),
             Field("Loot and shops", "Drop chance (per mille)", r => r.Loot.GlobalChanceMultiplierPerMille, (r, v) => r with { Loot = new LootRules(v) }),
             Field("Loot and shops", "Buy price (per mille)", r => r.Shops.BuyMultiplierPerMille, (r, v) => r with { Shops = new ShopRules(v, r.Shops.SellMultiplierPerMille) }),
             Field("Loot and shops", "Sell price (per mille)", r => r.Shops.SellMultiplierPerMille, (r, v) => r with { Shops = new ShopRules(r.Shops.BuyMultiplierPerMille, v) }),
@@ -638,6 +641,9 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
 
     private RuleField Fair(string label, Func<FairPlayRules, int> read, Func<FairPlayRules, int, FairPlayRules> write) =>
         Field("Fair play", label, r => read(r.FairPlay), (r, v) => r with { FairPlay = write(r.FairPlay, v) });
+
+    private RuleField Death(string label, Func<DeathRules, int> read, Func<DeathRules, int, DeathRules> write) =>
+        Field("Death", label, r => read(r.Death), (r, v) => r with { Death = write(r.Death, v) });
 
     private static bool Flag(int value) => value switch
     {

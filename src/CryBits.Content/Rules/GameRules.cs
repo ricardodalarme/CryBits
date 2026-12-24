@@ -57,6 +57,24 @@ public readonly record struct GameRules(
         }
     }
 
+    private readonly DeathRules? _death;
+
+    /// <summary>What dying costs and how long it keeps a player down.</summary>
+    public DeathRules Death
+    {
+        get => _death ?? DeathRules.Default;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if (!value.IsValid)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "A death rule is out of range.");
+            }
+
+            _death = value == DeathRules.Default ? null : value;
+        }
+    }
+
     // Null means the default, so naming the default values does not make two rule sets differ.
     private readonly FairPlayRules? _fairPlay;
 

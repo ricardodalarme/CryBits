@@ -97,6 +97,7 @@ internal static class SpatialRules
         ValidateSpawns(context, map);
         ValidateNpcPlacements(context, map);
         ValidateWarps(context, map);
+        ValidateRespawn(context, map);
         ValidateAreas(context, map);
         ValidateAttributes(context, map);
         ValidateMirrors(context, map);
@@ -241,6 +242,32 @@ internal static class SpatialRules
                         $"The warp destination tile {warp.Target.Position} is blocked on the target map."),
                     source);
             }
+        }
+    }
+
+    private static void ValidateRespawn(ValidationContext context, MapContent map)
+    {
+        if (map.Definition.Death.Respawn is not { } respawn
+            || !context.TryGetMap(respawn.Map, out var target)
+            || target.Definition.Bounds.IsEmpty)
+        {
+            return;
+        }
+
+        var source = ValidationSources.Map(map.Definition.Id);
+        if (!target.Definition.Bounds.Contains(respawn.Position))
+        {
+            context.Error(
+                ValidationCodes.OutOfBounds,
+                FormattableString.Invariant($"The respawn tile {respawn.Position} is outside the target map bounds."),
+                source);
+        }
+        else if (IsBlocked(target, respawn.Position))
+        {
+            context.Error(
+                ValidationCodes.BlockedTile,
+                FormattableString.Invariant($"The respawn tile {respawn.Position} is blocked on the target map."),
+                source);
         }
     }
 

@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using CryBits.Content.Rules;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Contracts;
@@ -897,21 +898,23 @@ public sealed class ServerTickHost :
     private static bool TryResolveRespawnDestination(
         ContentSnapshot content,
         in PlayerProfile profile,
+        in Spawn ledger,
         in ZoneTransfer transfer,
         out Position destination)
     {
         destination = default;
-        if (!content.Definitions.Classes.TryGet(profile.Class, out var classDefinition)
-            || classDefinition.StartMap != transfer.TargetMap
-            || !IsRespawnTile(classDefinition.StartPosition, transfer.TargetPosition))
+        if (!content.Definitions.Classes.TryGet(profile.Class, out var classDefinition))
         {
             return false;
         }
 
-        destination = new Position(
-            classDefinition.StartMap,
-            transfer.TargetPosition.ToWorldCenter(),
-            classDefinition.StartDirection);
+        var place = DeathPenalty.RecordedPlace(content.Maps, classDefinition, ledger.SpawnMap, ledger.SpawnTile);
+        if (place.Map != transfer.TargetMap || !IsRespawnTile(place.Position, transfer.TargetPosition))
+        {
+            return false;
+        }
+
+        destination = new Position(place.Map, transfer.TargetPosition.ToWorldCenter(), place.Facing);
         return true;
     }
 
@@ -1009,12 +1012,13 @@ public sealed class ServerTickHost :
             if (!TryResolveRespawnDestination(
                     content,
                     source.World.Read<PlayerProfile>(spawned.Handle),
+                    source.World.Read<Spawn>(spawned.Handle),
                     transfer,
                     out destination))
             {
                 ClearTransfer(source, spawned.Handle);
                 _logger.LogWarning(
-                    "Entity {EntityKey} cannot respawn on map {MapId} in zone {ZoneId}; the pending respawn does not match the class start.",
+                    "Entity {EntityKey} cannot respawn on map {MapId} in zone {ZoneId}; the pending respawn does not match the return place.",
                     spawned.Key,
                     transfer.TargetMap,
                     transfer.TargetZone);

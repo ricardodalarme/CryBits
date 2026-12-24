@@ -9,6 +9,16 @@ internal static class RulesJson
     internal static JsonObject Write(GameRules rules)
     {
         var json = WriteNumbers(rules);
+        if (rules.Death != DeathRules.Default)
+        {
+            json["death"] = new JsonObject
+            {
+                ["experiencePercent"] = rules.Death.ExperiencePercent,
+                ["respawnSeconds"] = rules.Death.RespawnSeconds,
+                ["protectedBelowLevel"] = rules.Death.ProtectedBelowLevel,
+            };
+        }
+
         if (rules.Clock.Runs)
         {
             json["clock"] = new JsonObject

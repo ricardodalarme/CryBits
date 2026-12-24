@@ -901,6 +901,8 @@ internal sealed class MapDocumentDto
 
     public string? FightRule { get; set; }
 
+    public MapDeathDto? Death { get; set; }
+
     public EnvironmentDto? Environment { get; set; }
 
     public List<string>? AssetPalette { get; set; }
@@ -1067,6 +1069,8 @@ internal sealed class RulesDocumentDto
     public FairPlayRulesDto? FairPlay { get; set; }
 
     public ClockDto? Clock { get; set; }
+
+    public DeathRulesDto? Death { get; set; }
 }
 
 internal sealed class FairPlayRulesDto
@@ -1108,6 +1112,22 @@ internal sealed class FairPlayRulesDto
     public int? PlayerDamagePercent { get; set; }
 
     public bool? ProtectWhileBusy { get; set; }
+}
+
+internal sealed class DeathRulesDto
+{
+    public int? ExperiencePercent { get; set; }
+
+    public int? RespawnSeconds { get; set; }
+
+    public int? ProtectedBelowLevel { get; set; }
+}
+
+internal sealed class MapDeathDto
+{
+    public int? ExperiencePercent { get; set; }
+
+    public WarpTargetDto? Respawn { get; set; }
 }
 
 internal sealed class ClockDto

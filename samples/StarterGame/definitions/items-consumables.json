@@ -152,6 +152,26 @@
           "spell": "whirlwind"
         }
       ]
+    },
+    {
+      "id": "7a3b9c10-0000-4000-8000-0000000000fe",
+      "name": "item.revive_feather.name",
+      "description": "item.revive_feather.description",
+      "icon": "6dfbfefe-61eb-5582-bd32-7021a60f1618",
+      "kind": "consumable",
+      "stackable": true,
+      "maxStack": 5,
+      "price": 40,
+      "potionExperience": 0,
+      "modifiers": [],
+      "effects": [
+        {
+          "type": "revive",
+          "hpPercent": 50,
+          "target": "AreaAllies",
+          "areaRadiusTiles": 2
+        }
+      ]
     }
   ]
 }
