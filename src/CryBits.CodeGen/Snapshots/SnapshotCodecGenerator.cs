@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
@@ -13,61 +15,122 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
 {
     private const string TriggerType = "CryBits.Server.Replication.SnapshotComponentSetWriter";
 
-    private static readonly string[] ReplicatedComponents =
+    private static readonly DiagnosticDescriptor MissingMemberDiagnostic = new(
+        "CBS001",
+        "Replicated component schema mismatch",
+        "Replicated component '{0}' is missing expected member '{1}' required by SnapshotComponentBodyCodec",
+        "CryBits.CodeGen",
+        DiagnosticSeverity.Error,
+        isEnabledByDefault: true);
+
+    private static readonly (string MetadataName, string[] ExpectedMembers)[] ReplicatedComponents =
     [
-        "CryBits.Contracts.Components.Position",
-        "CryBits.Contracts.Components.Movement",
-        "CryBits.Contracts.Components.Vitals",
-        "CryBits.Contracts.Components.Appearance",
-        "CryBits.Contracts.Components.PlayerProfile",
-        "CryBits.Contracts.Components.NpcState",
-        "CryBits.Contracts.Components.GroundItem",
-        "CryBits.Contracts.Components.InventoryState",
-        "CryBits.Contracts.Components.EquipmentState",
-        "CryBits.Contracts.Components.HotbarState",
-        "CryBits.Contracts.Components.QuestLog",
-        "CryBits.Contracts.Components.CustomVitals",
-        "CryBits.Contracts.Components.Progression",
-        "CryBits.Contracts.Components.Combat",
-        "CryBits.Contracts.Components.Aggro",
-        "CryBits.Contracts.Components.PathFollow",
-        "CryBits.Contracts.Components.Spawn",
-        "CryBits.Contracts.Components.ZoneTransfer",
+        ("CryBits.Contracts.Components.Position", ["Tile", "World", "Facing"]),
+        ("CryBits.Contracts.Components.Movement", ["Heading", "Mode", "Moving"]),
+        ("CryBits.Contracts.Components.Vitals", ["Hp", "Mp", "MaxHp", "MaxMp"]),
+        ("CryBits.Contracts.Components.Appearance", ["Sprite", "Palette", "Gender", "Hair", "Body", "Look"]),
+        ("CryBits.Contracts.Components.PlayerProfile", ["Class", "AccessLevel", "Name"]),
+        ("CryBits.Contracts.Components.NpcState", ["Definition", "RespawnTick"]),
+        ("CryBits.Contracts.Components.GroundItem", ["Item", "Amount", "DespawnTick"]),
+        ("CryBits.Contracts.Components.InventoryState", ["Capacity", "Slots"]),
+        ("CryBits.Contracts.Components.EquipmentState", ["Slots"]),
+        ("CryBits.Contracts.Components.HotbarState", ["Capacity", "Slots"]),
+        ("CryBits.Contracts.Components.QuestLog", ["Capacity"]),
+        ("CryBits.Contracts.Components.CustomVitals", ["Capacity", "Current", "Maximum"]),
+        ("CryBits.Contracts.Components.Progression", ["Experience", "Level", "StatPoints", "Strength", "Endurance", "Intelligence", "Agility", "Will", "CustomStats"]),
+        ("CryBits.Contracts.Components.Combat", ["LastAttackTick", "CooldownTicks", "FightUntilTick", "LastHitTick"]),
+        ("CryBits.Contracts.Components.Aggro", ["Threat", "LastUpdatedTick"]),
+        ("CryBits.Contracts.Components.PathFollow", ["Waypoint", "Active"]),
+        ("CryBits.Contracts.Components.Spawn", ["Definition", "SpawnTile", "RespawnSeconds", "RespawnAtTick"]),
+        ("CryBits.Contracts.Components.ZoneTransfer", ["TargetZone", "TargetMap", "TargetPosition"]),
     ];
+
+    private sealed class GenerationModel(
+        bool enabled,
+        ImmutableArray<(string Component, string Member)> missingMembers,
+        ImmutableArray<string> inspectedSchemas)
+    {
+        public bool Enabled { get; } = enabled;
+        public ImmutableArray<(string Component, string Member)> MissingMembers { get; } = missingMembers;
+        public ImmutableArray<string> InspectedSchemas { get; } = inspectedSchemas;
+    }
 
     /// <inheritdoc />
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        var shouldGenerate = context.CompilationProvider.Select(static (compilation, _) =>
+        var modelProvider = context.CompilationProvider.Select(static (compilation, _) =>
         {
             if (compilation.GetTypeByMetadataName(TriggerType) is not { } trigger
                 || !SymbolEqualityComparer.Default.Equals(trigger.ContainingAssembly, compilation.Assembly))
             {
-                return false;
+                return new GenerationModel(false, [], []);
             }
 
-            foreach (var name in ReplicatedComponents)
+            var missing = ImmutableArray.CreateBuilder<(string Component, string Member)>();
+            var schemas = ImmutableArray.CreateBuilder<string>(ReplicatedComponents.Length);
+
+            foreach (var (metadataName, expectedMembers) in ReplicatedComponents)
             {
-                if (compilation.GetTypeByMetadataName(name) is null)
+                if (compilation.GetTypeByMetadataName(metadataName) is not { } symbol)
                 {
-                    return false;
+                    return new GenerationModel(false, [], []);
                 }
+
+                var memberNames = symbol.GetMembers()
+                    .Where(m => m.DeclaredAccessibility == Accessibility.Public)
+                    .Select(m => m.Name)
+                    .ToImmutableHashSet(System.StringComparer.Ordinal);
+
+                foreach (var expected in expectedMembers)
+                {
+                    if (!memberNames.Contains(expected))
+                    {
+                        missing.Add((symbol.Name, expected));
+                    }
+                }
+
+                var publicProps = symbol.GetMembers()
+                    .OfType<IPropertySymbol>()
+                    .Where(p => !p.IsStatic && p.DeclaredAccessibility == Accessibility.Public)
+                    .Select(p => $"{p.Name}:{p.Type.Name}")
+                    .OrderBy(static s => s, System.StringComparer.Ordinal);
+                schemas.Add($"{symbol.Name}({string.Join(",", publicProps)})");
             }
 
-            return true;
+            return new GenerationModel(true, missing.ToImmutable(), schemas.ToImmutable());
         });
 
-        context.RegisterSourceOutput(shouldGenerate, static (production, enabled) =>
+        context.RegisterSourceOutput(modelProvider, static (production, model) =>
         {
-            if (!enabled)
+            if (!model.Enabled)
+            {
+                return;
+            }
+
+            foreach (var (component, member) in model.MissingMembers)
+            {
+                production.ReportDiagnostic(Diagnostic.Create(MissingMemberDiagnostic, Location.None, component, member));
+            }
+
+            if (!model.MissingMembers.IsEmpty)
             {
                 return;
             }
 
             production.AddSource(
                 "SnapshotComponentBodyCodec.g.cs",
-                SourceText.From(EmitCodec(), Encoding.UTF8));
+                SourceText.From(BuildSource(model.InspectedSchemas), Encoding.UTF8));
         });
+    }
+
+    private static string BuildSource(ImmutableArray<string> inspectedSchemas)
+    {
+        var schemaLiterals = string.Join(
+            ",\n                ",
+            inspectedSchemas.Select(static s => $"\"{s.Replace("\\", "\\\\").Replace("\"", "\\\"")}\""));
+        return EmitCodec()
+            .Replace("/*__SCHEMA_COUNT__*/", inspectedSchemas.Length.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            .Replace("/*__SCHEMAS__*/", schemaLiterals);
     }
 
     private static string EmitCodec() =>
@@ -113,11 +176,23 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
             /// <summary>The size of one <c>Inventory</c> or <c>EquipmentState</c> slot.</summary>
             public const int ItemSlotSize = 1 + GuidSize + sizeof(int);
 
+            /// <summary>The size of a full <c>Inventory</c> body.</summary>
+            public const int InventoryBodySize = sizeof(ushort) + (InventoryState.Capacity * ItemSlotSize);
+
             /// <summary>Wire marker distinguishing a changed-slot inventory delta from a full slot array.</summary>
             public const ushort InventoryDeltaMarker = ushort.MaxValue;
 
             /// <summary>Header size of a changed-slot inventory delta (<c>u16 marker, u16 changedCount</c>).</summary>
             public const int InventoryDeltaHeaderSize = 2 * sizeof(ushort);
+
+            /// <summary>Number of replicated component symbols verified by the source generator.</summary>
+            public const int ReplicatedComponentCount = /*__SCHEMA_COUNT__*/;
+
+            /// <summary>Roslyn-inspected schemas of all replicated component types.</summary>
+            public static readonly string[] ReplicatedComponentSchemas =
+            [
+                /*__SCHEMAS__*/
+            ];
 
             /// <summary>The size of one <c>HotbarState</c> binding.</summary>
             public const int HotbarSlotSize = 1 + GuidSize + 1;
@@ -588,6 +663,12 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
                 }
 
                 int changed = BinaryPrimitives.ReadUInt16LittleEndian(body.Slice(sizeof(ushort)));
+                if (changed > InventoryState.Capacity)
+                {
+                    return false;
+                }
+
+                Span<bool> seen = stackalloc bool[InventoryState.Capacity];
                 var result = baseline;
                 var offset = InventoryDeltaHeaderSize;
                 for (var i = 0; i < changed; i++)
@@ -599,10 +680,12 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
 
                     int slotIndex = BinaryPrimitives.ReadUInt16LittleEndian(body.Slice(offset));
                     offset += sizeof(ushort);
-                    if (slotIndex >= InventoryState.Capacity)
+                    if (slotIndex >= InventoryState.Capacity || seen[slotIndex])
                     {
                         return false;
                     }
+
+                    seen[slotIndex] = true;
 
                     bool present = body[offset++] != 0;
                     if (!present)

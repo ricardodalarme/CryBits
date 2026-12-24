@@ -58,9 +58,12 @@ public readonly record struct ReplicaComponentSet(
     /// <summary>The owner's content-defined vital pools, or <see langword="null"/> when none is replicated.</summary>
     public CustomVitalsView? CustomVitals { get; init; }
 
+    /// <summary>Changed inventory slots to merge onto the entity's existing inventory view.</summary>
+    public InventoryDeltaView? InventoryDelta { get; init; }
+
     /// <summary>Returns whether the set carries nothing.</summary>
     public bool IsEmpty =>
-        Position is null && Vitals is null && Appearance is null && Inventory is null && Movement is null
-        && Profile is null && Progression is null && Equipment is null && Npc is null && GroundItem is null
-        && QuestLog is null && Hotbar is null && CustomVitals is null;
+        Position is null && Vitals is null && Appearance is null && Inventory is null && InventoryDelta is null
+        && Movement is null && Profile is null && Progression is null && Equipment is null && Npc is null
+        && GroundItem is null && QuestLog is null && Hotbar is null && CustomVitals is null;
 }

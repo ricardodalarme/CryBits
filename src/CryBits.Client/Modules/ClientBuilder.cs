@@ -310,6 +310,11 @@ public sealed class ClientBuilder : GamePartBuilder
     public ClientBuilder AddSound(string name, AssetId sound)
     {
         ModuleNames.Check("sound", name, Game.CurrentModule);
+        if (_eventSounds.TryGetValue(name, out var existingEventSound))
+        {
+            throw new ModuleException($"{Module}: sound '{name}' is already added by {existingEventSound.Module}.");
+        }
+
         if (!_sounds.TryAdd(name, new ModuleSound(name, Module, sound)))
         {
             throw new ModuleException($"{Module}: sound '{name}' is already added by {_sounds[name].Module}.");
@@ -327,6 +332,11 @@ public sealed class ClientBuilder : GamePartBuilder
     {
         ArgumentNullException.ThrowIfNull(select);
         ModuleNames.Check("sound", name, Game.CurrentModule);
+        if (_sounds.TryGetValue(name, out var existingSound))
+        {
+            throw new ModuleException($"{Module}: sound '{name}' is already added by {existingSound.Module}.");
+        }
+
         if (!_eventSounds.TryAdd(name, new ModuleEventSound<TEvent>(name, Module, select)))
         {
             throw new ModuleException($"{Module}: sound '{name}' is already added by {_eventSounds[name].Module}.");

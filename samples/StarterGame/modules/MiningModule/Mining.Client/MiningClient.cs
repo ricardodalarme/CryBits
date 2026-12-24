@@ -15,6 +15,9 @@ public sealed class MiningClient : IClientModule
     /// <summary>The sound asset played when mining strikes an ore node.</summary>
     public static readonly AssetId StrikeSound = new(Guid.Parse("a1000000-0000-4000-8000-000000000001"));
 
+    /// <summary>The sprite texture drawn above skilled miners.</summary>
+    public static readonly AssetId PickaxeBadgeTexture = new(Guid.Parse("a1000000-0000-4000-8000-000000000002"));
+
     private const string DefaultWindowMarkup =
         """
         {
@@ -50,7 +53,7 @@ public sealed class MiningClient : IClientModule
             if (skill.Level > 0)
             {
                 visual.DrawList.Add(new DrawSprite(
-                    StrikeSound,
+                    PickaxeBadgeTexture,
                     new RectF(visual.Position.X, visual.Position.Y - 12, 8, 8),
                     null,
                     Layer: 5,

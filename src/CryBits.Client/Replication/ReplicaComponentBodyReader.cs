@@ -91,6 +91,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
         VitalsView? vitals = null;
         AppearanceView? appearance = null;
         InventoryView? inventory = null;
+        InventoryDeltaView? inventoryDelta = null;
         InventoryView? equipment = null;
         ProfileView? profile = null;
         ProgressionView? progression = null;
@@ -157,9 +158,19 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
                     break;
 
                 case SnapshotComponentId.Inventory:
-                    if (TryReadInventory(body, out InventoryView decodedInventory))
+                    if (body.Length >= InventoryHeaderSize
+                        && BinaryPrimitives.ReadUInt16LittleEndian(body) == ushort.MaxValue)
+                    {
+                        if (TryReadInventoryDeltaView(body, out InventoryDeltaView decodedDelta))
+                        {
+                            inventoryDelta = decodedDelta;
+                            inventory = null;
+                        }
+                    }
+                    else if (TryReadInventory(body, out InventoryView decodedInventory))
                     {
                         inventory = decodedInventory;
+                        inventoryDelta = null;
                     }
 
                     break;
@@ -270,6 +281,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 
         return new ReplicaComponentSet(position, vitals, appearance, inventory, movement)
         {
+            InventoryDelta = inventoryDelta,
             Equipment = equipment,
             Profile = profile,
             Progression = progression,
@@ -348,6 +360,11 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
         out InventoryView inventory)
     {
         inventory = baseline;
+        if (baseline is null || baseline.Slots.IsDefault)
+        {
+            return false;
+        }
+
         if (body.Length < InventoryHeaderSize)
         {
             return false;
@@ -359,13 +376,42 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
             return TryReadInventory(body, out inventory);
         }
 
-        if (body.Length < 2 * InventoryHeaderSize)
+        if (!TryReadInventoryDeltaView(body, baseline.Slots.Length, out InventoryDeltaView delta))
+        {
+            return false;
+        }
+
+        inventory = delta.Apply(baseline);
+        return true;
+    }
+
+    private static bool TryReadInventoryDeltaView(ReadOnlySpan<byte> body, out InventoryDeltaView delta) =>
+        TryReadInventoryDeltaView(body, CryBits.Contracts.Components.InventoryState.Capacity, out delta);
+
+    private static bool TryReadInventoryDeltaView(
+        ReadOnlySpan<byte> body,
+        int maxSlots,
+        out InventoryDeltaView delta)
+    {
+        delta = new InventoryDeltaView([]);
+        if (maxSlots < 0 || body.Length < 2 * InventoryHeaderSize)
+        {
+            return false;
+        }
+
+        if (BinaryPrimitives.ReadUInt16LittleEndian(body) != ushort.MaxValue)
         {
             return false;
         }
 
         int changed = BinaryPrimitives.ReadUInt16LittleEndian(body.Slice(InventoryHeaderSize));
-        var slots = baseline.Slots.ToBuilder();
+        if (changed > maxSlots)
+        {
+            return false;
+        }
+
+        Span<bool> seen = maxSlots <= 256 ? stackalloc bool[maxSlots] : new bool[maxSlots];
+        var changes = ImmutableArray.CreateBuilder<InventorySlotChange>(changed);
         var offset = 2 * InventoryHeaderSize;
         for (var i = 0; i < changed; i++)
         {
@@ -376,15 +422,16 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 
             int slotIndex = BinaryPrimitives.ReadUInt16LittleEndian(body.Slice(offset));
             offset += sizeof(ushort);
-            if (slotIndex >= slots.Count)
+            if (slotIndex >= maxSlots || seen[slotIndex])
             {
                 return false;
             }
 
+            seen[slotIndex] = true;
             bool present = body[offset++] != 0;
             if (!present)
             {
-                slots[slotIndex] = InventorySlotView.Empty;
+                changes.Add(new InventorySlotChange(slotIndex, InventorySlotView.Empty));
             }
             else
             {
@@ -397,7 +444,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
                 offset += GuidSize;
                 int amount = BinaryPrimitives.ReadInt32LittleEndian(body.Slice(offset));
                 offset += sizeof(int);
-                slots[slotIndex] = new InventorySlotView(item, amount);
+                changes.Add(new InventorySlotChange(slotIndex, new InventorySlotView(item, amount)));
             }
         }
 
@@ -406,7 +453,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
             return false;
         }
 
-        inventory = new InventoryView(slots.ToImmutable());
+        delta = new InventoryDeltaView(changes.MoveToImmutable());
         return true;
     }
 

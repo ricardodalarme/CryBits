@@ -103,3 +103,54 @@ public sealed class InventoryView
         return new InventoryView(builder.MoveToImmutable());
     }
 }
+
+/// <summary>One changed slot in a delta inventory snapshot.</summary>
+/// <param name="SlotIndex">The zero-based slot index.</param>
+/// <param name="Slot">The new slot value, or <see cref="InventorySlotView.Empty"/> when cleared.</param>
+public readonly record struct InventorySlotChange(int SlotIndex, InventorySlotView Slot);
+
+/// <summary>
+/// A set of changed inventory slots that merges onto an existing <see cref="InventoryView"/> baseline.
+/// </summary>
+public sealed class InventoryDeltaView
+{
+    /// <summary>Creates an inventory delta view.</summary>
+    /// <param name="changes">The changed slots.</param>
+    public InventoryDeltaView(ImmutableArray<InventorySlotChange> changes)
+    {
+        if (changes.IsDefault)
+        {
+            throw new ArgumentException("The slot changes collection must be initialized.", nameof(changes));
+        }
+
+        Changes = changes;
+    }
+
+    /// <summary>The changed slots in wire order.</summary>
+    public ImmutableArray<InventorySlotChange> Changes { get; }
+
+    /// <summary>Applies the slot changes onto <paramref name="baseline"/> and returns the updated view.</summary>
+    /// <param name="baseline">The entity's current inventory view.</param>
+    /// <returns>A new inventory view with all changes applied, or <paramref name="baseline"/> if a slot index is out of range.</returns>
+    public InventoryView Apply(InventoryView baseline)
+    {
+        ArgumentNullException.ThrowIfNull(baseline);
+        if (Changes.IsEmpty)
+        {
+            return baseline;
+        }
+
+        var slots = baseline.Slots.ToBuilder();
+        foreach (var change in Changes)
+        {
+            if ((uint)change.SlotIndex >= (uint)slots.Count)
+            {
+                return baseline;
+            }
+
+            slots[change.SlotIndex] = change.Slot;
+        }
+
+        return new InventoryView(slots.ToImmutable());
+    }
+}

@@ -43,6 +43,8 @@ public sealed class SnapshotCodecGeneratorTests
         Assert.Contains("WriteInventoryDelta", text, System.StringComparison.Ordinal);
         Assert.Contains("TryReadInventoryDelta", text, System.StringComparison.Ordinal);
         Assert.Contains("IsOwnerOnlyComponent", text, System.StringComparison.Ordinal);
+        Assert.Contains("ReplicatedComponentCount = 18", text, System.StringComparison.Ordinal);
+        Assert.Contains("Position(", text, System.StringComparison.Ordinal);
         Assert.Empty(output.GetDiagnostics(token).Where(d => d.Severity == DiagnosticSeverity.Error));
     }
 

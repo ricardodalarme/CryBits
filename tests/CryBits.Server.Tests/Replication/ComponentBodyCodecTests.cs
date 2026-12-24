@@ -426,6 +426,74 @@ public sealed class ComponentBodyCodecTests
 
         // Truncated delta is rejected.
         Assert.False(SnapshotComponentBodyCodec.TryReadInventoryDelta(singleChange.AsSpan(0, 5), baseline, out _));
+
+        // Hostile count (> Capacity) is rejected.
+        var tooMany = new byte[4 + ((InventoryState.Capacity + 1) * 3)];
+        BinaryPrimitives.WriteUInt16LittleEndian(tooMany, SnapshotComponentBodyCodec.InventoryDeltaMarker);
+        BinaryPrimitives.WriteUInt16LittleEndian(tooMany.AsSpan(2), InventoryState.Capacity + 1);
+        Assert.False(SnapshotComponentBodyCodec.TryReadInventoryDelta(tooMany, baseline, out _));
+
+        // Duplicate slot indices are rejected.
+        var duplicate = new byte[4 + 3 + 3];
+        BinaryPrimitives.WriteUInt16LittleEndian(duplicate, SnapshotComponentBodyCodec.InventoryDeltaMarker);
+        BinaryPrimitives.WriteUInt16LittleEndian(duplicate.AsSpan(2), 2);
+        BinaryPrimitives.WriteUInt16LittleEndian(duplicate.AsSpan(4), 0);
+        duplicate[6] = 0;
+        BinaryPrimitives.WriteUInt16LittleEndian(duplicate.AsSpan(7), 0);
+        duplicate[9] = 0;
+        Assert.False(SnapshotComponentBodyCodec.TryReadInventoryDelta(duplicate, baseline, out _));
+
+        // Out-of-range slot index is rejected.
+        var outOfRange = new byte[4 + 3];
+        BinaryPrimitives.WriteUInt16LittleEndian(outOfRange, SnapshotComponentBodyCodec.InventoryDeltaMarker);
+        BinaryPrimitives.WriteUInt16LittleEndian(outOfRange.AsSpan(2), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(outOfRange.AsSpan(4), InventoryState.Capacity);
+        outOfRange[6] = 0;
+        Assert.False(SnapshotComponentBodyCodec.TryReadInventoryDelta(outOfRange, baseline, out _));
+    }
+
+    [Fact]
+    public void Snapshot_pipeline_sends_and_applies_live_inventory_deltas()
+    {
+        var harness = new ReplicationHarness();
+        var mapper = new ReplicaSnapshotMapper();
+        var replicaWorld = new ReplicaWorld();
+
+        // Tick 1 (keyframe): full inventory is sent to the owner.
+        SnapshotBuildResult keyframe = harness.Tick();
+        harness.Ack(keyframe.SnapshotSequence);
+        SnapshotReadResult decodedKeyframe = ReplicationHarness.Decode(keyframe);
+        Assert.True(decodedKeyframe.Success);
+        replicaWorld.Apply(mapper.Map(in decodedKeyframe));
+
+        EntitySpawnSnapshot ownerSpawn = decodedKeyframe.Spawns
+            .Single(record => record.Key == harness.Zone.World.Entities.Key(harness.LocalPlayer));
+        ReplicaEntity ownerReplica = replicaWorld.Entities.Single(entity => entity.Key == ownerSpawn.Key);
+        Assert.NotNull(ownerReplica.Inventory);
+        Assert.Equal(InventoryState.Capacity, ownerReplica.Inventory!.Slots.Length);
+
+        // Tick 2 (delta): mutate 1 inventory slot and verify the wire update uses the compact 0xFFFF delta
+        // and merges cleanly onto the replica's existing inventory view.
+        SnapshotBuildResult delta = harness.Tick(zone =>
+        {
+            using var write = zone.World.Write<InventoryState>(harness.LocalPlayer);
+            write.Value = write.Value.WithSlot(2, new ItemStack(ReplicationTestKit.ItemId, 7));
+        });
+        SnapshotReadResult decodedDelta = ReplicationHarness.Decode(delta);
+        Assert.True(decodedDelta.Success);
+        EntityUpdateSnapshot ownerUpdate = Assert.Single(decodedDelta.Updates, u => u.Id == ownerSpawn.Id);
+        // Delta component body for 1 slot is 27 bytes (+ 4 byte header = 31 bytes), far smaller than 632 bytes full.
+        Assert.True(ownerUpdate.Components.Length < SnapshotComponentBodyCodec.InventoryBodySize);
+
+        ReplicaSnapshot mappedDelta = mapper.Map(in decodedDelta);
+        ReplicaUpdate mappedOwnerUpdate = Assert.Single(mappedDelta.Updates, u => u.Id == ownerSpawn.Id);
+        Assert.Null(mappedOwnerUpdate.Components.Inventory);
+        Assert.NotNull(mappedOwnerUpdate.Components.InventoryDelta);
+
+        replicaWorld.Apply(mappedDelta);
+        Assert.Equal(ReplicationTestKit.ItemId, ownerReplica.Inventory!.Slots[2].Item);
+        Assert.Equal(7, ownerReplica.Inventory.Slots[2].Amount);
+        Assert.True(ownerReplica.Inventory.Slots[3].IsEmpty);
     }
 
     [Fact]
