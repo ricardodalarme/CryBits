@@ -367,6 +367,45 @@ public sealed class VisualEffectFieldTests
     }
 
     [Fact]
+    public void What_the_viewer_does_to_another_is_not_thinned()
+    {
+        var viewer = new EntityKey(Guid.Parse("e27f0000-0000-4000-8000-000000000021"));
+        var ally = new EntityKey(Guid.Parse("e27f0000-0000-4000-8000-000000000022"));
+        int Drawn(EntityKey source)
+        {
+            var stage = new VisualStage { Viewer = viewer, LessEffects = true };
+            stage.Start(Burst, 1, ally, Anchors, source, Anchors);
+            stage.Advance(0.1, static _ => null);
+            var builder = new DrawListBuilder();
+            stage.Draw(builder, 100);
+            return builder.Count;
+        }
+
+        Assert.Equal(12, Drawn(viewer));
+        Assert.Equal(4, Drawn(default));
+    }
+
+    [Fact]
+    public void A_character_that_jumps_elsewhere_leaves_its_effect_behind()
+    {
+        var subject = new EntityKey(Guid.Parse("e27f0000-0000-4000-8000-000000000023"));
+        var effect = Burst with { Particles = [Burst.Particles[0] with { Follows = true }] };
+        List<DrawCommand> After(WorldPosition moved)
+        {
+            var stage = new VisualStage();
+            stage.Start(effect, 1, subject, Anchors);
+            stage.Advance(0.02, _ => VisualAnchors.Standing(moved, 1000));
+            var builder = new DrawListBuilder();
+            stage.Draw(builder, 100);
+            return [.. builder.Build().Commands];
+        }
+
+        var still = After(Anchors.Feet);
+        Assert.NotEqual(still, After(new WorldPosition(Anchors.Feet.X + 500, Anchors.Feet.Y)));
+        Assert.Equal(still, After(new WorldPosition(Anchors.Feet.X + 20_000, Anchors.Feet.Y)));
+    }
+
+    [Fact]
     public void The_scatter_of_a_cue_is_the_same_in_every_process()
     {
         Assert.Equal(200685147u, VisualStage.SeedFor(new WorldPosition(19_456, 16_384), 1234));
