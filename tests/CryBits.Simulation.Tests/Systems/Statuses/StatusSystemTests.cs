@@ -12,7 +12,12 @@ using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Conditions;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Effects;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Statuses;
+using CryBits.Simulation.Zones;
 using CryBits.Simulation.Tests.Harness;
 using CryBits.Testing.Replay;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
@@ -243,5 +248,70 @@ public sealed class StatusSystemTests
         var second = HarnessReplay.Capture(scenario);
 
         Assert.Equal(first.ToCanonicalText(), second.ToCanonicalText());
+    }
+
+    /// <summary>
+    /// Refreshing a status does not re-fire OnStartEffects, applying at MaxStacks does not re-fire
+    /// OnMaxStackEffects, and removing via RemoveStatusEffect fires OnEndEffects.
+    /// </summary>
+    [Fact]
+    public void Lifecycle_hooks_fire_once_and_cure_fires_on_end_effects()
+    {
+        var hookId = new ContentId<StatusDefinition>(Guid.Parse("11111111-1111-4111-8111-111111111199"));
+        var hookStatus = new StatusDefinition
+        {
+            Id = hookId,
+            Name = new LocalizationKey("status.hook_test"),
+            Key = "hook_test",
+            Polarity = StatusPolarity.Positive,
+            Category = StatusCategory.Blessing,
+            DurationTicks = 100,
+            Stacking = StatusStackRule.Stack,
+            MaxStacks = 2,
+            OnStartEffects = [new HealEffect(10)],
+            OnMaxStackEffects = [new HealEffect(25)],
+            OnEndEffects = [new HealEffect(5)],
+        };
+
+        var baseContent = HarnessFixtures.Content();
+        var content = baseContent.WithDefinitions(baseContent.Definitions with
+        {
+            Statuses = new DefinitionCatalog<StatusDefinition>([hookStatus]),
+        });
+
+        var world = CreateWorld();
+        var target = world.Create(EntityKey.New());
+        world.Add(target, new VitalsComponent(10, 0, 200, 0));
+        world.Add(target, ActiveStatuses.Empty);
+
+        var effects = new EffectSystem();
+        var commands = new CommandBuffer();
+        var spatial = new ZoneSpatialIndex();
+        var journal = new ReplicationJournal();
+        var rng = new ZoneRandomStreams(1, new ZoneId(Guid.Parse("22222222-2222-4222-8222-222222222222")));
+
+        void Step(long tick, Effect effect)
+        {
+            commands.Clear();
+            commands.Add(new EffectRequest(target, target, effect));
+            var ctx = new SystemContext(world, content, AtTick(tick, content), spatial, journal, rng, commands, new EventBuffer(), null);
+            effects.Execute(in ctx);
+        }
+
+        // First apply: OnStartEffects (+10) -> 20 HP.
+        Step(1, new ApplyStatusEffect("hook_test", 100));
+        Assert.Equal(20, world.Read<VitalsComponent>(target).Hp);
+
+        // Second apply (reaches MaxStacks = 2): NO OnStartEffects, YES OnMaxStackEffects (+25) -> 45 HP.
+        Step(2, new ApplyStatusEffect("hook_test", 100));
+        Assert.Equal(45, world.Read<VitalsComponent>(target).Hp);
+
+        // Third apply (already at MaxStacks = 2): neither OnStartEffects nor OnMaxStackEffects -> stays 45 HP.
+        Step(3, new ApplyStatusEffect("hook_test", 100));
+        Assert.Equal(45, world.Read<VitalsComponent>(target).Hp);
+
+        // Cure via RemoveStatusEffect: OnEndEffects (+5) -> 50 HP.
+        Step(4, new RemoveStatusEffect("hook_test"));
+        Assert.Equal(50, world.Read<VitalsComponent>(target).Hp);
     }
 }

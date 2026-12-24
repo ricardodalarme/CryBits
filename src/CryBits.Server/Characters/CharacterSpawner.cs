@@ -235,8 +235,8 @@ public sealed class CharacterSpawner : ICharacterSpawner
         }
 
         var nowUtc = TimeProvider.System.GetUtcNow();
-        var offlineSeconds = Math.Max(0.0, (nowUtc - spawn.State.LastSeenAt).TotalSeconds);
-        var offlineTicks = (long)(offlineSeconds * 20.0);
+        var elapsed = nowUtc > spawn.State.LastSeenAt ? nowUtc - spawn.State.LastSeenAt : TimeSpan.Zero;
+        var offlineTicks = new TickRate(20).TicksFor(elapsed);
 
         var result = ActiveStatuses.Empty;
         var slotIndex = 0;
@@ -266,17 +266,20 @@ public sealed class CharacterSpawner : ICharacterSpawner
                     continue;
                 }
 
-                expiresAt = tick.Value + remaining;
+                expiresAt = remaining >= long.MaxValue - tick.Value ? long.MaxValue : tick.Value + remaining;
             }
 
-            var nextPulse = def.PeriodicIntervalTicks > 0 ? tick.Value + def.PeriodicIntervalTicks : 0L;
+            var nextPulse = def.PeriodicIntervalTicks > 0
+                ? (def.PeriodicIntervalTicks >= long.MaxValue - tick.Value ? long.MaxValue : tick.Value + def.PeriodicIntervalTicks)
+                : 0L;
+            var stacks = (byte)Math.Clamp(saved.Stacks, (byte)1, (byte)StatusDefinition.MaxAllowedStacks);
             result = result.WithSlot(slotIndex++, new StatusInstance(
                 def.Id,
                 saved.Caster,
                 expiresAt,
                 nextPulse,
                 saved.ShieldRemaining,
-                saved.Stacks));
+                stacks));
         }
 
         return result;

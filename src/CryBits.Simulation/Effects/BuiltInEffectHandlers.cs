@@ -295,6 +295,7 @@ internal sealed class ApplyStatusEffectHandler : IEffectHandler<ApplyStatusEffec
         var random = DeterministicRandom.Create(context.RandomSeed);
         var source = context.Source;
         var target = context.Target;
+        List<EffectRequest>? followUps = null;
         var applied = StatusRules.TryApply(
             context.Content,
             context.World,
@@ -305,7 +306,7 @@ internal sealed class ApplyStatusEffectHandler : IEffectHandler<ApplyStatusEffec
             effect.DurationTicks,
             context.Parties,
             ref random,
-            enqueueEffect: null,
+            enqueueEffect: req => (followUps ??= []).Add(req),
             context.Events,
             out _);
 
@@ -314,31 +315,11 @@ internal sealed class ApplyStatusEffectHandler : IEffectHandler<ApplyStatusEffec
             return false;
         }
 
-        // Enqueue OnStartEffects and OnMaxStackEffects through EffectContext so chain depth is bounded.
-        if (context.World.Has<ActiveStatuses>(target))
+        if (followUps is not null)
         {
-            var statuses = context.World.Read<ActiveStatuses>(target);
-            var slotIndex = statuses.FindByStatus(definition.Id);
-            if (slotIndex >= 0)
+            for (var i = 0; i < followUps.Count; i++)
             {
-                var slot = statuses.GetSlot(slotIndex);
-                if (slot.Stacks == 1 && !definition.OnStartEffects.IsDefaultOrEmpty)
-                {
-                    for (var i = 0; i < definition.OnStartEffects.Length; i++)
-                    {
-                        context.Enqueue(target, definition.OnStartEffects[i]);
-                    }
-                }
-
-                if (definition.Stacking == StatusStackRule.Stack
-                    && slot.Stacks >= definition.MaxStacks
-                    && !definition.OnMaxStackEffects.IsDefaultOrEmpty)
-                {
-                    for (var i = 0; i < definition.OnMaxStackEffects.Length; i++)
-                    {
-                        context.Enqueue(target, definition.OnMaxStackEffects[i]);
-                    }
-                }
+                context.Enqueue(followUps[i].Target, followUps[i].Effect);
             }
         }
 
@@ -352,7 +333,8 @@ internal sealed class RemoveStatusEffectHandler : IEffectHandler<RemoveStatusEff
     /// <inheritdoc />
     public bool Apply(EffectContext context, RemoveStatusEffect effect)
     {
-        return StatusRules.TryRemove(
+        List<EffectRequest>? followUps = null;
+        var removed = StatusRules.TryRemove(
             context.Content,
             context.World,
             context.Tick.Tick,
@@ -360,8 +342,18 @@ internal sealed class RemoveStatusEffectHandler : IEffectHandler<RemoveStatusEff
             context.Source,
             effect.Status,
             effect.Category,
-            enqueueEffect: null,
+            enqueueEffect: req => (followUps ??= []).Add(req),
             context.Events);
+
+        if (removed && followUps is not null)
+        {
+            for (var i = 0; i < followUps.Count; i++)
+            {
+                context.Enqueue(followUps[i].Target, followUps[i].Effect);
+            }
+        }
+
+        return removed;
     }
 }
 

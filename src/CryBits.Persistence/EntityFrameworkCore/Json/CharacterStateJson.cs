@@ -849,7 +849,7 @@ public static class CharacterStateJson
                 new EntityKey(st.Caster),
                 Math.Max(0L, st.RemainingTicks),
                 Math.Max(0, st.ShieldRemaining),
-                st.Stacks,
+                (byte)Math.Min(st.Stacks, (byte)StatusDefinition.MaxAllowedStacks),
                 st.CountsOffline));
         }
 

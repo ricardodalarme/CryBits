@@ -175,8 +175,15 @@ public sealed class MovementSystem : ISystem
         var moved = Step(context, world, handle, heading, speed);
         if (moved)
         {
+            var commands = context.Commands;
             StatusRules.ClearByTrigger(
-                context.Content, world, context.Tick.Tick, handle, CryBits.Content.Definitions.StatusEndTrigger.Move, null, context.Events);
+                context.Content,
+                world,
+                context.Tick.Tick,
+                handle,
+                CryBits.Content.Definitions.StatusEndTrigger.Move,
+                commands is not null ? req => commands.Add(req) : null,
+                context.Events);
         }
 
         WriteMovement(world, handle, movement with { SpeedUnitsPerTick = speed, Moving = moved });

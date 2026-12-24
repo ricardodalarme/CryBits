@@ -413,10 +413,12 @@ public sealed class CombatSystem : ISystem
             write.Value = updated;
         }
 
-        StatusRules.ClearByTrigger(context.Content, world, context.Tick.Tick, attacker, StatusEndTrigger.Attack, null, context.Events);
+        var commands = context.Commands;
+        Action<Effects.EffectRequest>? enqueue = commands is not null ? req => commands.Add(req) : null;
+        StatusRules.ClearByTrigger(context.Content, world, context.Tick.Tick, attacker, StatusEndTrigger.Attack, enqueue, context.Events);
         if (damage > 0)
         {
-            StatusRules.ClearByTrigger(context.Content, world, context.Tick.Tick, target, StatusEndTrigger.Damage, null, context.Events);
+            StatusRules.ClearByTrigger(context.Content, world, context.Tick.Tick, target, StatusEndTrigger.Damage, enqueue, context.Events);
         }
 
         StatusRules.EnqueueCombatHookEffects(context.Content, world, attacker, target, onHit: true, context.Commands);
