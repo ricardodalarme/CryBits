@@ -312,7 +312,9 @@ public sealed class CombatSystem : ISystem
                 continue;
             }
 
-            var opponent = attackerIsNpc ? world.Has<PlayerProfile>(target) : world.Has<NpcState>(target);
+            var opponent = attackerIsNpc
+                ? Factions.MayStrike(context.Content, world, attacker, target)
+                : world.Has<NpcState>(target);
             var other = world.Read<Position>(target);
             if (!opponent
                 || other.Map != position.Map
@@ -486,7 +488,9 @@ public sealed class CombatSystem : ISystem
         {
             if (target == shooter
                 || world.Read<VitalsComponent>(target).IsDead
-                || !(shooterIsNpc ? world.Has<PlayerProfile>(target) : world.Has<NpcState>(target) || world.Has<PlayerProfile>(target)))
+                || !(shooterIsNpc
+                    ? Factions.MayStrike(context.Content, world, shooter, target)
+                    : world.Has<NpcState>(target) || world.Has<PlayerProfile>(target)))
             {
                 continue;
             }

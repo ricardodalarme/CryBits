@@ -1289,6 +1289,8 @@ internal static class DefinitionMapper
             Title = ToKey(AuthoringValues.OptionalText(dto.Title)),
             Tint = MapColor(diagnostics, dto.Tint, source),
             Unattackable = dto.Unattackable ?? false,
+            Faction = dto.Faction ?? string.Empty,
+            Enemies = [.. dto.Enemies ?? []],
             Weapon = MapWeapon(diagnostics, dto.Weapon, source),
             RareVersion = OptionalId<NpcDefinition>(diagnostics, dto.RareVersion, source, "rareVersion"),
             RareChancePerMille = dto.RareChancePerMille ?? 0,

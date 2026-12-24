@@ -734,6 +734,10 @@ internal sealed class NpcDto
 
     public bool? Unattackable { get; set; }
 
+    public string? Faction { get; set; }
+
+    public List<string>? Enemies { get; set; }
+
     public WeaponDto? Weapon { get; set; }
 
     public string? RareVersion { get; set; }
