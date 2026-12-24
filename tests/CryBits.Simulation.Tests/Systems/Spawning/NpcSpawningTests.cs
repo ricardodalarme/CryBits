@@ -62,6 +62,40 @@ public sealed class NpcSpawningTests
         Assert.Single(zone.Npcs());
     }
 
+    /// <summary>Every NPC of every placement of every map has its own key.</summary>
+    [Fact]
+    public void Placed_npc_keys_never_collide()
+    {
+        var keys = new HashSet<EntityKey>();
+        foreach (var map in new[] { 0, 1, 255, 256, 512 })
+        {
+            foreach (var placement in new[] { 0, 1, 65535 })
+            {
+                for (var slot = 0; slot < NpcPlacement.MaxCount; slot++)
+                {
+                    Assert.True(keys.Add(DeterministicEntityKeys.ForPlacedNpc(
+                        AiTestKit.WorldSeed, AiTestKit.Zone, new Tick(0), map, placement, slot)));
+                }
+            }
+        }
+    }
+
+    /// <summary>With every other tile taken, an area waits instead of appearing next to a player.</summary>
+    [Fact]
+    public void Spawn_area_never_appears_beside_a_player()
+    {
+        var zone = new SpawnZone(AiTestKit.NewContent(placements:
+        [
+            new NpcPlacement(AiTestKit.IdleNpc, new TilePosition(3, 3)) { Radius = 2 },
+        ]));
+        var player = AiTestKit.AddPlayer(zone.World, zone.Spatial, 9, new TilePosition(3, 4));
+
+        zone.RunTick(0);
+
+        Assert.Empty(zone.Npcs());
+        Assert.True(zone.World.Entities.IsAlive(player));
+    }
+
     /// <summary>An area keeps its number of several kinds around its tile, more of them at night.</summary>
     [Fact]
     public void Spawn_area_keeps_its_count_of_each_time_of_day()

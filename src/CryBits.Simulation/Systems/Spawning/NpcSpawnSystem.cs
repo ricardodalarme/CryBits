@@ -83,9 +83,6 @@ namespace CryBits.Simulation.Systems.Spawning;
     Cadence = 1)]
 public sealed class NpcSpawnSystem : ISystem
 {
-    private const int SpawnIndexStride = 65536;
-    private const int SlotStride = 1 << 24;
-
     private readonly List<PlacementEntry> _entries = [];
     private readonly List<int> _timed = [];
     private readonly List<EntityHandle> _entryOwners = [];
@@ -145,9 +142,10 @@ public sealed class NpcSpawnSystem : ISystem
 
             LastDuePlacementCount++;
 
-            var tile = NpcKit.AreaTile(
-                context, collision, entry.Map, entry.Placement, EntityHandle.None, (ulong)(uint)entryIndex);
-            if (collision.IsBlocked(entry.Map, tile, EntityHandle.None))
+            if (NpcKit.AreaTile(
+                    context, collision, entry.Map, entry.Placement, EntityHandle.None, (ulong)(uint)entryIndex)
+                    is not { } tile
+                || collision.IsBlocked(entry.Map, tile, EntityHandle.None))
             {
                 _pending.Add(entryIndex);
                 continue;
@@ -373,11 +371,13 @@ public sealed class NpcSpawnSystem : ISystem
         NpcDefinition kind,
         TilePosition tile)
     {
-        var key = DeterministicEntityKeys.ForNpcSlot(
+        var key = DeterministicEntityKeys.ForPlacedNpc(
             context.Tick.WorldSeed,
             context.Random.Zone,
             context.Tick.Tick,
-            (entry.MapOrdinal * SpawnIndexStride) + entry.PlacementIndex + (entry.Slot * SlotStride));
+            entry.MapOrdinal,
+            entry.PlacementIndex,
+            entry.Slot);
 
         var definition = NpcKit.Pick(context, kind, (ulong)(uint)entryIndex);
         var handle = world.Create(key);

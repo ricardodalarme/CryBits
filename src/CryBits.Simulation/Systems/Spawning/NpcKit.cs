@@ -86,8 +86,11 @@ internal static class NpcKit
         return context.Content.Definitions.Npcs.TryGet(id, out var kind) && IsAbout(context, kind, night) ? kind : null;
     }
 
-    /// <summary>A free tile of the area a placement fills, away from players where possible.</summary>
-    internal static TilePosition AreaTile(
+    /// <summary>
+    /// A free tile of the area a placement fills, or <see langword="null"/> to wait while every one tried is taken
+    /// or beside a player.
+    /// </summary>
+    internal static TilePosition? AreaTile(
         in SystemContext context,
         MapCatalogCollision collision,
         MapId map,
@@ -108,7 +111,8 @@ internal static class NpcKit
             }
         }
 
-        return placement.Position;
+        // A single authored spot is used as it is; an area never drops anyone beside a player.
+        return radius > 0 && NearPlayer(context.World, map, placement.Position) ? null : placement.Position;
     }
 
     private static bool NearPlayer(World world, MapId map, TilePosition tile)

@@ -108,8 +108,15 @@ public sealed class NpcRespawnSystem : ISystem
                 : position.Map;
             if (world.Has<SpawnComponent>(handle) && Placement(context, spawnMap, npc) is { Radius: > 0 } area)
             {
-                preferred = NpcKit.AreaTile(
-                    context, GetCollision(context), spawnMap, area, handle, (ulong)(uint)handle.Index);
+                if (NpcKit.AreaTile(
+                        context, GetCollision(context), spawnMap, area, handle, (ulong)(uint)handle.Index)
+                    is not { } chosen)
+                {
+                    Defer(world, handle, npc, context.Tick.Tick.Value);
+                    continue;
+                }
+
+                preferred = chosen;
             }
 
             if (!TryFindRespawnTile(context, world, handle, spawnMap, preferred, out var tile))

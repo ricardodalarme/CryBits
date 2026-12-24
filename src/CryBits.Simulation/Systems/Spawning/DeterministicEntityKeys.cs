@@ -44,6 +44,19 @@ public static class DeterministicEntityKeys
     public static EntityKey ForNpcSlot(ulong worldSeed, ZoneId zone, Tick tick, int spawnIndex) =>
         Derive(worldSeed, zone, tick, NpcDomain, spawnIndex);
 
+    /// <summary>Derives the key of one NPC of an authored placement.</summary>
+    /// <param name="worldSeed">The world seed of the zone.</param>
+    /// <param name="zone">The zone the entity is created in.</param>
+    /// <param name="tick">The tick that creates the entity.</param>
+    /// <param name="mapOrdinal">The position of the map in the catalog.</param>
+    /// <param name="placement">The position of the placement on its map, below 65536.</param>
+    /// <param name="slot">Which NPC of the placement, from zero.</param>
+    /// <returns>A non-empty, deterministic key.</returns>
+    public static EntityKey ForPlacedNpc(
+        ulong worldSeed, ZoneId zone, Tick tick, int mapOrdinal, int placement, int slot) =>
+        // The slot has its own bits of the domain, so no number of maps can make two indices meet.
+        Derive(worldSeed, zone, tick, NpcDomain | ((uint)slot << 8), unchecked((mapOrdinal * 65536) + placement));
+
     /// <summary>Derives the key of one ground-item spawn.</summary>
     /// <param name="worldSeed">The world seed of the zone.</param>
     /// <param name="zone">The zone the entity is created in.</param>

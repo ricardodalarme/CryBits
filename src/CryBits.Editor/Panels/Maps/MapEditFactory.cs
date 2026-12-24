@@ -237,7 +237,15 @@ public static class MapEditFactory
             return [];
         }
 
-        var moved = new NpcPlacement(placement.Npc, to, placement.RespawnSeconds);
+        // The exact world position belongs to the old tile and does not move with it.
+        var moved = new NpcPlacement(placement.Npc, to, placement.RespawnSeconds)
+        {
+            Radius = placement.Radius,
+            Count = placement.Count,
+            NightCount = placement.NightCount,
+            Weight = placement.Weight,
+            Others = placement.Others,
+        };
         return RemoveNpc(map, placement).AddRange(AddNpc(map, moved));
     }
 
