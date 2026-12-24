@@ -90,12 +90,15 @@ public static class CharacterLookResolver
         var row = 0;
         if (layers.Exists(static source => source.Layer.HeldAt != AnchorPoint.None)
             && assets.TryGet(BodySheet(entity, definitions), out body)
-            && body?.SpriteSheet is { } bodySheet
-            && CharacterAnimationSelector.Playing(entity, body, cue, tick) is { } playing)
+            && body is not null)
         {
-            row = CharacterAnimationPlayer.DirectionIndex(bodySheet.Directions, entity);
-            var picture = CharacterAnimationPlayer.Picture(entity, body, playing, shown, worldUnitsPerPixel);
-            pose = body.Frames[playing.Clip.FrameIndices[(row * playing.Clip.FramesPerDirection(bodySheet.Directions)) + picture]];
+            row = CharacterAnimationPlayer.DirectionIndex(SheetAnchors.DirectionsOf(body), entity);
+            // Also finds the picture of a sheet that was never cut, which is a 3x4 walk.
+            if (CharacterAnimationPlayer.ResolveFrame(
+                entity, body, cue, tick, shown, worldUnitsPerPixel, out var flippedBody) is { } at)
+            {
+                pose = new AnimationFrame((int)at.X, (int)at.Y, (int)at.Width, (int)at.Height, 1, flippedBody);
+            }
         }
 
         var resolved = new List<ResolvedLookLayer>(layers.Count);
@@ -125,10 +128,10 @@ public static class CharacterLookResolver
 
             if (source.Layer.HeldAt != AnchorPoint.None)
             {
-                if (body?.SpriteSheet is { } held && pose.Width > 0)
+                if (body is not null && pose.Width > 0)
                 {
                     resolved.Add(Held(
-                        source.Layer, descriptor, frame, mirrored, body, held, pose, row, facing, shown, worldUnitsPerPixel));
+                        source.Layer, descriptor, frame, mirrored, body, pose, row, facing, shown, worldUnitsPerPixel));
                 }
 
                 continue;
@@ -165,7 +168,6 @@ public static class CharacterLookResolver
         RectF? frame,
         bool mirrored,
         AssetDescriptor body,
-        SpriteSheetDefinition bodySheet,
         AnimationFrame pose,
         int row,
         Direction facing,
@@ -183,8 +185,8 @@ public static class CharacterLookResolver
         }
 
         // A sheet with its own directions draws each side itself; one picture is flipped to face left.
-        if (asset.SpriteSheet is not { Directions: not SpriteSheetDirections.One }
-            && SheetAnchors.FacesLeft(bodySheet.Directions, row))
+        if (SheetAnchors.DirectionsOf(asset) == SpriteSheetDirections.One
+            && SheetAnchors.FacesLeft(SheetAnchors.DirectionsOf(body), row))
         {
             mirrored = !mirrored;
             grip.X = width - grip.X;

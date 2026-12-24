@@ -379,6 +379,46 @@ public sealed class CharacterLookResolverTests
             sword.Destination);
     }
 
+    /// <summary>A freshly imported 3x4 sheet has no sheet block, and held things still show on it.</summary>
+    [Theory]
+    [InlineData(Direction.Right, false, 12 - 8 - 3)]
+    [InlineData(Direction.Left, true, 4 - 8 - 3)]
+    public void A_held_layer_shows_on_a_sheet_that_was_never_cut(Direction facing, bool mirrored, int x)
+    {
+        var body = new AssetDescriptor(
+            BodySheet, AssetKind.SpriteSheet, ContentHash.FromUtf8("body"), 3 * FrameSize, 4 * FrameSize, 8, 10, 0, [], null);
+        var assets = new AssetCatalog(
+        [
+            body,
+            new AssetDescriptor(WeaponSheet, AssetKind.Texture, ContentHash.FromUtf8("sword"), 6, 4, 0, 0, 0, [], null),
+        ]);
+        var sword = new LookLayer { Role = LookLayerRole.Weapon, Sheet = WeaponSheet, Order = 30, HeldAt = AnchorPoint.Hand };
+        var definitions = new DefinitionSet(
+            new DefinitionCatalog<ClassDefinition>([]),
+            new DefinitionCatalog<ItemDefinition>(
+            [
+                Definitions.Items.Items.Single(item => item.Id == Sword) with
+                {
+                    Appearance = new ItemAppearance { AddLayers = [sword] },
+                },
+            ]),
+            new DefinitionCatalog<NpcDefinition>([]),
+            new DefinitionCatalog<ShopDefinition>([]),
+            new DefinitionCatalog<TilesetDefinition>([]));
+        var entity = Spawn(
+            EntityKind.Player, facing, new AppearanceView(BodySheet, 0, 0, 0, 0), new ProfileView("Aria", Class),
+            new InventoryView([new InventorySlotView(Sword, 1)]));
+
+        var layers = CharacterLookResolver.ResolveLayers(
+            entity, assets, definitions, cue: null, tick: 0, new WorldPosition(0, 0), WorldUnitsPerPixel);
+
+        var held = layers.Single(layer => layer.Sheet == WeaponSheet);
+        Assert.Equal(mirrored, held.Mirrored);
+        Assert.Equal(
+            new RectF(x * WorldUnitsPerPixel, -2 * WorldUnitsPerPixel, 6 * WorldUnitsPerPixel, 4 * WorldUnitsPerPixel),
+            held.Destination);
+    }
+
     private static ResolvedLookLayer[] Resolve(ReplicaEntity entity) =>
         CharacterLookResolver.ResolveLayers(
             entity,

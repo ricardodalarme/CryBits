@@ -39,8 +39,20 @@ public static class SheetAnchors
             return (frame.Width / 2, frame.Height / 6);
         }
 
-        var left = asset.SpriteSheet is { } drawn && FacesLeft(drawn.Directions, direction);
+        var left = FacesLeft(DirectionsOf(asset), direction);
         return (frame.Width * (left ? 1 : 3) / 4, frame.Height * 2 / 3);
+    }
+
+    /// <summary>
+    /// How many directions a picture draws: a sheet that was never cut is a 3x4 walk, and a plain
+    /// image is one.
+    /// </summary>
+    /// <param name="asset">The picture.</param>
+    public static SpriteSheetDirections DirectionsOf(AssetDescriptor asset)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        return asset.SpriteSheet?.Directions
+            ?? (asset.Kind == AssetKind.SpriteSheet ? SpriteSheetDirections.Four : SpriteSheetDirections.One);
     }
 
     /// <summary>Whether a direction row faces left, where a single held picture is flipped.</summary>
