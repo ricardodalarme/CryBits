@@ -85,6 +85,14 @@ public static class FightRules
             || world.Read<CombatComponent>(target).ProtectedUntilTick <= tick.Tick.Value;
     }
 
+    /// <summary>
+    /// Whether a player stands in a safe place and has not attacked anyone, for harm whose author is gone.
+    /// </summary>
+    internal static bool IsInShelter(ContentSnapshot content, World world, TickContext tick, EntityHandle target) =>
+        IsPlayer(world, target)
+        && !IsAggressor(content.Rules.FairPlay, world, tick, target)
+        && IsSafePlace(content, world, target);
+
     /// <summary>Applies the game's share of damage between players; damage involving a monster is unchanged.</summary>
     /// <param name="rules">The fair play rules.</param>
     /// <param name="world">The world of both entities.</param>
