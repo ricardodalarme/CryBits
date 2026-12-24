@@ -416,6 +416,63 @@ internal static class BuiltInSchemas
                 "The class that may use the item; empty allows every class.",
                 static definition => definition.RequiredClass,
                 static (definition, value) => definition with { RequiredClass = value })
+            .Boolean(
+                "Weapon", "Has its own attack", "Attack",
+                "Turn on for a weapon that reaches or swings differently from the game's combat rules.",
+                static definition => definition.Weapon is not null,
+                static (definition, value) => definition with
+                {
+                    Weapon = value ? definition.Weapon ?? new WeaponProfile() : null,
+                })
+            .Enum(
+                "Weapon.Shape", "Shape", "Attack",
+                "Arc hits in front, Line thrusts straight, Circle hits all around, Projectile shoots.",
+                static definition => definition.Weapon?.Shape ?? WeaponShape.Arc,
+                static (definition, value) => SetWeapon(definition, value, WeaponShape.Arc, static (weapon, v) => weapon with
+                {
+                    Shape = v,
+                    ProjectileSpeed = v != WeaponShape.Projectile ? 0 : weapon.ProjectileSpeed > 0 ? weapon.ProjectileSpeed : 384,
+                }))
+            .Integer(
+                "Weapon.RangeTiles", "Reach (tiles)", "Attack",
+                "How far the swing or the shot reaches.",
+                static definition => definition.Weapon?.RangeTiles ?? 1,
+                static (definition, value) => SetWeapon(definition, value, 1, static (weapon, v) => weapon with { RangeTiles = v }),
+                minimum: 1)
+            .Integer(
+                "Weapon.AttackTicks", "Ticks between attacks", "Attack",
+                "30 ticks are one second. Zero uses the game rule.",
+                static definition => definition.Weapon?.AttackTicks ?? 0,
+                static (definition, value) => SetWeapon(definition, value, 0, static (weapon, v) => weapon with { AttackTicks = v }),
+                minimum: 0)
+            .Integer(
+                "Weapon.MaxTargets", "Most targets", "Attack",
+                "How many one swing may hit. Zero means no limit.",
+                static definition => definition.Weapon?.MaxTargets ?? 0,
+                static (definition, value) => SetWeapon(definition, value, 0, static (weapon, v) => weapon with { MaxTargets = v }),
+                minimum: 0)
+            .Integer(
+                "Weapon.DamagePercent", "Damage (percent)", "Attack",
+                "The share of the normal damage each hit deals.",
+                static definition => definition.Weapon?.DamagePercent ?? 100,
+                static (definition, value) => SetWeapon(definition, value, 100, static (weapon, v) => weapon with { DamagePercent = v }),
+                minimum: 1)
+            .Integer(
+                "Weapon.ProjectileSpeed", "Shot speed", "Attack",
+                "World units a shot travels each tick (1024 is one tile). Only for Projectile.",
+                static definition => definition.Weapon?.ProjectileSpeed ?? 0,
+                static (definition, value) => SetWeapon(definition, value, 0, static (weapon, v) => weapon with { ProjectileSpeed = v }),
+                minimum: 0)
+            .OptionalAsset(
+                "Weapon.ProjectileSprite", "Shot picture", "Attack",
+                "The picture of the shot. Empty draws a plain arrow shaft.",
+                static definition => definition.Weapon is { ProjectileSprite.IsEmpty: false } weapon ? weapon.ProjectileSprite : null,
+                static (definition, value) => SetWeapon(definition, value ?? AssetId.Empty, AssetId.Empty, static (weapon, v) => weapon with { ProjectileSprite = v }))
+            .OptionalAsset(
+                "Weapon.SwingSound", "Attack sound", "Attack",
+                "The sound of an attack. Empty uses the swing sound of the game.",
+                static definition => definition.Weapon is { SwingSound.IsEmpty: false } weapon ? weapon.SwingSound : null,
+                static (definition, value) => SetWeapon(definition, value ?? AssetId.Empty, AssetId.Empty, static (weapon, v) => weapon with { SwingSound = v }))
             .Integer(
                 "Price", "Price", "Trade",
                 "The base purchase price in currency units.",
@@ -496,6 +553,16 @@ internal static class BuiltInSchemas
                 });
         return builder.Build();
     }
+
+    // A field left at its default does not give an item an attack of its own.
+    private static ItemDefinition SetWeapon<T>(
+        ItemDefinition definition,
+        T value,
+        T unset,
+        Func<WeaponProfile, T, WeaponProfile> change) =>
+        definition.Weapon is null && EqualityComparer<T>.Default.Equals(value, unset)
+            ? definition
+            : definition with { Weapon = change(definition.Weapon ?? new WeaponProfile(), value) };
 
     private static ItemDefinition SetAppearanceLayers(
         ItemDefinition definition,
