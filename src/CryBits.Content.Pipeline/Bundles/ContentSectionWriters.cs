@@ -510,6 +510,18 @@ internal static class ContentSectionWriters
         writer.WriteInt32(rules.Combat.AttackCooldownTicks);
         writer.WriteInt32(rules.Combat.AttackRangeTiles);
         writer.WriteString(rules.Combat.DamageFormula ?? string.Empty);
+        writer.WriteBool(rules.Combat.EnableAccuracy);
+        writer.WriteInt32(rules.Combat.BaseHitChancePerMille);
+        writer.WriteBool(rules.Combat.EnableDodge);
+        writer.WriteInt32(rules.Combat.DodgePerAgilityPerMille);
+        writer.WriteBool(rules.Combat.EnableBlock);
+        writer.WriteInt32(rules.Combat.BlockChancePerMille);
+        writer.WriteInt32(rules.Combat.BlockReductionPerMille);
+        writer.WriteInt32(rules.Combat.RandomSpreadPerMille);
+        writer.WriteInt32(rules.Combat.BackAttackBonusPerMille);
+        writer.WriteInt32(rules.Combat.LevelDifferenceScalePerMille);
+        writer.WriteInt32(rules.Combat.MinimumDamage);
+        writer.WriteInt32(rules.Combat.ArmorPenetrationPerMille);
         writer.WriteInt32(rules.Vitals.RegenIntervalTicks);
         writer.WriteInt32(rules.Vitals.HpPerRegen);
         writer.WriteInt32(rules.Vitals.MpPerRegen);

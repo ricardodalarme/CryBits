@@ -55,6 +55,42 @@ public readonly record struct CombatRules
     /// </summary>
     public string? DamageFormula { get; init; }
 
+    /// <summary>When true, attacks roll accuracy against <see cref="BaseHitChancePerMille"/>.</summary>
+    public bool EnableAccuracy { get; init; }
+
+    /// <summary>Base hit chance in per mille (0..1000) when <see cref="EnableAccuracy"/> is true.</summary>
+    public int BaseHitChancePerMille { get; init; } = 950;
+
+    /// <summary>When true, targets can dodge based on agility.</summary>
+    public bool EnableDodge { get; init; }
+
+    /// <summary>Dodge chance in per mille per point of agility (capped at 500 = 50%).</summary>
+    public int DodgePerAgilityPerMille { get; init; } = 10;
+
+    /// <summary>When true, targets can passively block hits.</summary>
+    public bool EnableBlock { get; init; }
+
+    /// <summary>Passive block chance in per mille (0..1000) when <see cref="EnableBlock"/> is true.</summary>
+    public int BlockChancePerMille { get; init; } = 100;
+
+    /// <summary>Damage reduction in per mille (0..1000) when a hit is blocked.</summary>
+    public int BlockReductionPerMille { get; init; } = 500;
+
+    /// <summary>Symmetric random damage spread in per mille (0..500; 100 = +/- 10%).</summary>
+    public int RandomSpreadPerMille { get; init; }
+
+    /// <summary>Bonus damage in per mille (0..1000) when attacking from behind the target.</summary>
+    public int BackAttackBonusPerMille { get; init; }
+
+    /// <summary>Damage scale in per mille per level difference (0..100; capped at +/- 300‰).</summary>
+    public int LevelDifferenceScalePerMille { get; init; }
+
+    /// <summary>Minimum damage dealt by a non-immune, non-absorbed hit (default 1).</summary>
+    public int MinimumDamage { get; init; } = 1;
+
+    /// <summary>Default fraction of defence ignored in per mille (0..1000).</summary>
+    public int ArmorPenetrationPerMille { get; init; }
+
     /// <summary>The flat damage added before defense.</summary>
     public int BaseDamage { get; }
 

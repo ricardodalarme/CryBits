@@ -36,10 +36,22 @@ internal static class RulesSectionReader
             reader.ReadInt32(),
             reader.ReadInt32());
         var damageFormula = reader.ReadString();
-        if (damageFormula.Length > 0)
+        combat = combat with
         {
-            combat = combat with { DamageFormula = damageFormula };
-        }
+            DamageFormula = damageFormula.Length > 0 ? damageFormula : null,
+            EnableAccuracy = reader.ReadBool(),
+            BaseHitChancePerMille = reader.ReadInt32(),
+            EnableDodge = reader.ReadBool(),
+            DodgePerAgilityPerMille = reader.ReadInt32(),
+            EnableBlock = reader.ReadBool(),
+            BlockChancePerMille = reader.ReadInt32(),
+            BlockReductionPerMille = reader.ReadInt32(),
+            RandomSpreadPerMille = reader.ReadInt32(),
+            BackAttackBonusPerMille = reader.ReadInt32(),
+            LevelDifferenceScalePerMille = reader.ReadInt32(),
+            MinimumDamage = reader.ReadInt32(),
+            ArmorPenetrationPerMille = reader.ReadInt32(),
+        };
 
         var vitals = new VitalsRules(reader.ReadInt32(), reader.ReadInt32(), reader.ReadInt32());
         var progression = new ProgressionRules(
