@@ -1,4 +1,5 @@
 using CryBits.Content.Catalogs;
+using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Simulation.Ecs;
@@ -97,6 +98,17 @@ public sealed class ZoneState
 
     /// <summary>The stable identity of the zone.</summary>
     public ZoneId Id { get; }
+
+    /// <summary>The one map this zone is a copy of, or empty for a shared zone.</summary>
+    public MapId CopyOf { get; init; }
+
+    /// <summary>Whether this zone runs a map.</summary>
+    /// <param name="map">The map to ask about.</param>
+    public bool Simulates(MapDefinition map)
+    {
+        ArgumentNullException.ThrowIfNull(map);
+        return CopyOf.IsEmpty ? map.Zone == Id && map.Copy.IsShared : map.Id == CopyOf;
+    }
 
     /// <summary>The world seed the zone derives its random streams from.</summary>
     public ulong WorldSeed { get; }

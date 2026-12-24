@@ -900,6 +900,9 @@ internal static class ContentSectionWriters
             writer.WriteInt32(definition.Bounds.Width);
             writer.WriteInt32(definition.Bounds.Height);
             writer.WriteByte((byte)definition.FightRule);
+            writer.WriteByte((byte)definition.Copy.Kind);
+            writer.WriteBool(definition.Copy.ResetSeconds.HasValue);
+            writer.WriteInt32(definition.Copy.ResetSeconds ?? 0);
             writer.WriteBool(definition.Death.ExperiencePercent.HasValue);
             writer.WriteInt32(definition.Death.ExperiencePercent ?? 0);
             writer.WriteBool(definition.Death.Respawn.HasValue);

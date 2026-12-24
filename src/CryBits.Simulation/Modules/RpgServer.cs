@@ -23,6 +23,7 @@ using CryBits.Simulation.Systems.Spells;
 using CryBits.Simulation.Systems.Statuses;
 using CryBits.Simulation.Systems.Vitals;
 using CryBits.Simulation.Variables;
+using CryBits.Simulation.Zones;
 
 namespace CryBits.Simulation.Modules;
 
@@ -48,6 +49,7 @@ public sealed class ZoneServiceProvider : IServiceProvider
     private readonly CharacterSnapshotOptions? _snapshotOptions;
     private readonly VariableStore _variables;
     private readonly IServiceProvider? _fallback;
+    private readonly ZoneCopy? _copy;
 
     /// <summary>Initializes the zone service provider.</summary>
     /// <param name="trades">The zone-scoped trade registry (also the inventory reservation query).</param>
@@ -62,6 +64,7 @@ public sealed class ZoneServiceProvider : IServiceProvider
     /// <param name="snapshotOptions">The character snapshot cadence options, or <see langword="null"/> for defaults.</param>
     /// <param name="fallback">An optional host service provider consulted for any other service type.</param>
     /// <param name="variables">The variable store for character and world variables, or <see langword="null"/> for a new store.</param>
+    /// <param name="copy">The map the zone is a copy of; <see langword="null"/> for a shared zone.</param>
     public ZoneServiceProvider(
         TradeRegistry trades,
         PartyRegistry parties,
@@ -74,7 +77,8 @@ public sealed class ZoneServiceProvider : IServiceProvider
         GroundItemOptions? groundItemOptions = null,
         CharacterSnapshotOptions? snapshotOptions = null,
         IServiceProvider? fallback = null,
-        VariableStore? variables = null)
+        VariableStore? variables = null,
+        ZoneCopy? copy = null)
     {
         ArgumentNullException.ThrowIfNull(trades);
         ArgumentNullException.ThrowIfNull(parties);
@@ -92,6 +96,7 @@ public sealed class ZoneServiceProvider : IServiceProvider
         _snapshotOptions = snapshotOptions;
         _variables = variables ?? new VariableStore();
         _fallback = fallback;
+        _copy = copy;
     }
 
     /// <inheritdoc />
@@ -152,6 +157,11 @@ public sealed class ZoneServiceProvider : IServiceProvider
         if (serviceType == typeof(VariableStore))
         {
             return _variables;
+        }
+
+        if (serviceType == typeof(ZoneCopy))
+        {
+            return _copy;
         }
 
         return _fallback?.GetService(serviceType);
@@ -288,7 +298,9 @@ public sealed class RpgServer : IServerModule
                     Require<PartyRegistry>(services),
                     Optional<VariableStore>(services)),
                 name: "rpg.ground_items"),
-            static s => s.AddSystem<NpcSpawnSystem>(name: "rpg.npc_spawn"),
+            static s => s.AddSystem(
+                services => new NpcSpawnSystem(Optional<ZoneCopy>(services)),
+                name: "rpg.npc_spawn"),
             static s => s.AddSystem<LevelingSystem>(name: "rpg.progression"),
             static s => s.AddSystem<NpcRespawnSystem>(name: "rpg.npc_respawn"),
             static s => s.AddSystem(

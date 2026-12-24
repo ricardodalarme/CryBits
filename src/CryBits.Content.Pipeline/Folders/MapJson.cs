@@ -158,6 +158,17 @@ internal static class MapJson
             head["fightRule"] = Name(map.FightRule);
         }
 
+        if (map.Copy != default)
+        {
+            var copy = new JsonObject { ["kind"] = Name(map.Copy.Kind) };
+            if (map.Copy.ResetSeconds is { } seconds)
+            {
+                copy["resetSeconds"] = seconds;
+            }
+
+            head["copies"] = copy;
+        }
+
         if (map.Death != default)
         {
             var death = new JsonObject();

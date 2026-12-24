@@ -106,6 +106,11 @@ public interface IServerZoneLayout
     /// <paramref name="definition"/> does not belong to this layout.
     /// </exception>
     ServerZoneDefinition Rebuild(ServerZoneDefinition definition, int restart);
+
+    /// <summary>Describes a new zone that is a copy of one map, or <see langword="null"/> when the layout cannot copy maps.</summary>
+    /// <param name="zone">The identity of the copy.</param>
+    /// <param name="map">The copied map.</param>
+    ServerZoneDefinition? CreateCopy(ZoneId zone, MapId map) => null;
 }
 
 /// <summary>

@@ -1159,6 +1159,13 @@ internal sealed class ShopItemDto
     public int? SellPrice { get; set; }
 }
 
+internal sealed class MapCopiesDto
+{
+    public string? Kind { get; set; }
+
+    public int? ResetSeconds { get; set; }
+}
+
 internal sealed class MapDocumentDto
 {
     public string? Id { get; set; }
@@ -1170,6 +1177,8 @@ internal sealed class MapDocumentDto
     public RectDto? Bounds { get; set; }
 
     public string? FightRule { get; set; }
+
+    public MapCopiesDto? Copies { get; set; }
 
     public MapDeathDto? Death { get; set; }
 

@@ -334,7 +334,7 @@ internal sealed class WarpEffectHandler : IEffectHandler<WarpEffect>
 
         var from = world.Read<Position>(context.Target);
         if (!context.Content.Maps.TryGet(from.Map, out var sourceMap)
-            || sourceMap.Definition.Zone != map.Definition.Zone)
+            || !sourceMap.Definition.SharesZoneWith(map.Definition))
         {
             return false;
         }

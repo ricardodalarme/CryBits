@@ -98,6 +98,8 @@
     "map.village.name": "Vila da Clareira",
     "map.wilds.name": "Mata antiga",
     "map.village-house.name": "Casa da vila",
+    "rpg.copy.left_party": "Você saiu do grupo e foi levado para fora.",
+    "rpg.copy.full": "Esse lugar está lotado agora. Tente de novo em instantes.",
     "map.cave.name": "Caverna do ciclope",
     "tileset.nature.name": "Natureza",
     "tileset.buildings.name": "Construções",

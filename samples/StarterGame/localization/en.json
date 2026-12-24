@@ -97,6 +97,8 @@
     "look.paladin.silver.name": "Silver",
     "map.village.name": "Clearing village",
     "map.wilds.name": "Old wilds",
+    "rpg.copy.left_party": "You left the party, so you were sent outside.",
+    "rpg.copy.full": "That place is full right now. Try again soon.",
     "map.cave.name": "Cyclops cave",
     "tileset.nature.name": "Nature",
     "tileset.buildings.name": "Buildings",

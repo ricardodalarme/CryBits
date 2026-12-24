@@ -237,7 +237,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         IReadOnlyList<ISystem>? systems = null,
         ILoggerFactory? loggerFactory = null,
         bool withBans = false,
-        string? remoteAddress = null)
+        string? remoteAddress = null,
+        int maxMapCopies = 64)
     {
         Clock = new FakeServerClock();
         Content = contentSnapshot ?? BuildContent();
@@ -307,6 +308,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             TickRate = 30,
             SnapshotRate = 30,
             MaxSessions = 8,
+            MaxMapCopies = maxMapCopies,
             SessionInboxCapacity = 32,
             SessionTimeouts = _timeouts,
             ZoneIds = withSecondZone
@@ -369,7 +371,14 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
                     content => World.FindZone(SecondZoneId) ?? ReplicationTestKit.NewZone(content, zoneId: SecondZoneId)));
         }
 
-        Layout = new TestServerZoneLayout(definitions, (definition, _) => definition);
+        Layout = new TestServerZoneLayout(
+            definitions,
+            (definition, _) => definition,
+            (id, map) => ServerZoneDefinition.Create(
+                id,
+                7,
+                descriptors,
+                content => ReplicationTestKit.NewZone(content, zoneId: id, copyOf: map)));
 
         Host = new ServerTickHost(
             Manager,

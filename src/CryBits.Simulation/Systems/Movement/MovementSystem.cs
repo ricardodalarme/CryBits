@@ -313,7 +313,7 @@ public sealed class MovementSystem : ISystem
                 }
             }
 
-            if (target.Definition.Zone != source.Definition.Zone)
+            if (!source.Definition.SharesZoneWith(target.Definition))
             {
                 // Another zone owns that map: the host moves the character between ticks.
                 if (world.Has<ZoneTransfer>(handle))

@@ -38,6 +38,12 @@ flowchart TB
 A warp removes the character from one zone and adds it to another between ticks. The
 character is always in exactly one place, even if the target zone fails to start.
 
+A map can be copied per party or per player (`copies` in the map file). The simulation only
+asks to go to a map; the server picks or opens the copy. A copy is a zone that runs that one
+map. It closes when it has been empty for the map's reset time, or when its party ends, and
+at most `MaxMapCopies` are open. Leaving the party sends a character to the map's entrance.
+Copies are not saved: a character that logs in without its copy starts at the entrance.
+
 ## One session per character
 
 A session claims a character when it selects it, and holds the claim until it has queued its

@@ -91,7 +91,7 @@ namespace CryBits.Server.Ticking;
 /// the party membership and trade participants). A cancelled send is a closing session, not a fan-out fault.
 /// </para>
 /// </remarks>
-public sealed class ServerTickHost :
+public sealed partial class ServerTickHost :
     IServerTickHost,
     ITickHealth,
     ITickStep,
@@ -525,7 +525,9 @@ public sealed class ServerTickHost :
     {
         PruneReleasedSpawns(tick);
         ApplyAdminTeleports(tick);
+        ExpelFromCopies();
         TransferWarped(tick);
+        CloseEmptyCopies(tick);
 
         _spawnTickets.Clear();
         var count = _spawnRequests.Drain(_spawnTickets);
@@ -617,7 +619,9 @@ public sealed class ServerTickHost :
                 continue;
             }
 
-            if (targetZone == source.Id)
+            if (targetMap.Definition.Copy.IsShared
+                ? source.CopyOf.IsEmpty && targetZone == source.Id
+                : source.CopyOf == request.Map)
             {
                 var current = source.World.Read<Position>(spawned.Handle);
                 var destination = new Position(
@@ -975,14 +979,6 @@ public sealed class ServerTickHost :
             return;
         }
 
-        if (_world.FindZone(transfer.TargetZone) is not { } target)
-        {
-            WarnUnavailableTransfer(spawned.Key, transfer);
-            return;
-        }
-
-        _unavailableTransferWarnings.Remove(spawned.Key);
-
         SessionActor? actor = null;
         if (session is { } owner && !_sessions.TryGet(owner, out actor))
         {
@@ -1065,6 +1061,28 @@ public sealed class ServerTickHost :
             return;
         }
 
+        var copied = !targetMap.Definition.Copy.IsShared;
+        var target = copied
+            ? FindOrOpenCopy(content, targetMap.Definition, spawned.Key)
+            : _world.FindZone(transfer.TargetZone);
+        if (target is null && copied)
+        {
+            ClearTransfer(source, spawned.Handle);
+            if (session is { } refused)
+            {
+                Notify(refused, content, "rpg.copy.full", "That place is full right now. Try again soon.");
+            }
+
+            return;
+        }
+
+        if (target is null || ReferenceEquals(target, source))
+        {
+            WarnUnavailableTransfer(spawned.Key, transfer);
+            return;
+        }
+
+        _unavailableTransferWarnings.Remove(spawned.Key);
         ClearTransfer(source, spawned.Handle);
         var structuralStart = target.World.Changes.StructuralChanges.Length;
         var revisionStart = target.World.Revision;
@@ -1938,6 +1956,13 @@ public sealed class ServerTickHost :
             _lingeringScratch.Clear();
         }
 
+        if (_copies.ContainsKey(id))
+        {
+            // A copy is not rebuilt: the next warp into the map opens a fresh one.
+            CloseCopy(id);
+            return;
+        }
+
         // The zone world owns its ground entities, so its stacks cannot stay on the ground: they become
         // released custody overlays that keep the items durable until the next load consumes them.
         _persistence.ForgetZoneGround(id);
@@ -2423,6 +2448,7 @@ public sealed class ServerTickHost :
         }
 
         var spawn = _persistence.ReturnPending(ticket.Spawn);
+        zone = PlaceInCopy(zone, ticket.Content, ref spawn);
         Result<EntityHandle> spawned = _spawner.Spawn(zone, ticket.Content, spawn, tick);
         if (spawned.IsFailure)
         {
@@ -2433,12 +2459,12 @@ public sealed class ServerTickHost :
         EntityHandle handle = spawned.Value;
         Protect(zone, handle, ticket.Content, tick);
         _ = _persistence.EnsureCharacterBound(spawn.Key, spawn.Record);
-        _spawned[ticket.SessionId] = new SpawnedCharacter(ticket.Zone, ticket.Spawn.Key, handle);
+        _spawned[ticket.SessionId] = new SpawnedCharacter(zone.Id, ticket.Spawn.Key, handle);
         _recorder?.Joined(ticket.SessionId, ticket.Spawn.Record);
 
-        if (!actor.TryEnqueue(new SessionMessage.CharacterSpawned(ticket.Zone, handle, ticket.Spawn.Key)))
+        if (!actor.TryEnqueue(new SessionMessage.CharacterSpawned(zone.Id, handle, ticket.Spawn.Key)))
         {
-            DespawnSpawned(ticket.SessionId, ticket.Zone, ticket.Spawn.Key, handle, tick);
+            DespawnSpawned(ticket.SessionId, zone.Id, ticket.Spawn.Key, handle, tick);
             _logger.LogWarning(
                 "Session {SessionId} closed before its character spawn result could be delivered; the spawn was rolled back.",
                 ticket.SessionId);
