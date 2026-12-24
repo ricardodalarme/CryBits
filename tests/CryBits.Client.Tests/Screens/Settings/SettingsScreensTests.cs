@@ -26,6 +26,26 @@ public sealed class SettingsScreensTests
     private static readonly EntityKey Other = new(Guid.Parse("33333333-3333-4333-8333-333333333333"));
 
     [Fact]
+    public void Saved_keys_gain_the_bindings_added_since_without_taking_any_in_use()
+    {
+        ClientOptions old = ClientOptionsStore.Parse(
+            """
+            [bindings]
+            TargetNext = Tab
+            Interact = X
+            Hotbar1 = F1
+            """);
+
+        Assert.Equal("R, GamepadB", Text(old, InputAction.TargetAlly));
+        Assert.Equal("GamepadStickRight", Text(old, InputAction.TargetClear));
+        Assert.Equal("X", Text(old, InputAction.Interact));
+        Assert.Equal("F1, GamepadRightStickUp", Text(old, InputAction.Hotbar1));
+
+        static string Text(ClientOptions options, InputAction action) =>
+            string.Join(", ", options.Bindings[action].ToArray().Select(static b => b.Control.ToBindingName()));
+    }
+
+    [Fact]
     public void Settings_actions_change_values_persist_and_notify()
     {
         using var fixture = new OfflineScreens();

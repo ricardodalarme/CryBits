@@ -15,6 +15,8 @@ Keys can be changed in the key bindings window.
 
 - Party members are always cycled in the same order, so the same number of presses reaches the same
   friend. Attacking never hits them, and your own hits do not move the target off them.
+- A player chosen with the next-ally key is never swung at, party or not. Click them or use Tab to
+  attack them where players may fight.
 - A friendly spell cast while an enemy is targeted falls back to yourself and keeps the target.
 - A bow shoots at the chosen target in reach, otherwise at the nearest monster in reach, otherwise
   straight ahead.

@@ -19,6 +19,12 @@ public sealed class PartyRoster(ScreenContext context) : ScreenPart(context)
     /// <param name="key">Its durable identity.</param>
     public bool Contains(EntityKey key) => _members.Contains(key);
 
+    /// <summary>
+    /// Forgets the party. The server drops a player who disconnects and does not tell them, so signing in
+    /// starts without one.
+    /// </summary>
+    public void Clear() => _members.Clear();
+
     /// <inheritdoc />
     public override void OnEvent(in ClientEvent raised)
     {

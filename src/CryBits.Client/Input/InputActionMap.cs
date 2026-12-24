@@ -147,6 +147,36 @@ public sealed class InputActionMap
         return false;
     }
 
+    /// <summary>
+    /// Adds the default bindings newer than a saved map, leaving out any control the map already uses.
+    /// </summary>
+    /// <returns>A new map, or this one when nothing was missing.</returns>
+    public InputActionMap WithNewDefaults()
+    {
+        var map = this;
+        foreach (var action in (ReadOnlySpan<InputAction>)[InputAction.TargetAlly, InputAction.TargetClear])
+        {
+            if (!map.IsBound(action))
+            {
+                foreach (var binding in Default[action])
+                {
+                    map = map.WithUnused(action, binding.Control);
+                }
+            }
+        }
+
+        map = map.WithUnused(InputAction.Hotbar1, InputControl.GamepadRightStickUp);
+        map = map.WithUnused(InputAction.Hotbar2, InputControl.GamepadRightStickRight);
+        map = map.WithUnused(InputAction.Hotbar3, InputControl.GamepadRightStickDown);
+        return map.WithUnused(InputAction.Hotbar4, InputControl.GamepadRightStickLeft);
+    }
+
+    private InputActionMap WithUnused(InputAction action, InputControl control)
+    {
+        var binding = new InputBinding(control);
+        return _bindings.Values.Any(bound => Array.IndexOf(bound, binding) >= 0) ? this : WithBinding(action, control);
+    }
+
     /// <summary>Returns a new map with one more binding for an action.</summary>
     /// <param name="action">The action to bind; must not be <see cref="InputAction.None"/>.</param>
     /// <param name="control">The control to add; must not be <see cref="InputControl.None"/>.</param>

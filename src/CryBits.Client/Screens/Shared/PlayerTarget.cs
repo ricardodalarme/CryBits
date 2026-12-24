@@ -16,6 +16,7 @@ public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
 
     private readonly PartyRoster _party = PartyRoster.Of(context);
     private EntityKey _key = EntityKey.Empty;
+    private bool _asAlly;
 
     /// <summary>The one of this window list.</summary>
     public static PlayerTarget Of(ScreenContext context) => context.Shared(static c => new PlayerTarget(c));
@@ -43,6 +44,7 @@ public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
     /// <returns><see langword="true"/> when it is a living NPC or player.</returns>
     public bool Select(EntityKey key)
     {
+        _asAlly = false;
         if (!IsTargetable(key, out _))
         {
             return false;
@@ -60,6 +62,7 @@ public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
     /// <summary>Forgets the target.</summary>
     public void Clear()
     {
+        _asAlly = false;
         if (_key.IsEmpty)
         {
             return;
@@ -94,7 +97,9 @@ public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
             near = [.. _party.Others.Where(near.Contains)];
         }
 
-        return CycleThrough(near);
+        var found = CycleThrough(near);
+        _asAlly = found;
+        return found;
     }
 
     private List<EntityKey> Near(Func<ReplicaEntity, bool> wanted)
@@ -138,6 +143,7 @@ public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
             return false;
         }
 
+        _asAlly = false;
         EntityKey next = candidates[(candidates.IndexOf(_key) + 1) % candidates.Count];
         if (_key != next)
         {
@@ -162,7 +168,7 @@ public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
         }
 
         long reachSquared = (long)reachUnits * reachUnits;
-        if (Entity is { } selected && !_party.Contains(selected.Key) && InRange(self, selected, reachSquared))
+        if (Entity is { } selected && !Spares(selected.Key) && InRange(self, selected, reachSquared))
         {
             return selected;
         }
@@ -171,7 +177,7 @@ public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
         long bestDistance = reachSquared;
         foreach (ReplicaEntity entity in Context.World.Entities)
         {
-            if (!IsTargetable(entity.Key, out ReplicaEntity? candidate) || _party.Contains(entity.Key)
+            if (!IsTargetable(entity.Key, out ReplicaEntity? candidate) || Spares(entity.Key)
                 || (monstersOnly && !IsMonster(candidate)))
             {
                 continue;
@@ -206,7 +212,7 @@ public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
         switch (raised.Kind)
         {
             // Healing starts no fight and picks no target, and a chosen party member stays chosen.
-            case ClientEventKind.Damage when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Subject == self && raised.Target != self && !_party.Contains(_key):
+            case ClientEventKind.Damage when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Subject == self && raised.Target != self && !_party.Contains(_key) && !_asAlly:
                 Select(raised.Target);
                 break;
             case ClientEventKind.Damage when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Target == self && Key.IsEmpty:
@@ -242,6 +248,9 @@ public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
         target = entity;
         return true;
     }
+
+    // A friend: in the party, or picked with the ally key, which must never turn into a swing at a stranger.
+    private bool Spares(EntityKey key) => _party.Contains(key) || (_asAlly && key == _key);
 
     private bool IsMonster(ReplicaEntity entity) =>
         entity.Npc is { } npc

@@ -219,7 +219,7 @@ public sealed class ClientOptionsStore
         if (bindingLines.Count > 0
             && InputActionMap.TryParse(string.Join('\n', bindingLines), out InputActionMap? parsed, out _))
         {
-            bindings = parsed;
+            bindings = parsed.WithNewDefaults();
         }
 
         return new ClientOptions
