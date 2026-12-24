@@ -20,10 +20,14 @@ public sealed class EventSystemTests
     private const int Chest = 0;
     private const int Gate = 1;
     private const int Lever = 2;
+    private const int Shared = 3;
+    private const int Halves = 4;
 
     private static readonly ContentId<EventDefinition> ChestEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000001"));
     private static readonly ContentId<EventDefinition> GateEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000002"));
     private static readonly ContentId<EventDefinition> LeverEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000003"));
+    private static readonly ContentId<EventDefinition> SharedEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000004"));
+    private static readonly ContentId<EventDefinition> HalvesEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000005"));
 
     [Fact]
     public void A_chest_pays_each_player_once_and_shows_each_of_them_their_own_page()
@@ -100,6 +104,70 @@ public sealed class EventSystemTests
         Assert.Equal(1, game.Page(second, Gate));
     }
 
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(false, 1)]
+    [InlineData(true, 1)]
+    [InlineData(true, 2)]
+    [InlineData(true, 6)]
+    public void A_shared_reward_is_paid_once_however_soon_the_second_player_asks(bool oneAtATime, int ticksLater)
+    {
+        var game = new Game(oneAtATime);
+        var first = game.Join(1);
+        var second = game.Join(2);
+
+        game.World.AddCommand(new EventInteractCommand(first, 1, Shared));
+        if (ticksLater > 0)
+        {
+            game.Run(ticksLater);
+        }
+
+        game.World.AddCommand(new EventInteractCommand(second, 1, Shared));
+        game.Run(12);
+
+        Assert.Equal(10, game.Gold(first) + game.Gold(second));
+    }
+
+    [Fact]
+    public void A_shared_reward_taken_while_a_player_was_away_is_not_paid_again_when_they_answer()
+    {
+        var game = new Game(sayFirst: true);
+        var first = game.Join(1);
+        game.Use(first, Shared);
+        first = game.Relog(1, first);
+
+        var second = game.Join(2);
+        game.Use(second, Shared);
+        game.Answer(second, 0, EventAnswerCommand.Continue);
+        game.Run(8);
+
+        game.Answer(first, 0, EventAnswerCommand.Continue);
+        game.Run(8);
+
+        Assert.Equal(10, game.Gold(second));
+        Assert.Equal(0, game.Gold(first));
+        Assert.False(game.World.World.Read<EventViews>(first).Prompt.IsOpen);
+    }
+
+    [Fact]
+    public void A_reward_stopped_halfway_can_be_finished_when_the_next_page_has_nothing_to_run()
+    {
+        var game = new Game();
+        var player = game.Join(1, Kit.FullExcept((Kit.Gold, 1)));
+        game.Use(player, Halves);
+        game.Run(12);
+        Assert.Equal(11, game.Gold(player));
+        Assert.Equal(0, game.Count(player, Kit.Blade));
+
+        game.SetInventory(player, InventoryState.Empty);
+        game.Use(player, Halves);
+        game.Run(12);
+
+        Assert.Equal(1, game.Count(player, Kit.Blade));
+        Assert.Equal(0, game.Gold(player));
+        Assert.Equal(1, game.Page(player, Halves));
+    }
+
     [Fact]
     public void Events_out_of_reach_unknown_or_answered_out_of_turn_are_refused()
     {
@@ -123,7 +191,8 @@ public sealed class EventSystemTests
     {
         private long _tick;
 
-        public Game() => World = new DialogueQuestZone(Content());
+        public Game(bool oneAtATime = false, bool sayFirst = false) =>
+            World = new DialogueQuestZone(Content(oneAtATime, sayFirst));
 
         public DialogueQuestZone World { get; }
 
@@ -207,6 +276,8 @@ public sealed class EventSystemTests
 
         public int Gold(EntityHandle player) => Kit.Quantity(World, player, Kit.Gold);
 
+        public int Count(EntityHandle player, ContentId<ItemDefinition> item) => Kit.Quantity(World, player, item);
+
         public int Page(EntityHandle player, int placement) => World.World.Read<EventViews>(player).PageOf(placement);
 
         public void SetInventory(EntityHandle player, InventoryState inventory)
@@ -215,7 +286,7 @@ public sealed class EventSystemTests
             write.Value = inventory;
         }
 
-        private static ContentSnapshot Content()
+        private static ContentSnapshot Content(bool oneAtATime, bool sayFirst)
         {
             var content = Kit.NewContent();
             var map = content.Maps.Items.Single(one => one.Definition.Id == CoreSystemTestKit.Map);
@@ -227,6 +298,8 @@ public sealed class EventSystemTests
                         new EventPlacement(Placement(1), ChestEvent, new TilePosition(3, 3)),
                         new EventPlacement(Placement(2), GateEvent, new TilePosition(6, 6)),
                         new EventPlacement(Placement(3), LeverEvent, new TilePosition(2, 4)),
+                        new EventPlacement(Placement(4), SharedEvent, new TilePosition(4, 4)),
+                        new EventPlacement(Placement(5), HalvesEvent, new TilePosition(3, 5)),
                     ],
                 },
                 map.Chunks);
@@ -264,6 +337,22 @@ public sealed class EventSystemTests
                                 [new SetVariableEffect("gate", VariableScope.World, VariableOperation.Set, 1)]),
                         ],
                     }),
+                SharedReward(oneAtATime, sayFirst),
+                Event(
+                    HalvesEvent,
+                    new EventPage
+                    {
+                        Commands =
+                        [
+                            new EffectsCommand(
+                            [
+                                new GiveItemEffect(Kit.Gold, 10),
+                                new SetVariableEffect("self.begun", VariableScope.Character, VariableOperation.Set, 1),
+                            ]),
+                            new EffectsCommand([new GiveItemEffect(Kit.Blade, 1)]),
+                        ],
+                    },
+                    new EventPage { Conditions = [new VariableCondition("self.begun")] }),
             ]);
 
             return new ContentSnapshot(
@@ -274,6 +363,27 @@ public sealed class EventSystemTests
                 content.Assets,
                 content.Rules,
                 content.Localization);
+        }
+
+        // Damage comes first: its source is nobody, and the page must still be checked for the player.
+        private static EventDefinition SharedReward(bool oneAtATime, bool sayFirst)
+        {
+            EventCommand reward = new EffectsCommand(
+            [
+                new DamageEffect(1),
+                new GiveItemEffect(Kit.Gold, 10),
+                new SetVariableEffect("looted", VariableScope.World, VariableOperation.Set, 1),
+            ]);
+            var untouched = new VariableCondition("looted", VariableScope.World, Value: 0);
+            var looted = new VariableCondition("looted", VariableScope.World);
+            return Event(
+                SharedEvent,
+                new EventPage
+                {
+                    Conditions = [untouched],
+                    Commands = sayFirst ? [new SayCommand(new("event.open")), reward] : [reward],
+                },
+                new EventPage { Conditions = [looted] }) with { OneAtATime = oneAtATime };
         }
 
         private static Guid Placement(int number) => Guid.Parse($"e1000000-0000-4000-8000-{number:D12}");

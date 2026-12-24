@@ -42,6 +42,16 @@ out, lose the connection or restart the server.
 A variable with `world` scope is shared. A lever that sets `village_gate`, and a gate whose second
 page requires it, opens the gate for everyone.
 
+Put a reward and the switch that marks it taken in the **same** `effects` command. A page's conditions
+are checked again when its first effects are applied, so a second player, or one who comes back to a
+line they left open, gets nothing once the switch is set. Two separate commands leave a moment between
+them in which the reward can be taken twice.
+
+If a later effect is refused (a full bag), the player keeps what was given and can use the same copy
+again to finish.
+
+While an event waits, its player cannot start another one.
+
 An event with `oneAtATime` refuses a second player while the first one is using it.
 
 ## Ready examples

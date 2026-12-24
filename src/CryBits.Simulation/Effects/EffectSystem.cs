@@ -255,7 +255,7 @@ public sealed class EffectSystem : ISystem
             _spent.Add(use);
         }
 
-        if (request.Action is { } action && !GateHolds(context, request.Source, action))
+        if (request.Action is { } action && !GateHolds(context, action.Actor ?? request.Source, action))
         {
             Refuse(context, request, CommandRejectionReason.InvalidState);
             return;

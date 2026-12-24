@@ -159,7 +159,7 @@ public sealed class EventSystem : ISystem
             {
                 if (interactions[index].Actor == actor)
                 {
-                    Interact(context, interactions[index], key, map, views);
+                    Interact(context, interactions[index], key, map, views, session);
                 }
             }
 
@@ -186,6 +186,13 @@ public sealed class EventSystem : ISystem
             var placement = map.Events[index];
             if (!context.Content.Definitions.Events.TryGet(placement.Event, out var definition))
             {
+                continue;
+            }
+
+            // What a refusal stopped halfway stays in reach, whatever the pages say now.
+            if (TryParked(context.World.Entities.Key(actor), placement, definition, out var parked))
+            {
+                _views.Add(new EventView(index, parked.Page));
                 continue;
             }
 
@@ -216,10 +223,12 @@ public sealed class EventSystem : ISystem
             _pageConditions[(placement.Key, page)] = bound = EventSelf.Bind(page.Conditions, placement.Key);
         }
 
-        // A page seen must not flicker, so a chance condition rolls the same for one player and copy.
-        var seed = (ulong)context.World.Entities.Key(actor).Value.GetHashCode() ^ (ulong)placement.Key.GetHashCode();
-        return Holds(context, actor, bound, DeterministicRandom.Create(seed));
+        return Holds(context, actor, bound, DeterministicRandom.Create(PageSeed(context, actor, placement.Key)));
     }
+
+    // A page seen must not flicker, so a chance condition rolls the same for one player and copy.
+    private static ulong PageSeed(in SystemContext context, EntityHandle actor, Guid placement) =>
+        (ulong)context.World.Entities.Key(actor).Value.GetHashCode() ^ (ulong)placement.GetHashCode();
 
     private bool Holds(
         in SystemContext context,
@@ -247,7 +256,8 @@ public sealed class EventSystem : ISystem
         in EventInteractCommand command,
         EntityKey key,
         MapDefinition map,
-        EventViews views)
+        EventViews views,
+        Session session)
     {
         var actor = command.Actor;
         var page = views.PageOf(command.Placement);
@@ -260,7 +270,7 @@ public sealed class EventSystem : ISystem
         var placement = map.Events[command.Placement];
         if (!context.Content.Definitions.Events.TryGet(placement.Event, out var definition)
             || page >= definition.Pages.Length
-            || definition.Pages[page].Trigger != EventTrigger.Talk
+            || (definition.Pages[page].Trigger != EventTrigger.Talk && !TryParked(key, placement, definition, out _))
             || views.Prompt.IsOpen)
         {
             Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
@@ -277,22 +287,33 @@ public sealed class EventSystem : ISystem
             return;
         }
 
-        if (!Start(key, placement, definition, page, out var reason))
+        if (!Start(context, actor, key, placement, definition, page, session, out var reason))
         {
             Reject(context, actor, command.Sequence, reason);
         }
     }
 
     private bool Start(
+        in SystemContext context,
+        EntityHandle actor,
         EntityKey key,
         EventPlacement placement,
         EventDefinition definition,
         int page,
+        Session session,
         out CommandRejectionReason reason)
     {
         reason = CommandRejectionReason.InvalidState;
-        if (HasRun(key) || definition.Pages[page].Commands.IsEmpty)
+        var parked = TryParked(key, placement, definition, out var stopped);
+        if (HasRun(key) || (!parked && definition.Pages[page].Commands.IsEmpty))
         {
+            return false;
+        }
+
+        // The page seen is up to a few ticks old: someone else may have changed the world since.
+        if (!parked && !PageHolds(context, actor, placement, definition.Pages[page]))
+        {
+            session.Dirty = true;
             return false;
         }
 
@@ -303,8 +324,7 @@ public sealed class EventSystem : ISystem
         }
 
         var run = new EventRun(definition.Id.Value, placement.Key, page, 0, Applied: false);
-        var parked = _variables.GetText(VariableScope.Character, key.Value, EventRun.ParkedKey(placement.Key));
-        if (EventRun.TryRead(parked, out var stopped) && stopped.Event == definition.Id.Value)
+        if (parked)
         {
             run = stopped;
             _variables.SetText(VariableScope.Character, key.Value, EventRun.ParkedKey(placement.Key), string.Empty);
@@ -312,6 +332,12 @@ public sealed class EventSystem : ISystem
 
         return _variables.SetText(VariableScope.Character, key.Value, EventRun.Key, run.Write());
     }
+
+    private bool TryParked(EntityKey key, EventPlacement placement, EventDefinition definition, out EventRun run) =>
+        EventRun.TryRead(
+            _variables.GetText(VariableScope.Character, key.Value, EventRun.ParkedKey(placement.Key)), out run)
+        && run.Event == definition.Id.Value
+        && run.Page < definition.Pages.Length;
 
     // Whether any player of this zone is running the copy.
     private bool IsUsed(Guid placement)
@@ -412,7 +438,7 @@ public sealed class EventSystem : ISystem
                 continue;
             }
 
-            Start(key, placement, definition, page, out _);
+            Start(context, actor, key, placement, definition, page, session, out _);
         }
     }
 
@@ -521,7 +547,7 @@ public sealed class EventSystem : ISystem
                     run = run with { Step = run.Step + 1 };
                     break;
                 case EffectsCommand effects:
-                    Apply(context, actor, key, session, run, effects);
+                    Apply(context, actor, key, session, run, effects, views);
                     return;
                 default:
                     End(key, session);
@@ -538,7 +564,8 @@ public sealed class EventSystem : ISystem
         EntityKey key,
         Session session,
         EventRun run,
-        EffectsCommand command)
+        EffectsCommand command,
+        EventViews views)
     {
         if (context.Commands is not { } commands)
         {
@@ -546,7 +573,15 @@ public sealed class EventSystem : ISystem
         }
 
         var next = run with { Step = run.Step + 1, Applied = true };
-        var action = new EffectAction(0, ImmutableArray<Condition>.Empty, 0)
+        // Until the run has given something, it only may while its page still holds: another player, in
+        // this same tick or while this one was away, may have taken what the page offers.
+        var gate = ImmutableArray<Condition>.Empty;
+        if (!run.Applied && TryPage(context, run, out var page) && !page.Conditions.IsDefaultOrEmpty)
+        {
+            gate = EventSelf.Bind(page.Conditions, run.Placement);
+        }
+
+        var action = new EffectAction(0, gate, PageSeed(context, actor, run.Placement))
         {
             Actor = actor,
 
@@ -582,16 +617,27 @@ public sealed class EventSystem : ISystem
         }
     }
 
-    private bool TryProgram(in SystemContext context, in EventRun run, out ImmutableArray<EventStep> program)
+    private static bool TryPage(in SystemContext context, in EventRun run, out EventPage page)
     {
-        program = [];
+        page = null!;
         if (!context.Content.Definitions.Events.TryGet(new ContentId<EventDefinition>(run.Event), out var definition)
             || run.Page >= definition.Pages.Length)
         {
             return false;
         }
 
-        var page = definition.Pages[run.Page];
+        page = definition.Pages[run.Page];
+        return true;
+    }
+
+    private bool TryProgram(in SystemContext context, in EventRun run, out ImmutableArray<EventStep> program)
+    {
+        program = [];
+        if (!TryPage(context, run, out var page))
+        {
+            return false;
+        }
+
         if (!_programs.TryGetValue(page, out program))
         {
             _programs[page] = program = EventProgram.Compile(page.Commands);
