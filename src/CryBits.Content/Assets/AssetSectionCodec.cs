@@ -184,6 +184,15 @@ public static class AssetSectionCodec
                     {
                         writer.WriteInt32(index);
                     }
+
+                    writer.WriteString(animation.Next ?? string.Empty);
+                    writer.WriteUInt16(checked((ushort)animation.Marks.Length));
+                    foreach (var mark in animation.Marks)
+                    {
+                        writer.WriteInt32(mark.Step);
+                        writer.WriteByte((byte)mark.Kind);
+                        writer.WriteGuid(mark.Reference);
+                    }
                 }
             }
 
@@ -405,7 +414,15 @@ public static class AssetSectionCodec
                         indices[index] = reader.ReadInt32();
                     }
 
-                    animations.Add(new SpriteSheetAnimation(name, [.. indices], loop, frameTicks));
+                    var next = reader.ReadString();
+                    var marks = new AnimationMark[reader.ReadUInt16()];
+                    for (var mark = 0; mark < marks.Length; mark++)
+                    {
+                        marks[mark] = new AnimationMark(
+                            reader.ReadInt32(), (AnimationMarkKind)reader.ReadByte(), reader.ReadGuid());
+                    }
+
+                    animations.Add(new SpriteSheetAnimation(name, [.. indices], loop, frameTicks, next, [.. marks]));
                 }
 
                 sheet = new SpriteSheetDefinition(directions, animations.ToImmutable());
