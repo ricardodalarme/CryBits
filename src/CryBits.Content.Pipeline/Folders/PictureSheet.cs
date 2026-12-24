@@ -75,26 +75,32 @@ public sealed record PictureSheet(
             .ThenBy(static picture => picture.File, StringComparer.OrdinalIgnoreCase)
             .ToArray();
 
+        // Sizes come from the headers, so pictures too large to use are never unpacked.
+        var (cellWidth, cellHeight) = (0, 0);
+        foreach (var picture in pictures)
+        {
+            using var codec = SKCodec.Create(picture.File) ?? throw Unreadable(picture.File);
+            (cellWidth, cellHeight) = (Math.Max(cellWidth, codec.Info.Width), Math.Max(cellHeight, codec.Info.Height));
+        }
+
+        var columns = (int)Math.Ceiling(Math.Sqrt(pictures.Length));
+        var rows = (pictures.Length + columns - 1) / columns;
+        var (width, height) = ((long)columns * cellWidth, (long)rows * cellHeight);
+        if (width > MaxSide || height > MaxSide)
+        {
+            throw new ProjectFolderException(
+                $"Together the pictures make a {width}x{height} sheet, larger than {MaxSide}x{MaxSide}. Use fewer or smaller pictures.");
+        }
+
         var images = new List<SKBitmap>();
         try
         {
             foreach (var picture in pictures)
             {
-                images.Add(SKBitmap.Decode(picture.File)
-                    ?? throw new ProjectFolderException($"{Path.GetFileName(picture.File)} is not an image that can be read."));
+                images.Add(SKBitmap.Decode(picture.File) ?? throw Unreadable(picture.File));
             }
 
-            var (cellWidth, cellHeight) = (images.Max(static image => image.Width), images.Max(static image => image.Height));
-            var columns = (int)Math.Ceiling(Math.Sqrt(images.Count));
-            var rows = (images.Count + columns - 1) / columns;
-            var (width, height) = (columns * cellWidth, rows * cellHeight);
-            if (width > MaxSide || height > MaxSide)
-            {
-                throw new ProjectFolderException(
-                    $"Together the pictures make a {width}x{height} sheet, larger than {MaxSide}x{MaxSide}. Use fewer or smaller pictures.");
-            }
-
-            using var surface = SKSurface.Create(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Premul));
+            using var surface = SKSurface.Create(new SKImageInfo((int)width, (int)height, SKColorType.Rgba8888, SKAlphaType.Premul));
             surface.Canvas.Clear(SKColors.Transparent);
             var frames = new AnimationFrame[images.Count];
             for (var index = 0; index < images.Count; index++)
@@ -127,7 +133,7 @@ public sealed record PictureSheet(
             var name = shared > 0
                 ? string.Join('-', names[0][..shared])
                 : Path.GetFileName(Path.GetDirectoryName(Path.GetFullPath(files[0]))) is { Length: > 0 } folder ? folder : "character";
-            return new PictureSheet(name, data.ToArray(), width, height, SheetPatterns.Build(clips), notes);
+            return new PictureSheet(name, data.ToArray(), (int)width, (int)height, SheetPatterns.Build(clips), notes);
         }
         finally
         {
@@ -137,6 +143,9 @@ public sealed record PictureSheet(
             }
         }
     }
+
+    private static ProjectFolderException Unreadable(string file) =>
+        new($"{Path.GetFileName(file)} is not an image that can be read.");
 
     private static SheetClip Clip(
         string animation,
