@@ -101,6 +101,11 @@ internal static class MapJson
                     json["respawnSeconds"] = npc.RespawnSeconds;
                 }
 
+                if (npc.NightPosition is { } night)
+                {
+                    json["nightPosition"] = Position(night);
+                }
+
                 if (npc.Radius != 0)
                 {
                     json["radius"] = npc.Radius;

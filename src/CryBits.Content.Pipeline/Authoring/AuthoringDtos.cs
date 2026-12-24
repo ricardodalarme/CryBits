@@ -1107,6 +1107,8 @@ internal sealed class NpcPlacementDto
 
     public int? RespawnSeconds { get; set; }
 
+    public PositionDto? NightPosition { get; set; }
+
     public int? Radius { get; set; }
 
     public int? Count { get; set; }

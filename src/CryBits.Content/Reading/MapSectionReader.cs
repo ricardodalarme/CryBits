@@ -173,6 +173,9 @@ internal static class MapSectionReader
             WorldPosition? world = hasWorld
                 ? new WorldPosition(reader.ReadInt32(), reader.ReadInt32())
                 : null;
+            TilePosition? nightPosition = reader.ReadBool()
+                ? new TilePosition(reader.ReadInt32(), reader.ReadInt32())
+                : null;
             var radius = reader.ReadInt32();
             var count = reader.ReadInt32();
             var nightCount = reader.ReadInt32();
@@ -189,6 +192,7 @@ internal static class MapSectionReader
 
             npcs.Add(new NpcPlacement(npc, position, respawn, world)
             {
+                NightPosition = nightPosition,
                 Radius = radius,
                 Count = count,
                 NightCount = nightCount < 0 ? null : nightCount,

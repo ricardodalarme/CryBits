@@ -20,12 +20,13 @@ public sealed class SpawnAreaTests : IDisposable
         var free = Free(map);
 
         ContentProject.Open(_game).PlaceNpc(
-            map.Id, npcs[0].Value, free.X, free.Y, 30, radius: 4, count: 3, nightCount: 6,
+            map.Id, npcs[0].Value, free.X, free.Y, 30, radius: 4, count: 3, nightCount: 6, nightX: free.X, nightY: free.Y,
             also: [$"{npcs[1].Value:D}:2"]);
 
         var reopened = ProjectFolder.Open(_game).Snapshot.Maps.Get(map.Id).Definition.Npcs
             .Single(npc => npc.Position == free);
         Assert.Equal((4, 3, (int?)6, 30), (reopened.Radius, reopened.Count, reopened.NightCount, reopened.RespawnSeconds));
+        Assert.Equal(free, reopened.NightPosition);
         Assert.Equal(new SpawnChoice(npcs[1], 2), Assert.Single(reopened.Others));
     }
 

@@ -227,12 +227,14 @@ public sealed class MapToolTests
         module.SelectTile(from);
         module.SelectedRadius = "3";
         module.SelectedCount = "4";
+        module.SelectedNightTile = "5,6";
         module.ApplyRespawnCommand.Execute(null);
 
         Assert.True(module.MoveNpc(from, to));
         NpcPlacement moved = Assert.Single(Map(session).Definition.Npcs);
         Assert.Equal(to, moved.Position);
         Assert.Equal((3, 4), (moved.Radius, moved.Count));
+        Assert.Equal(new TilePosition(5, 6), moved.NightPosition);
         Assert.False(Chunk(session).TryGetAttribute(TileGeometry.LocalIndex(from), out _));
         Assert.Equal(SpawnKind.Npc, Chunk(session).GetAttribute(TileGeometry.LocalIndex(to)).Spawn!.Value.Kind);
 

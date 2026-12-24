@@ -9,6 +9,7 @@ using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
+using CryBits.Simulation.Systems.Spawning;
 using CryBits.Simulation.Systems.Spells;
 using CryBits.Simulation.Systems.Statuses;
 using System.Collections.Immutable;
@@ -131,7 +132,7 @@ public sealed class NpcBrainSystem : ISystem
             if (mind.Returning)
             {
                 Aim(world, handle, npc, EntityHandle.None);
-                GoHome(world, handle, position, definition, (context.Tick.Tick.Value + handle.Index) % ReplanInterval == 0);
+                GoHome(context, world, handle, position, definition, (context.Tick.Tick.Value + handle.Index) % ReplanInterval == 0);
                 continue;
             }
 
@@ -157,6 +158,12 @@ public sealed class NpcBrainSystem : ISystem
             }
 
             var due = (context.Tick.Tick.Value + handle.Index) % ReplanInterval == 0;
+            if (focus.IsNone && Travels(context, world, handle, position, does))
+            {
+                GoHome(context, world, handle, position, definition, due);
+                continue;
+            }
+
             switch (does)
             {
                 case BehaviorDo.Attack:
@@ -196,7 +203,7 @@ public sealed class NpcBrainSystem : ISystem
                     break;
 
                 case BehaviorDo.GoHome:
-                    GoHome(world, handle, position, definition, due);
+                    GoHome(context, world, handle, position, definition, due);
                     break;
 
                 case BehaviorDo.StandStill:
@@ -497,7 +504,21 @@ public sealed class NpcBrainSystem : ISystem
         }
     }
 
-    private void GoHome(World world, EntityHandle handle, in Position position, NpcDefinition definition, bool due)
+    // With a night tile, someone calm and idle walks to wherever the hour puts them.
+    private static bool Travels(
+        in SystemContext context, World world, EntityHandle handle, in Position position, BehaviorDo? does) =>
+        does is null or BehaviorDo.StandStill or BehaviorDo.Wander
+        && NpcHome.Placement(context, world, handle)?.NightPosition is not null
+        && (does != BehaviorDo.Wander
+            || TileDistance(position.Tile, NpcHome.Tile(context, world, handle)) > WanderRadiusTiles);
+
+    private void GoHome(
+        in SystemContext context,
+        World world,
+        EntityHandle handle,
+        in Position position,
+        NpcDefinition definition,
+        bool due)
     {
         if (definition.MovementSpeed <= 0 || !world.Has<Spawn>(handle))
         {
@@ -506,7 +527,7 @@ public sealed class NpcBrainSystem : ISystem
         }
 
         var spawn = world.Read<Spawn>(handle);
-        var home = spawn.SpawnTile.ToWorldCenter();
+        var home = NpcHome.Tile(context, world, handle).ToWorldCenter();
         if ((!spawn.SpawnMap.IsEmpty && spawn.SpawnMap != position.Map)
             || position.World.DistanceSquared(home) <= (long)definition.MovementSpeed * definition.MovementSpeed)
         {

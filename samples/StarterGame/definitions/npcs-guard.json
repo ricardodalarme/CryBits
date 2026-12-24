@@ -1,0 +1,45 @@
+{
+  "npcs": [
+    {
+      "id": "d4a7d000-0000-4000-8000-000000000001",
+      "name": "npc.guard.name",
+      "description": "npc.guard.description",
+      "sprite": "d8ef41a0-02af-5dd2-a94e-eaff22a489f7",
+      "behavior": "idle",
+      "stats": {
+        "strength": 18,
+        "endurance": 16,
+        "intelligence": 10,
+        "agility": 6,
+        "will": 10
+      },
+      "vitals": {
+        "hp": 500,
+        "mp": 0,
+        "maxHp": 500,
+        "maxMp": 0
+      },
+      "aggroRangeTiles": 6,
+      "movementSpeed": 56,
+      "experienceReward": 0,
+      "drops": [],
+      "respawnSeconds": 5,
+      "title": "npc.guard.title",
+      "faction": "town",
+      "enemies": [
+        "beasts"
+      ],
+      "leashTiles": 12,
+      "rules": [
+        {
+          "when": "fighting",
+          "do": "attack"
+        },
+        {
+          "when": "calm",
+          "do": "goHome"
+        }
+      ]
+    }
+  ]
+}

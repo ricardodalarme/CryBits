@@ -184,6 +184,14 @@ internal static class SpatialRules
         foreach (var placement in definition.Npcs)
         {
             var source = ValidationSources.NpcPlacement(definition.Id, placement.Position);
+            if (placement.NightPosition is { } night && (!definition.Bounds.Contains(night) || IsBlocked(map, night)))
+            {
+                context.Error(
+                    ValidationCodes.InvalidDefinition,
+                    FormattableString.Invariant($"The night tile {night} of an NPC placement is blocked or off the map."),
+                    source);
+            }
+
             if (placement.Radius is < 0 or > NpcPlacement.MaxRadius
                 || placement.Count is < 0 or > NpcPlacement.MaxCount
                 || placement.NightCount is < 0 or > NpcPlacement.MaxCount

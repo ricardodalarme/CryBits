@@ -880,6 +880,13 @@ internal static class ContentSectionWriters
                     writer.WriteInt32(world.Y);
                 }
 
+                writer.WriteBool(placement.NightPosition is not null);
+                if (placement.NightPosition is { } night)
+                {
+                    writer.WriteInt32(night.X);
+                    writer.WriteInt32(night.Y);
+                }
+
                 writer.WriteInt32(placement.Radius);
                 writer.WriteInt32(placement.Count);
                 writer.WriteInt32(placement.NightCount ?? -1);
