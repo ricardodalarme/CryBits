@@ -980,6 +980,7 @@ public sealed class ProductionZoneLayoutTests
         ComponentId.MapAreaContact,
         ComponentId.ActiveStatuses,
         ComponentId.StatusImmunity,
+        ComponentId.PendingLevelReward,
     ];
 
     /// <summary>Creates a player with every component the production systems read.</summary>

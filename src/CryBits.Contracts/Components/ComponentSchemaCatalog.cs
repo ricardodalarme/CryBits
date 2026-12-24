@@ -94,11 +94,11 @@ public static class ComponentSchemaCatalog
     /// </remarks>
     public static void Validate()
     {
-        if (Registrations.Length != ComponentId.StatusImmunity)
+        if (Registrations.Length != ComponentId.PendingLevelReward)
         {
             throw new InvalidOperationException(
                 $"The catalog must register one component per identity from {ComponentId.Position} to " +
-                $"{ComponentId.StatusImmunity}, but it registers {Registrations.Length} components.");
+                $"{ComponentId.PendingLevelReward}, but it registers {Registrations.Length} components.");
         }
 
         for (var index = 0; index < Registrations.Length; index++)

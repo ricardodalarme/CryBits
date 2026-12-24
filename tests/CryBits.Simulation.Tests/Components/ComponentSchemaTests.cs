@@ -94,7 +94,7 @@ public sealed class ComponentSchemaTests
     {
         var schemas = ComponentSchemaCatalog.All;
 
-        Assert.Equal(23, schemas.Length);
+        Assert.Equal(24, schemas.Length);
 
         for (var index = 0; index < schemas.Length; index++)
         {
@@ -143,6 +143,7 @@ public sealed class ComponentSchemaTests
             (ComponentId.MapAreaContact, nameof(MapAreaContact), 4),
             (ComponentId.ActiveStatuses, nameof(ActiveStatuses), 896),
             (ComponentId.StatusImmunity, nameof(StatusImmunity), 128),
+            (ComponentId.PendingLevelReward, nameof(PendingLevelReward), 8),
         ];
 
         var schemas = ComponentSchemaCatalog.All;
@@ -180,7 +181,7 @@ public sealed class ComponentSchemaTests
     /// <summary>An unknown identity is rejected by both lookup paths.</summary>
     [Theory]
     [InlineData(0)]
-    [InlineData(24)]
+    [InlineData(25)]
     [InlineData(ushort.MaxValue)]
     public void Unknown_identity_is_rejected(ushort id)
     {

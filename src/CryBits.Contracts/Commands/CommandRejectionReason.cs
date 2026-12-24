@@ -75,4 +75,7 @@ public enum CommandRejectionReason
 
     /// <summary>An active status effect prevents this action (e.g. stunned, silenced, disarmed).</summary>
     StatusPrevented = 20,
+
+    /// <summary>A level reward does not fit in the bag and waits until there is room.</summary>
+    RewardWaiting = 21,
 }

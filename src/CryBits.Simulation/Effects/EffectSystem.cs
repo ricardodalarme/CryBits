@@ -83,8 +83,12 @@ namespace CryBits.Simulation.Effects;
         typeof(NpcState),
         typeof(ActiveStatuses),
         typeof(StatusImmunity),
+        typeof(PendingLevelReward),
+        typeof(Appearance),
     ],
     Writes = [
+        typeof(PlayerProfile),
+        typeof(Appearance),
         typeof(Position),
         typeof(Vitals),
         typeof(InventoryState),
@@ -433,6 +437,13 @@ public sealed class EffectSystem : ISystem
         foreach (var planned in _planned)
         {
             var recipient = planned.Recipient;
+            // A refused class change must keep the items the same action would take.
+            if (planned.Effect is ChangeClassEffect change
+                && !Systems.Progression.ClassChange.Allows(world, context.Content, recipient, change.ClassId))
+            {
+                return CommandRejectionReason.RequirementNotMet;
+            }
+
             var (item, amount) = planned.Effect switch
             {
                 GiveItemEffect give => (give.Item, give.Amount),

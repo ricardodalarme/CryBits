@@ -3,6 +3,7 @@ using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Core.Determinism;
 using CryBits.Core.Math;
+using CryBits.Simulation.Systems.Progression;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Systems.Combat;
 using CryBits.Simulation.Systems.Common;
@@ -237,6 +238,45 @@ internal sealed class GiveExperienceEffectHandler : IEffectHandler<GiveExperienc
         }
 
         context.Events.Emit(new ExperienceAwardedEvent(context.Target, effect.Amount, context.Tick.Tick));
+        return true;
+    }
+}
+
+/// <summary>Changes the target's class when the class tree and level allow it.</summary>
+internal sealed class ChangeClassEffectHandler : IEffectHandler<ChangeClassEffect>
+{
+    /// <inheritdoc />
+    public bool Apply(EffectContext context, ChangeClassEffect effect) =>
+        ClassChange.TryApply(context.World, context.Content, context.Target, effect.ClassId);
+}
+
+/// <summary>Takes every allocated stat point back; does nothing when none were allocated.</summary>
+internal sealed class ResetStatsEffectHandler : IEffectHandler<ResetStatsEffect>
+{
+    /// <inheritdoc />
+    public bool Apply(EffectContext context, ResetStatsEffect effect)
+    {
+        var world = context.World;
+        if (!world.Has<PlayerProfile>(context.Target)
+            || !world.Has<Progression>(context.Target)
+            || !world.Has<Vitals>(context.Target))
+        {
+            return false;
+        }
+
+        var progression = world.Read<Progression>(context.Target);
+        var refunded = ClassChange.Refund(progression);
+        if (refunded.StatPoints == progression.StatPoints)
+        {
+            return false;
+        }
+
+        using (var write = world.Write<Progression>(context.Target))
+        {
+            write.Value = refunded;
+        }
+
+        ClassChange.Recompute(world, context.Content, context.Target);
         return true;
     }
 }

@@ -148,6 +148,8 @@ public sealed class EffectHandlerRegistry
             [typeof(DrainEffect)] = new TypedHandler<DrainEffect>(new DrainEffectHandler()),
             [typeof(ReviveEffect)] = new TypedHandler<ReviveEffect>(new ReviveEffectHandler()),
             [typeof(GiveStatPointsEffect)] = new TypedHandler<GiveStatPointsEffect>(new GiveStatPointsEffectHandler()),
+            [typeof(ChangeClassEffect)] = new TypedHandler<ChangeClassEffect>(new ChangeClassEffectHandler()),
+            [typeof(ResetStatsEffect)] = new TypedHandler<ResetStatsEffect>(new ResetStatsEffectHandler()),
         },
         [],
         []);

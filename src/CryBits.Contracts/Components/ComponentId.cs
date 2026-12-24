@@ -84,4 +84,7 @@ public static class ComponentId
 
     /// <summary>Identifies <c>StatusImmunity</c>: server-only diminishing-returns and immunity timers.</summary>
     public const ushort StatusImmunity = 23;
+
+    /// <summary>The level rewards a character is still owed.</summary>
+    public const ushort PendingLevelReward = 24;
 }

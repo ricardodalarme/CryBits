@@ -268,7 +268,9 @@ public sealed class RpgServer : IServerModule
                     Require<PartyRegistry>(services)),
                 name: "rpg.ground_items"),
             static s => s.AddSystem<NpcSpawnSystem>(name: "rpg.npc_spawn"),
-            static s => s.AddSystem<LevelingSystem>(name: "rpg.progression"),
+            static s => s.AddSystem(
+                services => new LevelingSystem(Require<TradeRegistry>(services)),
+                name: "rpg.progression"),
             static s => s.AddSystem<NpcRespawnSystem>(name: "rpg.npc_respawn"),
             static s => s.AddSystem(
                 services => new DeathSystem(Require<PartyRegistry>(services)),

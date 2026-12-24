@@ -109,7 +109,9 @@ public sealed class ComponentRegistry
     private sealed class EngineRegistrar(ComponentRegistry registry) : IComponentVisitor
     {
         public void Component<T>(string name, ushort number)
-            where T : unmanaged => registry.Register<T>(number);
+            where T : unmanaged =>
+            // The other engine components that persist have their own place in the character save.
+            registry.Register<T>(number, number == CryBits.Contracts.Components.ComponentId.PendingLevelReward ? name : null);
     }
 
     /// <summary>Captures every saved component present on an entity into named sections.</summary>
