@@ -22,6 +22,32 @@
             {
               "text": "dialogue.elder.training",
               "next": "training"
+            },
+            {
+              "text": "dialogue.elder.teach_whirlwind",
+              "conditions": [
+                {
+                  "type": "variable",
+                  "key": "whirlwind_taught",
+                  "value": 0
+                }
+              ],
+              "effects": [
+                {
+                  "type": "take_item",
+                  "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
+                  "amount": 20
+                },
+                {
+                  "type": "learn_spell",
+                  "spell": "whirlwind"
+                },
+                {
+                  "type": "set_variable",
+                  "key": "whirlwind_taught",
+                  "value": 1
+                }
+              ]
             }
           ]
         },
@@ -39,6 +65,32 @@
             {
               "text": "dialogue.elder.training",
               "next": "training"
+            },
+            {
+              "text": "dialogue.elder.teach_whirlwind",
+              "conditions": [
+                {
+                  "type": "variable",
+                  "key": "whirlwind_taught",
+                  "value": 0
+                }
+              ],
+              "effects": [
+                {
+                  "type": "take_item",
+                  "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
+                  "amount": 20
+                },
+                {
+                  "type": "learn_spell",
+                  "spell": "whirlwind"
+                },
+                {
+                  "type": "set_variable",
+                  "key": "whirlwind_taught",
+                  "value": 1
+                }
+              ]
             }
           ]
         },
@@ -74,6 +126,32 @@
             {
               "text": "dialogue.elder.training",
               "next": "training"
+            },
+            {
+              "text": "dialogue.elder.teach_whirlwind",
+              "conditions": [
+                {
+                  "type": "variable",
+                  "key": "whirlwind_taught",
+                  "value": 0
+                }
+              ],
+              "effects": [
+                {
+                  "type": "take_item",
+                  "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
+                  "amount": 20
+                },
+                {
+                  "type": "learn_spell",
+                  "spell": "whirlwind"
+                },
+                {
+                  "type": "set_variable",
+                  "key": "whirlwind_taught",
+                  "value": 1
+                }
+              ]
             }
           ]
         },

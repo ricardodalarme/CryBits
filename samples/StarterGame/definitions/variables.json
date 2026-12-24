@@ -21,6 +21,16 @@
       "lifetime": "forever",
       "minValue": 0,
       "maxValue": 100
+    },
+    {
+      "id": "f7000000-0000-4000-8000-000000000009",
+      "name": "variable.whirlwind_taught.name",
+      "description": "variable.whirlwind_taught.description",
+      "key": "whirlwind_taught",
+      "folder": "Village",
+      "kind": "switch",
+      "scope": "character",
+      "lifetime": "forever"
     }
   ]
 }
