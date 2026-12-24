@@ -31,6 +31,8 @@ internal static class EventRules
                     Fail($"The field '{path}.picture' must name a texture in assets.json.");
                 }
 
+                SharedRewards(context, definition, index, source);
+
                 var count = 0;
                 Commands(context, page.Commands, source, path + ".commands", 0, ref count);
                 if (count > EventDefinition.MaxCommands)
@@ -82,6 +84,125 @@ internal static class EventRules
                             $"An event at {placement.Position.X},{placement.Position.Y} is outside the map."),
                         source);
                 }
+            }
+        }
+    }
+
+    // A reward for one player only, marked taken by a world variable a page reads, is safe only when the
+    // page's first effects give it and set the variable together: only those are checked against the pages.
+    private static void SharedRewards(ValidationContext context, EventDefinition definition, int page, string source)
+    {
+        var read = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var other in definition.Pages)
+        {
+            WorldKeys(other.Conditions, read);
+        }
+
+        var commands = definition.Pages[page].Commands;
+        var marked = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var effects in AllEffects(commands))
+        {
+            marked.UnionWith(Switches(effects, read));
+        }
+
+        if (marked.Count == 0)
+        {
+            return;
+        }
+
+        var unsafeReward = false;
+        Walk(commands, spent: false);
+        if (unsafeReward)
+        {
+            context.Warning(
+                ValidationCodes.UnsafeSharedReward,
+                FormattableString.Invariant(
+                    $"Two players can both get the reward of 'pages[{page}]'. Give it in the page's first effects command, together with the variable that marks it taken."),
+                source);
+        }
+
+        bool Walk(ImmutableArray<EventCommand> list, bool spent)
+        {
+            foreach (var command in list.IsDefault ? [] : list)
+            {
+                switch (command)
+                {
+                    case EffectsCommand effects:
+                        if (effects.Effects.Any(static effect =>
+                                effect is GiveItemEffect or GiveExperienceEffect or GiveStatPointsEffect)
+                            && (spent || !Switches(effects, read).Any()))
+                        {
+                            unsafeReward = true;
+                        }
+
+                        spent = true;
+                        break;
+                    case IfCommand branch:
+                        var then = Walk(branch.Then, spent);
+                        spent = Walk(branch.Else, spent) || then;
+                        break;
+                    case ChoicesCommand question:
+                        var chosen = spent;
+                        foreach (var choice in question.Choices)
+                        {
+                            chosen |= Walk(choice.Commands, spent);
+                        }
+
+                        spent = chosen;
+                        break;
+                    case RepeatCommand loop:
+                        spent = Walk(loop.Commands, spent);
+                        break;
+                }
+            }
+
+            return spent;
+        }
+    }
+
+    private static IEnumerable<string> Switches(EffectsCommand command, HashSet<string> read) =>
+        command.Effects.OfType<SetVariableEffect>()
+            .Where(effect => effect.Scope == VariableScope.World && read.Contains(effect.Key))
+            .Select(static effect => effect.Key);
+
+    private static IEnumerable<EffectsCommand> AllEffects(ImmutableArray<EventCommand> commands)
+    {
+        foreach (var command in commands.IsDefault ? [] : commands)
+        {
+            var inner = command switch
+            {
+                IfCommand branch => AllEffects(branch.Then).Concat(AllEffects(branch.Else)),
+                ChoicesCommand question => question.Choices.SelectMany(static choice => AllEffects(choice.Commands)),
+                RepeatCommand loop => AllEffects(loop.Commands),
+                EffectsCommand effects => [effects],
+                _ => [],
+            };
+
+            foreach (var effects in inner)
+            {
+                yield return effects;
+            }
+        }
+    }
+
+    private static void WorldKeys(ImmutableArray<Condition> conditions, HashSet<string> keys)
+    {
+        foreach (var condition in conditions.IsDefault ? [] : conditions)
+        {
+            switch (condition)
+            {
+                case VariableCondition variable when variable.Scope == VariableScope.World:
+                    keys.Add(variable.Key);
+                    break;
+                case AllCondition all:
+                    WorldKeys(all.Conditions, keys);
+                    break;
+                case AnyCondition any:
+                    WorldKeys(any.Conditions, keys);
+                    break;
+                case NoneCondition none:
+                    WorldKeys(none.Conditions, keys);
+                    break;
             }
         }
     }
@@ -150,6 +271,13 @@ internal static class EventRules
                     ConditionRules.Validate(context, branch.Conditions, source, path + ".conditions");
                     Commands(context, branch.Then, source, path + ".then", depth + 1, ref count);
                     Commands(context, branch.Else, source, path + ".else", depth + 1, ref count);
+                    break;
+                case RepeatCommand loop:
+                    Commands(context, loop.Commands, source, path + ".commands", depth + 1, ref count);
+                    break;
+                case SoundCommand sound
+                    when !context.Snapshot.Assets.TryGet(sound.Sound, out var asset) || asset.Kind != AssetKind.Sound:
+                    Fail("plays something that is not a sound asset.");
                     break;
                 case WaitCommand wait when wait.Ticks is < 1 or > 18000:
                     Fail("waits for 1 to 18000 ticks.");

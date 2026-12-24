@@ -78,4 +78,7 @@ public enum GameplayEventKind : byte
 
     /// <summary>A spell was started, cast, interrupted or learned.</summary>
     SpellNotice = 22,
+
+    /// <summary>Something a map event shows or plays.</summary>
+    EventCue = 23,
 }

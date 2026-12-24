@@ -1114,6 +1114,18 @@ internal static class DefinitionSectionReader
                 case 6:
                     builder.Add(new EndCommand());
                     break;
+                case 7:
+                    builder.Add(new RepeatCommand(ReadCommands(ref reader, registry, depth + 1)));
+                    break;
+                case 8:
+                    builder.Add(new BreakCommand());
+                    break;
+                case 9:
+                    builder.Add(new NoticeCommand(new LocalizationKey(reader.ReadString())));
+                    break;
+                case 10:
+                    builder.Add(new SoundCommand(new AssetId(reader.ReadGuid())));
+                    break;
                 default:
                     throw new SectionDecodeException("An event command kind is not known.", reader.Offset);
             }

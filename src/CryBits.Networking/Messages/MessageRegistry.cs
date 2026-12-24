@@ -74,6 +74,7 @@ public static class MessageRegistry
         Define<CastSpell>(MessageIds.CastSpell, MessageChannel.Commands),
         Define<BindSpell>(MessageIds.BindSpell, MessageChannel.Commands),
         Define<SpellNotice>(MessageIds.SpellNotice, MessageChannel.Control),
+        Define<EventCue>(MessageIds.EventCue, MessageChannel.Control),
         Define<Register>(MessageIds.Register, MessageChannel.Control),
         Define<RegisterResult>(MessageIds.RegisterResult, MessageChannel.Control),
         Define<CreateCharacter>(MessageIds.CreateCharacter, MessageChannel.Control),

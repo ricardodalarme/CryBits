@@ -415,6 +415,13 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
             case ClientEventKind.DialogueShown when raised.Subject == self:
                 ShowDialogue(raised);
                 break;
+            case ClientEventKind.EventCue when raised.Subject == self:
+                if (raised.CueCommand(Context.Content) is NoticeCommand notice)
+                {
+                    Context.Log.Add(Context.Texts.Text(notice.Text));
+                }
+
+                break;
             case ClientEventKind.DialogueClosed when raised.Subject == self:
             case ClientEventKind.ReplicaReset:
                 CloseDialogue();

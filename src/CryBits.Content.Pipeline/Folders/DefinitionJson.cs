@@ -1083,6 +1083,14 @@ internal static class DefinitionJson
                     return new JsonObject { ["do"] = "wait", ["ticks"] = wait.Ticks };
                 case EndCommand:
                     return new JsonObject { ["do"] = "end" };
+                case RepeatCommand loop:
+                    return new JsonObject { ["do"] = "repeat", ["commands"] = WriteCommands(loop.Commands, registry) };
+                case BreakCommand:
+                    return new JsonObject { ["do"] = "break" };
+                case NoticeCommand notice:
+                    return new JsonObject { ["do"] = "notice", ["text"] = notice.Text.Value };
+                case SoundCommand sound:
+                    return new JsonObject { ["do"] = "sound", ["sound"] = sound.Sound.Value.ToString("D") };
                 default:
                     throw new InvalidOperationException($"The event command {command.GetType().Name} cannot be written.");
             }

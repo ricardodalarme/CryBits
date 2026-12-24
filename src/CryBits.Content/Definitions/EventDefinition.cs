@@ -131,3 +131,18 @@ public sealed record WaitCommand(int Ticks) : EventCommand;
 
 /// <summary>Stops the event.</summary>
 public sealed record EndCommand : EventCommand;
+
+/// <summary>Runs its commands over and over until a <see cref="BreakCommand"/> or the end of the event.</summary>
+/// <param name="Commands">The commands repeated.</param>
+public sealed record RepeatCommand(ImmutableArray<EventCommand> Commands) : EventCommand;
+
+/// <summary>Leaves the innermost <see cref="RepeatCommand"/>.</summary>
+public sealed record BreakCommand : EventCommand;
+
+/// <summary>Writes a line in the player's log without stopping the event.</summary>
+/// <param name="Text">The line.</param>
+public sealed record NoticeCommand(LocalizationKey Text) : EventCommand;
+
+/// <summary>Plays a sound for the player without stopping the event.</summary>
+/// <param name="Sound">A sound asset.</param>
+public sealed record SoundCommand(AssetId Sound) : EventCommand;

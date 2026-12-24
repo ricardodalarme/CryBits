@@ -20,11 +20,12 @@ public static class EventProgram
     public static ImmutableArray<EventStep> Compile(ImmutableArray<EventCommand> commands)
     {
         var steps = new List<EventStep>();
-        Emit(steps, commands);
+        Emit(steps, commands, null);
         return [.. steps];
     }
 
-    private static void Emit(List<EventStep> steps, ImmutableArray<EventCommand> commands)
+    // exits collects the jumps that leave the innermost repeat; they are aimed once its end is known.
+    private static void Emit(List<EventStep> steps, ImmutableArray<EventCommand> commands, List<int>? breaks)
     {
         if (commands.IsDefaultOrEmpty)
         {
@@ -38,11 +39,11 @@ public static class EventProgram
             switch (command)
             {
                 case IfCommand branch:
-                    Emit(steps, branch.Then);
+                    Emit(steps, branch.Then, breaks);
                     var skip = steps.Count;
                     steps.Add(default);
                     var otherwise = steps.Count;
-                    Emit(steps, branch.Else);
+                    Emit(steps, branch.Else, breaks);
                     steps[skip] = new EventStep(null, steps.Count, []);
                     steps[at] = new EventStep(command, otherwise, []);
                     break;
@@ -52,7 +53,7 @@ public static class EventProgram
                     foreach (var choice in question.Choices)
                     {
                         targets.Add(steps.Count);
-                        Emit(steps, choice.Commands);
+                        Emit(steps, choice.Commands, breaks);
                         exits.Add(steps.Count);
                         steps.Add(default);
                     }
@@ -63,6 +64,21 @@ public static class EventProgram
                     }
 
                     steps[at] = new EventStep(command, 0, targets.ToImmutable());
+                    break;
+                case RepeatCommand loop:
+                    // The repeat itself is only a jump to its first command.
+                    steps[at] = new EventStep(null, at + 1, []);
+                    var leaving = new List<int>();
+                    Emit(steps, loop.Commands, leaving);
+                    steps.Add(new EventStep(null, at + 1, []));
+                    foreach (var exit in leaving)
+                    {
+                        steps[exit] = new EventStep(null, steps.Count, []);
+                    }
+
+                    break;
+                case BreakCommand:
+                    breaks?.Add(at);
                     break;
             }
         }

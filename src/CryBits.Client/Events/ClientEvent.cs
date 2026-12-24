@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
@@ -73,6 +74,9 @@ public enum ClientEventKind : byte
 
     /// <summary>A spell was started, cast, interrupted or learned.</summary>
     Spell = 19,
+
+    /// <summary>A map event showed or played something.</summary>
+    EventCue = 20,
 }
 
 /// <summary>
@@ -221,6 +225,34 @@ public readonly record struct ClientEvent(
     {
         var resolved = outcome == HitOutcome.Normal && critical ? HitOutcome.Critical : outcome;
         return new(ClientEventKind.Damage, serverTick, attacker, victim, amount, shieldAbsorbed, (int)resolved, default, default, null);
+    }
+
+    /// <summary>Creates an event cue. <c>Message</c> is the event, <c>Amount</c> the page and <c>Detail</c> the step.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="player">The player it is for.</param>
+    /// <param name="eventId">The event identity.</param>
+    /// <param name="page">The page that runs.</param>
+    /// <param name="step">The step of the compiled page.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent EventCue(ulong serverTick, EntityKey player, Guid eventId, int page, int step) =>
+        new(ClientEventKind.EventCue, serverTick, player, EntityKey.Empty, page, 0, step, default, default, eventId.ToString("D"));
+
+    /// <summary>The command a cue names, or <see langword="null"/> when the content does not have it.</summary>
+    /// <param name="content">The loaded content.</param>
+    /// <returns>The command.</returns>
+    public EventCommand? CueCommand(ContentSnapshot content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        if (Kind != ClientEventKind.EventCue
+            || !Guid.TryParse(Message, out var id)
+            || !content.Definitions.Events.TryGet(new ContentId<EventDefinition>(id), out var definition)
+            || (uint)Amount >= (uint)definition.Pages.Length)
+        {
+            return null;
+        }
+
+        var program = EventProgram.Compile(definition.Pages[Amount].Commands);
+        return (uint)Detail < (uint)program.Length ? program[Detail].Command : null;
     }
 
     /// <summary>Creates a spell event. <c>Detail</c> is the kind and <c>Message</c> the spell identity.</summary>

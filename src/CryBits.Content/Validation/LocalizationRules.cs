@@ -160,6 +160,12 @@ internal static class LocalizationRules
         {
             switch (command)
             {
+                case NoticeCommand notice:
+                    add(notice.Text);
+                    break;
+                case RepeatCommand loop:
+                    AddCommands(loop.Commands, add);
+                    break;
                 case SayCommand say:
                     add(say.Text);
                     break;

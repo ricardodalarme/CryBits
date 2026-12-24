@@ -737,12 +737,26 @@ internal static class DefinitionMapper
                 case "end":
                     commands.Add(new EndCommand());
                     break;
+                case "repeat":
+                    commands.Add(new RepeatCommand(
+                        MapCommands(diagnostics, dto.Commands, at, "commands", registry, depth + 1)));
+                    break;
+                case "break":
+                    commands.Add(new BreakCommand());
+                    break;
+                case "notice":
+                    commands.Add(new NoticeCommand(Line()));
+                    break;
+                case "sound":
+                    commands.Add(new SoundCommand(
+                        new AssetId(AuthoringValues.RequiredGuid(diagnostics, dto.Sound, at, "sound"))));
+                    break;
                 default:
                     diagnostics.Error(
                         CompileDiagnosticCodes.InvalidValue,
                         FormattableString.Invariant($"The event command '{dto?.Do}' is not known."),
                         at,
-                        "Use effects, say, choices, if, wait or end.");
+                        "Use effects, say, choices, if, repeat, break, notice, sound, wait or end.");
                     break;
             }
         }

@@ -78,6 +78,8 @@ public static class MessageIds
 
     /// <summary>Answer a map event.</summary>
     public const ushort EventAnswer = 62;
+
+    public const ushort EventCue = 63;
     public const ushort Register = 100;
     public const ushort RegisterResult = 101;
     public const ushort CreateCharacter = 102;

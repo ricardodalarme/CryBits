@@ -103,6 +103,10 @@ internal sealed class EventCommandDto
     public List<EventCommandDto>? Else { get; set; }
 
     public int? Ticks { get; set; }
+
+    public List<EventCommandDto>? Commands { get; set; }
+
+    public string? Sound { get; set; }
 }
 
 internal sealed class EventChoiceDto

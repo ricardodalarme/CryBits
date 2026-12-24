@@ -22,11 +22,13 @@ public sealed class EventSystemTests
     private const int Lever = 2;
     private const int Shared = 3;
     private const int Halves = 4;
+    private const int Counter = 5;
 
     private static readonly ContentId<EventDefinition> ChestEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000001"));
     private static readonly ContentId<EventDefinition> GateEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000002"));
     private static readonly ContentId<EventDefinition> LeverEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000003"));
     private static readonly ContentId<EventDefinition> SharedEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000004"));
+    private static readonly ContentId<EventDefinition> CounterEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000006"));
     private static readonly ContentId<EventDefinition> HalvesEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000005"));
 
     [Fact]
@@ -169,6 +171,18 @@ public sealed class EventSystemTests
     }
 
     [Fact]
+    public void A_repeat_runs_until_its_break()
+    {
+        var game = new Game();
+        var player = game.Join(1);
+
+        game.Use(player, Counter);
+        game.Run(12);
+
+        Assert.Equal(3, game.Gold(player));
+    }
+
+    [Fact]
     public void Events_out_of_reach_unknown_or_answered_out_of_turn_are_refused()
     {
         var game = new Game();
@@ -300,6 +314,7 @@ public sealed class EventSystemTests
                         new EventPlacement(Placement(3), LeverEvent, new TilePosition(2, 4)),
                         new EventPlacement(Placement(4), SharedEvent, new TilePosition(4, 4)),
                         new EventPlacement(Placement(5), HalvesEvent, new TilePosition(3, 5)),
+                        new EventPlacement(Placement(6), CounterEvent, new TilePosition(2, 3)),
                     ],
                 },
                 map.Chunks);
@@ -338,6 +353,24 @@ public sealed class EventSystemTests
                         ],
                     }),
                 SharedReward(oneAtATime, sayFirst),
+                Event(
+                    CounterEvent,
+                    new EventPage
+                    {
+                        Commands =
+                        [
+                            new RepeatCommand(
+                            [
+                                new EffectsCommand(
+                                [
+                                    new GiveItemEffect(Kit.Gold, 1),
+                                    new SetVariableEffect("self.count", VariableScope.Character, VariableOperation.Add, 1),
+                                ]),
+                                new IfCommand(
+                                    [new VariableCondition("self.count", Value: 3)], [new BreakCommand()], []),
+                            ]),
+                        ],
+                    }),
                 Event(
                     HalvesEvent,
                     new EventPage

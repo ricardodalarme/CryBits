@@ -721,6 +721,12 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     private string? Describe(Player player, ClientEvent happened) => happened.Kind switch
     {
         ClientEventKind.Chat => $"chat {Who(happened.Subject)}: {happened.Message}",
+        ClientEventKind.EventCue => happened.CueCommand(Content) switch
+        {
+            NoticeCommand notice => $"notice: {Text(notice.Text)}",
+            SoundCommand played => $"sound: {played.Sound.Value:D}",
+            _ => null,
+        },
         ClientEventKind.Damage => Hit(happened, Who(happened.Subject), Who(happened.Target)),
         ClientEventKind.EntityDied => $"{Who(happened.Subject)} died (killer: {Who(happened.Target)})",
         ClientEventKind.LevelUp => $"{Who(happened.Subject)} reached level {happened.Amount}",

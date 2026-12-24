@@ -31,6 +31,10 @@ The last page whose conditions hold is the one a player sees. If none holds, the
 | `choices` | `text`, `choices` | Asks a question. Each choice has `text`, optional `conditions` and `commands`. |
 | `if` | `conditions`, `then`, `else` | Branches. |
 | `wait` | `ticks` | Waits (30 ticks are a second). |
+| `repeat` | `commands` | Runs them again and again until `break`. |
+| `break` | | Leaves the repeat. |
+| `notice` | `text` | Writes a line in the player's log without stopping. |
+| `sound` | `sound` | Plays a sound asset for the player. |
 | `end` | | Stops. |
 
 ## Once per player, or shared
@@ -42,10 +46,11 @@ out, lose the connection or restart the server.
 A variable with `world` scope is shared. A lever that sets `village_gate`, and a gate whose second
 page requires it, opens the gate for everyone.
 
-Put a reward and the switch that marks it taken in the **same** `effects` command. A page's conditions
+Put a shared reward in the page's **first** `effects` command, together with the switch that marks it taken. A page's conditions
 are checked again when its first effects are applied, so a second player, or one who comes back to a
-line they left open, gets nothing once the switch is set. Two separate commands leave a moment between
-them in which the reward can be taken twice.
+line they left open, gets nothing once the switch is set. Only that first command is checked. A reward in
+a later command, or a switch set apart from its reward, can be taken twice, and a `say` or `wait` between
+them keeps that open for as long as the player likes. Checking the game warns about both.
 
 If a later effect is refused (a full bag), the player keeps what was given and can use the same copy
 again to finish.

@@ -575,6 +575,11 @@ public sealed class EventSystem : ISystem
                     session.WaitStep = -1;
                     run = run with { Step = run.Step + 1 };
                     break;
+                case NoticeCommand or SoundCommand:
+                    context.Events?.Emit(new EventCueEvent(
+                        actor, new ContentId<EventDefinition>(run.Event), run.Page, run.Step, context.Tick.Tick));
+                    run = run with { Step = run.Step + 1 };
+                    break;
                 case EffectsCommand effects:
                     Apply(context, actor, key, session, run, effects, views);
                     return;

@@ -151,6 +151,7 @@ internal static class ValidationTestData
     /// <param name="shops">The shop catalog, or <see langword="null"/> for the valid fixture.</param>
     /// <param name="dialogues">The dialogue catalog, or <see langword="null"/> for the valid fixture.</param>
     /// <param name="quests">The quest catalog, or <see langword="null"/> for the valid fixture.</param>
+    /// <param name="events">The map events, none by default.</param>
     /// <param name="tilesets">The tileset catalog, or <see langword="null"/> for the valid fixture.</param>
     /// <param name="maps">The map catalog, or <see langword="null"/> for the valid fixture.</param>
     /// <param name="assets">The asset catalog, or <see langword="null"/> for the valid fixture.</param>
@@ -165,6 +166,7 @@ internal static class ValidationTestData
         IEnumerable<ShopDefinition>? shops = null,
         IEnumerable<DialogueDefinition>? dialogues = null,
         IEnumerable<QuestDefinition>? quests = null,
+        IEnumerable<EventDefinition>? events = null,
         IEnumerable<TilesetDefinition>? tilesets = null,
         IEnumerable<MapContent>? maps = null,
         IEnumerable<AssetDescriptor>? assets = null,
@@ -183,6 +185,7 @@ internal static class ValidationTestData
             {
                 Dialogues = new DefinitionCatalog<DialogueDefinition>(dialogues ?? [CreateDialogue()]),
                 Quests = new DefinitionCatalog<QuestDefinition>(quests ?? [CreateQuest()]),
+                Events = new DefinitionCatalog<EventDefinition>(events ?? []),
                 LootTables = new DefinitionCatalog<LootTableDefinition>(lootTables ?? []),
                 Weathers = new DefinitionCatalog<WeatherDefinition>(
                     [new WeatherDefinition { Id = WeatherId, Name = FirstMapNameKey }]),

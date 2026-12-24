@@ -1091,6 +1091,21 @@ internal static class ContentSectionWriters
                 case EndCommand:
                     writer.WriteByte(6);
                     break;
+                case RepeatCommand loop:
+                    writer.WriteByte(7);
+                    WriteCommands(writer, loop.Commands, registry);
+                    break;
+                case BreakCommand:
+                    writer.WriteByte(8);
+                    break;
+                case NoticeCommand notice:
+                    writer.WriteByte(9);
+                    writer.WriteString(notice.Text.Value);
+                    break;
+                case SoundCommand sound:
+                    writer.WriteByte(10);
+                    writer.WriteGuid(sound.Sound.Value);
+                    break;
                 default:
                     throw new InvalidOperationException($"The event command {command.GetType().Name} cannot be written.");
             }
