@@ -125,6 +125,12 @@ public static class Replayer
         await PersistenceBootstrapper.CreateIfMissingAsync(
             provider.GetRequiredService<IOptions<ServerOptions>>().Value,
             cancellationToken).ConfigureAwait(false);
+        // Held before the first tick, so the replay sees the recorded day and not today's.
+        if (recording.Events.OfType<RecordedDay>().FirstOrDefault() is { } first)
+        {
+            provider.GetRequiredService<UtcGameDay>().Hold(first.Day);
+        }
+
         ServerRuntime runtime = provider.GetRequiredService<ServerRuntime>();
         await runtime.StartAsync(cancellationToken).ConfigureAwait(false);
         await using var seen = new PlaySession(repository);
@@ -169,7 +175,7 @@ public static class Replayer
             foreach (IGrouping<long, RecordingEvent> tick in recording.Events.GroupBy(static e => e.Tick))
             {
                 long before = tick.Key - 1 - _host.LastTick.Value;
-                if (before < 0 && tick.Any(static e => e is not RecordedHash))
+                if (before < 0 && tick.Any(static e => e is not (RecordedHash or RecordedDay)))
                 {
                     throw new InvalidOperationException(
                         $"The replay server was already past tick {tick.Key} before it could be paused.");
@@ -186,6 +192,9 @@ public static class Replayer
                             break;
                         case RecordedLeave leave:
                             await LeaveAsync(leave).ConfigureAwait(false);
+                            break;
+                        case RecordedDay changed:
+                            provider.GetRequiredService<UtcGameDay>().Hold(changed.Day);
                             break;
                         case RecordedCommand command:
                             Enqueue(command);

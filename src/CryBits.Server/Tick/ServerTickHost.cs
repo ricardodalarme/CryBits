@@ -1,3 +1,4 @@
+using CryBits.Server.Composition;
 using System.Collections.Immutable;
 using CryBits.Content.Rules;
 using CryBits.Content.Catalogs;
@@ -135,6 +136,7 @@ public sealed class ServerTickHost :
     private readonly Dictionary<ulong, PartyRosterSnapshot> _partyRosterCache = [];
     private readonly AdminTeleportQueue _adminTeleports;
     private readonly TickRecorder? _recorder;
+    private readonly UtcGameDay? _gameDay;
     private readonly ServerIngress _ingress;
     private readonly ServerTickPipeline _pipeline;
     private readonly ServerTickDriver _driver;
@@ -220,6 +222,7 @@ public sealed class ServerTickHost :
     /// <param name="adminTeleports">
     /// The tick-boundary administrative teleport queue, or <see langword="null"/> for an unshared queue.
     /// </param>
+    /// <param name="gameDay">The day daily quests see, or <see langword="null"/> to have none.</param>
     /// <param name="recorder">
     /// Records the simulation's inputs on a development server, or <see langword="null"/> to record nothing.
     /// </param>
@@ -257,6 +260,7 @@ public sealed class ServerTickHost :
         PartyRegistry? parties = null,
         AdminTeleportQueue? adminTeleports = null,
         TickRecorder? recorder = null,
+        UtcGameDay? gameDay = null,
         CharacterClaims? claims = null)
     {
         _isClaimed = claims is null ? static _ => false : claims.IsClaimed;
@@ -282,6 +286,7 @@ public sealed class ServerTickHost :
         _moduleEvents = moduleEvents;
         _parties = parties;
         _recorder = recorder;
+        _gameDay = gameDay;
         _adminTeleports = adminTeleports ?? new AdminTeleportQueue();
         _flowPolicy = flowPolicy ?? SnapshotClientFlowPolicy.Default;
 
@@ -1169,6 +1174,12 @@ public sealed class ServerTickHost :
     public TickResult Execute(Tick tick)
     {
         _recorder?.BeginTick(tick);
+        // The one place the clock is read for the simulation, so the recording has every day it saw.
+        if (_gameDay?.Sample() == true)
+        {
+            _recorder?.Day(_gameDay.Today);
+        }
+
         EnsureZones();
         PruneClosedSessions();
         SnapshotTickSessions();

@@ -1,3 +1,5 @@
+using CryBits.Server.Recording;
+using CryBits.Server.Composition;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Server.Ingress;
@@ -97,10 +99,47 @@ public sealed class ServerTickHostLifecycleTests
         Assert.Contains("declares no factory", error.Message, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public void The_day_each_tick_saw_is_recorded_across_midnight()
+    {
+        var path = Path.GetTempFileName();
+        var time = new SteppedTime { Now = DateTimeOffset.UnixEpoch.AddDays(100).AddSeconds(-1) };
+        var day = new UtcGameDay(time);
+        using (var recorder = new TickRecorder(path))
+        {
+            var host = NewHost(new TestServerZoneLayout([ValidDefinition(new ZoneId(Guid.Parse("10000000-0000-4000-8000-000000000001")))]), recorder, day);
+            host.Execute(new Tick(1));
+            host.Execute(new Tick(2));
+            time.Now = time.Now.AddSeconds(2);
+            host.Execute(new Tick(3));
+        }
+
+        var days = File.ReadAllLines(path)
+            .Select(static line => System.Text.Json.JsonSerializer.Deserialize<RecordingEvent>(line, RecordingEvent.Json))
+            .OfType<RecordedDay>()
+            .ToArray();
+        File.Delete(path);
+        Assert.Equal([new RecordedDay(1, 99), new RecordedDay(3, 100)], days);
+
+        // A held day ignores the clock, which is how a replay keeps the recorded one.
+        day.Hold(7);
+        time.Now = time.Now.AddDays(3);
+        Assert.False(day.Sample());
+        Assert.Equal(7, day.Today);
+    }
+
+    private sealed class SteppedTime : TimeProvider
+    {
+        public DateTimeOffset Now { get; set; }
+
+        public override DateTimeOffset GetUtcNow() => Now;
+    }
+
     private static ServerZoneDefinition ValidDefinition(ZoneId zone) =>
         ServerZoneDefinition.Create(zone, 0, systems: null, _ => TickTestKit.NewZone(zone.Value));
 
-    private static ServerTickHost NewHost(IServerZoneLayout layout)
+    private static ServerTickHost NewHost(
+        IServerZoneLayout layout, TickRecorder? recorder = null, UtcGameDay? gameDay = null)
     {
         var interest = new InterestManager();
         var worker = new LoopbackPersistenceWorker();
@@ -118,6 +157,8 @@ public sealed class ServerTickHostLifecycleTests
             new StopwatchMonotonicClock(),
             new ServerMetrics(),
             Microsoft.Extensions.Options.Options.Create(new ServerOptions { TickRate = 30 }),
-            NullLoggerFactory.Instance);
+            NullLoggerFactory.Instance,
+            recorder: recorder,
+            gameDay: gameDay);
     }
 }

@@ -45,6 +45,19 @@ public sealed class RecordingTests
             ct);
         Assert.Single(broken.FailedChecks);
 
+        // Days are inputs: a replay takes them from the recording, a change in the middle included.
+        var days = recording.Events.OfType<RecordedDay>().ToList();
+        Assert.Single(days);
+        long later = recording.Events[recording.Events.Count / 2].Tick;
+        ReplayResult nextDay = await Replayer.RunAsync(
+            repository,
+            recording with
+            {
+                Events = [.. recording.Events.Append(new RecordedDay(later, days[0].Day + 1)).OrderBy(static e => e.Tick)],
+            },
+            ct);
+        Assert.Null(nextDay.DivergedAt);
+
         // The comparison is not vacuous: another seed is another game.
         ReplayResult other = await Replayer.RunAsync(repository, recording with { Seed = 8 }, ct);
         Assert.NotNull(other.DivergedAt);

@@ -191,7 +191,8 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton(provider => provider.GetRequiredService<ServerGameState>().Model);
         services.TryAddSingleton<IContentReadiness>(provider => provider.GetRequiredService<ContentReadinessState>());
         services.TryAddSingleton<ISnapshotService, SnapshotService>();
-        services.TryAddSingleton<IGameDay, UtcGameDay>();
+        services.TryAddSingleton<UtcGameDay>();
+        services.TryAddSingleton<IGameDay>(provider => provider.GetRequiredService<UtcGameDay>());
         services.TryAddSingleton<WorldRuntime>();
         services.TryAddSingleton<IWorldRuntime>(provider => provider.GetRequiredService<WorldRuntime>());
         services.TryAddSingleton<IWorldEntryGate>(provider => provider.GetRequiredService<WorldRuntime>());
@@ -419,6 +420,7 @@ public static class ServerCompositionExtensions
                 spawnRequests: provider.GetRequiredService<CharacterSpawnQueue>(),
                 spawner: provider.GetRequiredService<ICharacterSpawner>(),
                 recorder: server.Development && server.Record.Length > 0 ? new TickRecorder(server.Record) : null,
+                gameDay: provider.GetRequiredService<UtcGameDay>(),
                 moduleEvents: provider.GetRequiredService<ModuleEventDispatcher>(),
                 parties: provider.GetRequiredService<PartyRegistry>(),
                 adminTeleports: provider.GetRequiredService<AdminTeleportQueue>(),
