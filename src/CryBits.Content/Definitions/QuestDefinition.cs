@@ -1,3 +1,4 @@
+using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 
@@ -54,13 +55,21 @@ public sealed record QuestDefinition : Definition<QuestDefinition>
 }
 
 /// <summary>
-/// One goal of a quest: defeat an NPC a number of times, or bring a number of items. Exactly one of
-/// <paramref name="Kill"/> and <paramref name="Item"/> is set.
+/// One goal of a quest. Exactly one of <paramref name="Kill"/>, <paramref name="Item"/>,
+/// <paramref name="Talk"/>, <paramref name="Reach"/> and <paramref name="Variable"/> says what kind it is.
 /// </summary>
-/// <param name="Kill">The NPC to defeat.</param>
-/// <param name="Item">The item to bring. It is taken on hand-in.</param>
-/// <param name="Count">How many.</param>
+/// <param name="Kill">The kind of NPC to defeat.</param>
+/// <param name="Item">The item to bring; it is taken when the quest is handed in.</param>
+/// <param name="Count">How many, or the number the variable must reach.</param>
+/// <param name="Talk">The NPC to talk to.</param>
+/// <param name="Reach">The map to arrive at.</param>
+/// <param name="Variable">A variable of the player that must reach <paramref name="Count"/>.</param>
+/// <param name="Label">The words shown for the goal instead of the generated ones.</param>
 public readonly record struct QuestObjective(
     ContentId<NpcDefinition>? Kill,
     ContentId<ItemDefinition>? Item,
-    int Count);
+    int Count,
+    ContentId<NpcDefinition>? Talk = null,
+    MapId? Reach = null,
+    string? Variable = null,
+    LocalizationKey Label = default);

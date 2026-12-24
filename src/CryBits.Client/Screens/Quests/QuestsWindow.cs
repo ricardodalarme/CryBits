@@ -155,10 +155,27 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
                 current = Carried(item);
                 target = Context.Names.Item(item);
             }
+            else if (objective.Talk is { } talk)
+            {
+                current = entry.Kills(index);
+                target = Context.Texts.Format(
+                    "ui.quest.objective_talk",
+                    "Talk to {0}",
+                    content.Definitions.Npcs.TryGet(talk, out NpcDefinition? speaker)
+                        ? Context.Texts.Text(speaker.Name)
+                        : Context.Texts.Local("ui.quest.unknown_npc", "Unknown NPC"));
+            }
             else
             {
-                current = 0;
-                target = Context.Texts.Local("ui.quest.unknown_objective", "Unknown objective");
+                current = entry.Kills(index);
+                target = objective.Reach is { } place && content.Maps.TryGet(place, out var map)
+                    ? Context.Texts.Format("ui.quest.objective_reach", "Go to {0}", Context.Texts.Text(map.Definition.Name))
+                    : Context.Texts.Local("ui.quest.unknown_objective", "Unknown objective");
+            }
+
+            if (!objective.Label.IsEmpty)
+            {
+                target = Context.Texts.Text(objective.Label);
             }
 
             // Two objectives for one item need their sum, as the server counts them.

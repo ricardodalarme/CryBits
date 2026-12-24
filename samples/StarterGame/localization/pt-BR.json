@@ -430,6 +430,8 @@
     "ui.quest.unknown_npc": "NPC desconhecido",
     "ui.quest.unknown_objective": "Objetivo desconhecido",
     "ui.quest.objective_progress": "{0} {1}/{2}",
+    "ui.quest.objective_reach": "Vá até {0}",
+    "ui.quest.objective_talk": "Fale com {0}",
     "ui.quest.reward_experience": "{0} de experiência",
     "ui.quest.reward_item": "{0} x{1}",
     "ui.quest.accepted": "Missão aceita: {0}",

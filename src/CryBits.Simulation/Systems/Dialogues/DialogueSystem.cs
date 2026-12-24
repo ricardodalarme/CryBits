@@ -147,6 +147,9 @@ public sealed class DialogueSystem : ISystem
             return;
         }
 
+        // Counted before the dialogue opens, so the talk that finishes a quest can also hand it in.
+        QuestRules.CountTalk(context.World, context.Content, actor, speaker.Id);
+
         if (speaker.Conversation is { } conversation
             && context.Content.Definitions.Get<DialogueDefinition>().TryGet(conversation, out var dialogue))
         {

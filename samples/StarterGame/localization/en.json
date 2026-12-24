@@ -429,6 +429,8 @@
     "ui.quest.unknown_npc": "Unknown NPC",
     "ui.quest.unknown_objective": "Unknown objective",
     "ui.quest.objective_progress": "{0} {1}/{2}",
+    "ui.quest.objective_reach": "Go to {0}",
+    "ui.quest.objective_talk": "Talk to {0}",
     "ui.quest.reward_experience": "{0} experience",
     "ui.quest.reward_item": "{0} x{1}",
     "ui.quest.accepted": "Quest accepted: {0}",

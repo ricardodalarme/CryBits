@@ -74,6 +74,50 @@ public static class QuestRules
     }
 
     /// <summary>Whether a condition of a dialogue holds for an entity.</summary>
+    /// <summary>Counts a talk with an NPC for every quest the player has that asks for it.</summary>
+    /// <param name="world">The world.</param>
+    /// <param name="content">The pinned content.</param>
+    /// <param name="actor">The player who talked.</param>
+    /// <param name="speaker">The NPC talked to.</param>
+    public static void CountTalk(
+        World world, ContentSnapshot content, EntityHandle actor, ContentId<NpcDefinition> speaker)
+    {
+        if (!world.Has<QuestLog>(actor))
+        {
+            return;
+        }
+
+        var log = world.Read<QuestLog>(actor);
+        var next = log;
+        for (var slot = 0; slot < QuestLog.Capacity; slot++)
+        {
+            var entry = next[slot];
+            if (entry.Quest.IsEmpty
+                || entry.Done
+                || !content.Definitions.Get<QuestDefinition>().TryGet(entry.Quest, out var quest))
+            {
+                continue;
+            }
+
+            for (var index = 0; index < quest.Objectives.Length; index++)
+            {
+                var objective = quest.Objectives[index];
+                if (objective.Talk == speaker && entry.Kills(index) < objective.Count)
+                {
+                    entry = entry.WithKills(index, entry.Kills(index) + 1);
+                }
+            }
+
+            next = next.With(slot, entry);
+        }
+
+        if (next != log)
+        {
+            using var write = world.Write<QuestLog>(actor);
+            write.Value = next;
+        }
+    }
+
     public static bool Holds(
         World world,
         ContentSnapshot content,

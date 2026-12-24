@@ -1786,6 +1786,13 @@ internal static class DefinitionSectionReader
         return present ? new ContentId<T>(RequireIdentity(value, "reference")) : null;
     }
 
+    private static MapId? ReadOptionalMap(ref SectionPayloadReader reader)
+    {
+        var present = reader.ReadBool();
+        var value = reader.ReadGuid();
+        return present ? new MapId(RequireIdentity(value, "map reference")) : null;
+    }
+
     private static ImmutableArray<QuestDefinition> ReadQuests(ref SectionPayloadReader reader)
     {
         var count = reader.ReadUInt32();
@@ -1805,7 +1812,11 @@ internal static class DefinitionSectionReader
                 objectives.Add(new QuestObjective(
                     ReadOptionalId<NpcDefinition>(ref reader),
                     ReadOptionalId<ItemDefinition>(ref reader),
-                    reader.ReadInt32()));
+                    reader.ReadInt32(),
+                    ReadOptionalId<NpcDefinition>(ref reader),
+                    ReadOptionalMap(ref reader),
+                    reader.ReadString() is { Length: > 0 } variable ? variable : null,
+                    reader.ReadString() is { Length: > 0 } label ? new LocalizationKey(label) : LocalizationKey.Empty));
             }
 
             var experience = reader.ReadInt32();

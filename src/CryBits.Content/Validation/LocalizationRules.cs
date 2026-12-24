@@ -119,6 +119,17 @@ internal static class LocalizationRules
             AddOptional(definition.Description, Add);
         }
 
+        foreach (var definition in context.Definitions.Get<QuestDefinition>().All)
+        {
+            foreach (var objective in definition.Objectives)
+            {
+                if (!objective.Label.IsEmpty)
+                {
+                    Add(objective.Label);
+                }
+            }
+        }
+
         foreach (var definition in context.Definitions.Get<DialogueDefinition>().All)
         {
             foreach (var node in definition.Nodes)
