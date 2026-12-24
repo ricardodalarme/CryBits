@@ -45,6 +45,8 @@ public sealed class DialogueQuestCompilationTests
         Assert.Equal(QuestId, start.Choices[0].StartsQuest?.Value);
         Assert.Null(start.Choices[1].Next);
         Assert.True(start.Choices[1].OpensShop);
+        Assert.Equal("dialogue.test.thanks", start.Choices[1].LockedText.Value);
+        Assert.True(start.Choices[0].LockedText.IsEmpty);
 
         var thanks = dialogue.Nodes[1];
         Assert.Equal("thanks", thanks.Key);
@@ -298,7 +300,7 @@ public sealed class DialogueQuestCompilationTests
                   },
                   {
                     "text": "dialogue.test.leave",
-                    "opensShop": true
+                    "opensShop": true, "lockedText": "dialogue.test.thanks"
                   }
                 ]
               },

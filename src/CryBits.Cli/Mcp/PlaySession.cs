@@ -347,7 +347,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
                 for (var index = 0; index < screens.Get<DialogueWindow>().DialogueChoices.Count; index++)
                 {
                     DialogueChoiceOption choice = screens.Get<DialogueWindow>().DialogueChoices[index];
-                    text.AppendLine(CultureInfo.InvariantCulture, $"  {index + 1}. {choice.Text} (choice {choice.Choice})");
+                    text.AppendLine(CultureInfo.InvariantCulture, $"  {index + 1}. {choice.Text} (choice {choice.Choice}){(choice.Locked ? " [locked]" : string.Empty)}");
                 }
             }
         }
@@ -436,7 +436,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         DialogueNode node = dialogue.Nodes[player.DialogueNode];
         foreach (DialogueChoiceOption choice in player.Screens.Get<DialogueWindow>().DialogueChoices)
         {
-            if ((uint)choice.Choice < (uint)node.Choices.Length && node.Choices[choice.Choice].OpensShop)
+            if (!choice.Locked && (uint)choice.Choice < (uint)node.Choices.Length && node.Choices[choice.Choice].OpensShop)
             {
                 return choice.Choice;
             }

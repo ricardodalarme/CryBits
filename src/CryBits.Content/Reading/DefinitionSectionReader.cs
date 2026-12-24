@@ -1047,6 +1047,7 @@ internal static class DefinitionSectionReader
                         OpensShop = reader.ReadBool(),
                         StartsQuest = ReadOptionalId<QuestDefinition>(ref reader),
                         FinishesQuest = ReadOptionalId<QuestDefinition>(ref reader),
+                        LockedText = reader.ReadString() is { Length: > 0 } locked ? new LocalizationKey(locked) : LocalizationKey.Empty,
                     });
                 }
 

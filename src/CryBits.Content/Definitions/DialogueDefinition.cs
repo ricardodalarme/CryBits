@@ -91,6 +91,12 @@ public sealed record DialogueChoice
 
     /// <summary>The quest the answer hands in, paying its reward.</summary>
     public ContentId<QuestDefinition>? FinishesQuest { get; init; }
+
+    /// <summary>
+    /// Why the choice cannot be picked, such as "needs Strength 15". With it, a choice whose conditions
+    /// fail is shown locked; without it, the choice is hidden.
+    /// </summary>
+    public LocalizationKey LockedText { get; init; }
 }
 
 /// <summary>What must be true about a player. The default is always true.</summary>

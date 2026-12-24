@@ -713,6 +713,7 @@ internal static class DefinitionJson
 
                 Optional(choiceJson, "startsQuest", choice.StartsQuest?.Value.ToString("D"));
                 Optional(choiceJson, "finishesQuest", choice.FinishesQuest?.Value.ToString("D"));
+                Optional(choiceJson, "lockedText", choice.LockedText.IsEmpty ? null : choice.LockedText.Value);
                 return choiceJson;
             });
             return nodeJson;

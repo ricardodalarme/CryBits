@@ -211,6 +211,10 @@
                                                                         AutomationProperties.Name="Remove dialogue choice"
                                                                         Command="{Binding RemoveCommand}" />
                                                                 </Grid>
+                                                                <TextBox
+                                                                    AutomationProperties.Name="Choice locked text"
+                                                                    PlaceholderText="Shown locked with this reason (empty hides it)"
+                                                                    Text="{Binding LockedText, Mode=TwoWay}" />
                                                                 <Grid ColumnDefinitions="*,*" ColumnSpacing="6">
                                                                     <ComboBox
                                                                         HorizontalAlignment="Stretch"

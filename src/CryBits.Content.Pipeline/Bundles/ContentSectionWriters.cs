@@ -1016,6 +1016,7 @@ internal static class ContentSectionWriters
                     writer.WriteBool(choice.OpensShop);
                     WriteOptionalGuid(writer, choice.StartsQuest?.Value);
                     WriteOptionalGuid(writer, choice.FinishesQuest?.Value);
+                    writer.WriteString(choice.LockedText.IsEmpty ? string.Empty : choice.LockedText.Value);
                 }
             }
         }
