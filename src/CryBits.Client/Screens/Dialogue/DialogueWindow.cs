@@ -162,7 +162,8 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
             return;
         }
 
-        if (_dialogueChoices.Count == 0)
+        // Locked answers are only read: with nothing else offered, confirming leaves.
+        if (_dialogueChoices.TrueForAll(static choice => choice.Locked))
         {
             LeaveDialogue();
             return;
@@ -269,7 +270,7 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
             {
                 _dialogueChoices.Add(new DialogueChoiceOption(index, Line(choice.Text)));
             }
-            else if (mask != 0 && !choice.LockedText.IsEmpty)
+            else if (!choice.LockedText.IsEmpty)
             {
                 _dialogueChoices.Add(
                     new DialogueChoiceOption(index, $"{Line(choice.Text)} ({Line(choice.LockedText)})", Locked: true));

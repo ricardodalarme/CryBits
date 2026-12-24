@@ -347,7 +347,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
                 for (var index = 0; index < screens.Get<DialogueWindow>().DialogueChoices.Count; index++)
                 {
                     DialogueChoiceOption choice = screens.Get<DialogueWindow>().DialogueChoices[index];
-                    text.AppendLine(CultureInfo.InvariantCulture, $"  {index + 1}. {choice.Text} (choice {choice.Choice})");
+                    text.AppendLine(CultureInfo.InvariantCulture, $"  {index + 1}. {choice.Text} (choice {choice.Choice}){(choice.Locked ? " [locked]" : string.Empty)}");
                 }
             }
         }

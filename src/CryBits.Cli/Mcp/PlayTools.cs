@@ -290,7 +290,7 @@ public sealed class PlayTools(PlaySession game)
             game.With(() =>
             {
                 var window = who.Screens.Get<DialogueWindow>();
-                if (leave || window.DialogueChoices.Count == 0)
+                if (leave || window.DialogueChoices.All(static option => option.Locked))
                 {
                     window.ConfirmDialogue();
                 }
