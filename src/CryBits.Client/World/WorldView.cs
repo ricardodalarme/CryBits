@@ -105,12 +105,26 @@ internal sealed partial class WorldView : IDisposable
                 _clockStarted = false;
                 _shown.Clear();
                 _visuals.Clear();
+                _landing.Clear();
+                _pictures.Clear();
+            }
+
+            if (raised.Kind == ClientEventKind.EntityDespawned)
+            {
+                _pictures.Remove(raised.Subject);
+            }
+
+            if (Delayed(raised))
+            {
+                continue;
             }
 
             _animationCues.Record(raised, _animationTick);
             StartVisual(raised);
             Feedback.Show(_labels, raised, player, Words, HideSmallNumbers && IsSmallHit(raised));
         }
+
+        Land(seconds, player);
 
         ulong newest = 0;
         foreach (ReplicaEntity entity in _replica.Entities)
@@ -145,6 +159,7 @@ internal sealed partial class WorldView : IDisposable
         foreach (ReplicaEntity entity in _replica.Entities)
         {
             _animationCues.Observe(entity.Key, entity.Vitals is { MaxHp: > 0, Hp: <= 0 });
+            _animationCues.Follow(entity.Key, entity.Movement is { Moving: true }, entity.Emote, _animationTick);
             if (_clockStarted && entity.PositionHistory.HasSamples)
             {
                 _shown[entity.Key] = _clock.Resolve(entity.PositionHistory.Samples).World;
@@ -153,6 +168,11 @@ internal sealed partial class WorldView : IDisposable
             {
                 _shown[entity.Key] = entity.Position.World;
             }
+        }
+
+        foreach (ReplicaEntity entity in _replica.Entities)
+        {
+            ObserveMarks(entity);
         }
 
         _visuals.Advance(seconds, Anchors);

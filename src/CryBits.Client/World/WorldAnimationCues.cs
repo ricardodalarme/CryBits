@@ -1,5 +1,6 @@
 using CryBits.Client.Events;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Animation;
 using CryBits.Rendering.Views;
@@ -24,6 +25,7 @@ public sealed class WorldAnimationCues
 {
     private readonly Dictionary<EntityKey, CharacterAnimationCue> _cues = [];
     private readonly HashSet<EntityKey> _dead = [];
+    private readonly Dictionary<EntityKey, (EmoteView Seen, ulong Start)> _emotes = [];
 
     /// <summary>Records the cue a replicated client event starts at the animation clock tick.</summary>
     /// <param name="raised">The event to interpret.</param>
@@ -33,18 +35,8 @@ public sealed class WorldAnimationCues
         switch (raised.Kind)
         {
             case ClientEventKind.Damage:
-                if ((HitOutcome)raised.Detail != HitOutcome.Heal)
-                {
-                    _cues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Attack, tick);
-                }
-
-                if ((HitOutcome)raised.Detail is not (HitOutcome.Miss or HitOutcome.Dodge
-                    or HitOutcome.Immune or HitOutcome.Absorbed or HitOutcome.Heal))
-                {
-                    _cues[raised.Target] = new CharacterAnimationCue(
-                        CharacterAnimation.Hurt, tick, AttackUnder(raised.Target));
-                }
-
+                Swing(raised, tick);
+                Flinch(raised, tick);
                 break;
             case ClientEventKind.EntityDied:
                 _cues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Death, tick);
@@ -52,11 +44,45 @@ public sealed class WorldAnimationCues
             case ClientEventKind.EntityDespawned:
                 _dead.Remove(raised.Subject);
                 _cues.Remove(raised.Subject);
+                _emotes.Remove(raised.Subject);
                 break;
             case ClientEventKind.ReplicaReset:
                 _cues.Clear();
                 _dead.Clear();
+                _emotes.Clear();
                 break;
+            case ClientEventKind.Spell:
+                if ((SpellEventKind)raised.Detail == SpellEventKind.Cast)
+                {
+                    _cues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Cast, tick);
+                }
+
+                break;
+        }
+    }
+
+    /// <summary>Starts the attacker's part of a hit.</summary>
+    /// <param name="raised">The damage.</param>
+    /// <param name="tick">The shared animation clock tick.</param>
+    public void Swing(in ClientEvent raised, ulong tick)
+    {
+        if ((HitOutcome)raised.Detail != HitOutcome.Heal)
+        {
+            _cues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Attack, tick);
+        }
+    }
+
+    /// <summary>Starts the victim's part of a hit, when the blow lands.</summary>
+    /// <param name="raised">The damage.</param>
+    /// <param name="tick">The shared animation clock tick.</param>
+    public void Flinch(in ClientEvent raised, ulong tick)
+    {
+        if ((HitOutcome)raised.Detail is not (HitOutcome.Miss or HitOutcome.Dodge
+            or HitOutcome.Immune or HitOutcome.Absorbed or HitOutcome.Heal)
+            && !_dead.Contains(raised.Target))
+        {
+            _cues[raised.Target] = new CharacterAnimationCue(
+                CharacterAnimation.Hurt, tick, AttackUnder(raised.Target));
         }
     }
 
@@ -89,11 +115,42 @@ public sealed class WorldAnimationCues
         }
     }
 
-    /// <summary>Gets the cue recorded for an entity.</summary>
+    /// <summary>Follows whether an entity walks and which animation of its own it started.</summary>
+    /// <param name="entity">The durable entity identity.</param>
+    /// <param name="moving">Whether the replica shows it walking.</param>
+    /// <param name="emote">The animation it last started by name.</param>
+    /// <param name="tick">The shared animation clock tick.</param>
+    public void Follow(EntityKey entity, bool moving, EmoteView emote, ulong tick)
+    {
+        if (moving && _cues.TryGetValue(entity, out CharacterAnimationCue cue) && !cue.Moved)
+        {
+            _cues[entity] = cue with { Moved = true };
+        }
+
+        if (string.IsNullOrEmpty(emote.Name))
+        {
+            _emotes.Remove(entity);
+        }
+        else if (!_emotes.TryGetValue(entity, out var known) || known.Seen != emote)
+        {
+            _emotes[entity] = (emote, tick);
+        }
+    }
+
+    /// <summary>Gets the cue recorded for an entity, with the animation it started by name.</summary>
     /// <param name="entity">The durable entity identity.</param>
     /// <returns>The recorded cue, or <see langword="null"/> when the entity has none.</returns>
-    public CharacterAnimationCue? CueFor(EntityKey entity) =>
-        _cues.TryGetValue(entity, out CharacterAnimationCue cue) ? cue : null;
+    public CharacterAnimationCue? CueFor(EntityKey entity)
+    {
+        CharacterAnimationCue? cue = _cues.TryGetValue(entity, out CharacterAnimationCue found) ? found : null;
+        return _emotes.TryGetValue(entity, out var emote)
+            ? (cue ?? new CharacterAnimationCue(CharacterAnimation.Idle, 0)) with
+            {
+                Emote = emote.Seen.Name,
+                EmoteStartTick = emote.Start,
+            }
+            : cue;
+    }
 
     /// <summary>Gets the cue recorded for an entity.</summary>
     /// <param name="entity">The replica entity to look up by its durable identity.</param>

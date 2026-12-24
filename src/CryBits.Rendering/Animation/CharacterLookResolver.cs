@@ -132,6 +132,25 @@ public static class CharacterLookResolver
         return [.. resolved];
     }
 
+    /// <summary>The sheet that draws an entity's body, whose animation marks it obeys.</summary>
+    /// <param name="entity">The entity.</param>
+    /// <param name="definitions">The content definitions.</param>
+    /// <returns>The sheet, or <see cref="AssetId.Empty"/> when nothing draws it.</returns>
+    public static AssetId BodySheet(ReplicaEntity entity, DefinitionSet? definitions)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        var layers = CollectLayers(entity, definitions);
+        foreach (var source in layers)
+        {
+            if (source.Layer.Role == LookLayerRole.Body)
+            {
+                return source.Layer.Sheet;
+            }
+        }
+
+        return layers.Count == 0 ? default : layers[0].Layer.Sheet;
+    }
+
     private static List<LayerSource> CollectLayers(ReplicaEntity entity, DefinitionSet? definitions)
     {
         var layers = new List<LayerSource>();

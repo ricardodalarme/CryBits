@@ -1,3 +1,5 @@
+using CryBits.Content.Assets;
+
 namespace CryBits.Rendering.Animation;
 
 /// <summary>
@@ -83,4 +85,20 @@ public static class CharacterAnimationNames
 public readonly record struct CharacterAnimationCue(
     CharacterAnimation Animation,
     ulong StartTick,
-    ulong? AttackStartTick = null);
+    ulong? AttackStartTick = null)
+{
+    /// <summary>The animation the player started by name, shown while standing.</summary>
+    public string? Emote { get; init; }
+
+    /// <summary>When <see cref="Emote"/> started on the shared animation clock.</summary>
+    public ulong EmoteStartTick { get; init; }
+
+    /// <summary>Whether the entity walked since the cue, which ends an animation that stays.</summary>
+    public bool Moved { get; init; }
+}
+
+/// <summary>What an entity is playing.</summary>
+/// <param name="Clip">The animation of the sheet.</param>
+/// <param name="Elapsed">The ticks since it started.</param>
+/// <param name="Walking">Whether its pictures follow the distance walked instead of the clock.</param>
+public readonly record struct PlayingAnimation(SpriteSheetAnimation Clip, ulong Elapsed, bool Walking);
