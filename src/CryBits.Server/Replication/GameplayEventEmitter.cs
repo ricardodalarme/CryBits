@@ -212,7 +212,8 @@ public sealed class GameplayEventEmitter
             fact.Critical,
             (ulong)fact.Tick.Value,
             fact.Outcome,
-            fact.ShieldAbsorbed);
+            fact.ShieldAbsorbed,
+            fact.Source);
 
         return EmitAsync(GameplayEventKind.DamageDealt, payload, cancellationToken);
     }

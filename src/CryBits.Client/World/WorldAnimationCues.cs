@@ -66,7 +66,8 @@ public sealed class WorldAnimationCues
     /// <param name="tick">The shared animation clock tick.</param>
     public void Swing(in ClientEvent raised, ulong tick)
     {
-        if ((HitOutcome)raised.Detail != HitOutcome.Heal)
+        // A spell's own damage must not replace the cast pose.
+        if ((HitOutcome)raised.Detail != HitOutcome.Heal && raised.Source != DamageSource.Effect)
         {
             _cues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Attack, tick);
         }
@@ -120,7 +121,8 @@ public sealed class WorldAnimationCues
     /// <param name="moving">Whether the replica shows it walking.</param>
     /// <param name="emote">The animation it last started by name.</param>
     /// <param name="tick">The shared animation clock tick.</param>
-    public void Follow(EntityKey entity, bool moving, EmoteView emote, ulong tick)
+    /// <param name="serverTick">The tick of the newest snapshot, which says how long ago it started.</param>
+    public void Follow(EntityKey entity, bool moving, EmoteView emote, ulong tick, ulong serverTick = 0)
     {
         if (moving && _cues.TryGetValue(entity, out CharacterAnimationCue cue) && !cue.Moved)
         {
@@ -133,7 +135,9 @@ public sealed class WorldAnimationCues
         }
         else if (!_emotes.TryGetValue(entity, out var known) || known.Seen != emote)
         {
-            _emotes[entity] = (emote, tick);
+            // May wrap below zero just after the clock starts; times are compared by their difference.
+            var age = serverTick > (ulong)emote.StartTick ? serverTick - (ulong)emote.StartTick : 0;
+            _emotes[entity] = (emote, unchecked(tick - age));
         }
     }
 

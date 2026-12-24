@@ -20,6 +20,7 @@ namespace CryBits.Contracts.Events;
 /// <param name="Tick">The tick at which the hit occurred.</param>
 /// <param name="Outcome">The visible outcome of the hit.</param>
 /// <param name="ShieldAbsorbed">How much damage was absorbed by shields on the victim.</param>
+/// <param name="Source">What did it.</param>
 public readonly record struct DamageDealtEvent(
     EntityHandle Attacker,
     EntityHandle Victim,
@@ -27,4 +28,5 @@ public readonly record struct DamageDealtEvent(
     bool Critical,
     Tick Tick,
     HitOutcome Outcome = HitOutcome.Normal,
-    int ShieldAbsorbed = 0);
+    int ShieldAbsorbed = 0,
+    DamageSource Source = DamageSource.Swing);

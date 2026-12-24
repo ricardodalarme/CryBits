@@ -82,7 +82,7 @@ internal sealed partial class CryBitsGame
             }
 
             // A marked blow is heard when it lands, not when the swing starts.
-            if (raised.Kind == ClientEventKind.Damage && _world.HitDelaySeconds(raised.Subject) is > 0 and var wait)
+            if (_world.HitDelaySeconds(raised) is > 0 and var wait)
             {
                 _blows.Add(((float)wait, raised, cue));
                 continue;

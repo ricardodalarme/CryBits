@@ -38,6 +38,13 @@ internal sealed partial class WorldView
             ? AnimationMarks.HitDelayTicks(body, CharacterAnimationPlayer.DirectionIndex(sheet.Directions, entity)) / 30.0
             : 0;
 
+    /// <summary>The seconds a damage waits: only a blow that reaches its target has a marked step.</summary>
+    public double HitDelaySeconds(in ClientEvent raised) =>
+        raised is { Kind: ClientEventKind.Damage, Source: DamageSource.Swing }
+        && (HitOutcome)raised.Detail != HitOutcome.Heal
+            ? HitDelaySeconds(raised.Subject)
+            : 0;
+
     private AssetDescriptor? BodyOf(ReplicaEntity entity) =>
         _content.Assets.TryGet(CharacterLookResolver.BodySheet(entity, _content.Definitions), out var asset)
             ? asset
@@ -95,7 +102,7 @@ internal sealed partial class WorldView
     // The attacker starts at once; the number and the flinch wait for the marked step.
     private bool Delayed(in ClientEvent raised)
     {
-        if (raised.Kind != ClientEventKind.Damage || HitDelaySeconds(raised.Subject) is not (> 0 and var wait))
+        if (HitDelaySeconds(raised) is not (> 0 and var wait))
         {
             return false;
         }
