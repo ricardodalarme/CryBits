@@ -1,5 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Contracts.Components;
@@ -76,12 +77,14 @@ namespace CryBits.Simulation.Systems.Spawning;
         typeof(Spellbook),
         typeof(Casting),
         typeof(SpawnComponent),
+        typeof(PlayerProfile),
     ],
     After = [typeof(CryBits.Simulation.Systems.GroundItems.GroundItemSystem)],
     Cadence = 1)]
 public sealed class NpcSpawnSystem : ISystem
 {
     private const int SpawnIndexStride = 65536;
+    private const int SlotStride = 1 << 24;
 
     private readonly List<PlacementEntry> _entries = [];
     private readonly List<int> _timed = [];
@@ -133,7 +136,8 @@ public sealed class NpcSpawnSystem : ISystem
         {
             var entryIndex = _due[index];
             var entry = _entries[entryIndex];
-            if (!IsAbout(context, entry.Definition, night))
+            if (!entry.Placement.Keeps(entry.Slot, night)
+                || NpcKit.Choose(context, entry.Placement, night, (ulong)(uint)entryIndex) is not { } kind)
             {
                 _pending.Add(entryIndex);
                 continue;
@@ -141,27 +145,21 @@ public sealed class NpcSpawnSystem : ISystem
 
             LastDuePlacementCount++;
 
-            if (collision.IsBlocked(entry.Map, entry.Tile, EntityHandle.None))
+            var tile = NpcKit.AreaTile(
+                context, collision, entry.Map, entry.Placement, EntityHandle.None, (ulong)(uint)entryIndex);
+            if (collision.IsBlocked(entry.Map, tile, EntityHandle.None))
             {
                 _pending.Add(entryIndex);
                 continue;
             }
 
-            Spawn(context, world, entryIndex, entry);
+            Spawn(context, world, entryIndex, entry, kind, tile);
         }
 
         _due.Clear();
     }
 
     /// <summary>Builds the placement table and seeds its index from matching live entities.</summary>
-    private static bool IsAbout(in SystemContext context, NpcDefinition definition, bool night) =>
-        !context.Content.Rules.Clock.Runs || definition.Appears switch
-        {
-            NpcPresence.ByDay => !night,
-            NpcPresence.ByNight => night,
-            _ => true,
-        };
-
     // Removes those whose time is over. One who is fighting stays until the fight ends.
     private void SendHome(in SystemContext context, World world, bool night)
     {
@@ -169,7 +167,11 @@ public sealed class NpcSpawnSystem : ISystem
         {
             var entryIndex = _timed[index];
             var handle = _entryOwners[entryIndex];
-            if (handle.IsNone || IsAbout(context, _entries[entryIndex].Definition, night))
+            var entry = _entries[entryIndex];
+            if (handle.IsNone
+                || (entry.Placement.Keeps(entry.Slot, night)
+                    && (!context.Content.Definitions.Npcs.TryGet(world.Read<SpawnComponent>(handle).Definition, out var kind)
+                        || NpcKit.IsAbout(context, kind, night))))
             {
                 continue;
             }
@@ -236,20 +238,22 @@ public sealed class NpcSpawnSystem : ISystem
                     continue;
                 }
 
-                var entryIndex = _entries.Count;
-                _entries.Add(new PlacementEntry(
-                    map.Definition.Id,
-                    placement.Position,
-                    placementIndex,
-                    mapOrdinal,
-                    definition,
-                    placement.World));
-                _entryOwners.Add(EntityHandle.None);
-                _slots[(map.Definition.Id, placementIndex)] = entryIndex;
-                _pending.Add(entryIndex);
-                if (definition.Appears != NpcPresence.Always)
+                var npcs = context.Content.Definitions.Npcs;
+                var timed = definition.Appears != NpcPresence.Always
+                    || (placement.NightCount ?? placement.Count) != placement.Count
+                    || placement.Others.Any(other => npcs.TryGet(other.Npc, out var kind)
+                        && kind.Appears != NpcPresence.Always);
+                for (var slot = 0; slot < Math.Min(placement.Slots, NpcPlacement.MaxCount); slot++)
                 {
-                    _timed.Add(entryIndex);
+                    var entryIndex = _entries.Count;
+                    _entries.Add(new PlacementEntry(map.Definition.Id, mapOrdinal, placementIndex, slot, placement));
+                    _entryOwners.Add(EntityHandle.None);
+                    _slots[(map.Definition.Id, NpcKit.SpawnIndex(placementIndex, slot))] = entryIndex;
+                    _pending.Add(entryIndex);
+                    if (timed)
+                    {
+                        _timed.Add(entryIndex);
+                    }
                 }
             }
         }
@@ -270,7 +274,7 @@ public sealed class NpcSpawnSystem : ISystem
             }
 
             // The placement's kind, which a rare version keeps.
-            if (!spawn.Definition.Equals(_entries[entryIndex].Definition.Id))
+            if (!_entries[entryIndex].Placement.Includes(spawn.Definition))
             {
                 continue;
             }
@@ -365,17 +369,20 @@ public sealed class NpcSpawnSystem : ISystem
         in SystemContext context,
         World world,
         int entryIndex,
-        in PlacementEntry entry)
+        in PlacementEntry entry,
+        NpcDefinition kind,
+        TilePosition tile)
     {
         var key = DeterministicEntityKeys.ForNpcSlot(
             context.Tick.WorldSeed,
             context.Random.Zone,
             context.Tick.Tick,
-            (entry.MapOrdinal * SpawnIndexStride) + entry.PlacementIndex);
+            (entry.MapOrdinal * SpawnIndexStride) + entry.PlacementIndex + (entry.Slot * SlotStride));
 
-        var definition = NpcKit.Pick(context, entry.Definition, (ulong)(uint)entryIndex);
+        var definition = NpcKit.Pick(context, kind, (ulong)(uint)entryIndex);
         var handle = world.Create(key);
-        var position = new Position(entry.Map, entry.World ?? entry.Tile.ToWorldCenter(), Direction.Down);
+        var exact = tile == entry.Placement.Position ? entry.Placement.World : null;
+        var position = new Position(entry.Map, exact ?? tile.ToWorldCenter(), Direction.Down);
 
         world.Add(handle, position);
         world.Add(
@@ -388,13 +395,13 @@ public sealed class NpcSpawnSystem : ISystem
                 definition.Vitals.Mp,
                 definition.Vitals.MaxHp,
                 definition.Vitals.MaxMp));
-        world.Add(handle, new NpcState(definition.Id, EntityHandle.None, entry.PlacementIndex, 0));
+        world.Add(handle, new NpcState(definition.Id, EntityHandle.None, NpcKit.SpawnIndex(entry.PlacementIndex, entry.Slot), 0));
         world.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         world.Add(handle, new CombatComponent(EntityHandle.None, 0, context.Content.Rules.Combat.AttackCooldownTicks));
         world.Add(handle, PathFollow.Empty);
         world.Add(handle, NpcMind.Empty);
         // A later appearance may be the other version, so the parts for both are there from the start.
-        if (NpcKit.Casts(entry.Definition) || (NpcKit.Rare(context, entry.Definition) is { } rare && NpcKit.Casts(rare)))
+        if (NpcKit.AnyCasts(context, entry.Placement))
         {
             world.Add(handle, NpcKit.Book(definition));
             world.Add(handle, Casting.Empty);
@@ -403,30 +410,14 @@ public sealed class NpcSpawnSystem : ISystem
         world.Add(
             handle,
             new SpawnComponent(
-                entry.Definition.Id,
-                entry.Tile,
-                ResolveRespawnSeconds(context, entry.Map, entry.PlacementIndex, entry.Definition),
+                kind.Id,
+                tile,
+                entry.Placement.RespawnSeconds >= 0 ? entry.Placement.RespawnSeconds : kind.RespawnSeconds,
                 0,
                 entry.Map));
 
         context.Spatial.Add(handle, position, collidable: false);
         Bind(entryIndex, handle);
-    }
-
-    /// <summary>Resolves the effective respawn delay, letting a placement override the definition.</summary>
-    private static int ResolveRespawnSeconds(
-        in SystemContext context,
-        MapId map,
-        int placementIndex,
-        NpcDefinition definition)
-    {
-        if (context.Content.Maps.TryGet(map, out var content)
-            && (uint)placementIndex < (uint)content.Definition.Npcs.Length)
-        {
-            return content.Definition.Npcs[placementIndex].ResolveRespawnSeconds(definition);
-        }
-
-        return definition.RespawnSeconds;
     }
 
     /// <summary>Gets the collision view for the pinned content snapshot, rebuilding it only when inputs change.</summary>
@@ -448,9 +439,8 @@ public sealed class NpcSpawnSystem : ISystem
     /// <summary>One authored placement of the pinned content, in deterministic generation order.</summary>
     private readonly record struct PlacementEntry(
         MapId Map,
-        TilePosition Tile,
-        int PlacementIndex,
         int MapOrdinal,
-        NpcDefinition Definition,
-        WorldPosition? World);
+        int PlacementIndex,
+        int Slot,
+        NpcPlacement Placement);
 }

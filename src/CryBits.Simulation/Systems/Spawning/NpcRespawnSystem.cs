@@ -1,5 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Contracts.Components;
@@ -105,6 +106,11 @@ public sealed class NpcRespawnSystem : ISystem
             var spawnMap = world.Has<SpawnComponent>(handle) && !spawn.SpawnMap.IsEmpty
                 ? spawn.SpawnMap
                 : position.Map;
+            if (world.Has<SpawnComponent>(handle) && Placement(context, spawnMap, npc) is { Radius: > 0 } area)
+            {
+                preferred = NpcKit.AreaTile(
+                    context, GetCollision(context), spawnMap, area, handle, (ulong)(uint)handle.Index);
+            }
 
             if (!TryFindRespawnTile(context, world, handle, spawnMap, preferred, out var tile))
             {
@@ -127,8 +133,14 @@ public sealed class NpcRespawnSystem : ISystem
         MapId spawnMap,
         TilePosition tile)
     {
-        // The kind that was placed decides again which version appears.
-        var kind = world.Has<SpawnComponent>(handle) ? spawn.Definition : npc.Definition;
+        // The placement decides again which kind appears, and the kind which version.
+        var night = context.Content.Rules.Clock.IsNight(Common.WorldTime.Minute(context));
+        var kind = !world.Has<SpawnComponent>(handle)
+            ? npc.Definition
+            : Placement(context, spawnMap, npc) is { } placement
+              && NpcKit.Choose(context, placement, night, (ulong)(uint)handle.Index) is { } chosen
+                ? chosen.Id
+                : spawn.Definition;
         var appearing = context.Content.Definitions.Npcs.TryGet(kind, out var placed)
             ? NpcKit.Pick(context, placed, (ulong)(uint)handle.Index)
             : null;
@@ -185,7 +197,13 @@ public sealed class NpcRespawnSystem : ISystem
         {
             var resolved = ResolveRespawnSeconds(context, npc with { Definition = kind }, spawn, spawnMap);
             using var write = world.Write<SpawnComponent>(handle);
-            write.Value = spawn with { RespawnSeconds = resolved, SpawnMap = spawnMap };
+            write.Value = spawn with
+            {
+                Definition = kind,
+                RespawnSeconds = resolved,
+                SpawnMap = spawnMap,
+                SpawnTile = Placement(context, spawnMap, npc) is { Radius: > 0 } ? tile : spawn.SpawnTile,
+            };
         }
 
         using (var write = world.Write<NpcState>(handle))
@@ -243,27 +261,26 @@ public sealed class NpcRespawnSystem : ISystem
         in SpawnComponent spawn,
         MapId map)
     {
-        if (npc.SpawnIndex < 0
-            || !context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition))
+        if (Placement(context, map, npc) is { } placement
+            && context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition)
+            && placement.Includes(npc.Definition))
         {
-            return spawn.RespawnSeconds;
+            return placement.RespawnSeconds >= 0 ? placement.RespawnSeconds : definition.RespawnSeconds;
         }
 
-        if (!context.Content.Maps.TryGet(map, out var content))
+        return spawn.RespawnSeconds;
+    }
+
+    private static NpcPlacement? Placement(in SystemContext context, MapId map, in NpcState npc)
+    {
+        if (npc.SpawnIndex < 0 || !context.Content.Maps.TryGet(map, out var content))
         {
-            return spawn.RespawnSeconds;
+            return null;
         }
 
+        var index = NpcKit.PlacementOf(npc.SpawnIndex);
         var placements = content.Definition.Npcs;
-        if (npc.SpawnIndex >= placements.Length)
-        {
-            return spawn.RespawnSeconds;
-        }
-
-        var placement = placements[npc.SpawnIndex];
-        return placement.Npc.Equals(npc.Definition)
-            ? placement.ResolveRespawnSeconds(definition)
-            : spawn.RespawnSeconds;
+        return index < placements.Length ? placements[index] : null;
     }
 
     /// <summary>Finds a free respawn tile: the preferred one, then the fixed cardinal neighbours.</summary>

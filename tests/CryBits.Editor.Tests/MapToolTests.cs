@@ -52,6 +52,14 @@ public sealed class MapToolTests
         module.ApplyRespawnCommand.Execute(null);
 
         Assert.Equal(45, module.Selection!.Npc!.RespawnSeconds);
+
+        module.SelectedRadius = "3";
+        module.SelectedCount = "4";
+        module.SelectedNightCount = "6";
+        module.ApplyRespawnCommand.Execute(null);
+
+        var area = module.Selection!.Npc!;
+        Assert.Equal((3, 4, (int?)6, 45), (area.Radius, area.Count, area.NightCount, area.RespawnSeconds));
         module.RemoveSelectedNpcCommand.Execute(null);
         Assert.False(module.HasNpcSelection);
     }

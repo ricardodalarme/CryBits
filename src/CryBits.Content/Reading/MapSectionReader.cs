@@ -173,7 +173,28 @@ internal static class MapSectionReader
             WorldPosition? world = hasWorld
                 ? new WorldPosition(reader.ReadInt32(), reader.ReadInt32())
                 : null;
-            npcs.Add(new NpcPlacement(npc, position, respawn, world));
+            var radius = reader.ReadInt32();
+            var count = reader.ReadInt32();
+            var nightCount = reader.ReadInt32();
+            var weight = reader.ReadInt32();
+            var otherCount = reader.ReadUInt32();
+            reader.EnsureCount(otherCount, 20);
+            var others = ImmutableArray.CreateBuilder<SpawnChoice>(checked((int)otherCount));
+            for (var j = 0; j < otherCount; j++)
+            {
+                others.Add(new SpawnChoice(
+                    new ContentId<Definitions.NpcDefinition>(RequireIdentity(reader.ReadGuid(), "map npc")),
+                    reader.ReadInt32()));
+            }
+
+            npcs.Add(new NpcPlacement(npc, position, respawn, world)
+            {
+                Radius = radius,
+                Count = count,
+                NightCount = nightCount < 0 ? null : nightCount,
+                Weight = weight,
+                Others = others.MoveToImmutable(),
+            });
         }
 
         var eventCount = reader.ReadUInt32();

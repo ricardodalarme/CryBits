@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -10,6 +11,9 @@ namespace CryBits.Editor.Panels.Maps;
 public sealed partial class MapEditorViewModel
 {
     private string _selectedRespawn = string.Empty;
+    private string _selectedRadius = string.Empty;
+    private string _selectedCount = string.Empty;
+    private string _selectedNightCount = string.Empty;
     private MapId _pickReturnsTo = MapId.Empty;
 
     /// <summary>Whether the selected tile holds an NPC.</summary>
@@ -25,10 +29,45 @@ public sealed partial class MapEditorViewModel
         set => SetProperty(ref _selectedRespawn, value);
     }
 
+    /// <summary>How many tiles around the selected one the NPCs appear in; empty is the tile itself.</summary>
+    public string SelectedRadius
+    {
+        get => _selectedRadius;
+        set => SetProperty(ref _selectedRadius, value);
+    }
+
+    /// <summary>How many NPCs are kept alive there; empty is one.</summary>
+    public string SelectedCount
+    {
+        get => _selectedCount;
+        set => SetProperty(ref _selectedCount, value);
+    }
+
+    /// <summary>How many are kept alive at night; empty is as many as by day.</summary>
+    public string SelectedNightCount
+    {
+        get => _selectedNightCount;
+        set => SetProperty(ref _selectedNightCount, value);
+    }
+
+    /// <summary>The other kinds that also appear at the selected spot, one a line.</summary>
+    public string SelectedOtherKinds => _selection?.Npc is { Others.IsDefaultOrEmpty: false } npc
+        ? "Also: " + string.Join(", ", npc.Others.Select(other => NpcName(other.Npc)))
+        : string.Empty;
+
+    private string NpcName(ContentId<NpcDefinition> id) =>
+        _definitions is { } definitions && definitions.Npcs.TryGet(id, out var npc) ? Text(npc.Name) : id.Value.ToString("D");
+
+    /// <summary>Makes the NPC picked in the palette appear at the selected spot too.</summary>
+    public RelayCommand AddSpawnKindCommand { get; private set; } = null!;
+
+    /// <summary>Leaves only the placed NPC at the selected spot.</summary>
+    public RelayCommand ClearSpawnKindsCommand { get; private set; } = null!;
+
     /// <summary>Removes the selected NPC.</summary>
     public RelayCommand RemoveSelectedNpcCommand { get; private set; } = null!;
 
-    /// <summary>Changes the respawn delay of the selected NPC.</summary>
+    /// <summary>Changes the area, counts and respawn delay of the selected NPC.</summary>
     public RelayCommand ApplyRespawnCommand { get; private set; } = null!;
 
     /// <summary>Removes the selected warp.</summary>
@@ -51,6 +90,10 @@ public sealed partial class MapEditorViewModel
         });
         RemoveSelectedNpcCommand = new RelayCommand(() => RemoveNpc(_selectedTile), () => HasNpcSelection);
         ApplyRespawnCommand = new RelayCommand(ApplyRespawn, () => HasNpcSelection);
+        AddSpawnKindCommand = new RelayCommand(AddSpawnKind, () => HasNpcSelection);
+        ClearSpawnKindsCommand = new RelayCommand(
+            () => Replace(static npc => Copy(npc, npc.RespawnSeconds, others: [])),
+            () => HasNpcSelection);
         RemoveSelectedWarpCommand = new RelayCommand(() => RemoveWarp(_selectedTile), () => HasWarpSelection);
         PickWarpTargetCommand = new RelayCommand(PickWarpTarget, () => _map is not null);
     }
@@ -60,6 +103,13 @@ public sealed partial class MapEditorViewModel
         SelectedRespawn = _selection?.Npc is { InheritsRespawn: false } npc
             ? npc.RespawnSeconds.ToString(CultureInfo.InvariantCulture)
             : string.Empty;
+        var area = _selection?.Npc;
+        SelectedRadius = area is { Radius: > 0 } ? Text(area.Radius) : string.Empty;
+        SelectedCount = area is { Count: not 1 } ? Text(area.Count) : string.Empty;
+        SelectedNightCount = area?.NightCount is { } night ? Text(night) : string.Empty;
+        OnPropertyChanged(nameof(SelectedOtherKinds));
+        AddSpawnKindCommand.RaiseCanExecuteChanged();
+        ClearSpawnKindsCommand.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(HasNpcSelection));
         OnPropertyChanged(nameof(HasWarpSelection));
         RemoveSelectedNpcCommand.RaiseCanExecuteChanged();
@@ -70,22 +120,75 @@ public sealed partial class MapEditorViewModel
 
     private void ApplyRespawn()
     {
-        if (_map is not { } map || _selection?.Npc is not { } npc)
-        {
-            return;
-        }
-
         var seconds = NpcPlacement.InheritedRespawnSeconds;
-        if (SelectedRespawn.Trim().Length > 0 &&
-            (!int.TryParse(SelectedRespawn, NumberStyles.None, CultureInfo.InvariantCulture, out seconds)))
+        if (SelectedRespawn.Trim().Length > 0 && !TryWhole(SelectedRespawn, int.MaxValue, out seconds))
         {
             Status = "Respawn is a whole number of seconds, or empty.";
             return;
         }
 
-        ApplySequence(MapEditFactory.RemoveNpc(map, npc)
-            .AddRange(MapEditFactory.AddNpc(map, new NpcPlacement(npc.Npc, npc.Position, seconds))));
+        var radius = 0;
+        var count = 1;
+        var night = -1;
+        if ((SelectedRadius.Trim().Length > 0 && !TryWhole(SelectedRadius, NpcPlacement.MaxRadius, out radius))
+            || (SelectedCount.Trim().Length > 0 && !TryWhole(SelectedCount, NpcPlacement.MaxCount, out count))
+            || (SelectedNightCount.Trim().Length > 0 && !TryWhole(SelectedNightCount, NpcPlacement.MaxCount, out night))
+            || Math.Max(count, night) < 1)
+        {
+            Status = FormattableString.Invariant(
+                $"Radius is 0 to {NpcPlacement.MaxRadius}; counts are 0 to {NpcPlacement.MaxCount} with at least one NPC.");
+            return;
+        }
+
+        Replace(npc => Copy(npc, seconds, radius, count, night < 0 ? null : night, npc.Others));
     }
+
+    private void AddSpawnKind()
+    {
+        if (SelectedNpc is not { } kind)
+        {
+            Status = "Pick an NPC in the palette first.";
+            return;
+        }
+
+        Replace(npc => npc.Includes(kind)
+            ? npc
+            : Copy(npc, npc.RespawnSeconds, others: npc.Others.Add(new SpawnChoice(kind, 1))));
+    }
+
+    private void Replace(Func<NpcPlacement, NpcPlacement> change)
+    {
+        if (_map is not { } map || _selection?.Npc is not { } npc)
+        {
+            return;
+        }
+
+        ApplySequence(MapEditFactory.RemoveNpc(map, npc).AddRange(MapEditFactory.AddNpc(map, change(npc))));
+    }
+
+    private static NpcPlacement Copy(NpcPlacement npc, int respawn, ImmutableArray<SpawnChoice> others) =>
+        Copy(npc, respawn, npc.Radius, npc.Count, npc.NightCount, others);
+
+    private static NpcPlacement Copy(
+        NpcPlacement npc,
+        int respawn,
+        int radius,
+        int count,
+        int? nightCount,
+        ImmutableArray<SpawnChoice> others) =>
+        new(npc.Npc, npc.Position, respawn, npc.World)
+        {
+            Radius = radius,
+            Count = count,
+            NightCount = nightCount,
+            Weight = npc.Weight,
+            Others = others,
+        };
+
+    private static bool TryWhole(string text, int most, out int value) =>
+        int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out value) && value <= most;
+
+    private static string Text(int value) => value.ToString(CultureInfo.InvariantCulture);
 
     private void PickWarpTarget()
     {

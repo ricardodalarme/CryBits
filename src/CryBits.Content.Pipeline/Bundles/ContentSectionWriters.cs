@@ -872,6 +872,17 @@ internal static class ContentSectionWriters
                     writer.WriteInt32(world.X);
                     writer.WriteInt32(world.Y);
                 }
+
+                writer.WriteInt32(placement.Radius);
+                writer.WriteInt32(placement.Count);
+                writer.WriteInt32(placement.NightCount ?? -1);
+                writer.WriteInt32(placement.Weight);
+                writer.WriteUInt32(checked((uint)placement.Others.Length));
+                foreach (var other in placement.Others)
+                {
+                    writer.WriteGuid(other.Npc.Value);
+                    writer.WriteInt32(other.Weight);
+                }
             }
 
             writer.WriteUInt32(checked((uint)definition.Events.Length));

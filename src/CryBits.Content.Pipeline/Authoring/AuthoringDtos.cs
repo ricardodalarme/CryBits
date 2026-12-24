@@ -1090,6 +1090,23 @@ internal sealed class NpcPlacementDto
     public PositionDto? Position { get; set; }
 
     public int? RespawnSeconds { get; set; }
+
+    public int? Radius { get; set; }
+
+    public int? Count { get; set; }
+
+    public int? NightCount { get; set; }
+
+    public int? Weight { get; set; }
+
+    public List<SpawnChoiceDto>? Others { get; set; }
+}
+
+internal sealed class SpawnChoiceDto
+{
+    public string? Npc { get; set; }
+
+    public int? Weight { get; set; }
 }
 
 internal sealed class EventPlacementDto

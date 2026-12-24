@@ -546,6 +546,18 @@ internal static class ReferenceRules
 
         foreach (var placement in definition.Npcs)
         {
+            foreach (var other in placement.Others)
+            {
+                if (!context.TryGetNpc(other.Npc, out _))
+                {
+                    context.Error(
+                        ValidationCodes.MissingNpc,
+                        FormattableString.Invariant(
+                            $"The NPC placement references the NPC '{other.Npc.Value:D}', which does not exist in the NPC catalog."),
+                        ValidationSources.NpcPlacement(definition.Id, placement.Position));
+                }
+            }
+
             if (!context.TryGetNpc(placement.Npc, out _))
             {
                 context.Error(

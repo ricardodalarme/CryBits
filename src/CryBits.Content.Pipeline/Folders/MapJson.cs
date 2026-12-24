@@ -101,6 +101,35 @@ internal static class MapJson
                     json["respawnSeconds"] = npc.RespawnSeconds;
                 }
 
+                if (npc.Radius != 0)
+                {
+                    json["radius"] = npc.Radius;
+                }
+
+                if (npc.Count != 1)
+                {
+                    json["count"] = npc.Count;
+                }
+
+                if (npc.NightCount is { } nightCount)
+                {
+                    json["nightCount"] = nightCount;
+                }
+
+                if (npc.Weight != 1)
+                {
+                    json["weight"] = npc.Weight;
+                }
+
+                if (!npc.Others.IsDefaultOrEmpty)
+                {
+                    json["others"] = new JsonArray([.. npc.Others.Select(static other => (JsonNode)new JsonObject
+                    {
+                        ["npc"] = other.Npc.Value.ToString("D"),
+                        ["weight"] = other.Weight,
+                    })]);
+                }
+
                 return (JsonNode)json;
             })]),
             ["warps"] = new JsonArray([.. map.Warps.Select(static warp =>

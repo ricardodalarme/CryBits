@@ -577,9 +577,13 @@ public sealed class ContentTools(ContentSession projects)
     /// <param name="respawnSeconds">Optional respawn override in seconds.</param>
     /// <param name="worldX">Optional exact world X position inside the tile.</param>
     /// <param name="worldY">Optional exact world Y position inside the tile.</param>
+    /// <param name="radius">Tiles around the tile the NPCs appear in.</param>
+    /// <param name="count">How many are kept alive by day.</param>
+    /// <param name="nightCount">How many are kept alive by night.</param>
+    /// <param name="also">Other kinds that appear there too.</param>
     /// <param name="cancellationToken">Cancels waiting for the project lock or the tool call.</param>
     /// <returns>The save result.</returns>
-    [McpServerTool(Name = "place_npc"), Description("Place an NPC definition on a free map tile and write its tile mirror. Optional respawnSeconds overrides the definition delay; omit to inherit. Optional worldX and worldY place it at an exact point between tile centers.")]
+    [McpServerTool(Name = "place_npc"), Description("Place an NPC definition on a free map tile and write its tile mirror. Optional respawnSeconds overrides the definition delay; omit to inherit. Optional worldX and worldY place it at an exact point between tile centers. radius, count, nightCount and also make it a spawn area that keeps several NPCs of one or more kinds alive.")]
     public Task<string> PlaceNpc(
         string project,
         [Description("Map UUID")] string map,
@@ -589,6 +593,10 @@ public sealed class ContentTools(ContentSession projects)
         [Description("Optional respawn delay override in seconds")] int? respawnSeconds = null,
         [Description("Optional exact world X position")] int? worldX = null,
         [Description("Optional exact world Y position")] int? worldY = null,
+        [Description("Tiles around the tile the NPCs appear in")] int radius = 0,
+        [Description("How many are kept alive by day")] int count = 1,
+        [Description("How many are kept alive by night; omit for the same")] int? nightCount = null,
+        [Description("Other NPC UUIDs that appear there too, each with an optional :weight")] string[]? also = null,
         CancellationToken cancellationToken = default) => Run(async () =>
         await projects.WithProjectAsync(
             project,
@@ -601,7 +609,11 @@ public sealed class ContentTools(ContentSession projects)
                     y,
                     respawnSeconds,
                     worldX,
-                    worldY);
+                    worldY,
+                    radius,
+                    count,
+                    nightCount,
+                    also);
                 return Mutation(FormattableString.Invariant($"place npc at {x},{y}"), result);
             },
             cancellationToken).ConfigureAwait(false));

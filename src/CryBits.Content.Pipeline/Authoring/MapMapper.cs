@@ -287,7 +287,20 @@ internal static class MapMapper
                         AuthoringValues.RequiredGuid(diagnostics, dto?.Npc, placementSource, "npc")),
                     MapPosition(diagnostics, dto?.Position, placementSource, "position"),
                     dto?.RespawnSeconds ?? NpcPlacement.InheritedRespawnSeconds,
-                    MapWorldPosition(diagnostics, dto?.Position, placementSource));
+                    MapWorldPosition(diagnostics, dto?.Position, placementSource))
+                {
+                    Radius = dto?.Radius ?? 0,
+                    Count = dto?.Count ?? 1,
+                    NightCount = dto?.NightCount,
+                    Weight = dto?.Weight ?? 1,
+                    Others =
+                    [
+                        .. (dto?.Others ?? []).Select(other => new SpawnChoice(
+                            new ContentId<CryBits.Content.Definitions.NpcDefinition>(
+                                AuthoringValues.RequiredGuid(diagnostics, other?.Npc, placementSource, "others.npc")),
+                            other?.Weight ?? 1)),
+                    ],
+                };
             }
             catch (ArgumentOutOfRangeException)
             {

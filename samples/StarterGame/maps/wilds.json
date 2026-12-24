@@ -78,7 +78,17 @@
       "position": {
         "x": 14,
         "y": 25
-      }
+      },
+      "radius": 4,
+      "count": 2,
+      "nightCount": 4,
+      "weight": 3,
+      "others": [
+        {
+          "npc": "a118cb1f-d396-5ce1-81c3-fde29ddccffb",
+          "weight": 1
+        }
+      ]
     },
     {
       "npc": "951360d8-79c6-517a-afde-fef97672da75",
