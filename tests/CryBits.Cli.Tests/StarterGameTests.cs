@@ -48,7 +48,7 @@ public sealed class StarterGameTests
             Assert.NotNull(storm.Sound);
             Assert.NotNull(storm.Thunder);
             Assert.Equal(4, game.Definitions.Classes.Items.Count);
-            Assert.Equal(29, game.Definitions.Items.Items.Count);
+            Assert.Equal(30, game.Definitions.Items.Items.Count);
             Assert.Equal(4, game.Definitions.Spells.Items.Count);
             Assert.Equal(4, game.Definitions.Statuses.Items.Count);
             Assert.Single(game.Definitions.Shops.Items);
