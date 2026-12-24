@@ -24,6 +24,9 @@ public sealed class EventSystemTests
     private const int Halves = 4;
     private const int Counter = 5;
     private const int Welcome = 6;
+    private const int Door = 6;
+
+    private static readonly MapId Elsewhere = new(Guid.Parse("a0000000-0000-4000-8000-00000000000e"));
 
     private static readonly ContentId<EventDefinition> ChestEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000001"));
     private static readonly ContentId<EventDefinition> GateEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000002"));
@@ -32,6 +35,7 @@ public sealed class EventSystemTests
     private static readonly ContentId<EventDefinition> CounterEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000006"));
     private static readonly ContentId<EventDefinition> WelcomeEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000007"));
     private static readonly ContentId<EventDefinition> GiftEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000008"));
+    private static readonly ContentId<EventDefinition> DoorEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000009"));
     private static readonly ContentId<EventDefinition> HalvesEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000005"));
 
     [Fact]
@@ -192,6 +196,19 @@ public sealed class EventSystemTests
     }
 
     [Fact]
+    public void Arriving_by_the_teleport_of_an_event_starts_the_events_waiting_there()
+    {
+        var game = new Game(door: true);
+        var player = game.Join(1);
+
+        game.Use(player, Door);
+        game.Run(12);
+
+        Assert.Equal(Elsewhere, game.World.World.Read<Position>(player).Map);
+        Assert.Equal(7, game.Gold(player));
+    }
+
+    [Fact]
     public void A_repeat_runs_until_its_break()
     {
         var game = new Game();
@@ -226,8 +243,8 @@ public sealed class EventSystemTests
     {
         private long _tick;
 
-        public Game(bool oneAtATime = false, bool sayFirst = false, bool welcome = false) =>
-            World = new DialogueQuestZone(Content(oneAtATime, sayFirst, welcome));
+        public Game(bool oneAtATime = false, bool sayFirst = false, bool welcome = false, bool door = false) =>
+            World = new DialogueQuestZone(Content(oneAtATime, sayFirst, welcome, door));
 
         public DialogueQuestZone World { get; }
 
@@ -321,7 +338,7 @@ public sealed class EventSystemTests
             write.Value = inventory;
         }
 
-        private static ContentSnapshot Content(bool oneAtATime, bool sayFirst, bool welcome)
+        private static ContentSnapshot Content(bool oneAtATime, bool sayFirst, bool welcome, bool door)
         {
             var content = Kit.NewContent();
             var map = content.Maps.Items.Single(one => one.Definition.Id == CoreSystemTestKit.Map);
@@ -338,6 +355,9 @@ public sealed class EventSystemTests
                         new EventPlacement(Placement(6), CounterEvent, new TilePosition(2, 3)),
                         .. welcome
                             ? [new EventPlacement(Placement(7), WelcomeEvent, new TilePosition(9, 9))]
+                            : Array.Empty<EventPlacement>(),
+                        .. door
+                            ? [new EventPlacement(Placement(8), DoorEvent, new TilePosition(4, 3))]
                             : Array.Empty<EventPlacement>(),
                     ],
                 },
@@ -377,6 +397,16 @@ public sealed class EventSystemTests
                         ],
                     }),
                 SharedReward(oneAtATime, sayFirst),
+                Event(
+                    DoorEvent,
+                    new EventPage
+                    {
+                        Commands =
+                        [
+                            new EffectsCommand([new WarpEffect(Elsewhere, new TilePosition(3, 4))]),
+                            new WaitCommand(3),
+                        ],
+                    }),
                 Event(
                     GiftEvent,
                     new EventPage
@@ -434,7 +464,19 @@ public sealed class EventSystemTests
                 content.Revision,
                 content.SchemaVersion,
                 content.Definitions with { Events = events },
-                new MapCatalog([map]),
+                new MapCatalog(door
+                    ?
+                    [
+                        map,
+                        new MapContent(
+                            map.Definition with
+                            {
+                                Id = Elsewhere,
+                                Events = [new EventPlacement(Placement(9), WelcomeEvent, new TilePosition(9, 9))],
+                            },
+                            map.Chunks),
+                    ]
+                    : [map]),
                 content.Assets,
                 content.Rules,
                 content.Localization);

@@ -35,7 +35,7 @@ The last page whose conditions hold is the one a player sees. If none holds, the
 | `break` | | Leaves the repeat. |
 | `notice` | `text` | Writes a line in the player's log without stopping. |
 | `sound` | `sound` | Plays a sound asset for the player. |
-| `call` | `event` | Runs the commands of another event's first page, so shared commands are written once. |
+| `call` | `event` | Runs the commands of another event's first page, so shared commands are written once. The called event's conditions and later pages are ignored: guard a shared reward on the calling event. |
 | `end` | | Stops. |
 
 ## Once per player, or shared
