@@ -46,6 +46,17 @@ public sealed class NpcRulesTests
         Effects = [new HealEffect(1)],
     };
 
+    private static readonly SpellDefinition Slam = new()
+    {
+        Id = new ContentId<SpellDefinition>(Guid.Parse("22222222-2222-4222-8222-00000000007a")),
+        Name = new LocalizationKey("spell.slam"),
+        Key = "slam",
+        RadiusTiles = 2,
+        Target = SpellTarget.Enemy,
+        CastTicks = 10,
+        Effects = [new DamageEffect(5)],
+    };
+
     private static readonly StatusDefinition Mute = new()
     {
         Id = new ContentId<StatusDefinition>(Guid.Parse("22222222-2222-4222-8222-000000000079")),
@@ -75,7 +86,7 @@ public sealed class NpcRulesTests
             content.Definitions.Shops,
             content.Definitions.Tilesets)
         {
-            Spells = new DefinitionCatalog<SpellDefinition>([Mend, Bolt]),
+            Spells = new DefinitionCatalog<SpellDefinition>([Mend, Bolt, Slam]),
             Statuses = new DefinitionCatalog<StatusDefinition>([Mute]),
         });
         return new AiZone(content);
@@ -257,6 +268,69 @@ public sealed class NpcRulesTests
         Assert.True(zone.World.Read<VitalsComponent>(player).Hp < 100);
     }
 
+    [Fact]
+    public void A_rule_that_casts_says_its_warning_as_the_cast_starts()
+    {
+        var zone = NewZone(npc => npc with
+        {
+            Rules = [new BehaviorRule { When = BehaviorWhen.Fighting, Do = BehaviorDo.CastSpell, Spell = Bolt.Id, Text = new LocalizationKey("boss.beware") }],
+        });
+        var caster = Npc(zone, 1, 2, 2);
+        _ = Spellbook.Empty.TryLearn(Bolt.Id, out var book);
+        zone.World.Add(caster, book);
+        zone.World.Add(caster, Casting.Empty);
+        var player = AiTestKit.AddPlayer(zone, 2, new TilePosition(4, 2));
+        Hurt(zone, player, caster);
+
+        zone.RunGameplay(1);
+        new SpellSystem().Execute(zone.Context(1));
+        zone.Boundary.Events.EndPhase();
+
+        var said = zone.Boundary.Events.Read<ChatMessageEvent>();
+        Assert.Equal(1, said.Length);
+        Assert.Equal(caster, said[0].Sender);
+        Assert.Equal("boss.beware", said[0].Message.ToString());
+    }
+
+    /// <summary>A slow spell with no range lands around the boss, so walking away from it works.</summary>
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void A_warned_slam_misses_whoever_walks_away(bool walksAway, bool hit)
+    {
+        var zone = NewZone(npc => npc with
+        {
+            MovementSpeed = 0,
+            Rules = [new BehaviorRule { When = BehaviorWhen.Fighting, Do = BehaviorDo.CastSpell, Spell = Slam.Id }],
+        });
+        var caster = Npc(zone, 1, 2, 2);
+        _ = Spellbook.Empty.TryLearn(Slam.Id, out var book);
+        zone.World.Add(caster, book);
+        zone.World.Add(caster, Casting.Empty);
+        var player = AiTestKit.AddPlayer(zone, 2, new TilePosition(3, 2));
+        Hurt(zone, player, caster);
+        var full = zone.World.Read<VitalsComponent>(player).Hp;
+        var spells = new SpellSystem();
+        var effects = new EffectSystem();
+
+        for (var tick = 1L; tick <= 15; tick++)
+        {
+            zone.RunGameplay(tick);
+            spells.Execute(zone.Context(tick));
+            zone.Boundary.Events.EndPhase();
+            effects.Execute(zone.Context(tick));
+            zone.Boundary.Events.EndPhase();
+
+            if (tick == 2 && walksAway)
+            {
+                using var write = zone.World.Write<Position>(player);
+                write.Value = write.Value with { World = WorldPosition.FromTile(new TilePosition(8, 2)) };
+            }
+        }
+
+        Assert.Equal(hit, zone.World.Read<VitalsComponent>(player).Hp < full);
+    }
+
     [Theory]
     [InlineData(BehaviorDo.HealAlly, false)]
     [InlineData(BehaviorDo.HealAlly, true)]
@@ -384,6 +458,66 @@ public sealed class NpcRulesTests
         Assert.Equal(givesUp, zone.World.Read<NpcMind>(npc).Returning);
     }
 
+    [Fact]
+    public void Two_summon_rules_used_on_one_tick_make_two_different_helpers()
+    {
+        var call = new BehaviorRule { When = BehaviorWhen.HealthBelow, Value = 50, Do = BehaviorDo.Summon, Npc = Rare, Amount = 1, CooldownSeconds = 60 };
+        var zone = NewZone(
+            npc => npc with { Rules = [call, call with { Npc = AiTestKit.IdleNpc }] },
+            new NpcPlacement(AiTestKit.IdleNpc, AiTestKit.Center));
+        var hero = AiTestKit.AddPlayer(zone, 1, new TilePosition(4, 12), hp: 10_000);
+        var spawn = new NpcSpawnSystem();
+        zone.RunGameplay(1);
+        spawn.Execute(zone.Context(1));
+        var boss = Assert.Single(Monsters(zone, AiTestKit.IdleNpc));
+        {
+            using var write = zone.World.Write<NpcMind>(boss);
+            write.Value = write.Value.Angered(hero, 5);
+        }
+
+        SetHealth(zone, boss, 1);
+        for (var tick = 2; tick <= 30; tick++)
+        {
+            zone.RunGameplay(tick);
+            spawn.Execute(zone.Context(tick));
+        }
+
+        var all = Spawned(zone.World);
+        Assert.Equal(3, all.Count);
+        Assert.Equal(3, all.Select(zone.World.Entities.Key).Distinct().Count());
+    }
+
+    [Fact]
+    public void A_boss_remembers_who_hurt_it_after_they_die_until_it_resets()
+    {
+        var zone = NewZone(npc => Boss(npc) with { Boss = true });
+        var boss = Npc(zone, 1, 2, 2);
+        var fallen = AiTestKit.AddPlayer(zone, 2, new TilePosition(3, 2));
+        var fighting = AiTestKit.AddPlayer(zone, 3, new TilePosition(4, 2));
+        Hurt(zone, fallen, boss);
+        Hurt(zone, fighting, boss);
+        {
+            using var write = zone.World.Write<VitalsComponent>(fallen);
+            write.Value = write.Value with { Hp = 0 };
+        }
+
+        Run(zone, 5);
+
+        var mind = zone.World.Read<NpcMind>(boss);
+        Assert.DoesNotContain(mind.Threat.ToArray(), entry => entry.Foe == fallen);
+        Assert.Contains(zone.World.Entities.Key(fallen), mind.Harmers.ToArray());
+
+        // Nobody left to fight: it recovers and the list starts over.
+        {
+            using var write = zone.World.Write<VitalsComponent>(fighting);
+            write.Value = write.Value with { Hp = 0 };
+        }
+
+        Run(zone, 40, start: 6);
+
+        Assert.Empty(zone.World.Read<NpcMind>(boss).Harmers.ToArray());
+    }
+
     private static List<EntityHandle> Spawned(World world)
     {
         var found = new List<EntityHandle>();
@@ -393,5 +527,94 @@ public sealed class NpcRulesTests
         }
 
         return found;
+    }
+
+    private static NpcDefinition Boss(NpcDefinition npc) => npc with
+    {
+        Rules =
+        [
+            new BehaviorRule { When = BehaviorWhen.Calm, Do = BehaviorDo.Recover },
+            new BehaviorRule
+            {
+                When = BehaviorWhen.HealthBelow,
+                Value = 50,
+                Do = BehaviorDo.Summon,
+                Npc = Rare,
+                Amount = 2,
+                CooldownSeconds = 600,
+            },
+            new BehaviorRule
+            {
+                When = BehaviorWhen.HealthBelow,
+                Value = 50,
+                Do = BehaviorDo.Say,
+                Text = new LocalizationKey("boss.enough"),
+                CooldownSeconds = 600,
+            },
+            new BehaviorRule { When = BehaviorWhen.Fighting, Do = BehaviorDo.Attack },
+        ],
+    };
+
+    private static List<EntityHandle> Monsters(AiZone zone, ContentId<NpcDefinition> kind)
+    {
+        var found = new List<EntityHandle>();
+        foreach (var handle in zone.World.Query<NpcState>())
+        {
+            if (zone.World.Read<NpcState>(handle).Definition == kind)
+            {
+                found.Add(handle);
+            }
+        }
+
+        return found;
+    }
+
+    private static void SetHealth(AiZone zone, EntityHandle handle, int hp)
+    {
+        var vitals = zone.World.Read<VitalsComponent>(handle);
+        using var write = zone.World.Write<VitalsComponent>(handle);
+        write.Value = vitals with { Hp = hp };
+    }
+
+    [Fact]
+    public void A_hurt_boss_calls_helpers_once_and_resets_when_the_fight_is_over()
+    {
+        var zone = NewZone(Boss, new NpcPlacement(AiTestKit.IdleNpc, AiTestKit.Center));
+        var hero = AiTestKit.AddPlayer(zone, 1, new TilePosition(4, 12), hp: 10_000);
+        var spawn = new NpcSpawnSystem();
+        void Play(int ticks, long start)
+        {
+            for (var tick = start; tick < start + ticks; tick++)
+            {
+                zone.RunGameplay(tick);
+                spawn.Execute(zone.Context(tick));
+            }
+        }
+
+        Play(5, 1);
+        var boss = Assert.Single(Monsters(zone, AiTestKit.IdleNpc));
+        var full = zone.World.Read<VitalsComponent>(boss).Hp;
+        {
+            using var write = zone.World.Write<NpcMind>(boss);
+            write.Value = write.Value.Angered(hero, 5);
+        }
+
+        Play(5, 6);
+        Assert.Empty(Monsters(zone, Rare));
+
+        SetHealth(zone, boss, full / 4);
+        Play(30, 11);
+        Assert.Equal(2, Monsters(zone, Rare).Count);
+
+        // The boss gives up: the helpers leave and it is whole again.
+        {
+            using var write = zone.World.Write<NpcMind>(boss);
+            write.Value = write.Value.Forgetting(hero);
+        }
+
+        Play(5, 41);
+        Assert.Empty(Monsters(zone, Rare));
+        Assert.Equal(full, zone.World.Read<VitalsComponent>(boss).Hp);
+        Assert.Equal(0, zone.World.Read<NpcMind>(boss).ReadyAt(1));
     }
 }

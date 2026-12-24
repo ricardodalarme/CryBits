@@ -9,6 +9,8 @@ using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Quests;
+using CryBits.Simulation.Variables;
 using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Simulation.Tests.Systems.Inventory;
 using System.Collections.Immutable;
@@ -662,6 +664,99 @@ public sealed class GroundItemSystemTests
             // Two independent samples of the same chance: two percentage points is over four deviations.
             Assert.InRange(real[tally.Item], tally.Uses - (Kills / 50), tally.Uses + (Kills / 50));
         }
+    }
+
+    /// <summary>A boss leaves every player who hurt it loot of their own, which nobody else can take.</summary>
+    [Fact]
+    public void Boss_loot_is_one_stack_for_each_player_who_helped()
+    {
+        var drops = ImmutableArray.Create(new LootEntry(GroundItemTestKit.Rock, 1000, 1, 1));
+        var content = GroundItemTestKit.NewContent(drops: drops, boss: true);
+        var parties = new PartyRegistry(PartyRules.Default);
+        var zone = new GroundZone(content, parties: parties);
+        var alice = zone.AddPlayer(1, Tile);
+        var bruna = zone.AddPlayer(2, Tile);
+        var healer = zone.AddPlayer(4, Tile);
+        var onlooker = zone.AddPlayer(5, Tile);
+        var npc = zone.AddNpc(3, Tile, GroundItemTestKit.Looter);
+        var keys = new[] { alice, bruna, healer, onlooker }.Select(zone.World.Entities.Key).ToArray();
+        Assert.True(parties.TryInvite(new Tick(1), keys[0], keys[2], out _));
+        Assert.True(parties.TryAccept(new Tick(1), keys[0], keys[2], out _));
+        // Alice and Bruna hurt it; the healer and the onlooker did not.
+        zone.World.Add(npc, NpcMind.Empty.Remembering(keys[0]).Remembering(keys[1]));
+
+        Kill(zone, npc);
+        zone.StageEvent(new EntityDiedEvent(npc, alice, new Tick(2)));
+        zone.RunPhase(SystemPhase.GlobalDomain, 2);
+
+        var loot = Grounds(zone);
+        Assert.Equal(
+            keys.Take(3).Order(),
+            loot.Select(stack => zone.World.Read<GroundItem>(stack).Owner).Order());
+
+        // The stacks lie on one tile: reaching for another's takes one's own.
+        var brunas = loot.Single(stack => zone.World.Read<GroundItem>(stack).Owner == keys[1]);
+        zone.AddCommand(new PickupItemCommand(alice, 1, brunas));
+        zone.RunPhase(SystemPhase.GlobalDomain, 10);
+        Assert.True(zone.World.Entities.IsAlive(brunas));
+        Assert.Equal(1, Held(zone, alice, GroundItemTestKit.Rock));
+
+        // With nothing of her own left, she is told it is not hers, and so is a party member of the owner.
+        zone.AddCommand(new PickupItemCommand(alice, 2, brunas));
+        zone.RunPhase(SystemPhase.GlobalDomain, 11);
+        AssertRejected(zone, CommandRejectionReason.NotYourLoot);
+    }
+
+    /// <summary>A boss pays each player once a real day, however often it is killed again.</summary>
+    [Fact]
+    public void Boss_loot_is_paid_once_a_day()
+    {
+        var drops = ImmutableArray.Create(new LootEntry(GroundItemTestKit.Rock, 1000, 1, 1));
+        var content = GroundItemTestKit.NewContent(drops: drops, boss: true);
+        var day = new TestDay { Today = 7 };
+        var zone = new GroundZone(content, variables: new VariableStore(), day: day);
+        var alice = zone.AddPlayer(1, Tile);
+
+        int Stacks(int npcKey, long tick)
+        {
+            var npc = zone.AddNpc(npcKey, Tile, GroundItemTestKit.Looter);
+            Kill(zone, npc);
+            zone.StageEvent(new EntityDiedEvent(npc, alice, new Tick(tick)));
+            zone.RunPhase(SystemPhase.GlobalDomain, tick);
+            return Grounds(zone).Length;
+        }
+
+        Assert.Equal(1, Stacks(10, 1));
+        Assert.Equal(1, Stacks(11, 2));
+        day.Today = 8;
+        Assert.Equal(2, Stacks(12, 3));
+    }
+
+    /// <summary>A roll that gives nothing leaves the day's payout for the next kill.</summary>
+    [Fact]
+    public void A_boss_that_drops_nothing_does_not_use_up_the_day()
+    {
+        var drops = ImmutableArray.Create(new LootEntry(GroundItemTestKit.Rock, 0, 1, 1));
+        var content = GroundItemTestKit.NewContent(drops: drops, boss: true);
+        var variables = new VariableStore();
+        var zone = new GroundZone(content, variables: variables, day: new TestDay { Today = 7 });
+        var alice = zone.AddPlayer(1, Tile);
+        var npc = zone.AddNpc(10, Tile, GroundItemTestKit.Looter);
+
+        Kill(zone, npc);
+        zone.StageEvent(new EntityDiedEvent(npc, alice, new Tick(1)));
+        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+
+        Assert.Empty(Grounds(zone));
+        Assert.Equal(0, variables.GetNumber(
+            VariableScope.Character,
+            zone.World.Entities.Key(alice).Value,
+            $"boss.{GroundItemTestKit.Looter.Value:N}"));
+    }
+
+    private sealed class TestDay : IGameDay
+    {
+        public int Today { get; set; }
     }
 
     /// <summary>Monster loot belongs to its killer for the configured time, then anyone may take it.</summary>

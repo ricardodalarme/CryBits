@@ -549,7 +549,23 @@ internal static class BuiltInSchemas
                     or BehaviorWhen.TargetBeyond or BehaviorWhen.AllyHurt or BehaviorWhen.Chance,
             },
             Choice<BehaviorDo>("Do", "Do"),
-            Number("Amount", "Tiles"),
+            Number("Amount", "Tiles or helpers"),
+            new DefinitionListColumn
+            {
+                Name = "Npc",
+                DisplayName = "Helper",
+                ValueType = typeof(ContentId<NpcDefinition>?),
+                Kind = DefinitionFieldKind.Reference,
+                ReferenceKind = DefinitionReferenceKind.Definition,
+                ReferenceType = typeof(NpcDefinition),
+            },
+            new DefinitionListColumn
+            {
+                Name = "Text",
+                DisplayName = "Says",
+                ValueType = typeof(LocalizationKey),
+                Kind = DefinitionFieldKind.LocalizationText,
+            },
             new DefinitionListColumn
             {
                 Name = "Spell",
@@ -710,6 +726,16 @@ internal static class BuiltInSchemas
                 "No attack or spell can harm this NPC.",
                 static definition => definition.Unattackable,
                 static (definition, value) => definition with { Unattackable = value })
+            .Boolean(
+                "Boss", "Boss", "Behavior",
+                "Players see a large health bar with the phase, one phase for each 'health below' rule, and everyone who helped kill it gets loot of their own.",
+                static definition => definition.Boss,
+                static (definition, value) => definition with { Boss = value })
+            .Boolean(
+                "LootEveryKill", "Boss pays on every kill", "Behavior",
+                "Off, each player gets a boss's loot once per real day. Only for bosses.",
+                static definition => definition.LootEveryKill,
+                static (definition, value) => definition with { LootEveryKill = value })
             .Integer(
                 "LeashTiles", "Gives up after (tiles)", "Behavior",
                 "Led this far from where it appeared, it walks back and heals. Zero never does.",

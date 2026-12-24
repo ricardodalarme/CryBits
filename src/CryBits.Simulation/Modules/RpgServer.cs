@@ -305,7 +305,8 @@ public sealed class RpgServer : IServerModule
                     Optional<IItemCustodyJournal>(services),
                     Optional<IItemHistoryJournal>(services),
                     Require<PartyRegistry>(services),
-                    Optional<VariableStore>(services)),
+                    Optional<VariableStore>(services),
+                    Optional<IGameDay>(services)),
                 name: "rpg.ground_items"),
             static s => s.AddSystem(
                 services => new NpcSpawnSystem(Optional<ZoneCopy>(services)),

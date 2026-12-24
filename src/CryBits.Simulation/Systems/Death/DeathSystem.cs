@@ -13,6 +13,7 @@ using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
+using CryBits.Simulation.Systems.Spawning;
 using CombatComponent = CryBits.Contracts.Components.Combat;
 using MovementComponent = CryBits.Contracts.Components.Movement;
 using ProgressionComponent = CryBits.Contracts.Components.Progression;
@@ -275,7 +276,8 @@ public sealed class DeathSystem : ISystem
         var respawnAt = RespawnTick(tick, spawn.RespawnSeconds, context.Tick.Rate.Hertz);
 
         var killer = ResolveDeath(context, world, handle, damage);
-        if (killer is { } attacker)
+        // Helpers come again and again, so they are worth nothing.
+        if (killer is { } attacker && npc.SpawnIndex != NpcKit.HelperSpawnIndex)
         {
             AwardKill(context, world, attacker, npc);
         }

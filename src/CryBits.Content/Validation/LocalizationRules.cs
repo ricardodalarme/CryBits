@@ -99,6 +99,14 @@ internal static class LocalizationRules
             AddOptional(definition.Description, Add);
             AddOptional(definition.Dialogue, Add);
             AddOptional(definition.Title, Add);
+            foreach (var rule in definition.Rules)
+            {
+                if (!rule.Text.IsEmpty)
+                {
+                    Add(rule.Text);
+                }
+            }
+
         }
 
         foreach (var definition in context.Definitions.VisualEffects.All)

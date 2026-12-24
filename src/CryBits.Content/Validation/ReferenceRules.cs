@@ -562,6 +562,14 @@ internal static class ReferenceRules
                     FormattableString.Invariant($"A behaviour rule casts the spell '{spell.Value:D}', which does not exist."),
                     source);
             }
+
+            if (rule.Npc is { } helper && !context.Definitions.Get<NpcDefinition>().TryGet(helper, out _))
+            {
+                context.Error(
+                    ValidationCodes.InvalidRules,
+                    FormattableString.Invariant($"A behaviour rule summons the NPC '{helper.Value:D}', which does not exist."),
+                    source);
+            }
         }
 
         if (definition.Weapon is { } weapon)

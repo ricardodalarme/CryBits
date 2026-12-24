@@ -9,7 +9,7 @@ namespace CryBits.Simulation.Systems.Ai;
 /// <summary>Makes an NPC angry at whoever hurt it, so it can answer from farther than it can see.</summary>
 [System(
     Phase = SystemPhase.PostSimulation,
-    Reads = [typeof(NpcState), typeof(Position), typeof(NpcMind)],
+    Reads = [typeof(NpcState), typeof(Position), typeof(NpcMind), typeof(PlayerProfile)],
     Writes = [typeof(NpcMind)],
     After = [typeof(Spawning.NpcRespawnSystem)],
     Cadence = 1)]
@@ -42,8 +42,19 @@ public sealed class ThreatSystem : ISystem
                 continue;
             }
 
+            var amount = (int)Math.Min((long)hit.Amount + hit.ShieldAbsorbed, int.MaxValue);
+            var next = mind.Angered(hit.Attacker, amount);
+            if (amount > 0
+                && world.Has<PlayerProfile>(hit.Attacker)
+                && world.Has<NpcState>(hit.Victim)
+                && context.Content.Definitions.Npcs.TryGet(world.Read<NpcState>(hit.Victim).Definition, out var definition)
+                && definition.Boss)
+            {
+                next = next.Remembering(world.Entities.Key(hit.Attacker));
+            }
+
             using var write = world.Write<NpcMind>(hit.Victim);
-            write.Value = mind.Angered(hit.Attacker, (int)Math.Min((long)hit.Amount + hit.ShieldAbsorbed, int.MaxValue));
+            write.Value = next;
         }
     }
 }

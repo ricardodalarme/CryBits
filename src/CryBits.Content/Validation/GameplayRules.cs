@@ -275,6 +275,12 @@ internal static class GameplayRules
                 rule.Do is not (BehaviorDo.CastSpell or BehaviorDo.HealAlly) || rule.Spell is not null,
                 source,
                 "a behaviour rule that casts needs a spell");
+            Check(
+                context,
+                rule.Do != BehaviorDo.Summon || (rule.Npc is not null && rule.Amount is >= 1 and <= BehaviorRule.MaxSummons),
+                source,
+                "a behaviour rule that summons needs a helper and an amount of 1 to 8");
+            Check(context, rule.Do != BehaviorDo.Say || !rule.Text.IsEmpty, source, "a behaviour rule that speaks needs a text");
         }
 
         foreach (var table in definition.LootTables)

@@ -24,6 +24,7 @@ internal static class ClientContentFixture
     public static readonly ContentId<NpcDefinition> Villager = new(Guid.Parse("e2222222-2222-4222-8222-222222222222"));
     public static readonly ContentId<NpcDefinition> Elder = new(Guid.Parse("e3333333-3333-4333-8333-333333333333"));
     public static readonly ContentId<NpcDefinition> Spider = new(Guid.Parse("e4444444-4444-4444-8444-444444444444"));
+    public static readonly ContentId<NpcDefinition> Ogre = new(Guid.Parse("e5555555-5555-4555-8555-555555555555"));
     public static readonly ContentId<DialogueDefinition> MerchantDialogue = new(Guid.Parse("f1111111-1111-4111-8111-111111111111"));
     public static readonly ContentId<QuestDefinition> SpiderQuest = new(Guid.Parse("f2222222-2222-4222-8222-222222222222"));
     public static readonly ContentId<RarityDefinition> RareRarity = new(Guid.Parse("f3333333-3333-4333-8333-333333333333"));
@@ -169,6 +170,7 @@ internal static class ClientContentFixture
                         .Add(new LocalizationKey("npc.villager.name"), "Lia")
                         .Add(new LocalizationKey("npc.elder.name"), "Tomas")
                         .Add(new LocalizationKey("npc.spider.name"), "Forest spider")
+                        .Add(new LocalizationKey("npc.ogre.name"), "Ogre")
                         .Add(new LocalizationKey("npc.villager.line"), "Take a friend with you. Please.")
                         .Add(new LocalizationKey("npc.elder.line"), "Something with one eye lives under the hill.")
                         .Add(new LocalizationKey("dialogue.merchant.start"), "Careful out east. The spiders are hungry.")
@@ -218,6 +220,15 @@ internal static class ClientContentFixture
                     Npc(Villager, "npc.villager.name", line: new LocalizationKey("npc.villager.line")),
                     Npc(Elder, "npc.elder.name", line: new LocalizationKey("npc.elder.line")),
                     Npc(Spider, "npc.spider.name", aggressive: true),
+                    Npc(Ogre, "npc.ogre.name", aggressive: true) with
+                    {
+                        Boss = true,
+                        Rules =
+                        [
+                            new BehaviorRule { When = BehaviorWhen.HealthBelow, Value = 66, Do = BehaviorDo.Recover },
+                            new BehaviorRule { When = BehaviorWhen.HealthBelow, Value = 33, Do = BehaviorDo.Recover },
+                        ],
+                    },
                 ]),
                 new DefinitionCatalog<ShopDefinition>(
                 [

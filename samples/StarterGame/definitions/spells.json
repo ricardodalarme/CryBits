@@ -97,6 +97,27 @@
         }
       ],
       "castSound": "ee3218d5-f2f4-5a04-b8f2-1b7da3147c05"
+    },
+    {
+      "id": "e2201000-0000-4000-8000-000000000009",
+      "name": "spell.cyclops_slam.name",
+      "description": "spell.cyclops_slam.description",
+      "key": "cyclops_slam",
+      "icon": "5f58d055-b5f5-506f-9cdc-3785a31fca5a",
+      "school": "wind",
+      "target": "enemy",
+      "rangeTiles": 0,
+      "radiusTiles": 2,
+      "manaCost": 10,
+      "castTicks": 45,
+      "cooldownTicks": 300,
+      "effects": [
+        {
+          "type": "damage",
+          "amount": 34
+        }
+      ],
+      "castSound": "ee3218d5-f2f4-5a04-b8f2-1b7da3147c05"
     }
   ]
 }

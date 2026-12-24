@@ -1,4 +1,5 @@
 using CryBits.Client.Modules;
+using CryBits.Client.Screens.Boss;
 using CryBits.Client.Screens.CastBar;
 using CryBits.Client.Screens.Character;
 using CryBits.Client.Screens.CombatLog;
@@ -37,6 +38,7 @@ public sealed class BuiltInWindows : IClientModule
         .AddWindow("rpg.combat_log", context => new CombatLogWindow(context))
         .AddWindow("rpg.statuses", context => new StatusesWindow(context))
         .AddWindow("rpg.target", context => new TargetWindow(context))
+        .AddWindow("rpg.boss", context => new BossWindow(context))
         .AddWindow("rpg.settings", context => new SettingsWindow(context))
         .AddWindow("rpg.dialogue", context => new DialogueWindow(context))
         .AddWindow("rpg.key_bindings", context => new KeyBindingsWindow(context))

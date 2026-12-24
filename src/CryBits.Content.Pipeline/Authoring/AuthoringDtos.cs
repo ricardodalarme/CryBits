@@ -748,6 +748,10 @@ internal sealed class NpcDto
 
     public bool? Unattackable { get; set; }
 
+    public bool? Boss { get; set; }
+
+    public bool? LootEveryKill { get; set; }
+
     public string? Faction { get; set; }
 
     public List<string>? Enemies { get; set; }
@@ -774,6 +778,10 @@ internal sealed class BehaviorRuleDto
     public int? Amount { get; set; }
 
     public string? Spell { get; set; }
+
+    public string? Npc { get; set; }
+
+    public string? Text { get; set; }
 
     public int? CooldownSeconds { get; set; }
 }

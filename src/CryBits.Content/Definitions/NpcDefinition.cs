@@ -28,6 +28,20 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     [DisplayName("Cannot be attacked")]
     public bool Unattackable { get; init; }
 
+    /// <summary>
+    /// Whether it is a boss: players see its health bar and phase across the top of the screen, and everyone
+    /// who helped to kill it finds loot of their own.
+    /// </summary>
+    [DisplayName("Boss")]
+    public bool Boss { get; init; }
+
+    /// <summary>
+    /// Whether a boss leaves loot on every kill. Off, each player gets its loot once per real day, so a
+    /// fresh copy of the dungeon cannot be farmed.
+    /// </summary>
+    [DisplayName("Boss pays on every kill")]
+    public bool LootEveryKill { get; init; }
+
     /// <summary>The side the NPC belongs to, such as <c>town</c>; empty for none.</summary>
     public string Faction { get; init; } = string.Empty;
 

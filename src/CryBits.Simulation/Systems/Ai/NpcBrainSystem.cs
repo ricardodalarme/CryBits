@@ -1,18 +1,20 @@
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Movement.Collision;
+using CryBits.Contracts.Movement.Free;
+using CryBits.Core.Collections;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
-using CryBits.Contracts.Movement.Collision;
-using CryBits.Contracts.Movement.Free;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Spawning;
 using CryBits.Simulation.Systems.Spells;
 using CryBits.Simulation.Systems.Statuses;
-using System.Collections.Immutable;
 using MovementComponent = CryBits.Contracts.Components.Movement;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
@@ -43,7 +45,7 @@ namespace CryBits.Simulation.Systems.Ai;
         typeof(Spellbook),
         typeof(ActiveStatuses),
     ],
-    Writes = [typeof(NpcState), typeof(PathFollow), typeof(NpcMind)],
+    Writes = [typeof(NpcState), typeof(PathFollow), typeof(NpcMind), typeof(VitalsComponent)],
     After = [typeof(AggroSystem)],
     Before = [typeof(CryBits.Simulation.Systems.Movement.MovementSystem)],
     Cadence = 1)]
@@ -283,6 +285,25 @@ public sealed class NpcBrainSystem : ISystem
 
                     continue;
 
+                case BehaviorDo.Summon:
+                    if (!focus.IsNone && rule.Npc is { } helper
+                        && Spawning.NpcKit.Helpers(world, helper, position.Map) < rule.Amount)
+                    {
+                        // The spawn system sees the wait that started this tick and brings the helpers.
+                        Rest(context, world, handle, rule, index);
+                    }
+
+                    continue;
+
+                case BehaviorDo.Say:
+                    NpcSpeech.Say(context, world, handle, rule.Text);
+                    Rest(context, world, handle, rule, index);
+                    continue;
+
+                case BehaviorDo.Recover:
+                    Recover(world, handle);
+                    continue;
+
                 case BehaviorDo.CastSpell:
                 case BehaviorDo.HealAlly:
                 {
@@ -448,9 +469,43 @@ public sealed class NpcBrainSystem : ISystem
             }
         }
 
-        var until = context.Tick.Tick.Value + ((long)Math.Max(1, rule.CooldownSeconds) * context.Tick.Rate.Hertz);
-        using var own = world.Write<NpcMind>(caller);
-        own.Value = own.Value.Resting(index, until);
+        Rest(context, world, caller, rule, index);
+    }
+
+    private static void Rest(in SystemContext context, World world, EntityHandle handle, BehaviorRule rule, int index)
+    {
+        if (!world.Has<NpcMind>(handle))
+        {
+            return;
+        }
+
+        using var write = world.Write<NpcMind>(handle);
+        write.Value = write.Value.Resting(index, Spawning.NpcKit.RestUntil(context, rule));
+    }
+
+    private static void Recover(World world, EntityHandle handle)
+    {
+        if (world.Has<VitalsComponent>(handle))
+        {
+            var vitals = world.Read<VitalsComponent>(handle);
+            if (vitals.Hp != vitals.MaxHp || vitals.Mp != vitals.MaxMp)
+            {
+                using var write = world.Write<VitalsComponent>(handle);
+                write.Value = vitals with { Hp = vitals.MaxHp, Mp = vitals.MaxMp };
+            }
+        }
+
+        if (world.Has<NpcMind>(handle))
+        {
+            var mind = world.Read<NpcMind>(handle);
+            // Healed with nobody left to fight, the fight is over and so is its list of who took part.
+            var rested = HasFoe(mind) ? mind.Rested() : mind.Rested().ForgettingHarmers();
+            if (rested != mind)
+            {
+                using var write = world.Write<NpcMind>(handle);
+                write.Value = rested;
+            }
+        }
     }
 
     private static bool HasFoe(in NpcMind mind)

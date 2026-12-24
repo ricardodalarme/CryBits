@@ -170,6 +170,8 @@ internal static class ContentSectionWriters
             writer.WriteByte(definition.Tint.B);
             writer.WriteByte(definition.Tint.A);
             writer.WriteBool(definition.Unattackable);
+            writer.WriteBool(definition.Boss);
+            writer.WriteBool(definition.LootEveryKill);
             writer.WriteString(definition.Faction);
             writer.WriteUInt32(checked((uint)definition.Enemies.Length));
             foreach (var enemy in definition.Enemies)
@@ -189,6 +191,8 @@ internal static class ContentSectionWriters
                 writer.WriteByte((byte)rule.Do);
                 writer.WriteInt32(rule.Amount);
                 WriteOptionalGuid(writer, rule.Spell?.Value);
+                WriteOptionalGuid(writer, rule.Npc?.Value);
+                writer.WriteString(rule.Text.Value);
                 writer.WriteInt32(rule.CooldownSeconds);
             }
         }

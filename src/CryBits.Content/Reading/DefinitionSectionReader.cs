@@ -813,6 +813,8 @@ internal static class DefinitionSectionReader
             var title = ReadOptionalString(ref reader);
             var tint = new LookTint(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte());
             var unattackable = reader.ReadBool();
+            var boss = reader.ReadBool();
+            var lootEveryKill = reader.ReadBool();
             var faction = reader.ReadString();
             var enemyCount = reader.ReadUInt32();
             reader.EnsureCount(enemyCount, 4);
@@ -847,6 +849,8 @@ internal static class DefinitionSectionReader
                     Title = title,
                     Tint = tint,
                     Unattackable = unattackable,
+                    Boss = boss,
+                    LootEveryKill = lootEveryKill,
                     Faction = faction,
                     Enemies = enemies.MoveToImmutable(),
                     Weapon = npcWeapon,
@@ -880,6 +884,9 @@ internal static class DefinitionSectionReader
             var amount = reader.ReadInt32();
             var hasSpell = reader.ReadBool();
             var spell = reader.ReadGuid();
+            var hasNpc = reader.ReadBool();
+            var npc = reader.ReadGuid();
+            var text = new LocalizationKey(reader.ReadString());
             rules.Add(new BehaviorRule
             {
                 When = when,
@@ -887,6 +894,8 @@ internal static class DefinitionSectionReader
                 Do = does,
                 Amount = amount,
                 Spell = hasSpell ? new ContentId<SpellDefinition>(RequireIdentity(spell, "behaviour spell")) : null,
+                Npc = hasNpc ? new ContentId<NpcDefinition>(RequireIdentity(npc, "behaviour helper")) : null,
+                Text = text,
                 CooldownSeconds = reader.ReadInt32(),
             });
         }

@@ -1424,6 +1424,8 @@ internal static class DefinitionMapper
             Title = ToKey(AuthoringValues.OptionalText(dto.Title)),
             Tint = MapColor(diagnostics, dto.Tint, source),
             Unattackable = dto.Unattackable ?? false,
+            Boss = dto.Boss ?? false,
+            LootEveryKill = dto.LootEveryKill ?? false,
             Faction = dto.Faction ?? string.Empty,
             Enemies = [.. dto.Enemies ?? []],
             Weapon = MapWeapon(diagnostics, dto.Weapon, source),
@@ -1437,6 +1439,8 @@ internal static class DefinitionMapper
                 Do = AuthoringValues.Enum<BehaviorDo>(diagnostics, rule.Do, source, "rules.do"),
                 Amount = rule.Amount ?? 0,
                 Spell = OptionalId<SpellDefinition>(diagnostics, rule.Spell, source, "rules.spell"),
+                Npc = OptionalId<NpcDefinition>(diagnostics, rule.Npc, source, "rules.npc"),
+                Text = new LocalizationKey(rule.Text),
                 CooldownSeconds = rule.CooldownSeconds ?? 0,
             })],
         };

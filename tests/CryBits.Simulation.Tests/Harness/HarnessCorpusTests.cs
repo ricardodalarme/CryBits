@@ -30,7 +30,7 @@ public sealed class HarnessCorpusTests
     /// This value is the SHA-256 of the corpus text without its fingerprint line. Changing it is a determinism
     /// decision, not a test fix: a new value means the simulation or the fixture scenario changed.
     /// </remarks>
-    public const string PinnedFingerprint = "94628a609535b0f1f0f9978dbda8aad0377f61bf841c15ae09aa81930a4bbb19";
+    public const string PinnedFingerprint = "48b995a2bb134c1a2b7f2b65fecabe6ac4b7c69bb6a774c9e27415f0fb3bdd28";
 
     /// <summary>Gets the number of ticks the corpus covers.</summary>
     public const int CorpusTicks = 300;

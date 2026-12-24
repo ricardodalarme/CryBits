@@ -620,6 +620,16 @@ internal static class DefinitionJson
             json["unattackable"] = true;
         }
 
+        if (value.Boss)
+        {
+            json["boss"] = true;
+        }
+
+        if (value.LootEveryKill)
+        {
+            json["lootEveryKill"] = true;
+        }
+
         if (value.Weapon is { } weapon)
         {
             json["weapon"] = WriteProfile(weapon);
@@ -658,6 +668,16 @@ internal static class DefinitionJson
                 if (rule.Spell is { } spell)
                 {
                     entry["spell"] = spell.Value.ToString("D");
+                }
+
+                if (rule.Npc is { } helper)
+                {
+                    entry["npc"] = helper.Value.ToString("D");
+                }
+
+                if (!rule.Text.IsEmpty)
+                {
+                    entry["text"] = rule.Text.Value;
                 }
 
                 if (rule.CooldownSeconds != 0)
