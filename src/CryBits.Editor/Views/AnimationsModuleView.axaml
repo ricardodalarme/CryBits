@@ -52,6 +52,10 @@
                         <Button Content="Delete animation" Command="{Binding DeleteClipCommand}" />
                     </WrapPanel>
                     <TextBlock Text="{Binding ClipHint}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding CanHaveNext}">
+                        <TextBlock Text="When it ends, go on with" VerticalAlignment="Center" />
+                        <ComboBox Width="180" AutomationProperties.Name="Next animation" ItemsSource="{Binding NextChoices}" SelectedItem="{Binding SelectedNext, Mode=TwoWay}" />
+                    </StackPanel>
                     <rendering:SheetPreviewControl HorizontalAlignment="Left" Asset="{Binding Shown}" Animation="{Binding SelectedClip}" Layers="{Binding Layers}" Tick="{Binding Tick}" ShowPrevious="{Binding ShowPrevious}" />
                     <WrapPanel ItemSpacing="8" LineSpacing="8">
                         <TextBlock Text="Preview with" VerticalAlignment="Center" />
@@ -96,6 +100,7 @@
                                         </Image.RenderTransform>
                                     </Image>
                                     <TextBlock HorizontalAlignment="Center" Text="{Binding Milliseconds, StringFormat='{}{0} ms'}" />
+                                    <TextBlock HorizontalAlignment="Center" FontSize="11" Text="{Binding Marks}" />
                                 </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
@@ -109,6 +114,14 @@
                         <NumericUpDown Width="130" Minimum="33" Maximum="5000" Increment="33" FormatString="0" AutomationProperties.Name="Step time" Value="{Binding Milliseconds, Mode=TwoWay}" />
                         <Button Content="Same time for all" Command="{Binding SameTimeCommand}" />
                         <Button Content="{Binding MirrorText}" Command="{Binding MirrorCommand}" />
+                    </WrapPanel>
+                    <TextBlock Text="At the chosen step" FontWeight="SemiBold" />
+                    <WrapPanel ItemSpacing="8" LineSpacing="8">
+                        <CheckBox Content="The blow lands" IsChecked="{Binding HitHere, Mode=TwoWay}" />
+                        <CheckBox Content="A sound plays" IsChecked="{Binding SoundHere, Mode=TwoWay}" />
+                        <ComboBox Width="220" AutomationProperties.Name="Step sound" IsVisible="{Binding SoundHere}" ItemsSource="{Binding Sounds}" SelectedItem="{Binding SelectedSound, Mode=TwoWay}" />
+                        <TextBlock Text="An effect starts" VerticalAlignment="Center" />
+                        <ComboBox Width="200" AutomationProperties.Name="Step effect" ItemsSource="{Binding Effects}" SelectedItem="{Binding SelectedEffect, Mode=TwoWay}" />
                     </WrapPanel>
                 </StackPanel>
             </ScrollViewer>
