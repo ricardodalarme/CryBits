@@ -65,6 +65,12 @@ public sealed class ReplicaEntity
     /// <summary>The latest authoritative active status effects.</summary>
     public ActiveStatusesView ActiveStatuses { get; private set; } = ActiveStatusesView.Empty;
 
+    /// <summary>The latest authoritative known spells.</summary>
+    public SpellbookView Spellbook { get; private set; } = SpellbookView.Empty;
+
+    /// <summary>The latest authoritative cast and projectiles.</summary>
+    public CastingView Casting { get; private set; } = CastingView.Empty;
+
     /// <summary>The latest authoritative avatar description.</summary>
     public AppearanceView Appearance { get; private set; }
 
@@ -307,5 +313,7 @@ public sealed class ReplicaEntity
         Hotbar = components.Hotbar ?? Hotbar;
         CustomVitals = components.CustomVitals ?? CustomVitals;
         ActiveStatuses = components.ActiveStatuses ?? ActiveStatuses;
+        Spellbook = components.Spellbook ?? Spellbook;
+        Casting = components.Casting ?? Casting;
     }
 }

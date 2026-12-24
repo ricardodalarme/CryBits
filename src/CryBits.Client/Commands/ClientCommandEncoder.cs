@@ -196,6 +196,9 @@ public sealed class ClientCommandEncoder
             TradeCancelCommand cancel => EncodeTargetCommand(cancel.Actor, cancel.Sequence, cancel.Target, GameplayCommandKind.TradeCancel, destination, out error),
             AllocateStatCommand allocate => EncodeAllocateStat(allocate, destination, out error),
             CancelStatusCommand cancel => EncodeCancelStatus(cancel, destination, out error),
+            CastSpellCommand cast => EncodeCastSpell(cast, destination, out error),
+            BindSpellCommand spell => Validate(spell.Actor, spell.Sequence, GameplayCommandKind.BindSpell, out error)
+                && Frame(GameplayCommandKind.BindSpell, new BindSpell(_wireActor.Value, spell.Sequence, spell.HotbarSlot, spell.SpellId.Value), spell.Sequence, destination, out error),
             InteractCommand interact => EncodeInteract(interact, destination, out error),
             MoveItemCommand move => Validate(move.Actor, move.Sequence, GameplayCommandKind.MoveItem, out error)
                 && Frame(GameplayCommandKind.MoveItem, new MoveItem(_wireActor.Value, move.Sequence, move.From, move.To, move.Amount), move.Sequence, destination, out error),
@@ -406,6 +409,27 @@ public sealed class ClientCommandEncoder
 
         var message = new CancelStatus(_wireActor.Value, command.Sequence, command.StatusId.Value);
         return Frame(GameplayCommandKind.CancelStatus, message, command.Sequence, destination, out error);
+    }
+
+    private bool EncodeCastSpell(CastSpellCommand command, IBufferWriter<byte> destination, out CommandEncodeError error)
+    {
+        if (!Validate(command.Actor, command.Sequence, GameplayCommandKind.CastSpell, out error))
+        {
+            return false;
+        }
+
+        uint target = 0;
+        if (!command.Target.IsNone && !TryResolve(command.Target, GameplayCommandKind.CastSpell, out target, out error))
+        {
+            return false;
+        }
+
+        return Frame(
+            GameplayCommandKind.CastSpell,
+            new CastSpell(_wireActor.Value, command.Sequence, command.SpellId.Value, target),
+            command.Sequence,
+            destination,
+            out error);
     }
 
     private bool EncodePartyLeave(PartyLeaveCommand command, IBufferWriter<byte> destination, out CommandEncodeError error)
@@ -679,6 +703,14 @@ public sealed class ClientCommandEncoder
             case CancelStatusCommand cancel:
                 kind = GameplayCommandKind.CancelStatus;
                 sequence = cancel.Sequence;
+                return true;
+            case CastSpellCommand cast:
+                kind = GameplayCommandKind.CastSpell;
+                sequence = cast.Sequence;
+                return true;
+            case BindSpellCommand bind:
+                kind = GameplayCommandKind.BindSpell;
+                sequence = bind.Sequence;
                 return true;
             default:
                 kind = default;

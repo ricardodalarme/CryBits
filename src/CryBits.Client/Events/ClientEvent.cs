@@ -70,6 +70,9 @@ public enum ClientEventKind : byte
 
     /// <summary>The visible state of an open trade changed.</summary>
     TradeUpdated = 18,
+
+    /// <summary>A spell was started, cast, interrupted or learned.</summary>
+    Spell = 19,
 }
 
 /// <summary>
@@ -219,6 +222,16 @@ public readonly record struct ClientEvent(
         var resolved = outcome == HitOutcome.Normal && critical ? HitOutcome.Critical : outcome;
         return new(ClientEventKind.Damage, serverTick, attacker, victim, amount, shieldAbsorbed, (int)resolved, default, default, null);
     }
+
+    /// <summary>Creates a spell event. <c>Detail</c> is the kind and <c>Message</c> the spell identity.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="caster">The caster or learner.</param>
+    /// <param name="target">The chosen character, or empty.</param>
+    /// <param name="spell">The spell identity.</param>
+    /// <param name="kind">What happened.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent Spell(ulong serverTick, EntityKey caster, EntityKey target, Guid spell, SpellEventKind kind) =>
+        new(ClientEventKind.Spell, serverTick, caster, target, 0, 0, (int)kind, default, default, spell.ToString("D"));
 
     /// <summary>Creates a chat event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>

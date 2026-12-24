@@ -337,6 +337,19 @@ public sealed class GameplayCommandMessageDecoder : ICommandMessageDecoder
                 destination.Add(new CancelStatusCommand(actor, decoded.Sequence, new ContentId<StatusDefinition>(cancel.StatusId)));
                 return true;
 
+            case GameplayCommandKind.CastSpell when decoded.Payload is CastSpell cast:
+                destination.Add(new CastSpellCommand(
+                    actor,
+                    decoded.Sequence,
+                    new ContentId<SpellDefinition>(cast.SpellId),
+                    cast.Target == 0 ? EntityHandle.None : Resolve(observer, cast.Target)));
+                return true;
+
+            case GameplayCommandKind.BindSpell when decoded.Payload is BindSpell bind:
+                destination.Add(new BindSpellCommand(
+                    actor, decoded.Sequence, bind.HotbarSlot, new ContentId<SpellDefinition>(bind.SpellId)));
+                return true;
+
             case GameplayCommandKind.PartyLeave when decoded.Payload is PartyLeave:
                 destination.Add(new PartyLeaveCommand(actor, decoded.Sequence));
                 return true;

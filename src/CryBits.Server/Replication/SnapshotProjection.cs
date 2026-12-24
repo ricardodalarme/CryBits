@@ -383,6 +383,22 @@ public sealed class SnapshotProjection
 
                 break;
 
+            case SnapshotComponentId.Spellbook:
+                if (Has<Spellbook>(zone, handle))
+                {
+                    _writer.WriteSpellbook(zone.World.Read<Spellbook>(handle));
+                }
+
+                break;
+
+            case SnapshotComponentId.Casting:
+                if (Has<Casting>(zone, handle))
+                {
+                    _writer.WriteCasting(zone.World.Read<Casting>(handle));
+                }
+
+                break;
+
             case SnapshotComponentId.QuestLog:
                 if (Has<QuestLog>(zone, handle))
                 {

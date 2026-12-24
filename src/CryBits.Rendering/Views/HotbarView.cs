@@ -18,6 +18,9 @@ public enum HotbarSlotType : byte
 
     /// <summary>The binding refers to the hotbar itself; never a usable binding.</summary>
     Hotbar = 2,
+
+    /// <summary>The binding names a known spell; its identity is carried where an item identity would be.</summary>
+    Spell = 3,
 }
 
 /// <summary>The presentation view of one hotbar binding.</summary>

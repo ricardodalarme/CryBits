@@ -103,3 +103,11 @@ public readonly partial record struct DialogueChoose(uint Actor, uint Sequence, 
 /// <summary>Cancel (right-click remove) a beneficial active status effect.</summary>
 [Message("rpg.cancel_status")]
 public readonly partial record struct CancelStatus(uint Actor, uint Sequence, Guid StatusId);
+
+/// <summary>Cast a known spell; a target of zero means none.</summary>
+[Message("rpg.cast_spell")]
+public readonly partial record struct CastSpell(uint Actor, uint Sequence, Guid SpellId, uint Target);
+
+/// <summary>Put a known spell on a hotbar position.</summary>
+[Message("rpg.bind_spell")]
+public readonly partial record struct BindSpell(uint Actor, uint Sequence, int HotbarSlot, Guid SpellId);

@@ -64,9 +64,16 @@ public readonly record struct ReplicaComponentSet(
     /// <summary>The entity's active status effects, or <see langword="null"/> when none is replicated.</summary>
     public ActiveStatusesView? ActiveStatuses { get; init; }
 
+    /// <summary>The entity's known spells, or <see langword="null"/> when none is replicated.</summary>
+    public SpellbookView? Spellbook { get; init; }
+
+    /// <summary>The entity's cast and projectiles, or <see langword="null"/> when none is replicated.</summary>
+    public CastingView? Casting { get; init; }
+
     /// <summary>Returns whether the set carries nothing.</summary>
     public bool IsEmpty =>
         Position is null && Vitals is null && Appearance is null && Inventory is null && InventoryDelta is null
         && Movement is null && Profile is null && Progression is null && Equipment is null && Npc is null
-        && GroundItem is null && QuestLog is null && Hotbar is null && CustomVitals is null && ActiveStatuses is null;
+        && GroundItem is null && QuestLog is null && Hotbar is null && CustomVitals is null && ActiveStatuses is null
+        && Spellbook is null && Casting is null;
 }

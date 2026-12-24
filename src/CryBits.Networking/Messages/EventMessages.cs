@@ -25,6 +25,10 @@ public readonly partial record struct DamageDealt(
     HitOutcome Outcome = HitOutcome.Normal,
     int ShieldAbsorbed = 0);
 
+/// <summary>A spell was started, cast, interrupted or learned.</summary>
+[Message("rpg.spell_notice")]
+public readonly partial record struct SpellNotice(uint Caster, uint Target, Guid SpellId, byte Kind, ulong Tick);
+
 /// <summary>An entity died.</summary>
 [Message("rpg.entity_died")]
 public readonly partial record struct EntityDied(uint Entity, uint? Killer, ulong Tick);

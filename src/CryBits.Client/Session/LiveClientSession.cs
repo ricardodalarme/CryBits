@@ -1052,6 +1052,48 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
             cancellationToken).ConfigureAwait(false);
     }
 
+    /// <summary>Requests a cast of a known spell.</summary>
+    /// <param name="spellId">The spell.</param>
+    /// <param name="target">The chosen character, or <see cref="EntityHandle.None"/>.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the request was sent.</returns>
+    public async Task<ClientCommandResult> CastSpellAsync(
+        ContentId<SpellDefinition> spellId,
+        EntityHandle target,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_session.CanSendCommands || _connection is null)
+        {
+            return ClientCommandResult.Fail("The session is not live.");
+        }
+
+        return await SendCommandAsync(
+            (actor, sequence) => new CastSpellCommand(actor, sequence, spellId, target),
+            "spell cast",
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Requests that a known spell be put on a hotbar position.</summary>
+    /// <param name="hotbarSlot">The hotbar position.</param>
+    /// <param name="spellId">The spell.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the request was sent.</returns>
+    public async Task<ClientCommandResult> BindSpellAsync(
+        int hotbarSlot,
+        ContentId<SpellDefinition> spellId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_session.CanSendCommands || _connection is null)
+        {
+            return ClientCommandResult.Fail("The session is not live.");
+        }
+
+        return await SendCommandAsync(
+            (actor, sequence) => new BindSpellCommand(actor, sequence, hotbarSlot, spellId),
+            "spell binding",
+            cancellationToken).ConfigureAwait(false);
+    }
+
     /// <summary>Sends one module command of the local player.</summary>
     /// <typeparam name="T">The module command type.</typeparam>
     /// <param name="command">The command value; entity handles name session aliases.</param>
@@ -1726,6 +1768,21 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
                             KeyFor(chat.Sender),
                             chat.Channel,
                             chat.Message));
+                    _eventCount++;
+                }
+
+                break;
+
+            case MessageIds.SpellNotice:
+                if (TryRead<SpellNotice>(frame, out SpellNotice spell))
+                {
+                    _runtime.Publish(
+                        ClientEvent.Spell(
+                            spell.Tick,
+                            KeyFor(spell.Caster),
+                            spell.Target == 0 ? EntityKey.Empty : KeyFor(spell.Target),
+                            spell.SpellId,
+                            (SpellEventKind)spell.Kind));
                     _eventCount++;
                 }
 

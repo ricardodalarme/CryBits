@@ -143,6 +143,8 @@ public sealed class GameplayDecodeTests
             (MessageIds.BindHotbar, new BindHotbar(actor, 23, 0, 1), b => b.Get<BindHotbarCommand>().Length),
             (MessageIds.DialogueChoose, new DialogueChoose(actor, 24, 1, -1), b => b.Get<DialogueChooseCommand>().Length),
             (MessageIds.CancelStatus, new CancelStatus(actor, 25, Guid.Parse("e2203000-0000-4000-8000-000000000002")), b => b.Get<CancelStatusCommand>().Length),
+            (MessageIds.CastSpell, new CastSpell(actor, 26, Guid.Parse("e2203000-0000-4000-8000-000000000003"), 0), b => b.Get<CastSpellCommand>().Length),
+            (MessageIds.BindSpell, new BindSpell(actor, 27, 0, Guid.Parse("e2203000-0000-4000-8000-000000000003")), b => b.Get<BindSpellCommand>().Length),
         };
 
         Assert.Equal(Enum.GetValues<GameplayCommandKind>().Length, cases.Length);
@@ -411,6 +413,8 @@ public sealed class GameplayDecodeTests
         TradeConfirm confirm => confirm.Sequence,
         TradeCancel cancel => cancel.Sequence,
         CancelStatus cancel => cancel.Sequence,
+        CastSpell cast => cast.Sequence,
+        BindSpell bind => bind.Sequence,
         _ => 0,
     };
 
