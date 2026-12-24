@@ -22,6 +22,18 @@ internal static class RuleLists
         NestedColumns = ConditionColumns,
     };
 
+    /// <summary>A condition column of list rows that hold real conditions rather than editor rows.</summary>
+    internal static DefinitionListColumn Conditions<TRow>(
+        string name,
+        string displayName,
+        Func<TRow, ImmutableArray<Condition>> get,
+        Func<TRow, ImmutableArray<Condition>, TRow> set)
+        where TRow : class => Conditions(name, displayName) with
+        {
+            Getter = row => ConditionRow.From(get((TRow)row)),
+            Setter = (row, value) => set((TRow)row, ConditionRow.Build(Rows<ConditionRow>(value))),
+        };
+
     /// <summary>A column holding a list of effects.</summary>
     internal static DefinitionListColumn Effects(string name, string displayName) => new()
     {

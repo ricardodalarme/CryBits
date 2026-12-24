@@ -1085,7 +1085,10 @@ internal static class BuiltInSchemas
                 LootNumber("ChancePerMille", "Chance ‰", 0, 1000),
                 LootNumber("MinAmount", "Min", 1, 1),
                 LootNumber("MaxAmount", "Max", 1, 1),
-                RuleLists.Conditions("Conditions", "Only when"));
+                RuleLists.Conditions<LootTableEntry>(
+                    "Conditions", "Only when",
+                    static entry => entry.Conditions,
+                    static (entry, value) => entry with { Conditions = value }));
         return builder.Build();
     }
 
