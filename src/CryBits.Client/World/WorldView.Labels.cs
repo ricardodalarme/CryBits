@@ -86,14 +86,15 @@ internal sealed partial class WorldView
                 return null;
             }
 
-            var friendly = definition.Behavior != NpcBehavior.Aggressive;
+            var friendly = definition.Unattackable || definition.Behavior != NpcBehavior.Aggressive;
             return new LabelSubject(
                 entity.Key,
                 x,
                 top,
                 Localized(definition.Name),
                 friendly ? new Rgba(255, 225, 120, 255) : new Rgba(255, 140, 130, 255),
-                friendly && health >= 1 ? null : health);
+                friendly && health >= 1 ? null : health,
+                definition.Title is { } title ? Localized(title) : string.Empty);
         }
 
         return entity.GroundItem is { } ground && _content.Definitions.Items.TryGet(ground.Item, out var item)

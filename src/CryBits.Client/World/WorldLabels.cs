@@ -11,7 +11,9 @@ namespace CryBits.Client.World;
 /// <param name="Name">The name plate, or empty.</param>
 /// <param name="Color">The name color.</param>
 /// <param name="Health">Health from 0 to 1, or <see langword="null"/> for no bar.</param>
-public readonly record struct LabelSubject(EntityKey Key, int X, int Top, string Name, Rgba Color, double? Health);
+/// <param name="Title">A second, quieter line under the name, or empty.</param>
+public readonly record struct LabelSubject(
+    EntityKey Key, int X, int Top, string Name, Rgba Color, double? Health, string Title = "");
 
 /// <summary>
 /// Name plates, health bars and the numbers that float up from hits. It only turns facts into draw
@@ -82,6 +84,12 @@ public sealed class WorldLabels
             {
                 // Names that would print over each other stack upwards instead.
                 var line = y - _lineHeight - 1;
+                if (subject.Title.Length > 0)
+                {
+                    Text(list, subject.Title, subject.X, line, new Rgba(190, 200, 215, 255));
+                    line -= _lineHeight;
+                }
+
                 while (named.Any(other => Math.Abs(other.X - subject.X) < NameRoom && Math.Abs(other.Y - line) < _lineHeight))
                 {
                     line -= _lineHeight;

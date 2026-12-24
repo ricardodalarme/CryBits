@@ -18,10 +18,12 @@ internal sealed partial class WorldView
         {
             foreach (ProjectileView shot in entity.Casting.Projectiles)
             {
-                // A shot of a weapon travels under the identity of its item.
+                // A shot of a weapon travels under the identity of its item, or of the NPC that fired it.
                 var weapon = _content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(shot.Spell.Value), out var item)
                     ? item.Weapon
-                    : null;
+                    : _content.Definitions.Npcs.TryGet(new ContentId<NpcDefinition>(shot.Spell.Value), out var archer)
+                        ? archer.Weapon
+                        : null;
                 var sprite = _content.Definitions.Spells.TryGet(shot.Spell, out SpellDefinition? spell)
                     ? spell.ProjectileSprite
                     : weapon?.ProjectileSprite ?? default;

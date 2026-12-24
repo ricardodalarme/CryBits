@@ -1,3 +1,4 @@
+using System.Globalization;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -417,63 +418,9 @@ internal static class BuiltInSchemas
                 "The class that may use the item; empty allows every class.",
                 static definition => definition.RequiredClass,
                 static (definition, value) => definition with { RequiredClass = value })
-            .Boolean(
-                "Weapon", "Has its own attack", "Attack",
-                "Turn on for a weapon that reaches or swings differently from the game's combat rules.",
-                static definition => definition.Weapon is not null,
-                static (definition, value) => definition with
-                {
-                    Weapon = value ? definition.Weapon ?? new WeaponProfile() : null,
-                })
-            .Enum(
-                "Weapon.Shape", "Shape", "Attack",
-                "Arc hits in front, Line thrusts straight, Circle hits all around, Projectile shoots.",
-                static definition => definition.Weapon?.Shape ?? WeaponShape.Arc,
-                static (definition, value) => SetWeapon(definition, value, WeaponShape.Arc, static (weapon, v) => weapon with
-                {
-                    Shape = v,
-                    ProjectileSpeed = v != WeaponShape.Projectile ? 0 : weapon.ProjectileSpeed > 0 ? weapon.ProjectileSpeed : 384,
-                }))
-            .Integer(
-                "Weapon.RangeTiles", "Reach (tiles)", "Attack",
-                "How far the swing or the shot reaches.",
-                static definition => definition.Weapon?.RangeTiles ?? 1,
-                static (definition, value) => SetWeapon(definition, value, 1, static (weapon, v) => weapon with { RangeTiles = v }),
-                minimum: 1)
-            .Integer(
-                "Weapon.AttackTicks", "Ticks between attacks", "Attack",
-                "30 ticks are one second. Zero uses the game rule.",
-                static definition => definition.Weapon?.AttackTicks ?? 0,
-                static (definition, value) => SetWeapon(definition, value, 0, static (weapon, v) => weapon with { AttackTicks = v }),
-                minimum: 0)
-            .Integer(
-                "Weapon.MaxTargets", "Most targets", "Attack",
-                "How many one swing may hit. Zero means no limit.",
-                static definition => definition.Weapon?.MaxTargets ?? 0,
-                static (definition, value) => SetWeapon(definition, value, 0, static (weapon, v) => weapon with { MaxTargets = v }),
-                minimum: 0)
-            .Integer(
-                "Weapon.DamagePercent", "Damage (percent)", "Attack",
-                "The share of the normal damage each hit deals.",
-                static definition => definition.Weapon?.DamagePercent ?? 100,
-                static (definition, value) => SetWeapon(definition, value, 100, static (weapon, v) => weapon with { DamagePercent = v }),
-                minimum: 1)
-            .Integer(
-                "Weapon.ProjectileSpeed", "Shot speed", "Attack",
-                "World units a shot travels each tick (1024 is one tile). Only for Projectile.",
-                static definition => definition.Weapon?.ProjectileSpeed ?? 0,
-                static (definition, value) => SetWeapon(definition, value, 0, static (weapon, v) => weapon with { ProjectileSpeed = v }),
-                minimum: 0)
-            .OptionalAsset(
-                "Weapon.ProjectileSprite", "Shot picture", "Attack",
-                "The picture of the shot. Empty draws a plain arrow shaft.",
-                static definition => definition.Weapon is { ProjectileSprite.IsEmpty: false } weapon ? weapon.ProjectileSprite : null,
-                static (definition, value) => SetWeapon(definition, value ?? AssetId.Empty, AssetId.Empty, static (weapon, v) => weapon with { ProjectileSprite = v }))
-            .OptionalAsset(
-                "Weapon.SwingSound", "Attack sound", "Attack",
-                "The sound of an attack. Empty uses the swing sound of the game.",
-                static definition => definition.Weapon is { SwingSound.IsEmpty: false } weapon ? weapon.SwingSound : null,
-                static (definition, value) => SetWeapon(definition, value ?? AssetId.Empty, AssetId.Empty, static (weapon, v) => weapon with { SwingSound = v }))
+            ;
+        AttackFields(builder, static item => item.Weapon, static (item, weapon) => item with { Weapon = weapon });
+        builder
             .Integer(
                 "Price", "Price", "Trade",
                 "The base purchase price in currency units.",
@@ -555,15 +502,140 @@ internal static class BuiltInSchemas
         return builder.Build();
     }
 
-    // A field left at its default does not give an item an attack of its own.
-    private static ItemDefinition SetWeapon<T>(
-        ItemDefinition definition,
+    private static LookTint ParseTint(string? text)
+    {
+        var hex = (text ?? string.Empty).Trim().TrimStart('#');
+        if (hex.Length == 0)
+        {
+            return LookTint.White;
+        }
+
+        return hex.Length == 6 && int.TryParse(hex, NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var rgb)
+            ? new LookTint((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb)
+            : throw new ArgumentException("A colour is written as #RRGGBB.");
+    }
+
+    private static DefinitionListColumn[] RuleColumns()
+    {
+        static DefinitionListColumn Number(string name, string display) => new()
+        {
+            Name = name,
+            DisplayName = display,
+            ValueType = typeof(int),
+            Kind = DefinitionFieldKind.Integer,
+            Optional = false,
+            Minimum = 0,
+            DefaultValue = 0,
+        };
+
+        static DefinitionListColumn Choice<TEnum>(string name, string display)
+            where TEnum : struct, Enum => new()
+        {
+            Name = name,
+            DisplayName = display,
+            ValueType = typeof(TEnum),
+            Kind = DefinitionFieldKind.Enum,
+            Optional = false,
+        };
+
+        return
+        [
+            Choice<BehaviorWhen>("When", "When"),
+            Number("Value", "Percent or tiles") with
+            {
+                VisibleFor = static kind => kind is BehaviorWhen.HealthBelow or BehaviorWhen.TargetWithin
+                    or BehaviorWhen.TargetBeyond or BehaviorWhen.AllyHurt or BehaviorWhen.Chance,
+            },
+            Choice<BehaviorDo>("Do", "Do"),
+            Number("Amount", "Tiles"),
+            new DefinitionListColumn
+            {
+                Name = "Spell",
+                DisplayName = "Spell",
+                ValueType = typeof(ContentId<SpellDefinition>?),
+                Kind = DefinitionFieldKind.Reference,
+                ReferenceKind = DefinitionReferenceKind.Definition,
+                ReferenceType = typeof(SpellDefinition),
+            },
+            Number("CooldownSeconds", "Wait (seconds)"),
+        ];
+    }
+
+    // The attack of a weapon item, or of an NPC.
+    private static void AttackFields<TDefinition>(
+        DefinitionFormSchemaBuilder<TDefinition> builder,
+        Func<TDefinition, WeaponProfile?> get,
+        Func<TDefinition, WeaponProfile?, TDefinition> set)
+        where TDefinition : Definition<TDefinition>
+    {
+        builder
+            .Boolean(
+                "Weapon", "Has its own attack", "Attack",
+                "Turn on for a weapon that reaches or swings differently from the game's combat rules.",
+                definition => get(definition) is not null,
+                (definition, value) => set(definition, value ? get(definition) ?? new WeaponProfile() : null))
+            .Enum(
+                "Weapon.Shape", "Shape", "Attack",
+                "Arc hits in front, Line thrusts straight, Circle hits all around, Projectile shoots.",
+                definition => get(definition)?.Shape ?? WeaponShape.Arc,
+                (definition, value) => SetWeapon(definition, get, set, value, WeaponShape.Arc, static (weapon, v) => weapon with
+                {
+                    Shape = v,
+                    ProjectileSpeed = v != WeaponShape.Projectile ? 0 : weapon.ProjectileSpeed > 0 ? weapon.ProjectileSpeed : 384,
+                }))
+            .Integer(
+                "Weapon.RangeTiles", "Reach (tiles)", "Attack",
+                "How far the swing or the shot reaches.",
+                definition => get(definition)?.RangeTiles ?? 1,
+                (definition, value) => SetWeapon(definition, get, set, value, 1, static (weapon, v) => weapon with { RangeTiles = v }),
+                minimum: 1)
+            .Integer(
+                "Weapon.AttackTicks", "Ticks between attacks", "Attack",
+                "30 ticks are one second. Zero uses the game rule.",
+                definition => get(definition)?.AttackTicks ?? 0,
+                (definition, value) => SetWeapon(definition, get, set, value, 0, static (weapon, v) => weapon with { AttackTicks = v }),
+                minimum: 0)
+            .Integer(
+                "Weapon.MaxTargets", "Most targets", "Attack",
+                "How many one swing may hit. Zero means no limit.",
+                definition => get(definition)?.MaxTargets ?? 0,
+                (definition, value) => SetWeapon(definition, get, set, value, 0, static (weapon, v) => weapon with { MaxTargets = v }),
+                minimum: 0)
+            .Integer(
+                "Weapon.DamagePercent", "Damage (percent)", "Attack",
+                "The share of the normal damage each hit deals.",
+                definition => get(definition)?.DamagePercent ?? 100,
+                (definition, value) => SetWeapon(definition, get, set, value, 100, static (weapon, v) => weapon with { DamagePercent = v }),
+                minimum: 1)
+            .Integer(
+                "Weapon.ProjectileSpeed", "Shot speed", "Attack",
+                "World units a shot travels each tick (1024 is one tile). Only for Projectile.",
+                definition => get(definition)?.ProjectileSpeed ?? 0,
+                (definition, value) => SetWeapon(definition, get, set, value, 0, static (weapon, v) => weapon with { ProjectileSpeed = v }),
+                minimum: 0)
+            .OptionalAsset(
+                "Weapon.ProjectileSprite", "Shot picture", "Attack",
+                "The picture of the shot. Empty draws a plain arrow shaft.",
+                definition => get(definition) is { ProjectileSprite.IsEmpty: false } weapon ? weapon.ProjectileSprite : null,
+                (definition, value) => SetWeapon(definition, get, set, value ?? AssetId.Empty, AssetId.Empty, static (weapon, v) => weapon with { ProjectileSprite = v }))
+            .OptionalAsset(
+                "Weapon.SwingSound", "Attack sound", "Attack",
+                "The sound of an attack. Empty uses the swing sound of the game.",
+                definition => get(definition) is { SwingSound.IsEmpty: false } weapon ? weapon.SwingSound : null,
+                (definition, value) => SetWeapon(definition, get, set, value ?? AssetId.Empty, AssetId.Empty, static (weapon, v) => weapon with { SwingSound = v }));
+    }
+
+    // A field left at its default does not give an attack of its own.
+    private static TDefinition SetWeapon<TDefinition, T>(
+        TDefinition definition,
+        Func<TDefinition, WeaponProfile?> get,
+        Func<TDefinition, WeaponProfile?, TDefinition> set,
         T value,
         T unset,
         Func<WeaponProfile, T, WeaponProfile> change) =>
-        definition.Weapon is null && EqualityComparer<T>.Default.Equals(value, unset)
+        get(definition) is null && EqualityComparer<T>.Default.Equals(value, unset)
             ? definition
-            : definition with { Weapon = change(definition.Weapon ?? new WeaponProfile(), value) };
+            : set(definition, change(get(definition) ?? new WeaponProfile(), value));
 
     private static ItemDefinition SetAppearanceLayers(
         ItemDefinition definition,
@@ -605,6 +677,54 @@ internal static class BuiltInSchemas
                 static definition => definition.Description,
                 static (definition, value) => definition with { Description = value },
                 "npc", "description")
+            .Localized(
+                "Title", "Title", "General",
+                "A second line under the name, such as Blacksmith.",
+                static definition => definition.Title,
+                static (definition, value) => definition with { Title = value },
+                "npc", "title")
+            .Text(
+                "Tint", "Colour", "Appearance",
+                "Colours the sprite, written as #RRGGBB. Empty keeps the picture as it is.",
+                static definition => definition.Tint == LookTint.White
+                    ? string.Empty
+                    : FormattableString.Invariant($"#{definition.Tint.R:X2}{definition.Tint.G:X2}{definition.Tint.B:X2}"),
+                static (definition, value) => definition with { Tint = ParseTint(value) })
+            .Boolean(
+                "Unattackable", "Cannot be attacked", "Behavior",
+                "No attack or spell can harm this NPC.",
+                static definition => definition.Unattackable,
+                static (definition, value) => definition with { Unattackable = value })
+            .Integer(
+                "LeashTiles", "Gives up after (tiles)", "Behavior",
+                "Led this far from where it appeared, it walks back and heals. Zero never does.",
+                static definition => definition.LeashTiles,
+                static (definition, value) => definition with { LeashTiles = value },
+                minimum: 0)
+            .Enum(
+                "StartFrom", "Start from", "Rules",
+                "Replaces the rules with a ready list you can then change.",
+                static _ => BehaviorPreset.Keep,
+                static (definition, value) => value == BehaviorPreset.Keep
+                    ? definition
+                    : definition with { Rules = BehaviorRules.Preset(value) })
+            .List(
+                "Rules", "Rules", "Rules",
+                "Read from the top; the first that fits wins. Empty uses the behavior above.",
+                static definition => definition.Rules,
+                static (definition, value) => definition with { Rules = value },
+                RuleColumns())
+            .OptionalContent<NpcDefinition>(
+                "RareVersion", "Rare version", "Variation",
+                "A stronger NPC that sometimes appears in this one's place.",
+                static definition => definition.RareVersion,
+                static (definition, value) => definition with { RareVersion = value })
+            .Integer(
+                "RareChancePerMille", "Rare chance ‰", "Variation",
+                "Out of a thousand appearances, how many are the rare version.",
+                static definition => definition.RareChancePerMille,
+                static (definition, value) => definition with { RareChancePerMille = value },
+                minimum: 0, maximum: 1000)
             .Asset(
                 "Sprite", "Sprite", "Appearance",
                 "The sprite drawn for the NPC.",
@@ -793,6 +913,7 @@ internal static class BuiltInSchemas
                 Category = "Behavior",
                 Description = "Spells the NPC casts in a fight, tried in this order.",
             });
+        AttackFields(builder, static npc => npc.Weapon, static (npc, weapon) => npc with { Weapon = weapon });
         return builder.Build();
     }
 
