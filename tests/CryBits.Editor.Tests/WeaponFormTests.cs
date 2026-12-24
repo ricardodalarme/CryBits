@@ -1,0 +1,61 @@
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
+using CryBits.Editor.Folders;
+using CryBits.Editor.Panels.Definitions.Forms;
+using CryBits.Editor.Services;
+using Xunit;
+
+namespace CryBits.Editor.Tests;
+
+/// <summary>A weapon's attack is created, changed and removed in the form and survives reopening.</summary>
+public sealed class WeaponFormTests
+{
+    [Fact]
+    public void A_weapon_attack_survives_saving_and_reopening()
+    {
+        var game = StarterGameCopy.Create();
+        try
+        {
+            var sword = ProjectFolder.Open(game).Snapshot.Definitions.Items.Items.First(
+                static item => item.EquipSlot == EquipmentSlot.Weapon && item.Weapon is null);
+
+            var made = Edit(game, sword.Id, static form =>
+            {
+                form.SetValue("Weapon", true);
+                form.SetValue("Weapon.Shape", WeaponShape.Projectile);
+                form.SetValue("Weapon.RangeTiles", 5);
+            });
+            Assert.Equal(WeaponShape.Projectile, made.Weapon!.Shape);
+            Assert.Equal(5, made.Weapon.RangeTiles);
+            Assert.True(made.Weapon.ProjectileSpeed > 0);
+
+            var changed = Edit(game, sword.Id, static form =>
+            {
+                form.SetValue("Weapon.Shape", WeaponShape.Line);
+                form.SetValue("Weapon.AttackTicks", 12);
+            });
+            Assert.Equal(
+                made.Weapon with { Shape = WeaponShape.Line, AttackTicks = 12, ProjectileSpeed = 0 },
+                changed.Weapon);
+
+            var removed = Edit(game, sword.Id, static form => form.SetValue("Weapon", false));
+            Assert.Null(removed.Weapon);
+        }
+        finally
+        {
+            Directory.Delete(game, recursive: true);
+        }
+    }
+
+    private static ItemDefinition Edit(string game, ContentId<ItemDefinition> id, Action<DefinitionForm> change)
+    {
+        var folder = ProjectFolder.Open(game);
+        using var session = new EditorWorkspaceSession(folder.Snapshot, new FakeContentStore { BaseSnapshot = folder.Snapshot });
+        var form = new DefinitionForm(typeof(ItemDefinition), DefinitionFormRegistry.Default, session);
+        form.LoadExisting(folder.Snapshot.Definitions.Items.Get(id));
+        change(form);
+        Assert.True(session.TryGetDraftSnapshot(out var draft));
+        folder.Save(draft!);
+        return ProjectFolder.Open(game).Snapshot.Definitions.Items.Get(id);
+    }
+}

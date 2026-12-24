@@ -422,7 +422,7 @@
       "effects": []
     },
     {
-      "id": "e2101000-0000-4000-8000-000000000001",
+      "id": "f9100000-0000-4000-8000-000000000001",
       "name": "item.dagger.name",
       "description": "item.dagger.description",
       "icon": "32d20373-3cc9-5a2b-b0f1-6324795a1746",
@@ -470,7 +470,7 @@
       }
     },
     {
-      "id": "e2101000-0000-4000-8000-000000000002",
+      "id": "f9100000-0000-4000-8000-000000000002",
       "name": "item.hunting_bow.name",
       "description": "item.hunting_bow.description",
       "icon": "6cc86109-bff4-5837-bb48-41f4cda3bb24",
