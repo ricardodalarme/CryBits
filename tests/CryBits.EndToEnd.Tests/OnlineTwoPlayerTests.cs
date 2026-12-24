@@ -737,6 +737,15 @@ public sealed class OnlineTwoPlayerTests
             .FirstOrDefault();
     }
 
+    private static ReplicaEntity? NearestDrop(LiveClientSession client, HashSet<ContentId<ItemDefinition>> skipped)
+    {
+        ReplicaEntity self = Self(client);
+        return client.Runtime.Synchronizer.World.Entities
+            .Where(entity => entity.GroundItem is { } lying && !skipped.Contains(lying.Item))
+            .OrderBy(entity => Distance(self, entity))
+            .FirstOrDefault();
+    }
+
     private static int Count(LiveClientSession client, ContentId<ItemDefinition> item)
     {
         var total = 0;
@@ -1014,11 +1023,18 @@ public sealed class OnlineTwoPlayerTests
             {
                 lootDeadline.CancelAfter(TimeSpan.FromSeconds(90));
                 LiveClientSession[] players = [alice, bruno];
+                // A level reward can reach a bag just after the fight, so the counted drop is never one of its items.
+                HashSet<ContentId<ItemDefinition>> rewarded = content.Definitions.Classes.Items
+                    .SelectMany(static definition => definition.LevelRewards)
+                    .SelectMany(static reward => reward.Effects)
+                    .OfType<GiveItemEffect>()
+                    .Select(static effect => effect.Item)
+                    .ToHashSet();
                 ReplicaEntity? drop = null;
                 while (drop is null)
                 {
                     lootDeadline.Token.ThrowIfCancellationRequested();
-                    drop = Nearest(alice, EntityKind.GroundItem) ?? Nearest(bruno, EntityKind.GroundItem);
+                    drop = NearestDrop(alice, rewarded) ?? NearestDrop(bruno, rewarded);
                     if (drop is null)
                     {
                         await Task.Delay(33, lootDeadline.Token);
