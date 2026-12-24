@@ -14199,7 +14199,7 @@
           "Name": "BossFrame.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 52.0
+          "ValueAsFloat": 156.0
         },
         {
           "Name": "BossFrame.XUnits",

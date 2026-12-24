@@ -4,6 +4,7 @@ using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Session;
+using CryBits.Contracts.Commands;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
@@ -48,6 +49,11 @@ public sealed class BossBarTests
         Assert.Equal("Health 30/40", screens.Bindings.Values["boss.health"]());
         Assert.Equal("Phase 1 of 3", screens.Bindings.Values["boss.phase"]());
         Assert.Equal(75d, screens.Bindings.Percents["boss.health_percent"]());
+
+        // What the boss shouts is also the large notice; what others say is not.
+        runtime.Publish(ClientEvent.Chat(101, Boss, ChatChannel.Local, "Stand back!"));
+        screens.Update();
+        Assert.Equal("Stand back!", screens.Bindings.Values["game.notice"]());
 
         Hurt(sync, screens, sequence: 3, hp: 10);
         Assert.Equal("Phase 3 of 3", screens.Bindings.Values["boss.phase"]());

@@ -257,6 +257,30 @@ public sealed class NpcRulesTests
         Assert.True(zone.World.Read<VitalsComponent>(player).Hp < 100);
     }
 
+    [Fact]
+    public void A_rule_that_casts_says_its_warning_as_the_cast_starts()
+    {
+        var zone = NewZone(npc => npc with
+        {
+            Rules = [new BehaviorRule { When = BehaviorWhen.Fighting, Do = BehaviorDo.CastSpell, Spell = Bolt.Id, Text = new LocalizationKey("boss.beware") }],
+        });
+        var caster = Npc(zone, 1, 2, 2);
+        _ = Spellbook.Empty.TryLearn(Bolt.Id, out var book);
+        zone.World.Add(caster, book);
+        zone.World.Add(caster, Casting.Empty);
+        var player = AiTestKit.AddPlayer(zone, 2, new TilePosition(4, 2));
+        Hurt(zone, player, caster);
+
+        zone.RunGameplay(1);
+        new SpellSystem().Execute(zone.Context(1));
+        zone.Boundary.Events.EndPhase();
+
+        var said = zone.Boundary.Events.Read<ChatMessageEvent>();
+        Assert.Equal(1, said.Length);
+        Assert.Equal(caster, said[0].Sender);
+        Assert.Equal("boss.beware", said[0].Message.ToString());
+    }
+
     [Theory]
     [InlineData(BehaviorDo.HealAlly, false)]
     [InlineData(BehaviorDo.HealAlly, true)]

@@ -1,3 +1,4 @@
+using CryBits.Core.Ids;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
@@ -72,6 +73,12 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
                         "{0}: {1}",
                         Context.Names.Of(raised.Subject),
                         raised.Message ?? string.Empty));
+                // What a boss shouts is a warning, so it is not left to scroll away with the hits.
+                if (IsBoss(raised.Subject))
+                {
+                    Context.Log.Announce(raised.Message ?? string.Empty);
+                }
+
                 break;
             case ClientEventKind.Damage when (HitOutcome)raised.Detail != HitOutcome.Heal:
                 var plain = (HitOutcome)raised.Detail is HitOutcome.Normal or HitOutcome.Critical;
@@ -98,6 +105,12 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
                 break;
         }
     }
+
+    private bool IsBoss(EntityKey speaker) =>
+        Context.World.TryGet(speaker, out var entity)
+        && entity.Npc is { } npc
+        && Context.Content.Definitions.Npcs.TryGet(npc, out var definition)
+        && definition.Boss;
 
     // Told at the moment of death, while the client still shows the map the character died on.
     private string DeathNotice()
