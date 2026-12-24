@@ -158,6 +158,32 @@ public sealed class GameplayDecodeTests
     }
 
     [Fact]
+    public void TheFirstEntityASessionSeesCanBeTargeted()
+    {
+        var harness = new ReplicationHarness();
+        harness.Sync();
+        // The player is the only entity, so it holds the first alias the session hands out.
+        uint first = harness.AliasOf(harness.LocalPlayer).Value;
+        var buffer = new CommandBuffer();
+        var decoder = Decoder(harness);
+        object[] payloads =
+        [
+            new CastSpell(first, 1, Guid.Parse("e2203000-0000-4000-8000-000000000003"), first),
+            new Attack(first, 2, first),
+        ];
+        ushort[] ids = [MessageIds.CastSpell, MessageIds.Attack];
+
+        for (var index = 0; index < ids.Length; index++)
+        {
+            var frame = Frame(harness, harness.LocalPlayer, (uint)index + 1, ids[index], Encode(ids[index], payloads[index]));
+            Assert.Equal(CommandDecodeStatus.Decoded, decoder.Decode(frame, buffer));
+        }
+
+        Assert.Equal(harness.LocalPlayer, buffer.Get<CastSpellCommand>()[0].Target);
+        Assert.Equal(harness.LocalPlayer, buffer.Get<AttackCommand>()[0].Target);
+    }
+
+    [Fact]
     public void TradeConfirmBindsTheOfferVersion()
     {
         var harness = new ReplicationHarness();

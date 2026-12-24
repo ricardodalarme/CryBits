@@ -45,7 +45,7 @@ public sealed class SnapshotBuilderTests
         Assert.Equal(EntityKind.Player, decoded.Spawns[0].Kind);
         Assert.Equal(EntityKind.Npc, decoded.Spawns[1].Kind);
         Assert.Equal(EntityKind.GroundItem, decoded.Spawns[2].Kind);
-        Assert.Equal(new[] { 0u, 1u, 2u }, decoded.Spawns.Select(spawn => spawn.Id.Value).ToArray());
+        Assert.Equal(new[] { 1u, 2u, 3u }, decoded.Spawns.Select(spawn => spawn.Id.Value).ToArray());
 
         Assert.Equal(npc, harness.Visible[1]);
         Assert.Equal(groundItem, harness.Visible[2]);

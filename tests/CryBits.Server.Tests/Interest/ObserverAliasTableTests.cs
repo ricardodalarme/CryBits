@@ -22,9 +22,9 @@ public sealed class ObserverAliasTableTests
         var second = table.Assign(new EntityHandle(7, 1), Key(7));
         var third = table.Assign(new EntityHandle(9, 1), Key(9));
 
-        Assert.Equal(new WireEntityId(0), first);
-        Assert.Equal(new WireEntityId(1), second);
-        Assert.Equal(new WireEntityId(2), third);
+        Assert.Equal(new WireEntityId(1), first);
+        Assert.Equal(new WireEntityId(2), second);
+        Assert.Equal(new WireEntityId(3), third);
         Assert.Equal(3, table.Count);
         Assert.Equal(3, table.Issued);
         Assert.Equal(1, table.Remaining);
@@ -67,7 +67,7 @@ public sealed class ObserverAliasTableTests
 
         Assert.NotEqual(second, replacement);
         Assert.NotEqual(first, replacement);
-        Assert.Equal(new WireEntityId(3), replacement);
+        Assert.Equal(new WireEntityId(4), replacement);
         Assert.Equal(4, table.Issued);
         Assert.Equal(0, table.Remaining);
     }
@@ -81,7 +81,7 @@ public sealed class ObserverAliasTableTests
 
         Assert.False(table.TryAssign(new EntityHandle(1, 1), Key(1), out var rejected));
         Assert.Equal(WireEntityId.None, rejected);
-        Assert.Equal(new WireEntityId(0), first);
+        Assert.Equal(new WireEntityId(1), first);
         Assert.Equal(first, table.Assign(new EntityHandle(0, 1), Key(0)));
     }
 
@@ -139,11 +139,11 @@ public sealed class ObserverAliasTableTests
         var table = new ObserverAliasTable(4);
 
         var exception = Assert.Throws<UnknownAliasException>(
-            () => table.Resolve(new WireEntityId(3)));
+            () => table.Resolve(new WireEntityId(4)));
 
         Assert.Equal(SnapshotErrorCode.UnknownAlias, exception.ErrorCode);
-        Assert.Equal(new WireEntityId(3), exception.Alias);
-        Assert.False(table.TryResolve(new WireEntityId(3), out var handle));
+        Assert.Equal(new WireEntityId(4), exception.Alias);
+        Assert.False(table.TryResolve(new WireEntityId(4), out var handle));
         Assert.True(handle.IsNone);
     }
 
@@ -154,7 +154,7 @@ public sealed class ObserverAliasTableTests
         var table = new ObserverAliasTable(4);
 
         Assert.False(table.Release(new EntityHandle(1, 1)));
-        Assert.False(table.Release(new WireEntityId(1)));
+        Assert.False(table.Release(new WireEntityId(2)));
     }
 
     /// <summary>Clear drops every binding without recycling an issued alias.</summary>
@@ -170,7 +170,7 @@ public sealed class ObserverAliasTableTests
         Assert.Equal(0, table.Count);
         Assert.Empty(table.LiveAliases);
         Assert.Equal(2, table.Issued);
-        Assert.Equal(new WireEntityId(2), table.Assign(new EntityHandle(9, 2), Key(9)));
+        Assert.Equal(new WireEntityId(3), table.Assign(new EntityHandle(9, 2), Key(9)));
     }
 
     /// <summary>A binding exposes both identities.</summary>

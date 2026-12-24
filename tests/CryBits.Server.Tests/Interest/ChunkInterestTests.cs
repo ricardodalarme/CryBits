@@ -127,8 +127,8 @@ public sealed class ChunkInterestTests
         var stayAlias = AliasOf(observer, stay);
         var leaveAlias = AliasOf(observer, leave);
 
-        Assert.Equal(new WireEntityId(0), stayAlias);
-        Assert.Equal(new WireEntityId(1), leaveAlias);
+        Assert.Equal(new WireEntityId(1), stayAlias);
+        Assert.Equal(new WireEntityId(2), leaveAlias);
 
         manager.SetPosition(Session, InterestTestKit.Place(40, 10));
         _ = InterestTestKit.Query(manager, Session);
@@ -137,7 +137,7 @@ public sealed class ChunkInterestTests
         Assert.False(observer.Aliases.TryResolve(leaveAlias, out _));
         Assert.True(observer.Aliases.TryGetAlias(enter, out var enterAlias));
         Assert.NotEqual(leaveAlias, enterAlias);
-        Assert.Equal(new WireEntityId(2), enterAlias);
+        Assert.Equal(new WireEntityId(3), enterAlias);
         Assert.Equal(stayAlias, AliasOf(observer, stay));
         Assert.Equal(3, observer.Aliases.Issued);
     }
@@ -424,7 +424,7 @@ public sealed class ChunkInterestTests
 
         Assert.Equal(handles, results);
         Assert.Equal(handles.Select(handle => handle.Index), results.Select(handle => handle.Index));
-        Assert.Equal(observer.AssignedAliases.Select(alias => alias.Value), new[] { 0u, 1u, 2u });
+        Assert.Equal(observer.AssignedAliases.Select(alias => alias.Value), new[] { 1u, 2u, 3u });
     }
 
     /// <summary>A stable interest set is queried without allocating.</summary>
