@@ -277,6 +277,10 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
         }
 
         _assets = AssetCatalog.Empty;
+        _definitions = null;
+        _looks.Clear();
+        _wearables.Clear();
+        _look = null;
         _selected = null;
         _sheets.Clear();
         OnPropertyChanged(nameof(SelectedSheet));
@@ -295,6 +299,7 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
 
         _assets = draft.Assets;
         _tileSize = draft.Rules.TileSize;
+        ShowWearables(draft.Definitions, draft.Localization);
         var previous = _selected?.Id;
         SheetEntry[] sheets =
         [
@@ -341,18 +346,13 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
 
     private void Show()
     {
-        var asset = SelectedSheet is { } entry && _assets.TryGet(entry.Id, out var found) ? found : null;
+        var asset = SelectedSheet is { } entry ? AsPlayed(entry.Id) : null;
         var note = string.Empty;
-        if (asset is { SpriteSheet: null })
+        if (SelectedSheet is { } chosen && _assets.TryGet(chosen.Id, out var raw) && raw.SpriteSheet is null)
         {
-            // The game walks an uncut 3 by 4 sheet; show it the same way.
-            var shown = TryCut(asset, new SheetCutOptions(SheetPatternKind.Walk3x4), out var cut)
-                ? With(asset, cut!, asset.PivotX, asset.PivotY)
-                : null;
-            note = shown is null
+            note = asset is null
                 ? "Not cut yet. Pick a pattern and press Cut."
                 : "Not cut yet: the game reads it as a 3 × 4 walking sheet.";
-            asset = shown;
         }
 
         var previous = _clip;
@@ -378,6 +378,7 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
         Summary = asset?.SpriteSheet is { } sheet ? Describe(asset, sheet, note) : note;
         ShowDirections();
         ShowSteps();
+        Dress();
     }
 
     private static string Describe(AssetDescriptor asset, SpriteSheetDefinition sheet, string note)
@@ -489,7 +490,13 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
         var lengths = Enumerable.Range(0, count)
             .Select(picture => (long)(clip.FrameTicks ?? asset.Frames[clip.FrameIndices[picture]].DurationTicks))
             .ToArray();
-        var position = Tick % lengths.Sum();
+        var position = Rendering.SheetPreviewControl.Elapsed(asset, clip, Tick);
+        if (position >= lengths.Sum())
+        {
+            Tick += 1;
+            return;
+        }
+
         foreach (var length in lengths)
         {
             elapsed += length;

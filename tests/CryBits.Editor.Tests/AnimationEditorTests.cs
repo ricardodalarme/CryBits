@@ -1,6 +1,8 @@
 using Avalonia.Headless;
 using CryBits.Content.Assets;
 using CryBits.Content.Pipeline.Folders;
+using CryBits.Core.Hashing;
+using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Animations;
 using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
@@ -138,6 +140,52 @@ public sealed class AnimationEditorTests : IDisposable
     });
 
     [Fact]
+    public Task The_preview_wears_equipment_and_says_which_layers_do_not_match() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var game = StarterGameCopy.Create();
+        using var provider = Build(out var shell);
+        await shell.OpenProjectAsync(game, ct);
+        var module = shell.Modules.OfType<AnimationsViewModel>().Single();
+        module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
+
+        Assert.Single(module.Layers);
+        module.SelectedLook = module.Looks.First(look => look.Look?.Layers.Any(layer => layer.Sheet == module.SelectedSheet.Id) == true);
+        var dressed = module.Layers.Count;
+        module.Wearables.First().IsWorn = true;
+
+        Assert.True(module.Layers.Count > dressed);
+        Assert.False(shell.IsDirty);
+
+        module.NewName = "sit";
+        module.AddClipCommand.Execute(null);
+
+        Assert.Contains(module.Report, line => line.Contains("has no sit", StringComparison.Ordinal));
+        // What was worn stays worn after an edit.
+        Assert.True(module.Wearables.First().IsWorn);
+        Directory.Delete(game, recursive: true);
+    });
+
+    [Fact]
+    public void A_layer_that_differs_is_reported_in_words()
+    {
+        var body = Sheet(SheetPatterns.Cut(96, 128, new SheetCutOptions(SheetPatternKind.Walk3x4)), 96, 128);
+        var other = Sheet(SheetPatterns.Cut(128, 192, new SheetCutOptions(SheetPatternKind.RpgMakerXp)), 128, 192);
+
+        Assert.Empty(LayerPreview.Mismatches(body, body));
+        var problems = LayerPreview.Mismatches(body, other).ToArray();
+        Assert.Contains(problems, problem => problem.Contains("32×48", StringComparison.Ordinal));
+        Assert.Contains("walk has 4 step(s), this sheet has 2.", problems);
+    }
+
+    private static AssetDescriptor Sheet(IReadOnlyList<SheetClip> clips, int width, int height)
+    {
+        var cut = SheetPatterns.Build(clips);
+        return new AssetDescriptor(
+            new AssetId(Guid.NewGuid()), AssetKind.SpriteSheet, ContentHash.FromUtf8("sheet"), width, height, 0, 0, 0, cut.Frames, cut.Sheet);
+    }
+
+    [Fact]
     public Task The_screen_shows_the_sheet_and_every_direction() => AvaloniaTestHost.RunAsync(async () =>
     {
         var ct = TestContext.Current.CancellationToken;
@@ -147,6 +195,8 @@ public sealed class AnimationEditorTests : IDisposable
         var module = shell.Modules.OfType<AnimationsViewModel>().Single();
         shell.SelectedModule = module;
         module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
+        module.SelectedLook = module.Looks[1];
+        module.Wearables.First().IsWorn = true;
 
         var window = new ShellWindow { DataContext = shell, Width = 1440, Height = 900 };
         window.Show();

@@ -45,7 +45,30 @@
                         <Button Content="Delete animation" Command="{Binding DeleteClipCommand}" />
                     </WrapPanel>
                     <TextBlock Text="{Binding ClipHint}" TextWrapping="Wrap" />
-                    <rendering:SheetPreviewControl HorizontalAlignment="Left" Asset="{Binding Shown}" Animation="{Binding SelectedClip}" ImagePath="{Binding ImagePath}" Tick="{Binding Tick}" />
+                    <rendering:SheetPreviewControl HorizontalAlignment="Left" Asset="{Binding Shown}" Animation="{Binding SelectedClip}" Layers="{Binding Layers}" Tick="{Binding Tick}" />
+                    <WrapPanel ItemSpacing="8" LineSpacing="8">
+                        <TextBlock Text="Preview with" VerticalAlignment="Center" />
+                        <ComboBox Width="220" AutomationProperties.Name="Class look" ItemsSource="{Binding Looks}" SelectedItem="{Binding SelectedLook, Mode=TwoWay}" />
+                        <ItemsControl ItemsSource="{Binding Wearables}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel ItemSpacing="8" />
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="animations:WearChoice">
+                                    <CheckBox Content="{Binding Name}" IsChecked="{Binding IsWorn, Mode=TwoWay}" />
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </WrapPanel>
+                    <ItemsControl ItemsSource="{Binding Report}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="x:String">
+                                <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <TextBlock Text="Steps facing" VerticalAlignment="Center" />
                         <ComboBox Width="160" AutomationProperties.Name="Facing" ItemsSource="{Binding Facings}" SelectedItem="{Binding SelectedFacing, Mode=TwoWay}" />
