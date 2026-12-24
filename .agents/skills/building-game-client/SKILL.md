@@ -42,6 +42,15 @@ working prototype of both in one window is in `.work/research/spikes/gum-window/
 - Every widget has a stable name, so tests and agents can find it.
 - Check 1280x720, 1920x1080 and 2560x1440, with long Portuguese text.
 
+## Add a window
+
+1. `Screens/<Name>/<Name>Window.cs` deriving from `ClientWindow`: override `Kind`, `ToggleAction`,
+   `Bind`, `OnEvent` and the `Read*Keys` methods you need.
+2. One `AddWindow("rpg.<name>", ...)` line in `Screens/BuiltInWindows.cs`.
+3. Add new binding names to `InterfaceBindingNames` in `CryBits.Content`.
+
+Never use another window's class: move what both need to `Screens/Shared`.
+
 ## Prove it
 
 Run the client, take a picture and look at it. A passing test does not show that a screen is

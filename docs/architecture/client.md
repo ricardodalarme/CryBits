@@ -88,6 +88,17 @@ variable: `ValueName` on a label and `ActionName` on a button. A screen sets it 
 instance, for example `HealthLabel.ValueName = player.health` or
 `InventoryButton.ActionName = rpg.open_inventory`. An unknown name fails at load.
 
+## Windows
+
+Each window is a class deriving from `ClientWindow`, alone in `CryBits.Client/Screens/<Name>`. It holds
+its state, declares the names its screen file binds and reads its own keys. What two windows need is a
+small class in `Screens/Shared`, reached through `ScreenContext.Shared<T>()`. `ScreenList` alone opens,
+closes and feeds them.
+
+To add one, make the folder and add one `AddWindow` line: in `Screens/BuiltInWindows.cs` for the engine,
+or in a client module's `Configure` for a game. The content check still knows only the engine's binding
+names, so a module's window cannot bind new names from `ui/` files yet.
+
 ## Input
 
 Keys, mouse and gamepad map to named actions, and actions map to commands. Players can
