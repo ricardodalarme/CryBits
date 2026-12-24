@@ -310,6 +310,7 @@ public sealed partial class ContentProject
                 return true;
             case DefinitionKind.LootTable when definitions.LootTables.TryGet(new ContentId<LootTableDefinition>(id), out var table):
                 definition = table;
+                return true;
             case DefinitionKind.Event when definitions.Events.TryGet(new ContentId<EventDefinition>(id), out var value):
                 definition = value;
                 return true;

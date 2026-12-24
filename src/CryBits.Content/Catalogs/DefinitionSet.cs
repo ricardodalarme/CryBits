@@ -223,7 +223,7 @@ public sealed record DefinitionSet
         ?? (object)Variables as DefinitionCatalog<T>
         ?? (object)Statuses as DefinitionCatalog<T>
         ?? (object)Spells as DefinitionCatalog<T>
-        ?? (object)LootTables
+        ?? (object)LootTables as DefinitionCatalog<T>
         ?? (object)Events as DefinitionCatalog<T>;
 
     /// <summary>A set whose catalogs are all empty.</summary>
