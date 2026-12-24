@@ -1437,6 +1437,8 @@ internal static class DefinitionMapper
                 Do = AuthoringValues.Enum<BehaviorDo>(diagnostics, rule.Do, source, "rules.do"),
                 Amount = rule.Amount ?? 0,
                 Spell = OptionalId<SpellDefinition>(diagnostics, rule.Spell, source, "rules.spell"),
+                Npc = OptionalId<NpcDefinition>(diagnostics, rule.Npc, source, "rules.npc"),
+                Text = new LocalizationKey(rule.Text),
                 CooldownSeconds = rule.CooldownSeconds ?? 0,
             })],
         };

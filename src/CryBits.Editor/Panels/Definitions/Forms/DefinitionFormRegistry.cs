@@ -549,7 +549,23 @@ internal static class BuiltInSchemas
                     or BehaviorWhen.TargetBeyond or BehaviorWhen.AllyHurt or BehaviorWhen.Chance,
             },
             Choice<BehaviorDo>("Do", "Do"),
-            Number("Amount", "Tiles"),
+            Number("Amount", "Tiles or helpers"),
+            new DefinitionListColumn
+            {
+                Name = "Npc",
+                DisplayName = "Helper",
+                ValueType = typeof(ContentId<NpcDefinition>?),
+                Kind = DefinitionFieldKind.Reference,
+                ReferenceKind = DefinitionReferenceKind.Definition,
+                ReferenceType = typeof(NpcDefinition),
+            },
+            new DefinitionListColumn
+            {
+                Name = "Text",
+                DisplayName = "Says",
+                ValueType = typeof(LocalizationKey),
+                Kind = DefinitionFieldKind.LocalizationText,
+            },
             new DefinitionListColumn
             {
                 Name = "Spell",

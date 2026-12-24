@@ -15,9 +15,9 @@
       },
       "vitals": {
         "hp": 450,
-        "mp": 0,
+        "mp": 120,
         "maxHp": 450,
-        "maxMp": 0
+        "maxMp": 120
       },
       "aggroRangeTiles": 7,
       "movementSpeed": 60,
@@ -45,7 +45,17 @@
       "lootTables": [
         "10070000-0000-4000-8000-000000000001"
       ],
-      "respawnSeconds": 120
+      "respawnSeconds": 120,
+      "rules": [
+        { "when": "calm", "do": "recover" },
+        { "when": "calm", "do": "wander" },
+        { "when": "healthBelow", "do": "say", "value": 66, "text": "boss.cyclops.angry", "cooldownSeconds": 600 },
+        { "when": "healthBelow", "do": "summon", "value": 66, "amount": 2, "npc": "a118cb1f-d396-5ce1-81c3-fde29ddccffb", "cooldownSeconds": 45 },
+        { "when": "healthBelow", "do": "say", "value": 33, "text": "boss.cyclops.desperate", "cooldownSeconds": 600 },
+        { "when": "healthBelow", "do": "castSpell", "value": 33, "spell": "e2201000-0000-4000-8000-000000000004" },
+        { "when": "targetBeyond", "do": "castSpell", "value": 3, "spell": "e2201000-0000-4000-8000-000000000001" },
+        { "when": "fighting", "do": "attack" }
+      ]
     }
   ]
 }

@@ -85,6 +85,8 @@
     "npc.cyclops.description": "Senhor da caverna. Leve alguém junto.",
     "npc.ore_node.name": "Veio de minério",
     "npc.ore_node.description": "Um veio de minério na rocha. Fique ao lado e pressione E para minerar.",
+    "boss.cyclops.angry": "O Olho Profundo ruge: agora vocês me irritaram!",
+    "boss.cyclops.desperate": "O Olho Profundo golpeia em volta. Afastem-se!",
     "class.knight.name": "Cavaleiro",
     "class.knight.description": "Difícil de derrubar.",
     "class.ninja.name": "Ninja",

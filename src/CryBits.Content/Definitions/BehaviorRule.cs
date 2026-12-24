@@ -1,3 +1,4 @@
+using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 
@@ -66,6 +67,18 @@ public enum BehaviorDo
 
     /// <summary>Walk back to where it appeared.</summary>
     GoHome = 8,
+
+    /// <summary>
+    /// Call new helpers to its side until the amount of them is alive, then keep reading rules. Helpers
+    /// leave when no one who calls their kind is fighting.
+    /// </summary>
+    Summon = 9,
+
+    /// <summary>Say the text of the rule to those nearby, then keep reading rules.</summary>
+    Say = 10,
+
+    /// <summary>Restore health and mana and forget the waits of its rules, then keep reading rules.</summary>
+    Recover = 11,
 }
 
 /// <summary>One behaviour rule: when this holds, do that, then wait. The first rule that fits wins.</summary>
@@ -83,11 +96,20 @@ public sealed record BehaviorRule
     /// <summary>What the NPC does.</summary>
     public BehaviorDo Do { get; init; }
 
-    /// <summary>The tile count <see cref="Do"/> uses.</summary>
+    /// <summary>The tile or helper count <see cref="Do"/> uses.</summary>
     public int Amount { get; init; }
 
     /// <summary>The spell of <see cref="BehaviorDo.CastSpell"/> and <see cref="BehaviorDo.HealAlly"/>.</summary>
     public ContentId<SpellDefinition>? Spell { get; init; }
+
+    /// <summary>The helper of <see cref="BehaviorDo.Summon"/>.</summary>
+    public ContentId<NpcDefinition>? Npc { get; init; }
+
+    /// <summary>What <see cref="BehaviorDo.Say"/> says.</summary>
+    public LocalizationKey Text { get; init; }
+
+    /// <summary>The most helpers one rule keeps alive.</summary>
+    public const int MaxSummons = 8;
 
     /// <summary>How long the rule is skipped after it was used.</summary>
     public int CooldownSeconds { get; init; }

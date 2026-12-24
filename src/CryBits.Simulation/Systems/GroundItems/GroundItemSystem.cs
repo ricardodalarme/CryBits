@@ -467,7 +467,8 @@ public sealed class GroundItemSystem : ISystem
             }
 
             var npc = world.Read<NpcState>(death.Entity);
-            if (!context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition))
+            if (npc.SpawnIndex == NpcKit.HelperSpawnIndex
+                || !context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition))
             {
                 continue;
             }

@@ -90,6 +90,9 @@ public sealed class NpcSpawnSystem : ISystem
     private readonly Dictionary<(MapId Map, int PlacementIndex), int> _slots = [];
     private readonly Dictionary<EntityHandle, int> _owners = [];
     private readonly ZoneCopy? _copy;
+    private readonly List<(EntityHandle Caller, BehaviorRule Rule)> _calls = [];
+    private readonly HashSet<ContentId<NpcDefinition>> _called = [];
+    private readonly List<EntityHandle> _leaving = [];
 
     /// <summary>Creates the system of one zone.</summary>
     /// <param name="copy">The map the zone is a copy of, or <see langword="null"/> for a shared zone.</param>
@@ -120,6 +123,7 @@ public sealed class NpcSpawnSystem : ISystem
         ReleaseUnbound(world);
         var night = context.Content.Rules.Clock.IsNight(WorldTime.Minute(context));
         SendHome(context, world, night);
+        Summon(context, world);
 
         LastDuePlacementCount = 0;
         if (_pending.Count == 0)
@@ -393,28 +397,16 @@ public sealed class NpcSpawnSystem : ISystem
         var exact = tile == entry.Placement.Position ? entry.Placement.World : null;
         var position = new Position(entry.Map, exact ?? tile.ToWorldCenter(), Direction.Down);
 
-        world.Add(handle, position);
-        world.Add(
+        // A later appearance may be the other version, so the parts for casting are there from the start.
+        Equip(
+            context,
+            world,
             handle,
-            new MovementComponent(0, MovementMode.Walk, Math.Max(definition.MovementSpeed, 0), Moving: false));
-        world.Add(
-            handle,
-            new VitalsComponent(
-                definition.Vitals.Hp,
-                definition.Vitals.Mp,
-                definition.Vitals.MaxHp,
-                definition.Vitals.MaxMp));
-        world.Add(handle, new NpcState(definition.Id, EntityHandle.None, NpcKit.SpawnIndex(entry.PlacementIndex, entry.Slot), 0));
-        world.Add(handle, new Aggro(EntityHandle.None, 0, 0));
-        world.Add(handle, new CombatComponent(EntityHandle.None, 0, context.Content.Rules.Combat.AttackCooldownTicks));
-        world.Add(handle, PathFollow.Empty);
-        world.Add(handle, NpcMind.Empty);
-        // A later appearance may be the other version, so the parts for both are there from the start.
-        if (NpcKit.AnyCasts(context, entry.Placement))
-        {
-            world.Add(handle, NpcKit.Book(definition));
-            world.Add(handle, Casting.Empty);
-        }
+            definition,
+            position,
+            NpcKit.SpawnIndex(entry.PlacementIndex, entry.Slot),
+            NpcMind.Empty,
+            NpcKit.AnyCasts(context, entry.Placement));
 
         world.Add(
             handle,
@@ -427,6 +419,166 @@ public sealed class NpcSpawnSystem : ISystem
 
         context.Spatial.Add(handle, position, collidable: false);
         Bind(entryIndex, handle);
+    }
+
+    private static void Equip(
+        in SystemContext context,
+        World world,
+        EntityHandle handle,
+        NpcDefinition definition,
+        in Position position,
+        int spawnIndex,
+        in NpcMind mind,
+        bool casts)
+    {
+        world.Add(handle, position);
+        world.Add(
+            handle,
+            new MovementComponent(0, MovementMode.Walk, Math.Max(definition.MovementSpeed, 0), Moving: false));
+        world.Add(
+            handle,
+            new VitalsComponent(
+                definition.Vitals.Hp,
+                definition.Vitals.Mp,
+                definition.Vitals.MaxHp,
+                definition.Vitals.MaxMp));
+        world.Add(handle, new NpcState(definition.Id, EntityHandle.None, spawnIndex, 0));
+        world.Add(handle, new Aggro(EntityHandle.None, 0, 0));
+        world.Add(handle, new CombatComponent(EntityHandle.None, 0, context.Content.Rules.Combat.AttackCooldownTicks));
+        world.Add(handle, PathFollow.Empty);
+        world.Add(handle, mind);
+        if (casts)
+        {
+            world.Add(handle, NpcKit.Book(definition));
+            world.Add(handle, Casting.Empty);
+        }
+    }
+
+    /// <summary>
+    /// Brings the helpers of the summon rules the brain used this tick, and removes helpers that are dead or
+    /// whose callers no longer fight.
+    /// </summary>
+    private void Summon(in SystemContext context, World world)
+    {
+        _calls.Clear();
+        _called.Clear();
+        _leaving.Clear();
+        var helpers = false;
+
+        foreach (var handle in world.Query<NpcState, Position>())
+        {
+            var npc = world.Read<NpcState>(handle);
+            helpers |= npc.SpawnIndex == NpcKit.HelperSpawnIndex;
+            if (npc.RespawnTick != 0
+                || !world.Has<NpcMind>(handle)
+                || (npc.Target.IsNone && Foe(world.Read<NpcMind>(handle)).IsNone)
+                || !context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition))
+            {
+                continue;
+            }
+
+            var rules = definition.Rules;
+            for (var index = 0; index < rules.Length && index < BehaviorRule.MaxRules; index++)
+            {
+                if (rules[index] is not { Do: BehaviorDo.Summon, Npc: { } kind } rule)
+                {
+                    continue;
+                }
+
+                _ = _called.Add(kind);
+                if (world.Read<NpcMind>(handle).ReadyAt(index) == NpcKit.RestUntil(context, rule))
+                {
+                    _calls.Add((handle, rule));
+                }
+            }
+        }
+
+        if (helpers)
+        {
+            foreach (var handle in world.Query<NpcState, Position>())
+            {
+                var npc = world.Read<NpcState>(handle);
+                if (npc.SpawnIndex == NpcKit.HelperSpawnIndex
+                    && (npc.RespawnTick != 0 || !_called.Contains(npc.Definition)))
+                {
+                    _leaving.Add(handle);
+                }
+            }
+        }
+
+        foreach (var handle in _leaving)
+        {
+            var position = world.Read<Position>(handle);
+            if (SpatialIndexSync.IsIndexed(context.Spatial, handle, position.Map, position.Tile))
+            {
+                context.Spatial.Remove(handle);
+            }
+
+            context.Structural?.Destroy(new DestroyEntityCommand(handle));
+        }
+
+        foreach (var (caller, rule) in _calls)
+        {
+            Answer(context, world, caller, rule);
+        }
+    }
+
+    private void Answer(in SystemContext context, World world, EntityHandle caller, BehaviorRule rule)
+    {
+        if (!context.Content.Definitions.Npcs.TryGet(rule.Npc!.Value, out var definition))
+        {
+            return;
+        }
+
+        var from = world.Read<Position>(caller);
+        var foe = world.Read<NpcState>(caller).Target;
+        foe = foe.IsNone ? Foe(world.Read<NpcMind>(caller)) : foe;
+        var missing = Math.Min(rule.Amount, BehaviorRule.MaxSummons) - NpcKit.Helpers(world, definition.Id, from.Map);
+        var collision = GetCollision(context);
+        var made = 0;
+
+        for (var ring = 1; ring <= 3 && made < missing; ring++)
+        {
+            for (var y = -ring; y <= ring && made < missing; y++)
+            {
+                for (var x = -ring; x <= ring && made < missing; x++)
+                {
+                    var tile = new TilePosition(from.Tile.X + x, from.Tile.Y + y);
+                    if (Math.Max(Math.Abs(x), Math.Abs(y)) != ring || collision.IsBlocked(from.Map, tile, EntityHandle.None))
+                    {
+                        continue;
+                    }
+
+                    // The caller's handle and the count tell apart the helpers of one tick.
+                    var key = DeterministicEntityKeys.ForPlacedNpc(
+                        context.Tick.WorldSeed,
+                        context.Random.Zone,
+                        context.Tick.Tick,
+                        int.MaxValue >> 16,
+                        unchecked((int)caller.Index),
+                        made);
+                    var handle = world.Create(key);
+                    var position = new Position(from.Map, tile.ToWorldCenter(), Direction.Down);
+                    var mind = foe.IsNone ? NpcMind.Empty : NpcMind.Empty.Angered(foe, 0);
+                    Equip(context, world, handle, definition, position, NpcKit.HelperSpawnIndex, mind, NpcKit.Casts(definition));
+                    context.Spatial.Add(handle, position, collidable: false);
+                    made++;
+                }
+            }
+        }
+    }
+
+    private static EntityHandle Foe(in NpcMind mind)
+    {
+        foreach (var entry in mind.Threat)
+        {
+            if (!entry.Foe.IsNone)
+            {
+                return entry.Foe;
+            }
+        }
+
+        return EntityHandle.None;
     }
 
     /// <summary>Gets the collision view for the pinned content snapshot, rebuilding it only when inputs change.</summary>

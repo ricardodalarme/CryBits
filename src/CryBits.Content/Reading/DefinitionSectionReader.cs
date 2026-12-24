@@ -880,6 +880,9 @@ internal static class DefinitionSectionReader
             var amount = reader.ReadInt32();
             var hasSpell = reader.ReadBool();
             var spell = reader.ReadGuid();
+            var hasNpc = reader.ReadBool();
+            var npc = reader.ReadGuid();
+            var text = new LocalizationKey(reader.ReadString());
             rules.Add(new BehaviorRule
             {
                 When = when,
@@ -887,6 +890,8 @@ internal static class DefinitionSectionReader
                 Do = does,
                 Amount = amount,
                 Spell = hasSpell ? new ContentId<SpellDefinition>(RequireIdentity(spell, "behaviour spell")) : null,
+                Npc = hasNpc ? new ContentId<NpcDefinition>(RequireIdentity(npc, "behaviour helper")) : null,
+                Text = text,
                 CooldownSeconds = reader.ReadInt32(),
             });
         }

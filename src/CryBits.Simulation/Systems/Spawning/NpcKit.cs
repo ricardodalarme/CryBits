@@ -25,6 +25,30 @@ internal static class NpcKit
     /// <summary>An area puts nobody this close to a player.</summary>
     private const int PlayerSpaceTiles = 3;
 
+    /// <summary>The <see cref="NpcState.SpawnIndex"/> of a helper another NPC called; it belongs to no placement.</summary>
+    internal const int HelperSpawnIndex = int.MinValue;
+
+    internal static long RestUntil(in SystemContext context, BehaviorRule rule) =>
+        context.Tick.Tick.Value + ((long)Math.Max(1, rule.CooldownSeconds) * context.Tick.Rate.Hertz);
+
+    internal static int Helpers(World world, ContentId<NpcDefinition> kind, MapId map)
+    {
+        var count = 0;
+        foreach (var handle in world.Query<NpcState, Position>())
+        {
+            var npc = world.Read<NpcState>(handle);
+            if (npc.SpawnIndex == HelperSpawnIndex
+                && npc.Definition == kind
+                && npc.RespawnTick == 0
+                && world.Read<Position>(handle).Map == map)
+            {
+                count++;
+            }
+        }
+
+        return count;
+    }
+
     /// <summary>The number <see cref="NpcState.SpawnIndex"/> holds for one NPC of a placement.</summary>
     internal static int SpawnIndex(int placement, int slot) => placement | (slot << SlotShift);
 

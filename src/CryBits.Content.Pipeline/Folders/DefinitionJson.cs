@@ -660,6 +660,16 @@ internal static class DefinitionJson
                     entry["spell"] = spell.Value.ToString("D");
                 }
 
+                if (rule.Npc is { } helper)
+                {
+                    entry["npc"] = helper.Value.ToString("D");
+                }
+
+                if (!rule.Text.IsEmpty)
+                {
+                    entry["text"] = rule.Text.Value;
+                }
+
                 if (rule.CooldownSeconds != 0)
                 {
                     entry["cooldownSeconds"] = rule.CooldownSeconds;

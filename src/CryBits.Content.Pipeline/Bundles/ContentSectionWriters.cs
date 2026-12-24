@@ -189,6 +189,8 @@ internal static class ContentSectionWriters
                 writer.WriteByte((byte)rule.Do);
                 writer.WriteInt32(rule.Amount);
                 WriteOptionalGuid(writer, rule.Spell?.Value);
+                WriteOptionalGuid(writer, rule.Npc?.Value);
+                writer.WriteString(rule.Text.Value);
                 writer.WriteInt32(rule.CooldownSeconds);
             }
         }

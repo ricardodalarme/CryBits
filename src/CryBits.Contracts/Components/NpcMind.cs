@@ -77,6 +77,10 @@ public readonly struct NpcMind : IEquatable<NpcMind>
         return new(Spell, SpellTarget, Rule, _harmed, ReturnBy, _threat, ready);
     }
 
+    /// <summary>Forgets the waits of every rule.</summary>
+    /// <returns>The mind with every rule ready.</returns>
+    public NpcMind Rested() => new(Spell, SpellTarget, Rule, _harmed, ReturnBy, _threat, default);
+
     /// <summary>Returns a copy that gave up every fight, or finished walking back.</summary>
     /// <param name="returnBy">The tick the walk back is abandoned, or zero when it is over.</param>
     public NpcMind GivingUp(long returnBy) => new(default, EntityHandle.None, -1, 0, returnBy, EmptyThreat(), _ready);

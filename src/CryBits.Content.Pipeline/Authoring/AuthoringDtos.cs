@@ -775,6 +775,10 @@ internal sealed class BehaviorRuleDto
 
     public string? Spell { get; set; }
 
+    public string? Npc { get; set; }
+
+    public string? Text { get; set; }
+
     public int? CooldownSeconds { get; set; }
 }
 
