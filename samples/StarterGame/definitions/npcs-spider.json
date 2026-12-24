@@ -51,7 +51,7 @@
         {
           "when": "fighting",
           "do": "callForHelp",
-          "amount": 8,
+          "amount": 5,
           "cooldownSeconds": 10
         },
         {
