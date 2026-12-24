@@ -400,7 +400,7 @@ public sealed class QuestSystemTests
             Name = new("quest.errand.name"),
             Objectives =
             [
-                new QuestObjective(null, null, 1, Talk: DialogueQuestTestKit.Wolf),
+                new QuestObjective(null, null, 1, Talk: DialogueQuestTestKit.Speaker),
                 new QuestObjective(null, null, 1, Reach: CoreSystemTestKit.WarpMap),
                 new QuestObjective(null, null, 3, Variable: "bridge.planks"),
             ],
@@ -418,11 +418,14 @@ public sealed class QuestSystemTests
         zone.AcceptQuest(player, errand);
         zone.AcceptQuest(traveller, errand);
 
-        QuestRules.CountTalk(zone.World, zone.Content, player, DialogueQuestTestKit.Wolf);
-        QuestRules.CountTalk(zone.World, zone.Content, player, DialogueQuestTestKit.Wolf);
+        var speaker = zone.AddNpc(10, new TilePosition(1, 2), DialogueQuestTestKit.Speaker);
+        zone.AddCommand(new InteractCommand(player, 1, speaker));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+        zone.AddCommand(new InteractCommand(player, 2, speaker));
+        zone.RunPhase(SystemPhase.Simulation, 2);
         var key = zone.World.Entities.Key(player);
         zone.Variables.SetNumber(VariableScope.Character, key.Value, "bridge.planks", 5);
-        zone.RunPhase(SystemPhase.GlobalDomain, 1);
+        zone.RunPhase(SystemPhase.GlobalDomain, 3);
 
         Assert.Equal(1, Kills(zone, player, errand, objective: 0));
         Assert.Equal(0, Kills(zone, player, errand, objective: 1));
@@ -432,7 +435,7 @@ public sealed class QuestSystemTests
 
         // A variable goal follows the variable; a place once reached stays reached.
         zone.Variables.SetNumber(VariableScope.Character, key.Value, "bridge.planks", 2);
-        zone.RunPhase(SystemPhase.GlobalDomain, 2);
+        zone.RunPhase(SystemPhase.GlobalDomain, 4);
         Assert.Equal(2, Kills(zone, player, errand, objective: 2));
     }
 
