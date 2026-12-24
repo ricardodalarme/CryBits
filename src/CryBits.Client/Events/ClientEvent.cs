@@ -273,16 +273,26 @@ public readonly record struct ClientEvent(
     /// <summary>Where the effect happens, for <see cref="ClientEventKind.VisualCue"/>.</summary>
     public WorldPosition At { get; init; }
 
+    /// <summary>Whether a visual cue waits for the swing of its source to land.</summary>
+    public bool OnBlow { get; init; }
+
     /// <summary>Creates a visual cue.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
     /// <param name="entity">The character it is on, or empty for a place.</param>
     /// <param name="visual">The effect.</param>
     /// <param name="at">Where it happens.</param>
     /// <param name="source">The character who caused it, where a beam starts.</param>
+    /// <param name="onBlow">Whether it waits for the swing of <paramref name="source"/> to land.</param>
     /// <returns>The event.</returns>
     public static ClientEvent VisualCue(
-        ulong serverTick, EntityKey entity, ContentId<VisualEffectDefinition> visual, WorldPosition at, EntityKey source = default) =>
-        new(ClientEventKind.VisualCue, serverTick, entity, source, 0, 0, 0, default, default, null) { Visual = visual, At = at };
+        ulong serverTick, EntityKey entity, ContentId<VisualEffectDefinition> visual, WorldPosition at,
+        EntityKey source = default, bool onBlow = false) =>
+        new(ClientEventKind.VisualCue, serverTick, entity, source, 0, 0, 0, default, default, null)
+        {
+            Visual = visual,
+            At = at,
+            OnBlow = onBlow,
+        };
 
     /// <summary>Creates a spell event. <c>Detail</c> is the kind and <c>Message</c> the spell identity.</summary>
     /// <param name="serverTick">The authoritative tick.</param>

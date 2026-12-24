@@ -169,4 +169,4 @@ public readonly partial record struct DialogueClosed(uint Entity, ulong Tick);
 /// character who caused it, or zero.
 /// </summary>
 [Message("rpg.visual_cue")]
-public readonly partial record struct VisualCue(uint Entity, Guid Visual, int X, int Y, ulong Tick, uint From);
+public readonly partial record struct VisualCue(uint Entity, Guid Visual, int X, int Y, ulong Tick, uint From, bool OnBlow = false);

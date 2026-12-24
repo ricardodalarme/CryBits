@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -90,23 +91,9 @@ public sealed class VisualStage
             Source = source,
             From = sourceAt is { } start ? new VisualSource(start, start) : null,
         };
-        if (_playing.Count >= Capacity)
+        if (!MakeRoom(started, evictEqual: true))
         {
-            var least = 0;
-            for (var index = 1; index < _playing.Count; index++)
-            {
-                if (Rank(_playing[index]) < Rank(_playing[least]))
-                {
-                    least = index;
-                }
-            }
-
-            if (Rank(_playing[least]) > Rank(started))
-            {
-                return;
-            }
-
-            _playing.RemoveAt(least);
+            return;
         }
 
         _playing.Add(started);
@@ -116,6 +103,128 @@ public sealed class VisualStage
         {
             _glows.Add(new Glow(effect, subject, at.Center) { AgeMs = -effect.LightStartMs });
         }
+    }
+
+    /// <summary>
+    /// Keeps a lasting effect playing. Call it every frame for as long as the thing lasts, then
+    /// <see cref="ReleaseUnheld"/>. A lasting effect never shakes or flashes the screen.
+    /// </summary>
+    /// <param name="key">Which lasting effect this is.</param>
+    /// <param name="effect">The effect, played over and over.</param>
+    /// <param name="at">Where it is now.</param>
+    /// <param name="driftX">How far right it moves every millisecond, so that a trail stays behind.</param>
+    /// <param name="driftY">How far down it moves every millisecond.</param>
+    /// <returns>Whether it is playing; there may be no room for it.</returns>
+    public bool Hold(
+        in VisualHoldKey key, VisualEffectDefinition effect, in VisualAnchors at,
+        double driftX = 0, double driftY = 0)
+    {
+        ArgumentNullException.ThrowIfNull(effect);
+        if (effect.DurationMs <= 0)
+        {
+            return false;
+        }
+
+        foreach (var playing in _playing)
+        {
+            if (playing.Key == key && playing.StopMs == double.PositiveInfinity)
+            {
+                playing.Held = true;
+                playing.Now = at;
+                playing.DriftX = driftX;
+                playing.DriftY = driftY;
+                foreach (var glow in _glows)
+                {
+                    if (glow.Key == key)
+                    {
+                        glow.At = at.Center;
+                    }
+                }
+
+                return true;
+            }
+        }
+
+        var started = new Playing(effect, SeedFor(key), key.Owner, at)
+        {
+            Now = at,
+            Key = key,
+            Held = true,
+            DriftX = driftX,
+            DriftY = driftY,
+        };
+        // Lasting effects never push each other out, or they would start over every frame.
+        if (!MakeRoom(started, evictEqual: false))
+        {
+            return false;
+        }
+
+        _playing.Add(started);
+        if (effect.LightRadius > 0 && _glows.Count < Capacity)
+        {
+            _glows.Add(new Glow(effect, key.Owner, at.Center) { AgeMs = -effect.LightStartMs, Key = key });
+        }
+
+        return true;
+    }
+
+    /// <summary>Stops the lasting effects that were not held since the last call; their pieces finish.</summary>
+    public void ReleaseUnheld()
+    {
+        foreach (var playing in _playing)
+        {
+            if (playing.Key is null || playing.StopMs != double.PositiveInfinity)
+            {
+                continue;
+            }
+
+            if (!playing.Held)
+            {
+                playing.StopMs = playing.AgeMs;
+                foreach (var glow in _glows)
+                {
+                    if (glow.Key == playing.Key)
+                    {
+                        glow.Release();
+                    }
+                }
+            }
+
+            playing.Held = false;
+        }
+    }
+
+    private static uint SeedFor(in VisualHoldKey key)
+    {
+        Span<byte> bytes = stackalloc byte[16];
+        _ = key.Cause.TryWriteBytes(bytes);
+        return ArtMath.Scramble(BinaryPrimitives.ReadUInt32LittleEndian(bytes) ^ (uint)key.Serial);
+    }
+
+    private bool MakeRoom(Playing coming, bool evictEqual)
+    {
+        if (_playing.Count < Capacity)
+        {
+            return true;
+        }
+
+        var least = 0;
+        for (var index = 1; index < _playing.Count; index++)
+        {
+            if (Rank(_playing[index]) < Rank(_playing[least]))
+            {
+                least = index;
+            }
+        }
+
+        var difference = Rank(_playing[least]) - Rank(coming);
+        if (difference > 0 || (difference == 0 && !evictEqual))
+        {
+            return false;
+        }
+
+        _playing.RemoveAt(least);
+        return true;
     }
 
     /// <summary>Stops every effect.</summary>
@@ -136,6 +245,17 @@ public sealed class VisualStage
         {
             var playing = _playing[index];
             playing.AgeMs += Math.Max(0, seconds) * 1000;
+            if (playing.Key is not null)
+            {
+                // Held effects are placed by whoever holds them; released ones finish where they are.
+                if (playing.AgeMs - playing.StopMs >= playing.Effect.DurationMs)
+                {
+                    _playing.RemoveAt(index);
+                }
+
+                continue;
+            }
+
             if (playing.AgeMs >= playing.Effect.DurationMs)
             {
                 _playing.RemoveAt(index);
@@ -195,7 +315,8 @@ public sealed class VisualStage
                 var reduced = LessEffects && !IsViewers(playing);
                 var drawn = VisualEffectField.Add(
                     into, playing.Effect, playing.Seed, playing.AgeMs, playing.Origin, playing.Now, pixel, assets,
-                    reduced ? Math.Min(left, fewer) : left, reduced ? 3 : 1, ReduceFlashing, playing.From);
+                    reduced ? Math.Min(left, fewer) : left, reduced ? 3 : 1, ReduceFlashing, playing.From,
+                    playing.Key is null ? null : new VisualRepeat(playing.StopMs, playing.DriftX, playing.DriftY));
                 left -= drawn;
                 fewer -= reduced ? drawn : 0;
             }
@@ -256,7 +377,7 @@ public sealed class VisualStage
         foreach (var playing in _playing)
         {
             var effect = playing.Effect;
-            if (effect.FlashOpacity <= 0 || playing.AgeMs >= effect.FlashMs || !IsViewers(playing))
+            if (playing.Key is not null || effect.FlashOpacity <= 0 || playing.AgeMs >= effect.FlashMs || !IsViewers(playing))
             {
                 continue;
             }
@@ -303,7 +424,7 @@ public sealed class VisualStage
         foreach (var playing in _playing)
         {
             var effect = playing.Effect;
-            if (effect.ShakePixels <= 0 || playing.AgeMs >= effect.ShakeMs || !IsViewers(playing))
+            if (playing.Key is not null || effect.ShakePixels <= 0 || playing.AgeMs >= effect.ShakeMs || !IsViewers(playing))
             {
                 continue;
             }
@@ -341,7 +462,32 @@ public sealed class VisualStage
 
     private sealed class Glow(VisualEffectDefinition effect, EntityKey subject, WorldPosition at)
     {
-        private readonly double _holdMs = Math.Max(effect.LightMs, 2 * LightRiseMs);
+        private double _holdMs = Math.Max(effect.LightMs, 2 * LightRiseMs);
+        private bool _lasting;
+
+        public VisualHoldKey? Key
+        {
+            get;
+            init
+            {
+                field = value;
+                if (value is not null)
+                {
+                    _lasting = true;
+                    _holdMs = double.PositiveInfinity;
+                }
+            }
+        }
+
+        // A lasting light goes out once, but never before it has fully come on.
+        public void Release()
+        {
+            if (_lasting)
+            {
+                _lasting = false;
+                _holdMs = Math.Max(AgeMs, 2 * LightRiseMs);
+            }
+        }
 
         public VisualEffectDefinition Effect { get; } = effect;
 
@@ -381,12 +527,24 @@ public sealed class VisualStage
 
         public VisualSource? From { get; set; }
 
+        public VisualHoldKey? Key { get; init; }
+
+        public bool Held { get; set; }
+
+        public double StopMs { get; set; } = double.PositiveInfinity;
+
+        public double DriftX { get; set; }
+
+        public double DriftY { get; set; }
+
         private int? _reach;
 
         // Both where it started and where its character is now: parts may follow or stay.
         public bool CanReach(in RectF view, int pixel, AssetCatalog? assets)
         {
-            var reach = (_reach ??= VisualEffectField.Reach(Effect, assets)) * pixel;
+            // A trail reaches as far back as its place moved while a piece lived.
+            var trail = (DriftX == 0 && DriftY == 0) ? 0 : (int)(Math.Max(Math.Abs(DriftX), Math.Abs(DriftY)) * Effect.DurationMs);
+            var reach = ((_reach ??= VisualEffectField.Reach(Effect, assets)) * pixel) + trail;
             return Touches(view, Origin, reach) || Touches(view, Now, reach) || (From is { } source && Crosses(view, source.Now, Now, reach));
         }
 

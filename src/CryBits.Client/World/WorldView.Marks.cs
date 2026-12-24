@@ -13,7 +13,8 @@ namespace CryBits.Client.World;
 /// <param name="Sound">The sound, or empty for the step sound of the map.</param>
 /// <param name="Subject">Who makes it.</param>
 /// <param name="At">Where.</param>
-internal readonly record struct MarkSound(AssetId Sound, EntityKey Subject, WorldPosition At);
+/// <param name="Wait">The seconds until it is due.</param>
+internal readonly record struct MarkSound(AssetId Sound, EntityKey Subject, WorldPosition At, float Wait = 0);
 
 // What a maker marked on the steps of an animation: sounds, effects and when the blow lands.
 internal sealed partial class WorldView
@@ -38,12 +39,14 @@ internal sealed partial class WorldView
             ? AnimationMarks.HitDelayTicks(body, CharacterAnimationPlayer.DirectionIndex(sheet.Directions, entity)) / 30.0
             : 0;
 
-    /// <summary>The seconds a damage waits: only a blow that reaches its target has a marked step.</summary>
+    /// <summary>The seconds a damage or what it shows waits: only a blow that reaches its target has a marked step.</summary>
     public double HitDelaySeconds(in ClientEvent raised) =>
         raised is { Kind: ClientEventKind.Damage, Source: DamageSource.Swing }
         && (HitOutcome)raised.Detail != HitOutcome.Heal
             ? HitDelaySeconds(raised.Subject)
-            : 0;
+            : raised is { Kind: ClientEventKind.VisualCue, OnBlow: true }
+                ? HitDelaySeconds(raised.Target)
+                : 0;
 
     private AssetDescriptor? BodyOf(ReplicaEntity entity) =>
         _content.Assets.TryGet(CharacterLookResolver.BodySheet(entity, _content.Definitions), out var asset)
@@ -107,7 +110,11 @@ internal sealed partial class WorldView
             return false;
         }
 
-        _animationCues.Swing(raised, _animationTick);
+        if (raised.Kind == ClientEventKind.Damage)
+        {
+            _animationCues.Swing(raised, _animationTick);
+        }
+
         _landing.Add((wait, raised));
         return true;
     }
@@ -124,7 +131,11 @@ internal sealed partial class WorldView
             }
 
             _landing.RemoveAt(index--);
-            _animationCues.Flinch(raised, _animationTick);
+            if (raised.Kind == ClientEventKind.Damage)
+            {
+                _animationCues.Flinch(raised, _animationTick);
+            }
+
             StartVisual(raised);
             Feedback.Show(_labels, raised, player, Words, HideSmallNumbers && IsSmallHit(raised));
         }

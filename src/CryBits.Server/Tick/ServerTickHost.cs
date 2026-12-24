@@ -1363,6 +1363,12 @@ public sealed partial class ServerTickHost :
             EmitFact(entry, spells[index]);
         }
 
+        var damage = batch.Read<DamageDealtEvent>();
+        for (var index = 0; index < damage.Length; index++)
+        {
+            EmitFact(entry, damage[index]);
+        }
+
         // Bounded per observer, so a crowd of effects cannot fill the reliable channel.
         var visuals = batch.Read<VisualCueEvent>();
         var sent = 0;
@@ -1373,12 +1379,6 @@ public sealed partial class ServerTickHost :
                 SendEvent(entry, entry.Emitter.EmitAsync(visuals[index]));
                 sent++;
             }
-        }
-
-        var damage = batch.Read<DamageDealtEvent>();
-        for (var index = 0; index < damage.Length; index++)
-        {
-            EmitFact(entry, damage[index]);
         }
 
         var died = batch.Read<EntityDiedEvent>();

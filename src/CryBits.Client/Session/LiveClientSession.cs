@@ -1769,7 +1769,8 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
                         visual.Entity == 0 ? EntityKey.Empty : KeyFor(visual.Entity),
                         new ContentId<VisualEffectDefinition>(visual.Visual),
                         new WorldPosition(visual.X, visual.Y),
-                        visual.From == 0 ? EntityKey.Empty : KeyFor(visual.From)));
+                        visual.From == 0 ? EntityKey.Empty : KeyFor(visual.From),
+                        visual.OnBlow));
                     _eventCount++;
                 }
 

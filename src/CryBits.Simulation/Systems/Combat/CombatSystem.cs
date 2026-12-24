@@ -459,6 +459,7 @@ public sealed class CombatSystem : ISystem
                 shot.Y + (shot.VelocityY * length / profile.ProjectileSpeed));
             if (_collision!.IsBlocked(shot.Map, next.ToTile()))
             {
+                ImpactCues.At(context, profile.ImpactVisual, shot.Map, new WorldPosition(shot.X, shot.Y), shooter);
                 return default;
             }
 
@@ -471,7 +472,13 @@ public sealed class CombatSystem : ISystem
             }
         }
 
-        return shot.Remaining > 0 ? shot : default;
+        if (shot.Remaining > 0)
+        {
+            return shot;
+        }
+
+        ImpactCues.At(context, profile.ImpactVisual, shot.Map, new WorldPosition(shot.X, shot.Y), shooter);
+        return default;
     }
 
     private CryBits.Core.Ids.EntityHandle FirstInTheWay(
@@ -649,6 +656,12 @@ public sealed class CombatSystem : ISystem
         }
 
         FightRules.RecordHit(context.Content, world, context.Tick, attacker, target);
+        if (landed)
+        {
+            ImpactCues.On(
+                context, world, attack?.ImpactVisual, target, attacker,
+                onBlow: attack is not { Shape: WeaponShape.Projectile });
+        }
 
         DamageResolver.Emit(
             context.Events,
