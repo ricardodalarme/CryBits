@@ -1168,6 +1168,9 @@ internal static class DefinitionSectionReader
                 case 9:
                     builder.Add(new NoticeCommand(new LocalizationKey(reader.ReadString())));
                     break;
+                case 11:
+                    builder.Add(new CallCommand(new ContentId<EventDefinition>(reader.ReadGuid())));
+                    break;
                 case 10:
                     builder.Add(new SoundCommand(new AssetId(reader.ReadGuid())));
                     break;

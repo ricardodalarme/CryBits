@@ -1127,6 +1127,10 @@ internal static class ContentSectionWriters
                     writer.WriteByte(7);
                     WriteCommands(writer, loop.Commands, registry);
                     break;
+                case CallCommand call:
+                    writer.WriteByte(11);
+                    writer.WriteGuid(call.Event.Value);
+                    break;
                 case BreakCommand:
                     writer.WriteByte(8);
                     break;

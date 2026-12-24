@@ -251,7 +251,7 @@ public readonly record struct ClientEvent(
             return null;
         }
 
-        var program = EventProgram.Compile(definition.Pages[Amount].Commands);
+        var program = EventProgram.Compile(definition.Pages[Amount].Commands, content.Definitions.Events);
         return (uint)Detail < (uint)program.Length ? program[Detail].Command : null;
     }
 

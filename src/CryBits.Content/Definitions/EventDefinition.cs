@@ -15,6 +15,9 @@ public enum EventTrigger : byte
 
     /// <summary>The player walks off its area.</summary>
     Leave = 2,
+
+    /// <summary>Runs when a player arrives at the map, joining the game included.</summary>
+    Arrive = 3,
 }
 
 /// <summary>Where an event picture is drawn compared with characters.</summary>
@@ -135,6 +138,12 @@ public sealed record EndCommand : EventCommand;
 /// <summary>Runs its commands over and over until a <see cref="BreakCommand"/> or the end of the event.</summary>
 /// <param name="Commands">The commands repeated.</param>
 public sealed record RepeatCommand(ImmutableArray<EventCommand> Commands) : EventCommand;
+
+/// <summary>
+/// Runs the commands of another event's first page here, so that what many events share is written once.
+/// </summary>
+/// <param name="Event">The shared event.</param>
+public sealed record CallCommand(ContentId<EventDefinition> Event) : EventCommand;
 
 /// <summary>Leaves the innermost <see cref="RepeatCommand"/>.</summary>
 public sealed record BreakCommand : EventCommand;

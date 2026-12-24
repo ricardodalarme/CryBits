@@ -441,6 +441,16 @@ public sealed class EventSystem : ISystem
         for (var index = 0; index < map.Events.Length; index++)
         {
             var placement = map.Events[index];
+            if (arrived
+                && views.PageOf(index) is >= 0 and var seen
+                && context.Content.Definitions.Events.TryGet(placement.Event, out var welcome)
+                && seen < welcome.Pages.Length
+                && welcome.Pages[seen].Trigger == EventTrigger.Arrive)
+            {
+                // One event runs at a time: a second one here waits for the next arrival.
+                Start(context, actor, key, placement, welcome, seen, session, out _);
+            }
+
             var inside = Area(placement).Contains(position.World);
             var was = session.Standing.Contains(placement.Key);
             if (inside == was)
@@ -676,7 +686,7 @@ public sealed class EventSystem : ISystem
 
         if (!_programs.TryGetValue(page, out program))
         {
-            _programs[page] = program = EventProgram.Compile(page.Commands);
+            _programs[page] = program = EventProgram.Compile(page.Commands, context.Content.Definitions.Events);
         }
 
         return true;

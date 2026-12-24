@@ -37,6 +37,7 @@ public sealed partial class EventEditorForm : ViewModelBase
     private ImmutableArray<EventLine> _lines = [];
     private ImmutableArray<AssetId> _pictures = [];
     private ImmutableArray<AssetId> _sounds = [];
+    private ImmutableArray<ContentId<EventDefinition>> _shared = [];
 
     /// <summary>Creates the form.</summary>
     public EventEditorForm(Func<AssetId, string?>? assetName = null)
@@ -61,10 +62,10 @@ public sealed partial class EventEditorForm : ViewModelBase
 
     /// <summary>The commands that can be added.</summary>
     public IReadOnlyList<string> CommandKinds { get; } =
-        ["Say", "Choices", "Effects", "If", "Repeat", "Break", "Wait", "Notice", "Sound", "End"];
+        ["Say", "Choices", "Effects", "If", "Repeat", "Break", "Wait", "Notice", "Sound", "Call", "End"];
 
     /// <summary>What starts a page.</summary>
-    public IReadOnlyList<string> Triggers { get; } = ["Talk key", "Stepping on it", "Stepping off it"];
+    public IReadOnlyList<string> Triggers { get; } = ["Talk key", "Stepping on it", "Stepping off it", "Arriving at the map"];
 
     /// <summary>Where the picture is drawn.</summary>
     public IReadOnlyList<string> Layers { get; } = ["Same as characters", "Below characters", "Above characters"];
@@ -330,6 +331,25 @@ public sealed partial class EventEditorForm : ViewModelBase
         }
     }
 
+    /// <summary>The other events, which a command can call.</summary>
+    public IReadOnlyList<string> SharedChoices { get; private set; } = [];
+
+    /// <summary>Whether the selected line calls a shared event.</summary>
+    public bool HasCall => Line is { IsHeader: false, Command: CallCommand };
+
+    /// <summary>The event called.</summary>
+    public int CallIndex
+    {
+        get => Line?.Command is CallCommand call ? _shared.IndexOf(call.Event) : -1;
+        set
+        {
+            if (!_loading && HasCall && (uint)value < (uint)_shared.Length && value != CallIndex && Line is { } line)
+            {
+                Replace(line.Block, line.Index, new CallCommand(_shared[value]), []);
+            }
+        }
+    }
+
     /// <summary>Whether another answer can be added.</summary>
     public bool CanAddChoice => Line?.Command is ChoicesCommand question && question.Choices.Length < EventDefinition.MaxChoices;
 
@@ -478,6 +498,13 @@ public sealed partial class EventEditorForm : ViewModelBase
                 _page = Math.Clamp(_page, 0, _event.Pages.Length - 1);
             }
 
+            var others = (_draft?.Definitions.Events.Items ?? [])
+                .Where(other => other.Id != _event?.Id)
+                .Select(other => (other.Id, Name: Read(other.Name)))
+                .OrderBy(static other => other.Name, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+            _shared = [.. others.Select(static other => other.Id)];
+            SharedChoices = [.. others.Select(static other => other.Name)];
             _lines = Page is { } page ? EventCommandTree.Lines(page.Commands) : [];
             Lines = [.. _lines.Select(Describe)];
             _line = Math.Min(_line, _lines.Length - 1);
@@ -499,7 +526,7 @@ public sealed partial class EventEditorForm : ViewModelBase
                      {
                          nameof(LineIndex), nameof(HasText), nameof(Text), nameof(HasTicks), nameof(Ticks),
                          nameof(HasEffects), nameof(Effects), nameof(HasConditions), nameof(Conditions),
-                         nameof(HasSound), nameof(SoundIndex), nameof(CanAddChoice),
+                         nameof(HasSound), nameof(SoundIndex), nameof(HasCall), nameof(CallIndex), nameof(CanAddChoice),
                      })
             {
                 OnPropertyChanged(property);
@@ -657,10 +684,11 @@ public sealed partial class EventEditorForm : ViewModelBase
             "Break" => new BreakCommand(),
             "Wait" => new WaitCommand(30),
             "Notice" => new NoticeCommand(Write(default, "...", "notice", edits)),
+            "Call" => new CallCommand(_shared.IsEmpty ? default : _shared[0]),
             "Sound" => new SoundCommand(_sounds.IsEmpty ? AssetId.Empty : _sounds[0]),
             _ => new EndCommand(),
         };
-        if (command is SoundCommand { Sound.IsEmpty: true })
+        if (command is SoundCommand { Sound.IsEmpty: true } || (command is CallCommand && _shared.IsEmpty))
         {
             return;
         }
@@ -805,6 +833,7 @@ public sealed partial class EventEditorForm : ViewModelBase
             EffectsCommand effects => Sentence(effects.Effects.Select(Plain), "Do nothing"),
             IfCommand branch => "If " + Sentence(branch.Conditions.Select(static condition => condition.Describe()), "always"),
             RepeatCommand => "Repeat",
+            CallCommand call => "Run " + (_shared.IndexOf(call.Event) is var known && known >= 0 ? SharedChoices[known] : "a missing event"),
             BreakCommand => "Stop repeating",
             WaitCommand wait => FormattableString.Invariant($"Wait {wait.Ticks} ticks"),
             NoticeCommand notice => $"Notice \"{Read(notice.Text)}\"",

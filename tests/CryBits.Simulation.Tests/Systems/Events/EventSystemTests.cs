@@ -23,12 +23,15 @@ public sealed class EventSystemTests
     private const int Shared = 3;
     private const int Halves = 4;
     private const int Counter = 5;
+    private const int Welcome = 6;
 
     private static readonly ContentId<EventDefinition> ChestEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000001"));
     private static readonly ContentId<EventDefinition> GateEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000002"));
     private static readonly ContentId<EventDefinition> LeverEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000003"));
     private static readonly ContentId<EventDefinition> SharedEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000004"));
     private static readonly ContentId<EventDefinition> CounterEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000006"));
+    private static readonly ContentId<EventDefinition> WelcomeEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000007"));
+    private static readonly ContentId<EventDefinition> GiftEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000008"));
     private static readonly ContentId<EventDefinition> HalvesEvent = new(Guid.Parse("e0000000-0000-4000-8000-000000000005"));
 
     [Fact]
@@ -171,6 +174,24 @@ public sealed class EventSystemTests
     }
 
     [Fact]
+    public void A_shared_gift_is_given_on_first_arrival_only()
+    {
+        var game = new Game(welcome: true);
+        var player = game.Join(1);
+
+        game.Run(12);
+        Assert.Equal(7, game.Gold(player));
+        game.Answer(player, game.World.World.Read<EventViews>(player).Prompt.Step, EventAnswerCommand.Continue);
+        game.Run(8);
+
+        player = game.Relog(1, player);
+        game.Run(12);
+
+        Assert.Equal(7, game.Gold(player));
+        Assert.False(game.World.World.Read<EventViews>(player).Prompt.IsOpen);
+    }
+
+    [Fact]
     public void A_repeat_runs_until_its_break()
     {
         var game = new Game();
@@ -205,8 +226,8 @@ public sealed class EventSystemTests
     {
         private long _tick;
 
-        public Game(bool oneAtATime = false, bool sayFirst = false) =>
-            World = new DialogueQuestZone(Content(oneAtATime, sayFirst));
+        public Game(bool oneAtATime = false, bool sayFirst = false, bool welcome = false) =>
+            World = new DialogueQuestZone(Content(oneAtATime, sayFirst, welcome));
 
         public DialogueQuestZone World { get; }
 
@@ -300,7 +321,7 @@ public sealed class EventSystemTests
             write.Value = inventory;
         }
 
-        private static ContentSnapshot Content(bool oneAtATime, bool sayFirst)
+        private static ContentSnapshot Content(bool oneAtATime, bool sayFirst, bool welcome)
         {
             var content = Kit.NewContent();
             var map = content.Maps.Items.Single(one => one.Definition.Id == CoreSystemTestKit.Map);
@@ -315,6 +336,9 @@ public sealed class EventSystemTests
                         new EventPlacement(Placement(4), SharedEvent, new TilePosition(4, 4)),
                         new EventPlacement(Placement(5), HalvesEvent, new TilePosition(3, 5)),
                         new EventPlacement(Placement(6), CounterEvent, new TilePosition(2, 3)),
+                        .. welcome
+                            ? [new EventPlacement(Placement(7), WelcomeEvent, new TilePosition(9, 9))]
+                            : Array.Empty<EventPlacement>(),
                     ],
                 },
                 map.Chunks);
@@ -353,6 +377,24 @@ public sealed class EventSystemTests
                         ],
                     }),
                 SharedReward(oneAtATime, sayFirst),
+                Event(
+                    GiftEvent,
+                    new EventPage
+                    {
+                        Commands =
+                        [
+                            new EffectsCommand(
+                            [
+                                new GiveItemEffect(Kit.Gold, 7),
+                                new SetVariableEffect("self.welcomed", VariableScope.Character, VariableOperation.Set, 1),
+                            ]),
+                            new SayCommand(new("event.open")),
+                        ],
+                    }),
+                Event(
+                    WelcomeEvent,
+                    new EventPage { Trigger = EventTrigger.Arrive, Commands = [new CallCommand(GiftEvent)] },
+                    new EventPage { Conditions = [new VariableCondition("self.welcomed")] }),
                 Event(
                     CounterEvent,
                     new EventPage

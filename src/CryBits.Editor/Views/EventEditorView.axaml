@@ -52,6 +52,7 @@
                 Text="{Binding Text, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
             <NumericUpDown Minimum="1" Maximum="18000" AutomationProperties.Name="Wait ticks" IsVisible="{Binding HasTicks}" Value="{Binding Ticks, Mode=TwoWay}" />
             <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command sound" IsVisible="{Binding HasSound}" ItemsSource="{Binding SoundChoices}" SelectedIndex="{Binding SoundIndex, Mode=TwoWay}" />
+            <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Called event" IsVisible="{Binding HasCall}" ItemsSource="{Binding SharedChoices}" SelectedIndex="{Binding CallIndex, Mode=TwoWay}" />
             <Panel IsVisible="{Binding HasEffects}">
                 <props:RuleListView Title="Effect" Columns="{Binding EffectColumns}" Value="{Binding Effects}" />
             </Panel>
