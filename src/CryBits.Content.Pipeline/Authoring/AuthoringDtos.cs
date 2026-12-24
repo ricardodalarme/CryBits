@@ -725,6 +725,37 @@ internal sealed class NpcDto
     public List<string>? LootTables { get; set; }
 
     public string? Appears { get; set; }
+
+    public string? Title { get; set; }
+
+    public ColorDto? Tint { get; set; }
+
+    public bool? Unattackable { get; set; }
+
+    public WeaponDto? Weapon { get; set; }
+
+    public string? RareVersion { get; set; }
+
+    public int? RareChancePerMille { get; set; }
+
+    public int? LeashTiles { get; set; }
+
+    public List<BehaviorRuleDto>? Rules { get; set; }
+}
+
+internal sealed class BehaviorRuleDto
+{
+    public string? When { get; set; }
+
+    public int? Value { get; set; }
+
+    public string? Do { get; set; }
+
+    public int? Amount { get; set; }
+
+    public string? Spell { get; set; }
+
+    public int? CooldownSeconds { get; set; }
 }
 
 internal sealed class DialogueDto

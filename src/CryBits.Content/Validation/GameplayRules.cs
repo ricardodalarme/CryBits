@@ -227,6 +227,11 @@ internal static class GameplayRules
         }
 
         Check(context, definition.EquipSlot == EquipmentSlot.Weapon, source, "only an item worn in the weapon slot may set how it attacks");
+        CheckWeapon(context, weapon, source);
+    }
+
+    private static void CheckWeapon(ValidationContext context, WeaponProfile weapon, string source)
+    {
         Check(context, Enum.IsDefined(weapon.Shape), source, "the weapon shape is not defined");
         Check(context, weapon.RangeTiles is >= 1 and <= WeaponProfile.MaxTiles, source, "the weapon reach must be 1 to 32 tiles");
         Check(context, weapon.AttackTicks >= 0 && weapon.MaxTargets >= 0, source, "the attack ticks and the most targets must not be negative");
@@ -241,6 +246,25 @@ internal static class GameplayRules
     private static void ValidateNpc(ValidationContext context, NpcDefinition definition)
     {
         var source = ValidationSources.Definition("npc", definition.Id.Value);
+
+        if (definition.Weapon is { } weapon)
+        {
+            CheckWeapon(context, weapon, source);
+        }
+
+        Check(context, definition.LeashTiles >= 0, source, "the distance to give up after must not be negative");
+        Check(context, definition.RareChancePerMille is >= 0 and <= 1000, source, "the rare chance must be 0 to 1000 per mille");
+        Check(context, definition.Rules.Length <= BehaviorRule.MaxRules, source, "an NPC holds at most 12 behaviour rules");
+        foreach (var rule in definition.Rules)
+        {
+            Check(context, Enum.IsDefined(rule.When) && Enum.IsDefined(rule.Do), source, "a behaviour rule is of an unknown kind");
+            Check(context, rule.Value >= 0 && rule.Amount >= 0 && rule.CooldownSeconds >= 0, source, "a behaviour rule number must not be negative");
+            Check(
+                context,
+                rule.Do is not (BehaviorDo.CastSpell or BehaviorDo.HealAlly) || rule.Spell is not null,
+                source,
+                "a behaviour rule that casts needs a spell");
+        }
 
         foreach (var table in definition.LootTables)
         {

@@ -43,6 +43,12 @@ public static class FightRules
         ArgumentNullException.ThrowIfNull(world);
         reason = CommandRejectionReason.SafeArea;
 
+        if (attacker != target && IsUntouchable(content, world, target))
+        {
+            reason = CommandRejectionReason.TargetProtected;
+            return false;
+        }
+
         if (attacker == target || !IsPlayer(world, attacker) || !IsPlayer(world, target))
         {
             return true;
@@ -84,6 +90,15 @@ public static class FightRules
         return !world.Has<CombatComponent>(target)
             || world.Read<CombatComponent>(target).ProtectedUntilTick <= tick.Tick.Value;
     }
+
+    /// <summary>Whether an NPC cannot be harmed at all: by its definition, or while it walks back.</summary>
+    internal static bool IsUntouchable(ContentSnapshot content, World world, EntityHandle target) =>
+        !target.IsNone
+        && world.Entities.IsAlive(target)
+        && world.Components.TryGet<NpcState>(out _)
+        && world.Has<NpcState>(target)
+        && ((content.Definitions.Npcs.TryGet(world.Read<NpcState>(target).Definition, out var npc) && npc.Unattackable)
+            || (world.Components.TryGet<NpcMind>(out _) && world.Has<NpcMind>(target) && world.Read<NpcMind>(target).Returning));
 
     /// <summary>
     /// Whether a player stands in a safe place and has not attacked anyone, for harm whose author is gone.

@@ -793,6 +793,16 @@ internal static class DefinitionSectionReader
                 npcTables.Add(new ContentId<LootTableDefinition>(RequireIdentity(reader.ReadGuid(), "npc loot table")));
             }
 
+            var title = ReadOptionalString(ref reader);
+            var tint = new LookTint(reader.ReadByte(), reader.ReadByte(), reader.ReadByte(), reader.ReadByte());
+            var unattackable = reader.ReadBool();
+            var npcWeapon = ReadWeapon(ref reader);
+            var hasRare = reader.ReadBool();
+            var rareId = reader.ReadGuid();
+            var rareChance = reader.ReadInt32();
+            var leash = reader.ReadInt32();
+            var npcRules = ReadRules(ref reader);
+
             builder.Add(
                 new NpcDefinition
                 {
@@ -808,6 +818,14 @@ internal static class DefinitionSectionReader
                     ExperienceReward = experience,
                     Drops = drops.MoveToImmutable(),
                     LootTables = npcTables.MoveToImmutable(),
+                    Title = title,
+                    Tint = tint,
+                    Unattackable = unattackable,
+                    Weapon = npcWeapon,
+                    RareVersion = hasRare ? new ContentId<NpcDefinition>(RequireIdentity(rareId, "npc rare version")) : null,
+                    RareChancePerMille = rareChance,
+                    LeashTiles = leash,
+                    Rules = npcRules,
                     Dialogue = dialogue,
                     Shop = shop,
                     RespawnSeconds = respawnSeconds,
@@ -819,6 +837,33 @@ internal static class DefinitionSectionReader
         }
 
         return builder.MoveToImmutable();
+    }
+
+    private static ImmutableArray<BehaviorRule> ReadRules(ref SectionPayloadReader reader)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 15);
+        var rules = ImmutableArray.CreateBuilder<BehaviorRule>(checked((int)count));
+        for (var i = 0; i < count; i++)
+        {
+            var when = ReadEnumValue<BehaviorWhen>(reader.ReadByte(), "behaviour condition", reader.Offset);
+            var value = reader.ReadInt32();
+            var does = ReadEnumValue<BehaviorDo>(reader.ReadByte(), "behaviour action", reader.Offset);
+            var amount = reader.ReadInt32();
+            var hasSpell = reader.ReadBool();
+            var spell = reader.ReadGuid();
+            rules.Add(new BehaviorRule
+            {
+                When = when,
+                Value = value,
+                Do = does,
+                Amount = amount,
+                Spell = hasSpell ? new ContentId<SpellDefinition>(RequireIdentity(spell, "behaviour spell")) : null,
+                CooldownSeconds = reader.ReadInt32(),
+            });
+        }
+
+        return rules.MoveToImmutable();
     }
 
     private static ImmutableArray<ShopDefinition> ReadShops(ref SectionPayloadReader reader)

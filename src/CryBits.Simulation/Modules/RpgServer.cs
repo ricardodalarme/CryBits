@@ -229,6 +229,7 @@ public sealed class RpgServer : IServerModule
                 name: "rpg.spells"),
             static s => s.AddSystem<AggroSystem>(name: "rpg.aggro"),
             static s => s.AddSystem<NpcBrainSystem>(name: "rpg.npc_brain"),
+            static s => s.AddSystem<ThreatSystem>(name: "rpg.threat"),
             static s => s.AddSystem<VitalsRegenSystem>(name: "rpg.vitals_regen"),
             static s => s.AddSystem<CustomVitalsSystem>(name: "rpg.custom_vitals"),
             static s => s.AddSystem<HotbarSystem>(name: "rpg.hotbar"),

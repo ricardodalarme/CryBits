@@ -1,0 +1,159 @@
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
+
+namespace CryBits.Contracts.Components;
+
+/// <summary>How angry an NPC is at one foe.</summary>
+/// <param name="Foe">Who hurt it, or <see cref="EntityHandle.None"/> for a free slot.</param>
+/// <param name="Amount">How much.</param>
+public readonly record struct ThreatEntry(EntityHandle Foe, int Amount);
+
+/// <summary>What an NPC remembers between ticks while it follows its behaviour rules.</summary>
+public readonly struct NpcMind : IEquatable<NpcMind>
+{
+    /// <summary>The most foes remembered at once.</summary>
+    public const int ThreatCapacity = 6;
+
+    private readonly ThreatBuffer _threat;
+    private readonly ReadyBuffer _ready;
+
+    private NpcMind(
+        ContentId<SpellDefinition> spell,
+        EntityHandle spellTarget,
+        int rule,
+        bool returning,
+        ThreatBuffer threat,
+        ReadyBuffer ready)
+    {
+        Spell = spell;
+        SpellTarget = spellTarget;
+        Rule = rule;
+        Returning = returning;
+        _threat = threat;
+        _ready = ready;
+    }
+
+    /// <summary>An NPC with nothing on its mind.</summary>
+    public static NpcMind Empty => new(default, EntityHandle.None, -1, false, EmptyThreat(), default);
+
+    /// <summary>The spell the current rule wants cast, or empty.</summary>
+    public ContentId<SpellDefinition> Spell { get; }
+
+    /// <summary>Who <see cref="Spell"/> is aimed at.</summary>
+    public EntityHandle SpellTarget { get; }
+
+    /// <summary>The position of the rule being followed, or -1.</summary>
+    public int Rule { get; }
+
+    /// <summary>Whether it gave up a fight and is walking back.</summary>
+    public bool Returning { get; }
+
+    /// <summary>The foes and how angry it is at each; free slots have no foe.</summary>
+    public ReadOnlySpan<ThreatEntry> Threat => _threat.AsReadOnlySpan();
+
+    /// <summary>The tick a rule can be used again.</summary>
+    /// <param name="rule">The position of the rule.</param>
+    public long ReadyAt(int rule) => _ready[rule];
+
+    /// <summary>Returns a copy following a rule and wanting a spell.</summary>
+    public NpcMind Following(int rule, ContentId<SpellDefinition> spell, EntityHandle spellTarget) =>
+        new(spell, spellTarget, rule, Returning, _threat, _ready);
+
+    /// <summary>Returns a copy in which a rule is skipped until a tick.</summary>
+    public NpcMind Resting(int rule, long until)
+    {
+        var ready = _ready;
+        ready[rule] = until;
+        return new(Spell, SpellTarget, Rule, Returning, _threat, ready);
+    }
+
+    /// <summary>Returns a copy that gave up every fight, or finished walking back.</summary>
+    public NpcMind GivingUp(bool returning) => new(default, EntityHandle.None, -1, returning, EmptyThreat(), _ready);
+
+    /// <summary>Returns a copy angrier at a foe. When every slot is taken the least feared is forgotten.</summary>
+    public NpcMind Angered(EntityHandle foe, int amount)
+    {
+        var threat = _threat;
+        var slot = -1;
+        for (var index = 0; index < ThreatCapacity; index++)
+        {
+            if (threat[index].Foe == foe)
+            {
+                slot = index;
+                break;
+            }
+
+            if (slot < 0 || threat[index].Amount < threat[slot].Amount)
+            {
+                slot = index;
+            }
+        }
+
+        var before = threat[slot].Foe == foe ? threat[slot].Amount : 0;
+        threat[slot] = new ThreatEntry(foe, (int)Math.Min((long)before + Math.Max(amount, 1), int.MaxValue));
+        return new(Spell, SpellTarget, Rule, Returning, threat, _ready);
+    }
+
+    /// <summary>Returns a copy without one foe.</summary>
+    public NpcMind Forgetting(EntityHandle foe)
+    {
+        var threat = _threat;
+        for (var index = 0; index < ThreatCapacity; index++)
+        {
+            if (threat[index].Foe == foe)
+            {
+                threat[index] = new ThreatEntry(EntityHandle.None, 0);
+            }
+        }
+
+        return new(Spell, SpellTarget, Rule, Returning, threat, _ready);
+    }
+
+    /// <inheritdoc />
+    public bool Equals(NpcMind other) =>
+        Spell == other.Spell && SpellTarget == other.SpellTarget && Rule == other.Rule && Returning == other.Returning
+        && Threat.SequenceEqual(other.Threat)
+        && ((ReadOnlySpan<long>)_ready).SequenceEqual(other._ready);
+
+    /// <inheritdoc />
+    public override bool Equals(object? obj) => obj is NpcMind other && Equals(other);
+
+    /// <inheritdoc />
+    public override int GetHashCode() => HashCode.Combine(Spell, SpellTarget, Rule, Returning);
+
+    /// <summary>Compares two minds.</summary>
+    public static bool operator ==(NpcMind left, NpcMind right) => left.Equals(right);
+
+    /// <summary>Compares two minds.</summary>
+    public static bool operator !=(NpcMind left, NpcMind right) => !left.Equals(right);
+
+    // A default handle is a real entity, so free slots say so.
+    private static ThreatBuffer EmptyThreat()
+    {
+        var threat = default(ThreatBuffer);
+        for (var index = 0; index < ThreatCapacity; index++)
+        {
+            threat[index] = new ThreatEntry(EntityHandle.None, 0);
+        }
+
+        return threat;
+    }
+
+    [InlineArray(ThreatCapacity)]
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ThreatBuffer
+    {
+        private ThreatEntry _element0;
+
+        public readonly ReadOnlySpan<ThreatEntry> AsReadOnlySpan() =>
+            MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in _element0), ThreatCapacity);
+    }
+
+    [InlineArray(BehaviorRule.MaxRules)]
+    private struct ReadyBuffer
+    {
+        private long _element0;
+    }
+}

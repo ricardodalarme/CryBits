@@ -16,6 +16,40 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     private readonly ImmutableArray<DamageResistance> _resistances = [];
     private readonly ImmutableArray<ContentId<LootTableDefinition>> _lootTables = [];
 
+    private readonly ImmutableArray<BehaviorRule> _rules = [];
+
+    /// <summary>The title shown under the name, or <see langword="null"/> for none.</summary>
+    public LocalizationKey? Title { get; init; }
+
+    /// <summary>The colour the sprite is multiplied with.</summary>
+    public LookTint Tint { get; init; } = LookTint.White;
+
+    /// <summary>Whether no attack or spell can harm the NPC.</summary>
+    [DisplayName("Cannot be attacked")]
+    public bool Unattackable { get; init; }
+
+    /// <summary>How the NPC attacks, or <see langword="null"/> to hit the tile in front.</summary>
+    public WeaponProfile? Weapon { get; init; }
+
+    /// <summary>A stronger kind that sometimes appears in this one's place.</summary>
+    [DisplayName("Rare version")]
+    public ContentId<NpcDefinition>? RareVersion { get; init; }
+
+    /// <summary>The chance per thousand appearances of the rare version.</summary>
+    [DisplayName("Rare chance ‰")]
+    public int RareChancePerMille { get; init; }
+
+    /// <summary>The behaviour rules, read in order; empty uses the basic <see cref="Behavior"/>.</summary>
+    public ImmutableArray<BehaviorRule> Rules
+    {
+        get => _rules;
+        init => _rules = ContentArrays.Normalize(value);
+    }
+
+    /// <summary>How far from where it appeared the NPC gives up a fight; zero never does.</summary>
+    [DisplayName("Gives up after (tiles)")]
+    public int LeashTiles { get; init; }
+
     /// <summary>The asset used to render the NPC.</summary>
     public required AssetId Sprite { get; init; }
 

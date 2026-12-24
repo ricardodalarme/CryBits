@@ -67,6 +67,8 @@ namespace CryBits.Simulation.Systems.Spawning;
         typeof(CombatComponent),
         typeof(ZoneTransfer),
         typeof(SpawnComponent),
+        typeof(NpcMind),
+        typeof(Spellbook),
     ],
     After = [typeof(Death.DeathSystem)],
     Cadence = 1)]
@@ -125,8 +127,15 @@ public sealed class NpcRespawnSystem : ISystem
         MapId spawnMap,
         TilePosition tile)
     {
+        // The kind that was placed decides again which version appears.
+        var kind = world.Has<SpawnComponent>(handle) ? spawn.Definition : npc.Definition;
+        var appearing = context.Content.Definitions.Npcs.TryGet(kind, out var placed)
+            ? NpcKit.Pick(context, placed, (ulong)(uint)handle.Index)
+            : null;
+        var next = appearing is null ? npc : npc with { Definition = appearing.Id };
+
         var vitals = world.Read<VitalsComponent>(handle);
-        var restoredVitals = RestoreVitals(context, npc, vitals);
+        var restoredVitals = RestoreVitals(context, next, vitals);
 
         using (var write = world.Write<VitalsComponent>(handle))
         {
@@ -174,14 +183,32 @@ public sealed class NpcRespawnSystem : ISystem
 
         if (world.Has<SpawnComponent>(handle))
         {
-            var resolved = ResolveRespawnSeconds(context, npc, spawn, spawnMap);
+            var resolved = ResolveRespawnSeconds(context, npc with { Definition = kind }, spawn, spawnMap);
             using var write = world.Write<SpawnComponent>(handle);
             write.Value = spawn with { RespawnSeconds = resolved, SpawnMap = spawnMap };
         }
 
         using (var write = world.Write<NpcState>(handle))
         {
-            write.Value = npc with { Target = EntityHandle.None, RespawnTick = 0 };
+            write.Value = next with { Target = EntityHandle.None, RespawnTick = 0 };
+        }
+
+        if (world.Has<NpcMind>(handle))
+        {
+            using var write = world.Write<NpcMind>(handle);
+            write.Value = NpcMind.Empty;
+        }
+
+        if (appearing is not null && world.Has<Spellbook>(handle))
+        {
+            using var write = world.Write<Spellbook>(handle);
+            write.Value = NpcKit.Book(appearing);
+        }
+
+        if (appearing is not null && world.Has<MovementComponent>(handle))
+        {
+            using var write = world.Write<MovementComponent>(handle);
+            write.Value = write.Value with { SpeedUnitsPerTick = Math.Max(appearing.MovementSpeed, 0) };
         }
 
         var events = context.Events;

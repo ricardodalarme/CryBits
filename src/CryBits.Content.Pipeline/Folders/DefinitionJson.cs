@@ -331,18 +331,7 @@ internal static class DefinitionJson
         }
         if (value.Weapon is { } weapon)
         {
-            var profile = new JsonObject
-            {
-                ["shape"] = Name(weapon.Shape),
-                ["rangeTiles"] = weapon.RangeTiles,
-                ["attackTicks"] = weapon.AttackTicks,
-                ["maxTargets"] = weapon.MaxTargets,
-                ["damagePercent"] = weapon.DamagePercent,
-                ["projectileSpeed"] = weapon.ProjectileSpeed,
-            };
-            Optional(profile, "projectileSprite", weapon.ProjectileSprite.IsEmpty ? null : weapon.ProjectileSprite.Value.ToString("D"));
-            Optional(profile, "swingSound", weapon.SwingSound.IsEmpty ? null : weapon.SwingSound.Value.ToString("D"));
-            json["weapon"] = profile;
+            json["weapon"] = WriteProfile(weapon);
         }
 
         if (value.Appearance is { } appearance)
@@ -517,6 +506,22 @@ internal static class DefinitionJson
         return json;
     }
 
+    private static JsonObject WriteProfile(WeaponProfile weapon)
+    {
+        var profile = new JsonObject
+        {
+            ["shape"] = Name(weapon.Shape),
+            ["rangeTiles"] = weapon.RangeTiles,
+            ["attackTicks"] = weapon.AttackTicks,
+            ["maxTargets"] = weapon.MaxTargets,
+            ["damagePercent"] = weapon.DamagePercent,
+            ["projectileSpeed"] = weapon.ProjectileSpeed,
+        };
+        Optional(profile, "projectileSprite", weapon.ProjectileSprite.IsEmpty ? null : weapon.ProjectileSprite.Value.ToString("D"));
+        Optional(profile, "swingSound", weapon.SwingSound.IsEmpty ? null : weapon.SwingSound.Value.ToString("D"));
+        return profile;
+    }
+
     private static JsonObject Write(NpcDefinition value)
     {
         var json = Head(value.Id.Value, value.Name.Value, value.Description?.Value);
@@ -574,6 +579,66 @@ internal static class DefinitionJson
         if (!value.LootTables.IsDefaultOrEmpty)
         {
             json["lootTables"] = Array(value.LootTables, static table => JsonValue.Create(table.Value.ToString("D")));
+        }
+
+        Optional(json, "title", value.Title?.Value);
+        if (value.Tint != LookTint.White)
+        {
+            json["tint"] = WriteColor(value.Tint);
+        }
+
+        if (value.Unattackable)
+        {
+            json["unattackable"] = true;
+        }
+
+        if (value.Weapon is { } weapon)
+        {
+            json["weapon"] = WriteProfile(weapon);
+        }
+
+        if (value.RareVersion is { } rare)
+        {
+            json["rareVersion"] = rare.Value.ToString("D");
+        }
+
+        if (value.RareChancePerMille != 0)
+        {
+            json["rareChancePerMille"] = value.RareChancePerMille;
+        }
+
+        if (value.LeashTiles != 0)
+        {
+            json["leashTiles"] = value.LeashTiles;
+        }
+
+        if (!value.Rules.IsEmpty)
+        {
+            json["rules"] = Array(value.Rules, static rule =>
+            {
+                var entry = new JsonObject { ["when"] = Name(rule.When), ["do"] = Name(rule.Do) };
+                if (rule.Value != 0)
+                {
+                    entry["value"] = rule.Value;
+                }
+
+                if (rule.Amount != 0)
+                {
+                    entry["amount"] = rule.Amount;
+                }
+
+                if (rule.Spell is { } spell)
+                {
+                    entry["spell"] = spell.Value.ToString("D");
+                }
+
+                if (rule.CooldownSeconds != 0)
+                {
+                    entry["cooldownSeconds"] = rule.CooldownSeconds;
+                }
+
+                return entry;
+            });
         }
 
         return json;

@@ -36,6 +36,7 @@ namespace CryBits.Simulation.Systems.Spells;
 [System(
     Phase = SystemPhase.Simulation,
     Reads = [
+        typeof(NpcMind),
         typeof(Position),
         typeof(VitalsComponent),
         typeof(PlayerProfile),
@@ -51,6 +52,7 @@ namespace CryBits.Simulation.Systems.Spells;
         typeof(InventoryState),
     ],
     Writes = [
+        typeof(NpcMind),
         typeof(Position),
         typeof(VitalsComponent),
         typeof(Spellbook),
@@ -952,10 +954,17 @@ public sealed class SpellSystem : ISystem
         foreach (var npc in world.Query<NpcState, Casting>())
         {
             var state = world.Read<NpcState>(npc);
-            if (state.Target.IsNone
-                || world.Read<Casting>(npc).IsCasting
-                || !context.Content.Definitions.Npcs.TryGet(state.Definition, out var definition))
+            if (world.Read<Casting>(npc).IsCasting
+                || !context.Content.Definitions.Npcs.TryGet(state.Definition, out var definition)
+                || (state.Target.IsNone && definition.Rules.IsEmpty))
             {
+                continue;
+            }
+
+            // An NPC with its own rules casts only what the rule being followed asks for.
+            if (!definition.Rules.IsEmpty)
+            {
+                CastAsRuled(context, world, npc, definition);
                 continue;
             }
 
@@ -976,6 +985,29 @@ public sealed class SpellSystem : ISystem
                 }
             }
         }
+    }
+
+    private void CastAsRuled(in SystemContext context, World world, EntityHandle npc, NpcDefinition definition)
+    {
+        if (!world.Has<NpcMind>(npc))
+        {
+            return;
+        }
+
+        var mind = world.Read<NpcMind>(npc);
+        if (mind.Spell.IsEmpty
+            || mind.Rule < 0
+            || mind.Rule >= definition.Rules.Length
+            || !world.Entities.IsAlive(mind.SpellTarget)
+            || !context.Content.Definitions.Spells.TryGet(mind.Spell, out var spell)
+            || !TryStart(context, world, npc, spell, mind.SpellTarget, 0, out _))
+        {
+            return;
+        }
+
+        var rest = (long)definition.Rules[mind.Rule].CooldownSeconds * context.Tick.Rate.Hertz;
+        using var write = world.Write<NpcMind>(npc);
+        write.Value = mind.Following(mind.Rule, default, EntityHandle.None).Resting(mind.Rule, context.Tick.Tick.Value + rest);
     }
 
     private static bool IsHurt(World world, EntityHandle entity) =>

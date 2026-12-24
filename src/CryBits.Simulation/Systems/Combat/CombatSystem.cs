@@ -48,6 +48,7 @@ namespace CryBits.Simulation.Systems.Combat;
 [System(
     Phase = SystemPhase.Simulation,
     Reads = [
+        typeof(NpcMind),
         typeof(Position),
         typeof(VitalsComponent),
         typeof(CombatComponent),
@@ -130,8 +131,6 @@ public sealed class CombatSystem : ISystem
         {
             var target = world.Read<NpcState>(npc).Target;
             if (!target.IsNone
-                && context.Content.Definitions.Npcs.TryGet(world.Read<NpcState>(npc).Definition, out var definition)
-                && definition.Behavior == NpcBehavior.Aggressive
                 && TryValidate(context, world, new AttackCommand(npc, NpcSequence, target), rules, out _))
             {
                 Swing(context, world, npc, target, rules, ref random);
@@ -208,8 +207,8 @@ public sealed class CombatSystem : ISystem
                 return false;
             }
 
-            var weapon = WeaponOf(context, world, command.Actor);
-            if (!AttackGeometry.InReach(attackerPosition.World, targetPosition.World, Reach(rules, weapon?.Weapon)))
+            if (!AttackGeometry.InReach(
+                attackerPosition.World, targetPosition.World, Reach(rules, AttackOf(context, world, command.Actor))))
             {
                 reason = CommandRejectionReason.OutOfRangeTarget;
                 return false;
@@ -259,10 +258,12 @@ public sealed class CombatSystem : ISystem
         }
 
         var weapon = WeaponOf(context, world, attacker);
-        var profile = weapon?.Weapon;
+        var profile = AttackOf(context, world, attacker);
         if (profile is { Shape: WeaponShape.Projectile })
         {
-            Shoot(world, attacker, aimed, weapon!, position, rules);
+            // A shot travels under the identity of the item, or of the NPC that has no item.
+            var source = weapon?.Id.Value ?? world.Read<NpcState>(attacker).Definition.Value;
+            Shoot(world, attacker, aimed, source, profile, position, rules);
         }
         else
         {
@@ -270,7 +271,7 @@ public sealed class CombatSystem : ISystem
             var count = profile is { MaxTargets: > 0 } ? Math.Min(profile.MaxTargets, _struck.Count) : _struck.Count;
             for (var index = 0; index < count; index++)
             {
-                Hit(context, world, attacker, _struck[index].Target, weapon, rules, ref random);
+                Hit(context, world, attacker, _struck[index].Target, weapon, profile, rules, ref random);
             }
         }
 
@@ -344,7 +345,8 @@ public sealed class CombatSystem : ISystem
         World world,
         CryBits.Core.Ids.EntityHandle attacker,
         CryBits.Core.Ids.EntityHandle aimed,
-        ItemDefinition weapon,
+        Guid source,
+        WeaponProfile profile,
         in Position position,
         in CryBits.Content.Rules.CombatRules rules)
     {
@@ -373,18 +375,18 @@ public sealed class CombatSystem : ISystem
             (x, y) = (aim.X - position.World.X, aim.Y - position.World.Y);
         }
 
-        var speed = weapon.Weapon!.ProjectileSpeed;
+        var speed = profile.ProjectileSpeed;
         var length = IntegerMath.Sqrt((x * x) + (y * y));
         var (velocityX, velocityY) = length == 0 ? (0, speed) : ((int)(x * speed / length), (int)(y * speed / length));
         using var write = world.Write<Casting>(attacker);
         write.Value = casting.WithProjectile(free, new Projectile(
-            weapon.Id.Value,
+            source,
             EntityHandle.None,
             position.World.X,
             position.World.Y,
             velocityX,
             velocityY,
-            Reach(rules, weapon.Weapon) + (2 * AttackGeometry.BodyRadius),
+            Reach(rules, profile) + (2 * AttackGeometry.BodyRadius),
             1,
             EntityHandle.None,
             position.Map));
@@ -401,12 +403,27 @@ public sealed class CombatSystem : ISystem
             for (var index = 0; index < Casting.ProjectileCapacity; index++)
             {
                 var shot = world.Read<Casting>(shooter).Projectiles[index];
-                if (shot.IsEmpty || !context.Content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(shot.Source), out var weapon))
+                if (shot.IsEmpty)
                 {
                     continue;
                 }
 
-                var moved = Fly(context, world, shooter, shot, weapon, rules, ref random);
+                ItemDefinition? weapon = null;
+                WeaponProfile? profile = null;
+                if (context.Content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(shot.Source), out var item))
+                {
+                    (weapon, profile) = (item, item.Weapon);
+                }
+                else if (context.Content.Definitions.Npcs.TryGet(new ContentId<NpcDefinition>(shot.Source), out var npc))
+                {
+                    profile = npc.Weapon;
+                }
+                else
+                {
+                    continue;
+                }
+
+                var moved = Fly(context, world, shooter, shot, weapon, profile, rules, ref random);
                 var casting = world.Read<Casting>(shooter);
                 using var write = world.Write<Casting>(shooter);
                 write.Value = casting.WithProjectile(index, moved);
@@ -420,13 +437,13 @@ public sealed class CombatSystem : ISystem
         World world,
         CryBits.Core.Ids.EntityHandle shooter,
         Projectile shot,
-        ItemDefinition weapon,
+        ItemDefinition? weapon,
+        WeaponProfile? profile,
         in CryBits.Content.Rules.CombatRules rules,
         ref DeterministicRandom random)
     {
         // Fight rules compare the two characters, so a shot ends when its shooter leaves the map.
-        if (weapon.Weapon is not { } profile
-            || world.Read<Position>(shooter).Map != shot.Map)
+        if (profile is null || world.Read<Position>(shooter).Map != shot.Map)
         {
             return default;
         }
@@ -447,7 +464,7 @@ public sealed class CombatSystem : ISystem
             var struck = FirstInTheWay(context, world, shooter, shot.Map, next);
             if (!struck.IsNone)
             {
-                Hit(context, world, shooter, struck, weapon, rules, ref random);
+                Hit(context, world, shooter, struck, weapon, profile, rules, ref random);
                 return default;
             }
         }
@@ -507,6 +524,12 @@ public sealed class CombatSystem : ISystem
         var weapon = world.Read<EquipmentState>(handle).Get(EquipmentSlot.Weapon);
         return !weapon.IsEmpty && context.Content.Definitions.Items.TryGet(weapon.Item, out var item) ? item : null;
     }
+
+    // How an entity attacks: the weapon a player wears, or the way of the NPC's definition.
+    private static WeaponProfile? AttackOf(in SystemContext context, World world, CryBits.Core.Ids.EntityHandle handle) =>
+        world.Has<NpcState>(handle)
+            ? context.Content.Definitions.Npcs.TryGet(world.Read<NpcState>(handle).Definition, out var npc) ? npc.Weapon : null
+            : WeaponOf(context, world, handle)?.Weapon;
 
     /// <summary>The damage of the game's formula, or <see langword="null"/> when it has none.</summary>
     private long? FormulaDamage(
@@ -571,6 +594,7 @@ public sealed class CombatSystem : ISystem
         CryBits.Core.Ids.EntityHandle attacker,
         CryBits.Core.Ids.EntityHandle target,
         ItemDefinition? weapon,
+        WeaponProfile? attack,
         in CryBits.Content.Rules.CombatRules rules,
         ref DeterministicRandom random)
     {
@@ -596,7 +620,7 @@ public sealed class CombatSystem : ISystem
         }
 
         var resolved = DamageResolver.Resolve(in input, in rules, ref random);
-        if (weapon?.Weapon is { DamagePercent: not 100 } profile && resolved.FinalDamage > 0)
+        if (attack is { DamagePercent: not 100 } profile && resolved.FinalDamage > 0)
         {
             var share = Math.Clamp(resolved.FinalDamage * (long)profile.DamagePercent / 100, 1, int.MaxValue);
             resolved = resolved with { FinalDamage = (int)share };

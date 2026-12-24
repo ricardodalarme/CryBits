@@ -163,6 +163,27 @@ internal static class ContentSectionWriters
             {
                 writer.WriteGuid(table.Value);
             }
+
+            WriteOptionalString(writer, definition.Title);
+            writer.WriteByte(definition.Tint.R);
+            writer.WriteByte(definition.Tint.G);
+            writer.WriteByte(definition.Tint.B);
+            writer.WriteByte(definition.Tint.A);
+            writer.WriteBool(definition.Unattackable);
+            WriteWeapon(writer, definition.Weapon);
+            WriteOptionalGuid(writer, definition.RareVersion?.Value);
+            writer.WriteInt32(definition.RareChancePerMille);
+            writer.WriteInt32(definition.LeashTiles);
+            writer.WriteUInt32(checked((uint)definition.Rules.Length));
+            foreach (var rule in definition.Rules)
+            {
+                writer.WriteByte((byte)rule.When);
+                writer.WriteInt32(rule.Value);
+                writer.WriteByte((byte)rule.Do);
+                writer.WriteInt32(rule.Amount);
+                WriteOptionalGuid(writer, rule.Spell?.Value);
+                writer.WriteInt32(rule.CooldownSeconds);
+            }
         }
 
         writer.WriteUInt32(checked((uint)definitions.Shops.Count));

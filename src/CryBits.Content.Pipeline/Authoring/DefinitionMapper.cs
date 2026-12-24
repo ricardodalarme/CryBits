@@ -1282,6 +1282,22 @@ internal static class DefinitionMapper
                 .Where(static spell => spell is not null).Select(static spell => spell!.Value)],
             RespawnSeconds = AuthoringValues.Int(diagnostics, dto.RespawnSeconds, source, "respawnSeconds"),
             Level = dto.Level ?? 1,
+            Title = ToKey(AuthoringValues.OptionalText(dto.Title)),
+            Tint = MapColor(diagnostics, dto.Tint, source),
+            Unattackable = dto.Unattackable ?? false,
+            Weapon = MapWeapon(diagnostics, dto.Weapon, source),
+            RareVersion = OptionalId<NpcDefinition>(diagnostics, dto.RareVersion, source, "rareVersion"),
+            RareChancePerMille = dto.RareChancePerMille ?? 0,
+            LeashTiles = dto.LeashTiles ?? 0,
+            Rules = [.. (dto.Rules ?? []).Select(rule => new BehaviorRule
+            {
+                When = AuthoringValues.Enum<BehaviorWhen>(diagnostics, rule.When, source, "rules.when"),
+                Value = rule.Value ?? 0,
+                Do = AuthoringValues.Enum<BehaviorDo>(diagnostics, rule.Do, source, "rules.do"),
+                Amount = rule.Amount ?? 0,
+                Spell = OptionalId<SpellDefinition>(diagnostics, rule.Spell, source, "rules.spell"),
+                CooldownSeconds = rule.CooldownSeconds ?? 0,
+            })],
         };
     }
 

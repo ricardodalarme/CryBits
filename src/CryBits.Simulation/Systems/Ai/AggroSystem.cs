@@ -39,13 +39,18 @@ namespace CryBits.Simulation.Systems.Ai;
         typeof(NpcState),
         typeof(PlayerProfile),
         typeof(ZoneTransfer),
+        typeof(NpcMind),
+        typeof(Spawn),
     ],
-    Writes = [typeof(Aggro)],
+    Writes = [typeof(Aggro), typeof(NpcMind), typeof(VitalsComponent)],
     Cadence = 1)]
 public sealed class AggroSystem : ISystem
 {
     /// <summary>The threat recorded for a plain proximity target.</summary>
     public const int BaseThreat = 1;
+
+    /// <summary>How far, in tiles, someone who hurt an NPC is still pursued at least.</summary>
+    public const int ThreatRangeTiles = 10;
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -63,10 +68,7 @@ public sealed class AggroSystem : ISystem
             if (!world.Has<VitalsComponent>(handle)
                 || world.Read<VitalsComponent>(handle).IsDead
                 || npc.RespawnTick != 0
-                || !context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition)
-                || definition.Behavior is not (CryBits.Content.Definitions.NpcBehavior.Aggressive
-                    or CryBits.Content.Definitions.NpcBehavior.Flee)
-                || definition.AggroRangeTiles <= 0)
+                || !context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition))
             {
                 Clear(world, handle, aggro);
                 continue;
@@ -74,6 +76,28 @@ public sealed class AggroSystem : ISystem
 
             var position = world.Read<Position>(handle);
             if (HasPendingTransfer(world, handle))
+            {
+                Clear(world, handle, aggro);
+                continue;
+            }
+
+            if (GivesUp(world, handle, position, definition, aggro))
+            {
+                Clear(world, handle, aggro);
+                continue;
+            }
+
+            var feared = MostFeared(world, handle, position, definition, aggro.Target);
+            if (!feared.IsNone)
+            {
+                Target(world, handle, aggro, feared, tick);
+                continue;
+            }
+
+            // Only the temperaments that react on sight look for someone who did nothing.
+            if (definition.Behavior is not (CryBits.Content.Definitions.NpcBehavior.Aggressive
+                    or CryBits.Content.Definitions.NpcBehavior.Flee)
+                || definition.AggroRangeTiles <= 0)
             {
                 Clear(world, handle, aggro);
                 continue;
@@ -118,12 +142,145 @@ public sealed class AggroSystem : ISystem
                 continue;
             }
 
-            if (aggro.Target != best || aggro.Threat != BaseThreat)
+            Target(world, handle, aggro, best, tick);
+        }
+    }
+
+    private static void Target(World world, EntityHandle handle, in Aggro aggro, EntityHandle target, long tick)
+    {
+        if (aggro.Target != target || aggro.Threat != BaseThreat)
+        {
+            using var write = world.Write<Aggro>(handle);
+            write.Value = new Aggro(target, BaseThreat, tick);
+        }
+    }
+
+    /// <summary>
+    /// Starts or ends the walk back of an NPC that was led too far from where it appeared. It heals and
+    /// forgets everyone, and nothing can harm it until it is back.
+    /// </summary>
+    private static bool GivesUp(
+        World world,
+        EntityHandle handle,
+        in Position position,
+        CryBits.Content.Definitions.NpcDefinition definition,
+        in Aggro aggro)
+    {
+        if (!world.Has<NpcMind>(handle))
+        {
+            return false;
+        }
+
+        var mind = world.Read<NpcMind>(handle);
+        var spawn = world.Has<Spawn>(handle) ? world.Read<Spawn>(handle) : default;
+        var homeKnown = world.Has<Spawn>(handle) && (spawn.SpawnMap.IsEmpty || spawn.SpawnMap == position.Map);
+        var away = homeKnown ? ChebyshevDistance(position.Tile, spawn.SpawnTile) : 0;
+
+        if (mind.Returning)
+        {
+            if (away > 1 && definition.MovementSpeed > 0)
             {
-                using var write = world.Write<Aggro>(handle);
-                write.Value = new Aggro(best, BaseThreat, tick);
+                return true;
+            }
+
+            using var arrived = world.Write<NpcMind>(handle);
+            arrived.Value = mind.GivingUp(returning: false);
+            return false;
+        }
+
+        if (definition.LeashTiles <= 0 || away <= definition.LeashTiles || (!aggro.HasTarget && MostAngry(mind) == 0))
+        {
+            return false;
+        }
+
+        using (var write = world.Write<NpcMind>(handle))
+        {
+            write.Value = mind.GivingUp(returning: true);
+        }
+
+        var vitals = world.Read<VitalsComponent>(handle);
+        using (var write = world.Write<VitalsComponent>(handle))
+        {
+            write.Value = vitals with { Hp = vitals.MaxHp, Mp = vitals.MaxMp };
+        }
+
+        return true;
+    }
+
+    private static int MostAngry(in NpcMind mind)
+    {
+        var most = 0;
+        foreach (var entry in mind.Threat)
+        {
+            if (!entry.Foe.IsNone)
+            {
+                most = Math.Max(most, entry.Amount);
             }
         }
+
+        return most;
+    }
+
+    /// <summary>
+    /// The foe the NPC is angriest at, forgetting those who died or left. It keeps its current target until
+    /// another is clearly more feared, so it does not turn back and forth.
+    /// </summary>
+    private static EntityHandle MostFeared(
+        World world,
+        EntityHandle handle,
+        in Position position,
+        CryBits.Content.Definitions.NpcDefinition definition,
+        EntityHandle current)
+    {
+        if (!world.Has<NpcMind>(handle))
+        {
+            return EntityHandle.None;
+        }
+
+        var mind = world.Read<NpcMind>(handle);
+        var reach = Math.Max(definition.AggroRangeTiles, ThreatRangeTiles);
+        var best = EntityHandle.None;
+        var bestAmount = 0;
+        var currentAmount = 0;
+        var next = mind;
+        foreach (var entry in mind.Threat)
+        {
+            if (entry.Foe.IsNone)
+            {
+                continue;
+            }
+
+            var foe = entry.Foe;
+            if (!world.Entities.IsAlive(foe)
+                || !world.Has<Position>(foe)
+                || !world.Has<VitalsComponent>(foe)
+                || world.Read<VitalsComponent>(foe).IsDead
+                || HasPendingTransfer(world, foe)
+                || world.Read<Position>(foe).Map != position.Map
+                || ChebyshevDistance(position.Tile, world.Read<Position>(foe).Tile) > reach)
+            {
+                next = next.Forgetting(foe);
+                continue;
+            }
+
+            if (foe == current)
+            {
+                currentAmount = entry.Amount;
+            }
+
+            if (entry.Amount > bestAmount || (entry.Amount == bestAmount && foe.Index < best.Index))
+            {
+                (best, bestAmount) = (foe, entry.Amount);
+            }
+        }
+
+        if (next != mind)
+        {
+            using var write = world.Write<NpcMind>(handle);
+            write.Value = next;
+        }
+
+        return currentAmount > 0 && (long)bestAmount * 100 <= (long)currentAmount * 110 ? current : best;
     }
 
     /// <summary>Clears an existing target; a target-free component is left untouched.</summary>

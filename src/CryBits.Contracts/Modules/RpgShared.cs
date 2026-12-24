@@ -54,6 +54,7 @@ public sealed class RpgShared : IGameModule
         visitor.Component<Spellbook>("rpg.spellbook", ComponentId.Spellbook, 768, ComponentFlags.Replicated | ComponentFlags.Persistent);
         visitor.Component<Casting>("rpg.casting", ComponentId.Casting, 336, ComponentFlags.Replicated);
         visitor.Component<EventViews>("rpg.event_views", ComponentId.EventViews, 560, ComponentFlags.Replicated);
+        visitor.Component<NpcMind>("rpg.npc_mind", ComponentId.NpcMind, 200, ComponentFlags.ServerOnly);
     }
 
     private sealed class BuilderSink(GameBuilder game) : IComponentSchemaVisitor

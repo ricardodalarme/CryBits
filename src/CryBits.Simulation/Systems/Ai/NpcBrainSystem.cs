@@ -8,6 +8,7 @@ using CryBits.Simulation.Ecs;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Simulation.Scheduling;
+using System.Collections.Immutable;
 using MovementComponent = CryBits.Contracts.Components.Movement;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
@@ -33,8 +34,11 @@ namespace CryBits.Simulation.Systems.Ai;
         typeof(PathFollow),
         typeof(ZoneTransfer),
         typeof(Casting),
+        typeof(NpcMind),
+        typeof(Spawn),
+        typeof(Spellbook),
     ],
-    Writes = [typeof(NpcState), typeof(PathFollow)],
+    Writes = [typeof(NpcState), typeof(PathFollow), typeof(NpcMind)],
     After = [typeof(AggroSystem)],
     Before = [typeof(CryBits.Simulation.Systems.Movement.MovementSystem)],
     Cadence = 1)]
@@ -54,6 +58,9 @@ public sealed class NpcBrainSystem : ISystem
 
     /// <summary>How often an NPC whose last search failed tries again, in ticks.</summary>
     public const int FailedPlanRetryInterval = 30;
+
+    /// <summary>How far a hurt ally is noticed, in tiles.</summary>
+    public const int AllyRadiusTiles = 8;
 
     /// <summary>How far from its target's centre a chaser stands, in world units.</summary>
     public const int ChaseSpacing = 800;
@@ -113,15 +120,28 @@ public sealed class NpcBrainSystem : ISystem
                 continue;
             }
 
-            var focus = ResolveFocus(world, handle);
-            if (npc.Target != focus)
+            var casting = world.Components.TryGet<Casting>(out _) && world.Has<Casting>(handle) && world.Read<Casting>(handle).IsCasting;
+            var position = world.Read<Position>(handle);
+            var mind = world.Has<NpcMind>(handle) ? world.Read<NpcMind>(handle) : NpcMind.Empty;
+
+            if (mind.Returning)
             {
-                using var write = world.Write<NpcState>(handle);
-                write.Value = npc with { Target = focus };
+                Aim(world, handle, npc, EntityHandle.None);
+                GoHome(world, handle, position, definition, (context.Tick.Tick.Value + handle.Index) % ReplanInterval == 0);
+                continue;
             }
 
+            var focus = ResolveFocus(world, handle);
+            var rules = BehaviorRules.Of(definition);
+            var chosen = Choose(context, world, handle, definition, rules, mind, focus, position, ref random);
+            Remember(world, handle, chosen);
+
+            var does = chosen.Rule < 0 ? (BehaviorDo?)null : rules[chosen.Rule].Do;
+            var fights = does is BehaviorDo.Attack or BehaviorDo.KeepDistance or BehaviorDo.CastSpell;
+            Aim(world, handle, npc, fights ? focus : EntityHandle.None);
+
             // A monster stands still while it prepares a spell.
-            if (world.Components.TryGet<Casting>(out _) && world.Has<Casting>(handle) && world.Read<Casting>(handle).IsCasting)
+            if (casting)
             {
                 ClearPath(world, handle);
                 continue;
@@ -132,20 +152,35 @@ public sealed class NpcBrainSystem : ISystem
                 continue;
             }
 
-            var position = world.Read<Position>(handle);
             var due = (context.Tick.Tick.Value + handle.Index) % ReplanInterval == 0;
-
-            switch (definition.Behavior)
+            switch (does)
             {
-                case NpcBehavior.Aggressive:
+                case BehaviorDo.Attack:
                     Chase(world, handle, position, focus, definition, due);
                     break;
 
-                case NpcBehavior.Flee:
+                case BehaviorDo.KeepDistance:
+                    KeepAway(world, handle, position, focus, definition, rules[chosen.Rule].Amount, due);
+                    break;
+
+                case BehaviorDo.Flee:
                     Flee(world, handle, position, focus, definition, due);
                     break;
 
-                case NpcBehavior.Wander:
+                case BehaviorDo.CastSpell:
+                    // Walks into range while the spell cannot reach yet.
+                    if (chosen.Spell.IsEmpty)
+                    {
+                        Chase(world, handle, position, focus, definition, due);
+                    }
+                    else
+                    {
+                        ClearPath(world, handle);
+                    }
+
+                    break;
+
+                case BehaviorDo.Wander:
                     if (!world.Read<PathFollow>(handle).Active && random.NextInt32(60) == 0)
                     {
                         var goal = new TilePosition(
@@ -156,10 +191,321 @@ public sealed class NpcBrainSystem : ISystem
 
                     break;
 
+                case BehaviorDo.GoHome:
+                    GoHome(world, handle, position, definition, due);
+                    break;
+
+                case BehaviorDo.StandStill:
+                case BehaviorDo.HealAlly:
+                    ClearPath(world, handle);
+                    break;
+
                 default:
+                    // No rule fits: whoever was walking finishes its step and stops.
                     break;
             }
         }
+    }
+
+    /// <summary>The rule an NPC follows this tick and the spell it asks for.</summary>
+    private readonly record struct Choice(int Rule, ContentId<SpellDefinition> Spell, EntityHandle SpellTarget)
+    {
+        public static Choice None => new(-1, default, EntityHandle.None);
+    }
+
+    /// <summary>Reads the rules in order; the first that fits and can be done wins.</summary>
+    private static Choice Choose(
+        in SystemContext context,
+        World world,
+        EntityHandle handle,
+        NpcDefinition definition,
+        ImmutableArray<BehaviorRule> rules,
+        in NpcMind mind,
+        EntityHandle focus,
+        in Position position,
+        ref DeterministicRandom random)
+    {
+        var tick = context.Tick.Tick.Value;
+        var far = !focus.IsNone && world.Has<Position>(focus) && world.Read<Position>(focus).Map == position.Map
+            ? TileDistance(position.Tile, world.Read<Position>(focus).Tile)
+            : -1;
+
+        for (var index = 0; index < rules.Length && index < BehaviorRule.MaxRules; index++)
+        {
+            var rule = rules[index];
+            if (mind.ReadyAt(index) > tick)
+            {
+                continue;
+            }
+
+            var ally = EntityHandle.None;
+            var fits = rule.When switch
+            {
+                BehaviorWhen.Always => true,
+                BehaviorWhen.Fighting => !focus.IsNone,
+                BehaviorWhen.Calm => focus.IsNone,
+                BehaviorWhen.HealthBelow => IsBelow(world, handle, rule.Value),
+                BehaviorWhen.TargetWithin => far >= 0 && far <= rule.Value,
+                BehaviorWhen.TargetBeyond => far > rule.Value,
+                BehaviorWhen.AllyHurt => !(ally = HurtAlly(world, handle, position, rule.Value)).IsNone,
+                // Rolled once a second, so the value reads as a chance per second.
+                BehaviorWhen.Chance => (tick + handle.Index) % context.Tick.Rate.Hertz == 0 && random.NextInt32(100) < rule.Value,
+                BehaviorWhen.ByDay => context.Content.Rules.Clock.Runs && !IsNight(context),
+                BehaviorWhen.ByNight => context.Content.Rules.Clock.Runs && IsNight(context),
+                _ => false,
+            };
+            if (!fits)
+            {
+                continue;
+            }
+
+            switch (rule.Do)
+            {
+                case BehaviorDo.Attack or BehaviorDo.KeepDistance or BehaviorDo.Flee when focus.IsNone:
+                    continue;
+
+                case BehaviorDo.CallForHelp:
+                    if (!focus.IsNone)
+                    {
+                        CallForHelp(context, world, handle, position, focus, rule, index);
+                    }
+
+                    continue;
+
+                case BehaviorDo.CastSpell:
+                case BehaviorDo.HealAlly:
+                {
+                    var target = rule.Do == BehaviorDo.HealAlly ? ally : focus;
+                    if (rule.Spell is not { } id || !context.Content.Definitions.Spells.TryGet(id, out var spell))
+                    {
+                        continue;
+                    }
+
+                    if (spell.Target == SpellTarget.Self || (rule.Do == BehaviorDo.CastSpell && spell.Target == SpellTarget.Ally))
+                    {
+                        target = handle;
+                    }
+
+                    if (target.IsNone || !IsReady(world, handle, spell, tick))
+                    {
+                        continue;
+                    }
+
+                    var reaches = target == handle
+                        || TileDistance(position.Tile, world.Read<Position>(target).Tile) <= spell.RangeTiles;
+                    if (reaches)
+                    {
+                        return new Choice(index, id, target);
+                    }
+
+                    if (rule.Do == BehaviorDo.HealAlly)
+                    {
+                        continue;
+                    }
+
+                    return new Choice(index, default, EntityHandle.None);
+                }
+
+                default:
+                    return new Choice(index, default, EntityHandle.None);
+            }
+        }
+
+        return Choice.None;
+    }
+
+    private static bool IsNight(in SystemContext context) =>
+        context.Content.Rules.Clock.IsNight(Common.WorldTime.Minute(context));
+
+    private static void Remember(World world, EntityHandle handle, in Choice chosen)
+    {
+        if (!world.Has<NpcMind>(handle))
+        {
+            return;
+        }
+
+        // Read again: calling for help may have written to it.
+        var mind = world.Read<NpcMind>(handle);
+        var next = mind.Following(chosen.Rule, chosen.Spell, chosen.SpellTarget);
+        if (next != mind)
+        {
+            using var write = world.Write<NpcMind>(handle);
+            write.Value = next;
+        }
+    }
+
+    private static void Aim(World world, EntityHandle handle, in NpcState npc, EntityHandle target)
+    {
+        if (npc.Target == target)
+        {
+            return;
+        }
+
+        using var write = world.Write<NpcState>(handle);
+        write.Value = npc with { Target = target };
+    }
+
+    private static bool IsBelow(World world, EntityHandle handle, int percent)
+    {
+        if (!world.Has<VitalsComponent>(handle))
+        {
+            return false;
+        }
+
+        var vitals = world.Read<VitalsComponent>(handle);
+        return !vitals.IsDead && (long)vitals.Hp * 100 < (long)vitals.MaxHp * percent;
+    }
+
+    /// <summary>The most hurt NPC near, itself included, whose health is below the percent.</summary>
+    private static EntityHandle HurtAlly(World world, EntityHandle handle, in Position position, int percent)
+    {
+        var found = EntityHandle.None;
+        var lowest = long.MaxValue;
+        foreach (var other in world.Query<NpcState, Position>())
+        {
+            var at = world.Read<Position>(other);
+            if (at.Map != position.Map
+                || TileDistance(position.Tile, at.Tile) > AllyRadiusTiles
+                || !IsBelow(world, other, percent))
+            {
+                continue;
+            }
+
+            var vitals = world.Read<VitalsComponent>(other);
+            var share = (long)vitals.Hp * 1000 / Math.Max(1, vitals.MaxHp);
+            if (share < lowest)
+            {
+                (found, lowest) = (other, share);
+            }
+        }
+
+        return found;
+    }
+
+    private static bool IsReady(World world, EntityHandle handle, SpellDefinition spell, long tick)
+    {
+        if (!world.Has<Spellbook>(handle) || !world.Has<VitalsComponent>(handle))
+        {
+            return false;
+        }
+
+        var book = world.Read<Spellbook>(handle);
+        var slot = book.IndexOf(spell.Id);
+        return slot >= 0
+            && book.Slots[slot].ReadyAtTick <= tick
+            && world.Read<VitalsComponent>(handle).Mp >= spell.ManaCost;
+    }
+
+    /// <summary>Makes idle NPCs of the same kind near angry at the foe.</summary>
+    private static void CallForHelp(
+        in SystemContext context,
+        World world,
+        EntityHandle caller,
+        in Position position,
+        EntityHandle focus,
+        BehaviorRule rule,
+        int index)
+    {
+        if (!world.Has<NpcMind>(caller))
+        {
+            return;
+        }
+
+        var kind = KindOf(world, caller);
+        foreach (var other in world.Query<NpcState, Position>())
+        {
+            var at = world.Read<Position>(other);
+            if (other == caller
+                || KindOf(world, other) != kind
+                || at.Map != position.Map
+                || TileDistance(position.Tile, at.Tile) > rule.Amount
+                || !world.Has<NpcMind>(other))
+            {
+                continue;
+            }
+
+            var theirs = world.Read<NpcMind>(other);
+            if (!theirs.Returning && !HasFoe(theirs))
+            {
+                using var write = world.Write<NpcMind>(other);
+                write.Value = theirs.Angered(focus, 1);
+            }
+        }
+
+        var until = context.Tick.Tick.Value + ((long)Math.Max(1, rule.CooldownSeconds) * context.Tick.Rate.Hertz);
+        using var own = world.Write<NpcMind>(caller);
+        own.Value = own.Value.Resting(index, until);
+    }
+
+    private static bool HasFoe(in NpcMind mind)
+    {
+        foreach (var entry in mind.Threat)
+        {
+            if (!entry.Foe.IsNone)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // A rare version belongs to the kind it appears in place of.
+    private static ContentId<NpcDefinition> KindOf(World world, EntityHandle handle) =>
+        world.Has<Spawn>(handle) ? world.Read<Spawn>(handle).Definition : world.Read<NpcState>(handle).Definition;
+
+    private static long TileDistance(TilePosition left, TilePosition right) =>
+        Math.Max(Math.Abs((long)left.X - right.X), Math.Abs((long)left.Y - right.Y));
+
+    private void KeepAway(
+        World world,
+        EntityHandle handle,
+        in Position position,
+        EntityHandle focus,
+        NpcDefinition definition,
+        int tiles,
+        bool due)
+    {
+        if (!world.Has<Position>(focus) || world.Read<Position>(focus).Map != position.Map)
+        {
+            ClearPath(world, handle);
+            return;
+        }
+
+        var target = world.Read<Position>(focus);
+        var far = TileDistance(position.Tile, target.Tile);
+        if (far < tiles)
+        {
+            Flee(world, handle, position, focus, definition, due);
+        }
+        else if (far > tiles + 1 || !IsStraightClear(new MapWalls(_collision!, position.Map), position.World, target.World))
+        {
+            Chase(world, handle, position, focus, definition, due);
+        }
+        else
+        {
+            ClearPath(world, handle);
+        }
+    }
+
+    private void GoHome(World world, EntityHandle handle, in Position position, NpcDefinition definition, bool due)
+    {
+        if (definition.MovementSpeed <= 0 || !world.Has<Spawn>(handle))
+        {
+            ClearPath(world, handle);
+            return;
+        }
+
+        var spawn = world.Read<Spawn>(handle);
+        var home = spawn.SpawnTile.ToWorldCenter();
+        if ((!spawn.SpawnMap.IsEmpty && spawn.SpawnMap != position.Map)
+            || position.World.DistanceSquared(home) <= (long)definition.MovementSpeed * definition.MovementSpeed)
+        {
+            ClearPath(world, handle);
+            return;
+        }
+
+        Steer(world, handle, position, home, definition, due);
     }
 
     private static EntityHandle ResolveFocus(World world, EntityHandle handle)
