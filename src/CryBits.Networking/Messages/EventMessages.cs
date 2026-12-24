@@ -162,3 +162,7 @@ public readonly partial record struct DialogueShown(
 /// <summary>The player's conversation ended.</summary>
 [Message("rpg.dialogue_closed")]
 public readonly partial record struct DialogueClosed(uint Entity, ulong Tick);
+
+/// <summary>Show a visual effect on a character, or at a place when the character is zero.</summary>
+[Message("rpg.visual_cue")]
+public readonly partial record struct VisualCue(uint Entity, Guid Visual, int X, int Y, ulong Tick);

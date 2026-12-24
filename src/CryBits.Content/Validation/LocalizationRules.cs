@@ -101,6 +101,12 @@ internal static class LocalizationRules
             AddOptional(definition.Title, Add);
         }
 
+        foreach (var definition in context.Definitions.VisualEffects.All)
+        {
+            Add(definition.Name);
+            AddOptional(definition.Description, Add);
+        }
+
         foreach (var definition in context.Definitions.LootTables.All)
         {
             Add(definition.Name);

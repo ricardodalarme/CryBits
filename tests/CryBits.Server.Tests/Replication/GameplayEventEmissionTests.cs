@@ -27,6 +27,31 @@ namespace CryBits.Server.Tests.Replication;
 public sealed class GameplayEventEmissionTests
 {
     [Fact]
+    public async Task AVisualCueReachesOnlyAnObserverThatSeesWhereItHappens()
+    {
+        var harness = new ReplicationHarness();
+        EntityHandle npc = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
+        harness.Sync();
+        var frames = new RecordingFrames();
+        var emitter = new GameplayEventEmitter(frames, harness.Observer);
+        var visual = new ContentId<VisualEffectDefinition>(Guid.Parse("e27f0000-0000-4000-8000-000000000001"));
+        var map = harness.Observer.Position.Map;
+        var near = new CryBits.Core.Math.TilePosition(11, 10).ToWorld();
+        var far = new CryBits.Core.Math.TilePosition(2000, 2000).ToWorld();
+
+        Assert.True(await emitter.EmitAsync(new VisualCueEvent(npc, visual, map, near, new Tick(3))));
+        Assert.True(await emitter.EmitAsync(new VisualCueEvent(default, visual, map, near, new Tick(3))));
+        Assert.False(await emitter.EmitAsync(new VisualCueEvent(default, visual, map, far, new Tick(3))));
+
+        Assert.Equal(2, frames.Sent.Count);
+        Assert.True(MessageRegistry.TryRead(MessageIds.VisualCue, frames.Sent[0].Payload, out object? decoded));
+        var cue = Assert.IsType<VisualCue>(decoded);
+        Assert.Equal(harness.AliasOf(npc).Value, cue.Entity);
+        Assert.Equal(visual.Value, cue.Visual);
+        Assert.Equal(near, new CryBits.Core.Math.WorldPosition(cue.X, cue.Y));
+    }
+
+    [Fact]
     public async Task ChatIsFramedOnControlWithItsGeneratedId()
     {
         var harness = new ReplicationHarness();

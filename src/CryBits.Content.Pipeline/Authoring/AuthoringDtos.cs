@@ -56,6 +56,8 @@ internal sealed class DefinitionDocumentDto
     public List<SpellDto>? Spells { get; set; }
 
     public List<EventDto>? Events { get; set; }
+
+    public List<VisualEffectDto>? VisualEffects { get; set; }
 }
 
 internal sealed class EventDto
@@ -1025,6 +1027,60 @@ internal sealed class LootTableEntryDto
     public int? MaxAmount { get; set; }
 
     public List<JsonElement>? Conditions { get; set; }
+}
+
+internal sealed class VisualEffectDto
+{
+    public string? Id { get; set; }
+
+    public string? Name { get; set; }
+
+    public string? Description { get; set; }
+
+    public List<VisualEffectParticlesDto>? Particles { get; set; }
+
+    public string? Sound { get; set; }
+
+    public int? SoundDelayMs { get; set; }
+}
+
+internal sealed class VisualEffectParticlesDto
+{
+    public string? Picture { get; set; }
+
+    public string? Anchor { get; set; }
+
+    public int? OffsetX { get; set; }
+
+    public int? OffsetY { get; set; }
+
+    public int? StartMs { get; set; }
+
+    public int? EmitMs { get; set; }
+
+    public int? Count { get; set; }
+
+    public int? LifeMs { get; set; }
+
+    public int? AreaRadius { get; set; }
+
+    public int? Direction { get; set; }
+
+    public int? Spread { get; set; }
+
+    public int? Speed { get; set; }
+
+    public int? Gravity { get; set; }
+
+    public int? SizeStart { get; set; }
+
+    public int? SizeEnd { get; set; }
+
+    public ColorDto? ColorStart { get; set; }
+
+    public ColorDto? ColorEnd { get; set; }
+
+    public bool? Follows { get; set; }
 }
 
 internal sealed class ShopItemDto

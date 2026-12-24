@@ -1,0 +1,69 @@
+{
+  "visualEffects": [
+    {
+      "id": "e27f0000-0000-4000-8000-000000000001",
+      "name": "effect.healing.name",
+      "particles": [
+        {
+          "anchor": "feet",
+          "offsetX": 0,
+          "offsetY": -4,
+          "startMs": 0,
+          "emitMs": 500,
+          "count": 28,
+          "lifeMs": 700,
+          "areaRadius": 7,
+          "direction": 270,
+          "spread": 30,
+          "speed": 22,
+          "gravity": -10,
+          "sizeStart": 2,
+          "sizeEnd": 1,
+          "colorStart": {
+            "r": 190,
+            "g": 255,
+            "b": 170,
+            "a": 255
+          },
+          "colorEnd": {
+            "r": 60,
+            "g": 220,
+            "b": 120,
+            "a": 0
+          },
+          "follows": true
+        },
+        {
+          "anchor": "center",
+          "offsetX": 0,
+          "offsetY": 0,
+          "startMs": 0,
+          "emitMs": 0,
+          "count": 14,
+          "lifeMs": 450,
+          "areaRadius": 2,
+          "direction": 0,
+          "spread": 360,
+          "speed": 40,
+          "gravity": 0,
+          "sizeStart": 2,
+          "sizeEnd": 1,
+          "colorStart": {
+            "r": 255,
+            "g": 255,
+            "b": 220,
+            "a": 255
+          },
+          "colorEnd": {
+            "r": 150,
+            "g": 255,
+            "b": 150,
+            "a": 0
+          },
+          "follows": true
+        }
+      ],
+      "sound": "50d75906-68e9-51ca-be4c-341a34e85273"
+    }
+  ]
+}

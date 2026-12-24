@@ -106,6 +106,11 @@ internal static class DefinitionJson
             all.Add(("events", value.Id.Value), Write(value, registry));
         }
 
+        foreach (var value in set.VisualEffects.Items)
+        {
+            all.Add(("visualEffects", value.Id.Value), Write(value));
+        }
+
         foreach (var value in set.Spells.Items)
         {
             all.Add(("spells", value.Id.Value), Write(value, registry));
@@ -148,6 +153,7 @@ internal static class DefinitionJson
             SpellDefinition value => Write(value, registry),
             LootTableDefinition value => Write(value),
             EventDefinition value => Write(value, registry),
+            VisualEffectDefinition value => Write(value),
             _ => throw new ArgumentException(
                 FormattableString.Invariant($"The definition type '{definition.GetType().Name}' has no authoring JSON writer."),
                 nameof(definition)),
@@ -422,6 +428,11 @@ internal static class DefinitionJson
             {
                 ["type"] = EffectTypes.ChangeClass,
                 ["class"] = changeClass.ClassId.Value.ToString("D"),
+            },
+            PlayVisualEffect visual => new JsonObject
+            {
+                ["type"] = EffectTypes.PlayVisual,
+                ["visual"] = visual.Visual.Value.ToString("D"),
             },
             ResetStatsEffect => new JsonObject { ["type"] = EffectTypes.ResetStats },
             GiveStatPointsEffect statPoints => new JsonObject
@@ -1087,6 +1098,45 @@ internal static class DefinitionJson
         }
 
         return obj;
+    }
+
+    private static JsonObject Write(VisualEffectDefinition value)
+    {
+        var json = Head(value.Id.Value, value.Name.Value, value.Description?.Value);
+        json["particles"] = Array(value.Particles, static group =>
+        {
+            var row = new JsonObject();
+            Optional(row, "picture", group.Picture?.Value.ToString("D"));
+            row["anchor"] = Name(group.Anchor);
+            row["offsetX"] = group.OffsetX;
+            row["offsetY"] = group.OffsetY;
+            row["startMs"] = group.StartMs;
+            row["emitMs"] = group.EmitMs;
+            row["count"] = group.Count;
+            row["lifeMs"] = group.LifeMs;
+            row["areaRadius"] = group.AreaRadius;
+            row["direction"] = group.Direction;
+            row["spread"] = group.Spread;
+            row["speed"] = group.Speed;
+            row["gravity"] = group.Gravity;
+            row["sizeStart"] = group.SizeStart;
+            row["sizeEnd"] = group.SizeEnd;
+            row["colorStart"] = WriteColor(group.ColorStart);
+            row["colorEnd"] = WriteColor(group.ColorEnd);
+            if (group.Follows)
+            {
+                row["follows"] = true;
+            }
+
+            return row;
+        });
+        Optional(json, "sound", value.Sound?.Value.ToString("D"));
+        if (value.SoundDelayMs != 0)
+        {
+            json["soundDelayMs"] = value.SoundDelayMs;
+        }
+
+        return json;
     }
 
     private static JsonObject Write(EventDefinition value, EffectRegistry registry)

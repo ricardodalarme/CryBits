@@ -47,6 +47,7 @@
                         <TabItem Header="Statuses" />
                         <TabItem Header="Spells" />
                         <TabItem Header="Loot" />
+                        <TabItem Header="Effects" />
                         <TabItem Header="Events" />
                     </TabControl>
                     <ListBox

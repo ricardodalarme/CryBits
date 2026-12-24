@@ -18,6 +18,7 @@ internal sealed partial class CryBitsGame
     private SoundBoard _sound = null!;
     private ClientEventReader _heard = null!;
     private readonly StepTracker _steps = new();
+    private readonly List<(float Wait, AssetId Sound, EntityKey Subject, WorldPosition At)> _effectSounds = [];
     private readonly HashSet<EntityKey> _groundSeen = [];
     private bool _groundSeenReady;
 
@@ -50,6 +51,22 @@ internal sealed partial class CryBitsGame
                 continue;
             }
 
+            if (raised.Kind == ClientEventKind.VisualCue)
+            {
+                if (_graph.Game.Snapshot.Definitions.VisualEffects.TryGet(raised.Visual, out var effect)
+                    && effect.Sound is { } effectSound)
+                {
+                    _effectSounds.Add((effect.SoundDelayMs / 1000f, effectSound, raised.Subject, raised.At));
+                }
+
+                continue;
+            }
+
+            if (raised.Kind == ClientEventKind.ReplicaReset)
+            {
+                _effectSounds.Clear();
+            }
+
             if (raised.Kind == ClientEventKind.Spell)
             {
                 HearSpell(raised, self, listener);
@@ -75,6 +92,8 @@ internal sealed partial class CryBitsGame
                 _sound.Play(cue, varyPitch: varyPitch);
             }
         }
+
+        PlayEffectSounds(elapsed, self, listener);
 
         TrackGroundItemSounds(listener);
 
@@ -130,6 +149,30 @@ internal sealed partial class CryBitsGame
         else
         {
             _sound.PlayAsset(spell.CastSound, varyPitch: true);
+        }
+    }
+
+    private void PlayEffectSounds(float elapsed, EntityKey self, WorldPosition? listener)
+    {
+        for (var index = _effectSounds.Count - 1; index >= 0; index--)
+        {
+            var (wait, asset, subject, at) = _effectSounds[index];
+            if (wait > elapsed)
+            {
+                _effectSounds[index] = (wait - elapsed, asset, subject, at);
+                continue;
+            }
+
+            _effectSounds.RemoveAt(index);
+            if (subject != self && listener is { } ears)
+            {
+                SpatialAudio.Attenuate(at.X, at.Y, ears.X, ears.Y, out float volume, out float pan);
+                _sound.PlayAsset(asset, volume, pan, varyPitch: true);
+            }
+            else
+            {
+                _sound.PlayAsset(asset, varyPitch: true);
+            }
         }
     }
 

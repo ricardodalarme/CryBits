@@ -62,6 +62,24 @@ public sealed class EffectSystemTests
         Assert.Equal(player, died.Killer);
     }
 
+    /// <summary>Showing an effect reports where the target is, once, and only for an effect that exists.</summary>
+    [Fact]
+    public void Play_visual_reports_a_cue_at_the_target()
+    {
+        var zone = InventoryTestKit.NewZone(InventoryTestKit.NewContent());
+        var player = zone.AddPlayer(PlayerKey, new TilePosition(1, 1));
+        var unknown = new ContentId<VisualEffectDefinition>(Guid.Parse("e27f0000-0000-4000-8000-0000000000ab"));
+
+        zone.AddCommand(new EffectRequest(player, player, new PlayVisualEffect(InventoryTestKit.Sparkle)));
+        zone.AddCommand(new EffectRequest(player, player, new PlayVisualEffect(unknown)));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        var cue = Assert.Single(zone.Events<VisualCueEvent>().ToArray());
+        Assert.Equal(player, cue.Entity);
+        Assert.Equal(InventoryTestKit.Sparkle, cue.Visual);
+        Assert.Equal(zone.World.Read<Position>(player).World, cue.At);
+    }
+
     /// <summary>Heal and change vital clamp into each pool's bounds and preserve signed changes.</summary>
     [Fact]
     public void Heal_and_change_vital_clamp_into_bounds()

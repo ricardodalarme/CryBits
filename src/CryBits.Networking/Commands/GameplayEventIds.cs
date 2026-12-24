@@ -16,7 +16,7 @@ public static class GameplayEventIds
     public const ushort First = MessageIds.ChatMessage;
 
     /// <summary>Wire id of the last gameplay event.</summary>
-    public const ushort Last = MessageIds.EventCue;
+    public const ushort Last = MessageIds.VisualCue;
 
     /// <summary>Wire id of the keyframe request the client sends.</summary>
     public const ushort KeyframeRequest = MessageIds.KeyframeRequest;
@@ -54,6 +54,7 @@ public static class GameplayEventIds
         GameplayEventKind.TradeUpdated => MessageIds.TradeUpdated,
         GameplayEventKind.SpellNotice => MessageIds.SpellNotice,
         GameplayEventKind.EventCue => MessageIds.EventCue,
+        GameplayEventKind.VisualCue => MessageIds.VisualCue,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "The event kind is not declared by the gameplay schema."),
     };
 
@@ -138,6 +139,9 @@ public static class GameplayEventIds
                 return true;
             case MessageIds.EventCue:
                 kind = GameplayEventKind.EventCue;
+                return true;
+            case MessageIds.VisualCue:
+                kind = GameplayEventKind.VisualCue;
                 return true;
             case MessageIds.SpellNotice:
                 kind = GameplayEventKind.SpellNotice;

@@ -111,6 +111,11 @@ public sealed partial class ContentProject
             AddRows(rows, DefinitionKind.Variable, snapshot.Definitions.Variables.Items, snapshot);
         }
 
+        if (kind is null or DefinitionKind.VisualEffect)
+        {
+            AddRows(rows, DefinitionKind.VisualEffect, snapshot.Definitions.VisualEffects.Items, snapshot);
+        }
+
         if (kind is null or DefinitionKind.Event)
         {
             AddRows(rows, DefinitionKind.Event, snapshot.Definitions.Events.Items, snapshot);
@@ -311,6 +316,9 @@ public sealed partial class ContentProject
             case DefinitionKind.LootTable when definitions.LootTables.TryGet(new ContentId<LootTableDefinition>(id), out var table):
                 definition = table;
                 return true;
+            case DefinitionKind.VisualEffect when definitions.VisualEffects.TryGet(new ContentId<VisualEffectDefinition>(id), out var visual):
+                definition = visual;
+                return true;
             case DefinitionKind.Event when definitions.Events.TryGet(new ContentId<EventDefinition>(id), out var value):
                 definition = value;
                 return true;
@@ -384,6 +392,7 @@ public sealed partial class ContentProject
             DefinitionKind.Status => new AddDefinitionEdit<StatusDefinition>((StatusDefinition)definition),
             DefinitionKind.Spell => new AddDefinitionEdit<SpellDefinition>((SpellDefinition)definition),
             DefinitionKind.LootTable => new AddDefinitionEdit<LootTableDefinition>((LootTableDefinition)definition),
+            DefinitionKind.VisualEffect => new AddDefinitionEdit<VisualEffectDefinition>((VisualEffectDefinition)definition),
             DefinitionKind.Event => new AddDefinitionEdit<EventDefinition>((EventDefinition)definition),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a definition kind."),
         };
@@ -439,6 +448,9 @@ public sealed partial class ContentProject
             DefinitionKind.LootTable => new UpdateDefinitionEdit<LootTableDefinition>(
                 new ContentId<LootTableDefinition>(id),
                 (LootTableDefinition)definition),
+            DefinitionKind.VisualEffect => new UpdateDefinitionEdit<VisualEffectDefinition>(
+                new ContentId<VisualEffectDefinition>(id),
+                (VisualEffectDefinition)definition),
             DefinitionKind.Event => new UpdateDefinitionEdit<EventDefinition>(
                 new ContentId<EventDefinition>(id),
                 (EventDefinition)definition),
@@ -472,6 +484,7 @@ public sealed partial class ContentProject
             DefinitionKind.Status => new RemoveDefinitionEdit<StatusDefinition>(new ContentId<StatusDefinition>(id)),
             DefinitionKind.Spell => new RemoveDefinitionEdit<SpellDefinition>(new ContentId<SpellDefinition>(id)),
             DefinitionKind.LootTable => new RemoveDefinitionEdit<LootTableDefinition>(new ContentId<LootTableDefinition>(id)),
+            DefinitionKind.VisualEffect => new RemoveDefinitionEdit<VisualEffectDefinition>(new ContentId<VisualEffectDefinition>(id)),
             DefinitionKind.Event => new RemoveDefinitionEdit<EventDefinition>(new ContentId<EventDefinition>(id)),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Not a definition kind."),
         };

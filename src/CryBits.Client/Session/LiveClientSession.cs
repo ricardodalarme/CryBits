@@ -1761,6 +1761,19 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
 
                 break;
 
+            case MessageIds.VisualCue:
+                if (TryRead<VisualCue>(frame, out VisualCue visual))
+                {
+                    _runtime.Publish(ClientEvent.VisualCue(
+                        visual.Tick,
+                        visual.Entity == 0 ? EntityKey.Empty : KeyFor(visual.Entity),
+                        new ContentId<VisualEffectDefinition>(visual.Visual),
+                        new WorldPosition(visual.X, visual.Y)));
+                    _eventCount++;
+                }
+
+                break;
+
             case MessageIds.SpellNotice:
                 if (TryRead<SpellNotice>(frame, out SpellNotice spell))
                 {

@@ -26,6 +26,7 @@ public static class ContentKinds
         (DefinitionKind.Spell, "spell"),
         (DefinitionKind.LootTable, "loot-table"),
         (DefinitionKind.Event, "event"),
+        (DefinitionKind.VisualEffect, "visual-effect"),
     ];
 
     /// <summary>The singular tool names of every built-in definition kind.</summary>

@@ -29,6 +29,7 @@ public sealed class EffectRegistryTests
                 EffectTypes.GiveStatPoints,
                 EffectTypes.Heal,
                 EffectTypes.LearnSpell,
+                EffectTypes.PlayVisual,
                 EffectTypes.RemoveStatus,
                 EffectTypes.ResetStats,
                 EffectTypes.Revive,
@@ -37,7 +38,7 @@ public sealed class EffectRegistryTests
                 EffectTypes.Warp,
             ],
             EffectRegistry.BuiltIn.Names);
-        Assert.Equal(18, EffectRegistry.BuiltIn.Count);
+        Assert.Equal(19, EffectRegistry.BuiltIn.Count);
 
         Assert.True(EffectRegistry.BuiltIn.TryGetType(EffectTypes.Damage, out var damageType));
         Assert.Equal(typeof(DamageEffect), damageType);

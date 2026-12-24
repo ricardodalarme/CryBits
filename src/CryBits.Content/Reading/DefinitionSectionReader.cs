@@ -65,6 +65,7 @@ internal static class DefinitionSectionReader
         var spells = ReadSpellDefinitions(ref reader, registry);
         var lootTables = ReadLootTables(ref reader);
         var events = ReadEventDefinitions(ref reader, registry);
+        var visualEffects = ReadVisualEffects(ref reader);
 
         reader.EnsureEnd();
 
@@ -94,6 +95,7 @@ internal static class DefinitionSectionReader
                 Spells = new DefinitionCatalog<SpellDefinition>(spells),
                 LootTables = new DefinitionCatalog<LootTableDefinition>(lootTables),
                 Events = new DefinitionCatalog<EventDefinition>(events),
+                VisualEffects = new DefinitionCatalog<VisualEffectDefinition>(visualEffects),
             };
         }
         catch (ArgumentException exception)
@@ -637,6 +639,11 @@ internal static class DefinitionSectionReader
         {
             var classId = reader.ReadGuid();
             return new ChangeClassEffect(new ContentId<ClassDefinition>(RequireIdentity(classId, "change class target")));
+        }
+
+        if (effectType == typeof(PlayVisualEffect))
+        {
+            return new PlayVisualEffect(new ContentId<VisualEffectDefinition>(RequireIdentity(reader.ReadGuid(), "visual effect")));
         }
 
         if (effectType == typeof(ResetStatsEffect))
@@ -1215,6 +1222,56 @@ internal static class DefinitionSectionReader
         var quest = ReadOptionalId<QuestDefinition>(ref reader);
         var state = ReadEnumValue<QuestState>(reader.ReadByte(), "quest state", reader.Offset);
         return new DialogueCondition(quest, state, reader.ReadInt32());
+    }
+
+    private static ImmutableArray<VisualEffectDefinition> ReadVisualEffects(ref SectionPayloadReader reader)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, 24);
+        var builder = ImmutableArray.CreateBuilder<VisualEffectDefinition>(checked((int)count));
+        for (var i = 0; i < count; i++)
+        {
+            var (id, name, description) = ReadCommon(ref reader);
+            var groupCount = reader.ReadUInt32();
+            reader.EnsureCount(groupCount, 64);
+            var groups = ImmutableArray.CreateBuilder<VisualEffectParticles>(checked((int)groupCount));
+            for (var group = 0; group < groupCount; group++)
+            {
+                groups.Add(new VisualEffectParticles
+                {
+                    Picture = ReadOptionalAsset(ref reader),
+                    Anchor = ReadEnumValue<VisualEffectAnchor>(reader.ReadByte(), "particle anchor", reader.Offset),
+                    OffsetX = reader.ReadInt32(),
+                    OffsetY = reader.ReadInt32(),
+                    StartMs = reader.ReadInt32(),
+                    EmitMs = reader.ReadInt32(),
+                    Count = reader.ReadInt32(),
+                    LifeMs = reader.ReadInt32(),
+                    AreaRadius = reader.ReadInt32(),
+                    Direction = reader.ReadInt32(),
+                    Spread = reader.ReadInt32(),
+                    Speed = reader.ReadInt32(),
+                    Gravity = reader.ReadInt32(),
+                    SizeStart = reader.ReadInt32(),
+                    SizeEnd = reader.ReadInt32(),
+                    ColorStart = ReadTint(ref reader),
+                    ColorEnd = ReadTint(ref reader),
+                    Follows = reader.ReadBool(),
+                });
+            }
+
+            builder.Add(new VisualEffectDefinition
+            {
+                Id = new ContentId<VisualEffectDefinition>(RequireIdentity(id, "visual effect")),
+                Name = name,
+                Description = description,
+                Particles = groups.MoveToImmutable(),
+                Sound = ReadOptionalAsset(ref reader),
+                SoundDelayMs = reader.ReadInt32(),
+            });
+        }
+
+        return builder.MoveToImmutable();
     }
 
     private static ImmutableArray<LootTableDefinition> ReadLootTables(ref SectionPayloadReader reader)

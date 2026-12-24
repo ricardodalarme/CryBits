@@ -2,6 +2,8 @@ using System.Collections.Immutable;
 using CryBits.Contracts;
 using CryBits.Contracts.Commands;
 using CryBits.Content.Definitions;
+using CryBits.Content.Maps;
+using CryBits.Core.Math;
 using CryBits.Core.Ids;
 using CryBits.Networking.Commands;
 using CryBits.Networking.Framing;
@@ -229,6 +231,32 @@ public sealed class GameplayEventEmitter
         var payload = new EventCue(entity.Value, fact.Event.Value, fact.Page, fact.Step, (ulong)fact.Tick.Value);
         return EmitAsync(GameplayEventKind.EventCue, payload, cancellationToken);
     }
+
+    /// <summary>Emits one visual cue.</summary>
+    /// <param name="fact">The fact.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns>Whether the fact was queued.</returns>
+    /// <remarks>
+    /// The place is always sent, because the cue can arrive before the character or after it left. An observer
+    /// that cannot see the character is told only when the place is inside its view.
+    /// </remarks>
+    public ValueTask<bool> EmitAsync(in VisualCueEvent fact, CancellationToken cancellationToken = default)
+    {
+        if (!Shows(fact))
+        {
+            return Skipped();
+        }
+
+        _ = TryResolve(fact.Entity, out WireEntityId entity);
+        var payload = new VisualCue(entity.Value, fact.Visual.Value, fact.At.X, fact.At.Y, (ulong)fact.Tick.Value);
+        return EmitAsync(GameplayEventKind.VisualCue, payload, cancellationToken);
+    }
+
+    /// <summary>Whether this observer is shown a visual cue.</summary>
+    /// <param name="fact">The fact.</param>
+    public bool Shows(in VisualCueEvent fact) =>
+        TryResolve(fact.Entity, out _)
+        || (fact.Map == _observer.Position.Map && _observer.BaseChunks.Contains(ChunkCoord.FromTile(fact.At.ToTile())));
 
     /// <summary>Emits one spell fact.</summary>
     /// <param name="fact">The spell fact.</param>

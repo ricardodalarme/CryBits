@@ -166,3 +166,11 @@ public sealed record ResetStatsEffect() : Effect
     /// <inheritdoc />
     public override string Type => EffectTypes.ResetStats;
 }
+
+/// <summary>Shows a visual effect on a target. Everyone nearby sees it; the game itself is not changed.</summary>
+/// <param name="Visual">The visual effect to show.</param>
+public sealed record PlayVisualEffect(ContentId<VisualEffectDefinition> Visual) : Effect
+{
+    /// <inheritdoc />
+    public override string Type => EffectTypes.PlayVisual;
+}

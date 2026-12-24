@@ -262,8 +262,43 @@ internal static class ContentSectionWriters
         WriteSpells(writer, definitions.Spells, registry);
         WriteLootTables(writer, definitions.LootTables);
         WriteEvents(writer, definitions.Events, registry);
+        WriteVisualEffects(writer, definitions.VisualEffects);
 
         return writer.ToArray();
+    }
+
+    private static void WriteVisualEffects(SectionWriter writer, DefinitionCatalog<VisualEffectDefinition> effects)
+    {
+        writer.WriteUInt32(checked((uint)effects.Count));
+        foreach (var definition in effects.All)
+        {
+            WriteCommon(writer, definition.Id.Value, definition.Name, definition.Description);
+            writer.WriteUInt32(checked((uint)definition.Particles.Length));
+            foreach (var group in definition.Particles)
+            {
+                WriteOptionalGuid(writer, group.Picture?.Value);
+                writer.WriteByte((byte)group.Anchor);
+                writer.WriteInt32(group.OffsetX);
+                writer.WriteInt32(group.OffsetY);
+                writer.WriteInt32(group.StartMs);
+                writer.WriteInt32(group.EmitMs);
+                writer.WriteInt32(group.Count);
+                writer.WriteInt32(group.LifeMs);
+                writer.WriteInt32(group.AreaRadius);
+                writer.WriteInt32(group.Direction);
+                writer.WriteInt32(group.Spread);
+                writer.WriteInt32(group.Speed);
+                writer.WriteInt32(group.Gravity);
+                writer.WriteInt32(group.SizeStart);
+                writer.WriteInt32(group.SizeEnd);
+                WriteTint(writer, group.ColorStart);
+                WriteTint(writer, group.ColorEnd);
+                writer.WriteBool(group.Follows);
+            }
+
+            WriteOptionalGuid(writer, definition.Sound?.Value);
+            writer.WriteInt32(definition.SoundDelayMs);
+        }
     }
 
     private static void WriteLootTables(SectionWriter writer, DefinitionCatalog<LootTableDefinition> tables)
@@ -1259,6 +1294,10 @@ internal static class ContentSectionWriters
 
             case ChangeClassEffect changeClass:
                 writer.WriteGuid(changeClass.ClassId.Value);
+                break;
+
+            case PlayVisualEffect visual:
+                writer.WriteGuid(visual.Visual.Value);
                 break;
 
             case ResetStatsEffect:

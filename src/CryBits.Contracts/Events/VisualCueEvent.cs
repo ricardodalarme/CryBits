@@ -1,0 +1,19 @@
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Core.Time;
+
+namespace CryBits.Contracts.Events;
+
+/// <summary>A visual effect should be shown. It is only for show.</summary>
+/// <param name="Entity">The character it is on, or none for a place.</param>
+/// <param name="Visual">The effect.</param>
+/// <param name="Map">The map.</param>
+/// <param name="At">Where it happened.</param>
+/// <param name="Tick">When.</param>
+public readonly record struct VisualCueEvent(
+    EntityHandle Entity,
+    ContentId<VisualEffectDefinition> Visual,
+    MapId Map,
+    WorldPosition At,
+    Tick Tick);

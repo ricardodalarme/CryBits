@@ -81,4 +81,7 @@ public enum GameplayEventKind : byte
 
     /// <summary>Something a map event shows or plays.</summary>
     EventCue = 23,
+
+    /// <summary>A visual effect to show.</summary>
+    VisualCue = 24,
 }

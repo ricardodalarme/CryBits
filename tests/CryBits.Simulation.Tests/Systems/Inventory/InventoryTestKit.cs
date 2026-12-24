@@ -93,6 +93,10 @@ internal static class InventoryTestKit
     /// <summary>The authored stack cap of <see cref="Rock"/>.</summary>
     internal const int RockMaxStack = 5;
 
+    /// <summary>The one visual effect of the fixture.</summary>
+    internal static readonly ContentId<VisualEffectDefinition> Sparkle =
+        new(Guid.Parse("e27f0000-0000-4000-8000-0000000000aa"));
+
     /// <summary>Creates a content snapshot with the item, shop, class, and NPC fixtures.</summary>
     /// <param name="withCurrency">Whether the catalog publishes the currency item.</param>
     /// <param name="withShopItem">
@@ -328,7 +332,11 @@ internal static class InventoryTestKit
                 new DefinitionCatalog<ItemDefinition>(items),
                 npcs,
                 shops,
-                DefinitionCatalog<TilesetDefinition>.Empty),
+                DefinitionCatalog<TilesetDefinition>.Empty)
+            {
+                VisualEffects = new DefinitionCatalog<VisualEffectDefinition>(
+                    [new VisualEffectDefinition { Id = Sparkle, Name = new LocalizationKey("effect.sparkle.name") }]),
+            },
             CoreSystemTestKit.NewMapCatalog(includeWarpMap: includeWarpMap),
             AssetCatalog.Empty,
             rules ?? Rules(),

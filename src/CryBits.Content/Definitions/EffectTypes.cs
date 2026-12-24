@@ -62,4 +62,7 @@ public static class EffectTypes
 
     /// <summary>Refunds all allocated stat points back to unspent stat points.</summary>
     public const string ResetStats = "reset_stats";
+
+    /// <summary>Shows a visual effect on the target.</summary>
+    public const string PlayVisual = "play_visual";
 }

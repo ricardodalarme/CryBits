@@ -111,6 +111,9 @@ public sealed class ServerTickHost :
     /// <summary>The window over which zone faults are counted, in seconds of ticks.</summary>
     public const int ZoneFaultWindowSeconds = 300;
 
+    /// <summary>The most visual effects one observer is told about in one tick.</summary>
+    public const int MaxVisualCuesPerTick = 32;
+
     private readonly ISessionManager _sessions;
     private readonly IWorldRuntime _world;
     private readonly ISnapshotService _snapshots;
@@ -1339,6 +1342,18 @@ public sealed class ServerTickHost :
         for (var index = 0; index < spells.Length; index++)
         {
             EmitFact(entry, spells[index]);
+        }
+
+        // Bounded per observer, so a crowd of effects cannot fill the reliable channel.
+        var visuals = batch.Read<VisualCueEvent>();
+        var sent = 0;
+        for (var index = 0; index < visuals.Length && sent < MaxVisualCuesPerTick; index++)
+        {
+            if (entry.Emitter.Shows(visuals[index]))
+            {
+                SendEvent(entry, entry.Emitter.EmitAsync(visuals[index]));
+                sent++;
+            }
         }
 
         var damage = batch.Read<DamageDealtEvent>();

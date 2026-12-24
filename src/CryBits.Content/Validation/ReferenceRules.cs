@@ -60,6 +60,11 @@ internal static class ReferenceRules
             ValidateWeather(context, definition);
         }
 
+        foreach (var definition in context.Definitions.VisualEffects.All)
+        {
+            ValidateVisualEffect(context, definition);
+        }
+
         ValidateQuestCycles(context);
         ValidateModuleDefinitions(context);
 
@@ -100,6 +105,80 @@ internal static class ReferenceRules
                 ValidationCodes.InvalidDefinition,
                 "A weather value is out of range; the editor shows the allowed range of each field.",
                 source);
+        }
+    }
+
+    private static void ValidateVisualEffect(ValidationContext context, VisualEffectDefinition definition)
+    {
+        var source = Source("visual effect", definition.Id);
+        void Fail(string message) => context.Error(ValidationCodes.InvalidDefinition, message, source);
+
+        if (definition.Sound is { } sound)
+        {
+            ValidateAsset(context, sound, source, "effect sound");
+        }
+
+        if (definition.Particles.IsDefaultOrEmpty && definition.Sound is null)
+        {
+            context.Warning(
+                ValidationCodes.InvalidDefinition,
+                "This effect shows and plays nothing. Add particles or a sound.",
+                source);
+        }
+
+        if (definition.Particles.Length > VisualEffectDefinition.MaxParticleGroups)
+        {
+            Fail(FormattableString.Invariant(
+                $"An effect holds at most {VisualEffectDefinition.MaxParticleGroups} groups of particles. Remove some."));
+        }
+
+        if (definition.SoundDelayMs is < 0 or > VisualEffectParticles.MaxStartMs)
+        {
+            Fail(FormattableString.Invariant($"The sound delay must be 0 to {VisualEffectParticles.MaxStartMs} ms."));
+        }
+
+        long alive = 0;
+        for (var index = 0; index < definition.Particles.Length; index++)
+        {
+            var group = definition.Particles[index];
+            var row = FormattableString.Invariant($"Particles row {index + 1}");
+            if (group.Picture is { } picture)
+            {
+                ValidateAsset(context, picture, source, "particle picture");
+            }
+
+            void Range(int value, int minimum, int maximum, string field)
+            {
+                if (value < minimum || value > maximum)
+                {
+                    Fail(FormattableString.Invariant($"{row}: '{field}' must be {minimum} to {maximum}, but is {value}."));
+                }
+            }
+
+            Range(group.Count, 1, VisualEffectParticles.MaxCount, "How many");
+            Range(group.LifeMs, VisualEffectParticles.MinLifeMs, VisualEffectParticles.MaxLifeMs, "Life");
+            Range(group.StartMs, 0, VisualEffectParticles.MaxStartMs, "Start");
+            Range(group.EmitMs, 0, VisualEffectParticles.MaxEmitMs, "Keeps coming");
+            Range(group.OffsetX, -VisualEffectParticles.MaxDistance, VisualEffectParticles.MaxDistance, "Right");
+            Range(group.OffsetY, -VisualEffectParticles.MaxDistance, VisualEffectParticles.MaxDistance, "Down");
+            Range(group.AreaRadius, 0, VisualEffectParticles.MaxDistance, "Start area");
+            Range(group.Direction, 0, 359, "Direction");
+            Range(group.Spread, 0, 360, "Spread");
+            Range(group.Speed, 0, VisualEffectParticles.MaxSpeed, "Speed");
+            Range(group.Gravity, -VisualEffectParticles.MaxSpeed, VisualEffectParticles.MaxSpeed, "Gravity");
+            Range(group.SizeStart, 1, VisualEffectParticles.MaxSize, "Size");
+            Range(group.SizeEnd, 1, VisualEffectParticles.MaxSize, "Size at end");
+
+            // The most that live at once: all of a burst, or those born within one lifetime of a stream.
+            alive += group.EmitMs <= 0 || group.EmitMs <= group.LifeMs
+                ? Math.Max(0, group.Count)
+                : ((long)Math.Max(0, group.Count) * Math.Max(0, group.LifeMs) / group.EmitMs) + 1;
+        }
+
+        if (alive > VisualEffectDefinition.MaxAliveParticles)
+        {
+            Fail(FormattableString.Invariant(
+                $"The effect has {alive} particles alive at once; the most is {VisualEffectDefinition.MaxAliveParticles}. Lower 'How many' or 'Life'."));
         }
     }
 

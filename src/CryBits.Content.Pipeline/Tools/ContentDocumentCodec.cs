@@ -39,6 +39,7 @@ internal static class ContentDocumentCodec
         [DefinitionKind.Spell] = ("spells", typeof(SpellDto)),
         [DefinitionKind.LootTable] = ("lootTables", typeof(LootTableDto)),
         [DefinitionKind.Event] = ("events", typeof(EventDto)),
+        [DefinitionKind.VisualEffect] = ("visualEffects", typeof(VisualEffectDto)),
     };
 
     private static readonly Dictionary<Type, Dictionary<string, Type>> FieldCache = [];
@@ -106,6 +107,7 @@ internal static class ContentDocumentCodec
             DefinitionKind.Spell => mapped.Spells.Cast<object>().ToArray(),
             DefinitionKind.LootTable => mapped.LootTables.Cast<object>().ToArray(),
             DefinitionKind.Event => mapped.Events.Cast<object>().ToArray(),
+            DefinitionKind.VisualEffect => mapped.VisualEffects.Cast<object>().ToArray(),
             _ => [],
         };
         return values.Length == 1

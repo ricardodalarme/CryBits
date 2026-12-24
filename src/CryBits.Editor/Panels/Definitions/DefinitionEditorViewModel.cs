@@ -128,6 +128,10 @@ public readonly record struct DefinitionEditorKind
     public static readonly DefinitionEditorKind LootTable =
         new("Loot", "lootTable", "loot-table", typeof(LootTableDefinition), DefinitionKind.LootTable);
 
+    /// <summary>A visual effect.</summary>
+    public static readonly DefinitionEditorKind VisualEffect =
+        new("Effects", "visualEffect", "visual-effect", typeof(VisualEffectDefinition), DefinitionKind.VisualEffect);
+
     /// <summary>The kind of a definition type a module adds.</summary>
     /// <param name="definitionType">The definition type the module registered.</param>
     /// <returns>The kind named by the type's definition attribute, or its type name.</returns>
@@ -175,6 +179,7 @@ public readonly record struct DefinitionEditorKind
             DefinitionKind.Status => Status,
             DefinitionKind.Spell => Spell,
             DefinitionKind.LootTable => LootTable,
+            DefinitionKind.VisualEffect => VisualEffect,
             DefinitionKind.Event => Event,
             _ => null,
         };
@@ -230,6 +235,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DefinitionEditorKind.Status,
         DefinitionEditorKind.Spell,
         DefinitionEditorKind.LootTable,
+        DefinitionEditorKind.VisualEffect,
         DefinitionEditorKind.Event,
     ];
 
@@ -281,6 +287,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         StatusForm = new DefinitionForm(typeof(StatusDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         SpellForm = new DefinitionForm(typeof(SpellDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         LootTableForm = new DefinitionForm(typeof(LootTableDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
+        VisualEffectForm = new DefinitionForm(typeof(VisualEffectDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         DialogueForm = new DialogueEditorForm();
         EventForm = new EventEditorForm(assetName);
         EventForm.EditStaged += OnFormEditStaged;
@@ -447,6 +454,9 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     /// <summary>The loot table form.</summary>
     public DefinitionForm LootTableForm { get; }
 
+    /// <summary>The visual effect form.</summary>
+    public DefinitionForm VisualEffectForm { get; }
+
     /// <summary>Whether the selection drops loot that can be test rolled.</summary>
     public bool CanRollLoot => SelectedKind == DefinitionEditorKind.LootTable || SelectedKind == DefinitionEditorKind.Npc;
 
@@ -481,6 +491,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         DefinitionKind.Status => StatusForm,
         DefinitionKind.Spell => SpellForm,
         DefinitionKind.LootTable => LootTableForm,
+        DefinitionKind.VisualEffect => VisualEffectForm,
         DefinitionKind.Module => ModuleFormFor(_kind.DefinitionType),
         _ => null,
     };
@@ -499,7 +510,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         {
             ClassForm, ItemForm, NpcForm, ShopForm, QuestForm, StatForm, VitalForm, EquipmentSlotForm,
             ItemCategoryForm, DamageTypeForm, RarityForm, WeatherForm, VariableForm, StatusForm, SpellForm,
-            LootTableForm,
+            LootTableForm, VisualEffectForm,
         }.Concat(_moduleForms.Values);
 
     private DefinitionForm? ModuleFormFor(Type definitionType) =>
@@ -1082,6 +1093,14 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
                 break;
 
+            case DefinitionKind.VisualEffect:
+                foreach (var definition in draft.Definitions.VisualEffects.Items)
+                {
+                    AddEntry(DefinitionEditorKind.VisualEffect, definition.Id.Value, definition.Name);
+                }
+
+                break;
+
             case DefinitionKind.LootTable:
                 foreach (var definition in draft.Definitions.LootTables.Items)
                 {
@@ -1194,6 +1213,10 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             case DefinitionKind.Variable:
                 return _draft.Definitions.Variables.TryGet(new ContentId<VariableDefinition>(entry.Id), out var variable)
                     ? variable
+                    : null;
+            case DefinitionKind.VisualEffect:
+                return _draft.Definitions.VisualEffects.TryGet(new ContentId<VisualEffectDefinition>(entry.Id), out var visual)
+                    ? visual
                     : null;
             case DefinitionKind.LootTable:
                 return _draft.Definitions.LootTables.TryGet(new ContentId<LootTableDefinition>(entry.Id), out var lootTable)

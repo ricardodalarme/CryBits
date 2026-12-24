@@ -872,6 +872,7 @@ public sealed partial class EventEditorForm : ViewModelBase
         HealEffect heal => FormattableString.Invariant($"Heal {heal.Amount}"),
         GiveExperienceEffect experience => FormattableString.Invariant($"Give {experience.Amount} experience"),
         ChangeClassEffect change => $"Change class to {change.ClassId.Value:D}",
+        PlayVisualEffect visual => $"Show effect {visual.Visual.Value:D}",
         WarpEffect warp => FormattableString.Invariant($"Teleport to {warp.Position.X},{warp.Position.Y}"),
         _ => effect.Type,
     };
@@ -892,7 +893,8 @@ public sealed partial class EventEditorForm : ViewModelBase
 
         var definitions = _draft.Definitions;
         var name = definitions.Items.Items.FirstOrDefault(item => item.Id.Value == id)?.Name
-            ?? definitions.Classes.Items.FirstOrDefault(item => item.Id.Value == id)?.Name;
+            ?? definitions.Classes.Items.FirstOrDefault(item => item.Id.Value == id)?.Name
+            ?? definitions.VisualEffects.Items.FirstOrDefault(item => item.Id.Value == id)?.Name;
         return name is { } key ? Read(key) : id.ToString("D")[..8];
     }
 
