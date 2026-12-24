@@ -34,6 +34,7 @@ public static class Refusals
         CommandRejectionReason.NotYourLoot => "ui.refusal.not_your_loot",
         CommandRejectionReason.ShopClosed => "ui.refusal.shop_closed",
         CommandRejectionReason.StatusPrevented => "ui.refusal.status_prevented",
+        CommandRejectionReason.RewardWaiting => "ui.refusal.reward_waiting",
         _ => null,
     };
 
@@ -58,6 +59,7 @@ public static class Refusals
         CommandRejectionReason.NotYourLoot => "That is not yours yet.",
         CommandRejectionReason.ShopClosed => "The shop is closed at this hour.",
         CommandRejectionReason.StatusPrevented => "A status effect prevents that right now.",
+        CommandRejectionReason.RewardWaiting => "Make room in your bag to receive your level reward.",
         _ => null,
     };
 }

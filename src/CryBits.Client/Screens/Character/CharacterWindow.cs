@@ -16,6 +16,9 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
 
     private readonly Dictionary<string, int> _pendingCustomStats = new(StringComparer.Ordinal);
 
+    // Class, level and experience are shown here and on the HUD, so they are a part of their own.
+    private readonly CharacterGrowth _growth = context.Shared(static c => new CharacterGrowth(c));
+
     /// <inheritdoc />
     public override WindowKind Kind => WindowKind.Panel;
 

@@ -88,11 +88,6 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
                 }
 
                 break;
-            case ClientEventKind.LevelUp when raised.Subject == self:
-                Context.Player.Level = raised.Amount;
-                Context.Log.Add(Context.Texts.Format("ui.chat.level_up", "You reached level {0}!", raised.Amount));
-                Context.Log.Announce(Context.Texts.Format("ui.notice.level_up", "Level {0}!", raised.Amount));
-                break;
             case ClientEventKind.Experience when raised.Subject == self:
                 Context.Log.Add(Context.Texts.Format("ui.chat.experience", "You gain {0} experience.", raised.Amount));
                 break;
@@ -189,16 +184,8 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
         b.Values["player.mana"] = () => Context.Self is { } p
             ? Context.Texts.Format("ui.hud.mana", "Mana {0}/{1}", p.Vitals.Mp, p.Vitals.MaxMp)
             : Context.Texts.Local("ui.hud.mana_label", "Mana");
-        b.Values["player.experience"] = () => Context.Self?.Progression is { } p
-            ? Context.Texts.Format("ui.hud.experience", "Experience {0}/{1}", p.Experience, ExperienceFor(p.Level + 1))
-            : Context.Texts.Local("ui.hud.experience_label", "Experience");
         b.Percents["player.health_percent"] = () => Context.Self is { } p ? Percent(p.Vitals.Hp, p.Vitals.MaxHp) : 0;
         b.Percents["player.mana_percent"] = () => Context.Self is { } p ? Percent(p.Vitals.Mp, p.Vitals.MaxMp) : 0;
-        b.Percents["player.experience_percent"] = () => Context.Self?.Progression is { } p
-            ? Percent(
-                p.Experience - (p.Level <= 1 ? 0 : ExperienceFor(p.Level)),
-                ExperienceFor(p.Level + 1) - (p.Level <= 1 ? 0 : ExperienceFor(p.Level)))
-            : 0;
         b.Values["chat.log"] = Context.Log.Text;
 
         b.Values["map.name"] = MapName;
@@ -214,19 +201,6 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
         b.Values["player.combat_seconds"] = () => _combat.SecondsLeft is > 0 and var left
             ? Context.Texts.Format("ui.fight.in_combat", "In combat ({0}s)", left)
             : _inDanger ? Context.Texts.Local("ui.fight.danger_zone", "Danger zone") : string.Empty;
-    }
-
-    private long ExperienceFor(int level)
-    {
-        // Mirrors the server's curve: each threshold is the previous one grown by a fixed share.
-        var rules = Context.Content.Rules.Progression;
-        long required = rules.BaseExperience;
-        for (var current = 1; current < level; current++)
-        {
-            required = required * (1000L + rules.ExperienceGrowthPerMille) / 1000;
-        }
-
-        return required;
     }
 
     private static double Percent(long value, long maximum) =>

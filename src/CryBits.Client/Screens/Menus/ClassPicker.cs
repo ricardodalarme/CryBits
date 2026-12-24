@@ -2,7 +2,7 @@ using CryBits.Client.Interface;
 using CryBits.Client.Screens.Shared;
 using CryBits.Content.Definitions;
 
-namespace CryBits.Client.Screens.ClassPicker;
+namespace CryBits.Client.Screens.Menus;
 
 /// <summary>The class and look chosen for a new character. Locked classes are not offered.</summary>
 public sealed class ClassPicker(ScreenContext context) : ScreenPart(context)

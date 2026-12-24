@@ -1,7 +1,6 @@
 using CryBits.Client.Interface;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Session;
-using CryBits.Content.Definitions;
 
 namespace CryBits.Client.Screens.Menus;
 
@@ -9,6 +8,7 @@ namespace CryBits.Client.Screens.Menus;
 public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
 {
     private readonly CombatState _combat = CombatState.Of(context);
+    private readonly ClassPicker _picker = context.Shared(static c => new ClassPicker(c));
     private Func<Task>? _pending;
 
     private Task _running = Task.CompletedTask;
@@ -67,8 +67,6 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         Mismatch,
     }
 
-    private int _class;
-    private int _look;
     private string? _confirmDelete;
     private bool _confirmAccountDelete;
 
@@ -267,32 +265,6 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
                 _character = index;
                 _confirmDelete = null;
             }))];
-        b.Lists["client.classes"] = () => [.. Classes.Select((c, index) => new ListEntry(
-            $"{(index == _class ? "> " : string.Empty)}{Context.Texts.Text(c.Name)}",
-            () =>
-            {
-                _class = index;
-                _look = 0;
-            }))];
-        b.Lists["client.looks"] = () =>
-        {
-            if (SelectedClass is not { Looks.Length: > 0 } chosen)
-            {
-                return [new ListEntry(Context.Texts.Local("ui.characters.no_look", "Default look"), () => { })];
-            }
-
-            return [.. chosen.Looks.Select((look, index) => new ListEntry(
-                $"{(index == _look ? "> " : string.Empty)}{Context.Texts.Text(look.Name)}",
-                () => _look = index))];
-        };
-        b.Values["client.class_info"] = () => SelectedClass is { } chosen
-            ? (chosen.Description is { } about ? Context.Texts.Text(about) + "\n" : string.Empty)
-                + Context.Texts.Format(
-                    "ui.characters.class_stats",
-                    "Health {0}   Mana {1}",
-                    chosen.BaseVitals.MaxHp,
-                    chosen.BaseVitals.MaxMp)
-            : string.Empty;
         b.Values["screen.login.title"] = () => Context.Texts.Local("ui.screen.login.title", "CryBits");
         b.Values["screen.login.username"] = () => Context.Texts.Local("ui.screen.login.username", "User name");
         b.Values["screen.login.password"] = () => Context.Texts.Local("ui.screen.login.password", "Password");
@@ -353,17 +325,8 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         b.Values["screen.characters.logout"] = () => Context.Texts.Local("ui.screen.characters.logout", "Log out");
     }
 
-    private IReadOnlyList<ClassDefinition> Classes => [.. Context.Content.Definitions.Classes.All];
-
-    private ClassDefinition? SelectedClass => Classes.ElementAtOrDefault(_class);
-
-    private LookDefinition? SelectedLook =>
-        SelectedClass is { } chosen && _look >= 0 && _look < chosen.Looks.Length
-            ? chosen.Looks[_look]
-            : null;
-
     private string ClassName(string id) =>
-        Classes.FirstOrDefault(c => c.Id.Value.ToString("D") == id) is { } found
+        Context.Content.Definitions.Classes.Items.FirstOrDefault(c => c.Id.Value.ToString("D") == id) is { } found
             ? Context.Texts.Text(found.Name)
             : Context.Texts.Local("ui.characters.unknown_class", "Adventurer");
 
@@ -563,8 +526,8 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         {
             ClientCommandResult result = await Context.Session.CreateCharacterAsync(
                 name,
-                SelectedClass?.Id.Value ?? Guid.Empty,
-                SelectedLook?.Id.Value ?? Guid.Empty);
+                _picker.Class?.Id.Value ?? Guid.Empty,
+                _picker.Look?.Id.Value ?? Guid.Empty);
             Status = result.Succeeded
                 ? Context.Texts.Format("ui.characters.ready", "{0} is ready. Press Play.", name)
                 : result.Error!;
