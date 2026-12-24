@@ -36,7 +36,25 @@ The last page whose conditions hold is the one a player sees. If none holds, the
 | `notice` | `text` | Writes a line in the player's log without stopping. |
 | `sound` | `sound` | Plays a sound asset for the player. |
 | `call` | `event` | Runs the commands of another event's first page, so shared commands are written once. The called event's conditions and later pages are ignored: guard a shared reward on the calling event. |
+| `shop` | `shop` | Opens a shop. No shopkeeper is needed. The event goes on without waiting for the window to close. |
+| `walk` | `direction`, `tiles`, `npc` | Walks the player, or the nearest NPC of that kind, and waits until it arrives or is blocked. |
+| `face` | `direction`, `npc` | Turns them. Without a direction, the NPC turns to the player and the player to the event. |
+| `visual` | `visual`, `atEvent`, `npc` | Shows a visual effect on the event, an NPC or the player. Everyone nearby sees it. |
+| `music` | `sound` | Changes this player's music until they leave the map. Without `sound`, the map's music returns. |
 | `end` | | Stops. |
+
+## Scenes
+
+Tick **The player stands still while it runs** on a page (`holdsPlayer`) to make a short scene. In the
+village, the guide post is one: a sparkle, a few lines, and Lia walking to show the road.
+
+- The player cannot walk, but can still be hurt and can still attack.
+- A walked NPC is the real one, so everyone sees it move. It stays where it was sent until the scene ends,
+  then walks back the way it came. If it is in a fight, the fight wins.
+- Only one player's scene moves an NPC at a time. Another waits up to 20 seconds, then goes on without it.
+- A player being walked is always held, even without the tick.
+- After two minutes with nothing asked, the server ends the scene, so a mistake cannot lock a character up.
+  Checking the game warns about a repeat with no `break` or `end` that keeps the player still.
 
 ## Once per player, or shared
 
@@ -102,5 +120,5 @@ Each placement needs its own `key`. Keep it: what a player has done with a copy 
 
 ## Not yet
 
-Monsters and projectiles are not stopped by blocking events, events do not move, and there is no
-editor screen for them yet.
+Monsters and projectiles are not stopped by blocking events, and events themselves do not move. No
+command spawns, removes or hides an NPC yet. Music chosen by an event is forgotten if the player logs out.

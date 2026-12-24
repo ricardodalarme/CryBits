@@ -215,9 +215,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         float elapsed = (float)gameTime.ElapsedGameTime.TotalSeconds;
         MapContent? activeMap = _screens.Get<MenusWindow>().Screen == "Hud" ? CurrentMap() : null;
         Hear(elapsed, activeMap);
-        _sound.Music(
-            activeMap?.Definition.Environment.Music,
-            elapsed);
+        _sound.Music(MusicFor(activeMap), elapsed);
         _keys.End();
         base.Update(gameTime);
     }

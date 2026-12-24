@@ -7,8 +7,9 @@ using CryBits.Contracts.Events;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Systems.Events;
+using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Dialogues;
 using Kit = CryBits.Simulation.Tests.Systems.Dialogues.DialogueQuestTestKit;
@@ -240,6 +241,27 @@ public sealed class EventSceneTests
     }
 
     [Fact]
+    public void Effects_play_where_the_command_says_and_music_is_told_to_the_player()
+    {
+        var sparkle = new ContentId<VisualEffectDefinition>(Guid.Parse("e27f0000-0000-4000-8000-0000000000a1"));
+        var game = new Game(
+            holds: false,
+            new VisualCommand(sparkle, AtEvent: true, default),
+            new VisualCommand(sparkle, AtEvent: false, Kit.Plain),
+            new MusicCommand(default));
+        var player = game.Join(1);
+        var npc = game.World.AddNpc(50, new TilePosition(6, 2), Kit.Plain);
+
+        game.Use(player);
+
+        var shown = game.World.Events<VisualCueEvent>().ToArray();
+        Assert.Equal(2, shown.Length);
+        Assert.Equal((EntityHandle.None, new TilePosition(3, 3).ToWorldCenter()), (shown[0].Entity, shown[0].At));
+        Assert.Equal((npc, game.Position(npc)), (shown[1].Entity, shown[1].At));
+        Assert.Single(game.World.Events<EventCueEvent>().ToArray());
+    }
+
+    [Fact]
     public void A_scene_holds_the_player_through_a_wait_and_ignores_their_input()
     {
         var game = new Game(holds: true, new WaitCommand(20));
@@ -276,7 +298,18 @@ public sealed class EventSceneTests
             World = new DialogueQuestZone(new ContentSnapshot(
                 content.Revision,
                 content.SchemaVersion,
-                content.Definitions with { Events = events },
+                content.Definitions with
+                {
+                    Events = events,
+                    VisualEffects = new DefinitionCatalog<VisualEffectDefinition>(
+                    [
+                        new VisualEffectDefinition
+                        {
+                            Id = new(Guid.Parse("e27f0000-0000-4000-8000-0000000000a1")),
+                            Name = new("effect.name"),
+                        },
+                    ]),
+                },
                 new MapCatalog(
                 [
                     new MapContent(

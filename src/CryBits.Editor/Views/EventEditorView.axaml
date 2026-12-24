@@ -66,6 +66,11 @@
                 <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Which way" ItemsSource="{Binding WayChoices}" SelectedIndex="{Binding WayIndex, Mode=TwoWay}" />
             </Grid>
             <NumericUpDown Minimum="1" Maximum="32" FormatString="0" AutomationProperties.Name="Walk tiles" IsVisible="{Binding HasTiles}" Value="{Binding Tiles, Mode=TwoWay}" />
+            <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command music" IsVisible="{Binding HasMusic}" ItemsSource="{Binding MusicChoices}" SelectedIndex="{Binding MusicIndex, Mode=TwoWay}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding HasVisual}">
+                <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command effect" ItemsSource="{Binding VisualChoices}" SelectedIndex="{Binding VisualIndex, Mode=TwoWay}" />
+                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Effect place" ItemsSource="{Binding PlaceChoices}" SelectedIndex="{Binding PlaceIndex, Mode=TwoWay}" />
+            </Grid>
             <Panel IsVisible="{Binding HasEffects}">
                 <props:RuleListView Title="Effect" Columns="{Binding EffectColumns}" Value="{Binding Effects}" />
             </Panel>

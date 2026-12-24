@@ -725,6 +725,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         {
             NoticeCommand notice => $"notice: {Text(notice.Text)}",
             SoundCommand played => $"sound: {played.Sound.Value:D}",
+            MusicCommand music => music.Music.IsEmpty ? "music: the map's own" : $"music: {music.Music.Value:D}",
             _ => null,
         },
         ClientEventKind.Damage => Hit(happened, Who(happened.Subject), Who(happened.Target)),

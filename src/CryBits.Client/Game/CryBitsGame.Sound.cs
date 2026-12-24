@@ -23,6 +23,22 @@ internal sealed partial class CryBitsGame
     private readonly HashSet<EntityKey> _groundSeen = [];
     private bool _groundSeenReady;
 
+    // What an event put in place of the map's own music; it lasts while the player stays on that map.
+    private AssetId? _eventMusic;
+    private MapId _musicMap;
+
+    private AssetId? MusicFor(MapContent? map)
+    {
+        var here = map?.Definition.Id ?? default;
+        if (here != _musicMap)
+        {
+            _musicMap = here;
+            _eventMusic = null;
+        }
+
+        return map is null ? null : _eventMusic ?? map.Definition.Environment.Music;
+    }
+
     private void StartSound()
     {
         var own = Path.Combine(_graph.Game.Root, "audio");
@@ -44,9 +60,17 @@ internal sealed partial class CryBitsGame
         {
             if (raised.Kind == ClientEventKind.EventCue)
             {
-                if (raised.Subject == self && raised.CueCommand(_graph.Game.Snapshot) is SoundCommand played)
+                if (raised.Subject == self)
                 {
-                    _sound.PlayAsset(played.Sound);
+                    switch (raised.CueCommand(_graph.Game.Snapshot))
+                    {
+                        case SoundCommand played:
+                            _sound.PlayAsset(played.Sound);
+                            break;
+                        case MusicCommand music:
+                            _eventMusic = music.Music.IsEmpty ? null : music.Music;
+                            break;
+                    }
                 }
 
                 continue;
@@ -73,6 +97,7 @@ internal sealed partial class CryBitsGame
             {
                 _effectSounds.Clear();
                 _blows.Clear();
+                _eventMusic = null;
             }
 
             if (raised.Kind == ClientEventKind.Spell)

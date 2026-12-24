@@ -121,6 +121,10 @@ internal sealed class EventCommandDto
     public string? Direction { get; set; }
 
     public int? Tiles { get; set; }
+
+    public string? Visual { get; set; }
+
+    public bool? AtEvent { get; set; }
 }
 
 internal sealed class EventChoiceDto

@@ -88,6 +88,11 @@ public sealed class EventEditorTests : IDisposable
             form.WayIndex = 2;
             form.Tiles = 4;
             Add(form, "Face");
+            Add(form, "Music");
+            form.MusicIndex = 1;
+            Add(form, "Show effect");
+            form.VisualIndex = 0;
+            form.PlaceIndex = 2;
             id = form.Id;
         });
 
@@ -98,6 +103,9 @@ public sealed class EventEditorTests : IDisposable
         Assert.False(walk.Npc.IsEmpty);
         Assert.Equal((Direction.Left, 4), (walk.Direction, walk.Tiles));
         Assert.Equal(new FaceCommand(default, Direction.None), page.Commands[2]);
+        Assert.False(Assert.IsType<MusicCommand>(page.Commands[3]).Music.IsEmpty);
+        var visual = Assert.IsType<VisualCommand>(page.Commands[4]);
+        Assert.False(visual.AtEvent || visual.Npc.IsEmpty || visual.Visual.IsEmpty);
     }
 
     [Fact]
@@ -155,6 +163,9 @@ public sealed class EventEditorTests : IDisposable
                     form.WhoIndex = form.WhoIndex;
                     form.WayIndex = form.WayIndex;
                     form.Tiles = form.Tiles;
+                    form.MusicIndex = form.MusicIndex;
+                    form.VisualIndex = form.VisualIndex;
+                    form.PlaceIndex = form.PlaceIndex;
                 }
 
                 form.PageConditions = form.PageConditions;

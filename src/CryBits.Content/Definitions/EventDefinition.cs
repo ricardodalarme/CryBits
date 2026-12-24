@@ -184,3 +184,16 @@ public sealed record WalkCommand(ContentId<NpcDefinition> Npc, Direction Directi
 /// to the event.
 /// </param>
 public sealed record FaceCommand(ContentId<NpcDefinition> Npc, Direction Direction) : EventCommand;
+
+/// <summary>Changes the music the player hears, until they leave the map. The event goes on.</summary>
+/// <param name="Music">A music asset, or empty for the map's own music again.</param>
+public sealed record MusicCommand(AssetId Music) : EventCommand;
+
+/// <summary>Shows a visual effect at a place, for everyone who can see it. The event goes on.</summary>
+/// <param name="Visual">The effect.</param>
+/// <param name="AtEvent">Whether it plays on the event itself.</param>
+/// <param name="Npc">Otherwise the kind of NPC it plays on, or empty for the player.</param>
+public sealed record VisualCommand(
+    ContentId<VisualEffectDefinition> Visual,
+    bool AtEvent,
+    ContentId<NpcDefinition> Npc) : EventCommand;

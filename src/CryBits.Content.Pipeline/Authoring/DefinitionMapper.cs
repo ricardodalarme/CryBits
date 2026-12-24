@@ -876,6 +876,17 @@ internal static class DefinitionMapper
                 case "notice":
                     commands.Add(new NoticeCommand(Line()));
                     break;
+                case "music":
+                    commands.Add(new MusicCommand(new AssetId(
+                        AuthoringValues.OptionalGuid(diagnostics, dto.Sound, at, "sound") ?? Guid.Empty)));
+                    break;
+                case "visual":
+                    commands.Add(new VisualCommand(
+                        new ContentId<VisualEffectDefinition>(
+                            AuthoringValues.RequiredGuid(diagnostics, dto.Visual, at, "visual")),
+                        dto.AtEvent ?? false,
+                        Npc()));
+                    break;
                 case "shop":
                     commands.Add(new ShopCommand(new ContentId<ShopDefinition>(
                         AuthoringValues.RequiredGuid(diagnostics, dto.Shop, at, "shop"))));
@@ -898,7 +909,7 @@ internal static class DefinitionMapper
                         CompileDiagnosticCodes.InvalidValue,
                         FormattableString.Invariant($"The event command '{dto?.Do}' is not known."),
                         at,
-                        "Use effects, say, choices, if, repeat, break, call, notice, sound, shop, walk, face, wait or end.");
+                        "Use effects, say, choices, if, repeat, break, call, notice, sound, music, visual, shop, walk, face, wait or end.");
                     break;
             }
         }

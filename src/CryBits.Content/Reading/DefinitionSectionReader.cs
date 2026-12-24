@@ -1228,6 +1228,14 @@ internal static class DefinitionSectionReader
                     var turner = new ContentId<NpcDefinition>(reader.ReadGuid());
                     builder.Add(new FaceCommand(turner, (Direction)reader.ReadByte()));
                     break;
+                case 15:
+                    builder.Add(new MusicCommand(new AssetId(reader.ReadGuid())));
+                    break;
+                case 16:
+                    var visual = new ContentId<VisualEffectDefinition>(reader.ReadGuid());
+                    var atEvent = reader.ReadBool();
+                    builder.Add(new VisualCommand(visual, atEvent, new ContentId<NpcDefinition>(reader.ReadGuid())));
+                    break;
                 default:
                     throw new SectionDecodeException("An event command kind is not known.", reader.Offset);
             }

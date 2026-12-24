@@ -1363,6 +1363,27 @@ internal static class DefinitionJson
                     return new JsonObject { ["do"] = "notice", ["text"] = notice.Text.Value };
                 case SoundCommand sound:
                     return new JsonObject { ["do"] = "sound", ["sound"] = sound.Sound.Value.ToString("D") };
+                case MusicCommand music:
+                    var played = new JsonObject { ["do"] = "music" };
+                    if (!music.Music.IsEmpty)
+                    {
+                        played["sound"] = music.Music.Value.ToString("D");
+                    }
+
+                    return played;
+                case VisualCommand visual:
+                    var shown = new JsonObject { ["do"] = "visual", ["visual"] = visual.Visual.Value.ToString("D") };
+                    if (visual.AtEvent)
+                    {
+                        shown["atEvent"] = true;
+                    }
+
+                    if (!visual.Npc.IsEmpty)
+                    {
+                        shown["npc"] = visual.Npc.Value.ToString("D");
+                    }
+
+                    return shown;
                 case ShopCommand shop:
                     return new JsonObject { ["do"] = "shop", ["shop"] = shop.Shop.Value.ToString("D") };
                 case WalkCommand walk:
