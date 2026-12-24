@@ -30,6 +30,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
     private readonly ScreenKeys _keys = keys;
     private readonly InputTickClock _inputTick = new(ticksPerSecond: 30);
     private bool _moving;
+    private bool _picked;
     private double _attackWait;
     private Action<string, bool> _play = static (_, _) => { };
     private Action<AssetId> _playAsset = static _ => { };
@@ -42,8 +43,15 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
 
     public void Reset() => _inputTick.Reset();
 
-    /// <summary>Targets the character a click on the world landed on.</summary>
-    public void Click(EntityKey clicked) => _screens.Get<PlayerTarget>().Select(clicked);
+    /// <summary>
+    /// Targets the character a click on the world landed on. Picking a friend swings at nobody, so the
+    /// choice stays.
+    /// </summary>
+    public void Click(EntityKey clicked)
+    {
+        var target = _screens.Get<PlayerTarget>();
+        _picked = target.Select(clicked) && target.Friendly;
+    }
 
     /// <summary>Enter sends the form of a menu screen while one of its boxes is being typed in.</summary>
     public void ReadMenuKeys()
@@ -139,15 +147,17 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
         }
 
         // A held key keeps attacking at the weapon's pace.
-        var pressed = _keys.WasPressed(InputAction.Attack);
-        var repeats = !pressed && _attackWait <= 0 && _keys.Input.IsDown(InputAction.Attack);
+        _picked &= _keys.Input.IsDown(InputAction.Attack);
+        var pressed = !_picked && _keys.WasPressed(InputAction.Attack);
+        var repeats = !_picked && !pressed && _attackWait <= 0 && _keys.Input.IsDown(InputAction.Attack);
         if (pressed || repeats)
         {
             var weapon = Weapon();
             var reach = weapon is null ? ReachUnits : (weapon.RangeTiles * WorldUnits.PerTile) + BodyUnits;
             // A shot needs nobody in reach: it flies the way the character faces.
-            var foe = target.ResolveAttack(reach);
-            if (foe is not null || weapon is { Shape: WeaponShape.Projectile })
+            var shoots = weapon is { Shape: WeaponShape.Projectile };
+            var foe = target.ResolveAttack(reach, monstersOnly: shoots);
+            if (foe is not null || shoots)
             {
                 var ticks = weapon is { AttackTicks: > 0 }
                     ? weapon.AttackTicks

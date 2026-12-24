@@ -326,6 +326,7 @@ public sealed class TargetHudTests
         Assert.Equal(Far, target.Key);
         Assert.True(target.Select(Near));
         Assert.Equal(Stranger, target.ResolveAttack(2 * WorldUnits.PerTile)?.Key);
+        Assert.Equal(FirstNpc, target.ResolveAttack(2 * WorldUnits.PerTile, monstersOnly: true)?.Key);
 
         // Enemy cycling skips the party.
         Assert.True(target.Cycle());

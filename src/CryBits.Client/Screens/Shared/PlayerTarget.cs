@@ -153,7 +153,8 @@ public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
     /// living NPC or player within reach. Party members are never attacked.
     /// </summary>
     /// <param name="reachUnits">The reach in world units.</param>
-    public ReplicaEntity? ResolveAttack(int reachUnits)
+    /// <param name="monstersOnly">Whether only monsters are picked unasked, as for a shot with a long reach.</param>
+    public ReplicaEntity? ResolveAttack(int reachUnits, bool monstersOnly = false)
     {
         if (Context.Self is not { } self || reachUnits < 0)
         {
@@ -170,7 +171,8 @@ public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
         long bestDistance = reachSquared;
         foreach (ReplicaEntity entity in Context.World.Entities)
         {
-            if (!IsTargetable(entity.Key, out ReplicaEntity? candidate) || _party.Contains(entity.Key))
+            if (!IsTargetable(entity.Key, out ReplicaEntity? candidate) || _party.Contains(entity.Key)
+                || (monstersOnly && !IsMonster(candidate)))
             {
                 continue;
             }
