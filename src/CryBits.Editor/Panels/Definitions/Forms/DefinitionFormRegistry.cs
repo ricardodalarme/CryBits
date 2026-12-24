@@ -1032,6 +1032,11 @@ internal static class BuiltInSchemas
                 "Every condition must hold to finish and hand in this quest.",
                 static quest => quest.CompleteConditions,
                 static (quest, conditions) => quest with { CompleteConditions = conditions }))
+            .Enum(
+                "Repeat", "Can be done again", "Requirements",
+                "Never, as soon as it is handed in, or once a day (the day turns at midnight UTC).",
+                static quest => quest.Repeat,
+                static (quest, value) => quest with { Repeat = value })
             .List(
                 "Objectives", "Objectives", "Objectives",
                 "Everything that must be met before the quest can be handed in.",

@@ -1815,6 +1815,7 @@ internal static class DefinitionSectionReader
             var (id, name, description) = ReadCommon(ref reader);
             var minLevel = reader.ReadInt32();
             var requires = ReadOptionalId<QuestDefinition>(ref reader);
+            var repeat = ReadEnumValue<QuestRepeat>(reader.ReadByte(), "quest repeat", reader.Offset);
             var objectiveCount = reader.ReadUInt32();
             reader.EnsureCount(objectiveCount, 8);
             var objectives = ImmutableArray.CreateBuilder<QuestObjective>(checked((int)objectiveCount));
@@ -1851,6 +1852,7 @@ internal static class DefinitionSectionReader
                 Description = description,
                 MinLevel = minLevel,
                 Requires = requires,
+                Repeat = repeat,
                 Objectives = objectives.MoveToImmutable(),
                 Experience = experience,
                 Rewards = rewards.MoveToImmutable(),

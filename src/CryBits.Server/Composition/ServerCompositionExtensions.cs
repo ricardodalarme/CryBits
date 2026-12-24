@@ -1,3 +1,4 @@
+using CryBits.Simulation.Systems.Quests;
 using CryBits.Server.Admin;
 using CryBits.Server.Backup;
 using CryBits.Server.History;
@@ -190,6 +191,7 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton(provider => provider.GetRequiredService<ServerGameState>().Model);
         services.TryAddSingleton<IContentReadiness>(provider => provider.GetRequiredService<ContentReadinessState>());
         services.TryAddSingleton<ISnapshotService, SnapshotService>();
+        services.TryAddSingleton<IGameDay, UtcGameDay>();
         services.TryAddSingleton<WorldRuntime>();
         services.TryAddSingleton<IWorldRuntime>(provider => provider.GetRequiredService<WorldRuntime>());
         services.TryAddSingleton<IWorldEntryGate>(provider => provider.GetRequiredService<WorldRuntime>());

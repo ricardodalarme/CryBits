@@ -1051,6 +1051,7 @@ internal static class ContentSectionWriters
             WriteCommon(writer, definition.Id.Value, definition.Name, definition.Description);
             writer.WriteInt32(definition.MinLevel);
             WriteOptionalGuid(writer, definition.Requires?.Value);
+            writer.WriteByte((byte)definition.Repeat);
             writer.WriteUInt32(checked((uint)definition.Objectives.Length));
             foreach (var objective in definition.Objectives)
             {

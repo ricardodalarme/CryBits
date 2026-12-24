@@ -270,7 +270,8 @@ public sealed class RpgServer : IServerModule
             static s => s.AddSystem(
                 services => new QuestSystem(
                     Require<PartyRegistry>(services),
-                    Optional<VariableStore>(services)),
+                    Optional<VariableStore>(services),
+                    Optional<IGameDay>(services)),
                 name: "rpg.quests"),
             static s => s.AddSystem(
                 services => new ChatSystem(
