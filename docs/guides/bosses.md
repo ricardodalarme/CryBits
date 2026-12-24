@@ -37,8 +37,9 @@ who calls their kind is fighting.
 - A player must be on the boss's map when it falls. One who died and has not returned yet still counts.
 - A party member who never hurt it, such as a healer, counts only while a party member who did is in
   the party.
-- The six fiercest foes are remembered. In a larger raid, players outside those six count only through
-  their party.
+- Everyone who hurt the boss is remembered (up to 16) until the fight resets: the boss walks home, or
+  recovers with nobody left to fight.
+- A day is used up only when you actually get something.
 - Personal loot disappears like other ground items (five minutes) and is lost if the copy of the map
   closes first; see [private copies of maps](map-copies.md).
 - The stacks lie on one tile. Picking up takes your own, one stack at a time.
