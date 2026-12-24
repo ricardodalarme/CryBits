@@ -57,7 +57,7 @@ public sealed class SnapshotMirrorGoldensTests
     [Fact]
     public void ComponentId_HighestIsTheLastDeclaredId()
     {
-        Assert.Equal(27, SnapshotComponentId.Highest);
+        Assert.Equal(29, SnapshotComponentId.Highest);
         Assert.True(SnapshotComponentId.IsKnown(SnapshotComponentId.Position));
         Assert.True(SnapshotComponentId.IsKnown(SnapshotComponentId.Highest));
         Assert.False(SnapshotComponentId.IsKnown(0));

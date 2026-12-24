@@ -123,8 +123,11 @@ public static class SnapshotComponentId
     /// <summary>What a player sees of the events on their map.</summary>
     public const ushort EventViews = 27;
 
+    /// <summary>The animation a player started by name. Public; 28 is server-only.</summary>
+    public const ushort Emote = 29;
+
     /// <summary>The highest id this build declares.</summary>
-    public const ushort Highest = EventViews;
+    public const ushort Highest = Emote;
 
     /// <summary>Returns whether this build declares <paramref name="id"/>.</summary>
     /// <param name="id">Component id to test.</param>

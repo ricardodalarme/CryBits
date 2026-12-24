@@ -1,4 +1,7 @@
+using CryBits.Content.Assets;
+using CryBits.Content.Catalogs;
 using CryBits.Core.Collections;
+using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
@@ -217,6 +220,33 @@ public sealed class ChatSystemTests
     }
 
     /// <summary>Asserts the single rejection reason of the phase.</summary>
+    /// <summary>"/sit" starts the sender's own animation instead of saying it; attacking ends it.</summary>
+    [Fact]
+    public void A_slash_and_an_own_animation_plays_it_until_the_player_attacks()
+    {
+        var zone = new ChatZone(null, null, emotes: true);
+        var player = zone.AddPlayer(1, "Hero");
+        zone.World.Add(player, new Appearance(CoreSystemTestKit.Asset, 0, 0, 0, 0));
+        zone.World.Add(player, Emote.None);
+        zone.World.Add(player, default(Casting));
+
+        zone.Send(player, 1, ChatChannel.Local, "/Sit");
+        zone.Send(player, 2, ChatChannel.Local, "/walk");
+        zone.Send(player, 3, ChatChannel.Local, "/dance");
+        zone.Run();
+
+        Assert.Equal("sit", zone.World.Read<Emote>(player).Name.ToString());
+        Assert.Equal(
+            ["/walk", "/dance"],
+            zone.Events<ChatMessageEvent>().ToArray().Select(said => said.Message.ToString()));
+
+        // The commands are gone; a swing at the same tick ends it.
+        zone.World.Add(player, new CryBits.Contracts.Components.Combat(default, 1, 0));
+        zone.Run();
+
+        Assert.True(zone.World.Read<Emote>(player).Name.IsEmpty);
+    }
+
     private static void AssertRejected(ChatZone zone, CommandRejectionReason reason)
     {
         var rejection = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
@@ -250,9 +280,10 @@ internal sealed class ChatZone
     /// <summary>Creates the fixture.</summary>
     /// <param name="moderation">The moderation seam, or <see langword="null"/>.</param>
     /// <param name="routing">The routing seam, or <see langword="null"/>.</param>
-    internal ChatZone(IChatModerationQuery? moderation, IChatRoutingQuery? routing)
+    /// <param name="emotes">Whether the player's picture can sit and the emote system runs.</param>
+    internal ChatZone(IChatModerationQuery? moderation, IChatRoutingQuery? routing, bool emotes = false)
     {
-        Content = AiTestKit.NewContent();
+        Content = emotes ? WithSitting(AiTestKit.NewContent()) : AiTestKit.NewContent();
         World = AiTestKit.NewWorld();
         Spatial = new ZoneSpatialIndex();
         Journal = new ReplicationJournal(8);
@@ -268,6 +299,7 @@ internal sealed class ChatZone
             SystemDescriptor.FromInstance(new InventorySystem()),
             SystemDescriptor.FromInstance(new EquipmentSystem()),
             descriptor,
+            .. emotes ? [SystemDescriptor.FromInstance(new EmoteSystem())] : Array.Empty<SystemDescriptor>(),
         ];
 
         Graph = SystemGraph.Build(World.Components, descriptors, Boundary);
@@ -293,6 +325,26 @@ internal sealed class ChatZone
 
     /// <summary>The validated scheduler graph.</summary>
     internal SystemGraph Graph { get; }
+
+    private static ContentSnapshot WithSitting(ContentSnapshot content) => new(
+        content.Revision,
+        content.SchemaVersion,
+        content.Definitions,
+        content.Maps,
+        new AssetCatalog(
+        [
+            new AssetDescriptor(
+                CoreSystemTestKit.Asset, AssetKind.SpriteSheet, ContentHash.FromUtf8("sitter"), 16, 16, 0, 0, 0,
+                [new AnimationFrame(0, 0, 16, 16, 6)],
+                new SpriteSheetDefinition(
+                    SpriteSheetDirections.One,
+                    [
+                        new SpriteSheetAnimation("idle", [0], loop: true),
+                        new SpriteSheetAnimation("sit", [0], loop: true),
+                    ])),
+        ]),
+        content.Rules,
+        content.Localization);
 
     /// <summary>Adds a player with a durable name.</summary>
     internal EntityHandle AddPlayer(int key, string name, int hp = 100)

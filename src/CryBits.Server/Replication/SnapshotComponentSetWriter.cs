@@ -181,6 +181,14 @@ public sealed class SnapshotComponentSetWriter
         SnapshotComponentBodyCodec.WriteSpellbook(_buffer, value);
     }
 
+    /// <summary>Writes an <c>Emote</c> entry.</summary>
+    /// <param name="value">The animation the player started.</param>
+    public void WriteEmote(in Emote value)
+    {
+        Begin(SnapshotComponentId.Emote, SnapshotComponentBodyCodec.EmoteBodySize(in value));
+        SnapshotComponentBodyCodec.WriteEmote(_buffer, value);
+    }
+
     /// <summary>Writes a <c>Casting</c> entry.</summary>
     /// <param name="value">The cast and projectiles to encode.</param>
     public void WriteCasting(in Casting value)

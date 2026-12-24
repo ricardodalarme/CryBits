@@ -25,6 +25,7 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
 
     private static readonly (string MetadataName, string[] ExpectedMembers)[] ReplicatedComponents =
     [
+        ("CryBits.Contracts.Components.Emote", ["Name", "StartTick"]),
         ("CryBits.Contracts.Components.Position", ["Tile", "World", "Facing"]),
         ("CryBits.Contracts.Components.Movement", ["Heading", "Mode", "Moving"]),
         ("CryBits.Contracts.Components.Vitals", ["Hp", "Mp", "MaxHp", "MaxMp"]),
@@ -560,6 +561,21 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
 
                 value = result;
                 return true;
+            }
+
+            /// <summary>Returns the encoded size of an <see cref="Emote"/> body.</summary>
+            public static int EmoteBodySize(in Emote value) => sizeof(long) + value.Name.Length;
+
+            /// <summary>Writes the animation a player started: its start tick and its name.</summary>
+            public static void WriteEmote(IBufferWriter<byte> writer, in Emote value)
+            {
+                ArgumentNullException.ThrowIfNull(writer);
+                var size = EmoteBodySize(in value);
+                Span<byte> body = writer.GetSpan(size);
+                BinaryPrimitives.WriteInt64LittleEndian(body, value.StartTick);
+                var name = value.Name;
+                name.CopyTo(body.Slice(sizeof(long)));
+                writer.Advance(size);
             }
 
             /// <summary>Writes what observers see of a cast: the spell, its timing and the projectiles.</summary>

@@ -73,10 +73,13 @@ public readonly record struct ReplicaComponentSet(
     /// <summary>What the player sees of map events, or <see langword="null"/> when unchanged.</summary>
     public EventViewsView? Events { get; init; }
 
+    /// <summary>The animation the player started by name, or <see langword="null"/> when unchanged.</summary>
+    public EmoteView? Emote { get; init; }
+
     /// <summary>Returns whether the set carries nothing.</summary>
     public bool IsEmpty =>
         Position is null && Vitals is null && Appearance is null && Inventory is null && InventoryDelta is null
         && Movement is null && Profile is null && Progression is null && Equipment is null && Npc is null
         && GroundItem is null && QuestLog is null && Hotbar is null && CustomVitals is null && ActiveStatuses is null
-        && Spellbook is null && Casting is null && Events is null;
+        && Spellbook is null && Casting is null && Events is null && Emote is null;
 }
