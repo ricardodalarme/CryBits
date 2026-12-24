@@ -20,12 +20,13 @@ public sealed class VisualEffectProjectFolderTests : IDisposable
         var before = Effects().Count;
         var group = new VisualEffectParticles
         {
-            Anchor = VisualEffectAnchor.Head,
+            Anchor = VisualEffectAnchor.Beam,
             OffsetY = -3,
             EmitMs = 250,
             Gravity = -40,
             ColorStart = new LookTint(1, 2, 3, 200),
             Follows = true,
+            Turns = true,
         };
         var picture = new VisualEffectPicture
         {
@@ -34,6 +35,7 @@ public sealed class VisualEffectProjectFolderTests : IDisposable
             Depth = VisualEffectDepth.Ground,
             Additive = true,
             Follows = false,
+            Turns = true,
             Tint = new LookTint(10, 20, 30, 40),
         };
         var authored = Effects()[0] with { Id = id, Particles = [group], Pictures = [picture],

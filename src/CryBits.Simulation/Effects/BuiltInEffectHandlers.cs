@@ -36,7 +36,7 @@ internal sealed class PlayVisualEffectHandler : IEffectHandler<PlayVisualEffect>
 
         var position = world.Read<Position>(context.Target);
         context.Events.Emit(new VisualCueEvent(
-            context.Target, effect.Visual, position.Map, position.World, context.Tick.Tick));
+            context.Target, effect.Visual, position.Map, position.World, context.Tick.Tick, context.Source));
         return true;
     }
 }

@@ -294,6 +294,7 @@ internal static class ContentSectionWriters
                 WriteTint(writer, group.ColorStart);
                 WriteTint(writer, group.ColorEnd);
                 writer.WriteBool(group.Follows);
+                writer.WriteBool(group.Turns);
                 writer.WriteBool(group.Additive);
                 writer.WriteByte((byte)group.Depth);
                 writer.WriteBool(group.GlowsInDark);
@@ -317,6 +318,7 @@ internal static class ContentSectionWriters
                 writer.WriteByte((byte)picture.Depth);
                 writer.WriteBool(picture.GlowsInDark);
                 writer.WriteBool(picture.Follows);
+                writer.WriteBool(picture.Turns);
             }
 
             writer.WriteInt32(definition.LightRadius);

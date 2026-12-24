@@ -1146,6 +1146,11 @@ internal static class DefinitionJson
                 row["follows"] = true;
             }
 
+            if (group.Turns)
+            {
+                row["turns"] = true;
+            }
+
             Look(row, group.Additive, group.Depth, group.GlowsInDark);
             return row;
         });
@@ -1168,6 +1173,11 @@ internal static class DefinitionJson
                     ["tint"] = WriteColor(picture.Tint),
                     ["follows"] = picture.Follows,
                 };
+                if (picture.Turns)
+                {
+                    row["turns"] = true;
+                }
+
                 Look(row, picture.Additive, picture.Depth, picture.GlowsInDark);
                 return row;
             });

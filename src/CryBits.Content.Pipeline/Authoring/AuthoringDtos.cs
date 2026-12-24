@@ -1070,6 +1070,8 @@ internal sealed class VisualEffectDto
 
 internal sealed class VisualEffectPictureDto
 {
+    public bool? Turns { get; set; }
+
     public string? Picture { get; set; }
 
     public int? Columns { get; set; }
@@ -1103,6 +1105,8 @@ internal sealed class VisualEffectPictureDto
 
 internal sealed class VisualEffectParticlesDto
 {
+    public bool? Turns { get; set; }
+
     public string? Picture { get; set; }
 
     public string? Anchor { get; set; }

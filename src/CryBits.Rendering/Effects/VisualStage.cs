@@ -67,7 +67,11 @@ public sealed class VisualStage
     /// <param name="seed">Gives this play its own scatter.</param>
     /// <param name="subject">The character it is on, or <see cref="EntityKey.Empty"/> for a place.</param>
     /// <param name="at">Where it starts.</param>
-    public void Start(VisualEffectDefinition effect, uint seed, EntityKey subject, in VisualAnchors at)
+    /// <param name="source">The character who did it, for beams, or <see cref="EntityKey.Empty"/>.</param>
+    /// <param name="sourceAt">Where that character is.</param>
+    public void Start(
+        VisualEffectDefinition effect, uint seed, EntityKey subject, in VisualAnchors at,
+        EntityKey source = default, VisualAnchors? sourceAt = null)
     {
         ArgumentNullException.ThrowIfNull(effect);
         if (effect.DurationMs <= 0)
@@ -75,7 +79,12 @@ public sealed class VisualStage
             return;
         }
 
-        var started = new Playing(effect, seed, subject, at) { Now = at };
+        var started = new Playing(effect, seed, subject, at)
+        {
+            Now = at,
+            Source = source,
+            From = sourceAt is { } start ? new VisualSource(start, start) : null,
+        };
         if (_playing.Count >= Capacity)
         {
             var least = 0;
@@ -132,6 +141,11 @@ public sealed class VisualStage
             {
                 playing.Now = now;
             }
+
+            if (playing.From is { } shown && playing.Source != EntityKey.Empty && locate(playing.Source) is { } there)
+            {
+                playing.From = shown with { Now = there };
+            }
         }
     }
 
@@ -158,7 +172,7 @@ public sealed class VisualStage
                 var reduced = LessEffects && !IsViewers(playing);
                 var drawn = VisualEffectField.Add(
                     into, playing.Effect, playing.Seed, playing.AgeMs, playing.Origin, playing.Now, pixel, assets,
-                    reduced ? Math.Min(left, fewer) : left, reduced ? 3 : 1, ReduceFlashing);
+                    reduced ? Math.Min(left, fewer) : left, reduced ? 3 : 1, ReduceFlashing, playing.From);
                 left -= drawn;
                 fewer -= reduced ? drawn : 0;
             }
@@ -336,14 +350,25 @@ public sealed class VisualStage
 
         public bool? MayFlash { get; set; }
 
+        public EntityKey Source { get; init; }
+
+        public VisualSource? From { get; set; }
+
         private int? _reach;
 
         // Both where it started and where its character is now: parts may follow or stay.
         public bool CanReach(in RectF view, int pixel, AssetCatalog? assets)
         {
             var reach = (_reach ??= VisualEffectField.Reach(Effect, assets)) * pixel;
-            return Touches(view, Origin, reach) || Touches(view, Now, reach);
+            return Touches(view, Origin, reach) || Touches(view, Now, reach) || (From is { } source && Crosses(view, source.Now, Now, reach));
         }
+
+        // The box around a beam.
+        private static bool Crosses(in RectF view, in VisualAnchors one, in VisualAnchors other, int reach) =>
+            Math.Max(one.Feet.X, other.Feet.X) + reach >= view.X
+            && Math.Min(one.Feet.X, other.Feet.X) - reach <= view.X + view.Width
+            && Math.Max(one.Feet.Y, other.Feet.Y) + reach >= view.Y
+            && Math.Min(one.Head.Y, other.Head.Y) - reach <= view.Y + view.Height;
 
         private static bool Touches(in RectF view, in VisualAnchors at, int reach) =>
             at.Feet.X + reach >= view.X

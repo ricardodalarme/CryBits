@@ -1257,6 +1257,7 @@ internal static class DefinitionSectionReader
                     ColorStart = ReadTint(ref reader),
                     ColorEnd = ReadTint(ref reader),
                     Follows = reader.ReadBool(),
+                    Turns = reader.ReadBool(),
                     Additive = reader.ReadBool(),
                     Depth = ReadEnumValue<VisualEffectDepth>(reader.ReadByte(), "particle depth", reader.Offset),
                     GlowsInDark = reader.ReadBool(),
@@ -1285,6 +1286,7 @@ internal static class DefinitionSectionReader
                     Depth = ReadEnumValue<VisualEffectDepth>(reader.ReadByte(), "picture depth", reader.Offset),
                     GlowsInDark = reader.ReadBool(),
                     Follows = reader.ReadBool(),
+                    Turns = reader.ReadBool(),
                 });
             }
 

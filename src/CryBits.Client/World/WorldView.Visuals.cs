@@ -26,7 +26,8 @@ internal sealed partial class WorldView
         // The place and the tick are the same for every player, so two players see the same scatter.
         var seed = VisualStage.SeedFor(raised.At, raised.ServerTick);
         var at = Anchors(raised.Subject) ?? VisualAnchors.Standing(raised.At, PlainHeight * ArtPixel);
-        _visuals.Start(effect, seed, raised.Subject, at);
+        var source = raised.Target == raised.Subject ? default : raised.Target;
+        _visuals.Start(effect, seed, raised.Subject, at, source, Anchors(source));
     }
 
     /// <summary>Whether effects on others are drawn with fewer particles.</summary>
@@ -73,6 +74,9 @@ internal sealed partial class WorldView
         var height = entity.Appearance.HasSprite && _content.Assets.TryGet(entity.Appearance.Sprite, out var sprite)
             ? sprite.PivotY
             : PlainHeight;
-        return VisualAnchors.Standing(Placement(entity), height * ArtPixel);
+        return VisualAnchors.Standing(Placement(entity), height * ArtPixel) with
+        {
+            Angle = VisualAnchors.AngleOf(entity.Position.Facing),
+        };
     }
 }

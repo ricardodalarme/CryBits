@@ -15,6 +15,12 @@ public enum VisualEffectAnchor : byte
 
     /// <summary>Above the head.</summary>
     Head = 2,
+
+    /// <summary>
+    /// Stretched between the one who did it and the one it happens to, such as lightning or a life drain.
+    /// Nothing is drawn when they are the same or the first cannot be seen.
+    /// </summary>
+    Beam = 3,
 }
 
 /// <summary>How a part of a visual effect is layered with the world.</summary>
@@ -187,6 +193,12 @@ public sealed record VisualEffectParticles
     /// <summary>The picture of one piece, or <see langword="null"/> for a flat square.</summary>
     public AssetId? Picture { get; init; }
 
+    /// <summary>
+    /// Whether the direction and the offset turn with the character: what is set here is what a character
+    /// facing right gets.
+    /// </summary>
+    public bool Turns { get; init; }
+
     /// <summary>Where on the character the pieces start.</summary>
     public VisualEffectAnchor Anchor { get; init; } = VisualEffectAnchor.Center;
 
@@ -288,6 +300,11 @@ public sealed record VisualEffectPicture
 
     /// <summary>How long it stays, repeating the frames; zero plays the frames once.</summary>
     public int DurationMs { get; init; }
+
+    /// <summary>
+    /// Whether the picture and its offset turn with the character: draw it for a character facing right.
+    /// </summary>
+    public bool Turns { get; init; }
 
     /// <summary>Where on the character its middle is.</summary>
     public VisualEffectAnchor Anchor { get; init; } = VisualEffectAnchor.Center;

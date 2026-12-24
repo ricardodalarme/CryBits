@@ -11,9 +11,11 @@ namespace CryBits.Contracts.Events;
 /// <param name="Map">The map.</param>
 /// <param name="At">Where it happened.</param>
 /// <param name="Tick">When.</param>
+/// <param name="Source">The character who caused it, where a beam starts, or none.</param>
 public readonly record struct VisualCueEvent(
     EntityHandle Entity,
     ContentId<VisualEffectDefinition> Visual,
     MapId Map,
     WorldPosition At,
-    Tick Tick);
+    Tick Tick,
+    EntityHandle Source = default);
