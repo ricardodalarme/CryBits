@@ -125,6 +125,21 @@ public sealed class VisualEffectFieldTests
         Assert.True(xs.Min() < Anchors.Center.X - 1000);
     }
 
+    [Fact]
+    public void The_trail_of_a_held_effect_follows_it_wherever_it_has_flown()
+    {
+        var stage = new VisualStage();
+        var key = new VisualHoldKey(EntityKey.Empty, Guid.Empty);
+        var smoke = Burst with { Particles = [new VisualEffectParticles { Count = 8, EmitMs = 400, Speed = 0, LifeMs = 200 }] };
+        var far = VisualAnchors.Standing(new WorldPosition(60_000, 10_000), 1000);
+
+        Assert.True(stage.Hold(key, smoke, Anchors, driftX: 4));
+        stage.Advance(1, static _ => null);
+        Assert.True(stage.Hold(key, smoke, far, driftX: 4));
+
+        Assert.All(DrawStage(stage), quad => Assert.InRange(quad.Destination.X, far.Center.X - 1200, far.Center.X));
+    }
+
     private static List<DrawQuad> DrawStage(VisualStage stage)
     {
         var builder = new DrawListBuilder();

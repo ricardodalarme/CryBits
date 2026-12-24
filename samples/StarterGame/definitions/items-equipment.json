@@ -2,6 +2,9 @@
   "items": [
     {
       "id": "0b1de99b-9414-59df-a0c0-9fbb9833456c",
+      "weapon": {
+        "impactVisual": "e27f0000-0000-4000-8000-000000000008"
+      },
       "name": "item.short_sword.name",
       "description": "item.short_sword.description",
       "icon": "659edf78-a182-54fe-b05c-b23b56f1301e",

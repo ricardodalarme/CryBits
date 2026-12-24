@@ -313,8 +313,10 @@ public sealed class VisualStage
                 }
 
                 var reduced = LessEffects && !IsViewers(playing);
+                // A lasting effect has no place where it began: its pieces start where it is now.
                 var drawn = VisualEffectField.Add(
-                    into, playing.Effect, playing.Seed, playing.AgeMs, playing.Origin, playing.Now, pixel, assets,
+                    into, playing.Effect, playing.Seed, playing.AgeMs,
+                    playing.Key is null ? playing.Origin : playing.Now, playing.Now, pixel, assets,
                     reduced ? Math.Min(left, fewer) : left, reduced ? 3 : 1, ReduceFlashing, playing.From,
                     playing.Key is null ? null : new VisualRepeat(playing.StopMs, playing.DriftX, playing.DriftY));
                 left -= drawn;
