@@ -110,7 +110,7 @@ public readonly record struct ProgressionRules
     /// </summary>
     public int LevelDifferenceScalePercent { get; init; }
 
-    /// <summary>A bonus applied to every experience award in parts per thousand; 1000 doubles it (double-experience weekends).</summary>
+    /// <summary>A bonus applied to experience from kills in parts per thousand; 1000 doubles it (double-experience weekends).</summary>
     public int ExperienceBonusPerMille { get; init; }
 
     /// <summary>The extra experience per additional party member in parts per thousand; zero turns the party bonus off.</summary>
