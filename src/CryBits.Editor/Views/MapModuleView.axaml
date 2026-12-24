@@ -144,6 +144,12 @@
                                 Tag="Warp"
                                 IsChecked="{Binding ActiveToolIndex, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=7, Mode=OneWay}"
                                 Click="OnToolClick" />
+                            <ToggleButton
+                                Content="Object"
+                                AutomationProperties.Name="Tool Object"
+                                Tag="Object"
+                                IsChecked="{Binding ActiveToolIndex, Converter={StaticResource IndexEqualsConverter}, ConverterParameter=8, Mode=OneWay}"
+                                Click="OnToolClick" />
                         </StackPanel>
                         <StackPanel Orientation="Horizontal" Spacing="4" Margin="0,0,6,3">
                             <TextBlock Text="Layer" VerticalAlignment="Center" FontSize="11" Opacity="0.7" />
@@ -299,6 +305,45 @@
                                                 SelectedIndex="{Binding SelectedNpcIndex, Mode=TwoWay}" />
                                         </StackPanel>
                                         <StackPanel Spacing="3">
+                                            <TextBlock Text="Ready object (Object tool)" FontSize="11" Opacity="0.7" />
+                                            <ComboBox
+                                                HorizontalAlignment="Stretch"
+                                                AutomationProperties.Name="Object kind"
+                                                ItemsSource="{Binding ObjectKinds}"
+                                                SelectedIndex="{Binding ObjectKindIndex, Mode=TwoWay}" />
+                                            <TextBlock Text="Item: chest content or door key" FontSize="11" Opacity="0.7" />
+                                            <ComboBox
+                                                HorizontalAlignment="Stretch"
+                                                AutomationProperties.Name="Object item"
+                                                ItemsSource="{Binding ObjectItemChoices}"
+                                                SelectedIndex="{Binding ObjectItemIndex, Mode=TwoWay}" />
+                                            <TextBlock Text="Amount of items or damage" FontSize="11" Opacity="0.7" />
+                                            <NumericUpDown
+                                                Minimum="1"
+                                                Maximum="1000000"
+                                                AutomationProperties.Name="Object amount"
+                                                Value="{Binding ObjectAmount, Mode=TwoWay}" />
+                                            <TextBox
+                                                AutomationProperties.Name="Object text"
+                                                PlaceholderText="What it says (optional)"
+                                                Text="{Binding ObjectText, Mode=TwoWay}" />
+                                            <TextBox
+                                                AutomationProperties.Name="Object switch"
+                                                PlaceholderText="Switch name (lever and gate)"
+                                                Text="{Binding ObjectSwitch, Mode=TwoWay}" />
+                                            <TextBlock Text="Picture, and picture after use" FontSize="11" Opacity="0.7" />
+                                            <ComboBox
+                                                HorizontalAlignment="Stretch"
+                                                AutomationProperties.Name="Object picture"
+                                                ItemsSource="{Binding ObjectPictureChoices}"
+                                                SelectedIndex="{Binding ObjectPictureIndex, Mode=TwoWay}" />
+                                            <ComboBox
+                                                HorizontalAlignment="Stretch"
+                                                AutomationProperties.Name="Object picture after use"
+                                                ItemsSource="{Binding ObjectPictureChoices}"
+                                                SelectedIndex="{Binding ObjectPictureAfterIndex, Mode=TwoWay}" />
+                                        </StackPanel>
+                                        <StackPanel Spacing="3">
                                             <TextBlock Text="Spawn kind / facing" FontSize="11" Opacity="0.7" />
                                             <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
                                                 <ComboBox
@@ -452,6 +497,10 @@
                                             Content="Remove warp"
                                             IsVisible="{Binding HasWarpSelection}"
                                             Command="{Binding RemoveSelectedWarpCommand}" />
+                                        <Button
+                                            Content="Remove object"
+                                            IsVisible="{Binding HasObjectSelection}"
+                                            Command="{Binding RemoveSelectedObjectCommand}" />
                                     </StackPanel>
                                 </StackPanel>
                             </ScrollViewer>

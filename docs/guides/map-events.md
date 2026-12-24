@@ -59,6 +59,14 @@ While an event waits, its player cannot start another one.
 
 An event with `oneAtATime` refuses a second player while the first one is using it.
 
+## Ready objects in the editor
+
+Choose the **Object** tool on a map, open the **Inspector** tab and pick a chest, sign, spikes, locked
+door, lever or gate. Fill in what it asks for (a chest's item, a door's key, the switch name a lever and
+its gate share) and click a tile. Each is an ordinary event underneath. To take one away, select its tile
+and press **Remove object**. A game that names its pictures `event-<kind>.png` (and `-open`, `-on`, `-off`)
+gets them chosen for you.
+
 ## Ready examples
 
 Look at `samples/StarterGame/definitions/events.json`: a chest, a garden gate, a lever, spikes, a

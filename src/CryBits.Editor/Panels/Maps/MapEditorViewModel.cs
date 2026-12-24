@@ -59,6 +59,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         "Spawn",
         "NPC",
         "Warp",
+        "Object",
     ];
     private readonly ImmutableArray<string> _layerNames = ["Ground", "Fringe"];
 
@@ -1020,6 +1021,8 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
             MapToolKind.Spawn => PlaceSpawnInternal(tile, SpawnKindValue, SpawnFacing),
             MapToolKind.Npc => TrySelectedNpc(tile, SnapToGrid ? null : world),
             MapToolKind.Warp => PlaceDefaultWarpInternal(tile),
+            // A drag must not leave a chest on every tile it crosses.
+            MapToolKind.Object => beginStroke && PlaceObject(tile),
             _ => false,
         };
 
@@ -2069,6 +2072,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
 
         OnPropertyChanged(nameof(SelectedMapIndex));
         OnPropertyChanged(nameof(SelectedNpcIndex));
+        RefreshObjectChoices();
         RefreshMapExplorer();
     }
 
@@ -2284,6 +2288,32 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
             yield return Marker(spawn.Position, new Rgba(80, 230, 120, 150));
         }
 
+        foreach (var placed in map.Definition.Events)
+        {
+            var look = _definitions.Events.TryGet(placed.Event, out var definition) && definition.Pages.Length > 0
+                ? definition.Pages[0].Picture
+                : AssetId.Empty;
+            if (look.IsEmpty || !_assets.TryGet(look, out var picture))
+            {
+                yield return Marker(placed.Position, new Rgba(255, 120, 200, 170));
+                continue;
+            }
+
+            var at = placed.Position.ToWorld();
+            yield return new DrawSprite(
+                look,
+                RectF.FromWorld(
+                    at.X,
+                    at.Y,
+                    _scene.Chunks.ToWorldUnits(picture.Width),
+                    _scene.Chunks.ToWorldUnits(picture.Height)),
+                new RectF(0, 0, picture.Width, picture.Height),
+                SceneLayers.Characters,
+                at.Y,
+                Rgba.White,
+                SpriteFlip.None);
+        }
+
         foreach (var placement in map.Definition.Npcs)
         {
             if (!_definitions.Npcs.TryGet(placement.Npc, out var npc) ||
@@ -2381,6 +2411,7 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         OnPropertyChanged(nameof(SelectedPaletteEntry));
         OnPropertyChanged(nameof(PaletteSummary));
         RefreshSelectionActions();
+        RefreshObjectSelection();
     }
 
     private void ScanDiagnostics()

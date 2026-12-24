@@ -33,4 +33,7 @@ public enum MapToolKind
 
     /// <summary>Adds a warp from the clicked tile to the configured target.</summary>
     Warp = 7,
+
+    /// <summary>Places a ready-made object such as a chest or a door.</summary>
+    Object = 8,
 }
