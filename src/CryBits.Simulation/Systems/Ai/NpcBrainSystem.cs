@@ -8,6 +8,8 @@ using CryBits.Simulation.Ecs;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Systems.Spells;
+using CryBits.Simulation.Systems.Statuses;
 using System.Collections.Immutable;
 using MovementComponent = CryBits.Contracts.Components.Movement;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
@@ -37,6 +39,7 @@ namespace CryBits.Simulation.Systems.Ai;
         typeof(NpcMind),
         typeof(Spawn),
         typeof(Spellbook),
+        typeof(ActiveStatuses),
     ],
     Writes = [typeof(NpcState), typeof(PathFollow), typeof(NpcMind)],
     After = [typeof(AggroSystem)],
@@ -214,7 +217,7 @@ public sealed class NpcBrainSystem : ISystem
     }
 
     /// <summary>Reads the rules in order; the first that fits and can be done wins.</summary>
-    private static Choice Choose(
+    private Choice Choose(
         in SystemContext context,
         World world,
         EntityHandle handle,
@@ -286,13 +289,14 @@ public sealed class NpcBrainSystem : ISystem
                         target = handle;
                     }
 
-                    if (target.IsNone || !IsReady(world, handle, spell, tick))
+                    if (target.IsNone || !IsReady(world, handle, spell, tick)
+                        || StatusRules.HasRestriction(context.Content, world, handle, StatusRestriction.CannotCast))
                     {
                         continue;
                     }
 
                     var reaches = target == handle
-                        || TileDistance(position.Tile, world.Read<Position>(target).Tile) <= spell.RangeTiles;
+                        || SpellSystem.CanReach(_collision!, position, world.Read<Position>(target), spell);
                     if (reaches)
                     {
                         return new Choice(index, id, target);
@@ -393,7 +397,8 @@ public sealed class NpcBrainSystem : ISystem
         var slot = book.IndexOf(spell.Id);
         return slot >= 0
             && book.Slots[slot].ReadyAtTick <= tick
-            && world.Read<VitalsComponent>(handle).Mp >= spell.ManaCost;
+            && world.Read<VitalsComponent>(handle).Mp >= spell.ManaCost
+            && (spell.HealthCost <= 0 || world.Read<VitalsComponent>(handle).Hp > spell.HealthCost);
     }
 
     /// <summary>Makes idle NPCs of the same kind near angry at the foe.</summary>

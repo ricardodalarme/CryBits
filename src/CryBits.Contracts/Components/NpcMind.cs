@@ -23,20 +23,20 @@ public readonly struct NpcMind : IEquatable<NpcMind>
         ContentId<SpellDefinition> spell,
         EntityHandle spellTarget,
         int rule,
-        bool returning,
+        long returnBy,
         ThreatBuffer threat,
         ReadyBuffer ready)
     {
         Spell = spell;
         SpellTarget = spellTarget;
         Rule = rule;
-        Returning = returning;
+        ReturnBy = returnBy;
         _threat = threat;
         _ready = ready;
     }
 
     /// <summary>An NPC with nothing on its mind.</summary>
-    public static NpcMind Empty => new(default, EntityHandle.None, -1, false, EmptyThreat(), default);
+    public static NpcMind Empty => new(default, EntityHandle.None, -1, 0, EmptyThreat(), default);
 
     /// <summary>The spell the current rule wants cast, or empty.</summary>
     public ContentId<SpellDefinition> Spell { get; }
@@ -48,7 +48,10 @@ public readonly struct NpcMind : IEquatable<NpcMind>
     public int Rule { get; }
 
     /// <summary>Whether it gave up a fight and is walking back.</summary>
-    public bool Returning { get; }
+    public bool Returning => ReturnBy != 0;
+
+    /// <summary>The tick it stops trying to get back, or zero when it is not walking back.</summary>
+    public long ReturnBy { get; }
 
     /// <summary>The foes and how angry it is at each; free slots have no foe.</summary>
     public ReadOnlySpan<ThreatEntry> Threat => _threat.AsReadOnlySpan();
@@ -59,18 +62,19 @@ public readonly struct NpcMind : IEquatable<NpcMind>
 
     /// <summary>Returns a copy following a rule and wanting a spell.</summary>
     public NpcMind Following(int rule, ContentId<SpellDefinition> spell, EntityHandle spellTarget) =>
-        new(spell, spellTarget, rule, Returning, _threat, _ready);
+        new(spell, spellTarget, rule, ReturnBy, _threat, _ready);
 
     /// <summary>Returns a copy in which a rule is skipped until a tick.</summary>
     public NpcMind Resting(int rule, long until)
     {
         var ready = _ready;
         ready[rule] = until;
-        return new(Spell, SpellTarget, Rule, Returning, _threat, ready);
+        return new(Spell, SpellTarget, Rule, ReturnBy, _threat, ready);
     }
 
     /// <summary>Returns a copy that gave up every fight, or finished walking back.</summary>
-    public NpcMind GivingUp(bool returning) => new(default, EntityHandle.None, -1, returning, EmptyThreat(), _ready);
+    /// <param name="returnBy">The tick the walk back is abandoned, or zero when it is over.</param>
+    public NpcMind GivingUp(long returnBy) => new(default, EntityHandle.None, -1, returnBy, EmptyThreat(), _ready);
 
     /// <summary>Returns a copy angrier at a foe. When every slot is taken the least feared is forgotten.</summary>
     public NpcMind Angered(EntityHandle foe, int amount)
@@ -93,7 +97,7 @@ public readonly struct NpcMind : IEquatable<NpcMind>
 
         var before = threat[slot].Foe == foe ? threat[slot].Amount : 0;
         threat[slot] = new ThreatEntry(foe, (int)Math.Min((long)before + Math.Max(amount, 1), int.MaxValue));
-        return new(Spell, SpellTarget, Rule, Returning, threat, _ready);
+        return new(Spell, SpellTarget, Rule, ReturnBy, threat, _ready);
     }
 
     /// <summary>Returns a copy without one foe.</summary>
@@ -108,12 +112,12 @@ public readonly struct NpcMind : IEquatable<NpcMind>
             }
         }
 
-        return new(Spell, SpellTarget, Rule, Returning, threat, _ready);
+        return new(Spell, SpellTarget, Rule, ReturnBy, threat, _ready);
     }
 
     /// <inheritdoc />
     public bool Equals(NpcMind other) =>
-        Spell == other.Spell && SpellTarget == other.SpellTarget && Rule == other.Rule && Returning == other.Returning
+        Spell == other.Spell && SpellTarget == other.SpellTarget && Rule == other.Rule && ReturnBy == other.ReturnBy
         && Threat.SequenceEqual(other.Threat)
         && ((ReadOnlySpan<long>)_ready).SequenceEqual(other._ready);
 
@@ -121,7 +125,7 @@ public readonly struct NpcMind : IEquatable<NpcMind>
     public override bool Equals(object? obj) => obj is NpcMind other && Equals(other);
 
     /// <inheritdoc />
-    public override int GetHashCode() => HashCode.Combine(Spell, SpellTarget, Rule, Returning);
+    public override int GetHashCode() => HashCode.Combine(Spell, SpellTarget, Rule, ReturnBy);
 
     /// <summary>Compares two minds.</summary>
     public static bool operator ==(NpcMind left, NpcMind right) => left.Equals(right);

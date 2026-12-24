@@ -147,7 +147,7 @@ public sealed class ComponentSchemaTests
             (ComponentId.Spellbook, nameof(Spellbook), 768),
             (ComponentId.Casting, nameof(Casting), 336),
             (ComponentId.EventViews, nameof(EventViews), 560),
-            (ComponentId.NpcMind, nameof(NpcMind), 200),
+            (ComponentId.NpcMind, nameof(NpcMind), 208),
         ];
 
         var schemas = ComponentSchemaCatalog.All;

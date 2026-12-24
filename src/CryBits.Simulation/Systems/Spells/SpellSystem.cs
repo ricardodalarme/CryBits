@@ -415,6 +415,13 @@ public sealed class SpellSystem : ISystem
         return false;
     }
 
+    /// <summary>Whether a cast aimed at someone would be accepted for distance and sight.</summary>
+    internal static bool CanReach(MapCatalogCollision collision, in Position from, in Position to, SpellDefinition spell) =>
+        from.Map == to.Map
+        && (spell.Target == SpellTarget.Direction
+            || (Within(from.World, to.World, spell.RangeTiles > 0 ? spell.RangeTiles : Math.Max(spell.RadiusTiles, 1))
+                && AttackGeometry.HasLineOfSight(collision, from.Map, from.World, to.World)));
+
     private static bool Within(WorldPosition from, WorldPosition to, int tiles)
     {
         long dx = to.X - from.X;
@@ -1001,9 +1008,21 @@ public sealed class SpellSystem : ISystem
             || mind.Rule < 0
             || mind.Rule >= definition.Rules.Length
             || !world.Entities.IsAlive(mind.SpellTarget)
-            || !context.Content.Definitions.Spells.TryGet(mind.Spell, out var spell)
-            || !TryStart(context, world, npc, spell, mind.SpellTarget, 0, out _))
+            || !context.Content.Definitions.Spells.TryGet(mind.Spell, out var spell))
         {
+            return;
+        }
+
+        if (!TryStart(context, world, npc, spell, mind.SpellTarget, 0, out _))
+        {
+            // Whatever stands in the way, the rules below get their turn for a while.
+            if (!world.Read<Casting>(npc).IsCasting)
+            {
+                using var failed = world.Write<NpcMind>(npc);
+                failed.Value = mind.Following(mind.Rule, default, EntityHandle.None)
+                    .Resting(mind.Rule, context.Tick.Tick.Value + context.Tick.Rate.Hertz);
+            }
+
             return;
         }
 

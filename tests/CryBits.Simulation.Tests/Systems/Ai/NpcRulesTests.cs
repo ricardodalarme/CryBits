@@ -36,9 +36,34 @@ public sealed class NpcRulesTests
     private static readonly ContentId<NpcDefinition> Rare =
         new(Guid.Parse("33333333-4444-4555-8666-777777777799"));
 
-    private static AiZone NewZone(Func<NpcDefinition, NpcDefinition> idle, params NpcPlacement[] placements)
+    private static readonly SpellDefinition Bolt = new()
+    {
+        Id = new ContentId<SpellDefinition>(Guid.Parse("22222222-2222-4222-8222-000000000078")),
+        Name = new LocalizationKey("spell.bolt"),
+        Key = "bolt",
+        RangeTiles = 6,
+        Target = SpellTarget.Enemy,
+        Effects = [new HealEffect(1)],
+    };
+
+    private static readonly StatusDefinition Mute = new()
+    {
+        Id = new ContentId<StatusDefinition>(Guid.Parse("22222222-2222-4222-8222-000000000079")),
+        Name = new LocalizationKey("status.mute"),
+        Key = "mute",
+        Restrictions = StatusRestriction.CannotCast,
+    };
+
+    private static AiZone NewZone(Func<NpcDefinition, NpcDefinition> idle, params NpcPlacement[] placements) =>
+        NewZone(idle, blocked: null, placements);
+
+    private static AiZone NewZone(
+        Func<NpcDefinition, NpcDefinition> idle,
+        Func<TilePosition, bool>? blocked,
+        params NpcPlacement[] placements)
     {
         var content = AiTestKit.NewContent(
+            blocked,
             bounds: new TileRect(0, 0, 16, 16),
             placements: placements.Length == 0 ? null : [.. placements]);
         var original = content.Definitions.Npcs.Get(AiTestKit.IdleNpc);
@@ -50,7 +75,8 @@ public sealed class NpcRulesTests
             content.Definitions.Shops,
             content.Definitions.Tilesets)
         {
-            Spells = new DefinitionCatalog<SpellDefinition>([Mend]),
+            Spells = new DefinitionCatalog<SpellDefinition>([Mend, Bolt]),
+            Statuses = new DefinitionCatalog<StatusDefinition>([Mute]),
         });
         return new AiZone(content);
     }
@@ -229,6 +255,90 @@ public sealed class NpcRulesTests
         }
 
         Assert.True(zone.World.Read<VitalsComponent>(player).Hp < 100);
+    }
+
+    [Theory]
+    [InlineData(BehaviorDo.HealAlly, false)]
+    [InlineData(BehaviorDo.HealAlly, true)]
+    [InlineData(BehaviorDo.CastSpell, false)]
+    [InlineData(BehaviorDo.CastSpell, true)]
+    public void A_spell_that_cannot_reach_never_freezes_the_npc(BehaviorDo action, bool wall)
+    {
+        var heals = action == BehaviorDo.HealAlly;
+        var spell = heals ? Mend : Bolt;
+        // A wall with a gap at the bottom, or a corner that is inside the square but outside the circle.
+        var zone = NewZone(
+            npc => npc with
+            {
+                Rules =
+                [
+                    new BehaviorRule { When = heals ? BehaviorWhen.AllyHurt : BehaviorWhen.Fighting, Value = 70, Do = action, Spell = spell.Id },
+                    new BehaviorRule { When = BehaviorWhen.Fighting, Do = BehaviorDo.Attack },
+                ],
+            },
+            blocked: wall ? tile => tile.X == 5 && tile.Y < 12 : null);
+        var caster = Npc(zone, 1, 2, 2);
+        _ = Spellbook.Empty.TryLearn(spell.Id, out var book);
+        zone.World.Add(caster, book);
+        zone.World.Add(caster, Casting.Empty);
+        var far = wall ? new TilePosition(7, 2) : new TilePosition(8, 8);
+        var player = AiTestKit.AddPlayer(zone, 2, heals ? new TilePosition(2, 9) : far);
+        if (heals)
+        {
+            _ = Npc(zone, 3, far.X, far.Y, hp: 2);
+        }
+
+        Hurt(zone, player, caster);
+        Run(zone, 30);
+
+        Assert.NotEqual(new TilePosition(2, 2), Tile(zone, caster));
+        Assert.Equal(player, zone.World.Read<NpcState>(caster).Target);
+    }
+
+    [Fact]
+    public void A_silenced_caster_goes_on_to_its_next_rule()
+    {
+        var zone = NewZone(npc => npc with
+        {
+            Rules =
+            [
+                new BehaviorRule { When = BehaviorWhen.Fighting, Do = BehaviorDo.CastSpell, Spell = Bolt.Id },
+                new BehaviorRule { When = BehaviorWhen.Fighting, Do = BehaviorDo.Attack },
+            ],
+        });
+        // Silence it before it first thinks, then check it walks to its foe.
+        var caster = Npc(zone, 1, 2, 2);
+        _ = Spellbook.Empty.TryLearn(Bolt.Id, out var book);
+        zone.World.Add(caster, book);
+        zone.World.Add(caster, Casting.Empty);
+        zone.World.Add(caster, ActiveStatuses.Empty.WithSlot(0, new StatusInstance(Mute.Id, default, 0, 0, 0, 1)));
+        var player = AiTestKit.AddPlayer(zone, 2, new TilePosition(7, 2));
+
+        Hurt(zone, player, caster);
+        Run(zone, 60);
+
+        Assert.InRange(Apart(zone, caster, player), 0, 1);
+    }
+
+    [Fact]
+    public void A_walk_home_that_cannot_end_does_not_leave_it_untouchable()
+    {
+        var zone = NewZone(
+            npc => npc with { Rules = BehaviorRules.Preset(BehaviorPreset.Brawler), LeashTiles = 3 },
+            blocked: static tile => tile.X == 5);
+        var guard = Npc(zone, 1, 8, 2);
+        using (var home = zone.World.Write<SpawnComponent>(guard))
+        {
+            home.Value = home.Value with { SpawnTile = new TilePosition(2, 2), SpawnMap = AiTestKit.Map };
+        }
+        var player = AiTestKit.AddPlayer(zone, 2, new TilePosition(9, 2));
+
+        Hurt(zone, player, guard);
+        Run(zone, 5);
+        Assert.True(zone.World.Read<NpcMind>(guard).Returning);
+
+        Run(zone, 900, start: 6);
+        Assert.False(zone.World.Read<NpcMind>(guard).Returning);
     }
 
     private static List<EntityHandle> Spawned(World world)

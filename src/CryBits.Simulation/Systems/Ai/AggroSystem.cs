@@ -81,7 +81,7 @@ public sealed class AggroSystem : ISystem
                 continue;
             }
 
-            if (GivesUp(world, handle, position, definition, aggro))
+            if (GivesUp(world, handle, position, definition, aggro, tick, context.Tick.Rate.Hertz))
             {
                 Clear(world, handle, aggro);
                 continue;
@@ -155,6 +155,9 @@ public sealed class AggroSystem : ISystem
         }
     }
 
+    // A way home that is shut must not leave it beyond harm for good.
+    private const int ReturnSeconds = 20;
+
     /// <summary>
     /// Starts or ends the walk back of an NPC that was led too far from where it appeared. It heals and
     /// forgets everyone, and nothing can harm it until it is back.
@@ -164,7 +167,9 @@ public sealed class AggroSystem : ISystem
         EntityHandle handle,
         in Position position,
         CryBits.Content.Definitions.NpcDefinition definition,
-        in Aggro aggro)
+        in Aggro aggro,
+        long tick,
+        int ticksPerSecond)
     {
         if (!world.Has<NpcMind>(handle))
         {
@@ -178,13 +183,13 @@ public sealed class AggroSystem : ISystem
 
         if (mind.Returning)
         {
-            if (away > 1 && definition.MovementSpeed > 0)
+            if (away > 1 && definition.MovementSpeed > 0 && tick < mind.ReturnBy)
             {
                 return true;
             }
 
             using var arrived = world.Write<NpcMind>(handle);
-            arrived.Value = mind.GivingUp(returning: false);
+            arrived.Value = mind.GivingUp(returnBy: 0);
             return false;
         }
 
@@ -195,7 +200,7 @@ public sealed class AggroSystem : ISystem
 
         using (var write = world.Write<NpcMind>(handle))
         {
-            write.Value = mind.GivingUp(returning: true);
+            write.Value = mind.GivingUp(returnBy: tick + ((long)ReturnSeconds * ticksPerSecond));
         }
 
         var vitals = world.Read<VitalsComponent>(handle);
