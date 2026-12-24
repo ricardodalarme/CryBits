@@ -5,6 +5,7 @@ using CryBits.Content.Pipeline.Workspace.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using CryBits.Editor.Panels.Animations;
 using CryBits.Editor.Panels.Assets;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Localization;
@@ -38,6 +39,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     private readonly DefinitionEditorViewModel _definitionModule;
     private readonly TilesetEditorViewModel _tilesetModule;
     private readonly RulesEditorViewModel _rulesModule = new();
+    private readonly AnimationsViewModel _animationsModule;
     private readonly LocalizationEditorViewModel _localizationModule;
     private ImmutableArray<Diagnostic> _workspaceDiagnostics = [];
     private IEditorWorkspaceSession? _session;
@@ -90,6 +92,8 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         _tilesetModule = new TilesetEditorViewModel(_images);
         _tilesetModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
         _tilesetModule.EditStaged += OnModuleEditStaged;
+        _animationsModule = new AnimationsViewModel(_images);
+        _animationsModule.EditStaged += OnModuleEditStaged;
         _localizationModule = new LocalizationEditorViewModel();
         _localizationModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
         _localizationModule.EditStaged += OnModuleEditStaged;
@@ -101,6 +105,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
             _definitionModule,
             _tilesetModule,
             AssetsModule,
+            _animationsModule,
             _localizationModule,
             _rulesModule,
             new ValidationModuleViewModel(this),
@@ -286,6 +291,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         _mapModule.AttachSession(session);
         _definitionModule.AttachSession(session);
         _tilesetModule.AttachSession(session);
+        _animationsModule.AttachSession(session);
         _localizationModule.AttachSession(session);
         _rulesModule.AttachSession(session);
         RefreshFromSession();
@@ -427,6 +433,8 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         _tilesetModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
         _tilesetModule.EditStaged -= OnModuleEditStaged;
         _tilesetModule.Dispose();
+        _animationsModule.EditStaged -= OnModuleEditStaged;
+        _animationsModule.DetachSession();
         _localizationModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
         _localizationModule.EditStaged -= OnModuleEditStaged;
         _localizationModule.Dispose();
@@ -581,6 +589,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
             DocumentKind.Definition => "definitions",
             DocumentKind.Map or DocumentKind.MapChunk => "maps",
             DocumentKind.Localization => "localization",
+            DocumentKind.Asset => "animations",
             _ => "validation",
         };
 

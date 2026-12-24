@@ -10,6 +10,7 @@
     xmlns:vm="using:CryBits.Editor.ViewModels"
     xmlns:rules="using:CryBits.Editor.Panels.Rules"
     xmlns:assets="using:CryBits.Editor.Panels.Assets"
+    xmlns:animations="using:CryBits.Editor.Panels.Animations"
     xmlns:nox="clr-namespace:Nox.Avalonia;assembly=Nox.Avalonia"
     xmlns:noxpg="clr-namespace:Nox.Avalonia.PropertyGrid;assembly=Nox.Avalonia.PropertyGrid"
     xmlns:conv="using:CryBits.Editor.Converters"
@@ -35,6 +36,9 @@
         </DataTemplate>
         <DataTemplate DataType="{x:Type assets:AssetsViewModel}" x:DataType="assets:AssetsViewModel">
             <views:AssetsModuleView />
+        </DataTemplate>
+        <DataTemplate DataType="{x:Type animations:AnimationsViewModel}" x:DataType="animations:AnimationsViewModel">
+            <views:AnimationsModuleView />
         </DataTemplate>
         <DataTemplate DataType="{x:Type vm:ValidationModuleViewModel}" x:DataType="vm:ValidationModuleViewModel">
             <views:ValidationModuleView />

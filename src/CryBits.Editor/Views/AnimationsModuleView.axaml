@@ -1,0 +1,46 @@
+<UserControl
+    x:Class="CryBits.Editor.Views.AnimationsModuleView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:animations="using:CryBits.Editor.Panels.Animations"
+    xmlns:rendering="using:CryBits.Editor.Rendering"
+    x:DataType="animations:AnimationsViewModel">
+    <Grid Margin="16" RowDefinitions="Auto,*" RowSpacing="12">
+        <StackPanel Spacing="4">
+            <TextBlock Text="Animations" FontSize="24" FontWeight="SemiBold" />
+            <TextBlock Text="Pick a character sheet, pick how it is laid out, and press Cut." TextWrapping="Wrap" />
+        </StackPanel>
+        <Grid Grid.Row="1" ColumnDefinitions="220,*" ColumnSpacing="12">
+            <ListBox AutomationProperties.Name="Character sheets" ItemsSource="{Binding Sheets}" SelectedItem="{Binding SelectedSheet, Mode=TwoWay}" />
+            <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Spacing="12">
+                    <WrapPanel ItemSpacing="8" LineSpacing="8">
+                        <ComboBox Width="360" AutomationProperties.Name="Sheet layout" ItemsSource="{Binding Patterns}" SelectedItem="{Binding Pattern, Mode=TwoWay}" />
+                        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding NeedsCharacter}">
+                            <TextBlock Text="Character" VerticalAlignment="Center" />
+                            <ComboBox Width="70" AutomationProperties.Name="Character" ItemsSource="{Binding Characters}" SelectedItem="{Binding Character, Mode=TwoWay}" />
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding NeedsPictures}">
+                            <TextBlock Text="Pictures per direction" VerticalAlignment="Center" />
+                            <NumericUpDown Width="120" Minimum="1" Maximum="64" Increment="1" FormatString="0" AutomationProperties.Name="Pictures per direction" Value="{Binding Pictures, Mode=TwoWay}" />
+                        </StackPanel>
+                        <ComboBox Width="220" AutomationProperties.Name="Direction order" IsVisible="{Binding NeedsOrder}" ItemsSource="{Binding Orders}" SelectedItem="{Binding Order, Mode=TwoWay}" />
+                        <Button Content="Cut" Command="{Binding CutCommand}" />
+                    </WrapPanel>
+                    <TextBlock Text="{Binding Status}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" />
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ComboBox Width="180" AutomationProperties.Name="Animation" ItemsSource="{Binding Clips}" SelectedItem="{Binding SelectedClip, Mode=TwoWay}" />
+                        <Button Content="{Binding PlayText}" Command="{Binding PlayPauseCommand}" />
+                        <Button Content="Step" Command="{Binding StepCommand}" />
+                        <CheckBox Content="Slow" IsChecked="{Binding IsSlow, Mode=TwoWay}" />
+                    </StackPanel>
+                    <rendering:SheetPreviewControl HorizontalAlignment="Left" Asset="{Binding Shown}" Animation="{Binding SelectedClip}" ImagePath="{Binding ImagePath}" Tick="{Binding Tick}" />
+                    <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                        <rendering:SheetPictureControl HorizontalAlignment="Left" Asset="{Binding Shown}" Animation="{Binding SelectedClip}" ImagePath="{Binding ImagePath}" />
+                    </ScrollViewer>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

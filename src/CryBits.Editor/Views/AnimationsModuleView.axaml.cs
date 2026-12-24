@@ -1,0 +1,35 @@
+using Avalonia;
+using Avalonia.Controls;
+using Avalonia.Markup.Xaml;
+using Avalonia.Threading;
+using CryBits.Editor.Panels.Animations;
+
+namespace CryBits.Editor.Views;
+
+/// <summary>The character animations of the game.</summary>
+public sealed partial class AnimationsModuleView : UserControl
+{
+    // The game runs at 30 ticks a second.
+    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1d / 30) };
+
+    /// <summary>Creates the view.</summary>
+    public AnimationsModuleView()
+    {
+        AvaloniaXamlLoader.Load(this);
+        _clock.Tick += (_, _) => (DataContext as AnimationsViewModel)?.Advance();
+    }
+
+    /// <inheritdoc />
+    protected override void OnAttachedToVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        base.OnAttachedToVisualTree(e);
+        _clock.Start();
+    }
+
+    /// <inheritdoc />
+    protected override void OnDetachedFromVisualTree(VisualTreeAttachmentEventArgs e)
+    {
+        _clock.Stop();
+        base.OnDetachedFromVisualTree(e);
+    }
+}
