@@ -169,12 +169,24 @@ internal static class AssetIndexSectionReader
                         indices[index] = reader.ReadInt32();
                     }
 
+                    var next = reader.ReadString();
+                    var markCount = reader.ReadUInt16();
+                    reader.EnsureCount(markCount, 21);
+                    var marks = new AnimationMark[markCount];
+                    for (var mark = 0; mark < marks.Length; mark++)
+                    {
+                        marks[mark] = new AnimationMark(
+                            reader.ReadInt32(), (AnimationMarkKind)reader.ReadByte(), reader.ReadGuid());
+                    }
+
                     animations.Add(
                         new SpriteSheetAnimation(
                             name,
                             [.. indices],
                             loop,
-                            frameTicksValue == 0 ? null : frameTicksValue));
+                            frameTicksValue == 0 ? null : frameTicksValue,
+                            next,
+                            [.. marks]));
                 }
 
                 sheet = new SpriteSheetDefinition(directions, animations.ToImmutable());

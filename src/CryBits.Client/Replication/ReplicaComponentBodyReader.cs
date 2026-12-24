@@ -104,6 +104,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
         SpellbookView? spellbook = null;
         CastingView? casting = null;
         EventViewsView? events = null;
+        EmoteView? emote = null;
 
         var offset = 0;
         while (components.Length - offset >= EntryHeaderSize)
@@ -323,6 +324,16 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 
                     break;
 
+                case SnapshotComponentId.Emote:
+                    if (body.Length >= sizeof(long))
+                    {
+                        emote = new EmoteView(
+                            System.Text.Encoding.UTF8.GetString(body[sizeof(long)..]),
+                            BinaryPrimitives.ReadInt64LittleEndian(body));
+                    }
+
+                    break;
+
                 case SnapshotComponentId.Casting:
                     if (body.Length >= 33 && body.Length == 33 + (body[32] * 32))
                     {
@@ -389,6 +400,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
             Spellbook = spellbook,
             Casting = casting,
             Events = events,
+            Emote = emote,
         };
     }
 

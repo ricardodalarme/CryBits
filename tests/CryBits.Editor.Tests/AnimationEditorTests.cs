@@ -292,6 +292,53 @@ public sealed class AnimationEditorTests : IDisposable
     }
 
     [Fact]
+    public Task Marks_and_the_next_animation_are_set_saved_and_move_with_their_steps() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var game = StarterGameCopy.Create();
+        using var provider = Build(out var shell);
+        await shell.OpenProjectAsync(game, ct);
+        var module = shell.Modules.OfType<AnimationsViewModel>().Single();
+        module.SelectedSheet = module.Sheets.Single(sheet => sheet.Name == "knight.png");
+        module.SelectedClip = "attack";
+        module.Repeats = false;
+        var effect = module.Effects[1];
+        var sound = module.Sounds[1];
+
+        module.SelectedNext = "walk";
+        module.SelectedStep = 1;
+        module.HitHere = true;
+        module.SoundHere = true;
+        module.SelectedSound = sound;
+        module.SelectedEffect = effect;
+
+        Assert.Equal("hit, sound, effect", module.Steps[1].Marks);
+        module.EarlierCommand.Execute(null);
+        Assert.Equal("hit, sound, effect", module.Steps[0].Marks);
+        Assert.True(module.HitHere);
+        await shell.SaveAsync(ct);
+        Assert.Equal("Saved.", shell.StatusMessage);
+
+        var saved = ProjectFolder.Open(game).Snapshot.Assets.Get(module.Shown!.Id);
+        Assert.True(saved.SpriteSheet!.TryGetAnimation("attack", out var attack));
+        Assert.Equal("walk", attack!.Next);
+        Assert.Equal(
+            [new(0, AnimationMarkKind.Hit), new(0, AnimationMarkKind.Sound, sound.Id), new AnimationMark(0, AnimationMarkKind.Effect, effect.Id)],
+            attack.Marks.OrderBy(mark => mark.Kind));
+
+        module.SelectedClip = "walk";
+        module.NewName = "stroll";
+        module.RenameClipCommand.Execute(null);
+        module.SelectedClip = "attack";
+        Assert.Equal("stroll", module.SelectedNext);
+        module.SelectedClip = "stroll";
+        module.DeleteClipCommand.Execute(null);
+        module.SelectedClip = "attack";
+        Assert.Equal("Nothing", module.SelectedNext);
+        Directory.Delete(game, recursive: true);
+    });
+
+    [Fact]
     public Task The_screen_shows_the_sheet_and_every_direction() => AvaloniaTestHost.RunAsync(async () =>
     {
         var ct = TestContext.Current.CancellationToken;

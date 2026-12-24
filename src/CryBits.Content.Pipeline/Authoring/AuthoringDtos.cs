@@ -1588,6 +1588,19 @@ internal sealed class SpriteSheetAnimationDto
     public bool? Loop { get; set; }
 
     public int? FrameTicks { get; set; }
+
+    public string? Next { get; set; }
+
+    public List<AnimationMarkDto>? Marks { get; set; }
+}
+
+internal sealed class AnimationMarkDto
+{
+    public int? Step { get; set; }
+
+    public string? Kind { get; set; }
+
+    public string? Id { get; set; }
 }
 
 internal sealed class FrameDto

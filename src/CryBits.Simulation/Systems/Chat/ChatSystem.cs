@@ -16,7 +16,8 @@ namespace CryBits.Simulation.Systems.Chat;
 /// <para>
 /// The system consumes <see cref="ChatCommand"/> requests in buffer order and emits exactly one
 /// <see cref="ChatMessageEvent"/> per accepted message. It writes no component, persists nothing, and
-/// never touches the world; chat is a fact stream, not simulation state.
+/// never touches the world; a line such as "/sit" that names an animation of the sender's own pictures is
+/// left to the <see cref="EmoteSystem"/> and not said.
 /// </para>
 /// <para>
 /// Validation is ordered and total: the actor must be a live player, the sender must not be muted or
@@ -63,7 +64,7 @@ namespace CryBits.Simulation.Systems.Chat;
 /// </remarks>
 [System(
     Phase = SystemPhase.Simulation,
-    Reads = [typeof(PlayerProfile), typeof(Position), typeof(VitalsComponent)],
+    Reads = [typeof(PlayerProfile), typeof(Position), typeof(VitalsComponent), typeof(Appearance)],
     After = [
         typeof(CryBits.Simulation.Systems.Movement.MovementSystem),
         typeof(CryBits.Simulation.Systems.Combat.CombatSystem),
@@ -141,6 +142,12 @@ public sealed class ChatSystem : ISystem
             if (!TryValidateAudience(world, sender, command, out var resolvedTarget, out reason))
             {
                 Reject(context, command.Actor, command.Sequence, reason);
+                continue;
+            }
+
+            // "/sit" starts the sender's own animation instead of saying it; the emote system plays it.
+            if (Emotes.Named(context.Content, world, command.Actor, message.ToString()) is not null)
+            {
                 continue;
             }
 

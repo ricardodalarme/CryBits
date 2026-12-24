@@ -391,6 +391,14 @@ public sealed class SnapshotProjection
 
                 break;
 
+            case SnapshotComponentId.Emote:
+                if (Has<Emote>(zone, handle))
+                {
+                    _writer.WriteEmote(zone.World.Read<Emote>(handle));
+                }
+
+                break;
+
             case SnapshotComponentId.Casting:
                 if (Has<Casting>(zone, handle))
                 {

@@ -14,7 +14,8 @@ namespace CryBits.Editor.Panels.Animations;
 /// <param name="Picture">The picture, or <see langword="null"/> when the image cannot be read.</param>
 /// <param name="Milliseconds">How long it stays.</param>
 /// <param name="Mirrored">Whether the picture is flipped.</param>
-public sealed record StepRow(int Number, IImage? Picture, int Milliseconds, bool Mirrored = false)
+/// <param name="Marks">What happens at this step, in words.</param>
+public sealed record StepRow(int Number, IImage? Picture, int Milliseconds, bool Mirrored = false, string Marks = "")
 {
     /// <summary>How the thumbnail is flipped.</summary>
     public double Flip => Mirrored ? -1 : 1;
@@ -127,6 +128,7 @@ public sealed partial class AnimationsViewModel
             if (!_reloading && value >= 0 && SetProperty(ref _step, value))
             {
                 OnPropertyChanged(nameof(Milliseconds));
+                RaiseMarkStates();
                 RaiseEditingStates();
             }
         }
@@ -190,7 +192,7 @@ public sealed partial class AnimationsViewModel
         "walk" or "run" => "Steps with the distance covered, so in the game its times are not used.",
         "attack" or "cast" or "hurt" or "death" => "The game plays it by this name.",
         null => string.Empty,
-        _ => "The game plays idle, walk, run, attack, cast, hurt and death by name.",
+        _ => $"A player starts it by typing /{SelectedClip} in the chat. It ends when they walk.",
     };
 
     /// <summary>Puts the picture at a place on the sheet into the chosen step.</summary>
@@ -284,19 +286,26 @@ public sealed partial class AnimationsViewModel
             (frame, step) => frame with { DurationTicks = ticks(step, clip.FrameTicks ?? frame.DurationTicks) })])],
     };
 
-    private void ChangeSteps(Action<List<AnimationFrame>, int> change, int select, string said)
+    // The change is made to the step numbers, so every direction and the marks move alike.
+    private void ChangeSteps(Action<List<int>, int> change, int select, string said)
     {
         var at = _step;
         _step = select;
         ChangeClip(
-            clip => clip with
+            clip =>
             {
-                Directions = [.. clip.Directions.Select(pictures =>
+                var order = Enumerable.Range(0, clip.Directions[0].Count).ToList();
+                change(order, at);
+                return clip with
                 {
-                    var steps = pictures.ToList();
-                    change(steps, at);
-                    return (IReadOnlyList<AnimationFrame>)steps;
-                })],
+                    Directions = [.. clip.Directions.Select(pictures =>
+                        (IReadOnlyList<AnimationFrame>)[.. order.Select(from => pictures[from])])],
+                    // A repeated step starts without marks; a removed one takes its marks with it.
+                    Marks = [.. order.Select((from, to) => (From: from, To: to)).DistinctBy(static step => step.From)
+                        .SelectMany(step => (clip.Marks.IsDefault ? [] : clip.Marks)
+                            .Where(mark => mark.Step == step.From)
+                            .Select(mark => mark with { Step = step.To }))],
+                };
             },
             said);
     }
@@ -345,7 +354,13 @@ public sealed partial class AnimationsViewModel
 
         var clips = SheetPatterns.Read(Shown);
         var idle = clips.First(static clip => clip.Name == "idle");
-        clips.Add(idle with { Name = name, Loop = name is not ("attack" or "cast" or "hurt" or "death") });
+        clips.Add(idle with
+        {
+            Name = name,
+            Loop = name is not ("attack" or "cast" or "hurt" or "death"),
+            Next = null,
+            Marks = default,
+        });
         _clip = name;
         _step = 0;
         NewName = string.Empty;
@@ -359,7 +374,12 @@ public sealed partial class AnimationsViewModel
             return;
         }
 
-        List<SheetClip> clips = [.. SheetPatterns.Read(Shown).Select(clip => clip.Name == old ? clip with { Name = name } : clip)];
+        List<SheetClip> clips =
+        [
+            .. SheetPatterns.Read(Shown)
+                .Select(clip => clip.Next == old ? clip with { Next = name } : clip)
+                .Select(clip => clip.Name == old ? clip with { Name = name } : clip),
+        ];
         _clip = name;
         NewName = string.Empty;
         Write(clips, $"Renamed {old} to {name}.");
@@ -462,16 +482,23 @@ public sealed partial class AnimationsViewModel
                     ? null
                     : new CroppedBitmap(bitmap, new PixelRect(frame.X, frame.Y, frame.Width, frame.Height));
                 var ticks = clip.FrameTicks ?? frame.DurationTicks;
-                _steps.Add(new StepRow(step + 1, picture, (int)Math.Round(ticks * 1000d / TicksPerSecond), frame.Mirrored));
+                _steps.Add(new StepRow(
+                    step + 1,
+                    picture,
+                    (int)Math.Round(ticks * 1000d / TicksPerSecond),
+                    frame.Mirrored,
+                    MarkText(clip, step)));
             }
         }
 
+        ShowNextChoices();
         _reloading = false;
         _step = Math.Clamp(_step, 0, Math.Max(0, _steps.Count - 1));
         OnPropertyChanged(nameof(SelectedStep));
         OnPropertyChanged(nameof(Milliseconds));
         OnPropertyChanged(nameof(Repeats));
         OnPropertyChanged(nameof(ClipHint));
+        RaiseMarkStates();
         RaiseEditingStates();
     }
 

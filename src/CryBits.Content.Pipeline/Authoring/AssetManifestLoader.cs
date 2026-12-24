@@ -407,7 +407,31 @@ internal static class AssetManifestLoader
                 continue;
             }
 
-            animations.Add(new SpriteSheetAnimation(name, [.. indices], loop, clip?.FrameTicks));
+            var marks = ImmutableArray.CreateBuilder<AnimationMark>();
+            foreach (var mark in clip?.Marks ?? [])
+            {
+                var step = mark?.Step ?? -1;
+                var reference = Guid.Empty;
+                if (step < 0
+                    || step >= indices.Count / directionsValue
+                    || !Enum.TryParse<AnimationMarkKind>(mark!.Kind, ignoreCase: true, out var kind)
+                    || !Enum.IsDefined(kind)
+                    || (mark.Id is { Length: > 0 } text && !Guid.TryParse(text, out reference)))
+                {
+                    diagnostics.Error(
+                        CompileDiagnosticCodes.InvalidValue,
+                        FormattableString.Invariant($"The animation '{name}' has a mark the game cannot read."),
+                        clipSource,
+                        "Give each mark a step the animation has, a kind of hit, sound or effect, and a valid id.");
+                    valid = false;
+                    continue;
+                }
+
+                marks.Add(new AnimationMark(step, kind, reference));
+            }
+
+            animations.Add(new SpriteSheetAnimation(
+                name, [.. indices], loop, clip?.FrameTicks, clip?.Next, marks.ToImmutable()));
         }
 
         if (!valid || animations.Count == 0)

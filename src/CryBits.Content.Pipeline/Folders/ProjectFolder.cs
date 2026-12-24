@@ -830,6 +830,29 @@ public sealed class ProjectFolder
                         written["frameTicks"] = ticks;
                     }
 
+                    if (clip.Next is { } next)
+                    {
+                        written["next"] = next;
+                    }
+
+                    if (clip.Marks.Length > 0)
+                    {
+                        written["marks"] = new JsonArray([.. clip.Marks.Select(static mark =>
+                        {
+                            var entry = new JsonObject
+                            {
+                                ["step"] = mark.Step,
+                                ["kind"] = mark.Kind.ToString().ToLowerInvariant(),
+                            };
+                            if (mark.Reference != Guid.Empty)
+                            {
+                                entry["id"] = mark.Reference.ToString("D");
+                            }
+
+                            return (JsonNode)entry;
+                        })]);
+                    }
+
                     return (JsonNode)written;
                 })]),
             };

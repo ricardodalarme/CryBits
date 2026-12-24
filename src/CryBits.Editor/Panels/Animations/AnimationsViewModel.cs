@@ -327,6 +327,7 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
         _assets = draft.Assets;
         _tileSize = draft.Rules.TileSize;
         ShowWearables(draft.Definitions, draft.Localization);
+        ShowMarkChoices(draft);
         var previous = _selected?.Id;
         SheetEntry[] sheets =
         [

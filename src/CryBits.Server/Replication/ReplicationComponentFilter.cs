@@ -60,6 +60,7 @@ public record ReplicationComponentFilter
 
             case SnapshotComponentId.ActiveStatuses:
             case SnapshotComponentId.Casting:
+            case SnapshotComponentId.Emote:
                 return kind is EntityKind.Player or EntityKind.Npc;
 
             case SnapshotComponentId.PlayerProfile:

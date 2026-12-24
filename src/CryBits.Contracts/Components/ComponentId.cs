@@ -99,4 +99,7 @@ public static class ComponentId
 
     /// <summary>What an NPC remembers between ticks; server only.</summary>
     public const ushort NpcMind = 28;
+
+    /// <summary>The animation a player started by name.</summary>
+    public const ushort Emote = 29;
 }

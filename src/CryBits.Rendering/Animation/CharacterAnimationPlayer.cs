@@ -68,8 +68,9 @@ public static class CharacterAnimationSelector
 
         return wanted is { Animation: CharacterAnimation.Hurt, AttackStartTick: { } start }
             && sheet.TryGetAnimation(CharacterAnimationNames.Attack, out _)
-                ? new CharacterAnimationCue(CharacterAnimation.Attack, start)
-                : null;
+                ? wanted with { Animation = CharacterAnimation.Attack, StartTick = start, AttackStartTick = null }
+                : wanted.Emote is null ? null
+                : wanted with { Animation = CharacterAnimation.Idle, AttackStartTick = null };
     }
 
     /// <summary>Chooses the animation implied by replicated movement and vitals.</summary>
@@ -111,18 +112,101 @@ public static class CharacterAnimationSelector
             return false;
         }
 
-        int duration = TotalDurationTicks(asset, clip!, sheet.Directions);
-        if (duration <= 0)
-        {
-            return false;
-        }
-
         if (tick < cue.StartTick)
         {
             return false;
         }
 
-        return tick - cue.StartTick < (ulong)duration;
+        // An animation that stays after another one lasts until the entity walks away.
+        var (last, elapsed, followed) = Follow(asset, sheet, clip!, tick - cue.StartTick);
+        return followed && last.Loop
+            ? !cue.Moved
+            : elapsed < (ulong)TotalDurationTicks(asset, last, sheet.Directions);
+    }
+
+    /// <summary>Gets what shows after a time: an animation that ended goes on to its next one.</summary>
+    /// <param name="asset">The asset that owns the frames.</param>
+    /// <param name="sheet">Its sprite sheet definition.</param>
+    /// <param name="clip">The animation that started.</param>
+    /// <param name="elapsed">The ticks since it started.</param>
+    /// <returns>The animation now showing, the ticks since it started, and whether it is a later one.</returns>
+    public static (SpriteSheetAnimation Clip, ulong Elapsed, bool Followed) Follow(
+        AssetDescriptor asset,
+        SpriteSheetDefinition sheet,
+        SpriteSheetAnimation clip,
+        ulong elapsed)
+    {
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(sheet);
+        ArgumentNullException.ThrowIfNull(clip);
+
+        // Bounded, so animations that name each other cannot go round for ever.
+        var followed = false;
+        for (var step = 0; step < sheet.Animations.Length && !clip.Loop && clip.Next is { } name; step++)
+        {
+            var duration = (ulong)TotalDurationTicks(asset, clip, sheet.Directions);
+            if (elapsed < duration || !sheet.TryGetAnimation(name, out var next))
+            {
+                break;
+            }
+
+            (clip, elapsed, followed) = (next!, elapsed - duration, true);
+        }
+
+        return (clip, elapsed, followed);
+    }
+
+    /// <summary>Gets what an entity is playing at a tick.</summary>
+    /// <param name="entity">The entity.</param>
+    /// <param name="asset">The entity's sprite sheet asset descriptor.</param>
+    /// <param name="cue">A transient event animation or the player's own, when there is one.</param>
+    /// <param name="tick">The shared animation clock tick.</param>
+    /// <returns>The animation, or <see langword="null"/> when the sheet cannot be drawn by name.</returns>
+    public static PlayingAnimation? Playing(
+        ReplicaEntity entity,
+        AssetDescriptor asset,
+        CharacterAnimationCue? cue,
+        ulong tick)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        ArgumentNullException.ThrowIfNull(asset);
+        if (asset.SpriteSheet is not { } sheet)
+        {
+            return null;
+        }
+
+        cue = Playable(sheet, cue);
+        CharacterAnimation animation = Select(entity, asset, cue, tick);
+        if (!TryResolveClip(sheet, animation, out SpriteSheetAnimation? clip))
+        {
+            return null;
+        }
+
+        var ofEvent = cue is { } active && active.Animation == animation && animation != CharacterAnimation.Idle
+            && IsCueActive(asset, active, tick);
+        if (!ofEvent && animation == CharacterAnimation.Idle
+            && cue is { Emote: { } emote } wanted && tick >= wanted.EmoteStartTick
+            && sheet.TryGetAnimation(emote, out var own))
+        {
+            var (last, since, _) = Follow(asset, sheet, own!, tick - wanted.EmoteStartTick);
+            if (last.Loop || since < (ulong)TotalDurationTicks(asset, last, sheet.Directions))
+            {
+                return new PlayingAnimation(last, since, Walking: false);
+            }
+        }
+
+        if (animation is CharacterAnimation.Walk or CharacterAnimation.Run)
+        {
+            return new PlayingAnimation(clip!, tick, Walking: true);
+        }
+
+        if (!ofEvent)
+        {
+            return new PlayingAnimation(clip!, tick, Walking: false);
+        }
+
+        var (shown, elapsed, _) = Follow(asset, sheet, clip!, tick - cue!.Value.StartTick);
+        return new PlayingAnimation(shown, elapsed, Walking: false);
     }
 
     /// <summary>Resolves a clip by animation name, falling back to idle when missing.</summary>
@@ -248,19 +332,15 @@ public static class CharacterAnimationPlayer
             return LegacyFrame(entity, asset, shown, worldUnitsPerPixel);
         }
 
-        cue = CharacterAnimationSelector.Playable(sheet, cue);
-        CharacterAnimation animation = CharacterAnimationSelector.Select(entity, asset, cue, tick);
-        if (!CharacterAnimationSelector.TryResolveClip(sheet, animation, out SpriteSheetAnimation? clip))
+        if (CharacterAnimationSelector.Playing(entity, asset, cue, tick) is not { } playing)
         {
             return null;
         }
 
+        var clip = playing.Clip;
         int direction = DirectionIndex(sheet.Directions, entity);
-        int framesPerDirection = clip!.FramesPerDirection(sheet.Directions);
-        int frame = IsMovement(animation)
-            ? MovementFrame(asset, clip, direction, framesPerDirection, entity, shown, worldUnitsPerPixel)
-            : TimedFrame(asset, clip, direction, animation, cue, tick);
-
+        int framesPerDirection = clip.FramesPerDirection(sheet.Directions);
+        int frame = Picture(entity, asset, playing, shown, worldUnitsPerPixel);
         int frameIndex = clip.FrameIndices[(direction * framesPerDirection) + frame];
         AnimationFrame source = asset.Frames[frameIndex];
         mirrored = source.Mirrored;
@@ -324,8 +404,31 @@ public static class CharacterAnimationPlayer
         };
     }
 
-    private static bool IsMovement(CharacterAnimation animation) =>
-        animation is CharacterAnimation.Walk or CharacterAnimation.Run;
+    /// <summary>Gets which picture of the playing animation shows, within the entity's direction.</summary>
+    /// <param name="entity">The entity.</param>
+    /// <param name="asset">The asset that owns the frames.</param>
+    /// <param name="playing">What it is playing.</param>
+    /// <param name="shown">The world position the entity is drawn at.</param>
+    /// <param name="worldUnitsPerPixel">How many world units one art pixel covers.</param>
+    /// <returns>The zero-based picture.</returns>
+    public static int Picture(
+        ReplicaEntity entity,
+        AssetDescriptor asset,
+        PlayingAnimation playing,
+        WorldPosition shown,
+        int worldUnitsPerPixel)
+    {
+        ArgumentNullException.ThrowIfNull(entity);
+        ArgumentNullException.ThrowIfNull(asset);
+        ArgumentNullException.ThrowIfNull(asset.SpriteSheet);
+        var clip = playing.Clip;
+        int direction = DirectionIndex(asset.SpriteSheet.Directions, entity);
+        return playing.Walking
+            ? MovementFrame(
+                asset, clip, direction, clip.FramesPerDirection(asset.SpriteSheet.Directions), entity, shown,
+                worldUnitsPerPixel)
+            : PictureAt(asset, clip, direction, playing.Elapsed);
+    }
 
     private static int MovementFrame(
         AssetDescriptor asset,
@@ -341,25 +444,6 @@ public static class CharacterAnimationPlayer
         int stepUnits = Math.Max(1, source.Width * worldUnitsPerPixel / 2);
         long distance = entity.TravelDistanceAt(shown);
         return (int)((distance / stepUnits) % framesPerDirection);
-    }
-
-    private static int TimedFrame(
-        AssetDescriptor asset,
-        SpriteSheetAnimation clip,
-        int direction,
-        CharacterAnimation animation,
-        CharacterAnimationCue? cue,
-        ulong tick)
-    {
-        ulong elapsed = tick;
-        if (cue is { } active
-            && active.Animation == animation
-            && CharacterAnimationSelector.IsCueActive(asset, active, tick))
-        {
-            elapsed = tick - active.StartTick;
-        }
-
-        return PictureAt(asset, clip, direction, elapsed);
     }
 
     /// <summary>Gets which picture of one direction of a clip shows after a time on the shared clock.</summary>

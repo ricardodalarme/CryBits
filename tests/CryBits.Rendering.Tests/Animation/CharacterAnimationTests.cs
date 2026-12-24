@@ -104,6 +104,65 @@ public sealed class CharacterAnimationTests
         Assert.Equal(CharacterAnimation.Idle, CharacterAnimationSelector.Select(entity, Sheet, death, 18));
     }
 
+    /// <summary>An animation that plays once goes on with its next one, which stays until the player walks.</summary>
+    [Fact]
+    public void An_ended_animation_goes_on_with_its_next_one()
+    {
+        AssetDescriptor sheet = WithOwn(
+            new SpriteSheetAnimation("attack", DirectionMajor(Columns, [6, 7]), loop: false, frameTicks: 2, next: "ready"),
+            new SpriteSheetAnimation("ready", DirectionMajor(Columns, [8]), loop: true));
+        ReplicaEntity standing = Entity(Direction.Down);
+        var cue = new CharacterAnimationCue(CharacterAnimation.Attack, 10);
+
+        Assert.Equal("attack", Playing(standing, sheet, cue, 13));
+        Assert.Equal("ready", Playing(standing, sheet, cue, 14));
+        Assert.Equal("ready", Playing(standing, sheet, cue, 400));
+        Assert.Equal("idle", Playing(standing, sheet, cue with { Moved = true }, 400));
+    }
+
+    /// <summary>A player's own animation shows while standing, under attacks, and not while walking.</summary>
+    [Fact]
+    public void An_own_animation_shows_while_standing()
+    {
+        AssetDescriptor sheet = WithOwn(
+            new SpriteSheetAnimation("sit", DirectionMajor(Columns, [8, 9]), loop: false, frameTicks: 2, next: "sitting"),
+            new SpriteSheetAnimation("sitting", DirectionMajor(Columns, [9]), loop: true));
+        ReplicaEntity standing = Entity(Direction.Down);
+        ReplicaEntity walking = Entity(Direction.Down, movement: new MovementView(17, MovementPace.Walk, true));
+        var sit = new CharacterAnimationCue(CharacterAnimation.Idle, 0) { Emote = "sit", EmoteStartTick = 10 };
+
+        Assert.Equal("sit", Playing(standing, sheet, sit, 11));
+        Assert.Equal("sitting", Playing(standing, sheet, sit, 100));
+        Assert.Equal("walk", Playing(walking, sheet, sit, 100));
+        Assert.Equal("attack", Playing(standing, sheet, sit with { Animation = CharacterAnimation.Attack, StartTick = 100 }, 101));
+    }
+
+    /// <summary>The blow lands where the maker marked it, and a marked step is reached once a cycle.</summary>
+    [Fact]
+    public void A_marked_hit_delays_until_its_step()
+    {
+        AssetDescriptor sheet = WithOwn(new SpriteSheetAnimation(
+            "attack", DirectionMajor(Columns, [6, 7, 8]), loop: false, frameTicks: 5,
+            marks: [new AnimationMark(2, AnimationMarkKind.Hit)]));
+
+        Assert.Equal(10, AnimationMarks.HitDelayTicks(sheet, 2));
+        Assert.Equal(0, AnimationMarks.HitDelayTicks(Sheet, 2));
+        Assert.True(AnimationMarks.Reached(2, 1, 2));
+        Assert.True(AnimationMarks.Reached(2, 1, 0));
+        Assert.True(AnimationMarks.Reached(0, -1, 0));
+        Assert.False(AnimationMarks.Reached(2, 2, 2));
+        Assert.False(AnimationMarks.Reached(2, 0, 1));
+    }
+
+    private static string Playing(ReplicaEntity entity, AssetDescriptor sheet, CharacterAnimationCue cue, ulong tick) =>
+        CharacterAnimationSelector.Playing(entity, sheet, cue, tick)!.Value.Clip.Name;
+
+    private static AssetDescriptor WithOwn(params SpriteSheetAnimation[] own) => new(
+        Sheet.Id, Sheet.Kind, Sheet.ContentHash, Sheet.Width, Sheet.Height, 0, 0, 0, Sheet.Frames,
+        new SpriteSheetDefinition(
+            Sheet.SpriteSheet!.Directions,
+            [.. Sheet.SpriteSheet.Animations.Where(clip => own.All(mine => mine.Name != clip.Name)), .. own]));
+
     /// <summary>An idle clip loops through its frames on the shared tick clock.</summary>
     [Fact]
     public void Idle_frame_follows_the_shared_clock_and_loops()

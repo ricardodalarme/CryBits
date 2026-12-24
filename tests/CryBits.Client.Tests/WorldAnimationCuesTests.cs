@@ -2,6 +2,7 @@ using CryBits.Client.Events;
 using CryBits.Client.World;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Animation;
+using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests;
 
@@ -33,6 +34,27 @@ public sealed class WorldAnimationCuesTests
         Assert.Equal(new CharacterAnimationCue(CharacterAnimation.Attack, 10), cues.CueFor(Self));
 
         cues.Record(ClientEvent.ReplicaReset(4), tick: 14);
+
+        Assert.Null(cues.CueFor(Self));
+    }
+
+    /// <summary>A cast spell and an animation started by name reach the character.</summary>
+    [Fact]
+    public void Casting_and_own_animations_have_cues()
+    {
+        var cues = new WorldAnimationCues();
+
+        cues.Follow(Self, moving: false, new EmoteView("sit", 40), tick: 7);
+        cues.Follow(Self, moving: false, new EmoteView("sit", 40), tick: 9);
+
+        Assert.Equal("sit", cues.CueFor(Self)!.Value.Emote);
+        Assert.Equal(7UL, cues.CueFor(Self)!.Value.EmoteStartTick);
+
+        cues.Follow(Self, moving: false, new EmoteView("sit", 41), tick: 12);
+
+        Assert.Equal(12UL, cues.CueFor(Self)!.Value.EmoteStartTick);
+
+        cues.Follow(Self, moving: false, new EmoteView(string.Empty, 0), tick: 13);
 
         Assert.Null(cues.CueFor(Self));
     }

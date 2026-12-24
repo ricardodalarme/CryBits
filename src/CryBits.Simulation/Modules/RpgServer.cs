@@ -278,6 +278,7 @@ public sealed class RpgServer : IServerModule
                     Optional<IChatModerationQuery>(services),
                     Optional<IChatRoutingQuery>(services)),
                 name: "rpg.chat"),
+            static s => s.AddSystem<CryBits.Simulation.Systems.Chat.EmoteSystem>(name: "rpg.emotes"),
             static s => s.AddSystem(
                 services => new GroundItemSystem(
                     Require<TradeRegistry>(services),

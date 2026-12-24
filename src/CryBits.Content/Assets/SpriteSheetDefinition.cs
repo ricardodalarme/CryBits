@@ -20,6 +20,27 @@ public enum SpriteSheetDirections : byte
     Eight = 8,
 }
 
+/// <summary>What happens when an animation reaches a marked step.</summary>
+public enum AnimationMarkKind : byte
+{
+    /// <summary>The blow lands: the game shows the damage from here on.</summary>
+    Hit = 0,
+
+    /// <summary>A sound plays, such as a footstep.</summary>
+    Sound = 1,
+
+    /// <summary>A visual effect starts on the character.</summary>
+    Effect = 2,
+}
+
+/// <summary>Something that happens at one step of an animation, in every direction.</summary>
+/// <param name="Step">The step, from 0.</param>
+/// <param name="Kind">What happens.</param>
+/// <param name="Reference">
+/// The sound asset or the visual effect. Empty for a hit, and for a sound means the step sound of the map.
+/// </param>
+public readonly record struct AnimationMark(int Step, AnimationMarkKind Kind, Guid Reference = default);
+
 /// <summary>
 /// One named animation of a sprite sheet.
 /// </summary>
@@ -39,6 +60,10 @@ public sealed record SpriteSheetAnimation
     /// The number of ticks every frame lasts, or <see langword="null"/> to use each frame's own
     /// <see cref="AnimationFrame.DurationTicks"/>.
     /// </param>
+    /// <param name="next">
+    /// The animation that follows when this one, not repeating, has ended; <see langword="null"/> for none.
+    /// </param>
+    /// <param name="marks">What happens at which step.</param>
     /// <exception cref="ArgumentException">
     /// <paramref name="name"/> is empty, <paramref name="frameIndices"/> is empty, or an index is
     /// negative.
@@ -48,7 +73,9 @@ public sealed record SpriteSheetAnimation
         string name,
         ImmutableArray<int> frameIndices,
         bool loop,
-        int? frameTicks = null)
+        int? frameTicks = null,
+        string? next = null,
+        ImmutableArray<AnimationMark> marks = default)
     {
         if (string.IsNullOrWhiteSpace(name))
         {
@@ -80,6 +107,16 @@ public sealed record SpriteSheetAnimation
             }
         }
 
+        foreach (var mark in marks.IsDefault ? [] : marks)
+        {
+            if (mark.Step < 0 || !Enum.IsDefined(mark.Kind))
+            {
+                throw new ArgumentException("An animation mark needs a step and a known kind.", nameof(marks));
+            }
+        }
+
+        Next = string.IsNullOrEmpty(next) ? null : next;
+        Marks = marks.IsDefault ? [] : marks;
         Name = name;
         FrameIndices = frameIndices;
         Loop = loop;
@@ -100,6 +137,12 @@ public sealed record SpriteSheetAnimation
     /// duration.
     /// </summary>
     public int? FrameTicks { get; }
+
+    /// <summary>The animation that follows when this one, not repeating, has ended.</summary>
+    public string? Next { get; }
+
+    /// <summary>What happens at which step.</summary>
+    public ImmutableArray<AnimationMark> Marks { get; }
 
     /// <summary>Gets how many frames this animation plays in each direction.</summary>
     /// <param name="directions">The sheet's direction count.</param>
@@ -135,6 +178,12 @@ public sealed record SpriteSheetDefinition
     /// fallback and a renderer never has to draw the whole sheet as one sprite.
     /// </remarks>
     public const string IdleAnimationName = "idle";
+
+    /// <summary>
+    /// Whether the game plays an animation of this name by itself. A player starts any other by name.
+    /// </summary>
+    public static bool IsPlayedByGame(string name) =>
+        name is IdleAnimationName or "walk" or "run" or "attack" or "cast" or "hurt" or "death";
 
     /// <summary>Creates a sprite sheet definition.</summary>
     /// <param name="directions">The number of directions the sheet declares.</param>
@@ -195,6 +244,17 @@ public sealed record SpriteSheetDefinition
                 FormattableString.Invariant(
                     $"A sprite sheet definition requires an animation named '{IdleAnimationName}'."),
                 nameof(animations));
+        }
+
+        foreach (var animation in animations)
+        {
+            if (animation.Next is { } next && !names.Contains(next))
+            {
+                throw new ArgumentException(
+                    FormattableString.Invariant(
+                        $"The animation '{animation.Name}' is followed by '{next}', which the sheet does not have."),
+                    nameof(animations));
+            }
         }
 
         Directions = directions;

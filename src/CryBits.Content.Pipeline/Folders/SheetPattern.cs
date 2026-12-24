@@ -57,11 +57,15 @@ public sealed record SheetCut(ImmutableArray<AnimationFrame> Frames, SpriteSheet
 /// <param name="Loop">Whether it repeats.</param>
 /// <param name="Directions">The pictures of each direction, all of the same count.</param>
 /// <param name="FrameTicks">One time for every picture, or <see langword="null"/> to use each picture's own.</param>
+/// <param name="Next">The animation that follows one that does not repeat.</param>
+/// <param name="Marks">What happens at which step.</param>
 public sealed record SheetClip(
     string Name,
     bool Loop,
     IReadOnlyList<IReadOnlyList<AnimationFrame>> Directions,
-    int? FrameTicks = null);
+    int? FrameTicks = null,
+    string? Next = null,
+    ImmutableArray<AnimationMark> Marks = default);
 
 /// <summary>Cuts character sheets into named animations.</summary>
 public static class SheetPatterns
@@ -231,7 +235,9 @@ public static class SheetPatterns
                     clip.Loop,
                     [.. Enumerable.Range(0, directions).Select(direction =>
                         (IReadOnlyList<AnimationFrame>)[.. clip.FrameIndices.Skip(direction * count).Take(count).Select(index => asset.Frames[index])])],
-                    clip.FrameTicks);
+                    clip.FrameTicks,
+                    clip.Next,
+                    clip.Marks);
             }),
         ];
     }
@@ -256,11 +262,15 @@ public static class SheetPatterns
             return index;
         }
 
+        // A follower that was deleted, and marks past the last step, go with it.
+        var names = clips.Select(static clip => clip.Name).ToHashSet(StringComparer.Ordinal);
         var animations = clips.Select(clip => new SpriteSheetAnimation(
             clip.Name,
             [.. clip.Directions.SelectMany(static direction => direction).Select(Number)],
             clip.Loop,
-            clip.FrameTicks)).ToImmutableArray();
+            clip.FrameTicks,
+            clip.Next is { } next && names.Contains(next) ? next : null,
+            clip.Marks.IsDefault ? [] : [.. clip.Marks.Where(mark => mark.Step < clip.Directions[0].Count)])).ToImmutableArray();
         var directions = (SpriteSheetDirections)clips[0].Directions.Count;
         return new SheetCut([.. frames], new SpriteSheetDefinition(directions, animations));
     }

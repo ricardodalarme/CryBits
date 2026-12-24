@@ -1,4 +1,5 @@
 using CryBits.Content.Assets;
+using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
@@ -26,11 +27,39 @@ internal static class AssetRules
         {
             ValidateDescriptor(context, asset);
             ValidateFrames(context, asset);
+            ValidateMarks(context, asset);
         }
 
         foreach (var map in context.Maps.All)
         {
             ValidateAnimatedTiles(context, map);
+        }
+    }
+
+    // A mark names a sound or an effect that has to be there.
+    private static void ValidateMarks(ValidationContext context, AssetDescriptor asset)
+    {
+        foreach (var animation in asset.SpriteSheet?.Animations ?? [])
+        {
+            foreach (var mark in animation.Marks)
+            {
+                var missing = mark.Reference != Guid.Empty && mark.Kind switch
+                {
+                    AnimationMarkKind.Sound =>
+                        !context.Assets.TryGet(new AssetId(mark.Reference), out var sound) || sound.Kind != AssetKind.Sound,
+                    AnimationMarkKind.Effect =>
+                        !context.Definitions.VisualEffects.TryGet(new ContentId<VisualEffectDefinition>(mark.Reference), out _),
+                    _ => false,
+                };
+                if (missing)
+                {
+                    context.Error(
+                        ValidationCodes.MissingAsset,
+                        FormattableString.Invariant(
+                            $"Step {mark.Step + 1} of the animation '{animation.Name}' uses a {mark.Kind.ToString().ToLowerInvariant()} that is gone."),
+                        ValidationSources.Asset(asset.Id));
+                }
+            }
         }
     }
 
