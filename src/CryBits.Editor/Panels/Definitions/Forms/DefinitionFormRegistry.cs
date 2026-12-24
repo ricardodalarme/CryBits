@@ -1032,6 +1032,11 @@ internal static class BuiltInSchemas
                 "Every condition must hold to finish and hand in this quest.",
                 static quest => quest.CompleteConditions,
                 static (quest, conditions) => quest with { CompleteConditions = conditions }))
+            .Enum(
+                "Repeat", "Can be done again", "Requirements",
+                "Never, as soon as it is handed in, or once a day (the day turns at midnight UTC).",
+                static quest => quest.Repeat,
+                static (quest, value) => quest with { Repeat = value })
             .List(
                 "Objectives", "Objectives", "Objectives",
                 "Everything that must be met before the quest can be handed in.",
@@ -1091,6 +1096,21 @@ internal static class BuiltInSchemas
                     Name = "Variable",
                     DisplayName = "Or a variable reaches the count",
                     ValueType = typeof(string),
+                },
+                // Never shown: the key of the goal text travels with its row when goals move or are removed.
+                new DefinitionListColumn
+                {
+                    Name = "LabelKey",
+                    DisplayName = "LabelKey",
+                    Kind = DefinitionFieldKind.Carried,
+                    ValueType = typeof(LocalizationKey),
+                    DefaultValue = LocalizationKey.Empty,
+                    VisibleFor = static _ => false,
+                    Getter = static row => ((QuestObjective)row).Label,
+                    Setter = static (row, key) => (QuestObjective)row with
+                    {
+                        Label = key is LocalizationKey kept ? kept : LocalizationKey.Empty,
+                    },
                 },
                 new DefinitionListColumn
                 {

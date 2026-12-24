@@ -55,7 +55,8 @@ public static class QuestRules
         }
 
         var required = quest.Requires is not { } before
-            || (log.IndexOf(before) is >= 0 and var index && log[index].Done);
+            || (log.IndexOf(before) is >= 0 and var index && log[index].Done)
+            || variables?.GetNumber(VariableScope.Character, world.Entities.Key(actor).Value, EverKey(before)) > 0;
         if (!required || Level(world, actor) < quest.MinLevel)
         {
             return QuestState.Locked;
@@ -117,6 +118,13 @@ public static class QuestRules
             write.Value = next;
         }
     }
+
+    // The day a repeatable quest was handed in, and whether it ever was.
+    internal static string FinishedKey(ContentId<QuestDefinition> quest) =>
+        FormattableString.Invariant($"rpg.quest.{quest.Value:N}.day");
+
+    internal static string EverKey(ContentId<QuestDefinition> quest) =>
+        FormattableString.Invariant($"rpg.quest.{quest.Value:N}.done");
 
     public static bool Holds(
         World world,

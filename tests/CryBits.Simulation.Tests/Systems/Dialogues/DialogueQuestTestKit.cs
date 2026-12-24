@@ -693,6 +693,10 @@ internal sealed class DialogueQuestZone
         write.Value = log.With(slot, new QuestEntry(quest, 0, 0, 0, 0, Done: false));
     }
 
+    /// <summary>The context a system outside the graph is run with.</summary>
+    /// <param name="tick">The tick number.</param>
+    internal SystemContext SystemContext(long tick) => Context(tick);
+
     private SystemContext Context(long tick) =>
         new(
             World,

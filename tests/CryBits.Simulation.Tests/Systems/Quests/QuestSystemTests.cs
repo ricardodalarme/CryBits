@@ -439,6 +439,60 @@ public sealed class QuestSystemTests
         Assert.Equal(2, Kills(zone, player, errand, objective: 2));
     }
 
+    /// <summary>A repeatable quest leaves the log when due; a daily one only on a later day.</summary>
+    [Theory]
+    [InlineData(QuestRepeat.Never, false, false)]
+    [InlineData(QuestRepeat.Always, true, true)]
+    [InlineData(QuestRepeat.Daily, false, true)]
+    public void A_finished_quest_comes_back_when_due(QuestRepeat repeat, bool sameDay, bool nextDay)
+    {
+        var content = DialogueQuestTestKit.NewContent();
+        var chore = new ContentId<QuestDefinition>(Guid.Parse("c0de0000-0000-4000-8000-0000000000e2"));
+        var after = new ContentId<QuestDefinition>(Guid.Parse("c0de0000-0000-4000-8000-0000000000e3"));
+        QuestObjective[] goals = [new(DialogueQuestTestKit.Wolf, null, 1)];
+        var zone = new DialogueQuestZone(new ContentSnapshot(
+            content.Revision,
+            content.SchemaVersion,
+            content.Definitions with
+            {
+                Quests = new(
+                [
+                    .. content.Definitions.Quests.Items,
+                    new QuestDefinition { Id = chore, Name = new("quest.chore"), Repeat = repeat, Objectives = [.. goals] },
+                    new QuestDefinition { Id = after, Name = new("quest.after"), Requires = chore, Objectives = [.. goals] },
+                ]),
+            },
+            content.Maps,
+            content.Assets,
+            content.Rules,
+            content.Localization));
+        var player = zone.AddPlayer(1, new TilePosition(1, 1));
+        zone.AcceptQuest(player, chore);
+        MarkDone(zone, player, chore);
+        var day = new Day { Today = 100 };
+        var system = new QuestSystem(variables: zone.Variables, day: day);
+
+        bool Run()
+        {
+            var context = zone.SystemContext(1);
+            system.Execute(in context);
+            system.Execute(in context);
+            return zone.World.Read<QuestLog>(player).IndexOf(chore) < 0;
+        }
+
+        Assert.Equal(sameDay, Run());
+        day.Today = 101;
+        Assert.Equal(nextDay, Run());
+        Assert.Equal(
+            QuestState.Available,
+            QuestRules.State(zone.World, zone.Content, player, after, zone.Variables));
+    }
+
+    private sealed class Day : IGameDay
+    {
+        public int Today { get; set; }
+    }
+
     private static void Kill(DialogueQuestZone zone, EntityHandle victim, EntityHandle? killer, long tick)
     {
         zone.StageEvent(new EntityDiedEvent(victim, killer, new Tick(tick)));

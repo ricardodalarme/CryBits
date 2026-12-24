@@ -26,6 +26,7 @@ namespace CryBits.Content.Catalogs;
 /// Calling shared events and the arrive trigger bumped it to version 24.
 /// Locked dialogue choices bumped it to version 25.
 /// Talk, reach and variable quest goals bumped it to version 26.
+/// Repeatable and daily quests bumped it to version 28.
 /// </para>
 /// <para>
 /// The value carries no validation of its own so a future version can be constructed before this
@@ -37,5 +38,5 @@ namespace CryBits.Content.Catalogs;
 public readonly record struct ContentSchemaVersion(int Value)
 {
     /// <summary>The schema version produced by the current content model.</summary>
-    public static readonly ContentSchemaVersion Current = new(27);
+    public static readonly ContentSchemaVersion Current = new(28);
 }

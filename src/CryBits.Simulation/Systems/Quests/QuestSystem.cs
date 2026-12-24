@@ -23,12 +23,15 @@ public sealed class QuestSystem : ISystem
     private readonly PartyRegistry? _parties;
 
     private readonly VariableStore? _variables;
+    private readonly IGameDay? _day;
 
     /// <summary>Creates the system.</summary>
     /// <param name="parties">The parties, whose members share kills.</param>
-    /// <param name="variables">The variables that variable goals read.</param>
-    public QuestSystem(PartyRegistry? parties = null, VariableStore? variables = null)
+    /// <param name="variables">The variables that variable goals read and that remember repeats.</param>
+    /// <param name="day">What day it is, which brings daily quests back.</param>
+    public QuestSystem(PartyRegistry? parties = null, VariableStore? variables = null, IGameDay? day = null)
     {
+        _day = day;
         _parties = parties;
         _variables = variables;
     }
@@ -37,6 +40,7 @@ public sealed class QuestSystem : ISystem
     public void Execute(in SystemContext context)
     {
         Track(context);
+        Reopen(context);
         if (context.Events is not { } events)
         {
             return;
@@ -118,6 +122,56 @@ public sealed class QuestSystem : ISystem
                 }
 
                 next = next.With(slot, entry);
+            }
+
+            if (next != log)
+            {
+                using var write = world.Write<QuestLog>(player);
+                write.Value = next;
+            }
+        }
+    }
+
+    // A finished quest that repeats leaves the log when it is due, so it is offered and taken as if new.
+    private void Reopen(in SystemContext context)
+    {
+        if (_variables is null)
+        {
+            return;
+        }
+
+        var world = context.World;
+        var definitions = context.Content.Definitions.Get<QuestDefinition>();
+        foreach (var player in world.Query<QuestLog>())
+        {
+            var log = world.Read<QuestLog>(player);
+            var next = log;
+            var owner = world.Entities.Key(player).Value;
+            for (var slot = 0; slot < QuestLog.Capacity; slot++)
+            {
+                var entry = next[slot];
+                if (entry.Quest.IsEmpty
+                    || !entry.Done
+                    || !definitions.TryGet(entry.Quest, out var quest)
+                    || quest.Repeat == QuestRepeat.Never)
+                {
+                    continue;
+                }
+
+                // The first sight only notes the day, so the player sees the quest finished before it goes.
+                var finished = QuestRules.FinishedKey(entry.Quest);
+                var day = _variables.GetNumber(VariableScope.Character, owner, finished);
+                if (day == 0)
+                {
+                    _variables.SetNumber(VariableScope.Character, owner, finished, _day?.Today ?? 1);
+                }
+                else if (quest.Repeat == QuestRepeat.Always || (_day is not null && _day.Today > day))
+                {
+                    // Quests that require this one still find that it was finished.
+                    _variables.SetNumber(VariableScope.Character, owner, QuestRules.EverKey(entry.Quest), 1);
+                    _variables.SetNumber(VariableScope.Character, owner, finished, 0);
+                    next = next.With(slot, default);
+                }
             }
 
             if (next != log)

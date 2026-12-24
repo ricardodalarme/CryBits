@@ -736,6 +736,11 @@ internal static class DefinitionJson
         var json = Head(value.Id.Value, value.Name.Value, value.Description?.Value);
         json["minLevel"] = value.MinLevel;
         Optional(json, "requires", value.Requires?.Value.ToString("D"));
+        if (value.Repeat != QuestRepeat.Never)
+        {
+            json["repeat"] = value.Repeat == QuestRepeat.Daily ? "daily" : "always";
+        }
+
         json["objectives"] = Array(value.Objectives, static objective =>
         {
             var objectiveJson = new JsonObject();

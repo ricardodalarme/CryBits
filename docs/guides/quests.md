@@ -1,5 +1,8 @@
 # Quest goals
 
+A quest with `repeat` set to `always` is offered again once handed in; with `daily`, the next day, which
+turns at midnight UTC. Quests that require it stay unlocked.
+
 A quest holds up to four goals, and all of them must be met before it can be handed in.
 Each goal is exactly one of these.
 

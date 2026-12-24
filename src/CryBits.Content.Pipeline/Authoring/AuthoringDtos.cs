@@ -826,6 +826,8 @@ internal sealed class QuestDto
 
     public string? Requires { get; set; }
 
+    public string? Repeat { get; set; }
+
     public List<QuestObjectiveDto>? Objectives { get; set; }
 
     public int? Experience { get; set; }

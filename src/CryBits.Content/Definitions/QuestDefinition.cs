@@ -17,6 +17,9 @@ public sealed record QuestDefinition : Definition<QuestDefinition>
     private readonly ImmutableArray<Condition> _completeConditions = [];
 
     /// <summary>The lowest level that may accept the quest.</summary>
+    /// <summary>Whether, and when, a finished quest is offered again.</summary>
+    public QuestRepeat Repeat { get; init; }
+
     public int MinLevel { get; init; }
 
     /// <summary>A quest that must be handed in first.</summary>
@@ -52,6 +55,19 @@ public sealed record QuestDefinition : Definition<QuestDefinition>
         get => _completeConditions;
         init => _completeConditions = ContentArrays.Normalize(value);
     }
+}
+
+/// <summary>When a finished quest can be taken again.</summary>
+public enum QuestRepeat
+{
+    /// <summary>Done once.</summary>
+    Never = 0,
+
+    /// <summary>Offered again as soon as it is handed in.</summary>
+    Always = 1,
+
+    /// <summary>Offered again the next day.</summary>
+    Daily = 2,
 }
 
 /// <summary>

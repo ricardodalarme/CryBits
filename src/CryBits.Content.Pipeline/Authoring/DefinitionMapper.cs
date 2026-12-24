@@ -1461,6 +1461,9 @@ internal static class DefinitionMapper
         return new QuestDefinition
         {
             Id = new ContentId<QuestDefinition>(id),
+            Repeat = AuthoringValues.OptionalText(dto.Repeat) is null
+                ? QuestRepeat.Never
+                : AuthoringValues.Enum<QuestRepeat>(diagnostics, dto.Repeat, source, "repeat"),
             Name = new LocalizationKey(AuthoringValues.Text(diagnostics, dto.Name, source, "name")),
             Description = ToKey(AuthoringValues.OptionalText(dto.Description)),
             MinLevel = dto.MinLevel ?? 0,
