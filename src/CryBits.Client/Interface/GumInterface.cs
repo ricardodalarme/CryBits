@@ -35,6 +35,7 @@ public sealed partial class GumInterface
         "TradeWindow",
         "SettingsWindow",
         "KeyBindingsWindow",
+        "CombatLogWindow",
     ];
 
     private readonly InterfaceBindings _bindings;

@@ -1,5 +1,6 @@
 using CryBits.Client.Events;
 using CryBits.Contracts.Events;
+using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
@@ -166,10 +167,11 @@ public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
         var self = Context.Player.Key;
         switch (raised.Kind)
         {
-            case ClientEventKind.Damage when raised.Subject == self && raised.Target != self:
+            // Healing starts no fight and picks no target.
+            case ClientEventKind.Damage when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Subject == self && raised.Target != self:
                 Select(raised.Target);
                 break;
-            case ClientEventKind.Damage when raised.Target == self && Key.IsEmpty:
+            case ClientEventKind.Damage when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Target == self && Key.IsEmpty:
                 Select(raised.Subject);
                 break;
             case ClientEventKind.ReplicaReset:

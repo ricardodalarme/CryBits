@@ -83,6 +83,8 @@ internal sealed class HealEffectHandler : IEffectHandler<HealEffect>
             write.Value = vitals with { Hp = (int)raised };
         }
 
+        DamageResolver.EmitHeal(
+            context.Events, context.Source, context.Target, context.Tick.Tick, (int)Math.Max(0, raised - vitals.Hp));
         FightRules.RecordAid(world, context.Tick, context.Source, context.Target);
         return true;
     }
@@ -133,6 +135,11 @@ internal sealed class ChangeVitalEffectHandler : IEffectHandler<ChangeVitalEffec
         {
             using var write = world.Write<Vitals>(context.Target);
             write.Value = next;
+        }
+
+        if (effect.Vital == VitalKind.Hp)
+        {
+            DamageResolver.EmitHeal(context.Events, context.Source, context.Target, context.Tick.Tick, next.Hp - vitals.Hp);
         }
 
         if (effect.Amount < 0)
@@ -482,8 +489,13 @@ internal sealed class DrainEffectHandler : IEffectHandler<DrainEffect>
         }
 
         var user = world.Read<Vitals>(context.Source);
-        using var write = world.Write<Vitals>(context.Source);
-        write.Value = user with { Hp = (int)Math.Min(user.MaxHp, user.Hp + healed) };
+        var restored = (int)Math.Min(user.MaxHp, user.Hp + healed);
+        using (var write = world.Write<Vitals>(context.Source))
+        {
+            write.Value = user with { Hp = restored };
+        }
+
+        DamageResolver.EmitHeal(context.Events, context.Source, context.Source, context.Tick.Tick, restored - user.Hp);
         return true;
     }
 }

@@ -13,7 +13,7 @@ is a number in **Rules** (or `combat` in `rules.json`), and a step at its "off" 
 | Attack and defence | `baseDamage`, `defenseScale`, `armorPenetrationPerMille`, `damageFormula` | `defenseScale: 0` |
 | Random spread | `randomSpreadPerMille` | `0` |
 | From behind | `backAttackBonusPerMille` | `0` |
-| Level difference (at most 30%) | `levelDifferenceScalePerMille` | `0` |
+| Level difference (at most 30%) | `levelDifferenceScalePerMille` (only between characters with levels: NPCs have none) | `0` |
 | Critical | `criticalChancePerMille`, `criticalMultiplierPerMille` | chance `0` |
 | Resistance | resistances on classes, NPCs and items | none |
 | Between players | `fairPlay.playerDamagePercent` | `100` |

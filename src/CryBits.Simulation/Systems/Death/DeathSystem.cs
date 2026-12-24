@@ -743,7 +743,8 @@ public sealed class DeathSystem : ISystem
         for (var i = damage.Length - 1; i >= 0; i--)
         {
             var hit = damage[i];
-            if (hit.Victim != victim || hit.Attacker == victim || !world.Entities.IsAlive(hit.Attacker))
+            if (hit.Victim != victim || hit.Attacker == victim || hit.Amount <= 0 || hit.Outcome == HitOutcome.Heal
+                || !world.Entities.IsAlive(hit.Attacker))
             {
                 continue;
             }
