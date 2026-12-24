@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Menus;
 using System.Globalization;
 using System.Text;
 using System.Text.Json.Nodes;
@@ -110,7 +111,7 @@ internal sealed partial class CryBitsGame
 
     private void DescribeWorld(StringBuilder text)
     {
-        if (_screens.Screen != "Hud" || _screens.Player is not { } self)
+        if (_screens.Get<MenusWindow>().Screen != "Hud" || _screens.Player is not { } self)
         {
             return;
         }

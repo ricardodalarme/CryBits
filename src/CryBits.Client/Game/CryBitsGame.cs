@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Menus;
 using CryBits.Client.Screens.Character;
 using CryBits.Client.Screens.Equipment;
 using CryBits.Client.Screens.Hotbar;
@@ -125,10 +126,10 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         _screens.Preferences.Changed += ApplyOptions;
         ApplyOptions(_screens.Preferences.Current);
         _interface.Clicked = () => _sound.Play("click");
-        Show(_screens.Screen);
+        Show(_screens.Get<MenusWindow>().Screen);
         if (_options.User is { } user && _options.Password is { } password)
         {
-            _screens.LogIn(user, password);
+            _screens.Get<MenusWindow>().LogIn(user, password);
         }
 
         StartAgent();
@@ -150,15 +151,15 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         _elapsed += gameTime.ElapsedGameTime.TotalSeconds;
         _graph.Session.Pump();
         _screens.Update();
-        if (_interface.ScreenName != _screens.Screen)
+        if (_interface.ScreenName != _screens.Get<MenusWindow>().Screen)
         {
-            Show(_screens.Screen);
+            Show(_screens.Get<MenusWindow>().Screen);
         }
 
-        if (!_entered && _screens.Screen == "Characters" && _options.Character is { } character)
+        if (!_entered && _screens.Get<MenusWindow>().Screen == "Characters" && _options.Character is { } character)
         {
             _entered = true;
-            _screens.Play(character);
+            _screens.Get<MenusWindow>().Play(character);
         }
 
         FitInterface();
@@ -179,22 +180,22 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             return;
         }
 
-        if (_screens.Screen == "Hud" && (IsActive || _script is not null))
+        if (_screens.Get<MenusWindow>().Screen == "Hud" && (IsActive || _script is not null))
         {
             _world.Update(gameTime.ElapsedGameTime.TotalSeconds, _graph.Player.Key);
             _screens.WatchDanger(CurrentMap());
             ReadKeys(keyboard, pad, gameTime.ElapsedGameTime.TotalSeconds);
         }
-        else if (_screens.Screen == "Hud")
+        else if (_screens.Get<MenusWindow>().Screen == "Hud")
         {
             _world.Update(gameTime.ElapsedGameTime.TotalSeconds, _graph.Player.Key);
         }
         else if (keyboard.IsKeyDown(Keys.Enter) && _previous.IsKeyUp(Keys.Enter) && GumInterface.HasKeyboardFocus)
         {
-            _screens.Submit();
+            _screens.Get<MenusWindow>().Submit();
         }
 
-        if (_screens.Screen == "Hud" && CurrentMap() is { } sky)
+        if (_screens.Get<MenusWindow>().Screen == "Hud" && CurrentMap() is { } sky)
         {
             _world.ClockOffset = _graph.Session.ClockOffset;
             _world.TickRate = _graph.Session.TickRate;
@@ -203,7 +204,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         }
 
         float elapsed = (float)gameTime.ElapsedGameTime.TotalSeconds;
-        MapContent? activeMap = _screens.Screen == "Hud" ? CurrentMap() : null;
+        MapContent? activeMap = _screens.Get<MenusWindow>().Screen == "Hud" ? CurrentMap() : null;
         Hear(elapsed, activeMap);
         _sound.Music(
             activeMap?.Definition.Environment.Music,
@@ -223,7 +224,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         }
 
         GraphicsDevice.Clear(new Color(14, 16, 22));
-        if (_screens.Screen == "Hud" && CurrentMap() is { } map)
+        if (_screens.Get<MenusWindow>().Screen == "Hud" && CurrentMap() is { } map)
         {
             _world.Draw(
                 map,
@@ -247,42 +248,8 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
     private void Show(string screen)
     {
         _interface.Show(screen);
-        if (screen is "Login" or "Register")
-        {
-            _screens.Credentials = () =>
-                (_interface.TextBox("Username").Text ?? string.Empty, _interface.PasswordBox("Password").Password ?? string.Empty);
-            if (screen == "Register")
-            {
-                _screens.ConfirmPassword = () => _interface.PasswordBox("Confirm").Password ?? string.Empty;
-                _screens.RegistrationEmail = () => _interface.TextBox("Email").Text ?? string.Empty;
-            }
-
-            _interface.TextBox("Username").IsFocused = true;
-        }
-        else if (screen == "Recover")
-        {
-            _screens.RecoveryInputs = () => (
-                _interface.TextBox("RecoverUsername").Text ?? string.Empty,
-                _interface.TextBox("RecoveryCode").Text ?? string.Empty,
-                _interface.PasswordBox("RecoverPassword").Password ?? string.Empty,
-                _interface.PasswordBox("RecoverConfirm").Password ?? string.Empty);
-            _interface.TextBox("RecoverUsername").IsFocused = true;
-        }
-        else if (screen == "Account")
-        {
-            _screens.ChangePasswordInputs = () => (
-                _interface.PasswordBox("CurrentPassword").Password ?? string.Empty,
-                _interface.PasswordBox("NewPassword").Password ?? string.Empty,
-                _interface.PasswordBox("NewConfirm").Password ?? string.Empty);
-            _screens.DeleteAccountPassword = () =>
-                _interface.PasswordBox("DeletePassword").Password ?? string.Empty;
-            _interface.PasswordBox("CurrentPassword").IsFocused = true;
-        }
-        else if (screen == "Characters")
-        {
-            _screens.NewCharacterName = () => _interface.TextBox("CharacterName").Text ?? string.Empty;
-        }
-        else
+        _screens.Shown(screen, _interface);
+        if (screen == "Hud")
         {
             _inputTick.Reset();
             foreach (var window in _options.Open?.Split(',') ?? [])

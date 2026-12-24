@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Menus;
 using CryBits.Client.Startup;
 using CryBits.Client;
 using CryBits.Client.Replication;
@@ -20,38 +21,38 @@ public sealed class RecoveryScreenTests
         ClientScreens screens = Screens(HostTestKit.Session(HostTestKit.OnlineOptions()));
 
         screens.Bindings.Actions["client.show_recover"]();
-        Assert.Equal("Recover", screens.Screen);
+        Assert.Equal("Recover", screens.Get<MenusWindow>().Screen);
 
-        screens.RecoveryInputs = () => ("ab", string.Empty, "new-password", "new-password");
+        screens.Get<MenusWindow>().RecoveryInputs = () => ("ab", string.Empty, "new-password", "new-password");
         screens.Bindings.Actions["client.recover"]();
-        Assert.Contains("user name", screens.Status, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("user name", screens.Get<MenusWindow>().Status, StringComparison.OrdinalIgnoreCase);
 
-        screens.RecoveryInputs = () => ("hero", string.Empty, "short", "short");
+        screens.Get<MenusWindow>().RecoveryInputs = () => ("hero", string.Empty, "short", "short");
         screens.Bindings.Actions["client.recover"]();
-        Assert.Contains("8 or more", screens.Status, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("8 or more", screens.Get<MenusWindow>().Status, StringComparison.OrdinalIgnoreCase);
 
-        screens.RecoveryInputs = () => ("hero", string.Empty, "new-password", "other-password");
+        screens.Get<MenusWindow>().RecoveryInputs = () => ("hero", string.Empty, "new-password", "other-password");
         screens.Bindings.Actions["client.recover"]();
-        Assert.Contains("not the same", screens.Status, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("not the same", screens.Get<MenusWindow>().Status, StringComparison.OrdinalIgnoreCase);
 
         screens.Bindings.Actions["client.show_account"]();
-        Assert.Equal("Account", screens.Screen);
+        Assert.Equal("Account", screens.Get<MenusWindow>().Screen);
 
-        screens.ChangePasswordInputs = () => (string.Empty, "new-password", "new-password");
+        screens.Get<MenusWindow>().ChangePasswordInputs = () => (string.Empty, "new-password", "new-password");
         screens.Bindings.Actions["client.change_password"]();
-        Assert.Contains("current password", screens.Status, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("current password", screens.Get<MenusWindow>().Status, StringComparison.OrdinalIgnoreCase);
 
-        screens.ChangePasswordInputs = () => ("old-password", "short", "short");
+        screens.Get<MenusWindow>().ChangePasswordInputs = () => ("old-password", "short", "short");
         screens.Bindings.Actions["client.change_password"]();
-        Assert.Contains("8 or more", screens.Status, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("8 or more", screens.Get<MenusWindow>().Status, StringComparison.OrdinalIgnoreCase);
 
-        screens.ChangePasswordInputs = () => ("old-password", "new-password", "other-password");
+        screens.Get<MenusWindow>().ChangePasswordInputs = () => ("old-password", "new-password", "other-password");
         screens.Bindings.Actions["client.change_password"]();
-        Assert.Contains("not the same", screens.Status, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("not the same", screens.Get<MenusWindow>().Status, StringComparison.OrdinalIgnoreCase);
 
-        screens.DeleteAccountPassword = () => string.Empty;
+        screens.Get<MenusWindow>().DeleteAccountPassword = () => string.Empty;
         screens.Bindings.Actions["client.delete_account"]();
-        Assert.Contains("password first", screens.Status, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("password first", screens.Get<MenusWindow>().Status, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -63,20 +64,20 @@ public sealed class RecoveryScreenTests
         connection.Enqueue(MessageIds.RegisterResult, MessageChannel.Control, new RegisterResult(0, "CODE-1"));
 
         ClientScreens screens = Screens(HostTestKit.Session(HostTestKit.OnlineOptions(), factory));
-        screens.Credentials = () => ("hero", "password-1");
-        screens.ConfirmPassword = () => "password-1";
+        screens.Get<MenusWindow>().Credentials = () => ("hero", "password-1");
+        screens.Get<MenusWindow>().ConfirmPassword = () => "password-1";
         screens.Bindings.Actions["client.show_register"]();
-        screens.RegistrationEmail = () => "hero@";
+        screens.Get<MenusWindow>().RegistrationEmail = () => "hero@";
         screens.Bindings.Actions["client.register"]();
-        Assert.Contains("valid email", screens.Status, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal("Register", screens.Screen);
+        Assert.Contains("valid email", screens.Get<MenusWindow>().Status, StringComparison.OrdinalIgnoreCase);
+        Assert.Equal("Register", screens.Get<MenusWindow>().Screen);
         Assert.Empty(connection.Sends);
 
-        screens.RegistrationEmail = () => " hero@example.test ";
+        screens.Get<MenusWindow>().RegistrationEmail = () => " hero@example.test ";
         screens.Bindings.Actions["client.register"]();
         await PumpUntilAsync(
             screens,
-            () => screens.Screen == "Login" && screens.Status.Contains("CODE-1", StringComparison.Ordinal),
+            () => screens.Get<MenusWindow>().Screen == "Login" && screens.Get<MenusWindow>().Status.Contains("CODE-1", StringComparison.Ordinal),
             "the registration never finished");
 
         FakeClientConnection.SentFrame sent = Assert.Single(
@@ -104,16 +105,16 @@ public sealed class RecoveryScreenTests
         resetConnection.Enqueue(MessageIds.AccountActionResult, MessageChannel.Control, new AccountActionResult(0));
 
         ClientScreens screens = Screens(HostTestKit.Session(HostTestKit.OnlineOptions(), factory));
-        screens.RecoveryInputs = () => ("hero", "ABCD-EFGH-JKMN-PQRS", "new-password", "new-password");
+        screens.Get<MenusWindow>().RecoveryInputs = () => ("hero", "ABCD-EFGH-JKMN-PQRS", "new-password", "new-password");
         screens.Bindings.Actions["client.show_recover"]();
         screens.Bindings.Actions["client.recover"]();
 
         await PumpUntilAsync(
             screens,
-            () => screens.Screen == "Login" && screens.Status.Contains("NEW1-NEW2-NEW3-NEW4", StringComparison.Ordinal),
+            () => screens.Get<MenusWindow>().Screen == "Login" && screens.Get<MenusWindow>().Status.Contains("NEW1-NEW2-NEW3-NEW4", StringComparison.Ordinal),
             "the recovery never finished");
 
-        Assert.Contains("Password reset", screens.Status, StringComparison.Ordinal);
+        Assert.Contains("Password reset", screens.Get<MenusWindow>().Status, StringComparison.Ordinal);
         FakeClientConnection.SentFrame request = Assert.Single(
             requestConnection.Sends,
             frame => frame.MessageId == MessageIds.RequestPasswordReset);
@@ -144,17 +145,17 @@ public sealed class RecoveryScreenTests
             new PasswordResetRequested(0));
 
         ClientScreens screens = Screens(HostTestKit.Session(HostTestKit.OnlineOptions(), factory));
-        screens.RecoveryInputs = () => ("hero", string.Empty, "new-password", "new-password");
+        screens.Get<MenusWindow>().RecoveryInputs = () => ("hero", string.Empty, "new-password", "new-password");
         screens.Bindings.Actions["client.show_recover"]();
         screens.Bindings.Actions["client.recover"]();
 
         await PumpUntilAsync(
             screens,
-            () => screens.Status.Contains("email", StringComparison.OrdinalIgnoreCase)
-                && screens.Status.Contains("sent", StringComparison.OrdinalIgnoreCase),
+            () => screens.Get<MenusWindow>().Status.Contains("email", StringComparison.OrdinalIgnoreCase)
+                && screens.Get<MenusWindow>().Status.Contains("sent", StringComparison.OrdinalIgnoreCase),
             "the email recovery message never appeared");
 
-        Assert.Equal("Recover", screens.Screen);
+        Assert.Equal("Recover", screens.Get<MenusWindow>().Screen);
         FakeClientConnection.SentFrame request = Assert.Single(
             connection.Sends,
             frame => frame.MessageId == MessageIds.RequestPasswordReset);
@@ -175,13 +176,13 @@ public sealed class RecoveryScreenTests
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions(), factory);
         Assert.True((await session.LoginAsync("hero", "old-password", TestContext.Current.CancellationToken)).Succeeded);
         ClientScreens screens = Screens(session);
-        screens.ChangePasswordInputs = () => ("old-password", "new-password", "new-password");
+        screens.Get<MenusWindow>().ChangePasswordInputs = () => ("old-password", "new-password", "new-password");
         screens.Bindings.Actions["client.show_account"]();
         screens.Bindings.Actions["client.change_password"]();
 
         await PumpUntilAsync(
             screens,
-            () => screens.Screen == "Login" && screens.Status.Contains("Password changed", StringComparison.Ordinal),
+            () => screens.Get<MenusWindow>().Screen == "Login" && screens.Get<MenusWindow>().Status.Contains("Password changed", StringComparison.Ordinal),
             "the password change never finished");
 
         FakeClientConnection.SentFrame sent = Assert.Single(
@@ -205,17 +206,17 @@ public sealed class RecoveryScreenTests
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions(), factory);
         Assert.True((await session.LoginAsync("hero", "secret-password", TestContext.Current.CancellationToken)).Succeeded);
         ClientScreens screens = Screens(session);
-        screens.DeleteAccountPassword = () => "secret-password";
+        screens.Get<MenusWindow>().DeleteAccountPassword = () => "secret-password";
         screens.Bindings.Actions["client.show_account"]();
 
         screens.Bindings.Actions["client.delete_account"]();
-        Assert.Contains("Delete account again", screens.Status, StringComparison.Ordinal);
+        Assert.Contains("Delete account again", screens.Get<MenusWindow>().Status, StringComparison.Ordinal);
         Assert.DoesNotContain(connection.Sends, frame => frame.MessageId == MessageIds.DeleteAccount);
 
         screens.Bindings.Actions["client.delete_account"]();
         await PumpUntilAsync(
             screens,
-            () => screens.Screen == "Login" && screens.Status.Contains("deleted", StringComparison.OrdinalIgnoreCase),
+            () => screens.Get<MenusWindow>().Screen == "Login" && screens.Get<MenusWindow>().Status.Contains("deleted", StringComparison.OrdinalIgnoreCase),
             "the account deletion never finished");
 
         FakeClientConnection.SentFrame sent = Assert.Single(
@@ -252,7 +253,7 @@ public sealed class RecoveryScreenTests
             await Task.Delay(10, TestContext.Current.CancellationToken);
         }
 
-        throw new TimeoutException($"{detail} (status: '{screens.Status}', screen: '{screens.Screen}').");
+        throw new TimeoutException($"{detail} (status: '{screens.Get<MenusWindow>().Status}', screen: '{screens.Get<MenusWindow>().Screen}').");
     }
 
     private static ServerHello ServerHello() => new(

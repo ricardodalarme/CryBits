@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Menus;
 using CryBits.Client.Screens.Settings;
 using CryBits.Client.Audio;
 using CryBits.Client.Events;
@@ -60,7 +61,7 @@ internal sealed partial class CryBitsGame
 
         TrackGroundItemSounds(listener);
 
-        if (_screens.Screen == "Hud" && map is not null)
+        if (_screens.Get<MenusWindow>().Screen == "Hud" && map is not null)
         {
             if (listener is { } at && _steps.Advance(map.Definition.Id, at.X, at.Y)
                 && map.Definition.Environment.StepSound is { } stepSound)
@@ -86,7 +87,7 @@ internal sealed partial class CryBitsGame
         }
 
         // Keys answer at once, before the server does. A focused text box keeps them.
-        if (_screens.Screen != "Hud" || Interface.GumInterface.HasKeyboardFocus)
+        if (_screens.Get<MenusWindow>().Screen != "Hud" || Interface.GumInterface.HasKeyboardFocus)
         {
             return;
         }

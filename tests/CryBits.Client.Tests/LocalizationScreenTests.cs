@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Menus;
 using CryBits.Client.Screens.Quests;
 using CryBits.Client.Startup;
 using CryBits.Contracts.Commands;
@@ -73,16 +74,16 @@ public sealed class LocalizationScreenTests
             new ClientUiLocalPlayer { Name = "Hero" },
             () => ContentSnapshot.Empty);
 
-        screens.Credentials = () => (string.Empty, string.Empty);
+        screens.Get<MenusWindow>().Credentials = () => (string.Empty, string.Empty);
         screens.Bindings.Actions["client.login"]();
         Assert.Equal("Type your user name and password.", screens.Bindings.Values["client.status"]());
 
-        screens.Credentials = () => ("ab", "short");
-        screens.ConfirmPassword = () => "short";
+        screens.Get<MenusWindow>().Credentials = () => ("ab", "short");
+        screens.Get<MenusWindow>().ConfirmPassword = () => "short";
         screens.Bindings.Actions["client.register"]();
         Assert.Equal(
             "The user name needs 3 or more letters, digits or underscores.",
-            screens.Status);
+            screens.Get<MenusWindow>().Status);
 
         Assert.Equal("0 gold", screens.Bindings.Values["player.gold"]());
         Assert.Equal("Health", screens.Bindings.Values["player.health"]());

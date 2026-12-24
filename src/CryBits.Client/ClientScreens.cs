@@ -9,6 +9,7 @@ using CryBits.Client.Screens.CombatLog;
 using CryBits.Client.Screens.Equipment;
 using CryBits.Client.Screens.Hotbar;
 using CryBits.Client.Screens.Inventory;
+using CryBits.Client.Screens.Menus;
 using CryBits.Client.Screens.Shop;
 using CryBits.Client.Screens.Dialogue;
 using CryBits.Client.Screens.KeyBindings;
@@ -47,11 +48,6 @@ public sealed partial class ClientScreens
     private readonly ClientUiLocalPlayer _player;
     private readonly Func<ContentSnapshot> _content;
 
-    private Func<Task>? _pending;
-    private Task _running = Task.CompletedTask;
-    private IReadOnlyList<CharacterSummary> _characters = [];
-    private int _character;
-    private string _status = string.Empty;
     private long _lastSnapshotCount;
     private bool _hasHudStamp;
     private HudStamp _lastHudStamp;
@@ -80,6 +76,7 @@ public sealed partial class ClientScreens
         _context = new ScreenContext(session, world, player, content, options, _bindings, _parts.Add);
         _target = PlayerTarget.Of(_context);
         _combat = CombatState.Of(_context);
+        _parts.Add(new MenusWindow(_context));
         _parts.Add(new CombatLogWindow(_context));
         _parts.Add(new StatusesWindow(_context));
         _parts.Add(new TargetWindow(_context));
@@ -100,6 +97,17 @@ public sealed partial class ClientScreens
     /// <summary>The player's options.</summary>
     public ClientPreferences Preferences => _context.Options;
 
+    /// <summary>Tells every window that a screen file was put on display.</summary>
+    /// <param name="screen">The screen's name.</param>
+    /// <param name="ui">The interface showing it.</param>
+    public void Shown(string screen, GumInterface ui)
+    {
+        foreach (ClientWindow window in _parts.OfType<ClientWindow>())
+        {
+            window.Shown(screen, ui);
+        }
+    }
+
     /// <summary>One window, or one of the small classes windows share.</summary>
     /// <typeparam name="T">Its class.</typeparam>
     public T Get<T>()
@@ -107,46 +115,6 @@ public sealed partial class ClientScreens
 
     /// <summary>The names screen files can use.</summary>
     public InterfaceBindings Bindings => _bindings;
-
-    /// <summary>The screen to show: <c>Login</c>, <c>Register</c>, <c>Recover</c>, <c>Characters</c>, <c>Account</c> or <c>Hud</c>.</summary>
-    public string Screen { get; private set; } = "Login";
-
-    /// <summary>The message of the menu screens.</summary>
-    public string Status
-    {
-        get => _status;
-        private set
-        {
-            if (!string.Equals(_status, value, StringComparison.Ordinal))
-            {
-                _status = value;
-                Bindings.Changed();
-            }
-        }
-    }
-
-    /// <summary>The user name typed on the login screen.</summary>
-    public Func<(string User, string Password)> Credentials { get; set; } = () => (string.Empty, string.Empty);
-
-    /// <summary>The password typed a second time on the register screen.</summary>
-    public Func<string> ConfirmPassword { get; set; } = () => string.Empty;
-
-    /// <summary>The optional recovery email address typed on the register screen.</summary>
-    public Func<string> RegistrationEmail { get; set; } = () => string.Empty;
-
-    /// <summary>The values typed on the recover screen: user name, recovery code (blank for email), new password, repeated password.</summary>
-    public Func<(string User, string Code, string Password, string Again)> RecoveryInputs { get; set; } =
-        () => (string.Empty, string.Empty, string.Empty, string.Empty);
-
-    /// <summary>The values typed on the account screen: current password, new password, repeated password.</summary>
-    public Func<(string Current, string New, string Again)> ChangePasswordInputs { get; set; } =
-        () => (string.Empty, string.Empty, string.Empty);
-
-    /// <summary>The password typed to delete the signed-in account.</summary>
-    public Func<string> DeleteAccountPassword { get; set; } = () => string.Empty;
-
-    /// <summary>The name typed for a new character.</summary>
-    public Func<string> NewCharacterName { get; set; } = () => string.Empty;
 
     /// <summary>The player's replicated entity, once in the world.</summary>
     public ReplicaEntity? Player =>
@@ -163,23 +131,6 @@ public sealed partial class ClientScreens
         foreach (ScreenPart part in _parts)
         {
             part.BeginFrame();
-        }
-
-        LeaveIfDisconnected();
-
-        if (_running.IsCompleted)
-        {
-            if (_running.Exception is { } failure)
-            {
-                Status = failure.GetBaseException().Message;
-                _running = Task.CompletedTask;
-            }
-
-            if (_pending is { } next)
-            {
-                _pending = null;
-                _running = _context.Requests.Run(next);
-            }
         }
 
         while (_events.TryRead(out ClientEvent raised))
@@ -278,63 +229,6 @@ public sealed partial class ClientScreens
         long StatusSecondBucket,
         int NearbyHash);
 
-    // Without this the world just freezes on screen when the server closes the session.
-    private void LeaveIfDisconnected()
-    {
-        if (Screen == "Hud" && !_session.IsActive && _running.IsCompleted && _pending is null)
-        {
-            Run(async () =>
-            {
-                await _session.DisconnectAsync();
-                Open("Login");
-                Status = Local("ui.connection.lost", "You were disconnected from the server. Log in again.");
-            });
-        }
-    }
-
-    /// <summary>Signs in and moves to the character screen.</summary>
-    public void LogIn(string user, string password) => Run(async () =>
-    {
-        Status = Local("ui.login.signing_in", "Signing in...");
-        ClientCommandResult result = await _session.LoginAsync(user, password);
-        if (!result.Succeeded)
-        {
-            Status = Friendly(result.Error!);
-            return;
-        }
-
-        await RefreshCharactersAsync();
-        Status = _characters.Count == 0
-            ? Local("ui.login.no_characters", "Create your first character.")
-            : string.Empty;
-        Screen = "Characters";
-    });
-
-    /// <summary>Enters the world with one character.</summary>
-    /// <param name="name">The character name, or <see langword="null"/> for the selected one.</param>
-    public void Play(string? name = null) => Run(async () =>
-    {
-        CharacterSummary? chosen = name is null
-            ? _characters.ElementAtOrDefault(_character)
-            : _characters.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
-        if (chosen is null)
-        {
-            Status = Local("ui.login.choose_character", "Choose a character first.");
-            return;
-        }
-
-        Status = Local("ui.login.entering_world", "Entering the world...");
-        ClientCommandResult result = await _session.SelectCharacterAsync(chosen.Id);
-        if (!result.Succeeded)
-        {
-            Status = result.Error!;
-            return;
-        }
-
-        Status = string.Empty;
-        Screen = "Hud";
-    });
-
     /// <summary>Sends a chat line.</summary>
     public void Say(string text) => Send(() => _session.SendChatAsync(text));
 
@@ -351,10 +245,6 @@ public sealed partial class ClientScreens
 
     private string Format(string key, string fallback, params object[] arguments) =>
         _context.Texts.Format(key, fallback, arguments);
-
-    private string Friendly(string error) => _context.Texts.Friendly(error);
-
-    private Task OnGameThread(Func<Task> work) => _context.Requests.Run(work);
 
     /// <summary>
     /// The localized name of the map the local player stands on, with the time of day when the game has a
@@ -391,21 +281,6 @@ public sealed partial class ClientScreens
 
         _minute = minute;
         Bindings.Changed();
-    }
-
-    private void Run(Func<Task> work)
-    {
-        if (_running.IsCompleted)
-        {
-            _pending = work;
-        }
-    }
-
-    private async Task RefreshCharactersAsync()
-    {
-        CharacterListResult list = await _session.ListCharactersAsync();
-        _characters = list.Characters;
-        _character = Math.Clamp(_character, 0, Math.Max(0, _characters.Count - 1));
     }
 
     private void Record(in ClientEvent raised)
@@ -566,7 +441,6 @@ public sealed partial class ClientScreens
 
     private void Bind(InterfaceBindings bindings)
     {
-        BindMenus(bindings);
         BindLabels(bindings);
         BindPlayer(bindings);
         BindFight(bindings);

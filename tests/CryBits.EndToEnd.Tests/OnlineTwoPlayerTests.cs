@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Menus;
 using CryBits.Client.Screens.Trade;
 using CryBits.Client.Startup;
 using CryBits.Contracts.Commands;
@@ -319,15 +320,15 @@ public sealed class OnlineTwoPlayerTests
         }
 
         ClientScreens screens = Screens(client);
-        screens.LogIn("dropped", "password-1");
-        await PumpUntilAsync(screens, () => screens.Screen == "Characters", ct);
-        screens.Play("Alice");
-        await PumpUntilAsync(screens, () => screens.Screen == "Hud", ct);
+        screens.Get<MenusWindow>().LogIn("dropped", "password-1");
+        await PumpUntilAsync(screens, () => screens.Get<MenusWindow>().Screen == "Characters", ct);
+        screens.Get<MenusWindow>().Play("Alice");
+        await PumpUntilAsync(screens, () => screens.Get<MenusWindow>().Screen == "Hud", ct);
 
         await server.DisposeAsync();
 
         await WaitUntilAsync(
-            () => screens.Screen == "Login",
+            () => screens.Get<MenusWindow>().Screen == "Login",
             () =>
             {
                 var applied = client.Pump();
@@ -335,7 +336,7 @@ public sealed class OnlineTwoPlayerTests
                 return applied;
             },
             ct);
-        Assert.Contains("disconnected", screens.Status, StringComparison.Ordinal);
+        Assert.Contains("disconnected", screens.Get<MenusWindow>().Status, StringComparison.Ordinal);
     }
 
     [Fact]
