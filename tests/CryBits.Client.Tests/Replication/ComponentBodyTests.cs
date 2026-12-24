@@ -47,6 +47,86 @@ public sealed class ComponentBodyTests
         Assert.Equal(3, set.Progression?.StatPoints);
     }
 
+    [Fact]
+    public void Inventory_delta_merges_changed_and_cleared_slots_onto_baseline()
+    {
+        var itemA = new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.ItemDefinition>(
+            Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
+        var itemB = new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.ItemDefinition>(
+            Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"));
+        var baselineSlots = Enumerable.Repeat(CryBits.Rendering.Views.InventorySlotView.Empty, 6).ToArray();
+        baselineSlots[0] = new CryBits.Rendering.Views.InventorySlotView(itemA, 3);
+        baselineSlots[2] = new CryBits.Rendering.Views.InventorySlotView(itemB, 1);
+        var baseline = new CryBits.Rendering.Views.InventoryView([.. baselineSlots]);
+
+        // Delta: marker (0xFFFF), count = 2, slot 0 -> itemA x7, slot 2 -> cleared.
+        var body = new byte[4 + (2 + 1 + 16 + 4) + (2 + 1)];
+        BinaryPrimitives.WriteUInt16LittleEndian(body, ushort.MaxValue);
+        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(2), 2);
+        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(4), 0);
+        body[6] = 1;
+        itemA.Value.TryWriteBytes(body.AsSpan(7, 16));
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(23), 7);
+        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(27), 2);
+        body[29] = 0;
+
+        Assert.True(ReplicaComponentBodyReader.TryReadInventoryDelta(body, baseline, out var merged));
+        Assert.Equal(6, merged.Slots.Length);
+        Assert.Equal(itemA, merged.Slots[0].Item);
+        Assert.Equal(7, merged.Slots[0].Amount);
+        Assert.True(merged.Slots[2].IsEmpty);
+
+        // Read() decodes a 0xFFFF inventory entry into InventoryDelta so ReplicaEntity can merge it.
+        var set = ReplicaComponentBodyReader.Default.Read(Entry(SnapshotComponentId.Inventory, body));
+        Assert.Null(set.Inventory);
+        Assert.NotNull(set.InventoryDelta);
+        var applied = set.InventoryDelta!.Apply(baseline);
+        Assert.Equal(7, applied.Slots[0].Amount);
+        Assert.True(applied.Slots[2].IsEmpty);
+    }
+
+    [Fact]
+    public void Inventory_delta_rejects_hostile_counts_duplicates_and_null_baseline()
+    {
+        var baseline = CryBits.Rendering.Views.InventoryView.CreateEmpty(4);
+
+        // Null baseline must return false without throwing.
+        var emptyDelta = new byte[4];
+        BinaryPrimitives.WriteUInt16LittleEndian(emptyDelta, ushort.MaxValue);
+        BinaryPrimitives.WriteUInt16LittleEndian(emptyDelta.AsSpan(2), 0);
+        Assert.False(ReplicaComponentBodyReader.TryReadInventoryDelta(emptyDelta, null!, out _));
+
+        // changed > baseline.Slots.Length is rejected.
+        var tooMany = new byte[4 + (5 * 3)];
+        BinaryPrimitives.WriteUInt16LittleEndian(tooMany, ushort.MaxValue);
+        BinaryPrimitives.WriteUInt16LittleEndian(tooMany.AsSpan(2), 5);
+        for (var i = 0; i < 5; i++)
+        {
+            BinaryPrimitives.WriteUInt16LittleEndian(tooMany.AsSpan(4 + (i * 3)), (ushort)(i % 4));
+            tooMany[4 + (i * 3) + 2] = 0;
+        }
+
+        Assert.False(ReplicaComponentBodyReader.TryReadInventoryDelta(tooMany, baseline, out _));
+
+        // Duplicate slot index is rejected.
+        var duplicate = new byte[4 + 6];
+        BinaryPrimitives.WriteUInt16LittleEndian(duplicate, ushort.MaxValue);
+        BinaryPrimitives.WriteUInt16LittleEndian(duplicate.AsSpan(2), 2);
+        BinaryPrimitives.WriteUInt16LittleEndian(duplicate.AsSpan(4), 1);
+        duplicate[6] = 0;
+        BinaryPrimitives.WriteUInt16LittleEndian(duplicate.AsSpan(7), 1);
+        duplicate[9] = 0;
+        Assert.False(ReplicaComponentBodyReader.TryReadInventoryDelta(duplicate, baseline, out _));
+
+        // Out-of-range slot index is rejected.
+        var outOfRange = new byte[4 + 3];
+        BinaryPrimitives.WriteUInt16LittleEndian(outOfRange, ushort.MaxValue);
+        BinaryPrimitives.WriteUInt16LittleEndian(outOfRange.AsSpan(2), 1);
+        BinaryPrimitives.WriteUInt16LittleEndian(outOfRange.AsSpan(4), 4);
+        outOfRange[6] = 0;
+        Assert.False(ReplicaComponentBodyReader.TryReadInventoryDelta(outOfRange, baseline, out _));
+    }
+
     private static byte[] Entry(ushort id, byte[] body)
     {
         var entry = new byte[4 + body.Length];

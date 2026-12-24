@@ -285,6 +285,10 @@ public sealed class ReplicaEntity
         {
             Inventory = inventory;
         }
+        else if (components.InventoryDelta is { } inventoryDelta && Inventory is { } currentInventory)
+        {
+            Inventory = inventoryDelta.Apply(currentInventory);
+        }
 
         if (components.Movement is { } movement)
         {

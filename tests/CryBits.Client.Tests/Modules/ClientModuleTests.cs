@@ -187,6 +187,18 @@ public sealed class ClientModuleTests
             client.AddSound("mining.strike", MiningClient.StrikeSound);
     }
 
+    private sealed class CrossCollisionEventSoundModule : IClientModule
+    {
+        public void Configure(ClientBuilder client) =>
+            client.AddEventSound<Mined>("mining.strike", _ => MiningClient.StrikeSound);
+    }
+
+    private sealed class CrossCollisionSoundModule : IClientModule
+    {
+        public void Configure(ClientBuilder client) =>
+            client.AddSound("mining.mined_sound", MiningClient.StrikeSound);
+    }
+
     private sealed class DuplicateScreenModule : IClientModule
     {
         public void Configure(ClientBuilder client) =>
@@ -243,6 +255,10 @@ public sealed class ClientModuleTests
             File.WriteAllText(screenPath, "{ \"custom\": true }");
             Assert.Empty(host.Bridge.CopyDefaultScreens(uiDir.FullName, overwrite: false));
             Assert.Equal("{ \"custom\": true }", File.ReadAllText(screenPath));
+
+            // Trailing directory separator on uiFolder must not be rejected as path traversal.
+            var withTrailingSep = uiDir.FullName + Path.DirectorySeparatorChar;
+            Assert.Equal(["Screens/MiningWindow.json"], host.Bridge.CopyDefaultScreens(withTrailingSep, overwrite: true));
         }
         finally
         {
@@ -272,5 +288,16 @@ public sealed class ClientModuleTests
             new GameBuilder().Add<MiningShared>().AddClient<MiningClient>().AddClient<DuplicateScreenModule>().Build());
         Assert.Contains("MiningClient", scEx.Message, StringComparison.Ordinal);
         Assert.Contains("DuplicateScreenModule", scEx.Message, StringComparison.Ordinal);
+
+        // Cross-collision between AddSound and AddEventSound in the shared sound namespace.
+        var cross1 = Assert.Throws<ModuleException>(() =>
+            new GameBuilder().Add<MiningShared>().AddClient<MiningClient>().AddClient<CrossCollisionEventSoundModule>().Build());
+        Assert.Contains("MiningClient", cross1.Message, StringComparison.Ordinal);
+        Assert.Contains("CrossCollisionEventSoundModule", cross1.Message, StringComparison.Ordinal);
+
+        var cross2 = Assert.Throws<ModuleException>(() =>
+            new GameBuilder().Add<MiningShared>().AddClient<MiningClient>().AddClient<CrossCollisionSoundModule>().Build());
+        Assert.Contains("MiningClient", cross2.Message, StringComparison.Ordinal);
+        Assert.Contains("CrossCollisionSoundModule", cross2.Message, StringComparison.Ordinal);
     }
 }

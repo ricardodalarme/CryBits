@@ -263,7 +263,7 @@ public sealed class ClientModuleBridge
     public IReadOnlyList<string> CopyDefaultScreens(string uiFolder, bool overwrite = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(uiFolder);
-        var root = Path.GetFullPath(uiFolder);
+        var root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(uiFolder));
         var written = new List<string>();
         foreach (var screen in _client.Screens)
         {

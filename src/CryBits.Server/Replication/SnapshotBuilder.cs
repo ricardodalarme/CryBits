@@ -447,7 +447,13 @@ public sealed class SnapshotBuilder
                     continue;
                 }
 
-                AddUpdateRecord(alias, handle, changed, isOwner);
+                AddUpdateRecord(
+                    alias,
+                    handle,
+                    changed,
+                    isOwner,
+                    isOwner ? ledger.AckedInventory : null,
+                    isOwner ? ledger.UnackedInventorySlotMask() : 0u);
                 ledger.ClearInvariantFailures(alias);
                 continue;
             }
@@ -524,6 +530,9 @@ public sealed class SnapshotBuilder
         int spawnCount = 0;
         int updateCount = 0;
         int despawnCount = 0;
+        InventoryState? sentInventory = null;
+        uint sentInventorySlotMask = 0;
+        ulong inventoryMask = SnapshotComponentId.Mask(SnapshotComponentId.Inventory);
 
         for (var index = 0; index < _records.Count; index++)
         {
@@ -541,6 +550,17 @@ public sealed class SnapshotBuilder
             }
 
             _encodedAliases.Add(record.Alias);
+            if (record.Alias == observer.LocalPlayer
+                && (record.Mask & inventoryMask) != 0
+                && _zone.World.Components.TryGet<InventoryState>(out var inventories)
+                && inventories.Has(record.Handle))
+            {
+                InventoryState current = inventories.Read(record.Handle);
+                sentInventory = current;
+                sentInventorySlotMask = !record.IsSpawn && ledger.AckedInventory is { } baselineInv
+                    ? SnapshotComponentBodyCodec.InventoryDeltaSlotMask(baselineInv, current, ledger.UnackedInventorySlotMask())
+                    : 0u;
+            }
 
             if (record.IsSpawn)
             {
@@ -642,7 +662,9 @@ public sealed class SnapshotBuilder
             _despawnAliases.Count == 0 ? [] : _despawnAliases.ToArray(),
             _spawned.Count == 0 ? [] : _spawned.ToArray(),
             _encodedAliases.Count == 0 ? [] : _encodedAliases.ToArray(),
-            _deferredAliases.Count == 0 ? [] : _deferredAliases.ToArray());
+            _deferredAliases.Count == 0 ? [] : _deferredAliases.ToArray(),
+            sentInventory,
+            sentInventorySlotMask);
     }
 
     /// <summary>Gets the last move input the simulation processed for the observer's character.</summary>
@@ -673,7 +695,9 @@ public sealed class SnapshotBuilder
             draft.Spawns,
             draft.Pending,
             draft.Despawns,
-            draft.ReliableKeyframe);
+            draft.ReliableKeyframe,
+            draft.SentInventory,
+            draft.SentInventorySlotMask);
         ledger.UpdateWaiting(draft.Encoded, draft.Deferred);
 
         // The interest layer owns the pending-spawn queue; encoding the spawn is the only report that
@@ -726,14 +750,23 @@ public sealed class SnapshotBuilder
         WireEntityId alias,
         EntityHandle handle,
         BitSet256 changed,
-        bool isOwner)
+        bool isOwner,
+        InventoryState? baselineInventory = null,
+        uint forceInventorySlotMask = 0)
     {
         if (!_projection.TryClassify(_zone, handle, out EntityKind kind))
         {
             return;
         }
 
-        ProjectionResult projection = _projection.ProjectUpdate(_zone, handle, kind, changed, isOwner);
+        ProjectionResult projection = _projection.ProjectUpdate(
+            _zone,
+            handle,
+            kind,
+            changed,
+            isOwner,
+            baselineInventory,
+            forceInventorySlotMask);
         if (projection.Status != ProjectionStatus.Encoded)
         {
             return;
@@ -1072,6 +1105,8 @@ public sealed class SnapshotBuilder
     /// <param name="Spawned">The handles whose pending spawn is now reported.</param>
     /// <param name="Encoded">The aliases the snapshot carried or retired.</param>
     /// <param name="Deferred">The aliases the bandwidth budget postponed.</param>
+    /// <param name="SentInventory">The owner's inventory state encoded in this snapshot, if any.</param>
+    /// <param name="SentInventorySlotMask">Bitmask of inventory slots touched by this snapshot.</param>
     private readonly record struct SnapshotDraft(
         SnapshotBuildResult Result,
         uint Sequence,
@@ -1083,7 +1118,9 @@ public sealed class SnapshotBuilder
         WireEntityId[] Despawns,
         EntityHandle[] Spawned,
         WireEntityId[] Encoded,
-        WireEntityId[] Deferred)
+        WireEntityId[] Deferred,
+        InventoryState? SentInventory = null,
+        uint SentInventorySlotMask = 0)
     {
         /// <summary>Gets the build status of the draft.</summary>
         public SnapshotBuildStatus Status => Result.Status;
@@ -1092,6 +1129,6 @@ public sealed class SnapshotBuilder
         /// <param name="result">The invariant failure.</param>
         /// <returns>The failed draft.</returns>
         public static SnapshotDraft Failed(SnapshotBuildResult result) =>
-            new(result, 0, 0, false, false, [], [], [], [], [], []);
+            new(result, 0, 0, false, false, [], [], [], [], [], [], null, 0);
     }
 }

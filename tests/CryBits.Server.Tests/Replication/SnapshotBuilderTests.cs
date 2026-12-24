@@ -487,8 +487,9 @@ public sealed class SnapshotBuilderTests
         Assert.Equal(
             new[] { SnapshotComponentId.Inventory },
             EntryIds(update.Components.Span));
-        Assert.True(SnapshotComponentBodyCodec.TryReadInventory(
+        Assert.True(SnapshotComponentBodyCodec.TryReadInventoryDelta(
             FindEntry(update.Components.Span, SnapshotComponentId.Inventory),
+            InventoryState.Empty,
             out InventoryState inventory));
         Assert.Equal(4, inventory.GetSlot(1).Amount);
     }

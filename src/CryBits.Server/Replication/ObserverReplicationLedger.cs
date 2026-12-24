@@ -1,3 +1,4 @@
+using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
 using CryBits.Server.Interest;
 
@@ -15,13 +16,17 @@ namespace CryBits.Server.Replication;
 /// freshness must not advance past it.
 /// </param>
 /// <param name="Despawns">The aliases the snapshot retires.</param>
+/// <param name="SentInventory">The owner's inventory state encoded in this snapshot, if any.</param>
+/// <param name="SentInventorySlotMask">Bitmask of inventory slots touched by this snapshot.</param>
 internal sealed record SentSnapshot(
     uint Sequence,
     long Tick,
     bool Keyframe,
     (EntityHandle Handle, WireEntityId Alias)[] Spawns,
     WireEntityId[] Pending,
-    WireEntityId[] Despawns);
+    WireEntityId[] Despawns,
+    InventoryState? SentInventory = null,
+    uint SentInventorySlotMask = 0);
 
 /// <summary>
 /// The last keyframe payload one observer was answered with.
@@ -111,6 +116,27 @@ public sealed class ObserverReplicationLedger
     private long _lastKeyframeResponseTick = -1;
     private long _lastKeyframeHandledTick = -1;
     private CachedKeyframe? _keyframeCache;
+    private InventoryState? _ackedInventory;
+
+    /// <summary>The last inventory state the client provably acknowledged for its own character.</summary>
+    internal InventoryState? AckedInventory => _ackedInventory;
+
+    /// <summary>
+    /// Bitmask of inventory slots modified by any unacknowledged snapshot still in flight.
+    /// Re-emitting these slots prevents ghost items when a slot is set and cleared within one RTT.
+    /// </summary>
+    internal uint UnackedInventorySlotMask()
+    {
+        uint mask = 0;
+        for (var offset = 0; offset < _count; offset++)
+        {
+            SentSnapshot entry = _sent[(_start + offset) % _sent.Length]
+                ?? throw new InvalidOperationException("A sent snapshot slot is empty.");
+            mask |= entry.SentInventorySlotMask;
+        }
+
+        return mask;
+    }
 
     /// <summary>The aliases the client provably knows, mapped to the entity handle they name.</summary>
     /// <remarks>
@@ -374,6 +400,8 @@ public sealed class ObserverReplicationLedger
     /// <param name="pending">The aliases whose deferred change must keep an older freshness.</param>
     /// <param name="despawns">The despawned aliases.</param>
     /// <param name="reliableKeyframe">Whether a keyframe was sent on the reliable channel.</param>
+    /// <param name="sentInventory">The owner's inventory state encoded in this snapshot, if any.</param>
+    /// <param name="sentInventorySlotMask">Bitmask of inventory slots touched by this snapshot.</param>
     internal void Record(
         uint sequence,
         long tick,
@@ -381,7 +409,9 @@ public sealed class ObserverReplicationLedger
         (EntityHandle Handle, WireEntityId Alias)[] spawns,
         WireEntityId[] pending,
         WireEntityId[] despawns,
-        bool reliableKeyframe = false)
+        bool reliableKeyframe = false,
+        InventoryState? sentInventory = null,
+        uint sentInventorySlotMask = 0)
     {
         if (_count == _sent.Length)
         {
@@ -397,7 +427,15 @@ public sealed class ObserverReplicationLedger
         }
 
         int slot = (_start + _count) % _sent.Length;
-        _sent[slot] = new SentSnapshot(sequence, tick, keyframe, spawns, pending, despawns);
+        _sent[slot] = new SentSnapshot(
+            sequence,
+            tick,
+            keyframe,
+            spawns,
+            pending,
+            despawns,
+            sentInventory,
+            sentInventorySlotMask);
         _count++;
 
         // Deltas wait for the first unconfirmed keyframe, not the newest one: a client a round trip behind
@@ -552,6 +590,7 @@ public sealed class ObserverReplicationLedger
         _lastKeyframeResponseTick = -1;
         _lastKeyframeHandledTick = -1;
         _keyframeCache = null;
+        _ackedInventory = null;
     }
 
     /// <summary>Applies one acknowledged snapshot to the known alias set and its freshness.</summary>
@@ -563,6 +602,7 @@ public sealed class ObserverReplicationLedger
             // A keyframe is authoritative: the client replaced every alias binding with this live set.
             _known.Clear();
             _freshness.Clear();
+            _ackedInventory = entry.SentInventory;
             for (var index = 0; index < entry.Spawns.Length; index++)
             {
                 WireEntityId alias = entry.Spawns[index].Alias;
@@ -578,6 +618,11 @@ public sealed class ObserverReplicationLedger
             }
 
             return;
+        }
+
+        if (entry.SentInventory is { } inventory)
+        {
+            _ackedInventory = inventory;
         }
 
         for (var index = 0; index < entry.Spawns.Length; index++)

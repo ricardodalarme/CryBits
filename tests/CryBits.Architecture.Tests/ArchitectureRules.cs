@@ -24,7 +24,7 @@ public sealed class ArchitectureRules
             ["CryBits.Simulation"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts"],
             ["CryBits.Testing"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Simulation"],
             ["CryBits.Persistence"] = ["CryBits.Core", "CryBits.Content"],
-            ["CryBits.Server"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Networking", "CryBits.Simulation", "CryBits.Persistence"],
+            ["CryBits.Server"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.CodeGen", "CryBits.Networking", "CryBits.Simulation", "CryBits.Persistence"],
             ["CryBits.Server.App"] = ["CryBits.Core", "CryBits.Server"],
             ["CryBits.Rendering"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts"],
             ["CryBits.Client"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Networking", "CryBits.Rendering"],

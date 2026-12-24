@@ -114,6 +114,21 @@ public sealed class SnapshotComponentSetWriter
         SnapshotComponentBodyCodec.WriteInventory(_buffer, value);
     }
 
+    /// <summary>Writes only the slots of <c>InventoryState</c> that changed since <paramref name="previous"/>.</summary>
+    /// <param name="previous">The last inventory state acknowledged by this observer.</param>
+    /// <param name="current">The current inventory state.</param>
+    /// <param name="forceSlotMask">Bitmask of slot indices that must be emitted even if equal to <paramref name="previous"/>.</param>
+    public void WriteInventoryDelta(
+        in InventoryState previous,
+        in InventoryState current,
+        uint forceSlotMask = 0)
+    {
+        Begin(
+            SnapshotComponentId.Inventory,
+            SnapshotComponentBodyCodec.InventoryDeltaBodySize(previous, current, forceSlotMask));
+        SnapshotComponentBodyCodec.WriteInventoryDelta(_buffer, previous, current, forceSlotMask);
+    }
+
     /// <summary>Writes an <c>EquipmentState</c> entry.</summary>
     /// <param name="value">Equipment to encode.</param>
     public void WriteEquipment(in EquipmentState value)
