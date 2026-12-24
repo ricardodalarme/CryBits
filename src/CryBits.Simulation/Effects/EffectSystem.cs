@@ -1,3 +1,4 @@
+using CryBits.Simulation.Systems.Spells;
 using System.Text;
 using CryBits.Content.Definitions;
 using CryBits.Content.Formulas;
@@ -272,7 +273,7 @@ public sealed class EffectSystem : ISystem
             used |= Plan(context, _dispatch[index], index);
         }
 
-        if (request.Action is not null && ItemsDoNotMove(context) is { } reason)
+        if (request.Action is not null && (ItemsDoNotMove(context) ?? SpellsCannotBeLearned(context)) is { } reason)
         {
             Refuse(context, request, reason);
             return;
@@ -489,6 +490,24 @@ public sealed class EffectSystem : ISystem
             }
 
             _bags[recipient] = next;
+        }
+
+        return null;
+    }
+
+    // A lesson that teaches nothing is not paid for: the whole action is refused.
+    private CommandRejectionReason? SpellsCannotBeLearned(in SystemContext context)
+    {
+        var world = context.World;
+        foreach (var planned in _planned)
+        {
+            if (planned.Effect is LearnSpellEffect learn
+                && world.Has<Spellbook>(planned.Recipient)
+                && (SpellRules.ByKey(context.Content, learn.Spell) is not { } spell
+                    || !SpellRules.CanTeach(world, planned.Recipient, spell)))
+            {
+                return CommandRejectionReason.RequirementNotMet;
+            }
         }
 
         return null;

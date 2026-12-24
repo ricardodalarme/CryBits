@@ -18,18 +18,25 @@ public static class SpellRules
             || spell.Classes.Contains(world.Read<PlayerProfile>(learner).Class);
     }
 
-    /// <summary>Teaches a spell. Fails when the class may not learn it, it is known already or the book is full.</summary>
-    public static bool TryTeach(World world, EntityHandle learner, SpellDefinition spell)
+    /// <summary>Whether a spell can be taught: the class may learn it, it is new and the book has room.</summary>
+    public static bool CanTeach(World world, EntityHandle learner, SpellDefinition spell)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(spell);
-        if (!world.Has<Spellbook>(learner)
-            || !ClassMayLearn(world, learner, spell)
-            || !world.Read<Spellbook>(learner).TryLearn(spell.Id, out var book))
+        return world.Has<Spellbook>(learner)
+            && ClassMayLearn(world, learner, spell)
+            && world.Read<Spellbook>(learner).TryLearn(spell.Id, out _);
+    }
+
+    /// <summary>Teaches a spell. Fails when <see cref="CanTeach"/> does.</summary>
+    public static bool TryTeach(World world, EntityHandle learner, SpellDefinition spell)
+    {
+        if (!CanTeach(world, learner, spell))
         {
             return false;
         }
 
+        _ = world.Read<Spellbook>(learner).TryLearn(spell.Id, out var book);
         using var write = world.Write<Spellbook>(learner);
         write.Value = book;
         return true;
