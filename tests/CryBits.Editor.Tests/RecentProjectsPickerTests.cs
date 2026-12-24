@@ -47,6 +47,15 @@ public sealed class RecentProjectsPickerTests : IDisposable
         };
 
         picker.SelectedIndex = afterAnother ? 1 : 0;
+
+        // A loaded machine can take a while to open the project, so wait for that first.
+        for (var i = 0; i < 3000 && (shell.ProjectPath is null || shell.IsBusy); i++)
+        {
+            await Task.Delay(20, TestContext.Current.CancellationToken);
+            AvaloniaTestHost.Pump();
+        }
+
+        // Then keep watching: the fault was the same folder opening again and again.
         for (var i = 0; i < 100; i++)
         {
             await Task.Delay(20, TestContext.Current.CancellationToken);
