@@ -6,7 +6,6 @@ using CryBits.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
-using CryBits.Simulation.Systems.Inventory;
 using ProgressionComponent = CryBits.Contracts.Components.Progression;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
@@ -39,28 +38,12 @@ namespace CryBits.Simulation.Systems.Progression;
         typeof(VitalsComponent),
         typeof(PlayerProfile),
         typeof(EquipmentState),
-        typeof(InventoryState),
         typeof(PendingLevelReward),
     ],
-    Writes = [typeof(ProgressionComponent), typeof(VitalsComponent), typeof(InventoryState), typeof(PendingLevelReward)],
+    Writes = [typeof(ProgressionComponent), typeof(VitalsComponent), typeof(PendingLevelReward)],
     Cadence = 1)]
 public sealed class LevelingSystem : ISystem
 {
-    private readonly IInventoryReservationQuery? _reservations;
-    private readonly List<CryBits.Core.Ids.EntityHandle> _owed = [];
-
-    /// <summary>Creates the system for a game without trading.</summary>
-    public LevelingSystem()
-    {
-    }
-
-    /// <summary>Creates the system.</summary>
-    /// <param name="reservations">
-    /// The trade reservation seam consulted when a level reward adds items, or <see langword="null"/> when
-    /// no trade domain reserves slots.
-    /// </param>
-    public LevelingSystem(IInventoryReservationQuery? reservations) => _reservations = reservations;
-
     /// <inheritdoc />
     public void Execute(in SystemContext context)
     {
@@ -80,26 +63,6 @@ public sealed class LevelingSystem : ISystem
             {
                 Award(context, awards[i].Entity, awards[i].Amount);
             }
-        }
-
-        PayOwed(context);
-    }
-
-    /// <summary>Retries the rewards that did not fit when their level was reached.</summary>
-    private void PayOwed(in SystemContext context)
-    {
-        _owed.Clear();
-        foreach (var handle in context.World.Query<PlayerProfile, PendingLevelReward>())
-        {
-            if (context.World.Read<PendingLevelReward>(handle).Level > 0)
-            {
-                _owed.Add(handle);
-            }
-        }
-
-        foreach (var handle in _owed)
-        {
-            LevelRewards.Deliver(context, handle, _reservations);
         }
     }
 

@@ -228,6 +228,9 @@ public sealed class RpgServer : IServerModule
                     Require<PartyRegistry>(services)),
                 name: "rpg.inventory"),
             static s => s.AddSystem(
+                services => new LevelRewardSystem(Require<TradeRegistry>(services)),
+                name: "rpg.level_rewards"),
+            static s => s.AddSystem(
                 services => new EffectSystem(
                     Require<TradeRegistry>(services),
                     Optional<EffectHandlerRegistry>(services),
@@ -268,9 +271,7 @@ public sealed class RpgServer : IServerModule
                     Require<PartyRegistry>(services)),
                 name: "rpg.ground_items"),
             static s => s.AddSystem<NpcSpawnSystem>(name: "rpg.npc_spawn"),
-            static s => s.AddSystem(
-                services => new LevelingSystem(Require<TradeRegistry>(services)),
-                name: "rpg.progression"),
+            static s => s.AddSystem<LevelingSystem>(name: "rpg.progression"),
             static s => s.AddSystem<NpcRespawnSystem>(name: "rpg.npc_respawn"),
             static s => s.AddSystem(
                 services => new DeathSystem(Require<PartyRegistry>(services)),

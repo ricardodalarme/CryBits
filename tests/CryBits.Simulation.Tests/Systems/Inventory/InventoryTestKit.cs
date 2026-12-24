@@ -432,6 +432,7 @@ internal sealed class InventoryZone
             new VitalsRegenSystem(),
             new CustomVitalsSystem(),
             new LevelingSystem(),
+            new LevelRewardSystem(reservations),
             new DeathSystem(),
             new HotbarSystem(),
             new InventorySystem(reservations, history),
