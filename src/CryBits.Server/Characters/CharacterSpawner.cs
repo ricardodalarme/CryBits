@@ -1,17 +1,18 @@
 using CryBits.Content.Catalogs;
-using CryBits.Simulation.Systems.Common;
-using CryBits.Simulation.Systems.Statuses;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Movement.Collision;
+using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Results;
 using CryBits.Core.Time;
 using CryBits.Persistence.Models;
-using CryBits.Contracts.Components;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Contracts.Movement.Collision;
-using CryBits.Contracts.Movement.Free;
+using CryBits.Simulation.Systems.Common;
+using CryBits.Simulation.Systems.Death;
+using CryBits.Simulation.Systems.Statuses;
 using CryBits.Simulation.Variables;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
@@ -176,6 +177,12 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 & zone.World.Add(handle, BuildActiveStatuses(content, spawn, tick))
                 & zone.World.Add(handle, BuildSpellbook(spawn, tick))
                 & zone.World.Add(handle, Casting.Empty);
+
+            // A save at no health was written after its death was charged.
+            if (components.Vitals.IsDead)
+            {
+                complete &= zone.World.Add(handle, DeathSystem.LoadedDead(content, classDefinition, position.Map));
+            }
 
             if (!complete)
             {
