@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
 
 namespace CryBits.Content.Definitions;
 
@@ -91,6 +92,9 @@ public sealed record EventPage
     /// <summary>Whether characters cannot walk through it.</summary>
     public bool Blocks { get; init; }
 
+    /// <summary>Whether the player stands still while the commands run, such as during a short scene.</summary>
+    public bool HoldsPlayer { get; init; }
+
     /// <summary>Where the picture is drawn.</summary>
     public EventLayer Layer { get; init; }
 
@@ -155,3 +159,28 @@ public sealed record NoticeCommand(LocalizationKey Text) : EventCommand;
 /// <summary>Plays a sound for the player without stopping the event.</summary>
 /// <param name="Sound">A sound asset.</param>
 public sealed record SoundCommand(AssetId Sound) : EventCommand;
+
+/// <summary>Opens a shop for the player. The event goes on without waiting for the window to close.</summary>
+/// <param name="Shop">The shop.</param>
+public sealed record ShopCommand(ContentId<ShopDefinition> Shop) : EventCommand;
+
+/// <summary>
+/// Walks the player, or the nearest NPC of one kind on the player's map, and waits until it arrives or
+/// something stops it. An NPC stays where it was walked until the event ends.
+/// </summary>
+/// <param name="Npc">The kind of NPC, or empty for the player.</param>
+/// <param name="Direction">Which way.</param>
+/// <param name="Tiles">How far.</param>
+public sealed record WalkCommand(ContentId<NpcDefinition> Npc, Direction Direction, int Tiles) : EventCommand
+{
+    /// <summary>The longest walk of one command.</summary>
+    public const int MaxTiles = 32;
+}
+
+/// <summary>Turns the player, or the nearest NPC of one kind on the player's map.</summary>
+/// <param name="Npc">The kind of NPC, or empty for the player.</param>
+/// <param name="Direction">
+/// Which way, or <see cref="Direction.None"/> to turn towards the other one: an NPC to the player, the player
+/// to the event.
+/// </param>
+public sealed record FaceCommand(ContentId<NpcDefinition> Npc, Direction Direction) : EventCommand;

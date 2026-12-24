@@ -1112,6 +1112,7 @@ internal static class DefinitionSectionReader
                     Trigger = ReadEnumValue<EventTrigger>(reader.ReadByte(), "event trigger", reader.Offset),
                     Picture = new AssetId(reader.ReadGuid()),
                     Blocks = reader.ReadBool(),
+                    HoldsPlayer = reader.ReadBool(),
                     Layer = ReadEnumValue<EventLayer>(reader.ReadByte(), "event layer", reader.Offset),
                     Commands = ReadCommands(ref reader, registry, 0),
                 });
@@ -1192,6 +1193,18 @@ internal static class DefinitionSectionReader
                     break;
                 case 10:
                     builder.Add(new SoundCommand(new AssetId(reader.ReadGuid())));
+                    break;
+                case 12:
+                    builder.Add(new ShopCommand(new ContentId<ShopDefinition>(reader.ReadGuid())));
+                    break;
+                case 13:
+                    var walker = new ContentId<NpcDefinition>(reader.ReadGuid());
+                    var way = (Direction)reader.ReadByte();
+                    builder.Add(new WalkCommand(walker, way, reader.ReadInt32()));
+                    break;
+                case 14:
+                    var turner = new ContentId<NpcDefinition>(reader.ReadGuid());
+                    builder.Add(new FaceCommand(turner, (Direction)reader.ReadByte()));
                     break;
                 default:
                     throw new SectionDecodeException("An event command kind is not known.", reader.Offset);

@@ -1,5 +1,6 @@
 using CryBits.Content.Definitions;
 using CryBits.Content.Validation;
+using CryBits.Core.Math;
 using CryBits.Editor.Folders;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Services;
@@ -71,6 +72,35 @@ public sealed class EventEditorTests : IDisposable
     }
 
     [Fact]
+    public async Task A_shop_and_a_scene_are_built_and_reopen_as_made()
+    {
+        Guid id = default;
+
+        await Edit(module =>
+        {
+            module.StartNew();
+            var form = module.EventForm;
+            form.HoldsPlayer = true;
+            Add(form, "Open shop");
+            form.ShopIndex = 0;
+            Add(form, "Walk");
+            form.WhoIndex = 1;
+            form.WayIndex = 2;
+            form.Tiles = 4;
+            Add(form, "Face");
+            id = form.Id;
+        });
+
+        var page = Assert.Single(Assert.Single(Events(), e => e.Id.Value == id).Pages);
+        Assert.True(page.HoldsPlayer);
+        Assert.False(Assert.IsType<ShopCommand>(page.Commands[0]).Shop.IsEmpty);
+        var walk = Assert.IsType<WalkCommand>(page.Commands[1]);
+        Assert.False(walk.Npc.IsEmpty);
+        Assert.Equal((Direction.Left, 4), (walk.Direction, walk.Tiles));
+        Assert.Equal(new FaceCommand(default, Direction.None), page.Commands[2]);
+    }
+
+    [Fact]
     public void An_emptied_repeat_is_refused_and_can_be_filled_again()
     {
         var folder = ProjectFolder.Open(_game);
@@ -121,9 +151,14 @@ public sealed class EventEditorTests : IDisposable
                     form.Text = form.Text;
                     form.Conditions = form.Conditions;
                     form.Effects = form.Effects;
+                    form.ShopIndex = form.ShopIndex;
+                    form.WhoIndex = form.WhoIndex;
+                    form.WayIndex = form.WayIndex;
+                    form.Tiles = form.Tiles;
                 }
 
                 form.PageConditions = form.PageConditions;
+                form.HoldsPlayer = form.HoldsPlayer;
                 form.PictureIndex = form.PictureIndex;
                 form.Name = form.Name;
             }

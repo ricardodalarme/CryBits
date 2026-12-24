@@ -26,6 +26,7 @@
                 <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" AutomationProperties.Name="Page picture" ItemsSource="{Binding PictureChoices}" SelectedIndex="{Binding PictureIndex, Mode=TwoWay}" />
             </Grid>
             <CheckBox Content="Blocks the way" AutomationProperties.Name="Page blocks" IsChecked="{Binding Blocks, Mode=TwoWay}" />
+            <CheckBox Content="The player stands still while it runs (a scene)" AutomationProperties.Name="Page holds player" IsChecked="{Binding HoldsPlayer, Mode=TwoWay}" />
             <props:RuleListView Title="Page condition" Columns="{Binding ConditionColumns}" Value="{Binding PageConditions}" />
 
             <TextBlock Text="Commands. The effects of one command happen all together or not at all." FontWeight="SemiBold" />
@@ -59,6 +60,12 @@
             <NumericUpDown Minimum="1" Maximum="18000" AutomationProperties.Name="Wait ticks" IsVisible="{Binding HasTicks}" Value="{Binding Ticks, Mode=TwoWay}" />
             <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command sound" IsVisible="{Binding HasSound}" ItemsSource="{Binding SoundChoices}" SelectedIndex="{Binding SoundIndex, Mode=TwoWay}" />
             <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Called event" IsVisible="{Binding HasCall}" ItemsSource="{Binding SharedChoices}" SelectedIndex="{Binding CallIndex, Mode=TwoWay}" />
+            <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command shop" IsVisible="{Binding HasShop}" ItemsSource="{Binding ShopChoices}" SelectedIndex="{Binding ShopIndex, Mode=TwoWay}" />
+            <Grid ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding HasWho}">
+                <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Who moves" ItemsSource="{Binding WhoChoices}" SelectedIndex="{Binding WhoIndex, Mode=TwoWay}" />
+                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Which way" ItemsSource="{Binding WayChoices}" SelectedIndex="{Binding WayIndex, Mode=TwoWay}" />
+            </Grid>
+            <NumericUpDown Minimum="1" Maximum="32" FormatString="0" AutomationProperties.Name="Walk tiles" IsVisible="{Binding HasTiles}" Value="{Binding Tiles, Mode=TwoWay}" />
             <Panel IsVisible="{Binding HasEffects}">
                 <props:RuleListView Title="Effect" Columns="{Binding EffectColumns}" Value="{Binding Effects}" />
             </Panel>

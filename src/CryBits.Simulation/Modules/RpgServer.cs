@@ -48,6 +48,7 @@ public sealed class ZoneServiceProvider : IServiceProvider
     private readonly GroundItemOptions _groundItemOptions;
     private readonly CharacterSnapshotOptions? _snapshotOptions;
     private readonly VariableStore _variables;
+    private readonly EventStage _eventStage = new();
     private readonly IServiceProvider? _fallback;
     private readonly ZoneCopy? _copy;
 
@@ -164,6 +165,11 @@ public sealed class ZoneServiceProvider : IServiceProvider
             return _copy;
         }
 
+        if (serviceType == typeof(EventStage))
+        {
+            return _eventStage;
+        }
+
         return _fallback?.GetService(serviceType);
     }
 }
@@ -220,13 +226,15 @@ public sealed class RpgServer : IServerModule
             static s => s.AddSystem<StatusSystem>(
                 services => new StatusSystem(Require<PartyRegistry>(services)), name: "rpg.statuses"),
             static s => s.AddSystem(
-                services => new MovementSystem(Optional<VariableStore>(services), Require<PartyRegistry>(services)),
+                services => new MovementSystem(
+                    Optional<VariableStore>(services), Require<PartyRegistry>(services), Optional<EventStage>(services)),
                 name: "rpg.movement"),
             static s => s.AddSystem(
                 services => new MapAreaSystem(Optional<VariableStore>(services), Require<PartyRegistry>(services)),
                 name: "rpg.map_area"),
             static s => s.AddSystem(
-                services => new EventSystem(Optional<VariableStore>(services), Require<PartyRegistry>(services)),
+                services => new EventSystem(
+                    Optional<VariableStore>(services), Require<PartyRegistry>(services), Optional<EventStage>(services)),
                 name: "rpg.events"),
             static s => s.AddSystem(
                 services => new CombatSystem(Require<PartyRegistry>(services), Optional<VariableStore>(services)),
@@ -268,7 +276,8 @@ public sealed class RpgServer : IServerModule
                     Require<TradeRegistry>(services),
                     Optional<IItemHistoryJournal>(services),
                     Optional<VariableStore>(services),
-                    Require<PartyRegistry>(services)),
+                    Require<PartyRegistry>(services),
+                    Optional<EventStage>(services)),
                 name: "rpg.shops"),
             static s => s.AddSystem(
                 services => new DialogueSystem(

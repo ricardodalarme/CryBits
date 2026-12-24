@@ -343,6 +343,12 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
 
                 break;
             default:
+                // The player is only held, as during a scene: nothing to show.
+                if (_eventOpen)
+                {
+                    CloseDialogue();
+                }
+
                 return;
         }
 

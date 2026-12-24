@@ -501,10 +501,11 @@ internal sealed class DialogueQuestZone
         Random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
         Parties = new PartyRegistry(PartyRules.Default);
         Variables = new VariableStore();
+        var stage = new CryBits.Simulation.Systems.Events.EventStage();
 
         ISystem[] systems =
         [
-            new MovementSystem(),
+            new MovementSystem(stage: stage),
             new CombatSystem(),
             new VitalsRegenSystem(),
             new CustomVitalsSystem(),
@@ -514,9 +515,9 @@ internal sealed class DialogueQuestZone
             new HotbarSystem(),
             new InventorySystem(reservations, variables: Variables, parties: Parties),
             new EquipmentSystem(reservations),
-            new ShopSystem(reservations),
+            new ShopSystem(reservations, stage: stage),
             new MapAreaSystem(Variables, Parties),
-            new CryBits.Simulation.Systems.Events.EventSystem(Variables, Parties),
+            new CryBits.Simulation.Systems.Events.EventSystem(Variables, Parties, stage),
             new DialogueSystem(reservations, variables: Variables, parties: Parties),
             new EffectSystem(reservations, variables: Variables, parties: Parties),
             new QuestSystem(Parties, Variables),

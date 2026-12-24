@@ -14,13 +14,16 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Combat;
+using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Dialogues;
 using CryBits.Simulation.Systems.Progression;
+using CryBits.Simulation.Systems.Shops;
 using CryBits.Simulation.Systems.Vitals;
 using CryBits.Simulation.Systems.Movement;
 using CryBits.Simulation.Variables;
 using ProgressionComponent = CryBits.Contracts.Components.Progression;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using MovementComponent = CryBits.Contracts.Components.Movement;
 
 namespace CryBits.Simulation.Systems.Events;
 
@@ -46,8 +49,11 @@ namespace CryBits.Simulation.Systems.Events;
         typeof(QuestLog),
         typeof(ActiveStatuses),
         typeof(ZoneTransfer),
+        typeof(NpcState),
+        typeof(MovementComponent),
+        typeof(ShopSession),
     ],
-    Writes = [typeof(EventViews)],
+    Writes = [typeof(EventViews), typeof(Position), typeof(ShopSession)],
     After = [typeof(MapAreaSystem), typeof(DialogueSystem), typeof(CombatSystem), typeof(CustomVitalsSystem), typeof(LevelRewardSystem)],
     Before = [typeof(EffectSystem)],
     Cadence = 1)]
@@ -56,6 +62,12 @@ public sealed class EventSystem : ISystem
     /// <summary>How close to an event a player must be to use it, in world units.</summary>
     public const int InteractionRange = WorldUnits.PerTile + (WorldUnits.PerTile / 2);
 
+    /// <summary>
+    /// How long an event that repeats may keep a player still without asking them anything, in ticks. Past
+    /// that it is ended, so a mistake in it cannot lock a character up.
+    /// </summary>
+    public const int MaxHeldTicks = 30 * 120;
+
     // How often the pages a player sees are looked at again when nothing of theirs changed.
     private const int ViewCadence = 6;
 
@@ -63,8 +75,12 @@ public sealed class EventSystem : ISystem
     private const int StepsPerTick = 64;
     private const int StepsWithoutPause = 1000;
 
+    // How long a scene waits for an NPC another player's scene has, before it goes on without moving it.
+    private const int TakenWaitTicks = 30 * 20;
+
     private readonly VariableStore _variables;
     private readonly IPartyQuery? _parties;
+    private readonly EventStage _stage;
     private readonly Dictionary<EntityKey, Session> _sessions = [];
     private readonly Dictionary<EventPage, ImmutableArray<EventStep>> _programs = new(ReferenceEqualityComparer.Instance);
     private readonly Dictionary<(Guid Placement, EventPage Page), ImmutableArray<Condition>> _pageConditions = [];
@@ -75,8 +91,10 @@ public sealed class EventSystem : ISystem
     /// <summary>Initializes the system.</summary>
     /// <param name="variables">Where switches, variables and running events are kept.</param>
     /// <param name="parties">Optional party query for conditions.</param>
-    public EventSystem(VariableStore? variables = null, IPartyQuery? parties = null)
+    /// <param name="stage">What other systems read to walk characters and keep shops open for events.</param>
+    public EventSystem(VariableStore? variables = null, IPartyQuery? parties = null, EventStage? stage = null)
     {
+        _stage = stage ?? new EventStage();
         _variables = variables ?? new VariableStore();
         _parties = parties;
     }
@@ -122,6 +140,7 @@ public sealed class EventSystem : ISystem
         foreach (var key in _gone)
         {
             _sessions.Remove(key);
+            _stage.Release(key);
         }
     }
 
@@ -510,10 +529,18 @@ public sealed class EventSystem : ISystem
             return;
         }
 
-        if (!TryProgram(context, run, out var program))
+        if (!TryProgram(context, run, out var program) || !TryPage(context, run, out var page))
         {
             End(key, session);
             Write(context.World, actor, views.WithPrompt(default));
+            return;
+        }
+
+        if (session.HeldSince >= 0 && session.Looped && context.Tick.Tick.Value - session.HeldSince > MaxHeldTicks)
+        {
+            End(key, session);
+            Write(context.World, actor, views.WithPrompt(default));
+            Reject(context, actor, 0, CommandRejectionReason.RateLimited);
             return;
         }
 
@@ -537,6 +564,8 @@ public sealed class EventSystem : ISystem
             switch (step.Command)
             {
                 case null:
+                    // Only the end of a repeat jumps back.
+                    session.Looped |= step.Jump <= run.Step;
                     run = run with { Step = step.Jump };
                     break;
                 case IfCommand branch:
@@ -550,6 +579,8 @@ public sealed class EventSystem : ISystem
                     break;
                 case SayCommand:
                     Ask(context, actor, run, 0, views);
+                    session.HeldSince = -1;
+                    session.Looped = false;
                     Save(key, run);
                     session.Taken = 0;
                     return;
@@ -570,12 +601,14 @@ public sealed class EventSystem : ISystem
                         return;
                     }
 
-                    if (views.Prompt.IsOpen && views.Prompt.Step == run.Step)
+                    if (views.Prompt.Choices != 0 && views.Prompt.Step == run.Step)
                     {
                         offered = views.Prompt.Choices;
                     }
 
                     Ask(context, actor, run, offered, views);
+                    session.HeldSince = -1;
+                    session.Looped = false;
                     Save(key, run);
                     session.Taken = 0;
                     return;
@@ -589,6 +622,7 @@ public sealed class EventSystem : ISystem
 
                     if (now < session.ResumeAt)
                     {
+                        Pause(context, actor, session, run, page.HoldsPlayer, views);
                         Save(key, run);
                         session.Taken = 0;
                         return;
@@ -602,8 +636,37 @@ public sealed class EventSystem : ISystem
                         actor, new ContentId<EventDefinition>(run.Event), run.Page, run.Step, context.Tick.Tick));
                     run = run with { Step = run.Step + 1 };
                     break;
+                case ShopCommand shop:
+                    OpenShop(context, actor, shop);
+                    run = run with { Step = run.Step + 1 };
+                    break;
+                case FaceCommand face:
+                    if (WaitsFor(context, actor, key, session, face.Npc))
+                    {
+                        Pause(context, actor, session, run, page.HoldsPlayer, views);
+                        Save(key, run);
+                        session.Taken = 0;
+                        return;
+                    }
+
+                    Face(context, actor, key, run.Placement, face);
+                    run = run with { Step = run.Step + 1 };
+                    break;
+                case WalkCommand walk:
+                    if (Walking(context, actor, key, session, run.Step, walk))
+                    {
+                        // A player being walked is held, or their own program would walk them elsewhere.
+                        Pause(context, actor, session, run, walk.Npc.IsEmpty || page.HoldsPlayer, views);
+                        Save(key, run);
+                        session.Taken = 0;
+                        return;
+                    }
+
+                    run = run with { Step = run.Step + 1 };
+                    break;
                 case EffectsCommand effects:
-                    Apply(context, actor, key, session, run, effects, views);
+                    Pause(context, actor, session, run, page.HoldsPlayer, views);
+                    Apply(context, actor, key, session, run, effects, context.World.Read<EventViews>(actor));
                     return;
                 default:
                     End(key, session);
@@ -611,7 +674,204 @@ public sealed class EventSystem : ISystem
             }
         }
 
+        Pause(context, actor, session, run, page.HoldsPlayer, views);
         Save(key, run);
+    }
+
+    // An open prompt is what makes a player stand still; one without text shows nothing.
+    private static void Pause(
+        in SystemContext context, EntityHandle actor, Session session, in EventRun run, bool hold, EventViews views)
+    {
+        if (!hold)
+        {
+            session.HeldSince = -1;
+            session.Looped = false;
+        }
+        else if (session.HeldSince < 0)
+        {
+            session.HeldSince = context.Tick.Tick.Value;
+        }
+
+        Write(context.World, actor, views.WithPrompt(
+            hold ? new EventPrompt(new ContentId<EventDefinition>(run.Event), run.Page, run.Step, 0) : default));
+    }
+
+    private void OpenShop(in SystemContext context, EntityHandle actor, ShopCommand command)
+    {
+        if (ShopSystem.TryOpenCounter(
+                context.World,
+                context.Content,
+                actor,
+                command.Shop,
+                _stage,
+                out var reason,
+                WorldTime.Hour(context),
+                _variables,
+                _parties))
+        {
+            context.Events?.Emit(new ShopOpenedEvent(actor, command.Shop, context.Tick.Tick));
+        }
+        else
+        {
+            Reject(context, actor, 0, reason);
+        }
+    }
+
+    // Who a command moves: the player, or the closest living NPC of the kind on their map.
+    private static bool TryCast(
+        in SystemContext context, EntityHandle actor, ContentId<NpcDefinition> npc, out EntityHandle cast)
+    {
+        var world = context.World;
+        cast = actor;
+        if (npc.IsEmpty)
+        {
+            return true;
+        }
+
+        var from = world.Read<Position>(actor);
+        cast = EntityHandle.None;
+        var closest = long.MaxValue;
+        foreach (var other in world.Query<NpcState>())
+        {
+            if (world.Read<NpcState>(other).Definition != npc
+                || !world.Has<Position>(other)
+                || (world.Has<VitalsComponent>(other) && world.Read<VitalsComponent>(other).IsDead))
+            {
+                continue;
+            }
+
+            var at = world.Read<Position>(other);
+            var distance = at.World.DistanceSquared(from.World);
+            if (at.Map == from.Map && distance < closest)
+            {
+                closest = distance;
+                cast = other;
+            }
+        }
+
+        return cast != EntityHandle.None;
+    }
+
+    // An NPC belongs to the first scene that moves it until that scene ends.
+    private bool WaitsFor(
+        in SystemContext context, EntityHandle actor, EntityKey key, Session session, ContentId<NpcDefinition> npc)
+    {
+        if (npc.IsEmpty || !TryCast(context, actor, npc, out var cast) || !_stage.IsTaken(cast, key))
+        {
+            session.TakenSince = -1;
+            return false;
+        }
+
+        var now = context.Tick.Tick.Value;
+        if (session.TakenSince < 0)
+        {
+            session.TakenSince = now;
+        }
+
+        return now - session.TakenSince < TakenWaitTicks;
+    }
+
+    private bool Walking(
+        in SystemContext context, EntityHandle actor, EntityKey key, Session session, int step, WalkCommand command)
+    {
+        var world = context.World;
+        var now = context.Tick.Tick.Value;
+        if (session.WalkStep != step)
+        {
+            if (WaitsFor(context, actor, key, session, command.Npc))
+            {
+                return true;
+            }
+
+            // Still taken after the wait: the scene goes on without this walk.
+            if (!TryCast(context, actor, command.Npc, out var cast)
+                || _stage.IsTaken(cast, key)
+                || !world.Has<MovementComponent>(cast))
+            {
+                return false;
+            }
+
+            var from = world.Read<Position>(cast);
+            var length = command.Tiles * WorldUnits.PerTile;
+            var target = command.Direction switch
+            {
+                Direction.Up => new WorldPosition(from.World.X, from.World.Y - length),
+                Direction.Down => new WorldPosition(from.World.X, from.World.Y + length),
+                Direction.Left => new WorldPosition(from.World.X - length, from.World.Y),
+                _ => new WorldPosition(from.World.X + length, from.World.Y),
+            };
+            _stage.Walk(cast, key, from.Map, from.World, target, goesBack: cast != actor);
+            session.WalkStep = step;
+            session.Walker = cast;
+
+            // Twice the time the way takes, so something that slows forever cannot hold the scene.
+            session.ResumeAt = now + (2L * length / Math.Max(1, context.Content.Rules.Movement.WalkUnitsPerTick)) + 30;
+            return true;
+        }
+
+        if (now < session.ResumeAt
+            && _stage.TryGetWalk(session.Walker, out var walk)
+            && walk.Owner == key
+            && !walk.Arrived)
+        {
+            return true;
+        }
+
+        // Another scene may have the NPC by now, and its walk is not ours to end.
+        if (_stage.TryGetWalk(session.Walker, out var ended) && ended.Owner == key)
+        {
+            _stage.Arrive(session.Walker, keep: session.Walker != actor);
+        }
+
+        session.WalkStep = -1;
+        return false;
+    }
+
+    private void Face(
+        in SystemContext context, EntityHandle actor, EntityKey key, Guid placement, FaceCommand command)
+    {
+        var world = context.World;
+        if (!TryCast(context, actor, command.Npc, out var cast) || _stage.IsTaken(cast, key))
+        {
+            return;
+        }
+
+        var position = world.Read<Position>(cast);
+        var facing = command.Direction;
+        if (facing == Direction.None)
+        {
+            var other = world.Read<Position>(actor).World;
+            if (cast == actor)
+            {
+                if (!context.Content.Maps.TryGet(position.Map, out var map)
+                    || map.Definition.Events.FirstOrDefault(one => one.Key == placement) is not { } place)
+                {
+                    return;
+                }
+
+                var area = Area(place);
+                other = new WorldPosition(area.X + (area.Width / 2), area.Y + (area.Height / 2));
+            }
+
+            var x = other.X - position.World.X;
+            var y = other.Y - position.World.Y;
+            facing = Math.Abs(x) > Math.Abs(y)
+                ? (x < 0 ? Direction.Left : Direction.Right)
+                : (y < 0 ? Direction.Up : Direction.Down);
+        }
+
+        if (cast != actor)
+        {
+            // Kept where it is, so it does not turn away while the scene goes on.
+            _stage.Walk(cast, key, position.Map, position.World, position.World, goesBack: true);
+            _stage.Arrive(cast, keep: true);
+        }
+
+        if (position.Facing != facing)
+        {
+            using var write = world.Write<Position>(cast);
+            write.Value = position with { Facing = facing };
+        }
     }
 
     private void Apply(
@@ -718,6 +978,11 @@ public sealed class EventSystem : ISystem
 
     private void End(EntityKey key, Session session)
     {
+        _stage.Release(key);
+        session.WalkStep = -1;
+        session.TakenSince = -1;
+        session.HeldSince = -1;
+        session.Looped = false;
         _variables.SetText(VariableScope.Character, key.Value, EventRun.Key, string.Empty);
         session.Taken = 0;
         session.WaitStep = -1;
@@ -753,6 +1018,11 @@ public sealed class EventSystem : ISystem
         public bool Arriving { get; set; }
         public int Taken;
         public int WaitStep = -1;
+        public int WalkStep = -1;
+        public EntityHandle Walker;
+        public long TakenSince = -1;
+        public long HeldSince = -1;
+        public bool Looped;
         public long ResumeAt;
         public readonly HashSet<Guid> Standing = [];
     }
