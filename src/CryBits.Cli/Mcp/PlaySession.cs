@@ -648,10 +648,24 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
     private string Who(EntityKey key) => _names.GetValueOrDefault(key, key.IsEmpty ? "nobody" : "someone");
 
+    // Says why the number is what it is, as the combat log does.
+    private static string Hit(in ClientEvent happened, string attacker, string target) =>
+        (HitOutcome)happened.Detail switch
+        {
+            HitOutcome.Miss => $"{attacker} missed {target}",
+            HitOutcome.Dodge => $"{target} dodged {attacker}",
+            HitOutcome.Immune => $"{target} is immune to {attacker}",
+            HitOutcome.Absorbed => $"{target}'s shield stopped {attacker} ({happened.Price})",
+            HitOutcome.Heal => $"{attacker} healed {target} for {happened.Amount}",
+            HitOutcome.Critical => $"{attacker} hit {target} for {happened.Amount} (critical)",
+            HitOutcome.Block => $"{attacker} hit {target} for {happened.Amount} (blocked part)",
+            _ => $"{attacker} hit {target} for {happened.Amount}",
+        };
+
     private string? Describe(Player player, ClientEvent happened) => happened.Kind switch
     {
         ClientEventKind.Chat => $"chat {Who(happened.Subject)}: {happened.Message}",
-        ClientEventKind.Damage => $"{Who(happened.Subject)} hit {Who(happened.Target)} for {happened.Amount}{(happened.Detail != 0 ? " (critical)" : "")}",
+        ClientEventKind.Damage => Hit(happened, Who(happened.Subject), Who(happened.Target)),
         ClientEventKind.EntityDied => $"{Who(happened.Subject)} died (killer: {Who(happened.Target)})",
         ClientEventKind.LevelUp => $"{Who(happened.Subject)} reached level {happened.Amount}",
         ClientEventKind.Shop => $"shop: {Who(happened.Subject)} {(happened.Detail != 0 ? "bought" : "sold")} {happened.Amount} {ItemName(happened.Item)} for {happened.Price}",
