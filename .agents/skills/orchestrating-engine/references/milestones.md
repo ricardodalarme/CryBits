@@ -27,4 +27,3 @@ Rules of preference:
 2. Risk first. If an ADR could be wrong, find out in milestone 2.
 3. Use the engine's own tools as soon as they exist. After E17-04, play through the MCP
    server at every milestone.
-4. The legacy engine is deleted (ADR-012). Do not bring its code back.

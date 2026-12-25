@@ -4,7 +4,7 @@
 
 CryBits is an open source engine for making your own 2D online RPG, written in C#. It aims to give you what RPG Maker gives you (maps, items, NPCs, classes, quests, events and editors), with a server that players connect to.
 
-> **In development, before 1.0.** The sample game can be played alone or online, but expect missing features and breaking changes. See [what works today](docs/roadmap.md), [every feature and its state](docs/features.md) and [how it is designed](docs/architecture/README.md). The original engine is kept in Git history under the `legacy-final` tag.
+> **In development, before 1.0.** The sample game can be played alone or online, but expect missing features and breaking changes. See [what works today](docs/roadmap.md), [every feature and its state](docs/features.md) and [how it is designed](docs/architecture/README.md).
 
 [![Build Status](https://github.com/ricardodalarme/CryBits/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/ricardodalarme/CryBits/actions/workflows/build.yml) [![CodeFactor](https://www.codefactor.io/repository/github/ricardodalarme/crybits/badge)](https://www.codefactor.io/repository/github/ricardodalarme/crybits) [![Discord](https://img.shields.io/discord/699374914905571408?color=%237289DA&label=Discord&logoColor=white)](https://discord.gg/zuB9vhU)
 

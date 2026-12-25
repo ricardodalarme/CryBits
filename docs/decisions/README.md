@@ -45,7 +45,6 @@ All accepted unless the file says superseded.
 | ADR | Decision |
 |---|---|
 | 000 | [Accepted target decisions](0000-accepted-target-decisions.md) |
-| 001 | [Additive rewrite behind an isolated legacy tree](0001-additive-rewrite-behind-an-isolated-legacy-tree.md) |
 | 002 | [Stay on .NET 11 RC2 until GA is installed](0002-stay-on-net-11-rc2-until-ga-is-installed.md) |
 | 003 | [One solution, isolated outputs](0003-one-solution-isolated-outputs.md) |
 | 004 | [Worktree lanes and fast-forward integration](0004-worktree-lanes-and-fast-forward-integration.md) |
@@ -56,7 +55,6 @@ All accepted unless the file says superseded.
 | 009 | [EF Core with provider parity](0009-ef-core-with-provider-parity.md) |
 | 010 | [Content bundles are the runtime source of truth](0010-content-bundles-are-the-runtime-source-of-truth.md) |
 | 011 | [No product `InternalsVisibleTo`](0011-no-product-internalsvisibleto.md) |
-| 012 | [The legacy engine is deleted before parity](0012-legacy-cutover-is-explicit-and-gated.md) |
 | 013 | [Entity keys are created at authority boundaries, never inside a tick](0013-entity-keys-are-created-at-authority-boundaries-never-inside.md) |
 | 014 | [Content revisions are equality tokens, not ordering tokens](0014-content-revisions-are-equality-tokens-not-ordering-tokens.md) |
 | 015 | [`TickContext` carries `ContentRevision`, not `ContentSnapshot`](0015-tickcontext-carries-contentrevision-not-contentsnapshot.md) |

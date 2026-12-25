@@ -2,10 +2,7 @@
 
 **Status:** accepted · 2026-10-23
 
-`CryBits.slnx` contains both legacy and target projects. Target projects use
-`UseArtifactsOutput` under `artifacts/`; legacy projects keep their existing
-`Build/` output until cutover. No project writes into another project's output
-folder.
+`CryBits.slnx` contains every project. Projects use `UseArtifactsOutput` under
+`artifacts/`. No project writes into another project's output folder.
 
-**Why:** one build command for CI and developers, without forcing a risky
-output-layout change on the legacy launcher.
+**Why:** one build command for CI and developers.
