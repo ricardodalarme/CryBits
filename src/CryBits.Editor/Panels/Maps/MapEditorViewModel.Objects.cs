@@ -13,9 +13,12 @@ public sealed partial class MapEditorViewModel
 {
     private const string NoPicture = "(no picture)";
     private const string NoKey = "(no key)";
+    private const string NoQuest = "(no quest)";
 
     private ImmutableArray<ContentId<ItemDefinition>> _objectItemIds = [];
     private ImmutableArray<AssetId> _objectPictureIds = [];
+    private ImmutableArray<ContentId<QuestDefinition>> _objectQuestIds = [];
+    private ImmutableArray<ContentId<EventDefinition>> _objectEventIds = [];
     private List<string> _pictureNames = [];
     private ReadyObject _objectForm = new(ReadyObjectKind.Chest);
 
@@ -49,6 +52,59 @@ public sealed partial class MapEditorViewModel
 
     /// <summary>Whether the selected kind uses a reappear delay in seconds.</summary>
     public bool ObjectShowsSeconds => ReadyObjects.UsesSeconds(_objectForm.Kind);
+
+    /// <summary>The label above the seconds field.</summary>
+    public string ObjectSecondsLabel => ReadyObjects.SecondsLabel(_objectForm.Kind);
+
+    /// <summary>Whether the selected kind asks for quests.</summary>
+    public bool ObjectShowsQuests => ReadyObjects.UsesQuests(_objectForm.Kind);
+
+    /// <summary>Whether the selected kind asks for an existing event.</summary>
+    public bool ObjectShowsEvent => ReadyObjects.UsesEvent(_objectForm.Kind);
+
+    /// <summary>The quests a board can offer.</summary>
+    public IReadOnlyList<string> ObjectQuestChoices { get; private set; } = [NoQuest];
+
+    /// <summary>The events that can be placed again.</summary>
+    public IReadOnlyList<string> ObjectEventChoices { get; private set; } = [];
+
+    /// <summary>The first quest of a board; 0 means none.</summary>
+    public int ObjectQuestIndex
+    {
+        get => _objectQuestIds.IndexOf(_objectForm.Quest) + 1;
+        set => SetForm(_objectForm with { Quest = QuestAt(value) });
+    }
+
+    /// <summary>The second quest of a board; 0 means none.</summary>
+    public int ObjectSecondQuestIndex
+    {
+        get => _objectQuestIds.IndexOf(_objectForm.SecondQuest) + 1;
+        set => SetForm(_objectForm with { SecondQuest = QuestAt(value) });
+    }
+
+    /// <summary>The third quest of a board; 0 means none.</summary>
+    public int ObjectThirdQuestIndex
+    {
+        get => _objectQuestIds.IndexOf(_objectForm.ThirdQuest) + 1;
+        set => SetForm(_objectForm with { ThirdQuest = QuestAt(value) });
+    }
+
+    /// <summary>The event to place another copy of.</summary>
+    public int ObjectEventIndex
+    {
+        get => _objectEventIds.IndexOf(_objectForm.Event);
+        set => SetForm(_objectForm with
+        {
+            Event = (uint)value < (uint)_objectEventIds.Length ? _objectEventIds[value] : default,
+        });
+    }
+
+    /// <summary>Asks the editor to show the commands of the event on the selected tile.</summary>
+    public event Action<ContentId<EventDefinition>>? EditEventRequested;
+
+    /// <summary>Opens the event of the object on the selected tile in the event editor.</summary>
+    public RelayCommand EditSelectedObjectCommand =>
+        field ??= new RelayCommand(EditSelectedObject, () => HasObjectSelection);
 
     /// <summary>Whether the selected kind uses a destination map and tile.</summary>
     public bool ObjectShowsTarget => ReadyObjects.UsesTarget(_objectForm.Kind);
@@ -243,6 +299,17 @@ public sealed partial class MapEditorViewModel
         && _session.TryGetDraftSnapshot(out var content)
         && ApplySequence(ReadyObjects.Remove(content, _map.Definition, tile));
 
+    private void EditSelectedObject()
+    {
+        if (_map?.Definition.Events.FirstOrDefault(placed => ReadyObjects.Covers(placed, _selectedTile)) is { } placed)
+        {
+            EditEventRequested?.Invoke(placed.Event);
+        }
+    }
+
+    private ContentId<QuestDefinition> QuestAt(int index) =>
+        index > 0 && index <= _objectQuestIds.Length ? _objectQuestIds[index - 1] : default;
+
     // A game that names its pictures event-<kind>.png gets them without choosing.
     private ReadyObject WithLooks(ReadyObject form)
     {
@@ -330,6 +397,32 @@ public sealed partial class MapEditorViewModel
             .Select(asset => (asset.Id, Name: AssetName?.Invoke(asset.Id) ?? asset.Id.Value.ToString("D")))
             .OrderBy(static asset => asset.Name, StringComparer.OrdinalIgnoreCase)
             .ToImmutableArray();
+        var quests = _definitions.Quests.Items.Select(quest => (quest.Id, Name: GameText.Read(_localization, quest.Name)))
+            .OrderBy(static quest => quest.Name, StringComparer.OrdinalIgnoreCase)
+            .ToImmutableArray();
+        var events = _definitions.Events.Items.Select(one => (one.Id, Name: GameText.Read(_localization, one.Name)))
+            .OrderBy(static one => one.Name, StringComparer.OrdinalIgnoreCase)
+            .ToImmutableArray();
+        _objectQuestIds = [.. quests.Select(static quest => quest.Id)];
+        _objectEventIds = [.. events.Select(static one => one.Id)];
+        List<string> questNames = [NoQuest, .. quests.Select(static quest => quest.Name)];
+        if (!questNames.SequenceEqual(ObjectQuestChoices))
+        {
+            ObjectQuestChoices = questNames;
+            OnPropertyChanged(nameof(ObjectQuestChoices));
+            OnPropertyChanged(nameof(ObjectQuestIndex));
+            OnPropertyChanged(nameof(ObjectSecondQuestIndex));
+            OnPropertyChanged(nameof(ObjectThirdQuestIndex));
+        }
+
+        var eventNames = events.Select(static one => one.Name).ToList();
+        if (!eventNames.SequenceEqual(ObjectEventChoices))
+        {
+            ObjectEventChoices = eventNames;
+            OnPropertyChanged(nameof(ObjectEventChoices));
+            OnPropertyChanged(nameof(ObjectEventIndex));
+        }
+
         _objectItemIds = [.. items.Select(static item => item.Id)];
         _objectPictureIds = [.. pictures.Select(static asset => asset.Id)];
 
@@ -373,6 +466,7 @@ public sealed partial class MapEditorViewModel
     {
         OnPropertyChanged(nameof(HasObjectSelection));
         RemoveSelectedObjectCommand.RaiseCanExecuteChanged();
+        EditSelectedObjectCommand.RaiseCanExecuteChanged();
         PickObjectTargetCommand.RaiseCanExecuteChanged();
     }
 }

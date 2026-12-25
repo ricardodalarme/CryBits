@@ -30,6 +30,9 @@ public sealed class ReadyObjectTests : IDisposable
     [InlineData(ReadyObjectKind.Rest)]
     [InlineData(ReadyObjectKind.RespawnShrine)]
     [InlineData(ReadyObjectKind.Pickup)]
+    [InlineData(ReadyObjectKind.PressurePlate)]
+    [InlineData(ReadyObjectKind.GatheringSpot)]
+    [InlineData(ReadyObjectKind.QuestBoard)]
     public async Task An_object_is_placed_saved_and_removed_without_leaving_text_keys_behind(ReadyObjectKind kind)
     {
         var snapshot = ProjectFolder.Open(_game).Snapshot;
@@ -44,6 +47,7 @@ public sealed class ReadyObjectTests : IDisposable
             Text = "Hello there.",
             Switch = "north gate",
             Seconds = 15,
+            Quest = snapshot.Definitions.Quests.Items[0].Id,
             TargetMap = snapshot.Maps.Items[0].Definition.Id,
             TargetPosition = new TilePosition(5, 5),
         };
@@ -64,6 +68,35 @@ public sealed class ReadyObjectTests : IDisposable
         Assert.Equal(events, Events());
         Assert.Equal(placed, Placed());
         Assert.Equal(textKeys, LocalizationEntryCount());
+    }
+
+    [Fact]
+    public async Task A_renamed_object_can_be_placed_again_and_outlives_its_copies()
+    {
+        var tile = new TilePosition(2, 2);
+        await Save(content => ReadyObjects.Place(
+            content, content.Maps.Items[0].Definition, tile, new ReadyObject(ReadyObjectKind.Sign)).Edits);
+        var placement = Assert.Single(
+            ProjectFolder.Open(_game).Snapshot.Maps.Items[0].Definition.Events,
+            placed => ReadyObjects.Covers(placed, tile));
+        await Save(content =>
+        {
+            var name = content.Definitions.Events.Get(placement.Event).Name;
+            return [new SetLocalizationEdit(content.Localization.FallbackLocale, name, "Village notice")];
+        });
+
+        var second = new TilePosition(3, 2);
+        await Save(content => ReadyObjects.Place(
+            content,
+            content.Maps.Items[0].Definition,
+            second,
+            new ReadyObject(ReadyObjectKind.MyObject) { Event = placement.Event }).Edits);
+        var events = Events();
+
+        await Save(content => ReadyObjects.Remove(content, content.Maps.Items[0].Definition, tile));
+        await Save(content => ReadyObjects.Remove(content, content.Maps.Items[0].Definition, second));
+
+        Assert.Equal(events, Events());
     }
 
     [Fact]
