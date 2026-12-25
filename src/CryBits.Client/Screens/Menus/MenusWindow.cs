@@ -503,13 +503,23 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
                 return;
             }
 
-            Screen = "Login";
-            Status = string.IsNullOrEmpty(result.RecoveryCode)
-                ? Context.Texts.Local("ui.register.created", "Account created. Log in to play.")
+            await SignInAsync(user, password);
+
+            // The code is shown once, so it goes wherever signing in ended, with why when it failed.
+            bool signedIn = Screen == "Characters";
+            string next = Status;
+            if (!signedIn)
+            {
+                Screen = "Login";
+            }
+
+            string created = string.IsNullOrEmpty(result.RecoveryCode)
+                ? Context.Texts.Local("ui.register.created", "Account created.")
                 : Context.Texts.Format(
                     "ui.register.created_recovery",
-                    "Account created. Recovery code (shown once): {0}. Log in to play.",
+                    "Account created. Recovery code (shown once): {0}.",
                     result.RecoveryCode);
+            Status = next.Length == 0 ? created : created + " " + next;
         });
     }
 
@@ -590,7 +600,9 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
     }
 
     /// <summary>Signs in and moves to the character screen.</summary>
-    public void LogIn(string user, string password) => Run(async () =>
+    public void LogIn(string user, string password) => Run(() => SignInAsync(user, password));
+
+    private async Task SignInAsync(string user, string password)
     {
         _party.Clear();
         Status = Context.Texts.Local("ui.login.signing_in", "Signing in...");
@@ -606,7 +618,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
             ? Context.Texts.Local("ui.login.no_characters", "Create your first character.")
             : string.Empty;
         Screen = "Characters";
-    });
+    }
 
     /// <summary>Enters the world with one character.</summary>
     /// <param name="name">The character name, or <see langword="null"/> for the selected one.</param>
