@@ -1,9 +1,9 @@
-using CryBits.Client.World;
+using CryBits.Rendering.Effects;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
-namespace CryBits.Client.Tests;
+namespace CryBits.Rendering.Tests.Effects;
 
 public sealed class HitFeelTests
 {

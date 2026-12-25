@@ -9,6 +9,9 @@ using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions.Forms;
+using CryBits.Editor.Panels.Effects;
+using CryBits.Editor.Panels.Text;
+using CryBits.Editor.Rendering;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
@@ -254,15 +257,19 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     private ImmutableArray<Diagnostic> _diagnostics = [];
     private bool _disposed;
     private bool _reloading;
+    private EffectPreset _preset = EffectPreset.All[0];
+    private string _search = string.Empty;
 
     /// <summary>Creates the Definitions module.</summary>
     /// <param name="assetName">Maps an asset identity to the file name shown in pickers.</param>
     /// <param name="registry">The form registry; the editor default when <see langword="null"/>.</param>
     /// <param name="assetThumbnail">Maps an asset identity to an image file preview.</param>
+    /// <param name="images">The pictures of the open game, for the effect preview.</param>
     public DefinitionEditorViewModel(
         Func<AssetId, string?>? assetName = null,
         DefinitionFormRegistry? registry = null,
-        Func<AssetId, string?>? assetThumbnail = null)
+        Func<AssetId, string?>? assetThumbnail = null,
+        EditorAssetImageSource? images = null)
         : base(
             "definitions",
             "Definitions",
@@ -271,6 +278,9 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         _registry = registry ?? DefinitionFormRegistry.Default;
         _assetName = assetName;
         _assetThumbnail = assetThumbnail;
+        EffectPreview = new EffectPreviewViewModel(
+            () => (_draft, IsEffectKind ? VisualEffectForm?.Record as VisualEffectDefinition : null),
+            images ?? EditorAssetImageSource.Empty);
         ClassForm = new DefinitionForm(typeof(ClassDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         ItemForm = new DefinitionForm(typeof(ItemDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         NpcForm = new DefinitionForm(typeof(NpcDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
@@ -304,6 +314,8 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         NewCommand = new RelayCommand(StartNew, () => _session is not null);
         SaveCommand = new RelayCommand(Save, () => _session is not null);
         DeleteCommand = new RelayCommand(Delete, () => _session is not null && SelectedDefinition is not null);
+        NewFromPresetCommand = new RelayCommand(NewFromPreset, () => _session is not null);
+        DuplicateCommand = new RelayCommand(Duplicate, () => _session is not null && SelectedDefinition is not null);
     }
 
     /// <summary>Raised when the module's form diagnostics changed.</summary>
@@ -311,6 +323,48 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
     /// <summary>Raised after the module staged a typed edit, so the shell can start validation.</summary>
     public event EventHandler? EditStaged;
+
+    /// <summary>The effects a new one can start from.</summary>
+    public IReadOnlyList<EffectPreset> EffectPresets => EffectPreset.All;
+
+    /// <summary>The preset <see cref="NewFromPresetCommand"/> copies.</summary>
+    public EffectPreset SelectedPreset
+    {
+        get => _preset;
+        set
+        {
+            // A list being rebuilt reports no choice for a moment.
+            if (value is not null)
+            {
+                SetProperty(ref _preset, value);
+            }
+        }
+    }
+
+    /// <summary>Adds an effect made from the chosen preset.</summary>
+    public RelayCommand NewFromPresetCommand { get; }
+
+    /// <summary>Adds a copy of the selected effect.</summary>
+    public RelayCommand DuplicateCommand { get; }
+
+    /// <summary>Lists only the definitions whose name has this in it.</summary>
+    public string Search
+    {
+        get => _search;
+        set
+        {
+            if (SetProperty(ref _search, value ?? string.Empty))
+            {
+                Reload(reloadForm: false);
+            }
+        }
+    }
+
+    /// <summary>The live preview of the visual effect being edited.</summary>
+    public EffectPreviewViewModel EffectPreview { get; }
+
+    /// <summary>Whether visual effects are being edited.</summary>
+    public bool IsEffectKind => _kind == DefinitionEditorKind.VisualEffect;
 
     /// <summary>The definition kinds the module can author, including definition types modules add.</summary>
     public IReadOnlyList<DefinitionEditorKind> Kinds => _kinds;
@@ -350,6 +404,8 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             if (SetProperty(ref _kind, value))
             {
                 _selected = null;
+                _search = string.Empty;
+                OnPropertyChanged(nameof(Search));
                 OnPropertyChanged(nameof(SelectedDefinition));
                 OnPropertyChanged(nameof(SelectedKindIndex));
                 RaiseKindFlags();
@@ -704,6 +760,48 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         }
     }
 
+    private void NewFromPreset()
+    {
+        Search = string.Empty;
+        AddEffect(SelectedPreset.Template, SelectedPreset.Name);
+    }
+
+    private void Duplicate()
+    {
+        if (SelectedDefinition is { } selection && VisualEffectForm.Record is VisualEffectDefinition effect)
+        {
+            Search = string.Empty;
+            AddEffect(effect, selection.Label + " copy");
+        }
+    }
+
+    // A new effect with its own name, as one step to undo.
+    private void AddEffect(VisualEffectDefinition template, string name)
+    {
+        if (_session is null || _draft is null || !IsEffectKind)
+        {
+            return;
+        }
+
+        // Two effects with one name cannot be told apart where one is chosen.
+        var stem = name;
+        for (var number = 2; _definitions.Any(entry => entry.Label == name); number++)
+        {
+            name = FormattableString.Invariant($"{stem} {number}");
+        }
+
+        var (key, text) = GameText.Write(_draft.Localization, LocalizationKey.Empty, name, "effect", "name");
+        var id = Guid.CreateVersion7();
+        var added = DefinitionForm.DefinitionEditFactory.Add(
+            typeof(VisualEffectDefinition),
+            template with { Id = new ContentId<VisualEffectDefinition>(id), Name = key });
+        _session.ApplyAll(text is null ? [added] : [text, added]);
+        Reload(reloadForm: false);
+        SelectedDefinition = _definitions.FirstOrDefault(entry => entry.Id == id) ?? SelectedDefinition;
+        Status = FormattableString.Invariant($"Added {name}.");
+        EditStaged?.Invoke(this, EventArgs.Empty);
+    }
+
     /// <summary>Stages a remove edit for the selected definition.</summary>
     public void Delete()
     {
@@ -863,6 +961,15 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             if (_draft is not null)
             {
                 PopulateEntries(_draft);
+                for (var index = _definitions.Count - 1; index >= 0; index--)
+                {
+                    // The one being edited stays, whatever its name becomes.
+                    if (!_definitions[index].Label.Contains(_search, StringComparison.CurrentCultureIgnoreCase)
+                        && _definitions[index].Id != previousId)
+                    {
+                        _definitions.RemoveAt(index);
+                    }
+                }
             }
         }
         finally
@@ -1400,6 +1507,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
     private void RaiseKindFlags()
     {
+        OnPropertyChanged(nameof(IsEffectKind));
         OnPropertyChanged(nameof(IsClassKind));
         OnPropertyChanged(nameof(IsItemKind));
         OnPropertyChanged(nameof(IsNpcKind));
@@ -1608,6 +1716,8 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
     private void RaiseCommandStates()
     {
+        NewFromPresetCommand.RaiseCanExecuteChanged();
+        DuplicateCommand.RaiseCanExecuteChanged();
         NewCommand.RaiseCanExecuteChanged();
         SaveCommand.RaiseCanExecuteChanged();
         DeleteCommand.RaiseCanExecuteChanged();
