@@ -137,5 +137,4 @@ Each placement needs its own `key`. Keep it: what a player has done with a copy 
 
 ## Not yet
 
-Monsters and projectiles are not stopped by blocking events, and events themselves do not move. No
-command spawns, removes or hides an NPC yet. Music chosen by an event is forgotten if the player logs out.
+Monsters and projectiles are not stopped by blocking events, and events themselves do not move. Music chosen by an event is forgotten if the player logs out.
