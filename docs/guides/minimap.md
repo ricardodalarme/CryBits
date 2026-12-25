@@ -23,6 +23,9 @@ finished quest stay on the edge when they are out of view and point the way.
 Right click the minimap to put your own mark down, and again on it to take it away. `+`, `-` and the
 mouse wheel zoom.
 
+Zoom and round or square are also in the Options window (`O`), and are saved with your other options.
+The minimap itself has no buttons.
+
 ## What a player is told
 
 The server lists, twice a second and only when something changed, the party members on your map,

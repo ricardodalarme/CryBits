@@ -55,6 +55,8 @@ public sealed class MinimapWindowTests
             ClientOptions reloaded = store.Load();
             Assert.Equal(ClientOptions.MaximumMinimapZoom, reloaded.MinimapZoom);
             Assert.True(reloaded.MinimapRound);
+            Assert.Equal("Minimap zoom: 4", screens.Bindings.Values["settings.minimap_zoom"]());
+            Assert.Equal("Minimap: round", screens.Bindings.Values["settings.minimap_shape"]());
 
             for (var i = 0; i < 6; i++)
             {
@@ -168,7 +170,7 @@ public sealed class MinimapWindowTests
         var minimap = RectOf("Minimap");
         Assert.True(Contains(screen, minimap));
 
-        string[] children = ["MinimapCanvas", "MinimapZoomOut", "MinimapZoomIn", "MinimapShapeButton"];
+        string[] children = ["MinimapCanvas"];
         foreach (string child in children)
         {
             Assert.True(Contains(minimap, RectOf(child)), child);

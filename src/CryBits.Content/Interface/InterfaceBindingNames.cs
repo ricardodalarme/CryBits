@@ -138,6 +138,8 @@ public static class InterfaceBindingNames
         "settings.ambient",
         "settings.effects",
         "settings.flashing",
+        "settings.minimap_shape",
+        "settings.minimap_zoom",
         "settings.music",
         "settings.mute",
         "settings.scale",
