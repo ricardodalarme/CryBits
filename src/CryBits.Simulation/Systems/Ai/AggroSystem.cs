@@ -299,6 +299,7 @@ public sealed class AggroSystem : ISystem
                 || !world.Has<VitalsComponent>(foe)
                 || world.Read<VitalsComponent>(foe).IsDead
                 || HasPendingTransfer(world, foe)
+                || NpcSight.Apart(world, handle, foe)
                 || world.Read<Position>(foe).Map != position.Map
                 || ChebyshevDistance(position.Tile, world.Read<Position>(foe).Tile) > reach)
             {
