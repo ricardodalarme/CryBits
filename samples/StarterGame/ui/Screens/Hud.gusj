@@ -2030,7 +2030,7 @@
           "Name": "InventoryButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -112.0
+          "ValueAsFloat": -78.0
         },
         {
           "Name": "InventoryButton.XUnits",
@@ -2102,7 +2102,7 @@
           "Name": "EquipmentButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -112.0
+          "ValueAsFloat": -78.0
         },
         {
           "Name": "EquipmentButton.XUnits",
@@ -2174,7 +2174,7 @@
           "Name": "CharacterButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -78.0
+          "ValueAsFloat": -44.0
         },
         {
           "Name": "CharacterButton.XUnits",
@@ -9750,7 +9750,7 @@
           "Name": "PartyButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -78.0
+          "ValueAsFloat": -44.0
         },
         {
           "Name": "PartyButton.XUnits",
@@ -9822,7 +9822,7 @@
           "Name": "TradeButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -44.0
+          "ValueAsFloat": -10.0
         },
         {
           "Name": "TradeButton.XUnits",
@@ -9894,7 +9894,7 @@
           "Name": "SettingsButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -44.0
+          "ValueAsFloat": -10.0
         },
         {
           "Name": "SettingsButton.XUnits",
@@ -9955,78 +9955,6 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "rpg.toggle_settings"
-        },
-        {
-          "Name": "KeyBindingsButton.X",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": -10.0
-        },
-        {
-          "Name": "KeyBindingsButton.Y",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": -10.0
-        },
-        {
-          "Name": "KeyBindingsButton.XUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 4
-        },
-        {
-          "Name": "KeyBindingsButton.XOrigin",
-          "Type": "HorizontalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 2
-        },
-        {
-          "Name": "KeyBindingsButton.YUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 5
-        },
-        {
-          "Name": "KeyBindingsButton.YOrigin",
-          "Type": "VerticalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 2
-        },
-        {
-          "Name": "KeyBindingsButton.Width",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 122.0
-        },
-        {
-          "Name": "KeyBindingsButton.WidthUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "KeyBindingsButton.Height",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 28.0
-        },
-        {
-          "Name": "KeyBindingsButton.HeightUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "KeyBindingsButton.Text",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": ""
-        },
-        {
-          "Name": "KeyBindingsButton.ActionName",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "rpg.toggle_key_bindings"
         },
         {
           "Name": "ChatBox.ValueName",
@@ -10111,12 +10039,6 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "hud.settings_button"
-        },
-        {
-          "Name": "KeyBindingsButton.ValueName",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "hud.keys_button"
         },
         {
           "Name": "SettingsScaleButton.ValueName",
@@ -13911,7 +13833,7 @@
           "Name": "SpellsButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -146.0
+          "ValueAsFloat": -112.0
         },
         {
           "Name": "SpellsButton.XUnits",
@@ -15205,10 +15127,6 @@
     },
     {
       "Name": "SettingsButton",
-      "BaseType": "Controls/ButtonStandard"
-    },
-    {
-      "Name": "KeyBindingsButton",
       "BaseType": "Controls/ButtonStandard"
     },
     {

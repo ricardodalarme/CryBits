@@ -51,7 +51,6 @@ public static class InterfaceBindingNames
         "hud.keybindings_next",
         "hud.keybindings_prev",
         "hud.keybindings_reset",
-        "hud.keys_button",
         "hud.party_button",
         "hud.quest_log_title",
         "hud.settings_button",

@@ -6,6 +6,15 @@ namespace CryBits.Client.Tests.Input;
 public sealed class InputActionMapTests
 {
     [Fact]
+    public void A_saved_file_that_still_names_the_key_screen_keeps_its_other_bindings()
+    {
+        InputActionMap map = InputActionMap.Parse("Attack = Q\nKeyBindings = K");
+
+        Assert.Equal(InputControl.Q, Assert.Single(map[InputAction.Attack].ToArray()).Control);
+        Assert.DoesNotContain(InputControl.K, map.BoundActions.SelectMany(action => map[action].ToArray()).Select(binding => binding.Control));
+    }
+
+    [Fact]
     public void Default_bindings_include_dropping_an_item()
     {
         Assert.True(InputActionMap.Default.IsBound(InputAction.DropItem));
