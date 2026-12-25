@@ -3,6 +3,7 @@
     {
       "id": "0b1de99b-9414-59df-a0c0-9fbb9833456c",
       "weapon": {
+        "swingVisual": "e27f0000-0000-4000-8000-000000000011",
         "impactVisual": "e27f0000-0000-4000-8000-000000000008"
       },
       "name": "item.short_sword.name",
@@ -145,6 +146,7 @@
       ],
       "effects": [],
       "weapon": {
+        "swingVisual": "e27f0000-0000-4000-8000-000000000011",
         "impactVisual": "e27f0000-0000-4000-8000-000000000008",
         "shape": "circle",
         "rangeTiles": 1,
@@ -174,6 +176,7 @@
       ],
       "effects": [],
       "weapon": {
+        "swingVisual": "e27f0000-0000-4000-8000-000000000011",
         "impactVisual": "e27f0000-0000-4000-8000-000000000008",
         "shape": "line",
         "rangeTiles": 2,
@@ -449,6 +452,7 @@
       ],
       "effects": [],
       "weapon": {
+        "swingVisual": "e27f0000-0000-4000-8000-000000000011",
         "impactVisual": "e27f0000-0000-4000-8000-000000000008",
         "shape": "arc",
         "rangeTiles": 1,

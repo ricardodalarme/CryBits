@@ -1,6 +1,14 @@
 {
   "locale": "en",
   "entries": {
+    "effect.appear_swirl.name": "Appearing swirl",
+    "effect.block_spark.name": "Block spark",
+    "effect.critical_stars.name": "Critical stars",
+    "effect.death_puff.name": "Death puff",
+    "effect.level_up.name": "Level up",
+    "effect.pickup_glint.name": "Pickup glint",
+    "effect.weapon_swing.name": "Weapon swing",
+    "effect.whirlwind.name": "Whirlwind",
     "effect.arrow_hit.name": "Arrow hit",
     "effect.ember_trail.name": "Ember trail",
     "effect.gathering_flame.name": "Gathering flame",

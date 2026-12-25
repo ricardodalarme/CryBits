@@ -80,6 +80,7 @@
     {
       "id": "e2201000-0000-4000-8000-000000000004",
       "name": "spell.whirlwind.name",
+      "castVisual": "e27f0000-0000-4000-8000-000000000018",
       "description": "spell.whirlwind.description",
       "key": "whirlwind",
       "icon": "5f58d055-b5f5-506f-9cdc-3785a31fca5a",
