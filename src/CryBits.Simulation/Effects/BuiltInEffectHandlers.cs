@@ -1,3 +1,4 @@
+using CryBits.Contracts.Movement.Free;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
@@ -613,42 +614,66 @@ internal sealed class DashEffectHandler : IEffectHandler<DashEffect>
             return false;
         }
 
-        var position = world.Read<Position>(context.Target);
-        var (stepX, stepY) = position.Facing switch
-        {
-            Direction.Up => (0, -1),
-            Direction.Left => (-1, 0),
-            Direction.Right => (1, 0),
-            _ => (0, 1),
-        };
-        var collision = new MapCatalogCollision(context.Content.Maps);
-        var reached = position.World;
-        for (var tiles = 1; tiles <= effect.Tiles; tiles++)
-        {
-            var next = new WorldPosition(
-                position.World.X + (stepX * tiles * WorldUnits.PerTile),
-                position.World.Y + (stepY * tiles * WorldUnits.PerTile));
-            if (collision.IsBlocked(position.Map, next.ToTile())
-                || !AttackGeometry.HasLineOfSight(collision, position.Map, reached, next))
-            {
-                break;
-            }
-
-            reached = next;
-        }
-
-        if (reached == position.World)
+        // Whoever is held fast, or asked something by an event, goes nowhere.
+        var views = world.Has<EventViews>(context.Target) ? world.Read<EventViews>(context.Target) : default;
+        if (views.Prompt.IsOpen
+            || StatusRules.HasRestriction(context.Content, world, context.Target, StatusRestriction.CannotMove))
         {
             return false;
         }
 
-        var to = position with { World = reached };
-        using (var write = world.Write<Position>(context.Target))
+        var position = world.Read<Position>(context.Target);
+        var heading = position.Facing switch
         {
-            write.Value = to;
+            Direction.Up => Heading.Up,
+            Direction.Left => Heading.Left,
+            Direction.Right => Heading.Right,
+            _ => Heading.Down,
+        };
+
+        // The walls walking uses, so a dash ends where a walk could.
+        var map = new MapWalls(new MapCatalogCollision(context.Content.Maps), position.Map);
+        IWallGrid walls = world.Has<EventViews>(context.Target)
+            ? new EventWalls().Set(map, context.Content, views)
+            : map;
+
+        var moved = false;
+        for (var tiles = 0; tiles < effect.Tiles; tiles++)
+        {
+            var at = world.Read<Position>(context.Target);
+            var reached = FreeMovementKernel.Move(
+                walls, at.World, CharacterBody.Box, heading, WorldUnits.PerTile, cornerNudge: 0).Position;
+            if (reached == at.World)
+            {
+                break;
+            }
+
+            var to = at with { World = reached };
+            using (var write = world.Write<Position>(context.Target))
+            {
+                write.Value = to;
+            }
+
+            SpatialIndexSync.Reconcile(world, context.Spatial, context.Target, at, to);
+            moved = true;
+            if (to.Tile != at.Tile
+                && world.Has<PlayerProfile>(context.Target)
+                && WarpTiles.TryFollow(
+                    world,
+                    context.Content,
+                    context.Tick,
+                    context.Spatial,
+                    context.Events,
+                    context.Variables,
+                    context.Parties,
+                    DeterministicRandom.Create(context.RandomSeed),
+                    context.Target,
+                    to))
+            {
+                break;
+            }
         }
 
-        SpatialIndexSync.Reconcile(world, context.Spatial, context.Target, position, to);
-        return true;
+        return moved;
     }
 }

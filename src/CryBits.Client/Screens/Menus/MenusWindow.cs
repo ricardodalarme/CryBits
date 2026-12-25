@@ -503,7 +503,14 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
                 return;
             }
 
-            await SignInAsync(user, password);
+            try
+            {
+                await SignInAsync(user, password);
+            }
+            catch (Exception failure)
+            {
+                Status = failure.GetBaseException().Message;
+            }
 
             // The code is shown once, so it goes wherever signing in ended, with why when it failed.
             bool signedIn = Screen == "Characters";

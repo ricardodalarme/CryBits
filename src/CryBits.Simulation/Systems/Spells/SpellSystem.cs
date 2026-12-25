@@ -249,6 +249,13 @@ public sealed class SpellSystem : ISystem
             return false;
         }
 
+        if (spell.CasterEffects.Any(static effect => effect is DashEffect)
+            && StatusRules.HasRestriction(context.Content, world, caster, StatusRestriction.CannotMove))
+        {
+            reason = CommandRejectionReason.StatusPrevented;
+            return false;
+        }
+
         if (world.Read<Casting>(caster).IsCasting)
         {
             reason = CommandRejectionReason.AlreadyCasting;
