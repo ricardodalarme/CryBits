@@ -17,6 +17,27 @@ public sealed record ReferenceUsage(string Source, string Kind, string Id);
 
 public sealed partial class ContentProject
 {
+    /// <summary>Finds every built-in definition or map of a snapshot that uses a localization key.</summary>
+    /// <param name="snapshot">The content to search.</param>
+    /// <param name="key">The localization key looked for.</param>
+    /// <returns>One use for each root document that references the key.</returns>
+    public static IReadOnlyList<ReferenceUsage> UsesOfLocalizationKey(ContentSnapshot snapshot, LocalizationKey key)
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        if (key.IsEmpty)
+        {
+            return [];
+        }
+
+        var references = new List<ReferenceUsage>();
+        foreach (var root in Roots(snapshot))
+        {
+            Walk(root, root.Value, null, 0, value => value is LocalizationKey candidate && candidate == key, references);
+        }
+
+        return [.. references.DistinctBy(static usage => (usage.Kind, usage.Id))];
+    }
+
     /// <summary>Finds every built-in definition of a snapshot that names one definition.</summary>
     /// <param name="snapshot">The content to search.</param>
     /// <param name="id">The definition looked for.</param>

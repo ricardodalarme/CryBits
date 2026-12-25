@@ -18,23 +18,34 @@ public sealed class ReadyObjectTests : IDisposable
 
     [Theory]
     [InlineData(ReadyObjectKind.Chest)]
+    [InlineData(ReadyObjectKind.DailyChest)]
+    [InlineData(ReadyObjectKind.SharedChest)]
     [InlineData(ReadyObjectKind.Sign)]
     [InlineData(ReadyObjectKind.Spikes)]
     [InlineData(ReadyObjectKind.LockedDoor)]
     [InlineData(ReadyObjectKind.Lever)]
     [InlineData(ReadyObjectKind.Gate)]
     [InlineData(ReadyObjectKind.Welcome)]
-    public async Task An_object_is_placed_saved_and_removed_across_reopening(ReadyObjectKind kind)
+    [InlineData(ReadyObjectKind.Teleporter)]
+    [InlineData(ReadyObjectKind.Rest)]
+    [InlineData(ReadyObjectKind.RespawnShrine)]
+    [InlineData(ReadyObjectKind.Pickup)]
+    public async Task An_object_is_placed_saved_and_removed_without_leaving_text_keys_behind(ReadyObjectKind kind)
     {
-        var events = Events();
-        var placed = Placed();
-        var warnings = Problems();
+        var snapshot = ProjectFolder.Open(_game).Snapshot;
+        var events = snapshot.Definitions.Events.Items.Count;
+        var placed = snapshot.Maps.Items[0].Definition.Events.Length;
+        var warnings = ContentValidator.Validate(snapshot).Diagnostics.Count;
+        var textKeys = LocalizationEntryCount();
         var tile = new TilePosition(2, 2);
         var form = new ReadyObject(kind)
         {
-            Item = ProjectFolder.Open(_game).Snapshot.Definitions.Items.Items[0].Id,
+            Item = snapshot.Definitions.Items.Items[0].Id,
             Text = "Hello there.",
             Switch = "north gate",
+            Seconds = 15,
+            TargetMap = snapshot.Maps.Items[0].Definition.Id,
+            TargetPosition = new TilePosition(5, 5),
         };
 
         await Save(content =>
@@ -52,18 +63,122 @@ public sealed class ReadyObjectTests : IDisposable
 
         Assert.Equal(events, Events());
         Assert.Equal(placed, Placed());
+        Assert.Equal(textKeys, LocalizationEntryCount());
     }
 
     [Fact]
-    public void A_chest_without_content_is_refused()
+    public async Task A_beginner_places_a_locked_chest_and_its_key_without_opening_a_command_list()
+    {
+        var folder = ProjectFolder.Open(_game);
+        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        using var editor = new MapEditorViewModel();
+        editor.AttachSession(session);
+
+        // Step 1: pick Pickup, choose the key item (item 0), place it at (2, 2).
+        editor.ActiveTool = MapToolKind.Object;
+        editor.ObjectKindIndex = (int)ReadyObjectKind.Pickup;
+        editor.ObjectItemIndex = 0;
+        editor.ObjectSeconds = 45;
+        Assert.True(editor.PlaceObject(new TilePosition(2, 2)), editor.Status);
+
+        // Step 2: pick Chest, choose the reward item (item 1) and the key item (key choice 1 = item 0), place at (3, 2).
+        editor.ObjectKindIndex = (int)ReadyObjectKind.Chest;
+        editor.ObjectItemIndex = 1;
+        editor.ObjectKeyIndex = 1;
+        Assert.True(editor.PlaceObject(new TilePosition(3, 2)), editor.Status);
+
+        var saved = await session.SaveAsync(TestContext.Current.CancellationToken);
+        Assert.Equal(EditorSaveOutcome.Saved, saved.Outcome);
+
+        var reopened = ProjectFolder.Open(_game).Snapshot;
+        Assert.DoesNotContain(
+            ContentValidator.Validate(reopened).Diagnostics,
+            static d => d.Severity == CryBits.Core.Diagnostics.DiagnosticSeverity.Error);
+
+        var map = reopened.Maps.Items[0].Definition;
+        var keyEvent = reopened.Definitions.Events.Get(map.Events.Single(e => e.Position == new TilePosition(2, 2)).Event);
+        var chestEvent = reopened.Definitions.Events.Get(map.Events.Single(e => e.Position == new TilePosition(3, 2)).Event);
+
+        Assert.Equal(2, keyEvent.Pages.Length);
+        Assert.Equal(EventTrigger.Enter, keyEvent.Pages[0].Trigger);
+        Assert.Equal(3, chestEvent.Pages.Length);
+        var keyCondition = Assert.Single(chestEvent.Pages[1].Conditions.OfType<HasItemCondition>());
+        var pickedItem = Assert.Single(
+            keyEvent.Pages[0].Commands.OfType<EffectsCommand>().Single().Effects.OfType<GiveItemEffect>());
+        Assert.Equal(pickedItem.Item, keyCondition.Item);
+    }
+
+    [Fact]
+    public void The_form_hides_every_field_that_a_kind_ignores()
+    {
+        var folder = ProjectFolder.Open(_game);
+        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        using var editor = new MapEditorViewModel();
+        editor.AttachSession(session);
+
+        editor.ObjectKindIndex = (int)ReadyObjectKind.Sign;
+        Assert.False(editor.ObjectShowsItem);
+        Assert.False(editor.ObjectShowsKey);
+        Assert.False(editor.ObjectShowsAmount);
+        Assert.False(editor.ObjectShowsSeconds);
+        Assert.False(editor.ObjectShowsTarget);
+        Assert.False(editor.ObjectShowsSwitch);
+        Assert.True(editor.ObjectShowsText);
+        Assert.True(editor.ObjectShowsPicture);
+        Assert.False(editor.ObjectShowsPictureAfter);
+
+        editor.ObjectKindIndex = (int)ReadyObjectKind.Spikes;
+        Assert.False(editor.ObjectShowsItem);
+        Assert.True(editor.ObjectShowsAmount);
+        Assert.Equal("Damage", editor.ObjectAmountLabel);
+        Assert.False(editor.ObjectShowsText);
+        Assert.False(editor.ObjectShowsPictureAfter);
+
+        editor.ObjectKindIndex = (int)ReadyObjectKind.Teleporter;
+        Assert.True(editor.ObjectShowsTarget);
+        Assert.False(editor.ObjectShowsItem);
+        Assert.False(editor.ObjectShowsAmount);
+        Assert.False(editor.ObjectShowsText);
+        Assert.False(editor.ObjectShowsPictureAfter);
+
+        editor.ObjectKindIndex = (int)ReadyObjectKind.Welcome;
+        Assert.True(editor.ObjectShowsItem);
+        Assert.True(editor.ObjectShowsAmount);
+        Assert.True(editor.ObjectShowsText);
+        Assert.False(editor.ObjectShowsPicture);
+        Assert.False(editor.ObjectShowsPictureAfter);
+
+        editor.ObjectKindIndex = (int)ReadyObjectKind.Pickup;
+        Assert.True(editor.ObjectShowsItem);
+        Assert.False(editor.ObjectShowsKey);
+        Assert.True(editor.ObjectShowsAmount);
+        Assert.True(editor.ObjectShowsSeconds);
+        Assert.True(editor.ObjectShowsPicture);
+        Assert.False(editor.ObjectShowsPictureAfter);
+    }
+
+    [Fact]
+    public void A_chest_without_content_and_a_self_teleporter_are_refused()
     {
         var content = ProjectFolder.Open(_game).Snapshot;
+        var map = content.Maps.Items[0].Definition;
 
-        var (edits, problem) = ReadyObjects.Place(
-            content, content.Maps.Items[0].Definition, new TilePosition(2, 2), new ReadyObject(ReadyObjectKind.Chest));
+        var (chestEdits, chestProblem) = ReadyObjects.Place(
+            content, map, new TilePosition(2, 2), new ReadyObject(ReadyObjectKind.Chest));
+        Assert.Empty(chestEdits);
+        Assert.NotNull(chestProblem);
 
-        Assert.Empty(edits);
-        Assert.NotNull(problem);
+        var (warpEdits, warpProblem) = ReadyObjects.Place(
+            content,
+            map,
+            new TilePosition(2, 2),
+            new ReadyObject(ReadyObjectKind.Teleporter)
+            {
+                TargetMap = map.Id,
+                TargetPosition = new TilePosition(2, 2),
+            });
+        Assert.Empty(warpEdits);
+        Assert.NotNull(warpProblem);
     }
 
     [Fact]
@@ -94,6 +209,9 @@ public sealed class ReadyObjectTests : IDisposable
 
     private int Problems() => ContentValidator.Validate(ProjectFolder.Open(_game).Snapshot).Diagnostics.Count;
 
+    private int LocalizationEntryCount() =>
+        ProjectFolder.Open(_game).Snapshot.Localization.Locales.Values.Sum(static locale => locale.Entries.Count);
+
     private async Task Save(
         Func<ContentSnapshot, IReadOnlyList<WorkspaceEdit>> edits)
     {
@@ -101,6 +219,11 @@ public sealed class ReadyObjectTests : IDisposable
         using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         session.ApplyAll([.. edits(folder.Snapshot)], false);
         var saved = await session.SaveAsync(TestContext.Current.CancellationToken);
-        Assert.True(saved.Outcome == EditorSaveOutcome.Saved, string.Join("; ", ContentValidator.Validate(session.TryGetDraftSnapshot(out var draft) ? draft : folder.Snapshot).Diagnostics.Select(static d => d.Message)));
+        Assert.True(
+            saved.Outcome == EditorSaveOutcome.Saved,
+            string.Join(
+                "; ",
+                ContentValidator.Validate(session.TryGetDraftSnapshot(out var draft) ? draft : folder.Snapshot)
+                    .Diagnostics.Select(static d => d.Message)));
     }
 }
