@@ -278,6 +278,11 @@ public static class ReadyObjects
                 return ([], "Choose a destination tile inside the target map.");
             }
 
+            if (IsTileBlocked(content, targetMap.Definition, targetMap, form.TargetPosition))
+            {
+                return ([], "Choose a destination tile nothing blocks.");
+            }
+
             if (form.TargetMap == map.Id && form.TargetPosition == tile)
             {
                 return ([], "Choose a destination tile different from where the object stands.");

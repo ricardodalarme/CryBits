@@ -477,7 +477,7 @@ internal sealed class WorkspaceFiles
                 { "type": "give_item", "item": "{{CompilerTestWorkspace.ItemId}}", "amount": 1 },
                 { "type": "take_item", "item": "{{CompilerTestWorkspace.ItemId}}", "amount": 1 },
                 { "type": "give_experience", "amount": 25 },
-                { "type": "warp", "map": "{{CompilerTestWorkspace.FirstMapId}}", "position": { "x": 5, "y": 5 } },
+                { "type": "warp", "map": "{{CompilerTestWorkspace.FirstMapId}}", "position": { "x": 4, "y": 4 } },
                 { "type": "apply_status", "status": "burning", "durationTicks": 10 },
                 { "type": "remove_status", "status": "burning" }
               ]

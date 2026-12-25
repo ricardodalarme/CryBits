@@ -215,6 +215,26 @@ public sealed class ReadyObjectTests : IDisposable
     }
 
     [Fact]
+    public void A_teleporter_to_a_tile_nobody_can_stand_on_is_refused()
+    {
+        var content = ProjectFolder.Open(_game).Snapshot;
+        var map = content.Maps.Items[0].Definition;
+        var places = Enumerable.Range(0, 100)
+            .Select(index => ReadyObjects.Place(
+                content,
+                map,
+                new TilePosition(2, 2),
+                new ReadyObject(ReadyObjectKind.Teleporter)
+                {
+                    TargetMap = map.Id,
+                    TargetPosition = new TilePosition(index % 10, index / 10),
+                }))
+            .ToList();
+
+        Assert.Contains(places, placed => placed.Problem == "Choose a destination tile nothing blocks.");
+    }
+
+    [Fact]
     public void The_object_tool_places_one_per_click_and_removes_the_selected_one()
     {
         var folder = ProjectFolder.Open(_game);
