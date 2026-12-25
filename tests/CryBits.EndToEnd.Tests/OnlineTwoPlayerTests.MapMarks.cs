@@ -2,6 +2,8 @@ using CryBits.Client.Events;
 using CryBits.Client.Session;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Rendering.Views;
 using CryBits.Networking.Messages;
 
 namespace CryBits.EndToEnd.Tests;
@@ -92,5 +94,78 @@ public sealed partial class OnlineTwoPlayerTests
             },
             ct);
         Assert.All(wilds.Marks, static mark => Assert.Equal(MapMarkKind.Death, mark.Kind));
+    }
+
+    [Fact]
+    public async Task Marks_of_a_map_left_behind_do_not_come_back_with_it()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        DirectoryInfo folder = BuildGameWithCaveDoorInTheVillage();
+        try
+        {
+            await using var server = await Server.StartAsync(folder, ct);
+            await using LiveClientSession alice = server.Client();
+            await using LiveClientSession bruno = server.Client();
+            ClientEventReader heard = alice.Runtime.Events.Subscribe();
+            ClientEvent latest = default;
+            int Pump()
+            {
+                var read = alice.Pump() + bruno.Pump();
+                while (heard.TryRead(out ClientEvent raised))
+                {
+                    if (raised.Kind == ClientEventKind.MapMarks)
+                    {
+                        latest = raised;
+                    }
+                }
+
+                return read;
+            }
+
+            await JoinAsync(alice, "alice_account", "Alice", ct);
+            await JoinAsync(bruno, "bruno_account", "Bruno", ct);
+            await WaitUntilAsync(() => Sees(alice, bruno) && Sees(bruno, alice), Pump, ct);
+            await alice.PartyInviteAsync(bruno.LocalPlayer.Key, ct);
+            await Task.Delay(200, ct);
+            Pump();
+            await bruno.PartyAcceptAsync(alice.LocalPlayer.Key, ct);
+            await Task.Delay(200, ct);
+            Pump();
+
+            // The cave has no one to mark but the party.
+            await WalkIntoCaveAsync(alice, Pump, ct);
+            await WalkIntoCaveAsync(bruno, Pump, ct);
+            await WaitUntilAsync(
+                () => latest.Map == CaveMap && latest.Marks.Any(static mark => mark.Kind == MapMarkKind.Party),
+                Pump,
+                ct);
+            Guid shared = alice.Zone;
+
+            // Leaving the party sends both outside, where there is nothing to mark either.
+            await alice.PartyLeaveAsync(ct);
+            await WaitUntilAsync(() => latest.Map == WildsMap && latest.Marks.IsEmpty, Pump, ct);
+
+            // Back through the door, into a copy of the same cave that is hers alone.
+            using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            deadline.CancelAfter(TimeSpan.FromSeconds(30));
+            WorldPosition door = new TilePosition(30, 4).ToWorldCenter();
+            while (alice.Runtime.Synchronizer.World.CurrentMap == WildsMap)
+            {
+                if (alice.Runtime.Synchronizer.World.TryGet(alice.LocalPlayer.Key, out ReplicaEntity? self))
+                {
+                    await StepAsync(alice, door with { Y = self.Position.World.Y - 1024 }, deadline.Token);
+                }
+
+                await Task.Delay(33, deadline.Token);
+                Pump();
+            }
+
+            await WaitUntilAsync(() => latest.Map == CaveMap && latest.Marks.IsEmpty, Pump, deadline.Token);
+            Assert.NotEqual(shared, alice.Zone);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
     }
 }

@@ -112,7 +112,7 @@ public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
             self.Position.World.X + (int)((across - 0.5f) * span),
             self.Position.World.Y + (int)((down - 0.5f) * span));
 
-        // A twelfth of the view is about the size of the flag on screen.
+        // Within a twenty-fourth of the view either way, about the size of the flag on screen.
         _marks.ToggleOwn(at, span / 24);
     }
 

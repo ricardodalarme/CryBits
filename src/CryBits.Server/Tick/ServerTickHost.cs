@@ -1187,7 +1187,7 @@ public sealed partial class ServerTickHost :
 
         _keyframeRequests.Remove(id);
         _partyRosters.Remove(id);
-        _mapMarks.Remove(id);
+        // The map marks told stay remembered: the client still holds them, so a new place with none must say so.
         _ = _interest.UnregisterObserver(id);
         ReleaseBuilders(id);
         actor.Observer.EnterZone(target.Id);
