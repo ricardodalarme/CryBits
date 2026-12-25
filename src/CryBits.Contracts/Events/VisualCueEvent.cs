@@ -13,6 +13,7 @@ namespace CryBits.Contracts.Events;
 /// <param name="Tick">When.</param>
 /// <param name="Source">The character who caused it, where a beam starts, or none.</param>
 /// <param name="OnBlow">Whether it waits for the swing of <paramref name="Source"/> to land.</param>
+/// <param name="Swing">Whether it is the swing of a weapon, which its own player has already seen.</param>
 public readonly record struct VisualCueEvent(
     EntityHandle Entity,
     ContentId<VisualEffectDefinition> Visual,
@@ -20,4 +21,5 @@ public readonly record struct VisualCueEvent(
     WorldPosition At,
     Tick Tick,
     EntityHandle Source = default,
-    bool OnBlow = false);
+    bool OnBlow = false,
+    bool Swing = false);

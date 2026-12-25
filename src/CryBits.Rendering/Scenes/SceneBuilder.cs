@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Contracts.Events;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
@@ -255,6 +256,8 @@ public sealed class SceneBuilder
                 continue;
             }
 
+            var tint = StatusTint(entity);
+            var flash = request.Flash?.Invoke(entity) ?? 0;
             for (var index = 0; index < layers.Length; index++)
             {
                 ResolvedLookLayer resolved = layers[index];
@@ -270,9 +273,10 @@ public sealed class SceneBuilder
                     resolved.Sheet,
                     resolved.Destination,
                     resolved.Source,
-                    resolved.Tint,
+                    Multiply(resolved.Tint, tint),
                     index,
-                    resolved.Mirrored));
+                    resolved.Mirrored,
+                    flash));
             }
         }
 
@@ -310,8 +314,48 @@ public sealed class SceneBuilder
                 draw.YSort,
                 draw.Tint,
                 draw.Mirrored ? SpriteFlip.Horizontal : SpriteFlip.None));
+
+            // Adding the picture to itself again brightens the character, whatever its colours.
+            if (draw.Flash > 0)
+            {
+                builder.Add(new DrawSprite(
+                    draw.Asset,
+                    draw.Destination,
+                    draw.Source,
+                    draw.Layer,
+                    draw.YSort,
+                    new Rgba(255, 255, 255, draw.Flash),
+                    draw.Mirrored ? SpriteFlip.Horizontal : SpriteFlip.None)
+                {
+                    Additive = true,
+                });
+            }
         }
     }
+
+    // The colour of the first status that has one, at half strength so the character stays readable.
+    private Rgba StatusTint(ReplicaEntity entity)
+    {
+        foreach (var status in entity.ActiveStatuses.Entries)
+        {
+            if (_definitions is not null && _definitions.Get<StatusDefinition>().TryGet(status.StatusId, out var definition)
+                && definition.Tint is { } tint)
+            {
+                static byte Half(byte value) => (byte)((value + 255) / 2);
+                return new Rgba(Half(tint.R), Half(tint.G), Half(tint.B), 255);
+            }
+        }
+
+        return Rgba.White;
+    }
+
+    private static Rgba Multiply(Rgba one, Rgba other) => other == Rgba.White
+        ? one
+        : new Rgba(
+            (byte)(one.R * other.R / 255),
+            (byte)(one.G * other.G / 255),
+            (byte)(one.B * other.B / 255),
+            one.A);
 
     /// <summary>Returns whether a chunk rectangle overlaps the visible world.</summary>
     /// <param name="coord">The chunk coordinate.</param>
@@ -343,6 +387,7 @@ public sealed class SceneBuilder
     /// <param name="Asset">The sprite asset.</param>
     /// <param name="Destination">The destination rectangle in draw-list space.</param>
     /// <param name="Source">The frame of a character sheet, or the whole image.</param>
+    /// <param name="Flash">How strongly it flashes white.</param>
     /// <param name="Tint">The colour multiplied into the layer.</param>
     /// <param name="SubOrder">The layer order within one entity, breaking ties after the key.</param>
     /// <param name="Mirrored">Whether the picture is flipped left to right.</param>
@@ -355,5 +400,6 @@ public sealed class SceneBuilder
         RectF? Source,
         Rgba Tint,
         int SubOrder,
-        bool Mirrored);
+        bool Mirrored,
+        byte Flash = 0);
 }

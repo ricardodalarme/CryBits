@@ -259,6 +259,7 @@ public sealed class CombatSystem : ISystem
 
         var weapon = WeaponOf(context, world, attacker);
         var profile = AttackOf(context, world, attacker);
+        ImpactCues.On(context, world, profile?.SwingVisual, attacker, attacker, swing: true);
         if (profile is { Shape: WeaponShape.Projectile })
         {
             // A shot travels under the identity of the item, or of the NPC that has no item.

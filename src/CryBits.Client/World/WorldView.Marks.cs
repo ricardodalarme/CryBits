@@ -102,6 +102,19 @@ internal sealed partial class WorldView
         }
     }
 
+    // A stopped character keeps its pose, and its marked steps do not count twice.
+    private void HoldStopped(ulong ticks)
+    {
+        foreach (var key in _feel.Stopped)
+        {
+            _animationCues.Hold(key, ticks);
+            if (_pictures.TryGetValue(key, out var shown) && shown.Since != 0)
+            {
+                _pictures[key] = (shown.Clip, shown.Since + ticks, shown.Picture);
+            }
+        }
+    }
+
     // The attacker starts at once; the number and the flinch wait for the marked step.
     private bool Delayed(in ClientEvent raised)
     {

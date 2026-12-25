@@ -38,6 +38,7 @@ internal sealed partial class WorldView : IDisposable
     private readonly WorldAnimationCues _animationCues = new();
     private readonly VisualStage _visuals;
     private readonly LastingVisuals _lasting;
+    private readonly HitFeel _feel = new();
     private readonly ClientEventReader _events;
     private readonly WorldLabels _labels;
     private readonly Func<PredictionQueue?> _prediction;
@@ -97,7 +98,10 @@ internal sealed partial class WorldView : IDisposable
             var elapsedTicks = (ulong)_animationRemainder;
             _animationRemainder -= elapsedTicks;
             _animationTick += elapsedTicks;
+            HoldStopped(elapsedTicks);
         }
+
+        _feel.Advance(seconds);
 
         _labels.Update(seconds);
         while (_events.TryRead(out ClientEvent raised))
@@ -108,6 +112,7 @@ internal sealed partial class WorldView : IDisposable
                 _shown.Clear();
                 _visuals.Clear();
                 _lasting.Clear();
+                _feel.Clear();
                 _landing.Clear();
                 _pictures.Clear();
             }
@@ -240,7 +245,8 @@ internal sealed partial class WorldView : IDisposable
             Replica = _replica,
             AnimationTick = _animationTick,
             AnimationCue = CueFor,
-            Placement = Placement,
+            Placement = Pushed,
+            Flash = entity => _feel.FlashOf(entity.Key),
             Overlays = overlays.Build(),
         });
         _renderer.Draw(frame);

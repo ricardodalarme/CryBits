@@ -1,3 +1,4 @@
+using VisualEffectMoment = CryBits.Content.Definitions.VisualEffectMoment;
 using CryBits.Server.Composition;
 using System.Collections.Immutable;
 using CryBits.Content.Rules;
@@ -152,6 +153,12 @@ public sealed partial class ServerTickHost :
     private readonly List<EntityHandle> _visibleScratch = [];
     private readonly Dictionary<SessionId, SpawnedCharacter> _spawned = [];
     private readonly Dictionary<EntityKey, SpawnedCharacter> _lingering = [];
+    private readonly List<Arrival> _arrivals = [];
+
+    // Long enough for the newcomer's and the others' snapshots to be out before the effect.
+    private const int ArrivalDelayTicks = 6;
+
+    private readonly record struct Arrival(ZoneId Zone, EntityHandle Who, Position At, long DueTick);
     private readonly HashSet<EntityKey> _unavailableTransferWarnings = [];
     private readonly List<CharacterSpawnTicket> _spawnTickets = [];
     private readonly List<SessionId> _spawnScratch = [];
@@ -1164,6 +1171,7 @@ public sealed partial class ServerTickHost :
         }
 
         _spawned[id] = moved;
+        _arrivals.Add(new Arrival(target.Id, handle, destination, tick.Value + ArrivalDelayTicks));
 
         // The observer leaves with its aliases; replication registers it again in the new zone and the
         // client gets a full snapshot. The persistence binding stays: it is the same character.
@@ -1269,6 +1277,8 @@ public sealed partial class ServerTickHost :
     /// </remarks>
     public EventFanOutResult FanOut(ZoneTickPlan plan, Tick tick)
     {
+        ShowArrivals(plan, tick);
+
         var batch = plan.EventBatch;
         if (batch is null)
         {
@@ -1328,6 +1338,50 @@ public sealed partial class ServerTickHost :
         faulted |= Interlocked.Exchange(ref _fanOutFaultFlag, 0) != 0;
 
         return new EventFanOutResult(consumed, dropped, faulted);
+    }
+
+    // A door to another zone raises no event of the simulation, so the host shows who came through it.
+    private void ShowArrivals(ZoneTickPlan plan, Tick tick)
+    {
+        for (var index = _arrivals.Count - 1; index >= 0; index--)
+        {
+            var arrival = _arrivals[index];
+            if (arrival.Zone != plan.Zone.Id || tick.Value < arrival.DueTick)
+            {
+                continue;
+            }
+
+            _arrivals.RemoveAt(index);
+            if (!plan.Zone.World.Entities.IsAlive(arrival.Who))
+            {
+                continue;
+            }
+
+            var count = SnapshotZoneSessions(plan.Zone.Id);
+            if (_content.Snapshot is not { } content)
+            {
+                continue;
+            }
+
+            foreach (var effect in content.Definitions.VisualEffects.Items)
+            {
+                if (effect.Moment != VisualEffectMoment.Appear)
+                {
+                    continue;
+                }
+
+                var fact = new VisualCueEvent(
+                    arrival.Who, effect.Id, arrival.At.Map, arrival.At.World, tick, arrival.Who);
+                for (var session = 0; session < count; session++)
+                {
+                    if (_observers.TryGetValue(_sessionScratch[session].Id, out var entry)
+                        && entry.Zone == plan.Zone.Id)
+                    {
+                        SendEvent(entry, entry.Emitter.EmitAsync(fact));
+                    }
+                }
+            }
+        }
     }
 
     /// <summary>Offers every type's facts of one tick to one observer, in batch order.</summary>

@@ -92,4 +92,25 @@ public sealed class SheetFrameTests
 
         Assert.DoesNotContain(frame.DrawList.Commands.OfType<DrawSprite>(), command => command.Asset == sprite);
     }
+
+    [Fact]
+    public void A_flashing_character_is_drawn_again_added_on_top()
+    {
+        var sprite = AssetId.New();
+        var assets = new AssetCatalog([new AssetDescriptor(sprite, AssetKind.SpriteSheet, ContentHash.FromUtf8("sheet"), 96, 128, 0, 0, 0, [])]);
+        var replica = SceneFixture.Replica(SceneFixture.Spawn(1, SceneFixture.KeyA, EntityKind.Player, 1, 1, sprite));
+
+        SceneFrame frame = new SceneBuilder(new MapSceneBuilder(assets), assets).Build(new SceneBuildRequest
+        {
+            Map = SceneFixture.Map(new MapId(Guid.NewGuid()), new ChunkCoord(0, 0)),
+            Revision = default,
+            Camera = new CameraView(0, 0, 1, 32, 320, 320),
+            Replica = replica,
+            Flash = static _ => 200,
+        });
+
+        var draws = frame.DrawList.Commands.OfType<DrawSprite>().Where(command => command.Asset == sprite).ToArray();
+        Assert.Equal(2, draws.Length);
+        Assert.Equal((true, (byte)200), (draws[1].Additive, draws[1].Tint.A));
+    }
 }

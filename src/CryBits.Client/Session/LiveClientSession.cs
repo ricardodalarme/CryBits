@@ -1761,6 +1761,15 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
 
                 break;
 
+            case MessageIds.ItemPickedUp:
+                if (TryRead<ItemPickedUp>(frame, out ItemPickedUp picked))
+                {
+                    _runtime.Publish(ClientEvent.PickUp(picked.Tick, KeyFor(picked.Entity)));
+                    _eventCount++;
+                }
+
+                break;
+
             case MessageIds.VisualCue:
                 if (TryRead<VisualCue>(frame, out VisualCue visual))
                 {
@@ -1770,7 +1779,8 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
                         new ContentId<VisualEffectDefinition>(visual.Visual),
                         new WorldPosition(visual.X, visual.Y),
                         visual.From == 0 ? EntityKey.Empty : KeyFor(visual.From),
-                        visual.OnBlow));
+                        visual.OnBlow,
+                        visual.Swing));
                     _eventCount++;
                 }
 

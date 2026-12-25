@@ -93,6 +93,21 @@ public sealed class WorldAnimationCues
         : cue.Animation == CharacterAnimation.Attack ? cue.StartTick
         : cue.AttackStartTick;
 
+    /// <summary>Keeps a character in the pose it is in while the animation clock moves on.</summary>
+    /// <param name="entity">The durable entity identity.</param>
+    /// <param name="ticks">How far the clock moved.</param>
+    public void Hold(EntityKey entity, ulong ticks)
+    {
+        if (_cues.TryGetValue(entity, out CharacterAnimationCue cue))
+        {
+            _cues[entity] = cue with
+            {
+                StartTick = cue.StartTick + ticks,
+                AttackStartTick = cue.AttackStartTick + ticks,
+            };
+        }
+    }
+
     /// <summary>
     /// Follows an entity's health, so a death clip still running when it comes back to life stops.
     /// </summary>

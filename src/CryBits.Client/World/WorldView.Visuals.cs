@@ -25,7 +25,14 @@ internal sealed partial class WorldView
             return;
         }
 
-        if (raised.Kind != ClientEventKind.VisualCue
+        if (raised.Kind != ClientEventKind.VisualCue)
+        {
+            StartMoments(raised);
+            return;
+        }
+
+        // Its own player saw the swing on the key press.
+        if ((raised.Swing && raised.Subject == _player)
             || !_content.Definitions.VisualEffects.TryGet(raised.Visual, out var effect))
         {
             return;
@@ -33,9 +40,103 @@ internal sealed partial class WorldView
 
         // The place and the tick are the same for every player, so two players see the same scatter.
         var seed = VisualStage.SeedFor(raised.At, raised.ServerTick);
-        var at = Anchors(raised.Subject) ?? VisualAnchors.Standing(raised.At, PlainHeight * ArtPixel);
+        var standing = VisualAnchors.Standing(raised.At, PlainHeight * ArtPixel);
+        // Someone who warped may not have been drawn at the new place yet.
+        var at = Anchors(raised.Subject) is { } drawn && Near(drawn.Feet, raised.At) ? drawn : standing;
         var source = raised.Target == raised.Subject ? default : raised.Target;
-        _visuals.Start(effect, seed, raised.Subject, at, source, Anchors(source));
+        var sourceAt = Anchors(source);
+        _visuals.Start(effect, seed, raised.Subject, at, source, sourceAt);
+        Feel(effect, raised.Subject, at, source, sourceAt);
+    }
+
+    private static bool Near(WorldPosition drawn, WorldPosition told) =>
+        Math.Abs(drawn.X - told.X) + Math.Abs(drawn.Y - told.Y) < 3 * WorldUnits.PerTile;
+
+    private void Feel(
+        VisualEffectDefinition effect, EntityKey victim, in VisualAnchors at, EntityKey attacker, VisualAnchors? from)
+    {
+        if (victim == EntityKey.Empty)
+        {
+            return;
+        }
+
+        // Stopping and knocking back take someone who did it; a flash does not.
+        if (attacker != EntityKey.Empty && victim != attacker && from is { } source)
+        {
+            _feel.Strike(effect, victim, at.Feet, attacker, source.Feet, ArtPixel);
+        }
+        else
+        {
+            _feel.Flash(effect, victim);
+        }
+    }
+
+    // The effects a game plays by itself when something happens, without being chosen anywhere.
+    private void StartMoments(in ClientEvent raised)
+    {
+        var (moment, on, by) = Moment(raised);
+        if (moment == VisualEffectMoment.None)
+        {
+            return;
+        }
+
+        foreach (var effect in _content.Definitions.VisualEffects.Items)
+        {
+            if (effect.Moment != moment || LastSeen(on) is not { } at)
+            {
+                continue;
+            }
+
+            var source = by == on ? default : by;
+            var sourceAt = Anchors(source);
+            _visuals.Start(effect, VisualStage.SeedFor(at.Feet, raised.ServerTick), on, at, source, sourceAt);
+            Feel(effect, on, at, source, sourceAt);
+            AddEffectSound(effect, on, at.Feet);
+        }
+    }
+
+    private static (VisualEffectMoment Moment, EntityKey On, EntityKey By) Moment(in ClientEvent raised) =>
+        raised.Kind switch
+        {
+            ClientEventKind.LevelUp => (VisualEffectMoment.LevelUp, raised.Subject, default),
+            ClientEventKind.EntityDied => (VisualEffectMoment.Death, raised.Subject, default),
+            ClientEventKind.PickUp => (VisualEffectMoment.PickUp, raised.Subject, default),
+            ClientEventKind.Damage => ((HitOutcome)raised.Detail switch
+            {
+                HitOutcome.Heal => VisualEffectMoment.Heal,
+                HitOutcome.Critical => VisualEffectMoment.Critical,
+                HitOutcome.Block => VisualEffectMoment.Block,
+                HitOutcome.Miss or HitOutcome.Dodge => VisualEffectMoment.Miss,
+                _ => VisualEffectMoment.None,
+            }, raised.Target, raised.Subject),
+            _ => default,
+        };
+
+    // Someone who has just left is shown where they were last drawn.
+    private VisualAnchors? LastSeen(EntityKey key) =>
+        Anchors(key)
+        ?? (_shown.TryGetValue(key, out var at) ? VisualAnchors.Standing(at, PlainHeight * ArtPixel) : null);
+
+    /// <summary>Shows the player's own swing, before the server has heard of it.</summary>
+    /// <param name="self">The player.</param>
+    /// <param name="visual">The effect of the worn weapon.</param>
+    public void ShowSwing(EntityKey self, ContentId<VisualEffectDefinition> visual)
+    {
+        if (!_content.Definitions.VisualEffects.TryGet(visual, out var effect) || Anchors(self) is not { } at)
+        {
+            return;
+        }
+
+        _visuals.Start(effect, VisualStage.SeedFor(at.Feet, _animationTick), self, at);
+        AddEffectSound(effect, self, at.Feet);
+    }
+
+    // Where a character is drawn, with the knock of a hit.
+    private WorldPosition Pushed(ReplicaEntity entity)
+    {
+        var at = Placement(entity);
+        var (x, y) = _feel.Push(entity.Key);
+        return x == 0 && y == 0 ? at : new WorldPosition(Snap(at.X + x), Snap(at.Y + y));
     }
 
     // What a spell shows on its caster as it goes off.
