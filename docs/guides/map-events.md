@@ -44,6 +44,10 @@ The last page whose conditions hold is the one a player sees. If none holds, the
 | `despawn` | `npc` | Takes away the NPCs of a kind that events brought to the map. |
 | `hide`, `show` | `npc` | Hides every NPC of a kind from this player, or shows it again. |
 | `music` | `sound` | Changes this player's music until they leave the map. Without `sound`, the map's music returns. |
+| `look` | `look` | Gives the character another look of their class. A look of another class changes nothing, so give one `look` for each class that should change. |
+| `title` | `text` | Writes words under the character's name for everyone. Without `text`, takes them away. |
+| `nameColor` | `color` | Colours the name, as `#RRGGBB`. Without `color`, the usual one. |
+| `giveQuest`, `finishQuest` | `quest` | Gives a quest the player may take, or hands in one whose goals are met and pays its reward. Otherwise nothing happens and the event goes on. |
 | `end` | | Stops. |
 
 ## Scenes
@@ -72,6 +76,16 @@ village, the guide post is one: a sparkle, a few lines, and Lia walking to show 
   talked to, traded with or harmed by them, and does not attack them. Others are not affected. Up to 32 kinds.
 
 In the village, the old bell calls slimes and sends Tomas indoors.
+
+## Text codes and the character
+
+The words of `say`, `choices`, `notice` and of conversations may hold `{name}` (the player), `{time}` (the
+game clock, as `18:05`), `{var.key}` (a variable of the player) and `{world.key}` (a world variable). One
+question and its answers can use 8 different codes besides `{name}`.
+
+To change a character's class, use the change class effect in `effects`. To count a quest goal from an event,
+make the goal a variable and set it with `effects`. Title, name colour, look and class are kept with the
+character.
 
 ## Once per player, or shared
 

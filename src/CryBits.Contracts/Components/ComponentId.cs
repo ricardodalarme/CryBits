@@ -105,4 +105,10 @@ public static class ComponentId
 
     /// <summary>The NPCs events have hidden from a player; server only.</summary>
     public const ushort HiddenNpcs = 30;
+
+    /// <summary>A player's title and name colour.</summary>
+    public const ushort NameStyle = 31;
+
+    /// <summary>The values of the text codes a player was last shown.</summary>
+    public const ushort TextValues = 32;
 }

@@ -76,7 +76,20 @@ internal sealed partial class WorldView
         if (entity.Profile is { } profile)
         {
             var color = entity.Key == player ? new Rgba(160, 255, 160, 255) : new Rgba(255, 255, 255, 255);
-            return new LabelSubject(entity.Key, x, top, profile.Name, color, health < 1 && !dead ? health : null);
+            var style = entity.NameStyle;
+            if (style.Color != 0)
+            {
+                color = new Rgba((byte)(style.Color >> 16), (byte)(style.Color >> 8), (byte)style.Color, 255);
+            }
+
+            return new LabelSubject(
+                entity.Key,
+                x,
+                top,
+                profile.Name,
+                color,
+                health < 1 && !dead ? health : null,
+                style.Title.Length > 0 ? Localized(new CryBits.Content.Localization.LocalizationKey(style.Title)) : string.Empty);
         }
 
         if (entity.Npc is { } npc && _content.Definitions.Npcs.TryGet(npc, out var definition))

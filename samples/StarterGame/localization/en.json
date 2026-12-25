@@ -709,6 +709,11 @@
     "event.bell.rang": "Slimes come to the noise!",
     "event.bell.hidden": "Tomas went indoors.",
     "ui.minimap.round": "Round",
-    "ui.minimap.square": "Square"
+    "ui.minimap.square": "Square",
+    "event.bell.ringer": "Become its ringer",
+    "event.bell.spiders": "Ask about the spiders",
+    "event.bell.report": "Report the spiders dead",
+    "event.bell.title": "Bell ringer",
+    "event.bell.named": "{name} became the bell ringer at {time}."
   }
 }

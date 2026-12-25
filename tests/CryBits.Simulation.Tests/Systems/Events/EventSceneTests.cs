@@ -1,5 +1,7 @@
+using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
@@ -13,6 +15,7 @@ using CryBits.Simulation.Systems.Events;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Dialogues;
+using CryBits.Simulation.Variables;
 using Kit = CryBits.Simulation.Tests.Systems.Dialogues.DialogueQuestTestKit;
 
 namespace CryBits.Simulation.Tests.Systems.Events;
@@ -361,6 +364,94 @@ public sealed class EventSceneTests
         Assert.False(game.Prompt(player).IsOpen);
     }
 
+    [Fact]
+    public void An_event_changes_the_look_of_a_character_only_to_one_their_class_offers()
+    {
+        var game = new Game(
+            holds: false, new LookCommand(Kit.HeroLook), new LookCommand(new(Guid.Parse("10000000-0000-4000-8000-0000000000ff"))));
+        var player = game.Join(1);
+
+        game.Use(player);
+
+        Assert.Equal(Kit.HeroLook, game.World.World.Read<Appearance>(player).Look);
+    }
+
+    [Fact]
+    public void A_title_and_name_colour_are_shown_and_remembered()
+    {
+        var game = new Game(
+            holds: false,
+            new TitleCommand(new("event.title")),
+            new NameColorCommand(new LookTint(255, 215, 0)));
+        var player = game.Join(1);
+
+        game.Use(player);
+
+        var style = game.World.World.Read<NameStyle>(player);
+        Assert.Equal(("event.title", 0xFFFFD700u), (style.Title.ToString(), style.Color));
+        var character = game.World.World.Entities.Key(player);
+        Assert.Equal(
+            "event.title",
+            game.World.Variables.GetText(VariableScope.Character, character.Value, NameStyle.TitleVariable));
+        Assert.Equal(0xFFFFD700L, game.World.Variables.GetCharacterNumber(character, NameStyle.ColorVariable));
+    }
+
+    [Fact]
+    public void An_event_gives_a_quest_and_hands_it_in_once_its_goals_are_met()
+    {
+        var game = new Game(holds: false, new QuestCommand(Kit.ItemQuest, Finish: true));
+        var player = game.World.AddPlayer(1, Start, Kit.Inventory((Kit.Pelt, 2)));
+        game.Run(8);
+        var gives = new Game(holds: false, new QuestCommand(Kit.ItemQuest, Finish: false));
+        var taker = gives.Join(1);
+
+        gives.Use(taker);
+        Assert.Equal(Kit.ItemQuest, gives.World.World.Read<QuestLog>(taker)[0].Quest);
+
+        // Not taken yet, so there is nothing to hand in.
+        game.Use(player);
+        Assert.Equal(2, Kit.Quantity(game.World, player, Kit.Pelt));
+
+        using (var write = game.World.World.Write<QuestLog>(player))
+        {
+            write.Value = write.Value.With(0, new QuestEntry(Kit.ItemQuest, 0, 0, 0, 0, Done: false));
+        }
+
+        game.Use(player);
+
+        Assert.True(game.World.World.Read<QuestLog>(player)[0].Done);
+        Assert.Equal(0, Kit.Quantity(game.World, player, Kit.Pelt));
+        Assert.Equal(5, Kit.Quantity(game.World, player, Kit.Gold));
+    }
+
+    [Fact]
+    public void The_values_of_text_codes_reach_the_player_before_a_notice()
+    {
+        var game = new Game(holds: false, new NoticeCommand(new("event.codes")));
+        var player = game.Join(1);
+        game.World.Variables.SetNumber(
+            VariableScope.Character, game.World.World.Entities.Key(player).Value, "gold", 7);
+
+        game.Use(player);
+        var values = game.World.World.Read<TextValues>(player);
+        Assert.Empty(game.World.Events<EventCueEvent>().ToArray());
+        game.Run(1);
+
+        Assert.Single(game.World.Events<EventCueEvent>().ToArray());
+        Assert.Equal(2, values.Count);
+        Assert.Matches("^[0-2][0-9]:[0-5][0-9]$", values[0].ToString());
+        Assert.Equal("7", values[1].ToString());
+    }
+
+    private static readonly LocalizationSet Words = new(
+        ImmutableDictionary<string, LocalizationCatalog>.Empty.Add(
+            "en",
+            new LocalizationCatalog(
+                "en",
+                ImmutableDictionary<LocalizationKey, string>.Empty.Add(
+                    new("event.codes"), "You have {var.gold} at {time}, {name}."))),
+        "en");
+
     private sealed class Game
     {
         private long _tick;
@@ -408,7 +499,7 @@ public sealed class EventSceneTests
                 ]),
                 content.Assets,
                 content.Rules,
-                content.Localization));
+                Words));
         }
 
         public DialogueQuestZone World { get; }

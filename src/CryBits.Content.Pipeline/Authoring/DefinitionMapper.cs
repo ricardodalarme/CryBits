@@ -909,6 +909,39 @@ internal static class DefinitionMapper
                         ? Direction.None
                         : AuthoringValues.Enum<Direction>(diagnostics, dto.Direction, at, "direction")));
                     break;
+                case "look":
+                    commands.Add(new LookCommand(new ContentId<LookDefinition>(
+                        AuthoringValues.RequiredGuid(diagnostics, dto.Look, at, "look"))));
+                    break;
+                case "title":
+                    commands.Add(new TitleCommand(new LocalizationKey(dto.Text?.Trim() ?? string.Empty)));
+                    break;
+                case "namecolor":
+                    LookTint? color = null;
+                    if (!string.IsNullOrWhiteSpace(dto.Color))
+                    {
+                        if (NameColors.TryParse(dto.Color, out var parsed))
+                        {
+                            color = parsed;
+                        }
+                        else
+                        {
+                            diagnostics.Error(
+                                CompileDiagnosticCodes.InvalidValue,
+                                FormattableString.Invariant($"'{dto.Color}' is not a colour."),
+                                at,
+                                "Write it as #RRGGBB, or leave it out for the usual colour.");
+                        }
+                    }
+
+                    commands.Add(new NameColorCommand(color));
+                    break;
+                case "givequest" or "finishquest":
+                    commands.Add(new QuestCommand(
+                        new ContentId<QuestDefinition>(
+                            AuthoringValues.RequiredGuid(diagnostics, dto.Quest, at, "quest")),
+                        dto.Do!.Trim().StartsWith("finish", StringComparison.OrdinalIgnoreCase)));
+                    break;
                 case "sound":
                     commands.Add(new SoundCommand(
                         new AssetId(AuthoringValues.RequiredGuid(diagnostics, dto.Sound, at, "sound"))));
@@ -918,7 +951,7 @@ internal static class DefinitionMapper
                         CompileDiagnosticCodes.InvalidValue,
                         FormattableString.Invariant($"The event command '{dto?.Do}' is not known."),
                         at,
-                        "Use effects, say, choices, if, repeat, break, call, notice, sound, music, visual, shop, walk, face, spawn, despawn, hide, show, wait or end.");
+                        "Use effects, say, choices, if, repeat, break, call, notice, sound, music, visual, shop, walk, face, spawn, despawn, hide, show, look, title, nameColor, giveQuest, finishQuest, wait or end.");
                     break;
             }
         }

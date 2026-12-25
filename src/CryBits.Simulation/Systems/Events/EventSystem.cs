@@ -1,4 +1,10 @@
 using CryBits.Contracts.Movement.Free;
+using CryBits.Core.Collections;
+using CryBits.Simulation.Systems.Quests;
+using CryBits.Simulation.Systems.Inventory;
+using CryBits.Simulation.Domain.History;
+using CryBits.Core.History;
+using CryBits.Content.Localization;
 using System.Collections.Immutable;
 using System.Globalization;
 using CryBits.Content.Catalogs;
@@ -54,8 +60,14 @@ namespace CryBits.Simulation.Systems.Events;
         typeof(NpcState),
         typeof(MovementComponent),
         typeof(ShopSession),
+        typeof(Appearance),
+        typeof(NameStyle),
+        typeof(TextValues),
     ],
-    Writes = [typeof(EventViews), typeof(Position), typeof(ShopSession), typeof(HiddenNpcs)],
+    Writes = [
+        typeof(EventViews), typeof(Position), typeof(ShopSession), typeof(HiddenNpcs), typeof(QuestLog),
+        typeof(InventoryState), typeof(Appearance), typeof(NameStyle), typeof(TextValues),
+    ],
     After = [typeof(MapAreaSystem), typeof(DialogueSystem), typeof(CombatSystem), typeof(CustomVitalsSystem), typeof(LevelRewardSystem)],
     Before = [typeof(EffectSystem)],
     Cadence = 1)]
@@ -90,12 +102,24 @@ public sealed class EventSystem : ISystem
     private readonly List<EntityKey> _gone = [];
     private ContentSnapshot? _content;
 
+    private readonly IInventoryReservationQuery? _reservations;
+    private readonly IItemHistoryJournal? _history;
+
     /// <summary>Initializes the system.</summary>
     /// <param name="variables">Where switches, variables and running events are kept.</param>
     /// <param name="parties">Optional party query for conditions.</param>
     /// <param name="stage">What other systems read to walk characters and keep shops open for events.</param>
-    public EventSystem(VariableStore? variables = null, IPartyQuery? parties = null, EventStage? stage = null)
+    /// <param name="reservations">The trade reservations, so finishing a quest cannot take an offered item.</param>
+    /// <param name="history">The item history port, or <see langword="null"/> when history is off.</param>
+    public EventSystem(
+        VariableStore? variables = null,
+        IPartyQuery? parties = null,
+        EventStage? stage = null,
+        IInventoryReservationQuery? reservations = null,
+        IItemHistoryJournal? history = null)
     {
+        _reservations = reservations;
+        _history = history;
         _stage = stage ?? new EventStage();
         _variables = variables ?? new VariableStore();
         _parties = parties;
@@ -588,6 +612,7 @@ public sealed class EventSystem : ISystem
                     };
                     break;
                 case SayCommand:
+                    ShownValues.Refresh(context, actor, TextCodes.Keys(step.Command), _variables);
                     Ask(context, actor, run, 0, views);
                     session.HeldSince = -1;
                     session.Looped = false;
@@ -616,6 +641,7 @@ public sealed class EventSystem : ISystem
                         offered = views.Prompt.Choices;
                     }
 
+                    ShownValues.Refresh(context, actor, TextCodes.Keys(question), _variables);
                     Ask(context, actor, run, offered, views);
                     session.HeldSince = -1;
                     session.Looped = false;
@@ -645,9 +671,37 @@ public sealed class EventSystem : ISystem
                     ShowVisual(context, actor, run.Placement, visual);
                     run = run with { Step = run.Step + 1 };
                     break;
+                case NoticeCommand notice when session.ValuesSentFor != run.Step
+                        && ShownValues.Refresh(context, actor, TextCodes.Keys(notice), _variables):
+                    // The values reach the player before the words that use them.
+                    session.ValuesSentFor = run.Step;
+                    Pause(context, actor, session, run, page.HoldsPlayer, views);
+                    Save(key, run);
+                    session.Taken = 0;
+                    return;
                 case NoticeCommand or SoundCommand or MusicCommand:
+                    session.ValuesSentFor = -1;
                     context.Events?.Emit(new EventCueEvent(
                         actor, new ContentId<EventDefinition>(run.Event), run.Page, run.Step, context.Tick.Tick));
+                    run = run with { Step = run.Step + 1 };
+                    break;
+                case LookCommand look:
+                    Dress(context, actor, look);
+                    run = run with { Step = run.Step + 1 };
+                    break;
+                case TitleCommand title:
+                    Rename(context, actor, key, title.Title, color: null);
+                    run = run with { Step = run.Step + 1 };
+                    break;
+                case NameColorCommand named:
+                    var packed = named.Color is { } tint
+                        ? 0xFF000000u | ((uint)tint.R << 16) | ((uint)tint.G << 8) | tint.B
+                        : 0u;
+                    Rename(context, actor, key, title: null, packed);
+                    run = run with { Step = run.Step + 1 };
+                    break;
+                case QuestCommand quest:
+                    Quest(context, actor, quest);
                     run = run with { Step = run.Step + 1 };
                     break;
                 case HideNpcCommand hide:
@@ -745,6 +799,77 @@ public sealed class EventSystem : ISystem
         if (hidden.Count > 0 || context.World.Read<HiddenNpcs>(actor).Count > 0)
         {
             Write(context.World, actor, hidden);
+        }
+    }
+
+    // A look of another class changes nothing.
+    private static void Dress(in SystemContext context, EntityHandle actor, LookCommand command)
+    {
+        var world = context.World;
+        if (world.Has<PlayerProfile>(actor)
+            && world.Has<Appearance>(actor)
+            && context.Content.Definitions.Classes.TryGet(world.Read<PlayerProfile>(actor).Class, out var owner)
+            && owner.TryGetLook(command.Look.Value, out _)
+            && world.Read<Appearance>(actor).Look != command.Look)
+        {
+            using var write = world.Write<Appearance>(actor);
+            write.Value = write.Value with { Look = command.Look };
+        }
+    }
+
+    // A null argument leaves that part as it is. Variables remember it with the character.
+    private void Rename(
+        in SystemContext context, EntityHandle actor, EntityKey key, LocalizationKey? title, uint? color)
+    {
+        var world = context.World;
+        if (!world.Components.TryGet<NameStyle>(out _) || !world.Has<NameStyle>(actor))
+        {
+            return;
+        }
+
+        var next = world.Read<NameStyle>(actor);
+        if (title is { } words
+            && _variables.SetText(VariableScope.Character, key.Value, NameStyle.TitleVariable, words.Value ?? string.Empty))
+        {
+            next = next with { Title = FixedString64.From(words.Value ?? string.Empty) };
+        }
+
+        if (color is { } tint
+            && _variables.SetNumber(VariableScope.Character, key.Value, NameStyle.ColorVariable, tint))
+        {
+            next = next with { Color = tint };
+        }
+
+        if (next != world.Read<NameStyle>(actor))
+        {
+            using var write = world.Write<NameStyle>(actor);
+            write.Value = next;
+        }
+    }
+
+    private void Quest(in SystemContext context, EntityHandle actor, QuestCommand command)
+    {
+        CommandRejectionReason reason;
+        if (!command.Finish)
+        {
+            if (QuestHandIn.TryPrepareStart(context, actor, command.Quest, _variables, _parties, out var started, out reason))
+            {
+                QuestHandIn.Commit(context, actor, null, started, 0, _history);
+            }
+
+            return;
+        }
+
+        if (QuestHandIn.TryPrepareFinish(
+                context, actor, command.Quest, _reservations, _variables, _parties,
+                out var inventory, out var log, out var experience, out reason))
+        {
+            QuestHandIn.Commit(context, actor, inventory, log, experience, _history);
+        }
+        else if (reason is CommandRejectionReason.InventoryFull or CommandRejectionReason.ReservationConflict)
+        {
+            // Worth telling: making room lets the next use hand it in.
+            Reject(context, actor, 0, reason);
         }
     }
 
@@ -1160,6 +1285,8 @@ public sealed class EventSystem : ISystem
         // Kept until no run is active: the door that brought the player may still be running.
         public bool Arriving { get; set; }
         public int Taken;
+        public int ValuesSentFor = -1;
+
         public int WaitStep = -1;
         public int WalkStep = -1;
         public EntityHandle Walker;

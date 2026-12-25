@@ -123,6 +123,47 @@ public sealed class EventEditorTests : IDisposable
     }
 
     [Fact]
+    public async Task Commands_about_the_character_are_built_and_reopen_as_made()
+    {
+        Guid id = default;
+
+        await Edit(module =>
+        {
+            module.StartNew();
+            var form = module.EventForm;
+            Add(form, "Change look");
+            Add(form, "Set title");
+            form.Text = "Bell ringer";
+            Add(form, "Name colour");
+            form.NameColor = "#3366CC";
+            Add(form, "Give quest");
+            Add(form, "Finish quest");
+            id = form.Id;
+        });
+
+        var commands = Assert.Single(Assert.Single(Events(), e => e.Id.Value == id).Pages).Commands;
+        Assert.False(Assert.IsType<LookCommand>(commands[0]).Look.IsEmpty);
+        Assert.Equal("Bell ringer", Text(Assert.IsType<TitleCommand>(commands[1]).Title));
+        Assert.Equal(new LookTint(0x33, 0x66, 0xCC), Assert.IsType<NameColorCommand>(commands[2]).Color);
+        Assert.False(Assert.IsType<QuestCommand>(commands[3]).Finish);
+        Assert.True(Assert.IsType<QuestCommand>(commands[4]).Finish);
+
+        await Edit(module =>
+        {
+            Select(module, id);
+            var form = module.EventForm;
+            form.LineIndex = 1;
+            form.Text = string.Empty;
+            form.LineIndex = 2;
+            form.NameColor = string.Empty;
+        });
+
+        commands = Assert.Single(Assert.Single(Events(), e => e.Id.Value == id).Pages).Commands;
+        Assert.True(Assert.IsType<TitleCommand>(commands[1]).Title.IsEmpty);
+        Assert.Null(Assert.IsType<NameColorCommand>(commands[2]).Color);
+    }
+
+    [Fact]
     public void Sounds_and_music_are_named_by_their_files()
     {
         var images = new EditorAssetImageSource();

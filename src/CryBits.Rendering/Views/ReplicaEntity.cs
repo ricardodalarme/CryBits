@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Contracts.Events;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -73,6 +74,12 @@ public sealed class ReplicaEntity
 
     /// <summary>The animation the player started by name.</summary>
     public EmoteView Emote { get; private set; }
+
+    /// <summary>The title and name colour events gave the player.</summary>
+    public NameStyleView NameStyle { get; private set; } = new(string.Empty, 0);
+
+    /// <summary>The values of the text codes the local player was last shown.</summary>
+    public ImmutableArray<string> TextValues { get; private set; } = [];
 
     /// <summary>What the player sees of map events; only the local player has it.</summary>
     public EventViewsView Events { get; private set; } = EventViewsView.Empty;
@@ -323,5 +330,7 @@ public sealed class ReplicaEntity
         Casting = components.Casting ?? Casting;
         Events = components.Events ?? Events;
         Emote = components.Emote ?? Emote;
+        NameStyle = components.NameStyle ?? NameStyle;
+        TextValues = components.TextValues ?? TextValues;
     }
 }

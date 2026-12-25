@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 namespace CryBits.Rendering.Views;
@@ -75,6 +76,12 @@ public readonly record struct ReplicaComponentSet(
 
     /// <summary>The animation the player started by name, or <see langword="null"/> when unchanged.</summary>
     public EmoteView? Emote { get; init; }
+
+    /// <summary>The title and name colour events gave, when present.</summary>
+    public NameStyleView? NameStyle { get; init; }
+
+    /// <summary>The values of the text codes last shown, when present.</summary>
+    public ImmutableArray<string>? TextValues { get; init; }
 
     /// <summary>Returns whether the set carries nothing.</summary>
     public bool IsEmpty =>

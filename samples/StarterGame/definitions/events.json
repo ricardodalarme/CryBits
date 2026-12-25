@@ -354,6 +354,57 @@
                       "npc": "c560ecb7-bc28-5210-bf82-93bd84d66344"
                     }
                   ]
+                },
+                {
+                  "text": "event.bell.ringer",
+                  "commands": [
+                    {
+                      "do": "title",
+                      "text": "event.bell.title"
+                    },
+                    {
+                      "do": "nameColor",
+                      "color": "#FFD24A"
+                    },
+                    {
+                      "do": "look",
+                      "look": "b1000000-0000-4000-8000-000000000002"
+                    },
+                    {
+                      "do": "look",
+                      "look": "b1000000-0000-4000-8000-000000000004"
+                    },
+                    {
+                      "do": "look",
+                      "look": "b1000000-0000-4000-8000-000000000006"
+                    },
+                    {
+                      "do": "look",
+                      "look": "b1000000-0000-4000-8000-000000000008"
+                    },
+                    {
+                      "do": "notice",
+                      "text": "event.bell.named"
+                    }
+                  ]
+                },
+                {
+                  "text": "event.bell.spiders",
+                  "commands": [
+                    {
+                      "do": "giveQuest",
+                      "quest": "c0de0000-0000-4000-8000-000000000001"
+                    }
+                  ]
+                },
+                {
+                  "text": "event.bell.report",
+                  "commands": [
+                    {
+                      "do": "finishQuest",
+                      "quest": "c0de0000-0000-4000-8000-000000000001"
+                    }
+                  ]
                 }
               ]
             }

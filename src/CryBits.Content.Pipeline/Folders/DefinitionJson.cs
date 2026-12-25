@@ -1372,6 +1372,29 @@ internal static class DefinitionJson
                     return new JsonObject { ["do"] = "despawn", ["npc"] = remove.Npc.Value.ToString("D") };
                 case HideNpcCommand hide:
                     return new JsonObject { ["do"] = hide.Hidden ? "hide" : "show", ["npc"] = hide.Npc.Value.ToString("D") };
+                case LookCommand look:
+                    return new JsonObject { ["do"] = "look", ["look"] = look.Look.Value.ToString("D") };
+                case TitleCommand title:
+                    var titled = new JsonObject { ["do"] = "title" };
+                    if (!title.Title.IsEmpty)
+                    {
+                        titled["text"] = title.Title.Value;
+                    }
+
+                    return titled;
+                case NameColorCommand name:
+                    var colored = new JsonObject { ["do"] = "nameColor" };
+                    if (name.Color is { } tint)
+                    {
+                        colored["color"] = NameColors.Format(tint);
+                    }
+
+                    return colored;
+                case QuestCommand quest:
+                    return new JsonObject
+                    {
+                        ["do"] = quest.Finish ? "finishQuest" : "giveQuest", ["quest"] = quest.Quest.Value.ToString("D"),
+                    };
                 case MusicCommand music:
                     var played = new JsonObject { ["do"] = "music" };
                     if (!music.Music.IsEmpty)

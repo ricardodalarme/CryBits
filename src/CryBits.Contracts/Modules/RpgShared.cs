@@ -57,6 +57,8 @@ public sealed class RpgShared : IGameModule
         visitor.Component<NpcMind>("rpg.npc_mind", ComponentId.NpcMind, 472, ComponentFlags.ServerOnly);
         visitor.Component<Emote>("rpg.emote", ComponentId.Emote, 48, ComponentFlags.Replicated);
         visitor.Component<HiddenNpcs>("rpg.hidden_npcs", ComponentId.HiddenNpcs, 516, ComponentFlags.ServerOnly);
+        visitor.Component<NameStyle>("rpg.name_style", ComponentId.NameStyle, 72, ComponentFlags.Replicated);
+        visitor.Component<TextValues>("rpg.text_values", ComponentId.TextValues, 521, ComponentFlags.Replicated);
     }
 
     private sealed class BuilderSink(GameBuilder game) : IComponentSchemaVisitor

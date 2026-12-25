@@ -69,6 +69,9 @@
             <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command NPC" IsVisible="{Binding HasNpc}" ItemsSource="{Binding NpcChoices}" SelectedIndex="{Binding NpcIndex, Mode=TwoWay}" />
             <NumericUpDown Minimum="1" Maximum="8" FormatString="0" AutomationProperties.Name="Spawn count" IsVisible="{Binding HasCount}" Value="{Binding Count, Mode=TwoWay}" />
             <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command music" IsVisible="{Binding HasMusic}" ItemsSource="{Binding MusicChoices}" SelectedIndex="{Binding MusicIndex, Mode=TwoWay}" />
+            <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command look" IsVisible="{Binding HasLook}" ItemsSource="{Binding LookChoices}" SelectedIndex="{Binding LookIndex, Mode=TwoWay}" />
+            <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command quest" IsVisible="{Binding HasQuest}" ItemsSource="{Binding QuestChoices}" SelectedIndex="{Binding QuestIndex, Mode=TwoWay}" />
+            <TextBox AutomationProperties.Name="Name colour" PlaceholderText="#RRGGBB, empty for the usual colour" IsVisible="{Binding HasColor}" Text="{Binding NameColor, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
             <Grid ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding HasVisual}">
                 <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command effect" ItemsSource="{Binding VisualChoices}" SelectedIndex="{Binding VisualIndex, Mode=TwoWay}" />
                 <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Effect place" ItemsSource="{Binding PlaceChoices}" SelectedIndex="{Binding PlaceIndex, Mode=TwoWay}" />

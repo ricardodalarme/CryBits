@@ -197,6 +197,22 @@ public sealed class SnapshotComponentSetWriter
         SnapshotComponentBodyCodec.WriteCasting(_buffer, value);
     }
 
+    /// <summary>Writes a <c>NameStyle</c> entry.</summary>
+    /// <param name="value">The title and name colour.</param>
+    public void WriteNameStyle(in NameStyle value)
+    {
+        Begin(SnapshotComponentId.NameStyle, SnapshotComponentBodyCodec.NameStyleBodySize(in value));
+        SnapshotComponentBodyCodec.WriteNameStyle(_buffer, value);
+    }
+
+    /// <summary>Writes a <c>TextValues</c> entry.</summary>
+    /// <param name="value">The values of the text codes.</param>
+    public void WriteTextValues(in TextValues value)
+    {
+        Begin(SnapshotComponentId.TextValues, SnapshotComponentBodyCodec.TextValuesBodySize(in value));
+        SnapshotComponentBodyCodec.WriteTextValues(_buffer, value);
+    }
+
     /// <summary>Writes an <c>EventViews</c> entry.</summary>
     /// <param name="value">The event pages the player sees.</param>
     public void WriteEventViews(in EventViews value)

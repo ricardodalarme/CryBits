@@ -39,6 +39,7 @@ namespace CryBits.Content.Catalogs;
 /// The moments that start effects bumped it to version 42.
 /// Music, visual-effect and NPC event commands bumped it to version 43.
 /// Per-map minimap visibility and picture overrides bumped it to version 44.
+/// Look, title, name colour and quest event commands bumped it to version 45.
 /// </para>
 /// <para>
 /// The value carries no validation of its own so a future version can be constructed before this

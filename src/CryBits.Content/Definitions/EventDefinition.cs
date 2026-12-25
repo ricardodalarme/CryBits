@@ -213,6 +213,28 @@ public sealed record RemoveNpcCommand(ContentId<NpcDefinition> Npc) : EventComma
 /// <param name="Hidden">Whether it is hidden.</param>
 public sealed record HideNpcCommand(ContentId<NpcDefinition> Npc, bool Hidden) : EventCommand;
 
+/// <summary>
+/// Gives the character another of the looks their class offers. A look of another class changes nothing.
+/// </summary>
+/// <param name="Look">The look.</param>
+public sealed record LookCommand(ContentId<LookDefinition> Look) : EventCommand;
+
+/// <summary>Sets the words shown under the character's name, or takes them away.</summary>
+/// <param name="Title">The words, or an empty key for no title.</param>
+public sealed record TitleCommand(LocalizationKey Title) : EventCommand;
+
+/// <summary>Changes the colour of the character's name, for everyone who sees it.</summary>
+/// <param name="Color">The colour, or <see langword="null"/> for the usual one. Its alpha is not used.</param>
+public sealed record NameColorCommand(LookTint? Color) : EventCommand;
+
+/// <summary>
+/// Gives the character a quest they may take, or hands in one whose goals are met and pays its reward.
+/// Otherwise nothing changes and the event goes on.
+/// </summary>
+/// <param name="Quest">The quest.</param>
+/// <param name="Finish">Whether it is handed in instead of given.</param>
+public sealed record QuestCommand(ContentId<QuestDefinition> Quest, bool Finish) : EventCommand;
+
 /// <summary>Shows a visual effect at a place, for everyone who can see it. The event goes on.</summary>
 /// <param name="Visual">The effect.</param>
 /// <param name="AtEvent">Whether it plays on the event itself.</param>

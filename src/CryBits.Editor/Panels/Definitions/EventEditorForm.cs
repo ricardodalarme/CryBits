@@ -73,7 +73,7 @@ public sealed partial class EventEditorForm : ViewModelBase
 
     /// <summary>The commands that can be added.</summary>
     public IReadOnlyList<string> CommandKinds { get; } =
-        ["Say", "Choices", "Effects", "If", "Open shop", "Walk", "Face", "Spawn NPC", "Remove NPC", "Hide NPC", "Show NPC", "Show effect", "Wait", "Notice", "Sound", "Music", "Repeat", "Break", "Call", "End"];
+        ["Say", "Choices", "Effects", "If", "Open shop", "Walk", "Face", "Spawn NPC", "Remove NPC", "Hide NPC", "Show NPC", "Show effect", "Change look", "Set title", "Name colour", "Give quest", "Finish quest", "Wait", "Notice", "Sound", "Music", "Repeat", "Break", "Call", "End"];
 
     /// <summary>What starts a page.</summary>
     public IReadOnlyList<string> Triggers { get; } = ["Talk key", "Stepping on it", "Stepping off it", "Arriving at the map"];
@@ -226,7 +226,7 @@ public sealed partial class EventEditorForm : ViewModelBase
         Line is { IsHeader: true, Command: ChoicesCommand question } line ? question.Choices[line.Block[^1].Branch] : null;
 
     /// <summary>Whether the selected line has words to type.</summary>
-    public bool HasText => Choice is not null || Line is { IsHeader: false, Command: SayCommand or NoticeCommand or ChoicesCommand };
+    public bool HasText => Choice is not null || Line is { IsHeader: false, Command: SayCommand or NoticeCommand or ChoicesCommand or TitleCommand };
 
     /// <summary>The words of the selected line.</summary>
     public string Text
@@ -236,12 +236,24 @@ public sealed partial class EventEditorForm : ViewModelBase
             SayCommand say => Read(say.Text),
             NoticeCommand notice => Read(notice.Text),
             ChoicesCommand question => Read(question.Text),
+            TitleCommand title => title.Title.IsEmpty ? string.Empty : Read(title.Title),
             _ => string.Empty,
         };
         set
         {
-            if (_loading || !HasText || string.IsNullOrWhiteSpace(value) || value == Text || Line is not { } line)
+            if (_loading || !HasText || value is null || value == Text || Line is not { } line)
             {
+                return;
+            }
+
+            // Only a title may be emptied: that takes it away.
+            if (string.IsNullOrWhiteSpace(value))
+            {
+                if (Choice is null && line.Command is TitleCommand { Title.IsEmpty: false })
+                {
+                    Replace(line.Block, line.Index, new TitleCommand(default), []);
+                }
+
                 return;
             }
 
@@ -262,6 +274,7 @@ public sealed partial class EventEditorForm : ViewModelBase
                 SayCommand say => new SayCommand(Write(say.Text, value, "text", edits)),
                 NoticeCommand notice => new NoticeCommand(Write(notice.Text, value, "notice", edits)),
                 ChoicesCommand question => question with { Text = Write(question.Text, value, "question", edits) },
+                TitleCommand title => new TitleCommand(Write(title.Title, value, "title", edits)),
                 _ => null,
             };
             if (next is not null)
@@ -684,6 +697,7 @@ public sealed partial class EventEditorForm : ViewModelBase
             .ToList();
         _visuals = [.. visuals.Select(static visual => visual.Id)];
         VisualChoices = [.. visuals.Select(static visual => visual.Name)];
+        ReadCharacterChoices();
     }
 
     private void Show()
@@ -748,6 +762,8 @@ public sealed partial class EventEditorForm : ViewModelBase
                          nameof(WayIndex), nameof(HasTiles), nameof(Tiles),
                          nameof(HasMusic), nameof(MusicIndex), nameof(HasVisual), nameof(VisualIndex), nameof(PlaceIndex),
                          nameof(HasNpc), nameof(NpcIndex), nameof(HasCount), nameof(Count),
+                         nameof(HasLook), nameof(LookIndex), nameof(HasQuest), nameof(QuestIndex), nameof(HasColor),
+                         nameof(NameColor),
                      })
             {
                 OnPropertyChanged(property);
@@ -913,6 +929,11 @@ public sealed partial class EventEditorForm : ViewModelBase
             "Hide NPC" => new HideNpcCommand(FirstNpc, true),
             "Show NPC" => new HideNpcCommand(FirstNpc, false),
             "Music" => new MusicCommand(AssetId.Empty),
+            "Change look" => new LookCommand(_looks.IsEmpty ? default : _looks[0]),
+            "Set title" => new TitleCommand(Write(default, "Hero", "title", edits)),
+            "Name colour" => new NameColorCommand(new LookTint(255, 215, 0)),
+            "Give quest" => new QuestCommand(_quests.IsEmpty ? default : _quests[0], Finish: false),
+            "Finish quest" => new QuestCommand(_quests.IsEmpty ? default : _quests[0], Finish: true),
             "Show effect" => new VisualCommand(_visuals.IsEmpty ? default : _visuals[0], AtEvent: true, default),
             "Call" => new CallCommand(_shared.IsEmpty ? default : _shared[0]),
             "Sound" => new SoundCommand(_sounds.IsEmpty ? AssetId.Empty : _sounds[0]),
@@ -921,6 +942,8 @@ public sealed partial class EventEditorForm : ViewModelBase
         if (command is SoundCommand { Sound.IsEmpty: true } || (command is CallCommand && _shared.IsEmpty)
             || (command is ShopCommand && _shops.IsEmpty)
             || (command is VisualCommand && _visuals.IsEmpty)
+            || (command is LookCommand && _looks.IsEmpty)
+            || (command is QuestCommand && _quests.IsEmpty)
             || (command is SpawnNpcCommand or RemoveNpcCommand or HideNpcCommand && _npcs.IsEmpty))
         {
             return;
@@ -1045,6 +1068,7 @@ public sealed partial class EventEditorForm : ViewModelBase
             { IsHeader: true } => 0,
             { Command: SayCommand say } => say.Text == key ? 1 : 0,
             { Command: NoticeCommand notice } => notice.Text == key ? 1 : 0,
+            { Command: TitleCommand title } => title.Title == key ? 1 : 0,
             { Command: ChoicesCommand question } => question.Text == key ? 1 : 0,
             _ => 0,
         }));
@@ -1081,6 +1105,10 @@ public sealed partial class EventEditorForm : ViewModelBase
             SpawnNpcCommand spawn => FormattableString.Invariant($"Spawn up to {spawn.Count} {NpcName(spawn.Npc)} here"),
             RemoveNpcCommand remove => $"Remove spawned {NpcName(remove.Npc)}",
             HideNpcCommand hide => (hide.Hidden ? "Hide " : "Show ") + NpcName(hide.Npc) + (hide.Hidden ? " from this player" : " to this player again"),
+            LookCommand look => "Change look to " + LookName(look.Look),
+            TitleCommand title => title.Title.IsEmpty ? "Take the title away" : $"Set title \"{Read(title.Title)}\"",
+            NameColorCommand name => "Name colour " + (name.Color is { } tint ? NameColors.Format(tint) : "as usual"),
+            QuestCommand quest => (quest.Finish ? "Finish quest " : "Give quest ") + QuestName(quest.Quest),
             ShopCommand shop => "Open shop " + (_shops.IndexOf(shop.Shop) is var found && found >= 0 ? ShopChoices[found] : "(missing)"),
             WalkCommand walk => FormattableString.Invariant($"Walk {Cast(walk.Npc)} {walk.Tiles} tiles {walk.Direction}"),
             FaceCommand face => $"Turn {Cast(face.Npc)} " + (face.Direction == Direction.None ? "towards the other" : face.Direction.ToString()),
