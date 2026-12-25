@@ -524,6 +524,7 @@ internal sealed class DialogueQuestZone
             new CryBits.Simulation.Systems.Events.EventSystem(Variables, Parties, stage),
             new DialogueSystem(reservations, variables: Variables, parties: Parties),
             new EffectSystem(reservations, variables: Variables, parties: Parties),
+            new CryBits.Simulation.Systems.Events.EventTriggerSystem(Variables),
             new QuestSystem(Parties, Variables),
             new ChatSystem(),
             new GroundItemSystem(reservations),

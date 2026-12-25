@@ -79,6 +79,8 @@ internal sealed class EventPageDto
 
     public string? Trigger { get; set; }
 
+    public string? About { get; set; }
+
     public string? Picture { get; set; }
 
     public bool? Blocks { get; set; }

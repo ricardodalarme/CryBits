@@ -1280,6 +1280,11 @@ internal static class DefinitionJson
         json["pages"] = Array(value.Pages, page =>
         {
             var written = new JsonObject { ["trigger"] = Name(page.Trigger) };
+            if (page.About.Length > 0)
+            {
+                written["about"] = page.About;
+            }
+
             if (!page.Conditions.IsDefaultOrEmpty)
             {
                 written["conditions"] = ConditionJson.WriteArray(page.Conditions);

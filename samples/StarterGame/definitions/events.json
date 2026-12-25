@@ -411,6 +411,21 @@
           ]
         }
       ]
+    },
+    {
+      "id": "e7e70000-0000-4000-8000-000000000020",
+      "name": "event.levelup.name",
+      "pages": [
+        {
+          "trigger": "levelUp",
+          "commands": [
+            {
+              "do": "notice",
+              "text": "event.levelup.message"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

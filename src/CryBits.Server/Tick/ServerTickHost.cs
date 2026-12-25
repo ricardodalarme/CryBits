@@ -2478,6 +2478,7 @@ public sealed partial class ServerTickHost :
 
                 _spawned[ticket.SessionId] = new SpawnedCharacter(lingering.Zone, lingering.Key, lingering.Handle);
                 _recorder?.Joined(ticket.SessionId, ticket.Spawn.Record);
+                _spawner.Returned(live, ticket.Spawn);
 
                 if (!actor.TryEnqueue(new SessionMessage.CharacterSpawned(lingering.Zone, lingering.Handle, lingering.Key)))
                 {

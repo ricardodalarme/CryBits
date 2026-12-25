@@ -717,6 +717,8 @@
     "event.bell.spiders": "Perguntar sobre as aranhas",
     "event.bell.report": "Avisar que as aranhas morreram",
     "event.bell.title": "Sineiro",
-    "event.bell.named": "{name} virou sineiro às {time}."
+    "event.bell.named": "{name} virou sineiro às {time}.",
+    "event.levelup.name": "Aviso de nível",
+    "event.levelup.message": "Muito bem, {name}. Você subiu de nível."
   }
 }

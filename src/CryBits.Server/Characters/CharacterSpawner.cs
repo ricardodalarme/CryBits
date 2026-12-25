@@ -1,3 +1,4 @@
+using CryBits.Simulation.Systems.Events;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Components;
@@ -39,6 +40,13 @@ public interface ICharacterSpawner
     /// <param name="tick">The authoritative tick the spawn happens on.</param>
     /// <returns>The zone-local handle, or a stable failure when the character cannot be materialized.</returns>
     Result<EntityHandle> Spawn(ZoneState zone, ContentSnapshot content, CharacterSpawnRequest spawn, Tick tick = default);
+
+    /// <summary>A player is back to a character that stayed in the world, so nothing is spawned.</summary>
+    /// <param name="content">The pinned content snapshot.</param>
+    /// <param name="spawn">The validated spawn request.</param>
+    void Returned(ContentSnapshot content, CharacterSpawnRequest spawn)
+    {
+    }
 }
 
 /// <summary>
@@ -198,6 +206,7 @@ public sealed class CharacterSpawner : ICharacterSpawner
 
             RestoreSavedSections(zone, handle, spawn);
             zone.World.Add(handle, BuildNameStyle(spawn));
+            LoggedIn(content, spawn);
 
             zone.Spatial.Add(handle, position, collidable: false);
             indexed = true;
@@ -393,6 +402,19 @@ public sealed class CharacterSpawner : ICharacterSpawner
         }
 
         return progression with { CustomStats = custom };
+    }
+
+    /// <inheritdoc />
+    public void Returned(ContentSnapshot content, CharacterSpawnRequest spawn) => LoggedIn(content, spawn);
+
+    // Tells events that the character joined the game.
+    private void LoggedIn(ContentSnapshot content, CharacterSpawnRequest spawn)
+    {
+        if (_variables is not null)
+        {
+            EventTriggers.LoggedIn(
+                _variables, content, new EntityKey(spawn.CharacterId), isNew: spawn.State.PlayedTicks == 0);
+        }
     }
 
     // The title and name colour are remembered as variables, so they are read after those are restored.

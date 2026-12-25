@@ -190,7 +190,8 @@ public sealed class EventSystem : ISystem
             session.Arriving |= arrived;
         }
 
-        if (map.Events.IsEmpty && views.Count == 0 && !views.Prompt.IsOpen && !HasRun(key))
+        if (map.Events.IsEmpty && views.Count == 0 && !views.Prompt.IsOpen && !HasRun(key)
+            && !EventTriggers.TryPeek(_variables, key, out _))
         {
             return;
         }
@@ -206,6 +207,12 @@ public sealed class EventSystem : ISystem
 
         if (dead)
         {
+            // Only what was waiting for the death itself goes on.
+            if (IsDying(context, key))
+            {
+                Advance(context, actor, key, session, views);
+            }
+
             return;
         }
 
@@ -255,7 +262,7 @@ public sealed class EventSystem : ISystem
 
             for (var page = definition.Pages.Length - 1; page >= 0; page--)
             {
-                if (PageHolds(context, actor, placement, definition.Pages[page]))
+                if (PageHolds(context, actor, placement.Key, definition.Pages[page]))
                 {
                     _views.Add(new EventView(index, page));
                     break;
@@ -268,19 +275,20 @@ public sealed class EventSystem : ISystem
         return next;
     }
 
-    private bool PageHolds(in SystemContext context, EntityHandle actor, EventPlacement placement, EventPage page)
+    // A run that something happening to a player started has no place; the event itself stands in for one.
+    private bool PageHolds(in SystemContext context, EntityHandle actor, Guid copy, EventPage page)
     {
         if (page.Conditions.IsDefaultOrEmpty)
         {
             return true;
         }
 
-        if (!_pageConditions.TryGetValue((placement.Key, page), out var bound))
+        if (!_pageConditions.TryGetValue((copy, page), out var bound))
         {
-            _pageConditions[(placement.Key, page)] = bound = EventSelf.Bind(page.Conditions, placement.Key);
+            _pageConditions[(copy, page)] = bound = EventSelf.Bind(page.Conditions, copy);
         }
 
-        return Holds(context, actor, bound, DeterministicRandom.Create(PageSeed(context, actor, placement.Key)));
+        return Holds(context, actor, bound, DeterministicRandom.Create(PageSeed(context, actor, copy)));
     }
 
     // What must still be true for a page to be the one that runs: its own conditions, and no later page
@@ -294,8 +302,17 @@ public sealed class EventSystem : ISystem
             gate.AddRange(EventSelf.Bind(definition.Pages[page].Conditions, placement));
         }
 
+        var own = definition.Pages[page];
         for (var later = page + 1; later < definition.Pages.Length; later++)
         {
+            // For something that happens to a player, only a later page about the same thing takes over.
+            var other = definition.Pages[later];
+            if (own.Trigger.IsPlaceless()
+                && (other.Trigger != own.Trigger || (other.About.Length > 0 && other.About != own.About)))
+            {
+                continue;
+            }
+
             var conditions = definition.Pages[later].Conditions;
             conditions = conditions.IsDefaultOrEmpty ? [] : EventSelf.Bind(conditions, placement);
             if (!conditions.Any(static condition => condition is ChanceCondition))
@@ -419,6 +436,55 @@ public sealed class EventSystem : ISystem
         }
 
         return _variables.SetText(VariableScope.Character, key.Value, EventRun.Key, run.Write());
+    }
+
+    // Starts the oldest thing waiting for this player that still has a page for it.
+    private bool TryNext(in SystemContext context, EntityHandle actor, EntityKey key, out EventRun run)
+    {
+        run = default;
+        while (EventTriggers.TryPeek(_variables, key, out var entry))
+        {
+            EventTriggers.Pop(_variables, key);
+            var found = false;
+            if (!EventTriggers.TryReadOccurrence(entry, out var id, out var trigger, out var about))
+            {
+                // A run that was refused earlier goes on from where it stopped.
+                found = EventRun.TryRead(entry, out run);
+            }
+            else if (context.Content.Definitions.Events.TryGet(new ContentId<EventDefinition>(id), out var definition))
+            {
+                for (var page = definition.Pages.Length - 1; page >= 0 && !found; page--)
+                {
+                    if (definition.Pages[page].Matches(trigger, about)
+                        && !definition.Pages[page].Commands.IsEmpty
+                        && PageHolds(context, actor, id, definition.Pages[page]))
+                    {
+                        run = new EventRun(id, id, page, 0, Applied: false);
+                        found = true;
+                    }
+                }
+            }
+
+            if (found)
+            {
+                Save(key, run);
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsDying(in SystemContext context, EntityKey key)
+    {
+        if (TryRun(key, out var run))
+        {
+            return TryPage(context, run, out var page) && page.Trigger == EventTrigger.Death;
+        }
+
+        return EventTriggers.TryPeek(_variables, key, out var entry)
+            && EventTriggers.TryReadOccurrence(entry, out _, out var trigger, out _)
+            && trigger == EventTrigger.Death;
     }
 
     private bool TryParked(EntityKey key, EventPlacement placement, EventDefinition definition, out EventRun run) =>
@@ -553,7 +619,7 @@ public sealed class EventSystem : ISystem
         Session session,
         EventViews views)
     {
-        if (!TryRun(key, out var run))
+        if (!TryRun(key, out var run) && !TryNext(context, actor, key, out run))
         {
             if (views.Prompt.IsOpen)
             {
@@ -739,6 +805,12 @@ public sealed class EventSystem : ISystem
 
                     run = run with { Step = run.Step + 1 };
                     break;
+                // Nothing reaches the dead, so what a death event gives waits until they are up.
+                case EffectsCommand when context.World.Has<VitalsComponent>(actor)
+                    && context.World.Read<VitalsComponent>(actor).IsDead:
+                    Save(key, run);
+                    session.Taken = 0;
+                    return;
                 case EffectsCommand effects:
                     Pause(context, actor, session, run, page.HoldsPlayer, views);
                     Apply(context, actor, key, session, run, effects, context.World.Read<EventViews>(actor));
@@ -1161,7 +1233,11 @@ public sealed class EventSystem : ISystem
             // is kept there for the next use; otherwise it simply starts over.
             OnRefused = () =>
             {
-                if (run.Applied)
+                if (run.Placement == run.Event)
+                {
+                    EventTriggers.Hold(_variables, key, run.Write());
+                }
+                else if (run.Applied)
                 {
                     _variables.SetText(
                         VariableScope.Character, key.Value, EventRun.ParkedKey(run.Placement), run.Write());

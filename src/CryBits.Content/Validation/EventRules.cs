@@ -33,6 +33,11 @@ internal static class EventRules
                     Fail($"The field '{path}.picture' must name a texture in assets.json.");
                 }
 
+                if (AboutProblem(context, page) is { } problem)
+                {
+                    Fail($"The field '{path}.about' {problem}");
+                }
+
                 SharedRewards(context, definition, index, source);
                 if (Endless(Inline(context, page.Commands, EventProgram.MaxCallDepth), page.HoldsPlayer))
                 {
@@ -436,6 +441,31 @@ internal static class EventRules
                     break;
             }
         }
+    }
+
+    private static string? AboutProblem(ValidationContext context, EventPage page)
+    {
+        var about = page.About;
+        if (page.Trigger == EventTrigger.VariableChanged)
+        {
+            return VariableDefinition.IsValidKey(about) ? null : "must name the variable to watch.";
+        }
+
+        if (about.Length == 0)
+        {
+            return null;
+        }
+
+        var definitions = context.Definitions;
+        var found = Guid.TryParse(about, out var id) && page.Trigger switch
+        {
+            EventTrigger.Kill => definitions.Npcs.TryGet(new(id), out _),
+            EventTrigger.Equipment or EventTrigger.ItemGained => definitions.Items.TryGet(new(id), out _),
+            EventTrigger.QuestFinished => definitions.Quests.TryGet(new(id), out _),
+            _ => false,
+        };
+
+        return found ? null : "names nothing this trigger can be about.";
     }
 
     private static bool IsTooLong(ValidationContext context, TitleCommand command)
