@@ -727,6 +727,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     private string? Describe(Player player, ClientEvent happened) => happened.Kind switch
     {
         ClientEventKind.Chat => $"chat {Who(happened.Subject)}: {happened.Message}",
+        ClientEventKind.EventCue when happened.Detail == EventCueEvent.CommandListed => CommandListed(happened),
         ClientEventKind.EventCue => happened.CueCommand(Content) switch
         {
             NoticeCommand notice => $"notice: {Filled(player, notice, happened.TextValues)}",
@@ -744,6 +745,13 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             && player.SeenDrops.Add(seen.Key) => $"item on the ground: {Label(seen)} at {Where(seen.Position)}",
         _ => null,
     };
+
+    private string? CommandListed(ClientEvent happened) =>
+        Guid.TryParse(happened.Message, out var id)
+        && Content.Definitions.Events.TryGet(new ContentId<EventDefinition>(id), out var definition)
+        && (uint)happened.Amount < (uint)definition.Pages.Length
+            ? $"command: /{definition.Pages[happened.Amount].About}"
+            : null;
 
     /// <summary>Takes over a player joined elsewhere, as a replay does.</summary>
     /// <param name="player">The joined player.</param>
