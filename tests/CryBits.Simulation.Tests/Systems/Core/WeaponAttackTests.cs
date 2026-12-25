@@ -140,6 +140,19 @@ public sealed class WeaponAttackTests
     }
 
     [Fact]
+    public void A_swing_shows_on_the_attacker_even_when_nothing_is_hit()
+    {
+        var arc = new ContentId<VisualEffectDefinition>(Guid.Parse("7e000000-0000-4000-8000-000000000002"));
+        var zone = Zone(new WeaponProfile { Shape = WeaponShape.Arc, RangeTiles = 1, SwingVisual = arc });
+        var attacker = Armed(zone, new TilePosition(1, 1));
+
+        Attack(zone, attacker, EntityHandle.None, 5);
+
+        var cue = Assert.Single(zone.Events<VisualCueEvent>().ToArray());
+        Assert.Equal((attacker, attacker, arc, true), (cue.Entity, cue.Source, cue.Visual, cue.Swing));
+    }
+
+    [Fact]
     public void A_wall_stops_a_bow_shot()
     {
         var zone = Zone(

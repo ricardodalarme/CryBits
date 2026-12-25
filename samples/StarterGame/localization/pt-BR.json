@@ -1,6 +1,14 @@
 {
   "locale": "pt-BR",
   "entries": {
+    "effect.appear_swirl.name": "Redemoinho de chegada",
+    "effect.block_spark.name": "Faísca de bloqueio",
+    "effect.critical_stars.name": "Estrelas de crítico",
+    "effect.death_puff.name": "Nuvem de morte",
+    "effect.level_up.name": "Subida de nível",
+    "effect.pickup_glint.name": "Brilho ao pegar",
+    "effect.weapon_swing.name": "Golpe de arma",
+    "effect.whirlwind.name": "Redemoinho",
     "effect.arrow_hit.name": "Impacto de flecha",
     "effect.ember_trail.name": "Rastro de brasas",
     "effect.gathering_flame.name": "Chama crescente",

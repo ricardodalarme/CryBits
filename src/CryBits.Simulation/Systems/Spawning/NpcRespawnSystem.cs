@@ -240,6 +240,7 @@ public sealed class NpcRespawnSystem : ISystem
         if (events is not null)
         {
             events.Emit(new EntityRespawnedEvent(handle, tile, context.Tick.Tick));
+            ImpactCues.Appeared(context, world, handle);
         }
     }
 

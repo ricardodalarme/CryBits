@@ -81,6 +81,9 @@ public enum ClientEventKind : byte
 
     /// <summary>A visual effect to show.</summary>
     VisualCue = 21,
+
+    /// <summary>A character picked something up.</summary>
+    PickUp = 22,
 }
 
 /// <summary>
@@ -276,6 +279,16 @@ public readonly record struct ClientEvent(
     /// <summary>Whether a visual cue waits for the swing of its source to land.</summary>
     public bool OnBlow { get; init; }
 
+    /// <summary>Whether a visual cue is the swing of a weapon.</summary>
+    public bool Swing { get; init; }
+
+    /// <summary>Creates a pickup event.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="entity">Who picked something up.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent PickUp(ulong serverTick, EntityKey entity) =>
+        new(ClientEventKind.PickUp, serverTick, entity, EntityKey.Empty, 0, 0, 0, default, default, null);
+
     /// <summary>Creates a visual cue.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
     /// <param name="entity">The character it is on, or empty for a place.</param>
@@ -283,15 +296,17 @@ public readonly record struct ClientEvent(
     /// <param name="at">Where it happens.</param>
     /// <param name="source">The character who caused it, where a beam starts.</param>
     /// <param name="onBlow">Whether it waits for the swing of <paramref name="source"/> to land.</param>
+    /// <param name="swing">Whether it is the swing of a weapon.</param>
     /// <returns>The event.</returns>
     public static ClientEvent VisualCue(
         ulong serverTick, EntityKey entity, ContentId<VisualEffectDefinition> visual, WorldPosition at,
-        EntityKey source = default, bool onBlow = false) =>
+        EntityKey source = default, bool onBlow = false, bool swing = false) =>
         new(ClientEventKind.VisualCue, serverTick, entity, source, 0, 0, 0, default, default, null)
         {
             Visual = visual,
             At = at,
             OnBlow = onBlow,
+            Swing = swing,
         };
 
     /// <summary>Creates a spell event. <c>Detail</c> is the kind and <c>Message</c> the spell identity.</summary>

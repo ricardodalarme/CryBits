@@ -54,6 +54,11 @@ public sealed record SceneBuildRequest
     /// <summary>Resolves a render position for an entity, or <see langword="null"/> for the replicated one.</summary>
     public Func<ReplicaEntity, WorldPosition>? Placement { get; init; }
 
+    /// <summary>
+    /// How strongly a character flashes white now, from zero to 255, or <see langword="null"/> for none.
+    /// </summary>
+    public Func<ReplicaEntity, byte>? Flash { get; init; }
+
     /// <summary>Extra commands appended above the fringe layer, or <see langword="null"/> for none.</summary>
     /// <remarks>
     /// The list is appended verbatim, so a structural command in it keeps its position. A screen-space

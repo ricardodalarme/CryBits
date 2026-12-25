@@ -1,3 +1,5 @@
+using CryBits.Networking.Framing;
+using CryBits.Networking.Messages;
 using System.Buffers;
 using System.Buffers.Binary;
 using System.Collections.Immutable;
@@ -393,6 +395,30 @@ public sealed class RespawnZoneTransferTests
         Assert.Equal(Direction.Right, arrived.Facing);
     }
 
+    [Fact]
+    public async Task Someone_who_takes_a_door_to_another_zone_is_shown_appearing()
+    {
+        await using var harness = new OnlineServerHarness(
+            contentSnapshot: BuildContent(warpByArea: true, appearing: true),
+            withSecondZone: true);
+        SessionActor actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
+        EntityHandle handle = actor.SpawnHandle;
+        harness.Tick();
+
+        await EnterWildsAsync(harness, actor, handle);
+        for (var tick = 0; tick < 12; tick++)
+        {
+            harness.Tick();
+        }
+
+        var cue = Assert.Single(harness.Channel!.Sent, entry => IsVisualCue(entry.Payload));
+        Assert.Equal(ChannelKind.Control, cue.Channel);
+    }
+
+    private static bool IsVisualCue(byte[] payload) =>
+        FrameCodec.Read(new ReadOnlySequence<byte>(payload)) is { Success: true } read
+        && read.Header.MessageId == MessageIds.VisualCue;
+
     private static async Task<(SessionActor Actor, EntityKey Key, EntityHandle WildsHandle)> KillPlayerInWildsAsync(
         OnlineServerHarness harness,
         CancellationToken cancellationToken)
@@ -546,7 +572,8 @@ public sealed class RespawnZoneTransferTests
         bool includeMissingMap = false,
         bool includeInvalidRespawnWarps = false,
         bool warpByArea = false,
-        MapDeathRule wildsDeath = default)
+        MapDeathRule wildsDeath = default,
+        bool appearing = false)
     {
         ContentSnapshot basic = OnlineServerHarness.BuildContent();
         MapContent source = basic.Maps.Get(TestData.Map);
@@ -622,7 +649,20 @@ public sealed class RespawnZoneTransferTests
             basic.Definitions.Items,
             basic.Definitions.Npcs,
             basic.Definitions.Shops,
-            basic.Definitions.Tilesets);
+            basic.Definitions.Tilesets)
+        {
+            VisualEffects = new DefinitionCatalog<VisualEffectDefinition>(appearing
+                ?
+                [
+                    new VisualEffectDefinition
+                    {
+                        Id = ContentId<VisualEffectDefinition>.New(),
+                        Name = default,
+                        Moment = VisualEffectMoment.Appear,
+                    },
+                ]
+                : []),
+        };
 
         return new ContentSnapshot(
             basic.Revision,

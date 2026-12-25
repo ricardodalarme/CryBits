@@ -669,6 +669,7 @@ public sealed class DeathSystem : ISystem
         }
 
         events.Emit(new EntityRespawnedEvent(handle, tile, context.Tick.Tick));
+        ImpactCues.Appeared(context, world, handle);
     }
 
     /// <summary>Fills every pool whose emptiness kills, so a respawned player is not left at zero for good.</summary>

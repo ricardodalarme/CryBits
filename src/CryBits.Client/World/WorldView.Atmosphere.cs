@@ -32,7 +32,7 @@ internal sealed partial class WorldView
     public bool ReduceFlashing
     {
         get => _visuals.ReduceFlashing;
-        set => _visuals.ReduceFlashing = value;
+        set => _visuals.ReduceFlashing = _feel.ReduceFlashing = value;
     }
 
     /// <summary>World ticks that had passed when the server's ticks started.</summary>

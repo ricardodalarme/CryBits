@@ -201,7 +201,9 @@
         "b": 80,
         "a": 255
       },
-      "flashMs": 180
+      "flashMs": 180,
+      "pushPixels": 2,
+      "victimFlashMs": 120
     },
     {
       "id": "e27f0000-0000-4000-8000-000000000003",
@@ -429,7 +431,10 @@
           },
           "additive": true
         }
-      ]
+      ],
+      "hitStopMs": 60,
+      "pushPixels": 2,
+      "victimFlashMs": 100
     },
     {
       "id": "e27f0000-0000-4000-8000-000000000009",
@@ -463,7 +468,9 @@
             "a": 0
           }
         }
-      ]
+      ],
+      "pushPixels": 2,
+      "victimFlashMs": 80
     },
     {
       "id": "e27f0000-0000-4000-8000-000000000010",
@@ -501,7 +508,313 @@
       ],
       "shakePixels": 3,
       "shakeMs": 300,
+      "priority": "high",
+      "hitStopMs": 100,
+      "pushPixels": 6,
+      "victimFlashMs": 160
+    },
+    {
+      "id": "e27f0000-0000-4000-8000-000000000011",
+      "name": "effect.weapon_swing.name",
+      "particles": [
+        {
+          "anchor": "center",
+          "offsetX": 9,
+          "offsetY": 0,
+          "startMs": 0,
+          "emitMs": 0,
+          "count": 14,
+          "lifeMs": 170,
+          "areaRadius": 2,
+          "direction": 0,
+          "spread": 110,
+          "speed": 45,
+          "gravity": 0,
+          "sizeStart": 3,
+          "sizeEnd": 1,
+          "colorStart": {
+            "r": 255,
+            "g": 255,
+            "b": 255,
+            "a": 230
+          },
+          "colorEnd": {
+            "r": 180,
+            "g": 200,
+            "b": 255,
+            "a": 0
+          },
+          "turns": true,
+          "follows": true
+        }
+      ]
+    },
+    {
+      "id": "e27f0000-0000-4000-8000-000000000012",
+      "name": "effect.level_up.name",
+      "particles": [
+        {
+          "anchor": "feet",
+          "offsetX": 0,
+          "offsetY": 0,
+          "startMs": 0,
+          "emitMs": 600,
+          "count": 60,
+          "lifeMs": 900,
+          "areaRadius": 10,
+          "direction": 270,
+          "spread": 20,
+          "speed": 30,
+          "gravity": -20,
+          "sizeStart": 3,
+          "sizeEnd": 1,
+          "colorStart": {
+            "r": 255,
+            "g": 240,
+            "b": 150,
+            "a": 255
+          },
+          "colorEnd": {
+            "r": 255,
+            "g": 180,
+            "b": 40,
+            "a": 0
+          },
+          "follows": true,
+          "additive": true,
+          "glowsInDark": true
+        }
+      ],
+      "moment": "levelUp",
+      "lightRadius": 3,
+      "lightColor": {
+        "r": 255,
+        "g": 220,
+        "b": 120,
+        "a": 255
+      },
+      "lightMs": 900,
       "priority": "high"
+    },
+    {
+      "id": "e27f0000-0000-4000-8000-000000000013",
+      "name": "effect.death_puff.name",
+      "particles": [
+        {
+          "anchor": "center",
+          "offsetX": 0,
+          "offsetY": 0,
+          "startMs": 0,
+          "emitMs": 0,
+          "count": 24,
+          "lifeMs": 600,
+          "areaRadius": 5,
+          "direction": 0,
+          "spread": 360,
+          "speed": 25,
+          "gravity": -15,
+          "sizeStart": 4,
+          "sizeEnd": 2,
+          "colorStart": {
+            "r": 200,
+            "g": 200,
+            "b": 210,
+            "a": 220
+          },
+          "colorEnd": {
+            "r": 90,
+            "g": 90,
+            "b": 100,
+            "a": 0
+          }
+        }
+      ],
+      "moment": "death"
+    },
+    {
+      "id": "e27f0000-0000-4000-8000-000000000014",
+      "name": "effect.critical_stars.name",
+      "particles": [
+        {
+          "anchor": "head",
+          "offsetX": 0,
+          "offsetY": 0,
+          "startMs": 0,
+          "emitMs": 0,
+          "count": 10,
+          "lifeMs": 350,
+          "areaRadius": 2,
+          "direction": 0,
+          "spread": 360,
+          "speed": 55,
+          "gravity": 0,
+          "sizeStart": 4,
+          "sizeEnd": 1,
+          "colorStart": {
+            "r": 255,
+            "g": 250,
+            "b": 120,
+            "a": 255
+          },
+          "colorEnd": {
+            "r": 255,
+            "g": 120,
+            "b": 30,
+            "a": 0
+          },
+          "additive": true
+        }
+      ],
+      "moment": "critical",
+      "hitStopMs": 90,
+      "pushPixels": 4,
+      "victimFlashMs": 140
+    },
+    {
+      "id": "e27f0000-0000-4000-8000-000000000015",
+      "name": "effect.block_spark.name",
+      "particles": [
+        {
+          "anchor": "center",
+          "offsetX": 0,
+          "offsetY": 0,
+          "startMs": 0,
+          "emitMs": 0,
+          "count": 8,
+          "lifeMs": 200,
+          "areaRadius": 2,
+          "direction": 0,
+          "spread": 360,
+          "speed": 50,
+          "gravity": 0,
+          "sizeStart": 2,
+          "sizeEnd": 1,
+          "colorStart": {
+            "r": 190,
+            "g": 220,
+            "b": 255,
+            "a": 255
+          },
+          "colorEnd": {
+            "r": 90,
+            "g": 140,
+            "b": 255,
+            "a": 0
+          }
+        }
+      ],
+      "moment": "block",
+      "hitStopMs": 50
+    },
+    {
+      "id": "e27f0000-0000-4000-8000-000000000016",
+      "name": "effect.appear_swirl.name",
+      "particles": [
+        {
+          "anchor": "feet",
+          "offsetX": 0,
+          "offsetY": 0,
+          "startMs": 0,
+          "emitMs": 300,
+          "count": 30,
+          "lifeMs": 600,
+          "areaRadius": 9,
+          "direction": 270,
+          "spread": 15,
+          "speed": 28,
+          "gravity": 0,
+          "sizeStart": 2,
+          "sizeEnd": 1,
+          "colorStart": {
+            "r": 190,
+            "g": 220,
+            "b": 255,
+            "a": 255
+          },
+          "colorEnd": {
+            "r": 100,
+            "g": 90,
+            "b": 255,
+            "a": 0
+          },
+          "follows": true,
+          "additive": true
+        }
+      ],
+      "moment": "appear"
+    },
+    {
+      "id": "e27f0000-0000-4000-8000-000000000017",
+      "name": "effect.pickup_glint.name",
+      "particles": [
+        {
+          "anchor": "center",
+          "offsetX": 0,
+          "offsetY": 0,
+          "startMs": 0,
+          "emitMs": 0,
+          "count": 8,
+          "lifeMs": 300,
+          "areaRadius": 6,
+          "direction": 0,
+          "spread": 360,
+          "speed": 10,
+          "gravity": -30,
+          "sizeStart": 2,
+          "sizeEnd": 1,
+          "colorStart": {
+            "r": 255,
+            "g": 245,
+            "b": 170,
+            "a": 255
+          },
+          "colorEnd": {
+            "r": 255,
+            "g": 200,
+            "b": 60,
+            "a": 0
+          },
+          "follows": true,
+          "additive": true
+        }
+      ],
+      "moment": "pickUp",
+      "priority": "low"
+    },
+    {
+      "id": "e27f0000-0000-4000-8000-000000000018",
+      "name": "effect.whirlwind.name",
+      "particles": [
+        {
+          "anchor": "center",
+          "offsetX": 0,
+          "offsetY": 0,
+          "startMs": 0,
+          "emitMs": 0,
+          "count": 60,
+          "lifeMs": 300,
+          "areaRadius": 14,
+          "direction": 0,
+          "spread": 360,
+          "speed": 60,
+          "gravity": 0,
+          "sizeStart": 3,
+          "sizeEnd": 1,
+          "colorStart": {
+            "r": 230,
+            "g": 240,
+            "b": 255,
+            "a": 255
+          },
+          "colorEnd": {
+            "r": 150,
+            "g": 180,
+            "b": 210,
+            "a": 0
+          },
+          "follows": true
+        }
+      ]
     }
   ]
 }

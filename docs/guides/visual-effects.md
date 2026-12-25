@@ -11,6 +11,7 @@ optional. An effect is only for show and never changes the game.
 | Spell | Projectile | Around the shot while it flies |
 | Spell | Impact | On whom it hits, where a shot ends, or once in the middle of an area |
 | Status | Visual | On the character for as long as the status lasts |
+| Weapon (item or monster) | Attack effect | On the attacker at every attack, hit or miss |
 | Weapon (item or monster) | Shot | Around the arrow or shot while it flies |
 | Weapon (item or monster) | Hit | On whom the attack hits, or where a shot ends |
 
@@ -24,3 +25,24 @@ the middle sees them too.
 
 For a trail behind a shot, leave "follows" off. A shot with an effect and no projectile
 picture is drawn as the effect alone.
+
+## Moments
+
+"Also plays on" makes an effect play by itself, for every character, without being chosen
+anywhere: level up, death, heal, critical hit, block, miss (or dodge), pick up, and appear
+(coming back to life or going through a door). Every effect that names a moment plays.
+
+A step on a kind of ground is not a moment yet.
+
+## Hit feel
+
+An effect that hits someone can carry three things. All are picture only: nobody moves in the
+game and nothing is slower.
+
+| Field | What happens |
+|---|---|
+| Hit stop (ms) | The two characters freeze for an instant |
+| Push (pixels) | The one hit is knocked back and comes back |
+| Character flashes (ms) | The one it happens to flashes white; off with reduced flashing |
+
+A status with a color tints the character while it lasts.

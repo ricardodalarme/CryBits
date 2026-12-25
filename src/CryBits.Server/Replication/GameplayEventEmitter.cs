@@ -251,7 +251,7 @@ public sealed class GameplayEventEmitter
         _ = TryResolve(fact.Entity, out WireEntityId entity);
         // Someone the observer cannot see is not named, so nothing tells where they are.
         var from = !fact.Source.IsNone && TryResolve(fact.Source, out WireEntityId source) ? source.Value : 0;
-        var payload = new VisualCue(entity.Value, fact.Visual.Value, fact.At.X, fact.At.Y, (ulong)fact.Tick.Value, from, fact.OnBlow);
+        var payload = new VisualCue(entity.Value, fact.Visual.Value, fact.At.X, fact.At.Y, (ulong)fact.Tick.Value, from, fact.OnBlow, fact.Swing);
         return EmitAsync(GameplayEventKind.VisualCue, payload, cancellationToken);
     }
 
@@ -443,12 +443,13 @@ public sealed class GameplayEventEmitter
     /// <returns><see langword="true"/> when the event was framed.</returns>
     public ValueTask<bool> EmitAsync(in ItemPickedUpEvent fact, CancellationToken cancellationToken = default)
     {
-        if (!TryResolve(fact.Entity, out WireEntityId entity)
-            || !TryResolve(fact.GroundItem, out WireEntityId groundItem))
+        if (!TryResolve(fact.Entity, out WireEntityId entity))
         {
             return Skipped();
         }
 
+        // A stack that was taken whole is already gone, with its alias, and goes out as 0.
+        _ = TryResolve(fact.GroundItem, out WireEntityId groundItem);
         var payload = new ItemPickedUp(entity.Value, groundItem.Value, (ulong)fact.Tick.Value);
         return EmitAsync(GameplayEventKind.ItemPickedUp, payload, cancellationToken);
     }

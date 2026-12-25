@@ -54,6 +54,11 @@ internal sealed partial class CryBitsGame
 
             if (raised.Kind == ClientEventKind.VisualCue)
             {
+                if (raised.Swing && raised.Subject == self)
+                {
+                    continue;
+                }
+
                 if (_graph.Game.Snapshot.Definitions.VisualEffects.TryGet(raised.Visual, out var effect)
                     && effect.Sound is { } effectSound)
                 {
@@ -141,7 +146,8 @@ internal sealed partial class CryBitsGame
         {
             _input.ReadSoundKeys(
                 (cue, varyPitch) => _sound.Play(cue, varyPitch: varyPitch),
-                asset => _sound.PlayAsset(asset, varyPitch: true));
+                asset => _sound.PlayAsset(asset, varyPitch: true),
+                visual => _world.ShowSwing(_graph.Player.Key, visual));
         }
     }
 

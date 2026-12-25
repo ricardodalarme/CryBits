@@ -162,5 +162,6 @@ public sealed class MapAreaSystem : ISystem
 
         SpatialIndexSync.Reconcile(world, context.Spatial, handle, from, to);
         context.Events?.Emit(new EntityWarpedEvent(handle, from.Map, to.Map, to.Tile, context.Tick.Tick));
+        ImpactCues.Appeared(context, world, handle);
     }
 }

@@ -34,6 +34,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
     private double _attackWait;
     private Action<string, bool> _play = static (_, _) => { };
     private Action<AssetId> _playAsset = static _ => { };
+    private Action<ContentId<VisualEffectDefinition>> _showSwing = static _ => { };
 
     /// <summary>Whether this frame asked to switch full screen, with F11 or Alt+Enter.</summary>
     public bool WantsFullScreen =>
@@ -63,9 +64,10 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
     }
 
     /// <summary>The keys that answer at once, with a sound where there is one. A focused text box keeps them.</summary>
-    public void ReadSoundKeys(Action<string, bool> play, Action<AssetId> playAsset)
+    public void ReadSoundKeys(
+        Action<string, bool> play, Action<AssetId> playAsset, Action<ContentId<VisualEffectDefinition>> showSwing)
     {
-        (_play, _playAsset) = (play, playAsset);
+        (_play, _playAsset, _showSwing) = (play, playAsset, showSwing);
         if (GumInterface.HasKeyboardFocus)
         {
             return;
@@ -207,6 +209,11 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
 
     private void Swing()
     {
+        if (Weapon() is { SwingVisual: { } visual })
+        {
+            _showSwing(visual);
+        }
+
         if (Weapon() is { SwingSound.IsEmpty: false } weapon)
         {
             _playAsset(weapon.SwingSound);

@@ -353,6 +353,18 @@ internal sealed class WarpEffectHandler : IEffectHandler<WarpEffect>
         SpatialIndexSync.Reconcile(world, context.Spatial, context.Target, from, to);
         context.Events?.Emit(
             new EntityWarpedEvent(context.Target, from.Map, to.Map, effect.Position, context.Tick.Tick));
+        if (context.Events is not null)
+        {
+            foreach (var shown in context.Content.Definitions.VisualEffects.Items)
+            {
+                if (shown.Moment == VisualEffectMoment.Appear)
+                {
+                    context.Events.Emit(new VisualCueEvent(
+                        context.Target, shown.Id, to.Map, to.World, context.Tick.Tick, context.Target));
+                }
+            }
+        }
+
         return true;
     }
 }
