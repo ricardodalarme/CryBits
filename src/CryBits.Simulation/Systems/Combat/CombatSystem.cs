@@ -318,6 +318,7 @@ public sealed class CombatSystem : ISystem
                 : world.Has<NpcState>(target);
             var other = world.Read<Position>(target);
             if (!opponent
+                || NpcSight.Apart(world, attacker, target)
                 || other.Map != position.Map
                 || !InShape(profile?.Shape ?? WeaponShape.Arc, position, other.World, reach)
                 || StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Untargetable)

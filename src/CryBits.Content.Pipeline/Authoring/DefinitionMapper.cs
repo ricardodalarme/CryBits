@@ -880,6 +880,15 @@ internal static class DefinitionMapper
                     commands.Add(new MusicCommand(new AssetId(
                         AuthoringValues.OptionalGuid(diagnostics, dto.Sound, at, "sound") ?? Guid.Empty)));
                     break;
+                case "spawn":
+                    commands.Add(new SpawnNpcCommand(Npc(), dto.Count ?? 1));
+                    break;
+                case "despawn":
+                    commands.Add(new RemoveNpcCommand(Npc()));
+                    break;
+                case "hide" or "show":
+                    commands.Add(new HideNpcCommand(Npc(), dto.Do == "hide"));
+                    break;
                 case "visual":
                     commands.Add(new VisualCommand(
                         new ContentId<VisualEffectDefinition>(
@@ -909,7 +918,7 @@ internal static class DefinitionMapper
                         CompileDiagnosticCodes.InvalidValue,
                         FormattableString.Invariant($"The event command '{dto?.Do}' is not known."),
                         at,
-                        "Use effects, say, choices, if, repeat, break, call, notice, sound, music, visual, shop, walk, face, wait or end.");
+                        "Use effects, say, choices, if, repeat, break, call, notice, sound, music, visual, shop, walk, face, spawn, despawn, hide, show, wait or end.");
                     break;
             }
         }

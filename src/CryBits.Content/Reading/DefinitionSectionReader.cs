@@ -1236,6 +1236,17 @@ internal static class DefinitionSectionReader
                     var atEvent = reader.ReadBool();
                     builder.Add(new VisualCommand(visual, atEvent, new ContentId<NpcDefinition>(reader.ReadGuid())));
                     break;
+                case 17:
+                    var spawned = new ContentId<NpcDefinition>(reader.ReadGuid());
+                    builder.Add(new SpawnNpcCommand(spawned, reader.ReadInt32()));
+                    break;
+                case 18:
+                    builder.Add(new RemoveNpcCommand(new ContentId<NpcDefinition>(reader.ReadGuid())));
+                    break;
+                case 19:
+                    var hidden = new ContentId<NpcDefinition>(reader.ReadGuid());
+                    builder.Add(new HideNpcCommand(hidden, reader.ReadBool()));
+                    break;
                 default:
                     throw new SectionDecodeException("An event command kind is not known.", reader.Offset);
             }

@@ -1246,6 +1246,20 @@ internal static class ContentSectionWriters
                     writer.WriteByte(9);
                     writer.WriteString(notice.Text.Value);
                     break;
+                case SpawnNpcCommand spawn:
+                    writer.WriteByte(17);
+                    writer.WriteGuid(spawn.Npc.Value);
+                    writer.WriteInt32(spawn.Count);
+                    break;
+                case RemoveNpcCommand remove:
+                    writer.WriteByte(18);
+                    writer.WriteGuid(remove.Npc.Value);
+                    break;
+                case HideNpcCommand hide:
+                    writer.WriteByte(19);
+                    writer.WriteGuid(hide.Npc.Value);
+                    writer.WriteBool(hide.Hidden);
+                    break;
                 case MusicCommand music:
                     writer.WriteByte(15);
                     writer.WriteGuid(music.Music.Value);

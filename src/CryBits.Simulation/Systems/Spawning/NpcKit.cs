@@ -28,6 +28,9 @@ internal static class NpcKit
     /// <summary>The <see cref="NpcState.SpawnIndex"/> of a helper another NPC called; it belongs to no placement.</summary>
     internal const int HelperSpawnIndex = int.MinValue;
 
+    /// <summary>The <see cref="NpcState.SpawnIndex"/> of an NPC a map event brought; it belongs to no placement.</summary>
+    internal const int EventSpawnIndex = int.MinValue + 1;
+
     internal static long RestUntil(in SystemContext context, BehaviorRule rule) =>
         context.Tick.Tick.Value + ((long)Math.Max(1, rule.CooldownSeconds) * context.Tick.Rate.Hertz);
 

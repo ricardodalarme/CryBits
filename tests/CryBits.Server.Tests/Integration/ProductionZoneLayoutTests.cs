@@ -986,6 +986,7 @@ public sealed class ProductionZoneLayoutTests
         ComponentId.EventViews,
         ComponentId.NpcMind,
         ComponentId.Emote,
+        ComponentId.HiddenNpcs,
     ];
 
     /// <summary>Creates a player with every component the production systems read.</summary>

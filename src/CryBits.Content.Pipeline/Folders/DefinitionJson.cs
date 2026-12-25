@@ -1363,6 +1363,15 @@ internal static class DefinitionJson
                     return new JsonObject { ["do"] = "notice", ["text"] = notice.Text.Value };
                 case SoundCommand sound:
                     return new JsonObject { ["do"] = "sound", ["sound"] = sound.Sound.Value.ToString("D") };
+                case SpawnNpcCommand spawn:
+                    return new JsonObject
+                    {
+                        ["do"] = "spawn", ["npc"] = spawn.Npc.Value.ToString("D"), ["count"] = spawn.Count,
+                    };
+                case RemoveNpcCommand remove:
+                    return new JsonObject { ["do"] = "despawn", ["npc"] = remove.Npc.Value.ToString("D") };
+                case HideNpcCommand hide:
+                    return new JsonObject { ["do"] = hide.Hidden ? "hide" : "show", ["npc"] = hide.Npc.Value.ToString("D") };
                 case MusicCommand music:
                     var played = new JsonObject { ["do"] = "music" };
                     if (!music.Music.IsEmpty)

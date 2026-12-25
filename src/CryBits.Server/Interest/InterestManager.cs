@@ -1,3 +1,4 @@
+using CryBits.Simulation.Systems.Common;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Sessions;
@@ -423,6 +424,15 @@ public sealed class InterestManager
 
             // A party member may also sit in the base square; CommitView compacts the merged set.
             next.Sort();
+        }
+
+        var local = observer.LocalPlayerHandle;
+        for (var i = next.Count - 1; i >= 0; i--)
+        {
+            if (NpcSight.Apart(zone.World, local, next[i]))
+            {
+                next.RemoveAt(i);
+            }
         }
 
         observer.CommitView();

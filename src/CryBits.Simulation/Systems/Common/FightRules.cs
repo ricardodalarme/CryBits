@@ -43,6 +43,12 @@ public static class FightRules
         ArgumentNullException.ThrowIfNull(world);
         reason = CommandRejectionReason.SafeArea;
 
+        if (NpcSight.Apart(world, attacker, target))
+        {
+            reason = CommandRejectionReason.NotVisible;
+            return false;
+        }
+
         if (attacker != target && IsUntouchable(content, world, target))
         {
             reason = CommandRejectionReason.TargetProtected;

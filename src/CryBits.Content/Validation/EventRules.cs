@@ -386,6 +386,18 @@ internal static class EventRules
                 case VisualCommand visual when !visual.Npc.IsEmpty && !context.Definitions.Npcs.TryGet(visual.Npc, out _):
                     Fail("shows an effect on an NPC that does not exist.");
                     break;
+                case SpawnNpcCommand spawn when !context.Definitions.Npcs.TryGet(spawn.Npc, out _):
+                    Fail("brings an NPC that does not exist. Pick one of the game's NPCs.");
+                    break;
+                case SpawnNpcCommand spawn when spawn.Count is < 1 or > SpawnNpcCommand.MaxCount:
+                    Fail(FormattableString.Invariant($"brings 1 to {SpawnNpcCommand.MaxCount} NPCs."));
+                    break;
+                case RemoveNpcCommand remove when !context.Definitions.Npcs.TryGet(remove.Npc, out _):
+                    Fail("removes an NPC that does not exist.");
+                    break;
+                case HideNpcCommand hide when !context.Definitions.Npcs.TryGet(hide.Npc, out _):
+                    Fail("hides or shows an NPC that does not exist.");
+                    break;
                 case ShopCommand shop when !context.Definitions.Shops.TryGet(shop.Shop, out _):
                     Fail("opens a shop that does not exist. Pick one of the game's shops.");
                     break;

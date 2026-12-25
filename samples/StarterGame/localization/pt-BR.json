@@ -699,6 +699,14 @@
     "event.order_box.leave": "Deixar",
     "event.tour.name": "Placa do guia",
     "event.tour.hello": "É novo aqui? Fique aí, vou te mostrar uma coisa.",
-    "event.tour.there": "A estrada vai por ali. Volte se você se perder."
+    "event.tour.there": "A estrada vai por ali. Volte se você se perder.",
+    "event.bell.name": "Sino velho",
+    "event.bell.text": "Um sino velho está pendurado aqui.",
+    "event.bell.ring": "Tocar",
+    "event.bell.quiet": "Silenciar",
+    "event.bell.hide": "Mandar Tomas entrar",
+    "event.bell.show": "Chamar Tomas",
+    "event.bell.rang": "Os slimes vêm com o barulho!",
+    "event.bell.hidden": "Tomas entrou em casa."
   }
 }

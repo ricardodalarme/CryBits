@@ -149,6 +149,7 @@ public sealed class ComponentSchemaTests
             (ComponentId.EventViews, nameof(EventViews), 560),
             (ComponentId.NpcMind, nameof(NpcMind), 472),
             (ComponentId.Emote, nameof(Emote), 48),
+            (ComponentId.HiddenNpcs, nameof(HiddenNpcs), 516),
         ];
 
         var schemas = ComponentSchemaCatalog.All;

@@ -66,6 +66,8 @@
                 <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Which way" ItemsSource="{Binding WayChoices}" SelectedIndex="{Binding WayIndex, Mode=TwoWay}" />
             </Grid>
             <NumericUpDown Minimum="1" Maximum="32" FormatString="0" AutomationProperties.Name="Walk tiles" IsVisible="{Binding HasTiles}" Value="{Binding Tiles, Mode=TwoWay}" />
+            <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command NPC" IsVisible="{Binding HasNpc}" ItemsSource="{Binding NpcChoices}" SelectedIndex="{Binding NpcIndex, Mode=TwoWay}" />
+            <NumericUpDown Minimum="1" Maximum="8" FormatString="0" AutomationProperties.Name="Spawn count" IsVisible="{Binding HasCount}" Value="{Binding Count, Mode=TwoWay}" />
             <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command music" IsVisible="{Binding HasMusic}" ItemsSource="{Binding MusicChoices}" SelectedIndex="{Binding MusicIndex, Mode=TwoWay}" />
             <Grid ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding HasVisual}">
                 <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command effect" ItemsSource="{Binding VisualChoices}" SelectedIndex="{Binding VisualIndex, Mode=TwoWay}" />
