@@ -13,6 +13,7 @@ public sealed class RpgShared : IGameModule
     {
         ArgumentNullException.ThrowIfNull(game);
         VisitSchemas(new BuilderSink(game));
+        game.AddCommand<SetMapNote>();
     }
 
     /// <summary>Visits every engine component with its module name and stable number.</summary>

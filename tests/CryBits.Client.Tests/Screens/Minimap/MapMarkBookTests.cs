@@ -2,6 +2,7 @@ using CryBits.Client.Events;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Client.Screens.Minimap;
+using CryBits.Client.Screens.Shared;
 using CryBits.Client.Startup;
 using CryBits.Client.Session;
 using CryBits.Client.Tests.Replication;
@@ -30,11 +31,11 @@ public sealed class MapMarkBookTests
         MinimapWindow minimap = screens.Get<MinimapWindow>();
         runtime.Publish(ClientEvent.MapMarked(1, ClientContentFixture.Map,
         [
-            new MapMark(MapMarkKind.Character, ClientContentFixture.Merchant.Value, 1024, 1024),
-            new MapMark(MapMarkKind.Character, ClientContentFixture.Villager.Value, 2048, 1024),
-            new MapMark(MapMarkKind.Character, ClientContentFixture.Elder.Value, 3072, 1024),
-            new MapMark(MapMarkKind.Party, Guid.NewGuid(), 4096, 1024),
-            new MapMark(MapMarkKind.Death, Guid.Empty, 5120, 1024),
+            new MapMark(MapMarkKind.Character, ClientContentFixture.Merchant.Value, 1024, 1024, string.Empty),
+            new MapMark(MapMarkKind.Character, ClientContentFixture.Villager.Value, 2048, 1024, string.Empty),
+            new MapMark(MapMarkKind.Character, ClientContentFixture.Elder.Value, 3072, 1024, string.Empty),
+            new MapMark(MapMarkKind.Party, Guid.NewGuid(), 4096, 1024, string.Empty),
+            new MapMark(MapMarkKind.Death, Guid.Empty, 5120, 1024, string.Empty),
         ]));
         screens.Update();
 
@@ -48,7 +49,7 @@ public sealed class MapMarkBookTests
             marks.Select(static mark => mark.Kind));
 
         runtime.Publish(ClientEvent.MapMarked(2, new MapId(Guid.NewGuid()),
-            [new MapMark(MapMarkKind.Party, Guid.NewGuid(), 1024, 1024)]));
+            [new MapMark(MapMarkKind.Party, Guid.NewGuid(), 1024, 1024, string.Empty)]));
         screens.Update();
         Assert.Empty(minimap.Marks.Collect(null));
     }
@@ -90,30 +91,17 @@ public sealed class MapMarkBookTests
     }
 
     [Fact]
-    public void Choosing_the_minimap_puts_the_own_mark_down_and_choosing_it_again_takes_it_away()
+    public void Told_notes_are_drawn_as_flags_and_found_by_the_place_chosen()
     {
-        // The map has to be in the content: the minimap is only there on a map that allows it.
-        ContentSnapshot story = ClientContentFixture.StorySnapshot();
-        var (screens, _, _) = Enter(new ContentSnapshot(
-            story.Revision,
-            story.SchemaVersion,
-            story.Definitions,
-            ClientContentFixture.Snapshot().Maps,
-            story.Assets,
-            story.Rules,
-            story.Localization));
-        MinimapWindow minimap = screens.Get<MinimapWindow>();
+        var (screens, runtime, _) = Enter(ClientContentFixture.StorySnapshot());
+        MapMarkBook book = screens.Get<MinimapWindow>().Marks;
+        runtime.Publish(ClientEvent.MapMarked(1, ClientContentFixture.Map,
+            [new MapMark(MapMarkKind.Note, Guid.Empty, 1024, 1024, "Herbs")]));
+        screens.Update();
 
-        minimap.Mark(0.75f, 0.5f);
-
-        MinimapMark own = Assert.Single(minimap.Marks.Collect(null));
-        Assert.Equal(MinimapMarkKind.Own, own.Kind);
-        WorldPosition player = new TilePosition(5, 5).ToWorldCenter();
-        Assert.True(own.Position.X > player.X);
-        Assert.Equal(player.Y, own.Position.Y);
-
-        minimap.Mark(0.75f, 0.5f);
-        Assert.Empty(minimap.Marks.Collect(null));
+        Assert.Equal(MinimapMarkKind.Own, Assert.Single(book.Collect(null)).Kind);
+        Assert.Equal("Herbs", book.NoteNear(new WorldPosition(1500, 1100), 512)?.Text);
+        Assert.Null(book.NoteNear(new WorldPosition(3000, 1024), 512));
     }
 
     private static (ScreenList Screens, ClientRuntime Runtime, ReplicaSynchronizer Synchronizer) Enter(

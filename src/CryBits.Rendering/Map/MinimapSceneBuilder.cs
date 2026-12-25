@@ -315,6 +315,83 @@ public static class MinimapSceneBuilder
         AppendPlayerPointer(builder, MathF.Round(center), MathF.Round(center), playerFacing, unit);
     }
 
+    /// <summary>How a whole map fits a picture: screen pixels per world unit and where its corner goes.</summary>
+    /// <param name="mapBounds">The map's tile bounds.</param>
+    /// <param name="width">The picture's width, in pixels.</param>
+    /// <param name="height">The picture's height, in pixels.</param>
+    public static MapFit Fit(TileRect mapBounds, int width, int height)
+    {
+        float worldWidth = (float)Math.Max(1, mapBounds.Width) * WorldUnits.PerTile;
+        float worldHeight = (float)Math.Max(1, mapBounds.Height) * WorldUnits.PerTile;
+        float scale = Math.Min(width / worldWidth, height / worldHeight);
+        return new MapFit(
+            (float)mapBounds.X * WorldUnits.PerTile,
+            (float)mapBounds.Y * WorldUnits.PerTile,
+            scale,
+            (width - (worldWidth * scale)) / 2,
+            (height - (worldHeight * scale)) / 2,
+            worldWidth * scale,
+            worldHeight * scale);
+    }
+
+    /// <summary>Appends the exits, marks and the player's pointer of a whole map to a draw list in pixels.</summary>
+    /// <param name="builder">The draw list builder to append to.</param>
+    /// <param name="fit">How the map sits in the picture.</param>
+    /// <param name="playerPosition">The local player's world position.</param>
+    /// <param name="playerFacing">The local player's facing direction.</param>
+    /// <param name="exits">The map's exit markers.</param>
+    /// <param name="pixelScale">The UI pixel scale factor (>= 1).</param>
+    /// <param name="marks">The people and places to mark.</param>
+    /// <param name="chosen">A place to put a frame around, such as the one the player picked.</param>
+    public static void AppendMapMarkers(
+        DrawListBuilder builder,
+        MapFit fit,
+        WorldPosition playerPosition,
+        Direction playerFacing,
+        ReadOnlySpan<MinimapExit> exits,
+        int pixelScale,
+        ReadOnlySpan<MinimapMark> marks,
+        WorldPosition? chosen)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        int unit = Math.Max(1, pixelScale);
+
+        for (var i = 0; i < exits.Length; i++)
+        {
+            PointF at = fit.ToPicture(exits[i].Position);
+            AppendExitDoorway(builder, MathF.Round(at.X), MathF.Round(at.Y), unit, i);
+        }
+
+        for (var i = 0; i < marks.Length; i++)
+        {
+            PointF at = fit.ToPicture(marks[i].Position);
+            int sort = 1_000 + ((int)marks[i].Kind * 500) + (i * 2);
+            MinimapGlyphs.Append(builder, marks[i].Kind, MathF.Round(at.X), MathF.Round(at.Y), unit * 2, unit, sort);
+        }
+
+        if (chosen is { } place)
+        {
+            PointF at = fit.ToPicture(place);
+            float x = MathF.Round(at.X);
+            float y = MathF.Round(at.Y);
+            float half = 11 * unit;
+            float thick = 2 * unit;
+            foreach (RectF side in (ReadOnlySpan<RectF>)
+                [
+                    new RectF(x - half, y - half, half * 2, thick),
+                    new RectF(x - half, y + half - thick, half * 2, thick),
+                    new RectF(x - half, y - half, thick, half * 2),
+                    new RectF(x + half - thick, y - half, thick, half * 2),
+                ])
+            {
+                builder.Add(new DrawQuad(side, PlayerFillColor, SceneLayers.Overlays, 90_000));
+            }
+        }
+
+        PointF self = fit.ToPicture(playerPosition);
+        AppendPlayerPointer(builder, MathF.Round(self.X), MathF.Round(self.Y), playerFacing, unit);
+    }
+
     // Hollow doorway arch glyph (distinct from the pointed player arrow even in monochrome).
     private static void AppendExitDoorway(DrawListBuilder builder, float cx, float cy, int u, int order)
     {

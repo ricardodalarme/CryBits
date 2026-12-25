@@ -97,7 +97,7 @@ public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
     /// <summary>The marks of the current map.</summary>
     public MapMarkBook Marks => _marks;
 
-    /// <summary>Puts the player's own mark where the minimap was chosen, or takes the mark there away.</summary>
+    /// <summary>Writes a note where the minimap was chosen, or takes the note there away.</summary>
     /// <param name="across">How far across the minimap, from 0 at the left to 1 at the right.</param>
     /// <param name="down">How far down the minimap, from 0 at the top to 1 at the bottom.</param>
     public void Mark(float across, float down)
@@ -113,7 +113,7 @@ public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
             self.Position.World.Y + (int)((down - 0.5f) * span));
 
         // Within a twenty-fourth of the view either way, about the size of the flag on screen.
-        _marks.ToggleOwn(at, span / 24);
+        _marks.ToggleNote(at, span / 24, string.Empty);
     }
 
     /// <inheritdoc />

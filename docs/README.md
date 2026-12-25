@@ -11,7 +11,7 @@
 | Set up misses, dodges, blocks and defence | [Damage, hits and defence](guides/combat.md) |
 | Give each party its own dungeon | [Private copies of maps](guides/map-copies.md) |
 | Make a boss fight | [Bosses](guides/bosses.md) |
-| Use and set up the minimap | [The minimap](guides/minimap.md) |
+| Use and set up the minimap | [The minimap and the map](guides/minimap.md) |
 
 Guides for making a game (first map, first item, first module) will be written once
 the steps work from start to finish.

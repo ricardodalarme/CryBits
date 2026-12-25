@@ -128,7 +128,9 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _cache = cache ?? new ContentCache();
         _activeContent = activeContent ?? new ActiveContent();
-        _modules = modules;
+        // Without a game's modules the engine's own commands, such as map notes, still have to be sent.
+        _modules = modules ?? new ClientModuleHost(
+            new GameBuilder().Add<RpgShared>().AddClient(new Screens.BuiltInWindows()).Build());
 
         var stopwatch = System.Diagnostics.Stopwatch.StartNew();
         _clock = clock ?? (() => stopwatch.ElapsedMilliseconds);

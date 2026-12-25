@@ -14,10 +14,13 @@ public enum MapMarkKind : byte
 
     /// <summary>Where the player last died; the subject is empty.</summary>
     Death = 3,
+
+    /// <summary>A note the player wrote; the text is the note.</summary>
+    Note = 4,
 }
 
 /// <summary>One mark, at a world position on the map the message names.</summary>
-public readonly record struct MapMark(MapMarkKind Kind, Guid Subject, int X, int Y);
+public readonly record struct MapMark(MapMarkKind Kind, Guid Subject, int X, int Y, string Text);
 
 /// <summary>
 /// Every mark the receiving player may know on the map they stand on. It replaces the marks sent before.
