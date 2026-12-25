@@ -26,6 +26,15 @@ public sealed record ClientOptions
     /// <summary>The ambient volume of a new player.</summary>
     public const float DefaultAmbientVolume = 0.7f;
 
+    /// <summary>The widest minimap zoom preference.</summary>
+    public const int MinimumMinimapZoom = 1;
+
+    /// <summary>The closest minimap zoom preference.</summary>
+    public const int MaximumMinimapZoom = 4;
+
+    /// <summary>The default minimap zoom preference.</summary>
+    public const int DefaultMinimapZoom = 2;
+
     /// <summary>A silent client with the default bindings and no remembered window positions.</summary>
     public static ClientOptions Default { get; } = new();
 
@@ -62,6 +71,12 @@ public sealed record ClientOptions
     /// <summary>The interface scale preference, from <see cref="Display.MinimumInterfaceScale"/> to <see cref="Display.MaximumInterfaceScale"/>.</summary>
     public int InterfaceScale { get; init; } = Display.MinimumInterfaceScale;
 
+    /// <summary>The minimap zoom preference, from <see cref="MinimumMinimapZoom"/> to <see cref="MaximumMinimapZoom"/>.</summary>
+    public int MinimapZoom { get; init; } = DefaultMinimapZoom;
+
+    /// <summary>Whether the corner minimap is drawn round instead of square.</summary>
+    public bool MinimapRound { get; init; }
+
     /// <summary>The input bindings the player uses.</summary>
     public InputActionMap Bindings { get; init; } = InputActionMap.Default;
 
@@ -77,6 +92,7 @@ public sealed record ClientOptions
         SoundVolume = ClampVolume(SoundVolume, DefaultSoundVolume),
         AmbientVolume = ClampVolume(AmbientVolume, DefaultAmbientVolume),
         InterfaceScale = Math.Clamp(InterfaceScale, Display.MinimumInterfaceScale, Display.MaximumInterfaceScale),
+        MinimapZoom = Math.Clamp(MinimapZoom, MinimumMinimapZoom, MaximumMinimapZoom),
         Bindings = Bindings ?? InputActionMap.Default,
         Windows = Windows ?? WindowLayout.Empty,
     };

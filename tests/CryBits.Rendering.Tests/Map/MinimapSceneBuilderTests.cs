@@ -1,0 +1,98 @@
+using CryBits.Content.Maps;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Rendering.DrawLists;
+using CryBits.Rendering.Map;
+using CryBits.Rendering.Scenes;
+using CryBits.Rendering.Tests.Scenes;
+
+namespace CryBits.Rendering.Tests.Map;
+
+/// <summary>Shared minimap surface, exit clustering, and marker geometry (ADR-062).</summary>
+public sealed class MinimapSceneBuilderTests
+{
+    private static readonly MapId HouseMap = new(Guid.Parse("11111111-1111-4111-8111-111111111111"));
+    private static readonly MapId WildsMap = new(Guid.Parse("22222222-2222-4222-8222-222222222222"));
+
+    [Fact]
+    public void BuildMapSurface_DrawsMapTilesOrCustomPictureOverride()
+    {
+        var scenes = new SceneBuilder(new MapSceneBuilder(SceneFixture.Assets), SceneFixture.Assets);
+        MapContent tileMap = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
+
+        SceneFrame tileFrame = MinimapSceneBuilder.BuildMapSurface(scenes, tileMap, SceneFixture.RevisionA, maxDimensionPixels: 256);
+
+        Assert.True(tileFrame.Camera.ViewportWidth > 0 && tileFrame.Camera.ViewportHeight > 0);
+        Assert.Contains(tileFrame.DrawList.Items.OfType<DrawSprite>(), sprite => sprite.Asset == SceneFixture.Tileset);
+
+        var pictureMap = new MapContent(
+            tileMap.Definition with { Minimap = new MapMinimap(enabled: true, picture: SceneFixture.Item) },
+            tileMap.Chunks);
+
+        SceneFrame pictureFrame = MinimapSceneBuilder.BuildMapSurface(scenes, pictureMap, SceneFixture.RevisionA, maxDimensionPixels: 256);
+
+        DrawSprite single = Assert.Single(pictureFrame.DrawList.Items.OfType<DrawSprite>());
+        Assert.Equal(SceneFixture.Item, single.Asset);
+    }
+
+    [Fact]
+    public void CollectExits_MergesAdjacentWarpTilesLeadingToSameMap_AndKeepsDistinctDestinationsSeparate()
+    {
+        MapContent baseMap = SceneFixture.Map(SceneFixture.MapId, new ChunkCoord(0, 0));
+        MapDefinition definition = baseMap.Definition with
+        {
+            Warps =
+            [
+                new WarpEdge(new TilePosition(9, 21), new WarpTarget(HouseMap, new TilePosition(5, 8), Direction.Up)),
+                new WarpEdge(new TilePosition(10, 21), new WarpTarget(HouseMap, new TilePosition(6, 8), Direction.Up)),
+                new WarpEdge(new TilePosition(39, 14), new WarpTarget(WildsMap, new TilePosition(2, 14), Direction.Right)),
+                new WarpEdge(new TilePosition(39, 15), new WarpTarget(WildsMap, new TilePosition(2, 15), Direction.Right)),
+            ],
+            Areas =
+            [
+                new MapArea(
+                    1,
+                    MapAreaKind.Warp,
+                    new WorldRect(4096, 4096, 2048, 2048),
+                    "Cave Mouth",
+                    null,
+                    new WarpTarget(HouseMap, new TilePosition(1, 1), Direction.Down)),
+            ],
+        };
+
+        var exits = MinimapSceneBuilder.CollectExits(definition);
+
+        Assert.Equal(3, exits.Length);
+        Assert.Equal(HouseMap, exits[0].TargetMap);
+        Assert.Equal(new WorldPosition((9 * 1024 + 512 + 10 * 1024 + 512) / 2, 21 * 1024 + 512), exits[0].Position);
+        Assert.Equal(WildsMap, exits[1].TargetMap);
+        Assert.Equal(new WorldPosition(39 * 1024 + 512, (14 * 1024 + 512 + 15 * 1024 + 512) / 2), exits[1].Position);
+        Assert.Equal(new WorldPosition(5120, 5120), exits[2].Position);
+    }
+
+    [Fact]
+    public void AppendMarkers_ClipsExitsOutsideRoundCircle_AndShiftsPlayerTipByFacing()
+    {
+        var player = new WorldPosition(20 * WorldUnits.PerTile, 20 * WorldUnits.PerTile);
+        // Place an exit in the corner of the square viewport so it sits inside the square but outside the circle.
+        int halfSpan = (MinimapSceneBuilder.VisibleSpanTiles(2) * WorldUnits.PerTile) / 2 - (2 * WorldUnits.PerTile);
+        MinimapExit[] cornerExit =
+        [
+            new(new WorldPosition(player.X + halfSpan, player.Y + halfSpan), WildsMap),
+        ];
+
+        var squareList = new DrawListBuilder();
+        MinimapSceneBuilder.AppendMarkers(squareList, player, Direction.Up, cornerExit, viewPixels: 152, zoom: 2, round: false);
+
+        var roundList = new DrawListBuilder();
+        MinimapSceneBuilder.AppendMarkers(roundList, player, Direction.Up, cornerExit, viewPixels: 152, zoom: 2, round: true);
+
+        Assert.True(squareList.Count > roundList.Count);
+
+        var facingDown = new DrawListBuilder();
+        MinimapSceneBuilder.AppendMarkers(facingDown, player, Direction.Down, [], viewPixels: 152, zoom: 2, round: false);
+        DrawQuad upTip = roundList.Build().Items.OfType<DrawQuad>().Last();
+        DrawQuad downTip = facingDown.Build().Items.OfType<DrawQuad>().Last();
+        Assert.True(upTip.Destination.Y < downTip.Destination.Y);
+    }
+}

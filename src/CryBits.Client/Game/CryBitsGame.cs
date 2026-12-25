@@ -13,6 +13,7 @@ using CryBits.Client.Screens.Hud;
 using CryBits.Client.Screens.Inventory;
 using CryBits.Client.Screens.KeyBindings;
 using CryBits.Client.Screens.Menus;
+using CryBits.Client.Screens.Minimap;
 using CryBits.Client.Screens.Party;
 using CryBits.Client.Screens.Quests;
 using CryBits.Client.Screens.Settings;
@@ -228,8 +229,15 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             return;
         }
 
+        MapContent? activeMap = _screens.Get<MenusWindow>().Screen == "Hud" ? CurrentMap() : null;
+        MinimapWindow minimap = _screens.Get<MinimapWindow>();
+        minimap.AttachTexture(
+            activeMap is not null
+                ? _world.RenderMinimap(activeMap, _graph.Player.Key, minimap, InterfaceScale)
+                : null);
+
         GraphicsDevice.Clear(new Color(14, 16, 22));
-        if (_screens.Get<MenusWindow>().Screen == "Hud" && CurrentMap() is { } map)
+        if (activeMap is { } map)
         {
             _world.Draw(
                 map,

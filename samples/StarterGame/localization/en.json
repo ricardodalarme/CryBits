@@ -707,6 +707,8 @@
     "event.bell.hide": "Send Tomas indoors",
     "event.bell.show": "Call Tomas out",
     "event.bell.rang": "Slimes come to the noise!",
-    "event.bell.hidden": "Tomas went indoors."
+    "event.bell.hidden": "Tomas went indoors.",
+    "ui.minimap.round": "Round",
+    "ui.minimap.square": "Square"
   }
 }

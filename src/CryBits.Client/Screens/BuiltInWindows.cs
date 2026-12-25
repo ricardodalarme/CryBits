@@ -10,6 +10,7 @@ using CryBits.Client.Screens.Hud;
 using CryBits.Client.Screens.Inventory;
 using CryBits.Client.Screens.KeyBindings;
 using CryBits.Client.Screens.Menus;
+using CryBits.Client.Screens.Minimap;
 using CryBits.Client.Screens.Party;
 using CryBits.Client.Screens.Quests;
 using CryBits.Client.Screens.Settings;
@@ -52,5 +53,6 @@ public sealed class BuiltInWindows : IClientModule
         .AddWindow("rpg.equipment", context => new EquipmentWindow(context))
         .AddWindow("rpg.character", context => new CharacterWindow(context))
         .AddWindow("rpg.shop", context => new ShopWindow(context))
-        .AddWindow("rpg.hotbar", context => new HotbarWindow(context));
+        .AddWindow("rpg.hotbar", context => new HotbarWindow(context))
+        .AddWindow("rpg.minimap", context => new MinimapWindow(context));
 }

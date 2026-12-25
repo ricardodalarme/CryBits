@@ -708,6 +708,11 @@ public sealed partial class GumInterface
     /// <summary>Whether the pointer is over a widget, so the world should ignore it.</summary>
     public static bool HasKeyboardFocus => InteractiveGue.CurrentInputReceiver is not null;
 
+    /// <summary>Finds an authored widget by name even while it or a parent is currently hidden.</summary>
+    /// <param name="name">The instance name.</param>
+    /// <returns>The widget, or <see langword="null"/> when the screen does not define it.</returns>
+    public GraphicalUiElement? ElementOrNull(string name) => _root?.GetGraphicalUiElementByName(name);
+
     /// <summary>The widget of one instance name, or one row of a list in it.</summary>
     /// <param name="name">The instance name.</param>
     /// <param name="index">The row, or <see langword="null"/> for the widget itself.</param>

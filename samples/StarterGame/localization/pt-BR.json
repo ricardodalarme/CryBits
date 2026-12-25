@@ -707,6 +707,8 @@
     "event.bell.hide": "Mandar Tomas entrar",
     "event.bell.show": "Chamar Tomas",
     "event.bell.rang": "Os slimes vêm com o barulho!",
-    "event.bell.hidden": "Tomas entrou em casa."
+    "event.bell.hidden": "Tomas entrou em casa.",
+    "ui.minimap.round": "Redondo",
+    "ui.minimap.square": "Quadrado"
   }
 }

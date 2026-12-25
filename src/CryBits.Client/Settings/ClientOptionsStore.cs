@@ -103,6 +103,9 @@ public sealed class ClientOptionsStore
         text.Append("hide_small_numbers = ").AppendLine(normalized.HideSmallNumbers ? "true" : "false");
         text.Append("interface_scale = ").AppendLine(
             normalized.InterfaceScale.ToString(CultureInfo.InvariantCulture));
+        text.Append("minimap_zoom = ").AppendLine(
+            normalized.MinimapZoom.ToString(CultureInfo.InvariantCulture));
+        text.Append("minimap_round = ").AppendLine(normalized.MinimapRound ? "true" : "false");
         text.AppendLine();
         text.AppendLine(BindingsSection);
         text.Append(normalized.Bindings.ToText());
@@ -134,6 +137,8 @@ public sealed class ClientOptionsStore
         bool noScreenShake = false;
         bool hideSmallNumbers = false;
         int interfaceScale = Display.MinimumInterfaceScale;
+        int minimapZoom = ClientOptions.DefaultMinimapZoom;
+        bool minimapRound = false;
         var bindingLines = new List<string>();
         WindowLayout windows = WindowLayout.Empty;
         var section = string.Empty;
@@ -222,6 +227,16 @@ public sealed class ClientOptionsStore
                     }
 
                     break;
+                case "minimap_zoom":
+                    if (int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out int zoom))
+                    {
+                        minimapZoom = Math.Clamp(zoom, ClientOptions.MinimumMinimapZoom, ClientOptions.MaximumMinimapZoom);
+                    }
+
+                    break;
+                case "minimap_round":
+                    minimapRound = bool.TryParse(value, out bool parsedRound) ? parsedRound : minimapRound;
+                    break;
             }
         }
 
@@ -245,6 +260,8 @@ public sealed class ClientOptionsStore
             NoScreenShake = noScreenShake,
             HideSmallNumbers = hideSmallNumbers,
             InterfaceScale = interfaceScale,
+            MinimapZoom = minimapZoom,
+            MinimapRound = minimapRound,
             Bindings = bindings,
             Windows = windows,
         }.Normalized();

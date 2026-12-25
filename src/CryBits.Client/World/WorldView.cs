@@ -34,6 +34,7 @@ internal sealed partial class WorldView : IDisposable
     private readonly SpriteBatchAdapter _adapter;
     private readonly TextureCache _textures;
     private readonly MonoGameRenderer _renderer;
+    private readonly MinimapRenderer _minimap;
     private readonly Dictionary<EntityKey, WorldPosition> _shown = [];
     private readonly WorldAnimationCues _animationCues = new();
     private readonly VisualStage _visuals;
@@ -79,6 +80,7 @@ internal sealed partial class WorldView : IDisposable
         _textures = new TextureCache(images, new MonoGameTextureFactory(device));
         _textures.Activate(content.Revision);
         _renderer = new MonoGameRenderer(_adapter, _textures, new GraphicsState(device), new FontAtlasCatalog([font]));
+        _minimap = new MinimapRenderer(device, _scenes, _renderer, _batch);
     }
 
     /// <summary>Interpolates the other characters, advances the prediction, and collects world feedback.</summary>
@@ -271,8 +273,36 @@ internal sealed partial class WorldView : IDisposable
 
     private CharacterAnimationCue? CueFor(ReplicaEntity entity) => _animationCues.CueFor(entity);
 
+    /// <summary>Renders the corner minimap texture when visible, or returns <see langword="null"/>.</summary>
+    public Texture2D? RenderMinimap(
+        MapContent map,
+        EntityKey player,
+        Screens.Minimap.MinimapWindow window,
+        int interfaceScale)
+    {
+        if (!window.IsVisibleOnHud || !_replica.TryGet(player, out ReplicaEntity? self))
+        {
+            return null;
+        }
+
+        _player = player;
+        WorldPosition focus = Placement(self);
+        Direction facing = _prediction() is { } predicted && predicted.Position.Facing != Direction.None
+            ? predicted.Position.Facing
+            : self.Position.Facing;
+        return _minimap.Render(
+            map,
+            _content.Revision,
+            focus,
+            facing,
+            window.Zoom,
+            window.IsRound,
+            interfaceScale);
+    }
+
     public void Dispose()
     {
+        _minimap.Dispose();
         _textures.Dispose();
         _adapter.Dispose();
         _batch.Dispose();
