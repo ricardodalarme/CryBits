@@ -1132,6 +1132,7 @@ internal static class DefinitionSectionReader
                 {
                     Conditions = ReadConditionList(ref reader),
                     Trigger = ReadEnumValue<EventTrigger>(reader.ReadByte(), "event trigger", reader.Offset),
+                    About = reader.ReadString(),
                     Picture = new AssetId(reader.ReadGuid()),
                     Blocks = reader.ReadBool(),
                     HoldsPlayer = reader.ReadBool(),

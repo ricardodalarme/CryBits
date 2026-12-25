@@ -130,6 +130,32 @@ A page with the trigger `arrive` runs when a player arrives at the map, joining 
 unseen event with that trigger on the map where players start, give the gift and set a `self.` switch in one
 command, and add a second page that requires the switch. The **Welcome gift** ready object does this.
 
+## Events without a place
+
+These triggers need no place on a map. Make the event and leave it unplaced: it happens to each player
+wherever they are.
+
+| `trigger` | When | `about` names |
+|---|---|---|
+| `firstLogin` | A new character plays for the first time. | |
+| `login` | A player joins the game. | |
+| `levelUp` | Once for each level gained. | |
+| `death` | A player dies. Words show at once; what it gives or changes waits until they are up. | |
+| `respawn` | A dead player is up again. | |
+| `kill` | A player defeats a character. | a character |
+| `equipment` | What a player wears changes. | an item put on |
+| `itemGained` | A player has more of an item than before. Taking something off does not count. | an item |
+| `questFinished` | A player hands in a quest. | a quest |
+| `variableChanged` | A variable changes. A world variable tells every player. | the variable (required) |
+
+Leave `about` out to mean any. Each occurrence counts once, also when the player leaves or the server
+restarts before the event has run. Events wait their turn behind the one a player is already in; up to 32
+wait. What could not be given, such as to a full bag, is tried again when the bag changes. The page is
+chosen when the event starts: the last one for that trigger whose conditions hold.
+
+What a character already is when you add such an event counts as no change. An event that gives the very
+thing it waits for can go round for ever: guard it with a condition.
+
 ## Ready examples
 
 Look at `samples/StarterGame/definitions/events.json`: a chest, a garden gate, a lever, spikes, a

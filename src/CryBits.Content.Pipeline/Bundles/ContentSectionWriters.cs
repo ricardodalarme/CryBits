@@ -1183,6 +1183,7 @@ internal static class ContentSectionWriters
             {
                 writer.WriteString(ConditionJson.SerializeList(page.Conditions));
                 writer.WriteByte((byte)page.Trigger);
+                writer.WriteString(page.About);
                 writer.WriteGuid(page.Picture.Value);
                 writer.WriteBool(page.Blocks);
                 writer.WriteBool(page.HoldsPlayer);

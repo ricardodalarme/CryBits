@@ -25,6 +25,7 @@
                 <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Page layer" ItemsSource="{Binding Layers}" SelectedIndex="{Binding LayerIndex, Mode=TwoWay}" />
                 <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" AutomationProperties.Name="Page picture" ItemsSource="{Binding PictureChoices}" SelectedIndex="{Binding PictureIndex, Mode=TwoWay}" />
             </Grid>
+            <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Trigger about" IsVisible="{Binding HasAbout}" ItemsSource="{Binding AboutChoices}" SelectedIndex="{Binding AboutIndex, Mode=TwoWay}" />
             <CheckBox Content="Blocks the way" AutomationProperties.Name="Page blocks" IsChecked="{Binding Blocks, Mode=TwoWay}" />
             <CheckBox Content="The player stands still while it runs (a scene)" AutomationProperties.Name="Page holds player" IsChecked="{Binding HoldsPlayer, Mode=TwoWay}" />
             <props:RuleListView Title="Page condition" Columns="{Binding ConditionColumns}" Value="{Binding PageConditions}" />

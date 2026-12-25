@@ -241,6 +241,8 @@ public sealed class RpgServer : IServerModule
                     Optional<IItemHistoryJournal>(services)),
                 name: "rpg.events"),
             static s => s.AddSystem(
+                services => new EventTriggerSystem(Optional<VariableStore>(services)), name: "rpg.event_triggers"),
+            static s => s.AddSystem(
                 services => new CombatSystem(Require<PartyRegistry>(services), Optional<VariableStore>(services)),
                 name: "rpg.combat"),
             static s => s.AddSystem(

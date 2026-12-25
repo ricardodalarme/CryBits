@@ -776,6 +776,7 @@ internal static class DefinitionMapper
                 Trigger = string.IsNullOrWhiteSpace(page?.Trigger)
                     ? EventTrigger.Talk
                     : AuthoringValues.Enum<EventTrigger>(diagnostics, page.Trigger, at, "trigger"),
+                About = page?.About?.Trim() ?? string.Empty,
                 Picture = picture is { } asset ? new AssetId(asset) : AssetId.Empty,
                 Blocks = page?.Blocks ?? false,
                 HoldsPlayer = page?.HoldsPlayer ?? false,

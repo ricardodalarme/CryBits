@@ -19,6 +19,38 @@ public enum EventTrigger : byte
 
     /// <summary>Runs when a player arrives at the map, joining the game included.</summary>
     Arrive = 3,
+
+    // Those below need no place on a map: they happen to a player wherever they are.
+
+    /// <summary>The first time a new character plays.</summary>
+    FirstLogin = 4,
+
+    /// <summary>Every time a player joins the game.</summary>
+    Login = 5,
+
+    /// <summary>For each level a player gains.</summary>
+    LevelUp = 6,
+
+    /// <summary>When a player dies. It runs while they are dead.</summary>
+    Death = 7,
+
+    /// <summary>When a dead player is up again.</summary>
+    Respawn = 8,
+
+    /// <summary>When a player defeats a character; the page can name which.</summary>
+    Kill = 9,
+
+    /// <summary>When what a player wears changes; the page can name an item put on.</summary>
+    Equipment = 10,
+
+    /// <summary>When a player has more of an item than before; the page can name which.</summary>
+    ItemGained = 11,
+
+    /// <summary>When a player hands in a quest; the page can name which.</summary>
+    QuestFinished = 12,
+
+    /// <summary>When a variable the page names changes.</summary>
+    VariableChanged = 13,
 }
 
 /// <summary>Where an event picture is drawn compared with characters.</summary>
@@ -85,6 +117,12 @@ public sealed record EventPage
 
     /// <summary>What starts the commands.</summary>
     public EventTrigger Trigger { get; init; }
+
+    /// <summary>
+    /// What the trigger is about: the identity of a character, item or quest, or the key of a variable.
+    /// Empty means any of them.
+    /// </summary>
+    public string About { get; init; } = string.Empty;
 
     /// <summary>The texture drawn on each tile of the placement, or empty for nothing.</summary>
     public AssetId Picture { get; init; } = AssetId.Empty;

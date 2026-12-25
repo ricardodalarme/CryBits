@@ -717,6 +717,8 @@
     "event.bell.spiders": "Ask about the spiders",
     "event.bell.report": "Report the spiders dead",
     "event.bell.title": "Bell ringer",
-    "event.bell.named": "{name} became the bell ringer at {time}."
+    "event.bell.named": "{name} became the bell ringer at {time}.",
+    "event.levelup.name": "Level up message",
+    "event.levelup.message": "Well done, {name}. You grew a level."
   }
 }

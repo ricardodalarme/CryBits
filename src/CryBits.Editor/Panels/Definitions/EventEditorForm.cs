@@ -76,7 +76,11 @@ public sealed partial class EventEditorForm : ViewModelBase
         ["Say", "Choices", "Effects", "If", "Open shop", "Walk", "Face", "Spawn NPC", "Remove NPC", "Hide NPC", "Show NPC", "Show effect", "Change look", "Set title", "Name colour", "Give quest", "Finish quest", "Wait", "Notice", "Sound", "Music", "Repeat", "Break", "Call", "End"];
 
     /// <summary>What starts a page.</summary>
-    public IReadOnlyList<string> Triggers { get; } = ["Talk key", "Stepping on it", "Stepping off it", "Arriving at the map"];
+    public IReadOnlyList<string> Triggers { get; } = [
+        "Talk key", "Stepping on it", "Stepping off it", "Arriving at the map",
+        "First login", "Every login", "Level up", "Death", "Respawn", "Defeating a character",
+        "Changing equipment", "Gaining an item", "Finishing a quest", "A variable changing",
+    ];
 
     /// <summary>Where the picture is drawn.</summary>
     public IReadOnlyList<string> Layers { get; } = ["Same as characters", "Below characters", "Above characters"];
@@ -146,7 +150,9 @@ public sealed partial class EventEditorForm : ViewModelBase
     public int TriggerIndex
     {
         get => (int)(Page?.Trigger ?? EventTrigger.Talk);
-        set => ChangePage(page => (uint)value < (uint)Triggers.Count ? page with { Trigger = (EventTrigger)value } : page);
+        set => ChangePage(page => (uint)value < (uint)Triggers.Count && value != (int)page.Trigger
+            ? page with { Trigger = (EventTrigger)value, About = FirstAbout((EventTrigger)value) }
+            : page);
     }
 
     /// <summary>Whether nobody can walk through.</summary>
@@ -717,6 +723,7 @@ public sealed partial class EventEditorForm : ViewModelBase
                 .ToList();
             _shared = [.. others.Select(static other => other.Id)];
             SharedChoices = [.. others.Select(static other => other.Name)];
+            ReadAboutChoices();
             _lines = Page is { } page ? EventCommandTree.Lines(page.Commands) : [];
             ShowLines();
             _line = Math.Min(_line, _lines.Length - 1);
