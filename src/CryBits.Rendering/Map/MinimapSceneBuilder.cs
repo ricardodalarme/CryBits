@@ -233,7 +233,7 @@ public static class MinimapSceneBuilder
     }
 
     /// <summary>
-    /// Appends non-colour-dependent exit doorway glyphs and the player's directional pointer to a draw
+    /// Appends non-colour-dependent exit doorway glyphs, marks and the player's directional pointer to a draw
     /// list in 1:1 minimap pixel coordinates.
     /// </summary>
     /// <param name="builder">The draw list builder to append to.</param>
@@ -244,6 +244,7 @@ public static class MinimapSceneBuilder
     /// <param name="zoom">The zoom level.</param>
     /// <param name="round">Whether the minimap is circular rather than square.</param>
     /// <param name="pixelScale">The UI pixel scale factor (>= 1).</param>
+    /// <param name="marks">The people and places to mark, drawn under the player's pointer.</param>
     public static void AppendMarkers(
         DrawListBuilder builder,
         WorldPosition playerPosition,
@@ -252,7 +253,8 @@ public static class MinimapSceneBuilder
         int viewPixels,
         int zoom,
         bool round,
-        int pixelScale = 1)
+        int pixelScale = 1,
+        ReadOnlySpan<MinimapMark> marks = default)
     {
         ArgumentNullException.ThrowIfNull(builder);
         if (viewPixels <= 0)
@@ -286,6 +288,30 @@ public static class MinimapSceneBuilder
             AppendExitDoorway(builder, MathF.Round(at.X), MathF.Round(at.Y), unit, i);
         }
 
+        // A mark's shape is twice as large as the exits' pixels, so it needs more room at the edge.
+        float markRadius = Math.Max(0f, center - (MinimapGlyphs.Reach * unit));
+        for (var i = 0; i < marks.Length; i++)
+        {
+            MinimapMark mark = marks[i];
+            PointF at = WorldToView(mark.Position, playerPosition, viewPixels, zoom);
+            float dx = at.X - center;
+            float dy = at.Y - center;
+            float reach = round ? MathF.Sqrt((dx * dx) + (dy * dy)) : MathF.Max(MathF.Abs(dx), MathF.Abs(dy));
+            if (reach > markRadius)
+            {
+                if (!mark.PointsTheWay)
+                {
+                    continue;
+                }
+
+                at = new PointF(center + (dx * markRadius / reach), center + (dy * markRadius / reach));
+            }
+
+            // Sorted by kind above the exits, so the party is never hidden under a monster.
+            int sort = 1_000 + ((int)mark.Kind * 500) + (i * 2);
+            MinimapGlyphs.Append(builder, mark.Kind, MathF.Round(at.X), MathF.Round(at.Y), unit * 2, unit, sort);
+        }
+
         AppendPlayerPointer(builder, MathF.Round(center), MathF.Round(center), playerFacing, unit);
     }
 
@@ -313,7 +339,7 @@ public static class MinimapSceneBuilder
     // Directional chevron/pointer glyph showing both who the player is and which way they face.
     private static void AppendPlayerPointer(DrawListBuilder builder, float cx, float cy, Direction facing, int u)
     {
-        const int BaseSort = 10_000;
+        const int BaseSort = 100_000;
         Direction dir = facing == Direction.None ? Direction.Down : facing;
         (int tipX, int tipY, int tipW, int tipH) = dir switch
         {

@@ -18,6 +18,15 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
 
     private readonly ImmutableArray<BehaviorRule> _rules = [];
 
+    /// <summary>
+    /// Whether players find this NPC marked on the map from anywhere on it: someone who cannot be attacked,
+    /// or who trades or talks and does not hunt players.
+    /// </summary>
+    [Browsable(false)]
+    public bool IsLandmark =>
+        Unattackable
+        || (Behavior != NpcBehavior.Aggressive && (Shop is not null || Conversation is not null || Dialogue is not null));
+
     /// <summary>The title shown under the name, or <see langword="null"/> for none.</summary>
     public LocalizationKey? Title { get; init; }
 

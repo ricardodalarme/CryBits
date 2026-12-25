@@ -297,7 +297,8 @@ internal sealed partial class WorldView : IDisposable
             facing,
             window.Zoom,
             window.IsRound,
-            interfaceScale);
+            interfaceScale,
+            window.Marks.Collect(QuestMark));
     }
 
     public void Dispose()

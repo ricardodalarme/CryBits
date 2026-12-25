@@ -1,7 +1,10 @@
 using CryBits.Client.Interface;
+using CryBits.Client.Screens.Shared;
 using CryBits.Client.Settings;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Rendering.Map;
 using Gum.DataTypes;
 using Gum.GueDeriving;
 using Gum.Managers;
@@ -19,6 +22,7 @@ public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
     /// <summary>The logical Gum canvas size of the square/round minimap surface.</summary>
     public const int SurfaceSize = 152;
 
+    private readonly MapMarkBook _marks = MapMarkBook.Of(context);
     private GraphicalUiElement? _canvas;
     private SpriteRuntime? _surface;
 
@@ -90,6 +94,28 @@ public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
         Context.Changed();
     }
 
+    /// <summary>The marks of the current map.</summary>
+    public MapMarkBook Marks => _marks;
+
+    /// <summary>Puts the player's own mark where the minimap was chosen, or takes the mark there away.</summary>
+    /// <param name="across">How far across the minimap, from 0 at the left to 1 at the right.</param>
+    /// <param name="down">How far down the minimap, from 0 at the top to 1 at the bottom.</param>
+    public void Mark(float across, float down)
+    {
+        if (!IsVisibleOnHud || Context.Self is not { } self)
+        {
+            return;
+        }
+
+        int span = MinimapSceneBuilder.VisibleSpanTiles(Zoom) * WorldUnits.PerTile;
+        var at = new WorldPosition(
+            self.Position.World.X + (int)((across - 0.5f) * span),
+            self.Position.World.Y + (int)((down - 0.5f) * span));
+
+        // A twelfth of the view is about the size of the flag on screen.
+        _marks.ToggleOwn(at, span / 24);
+    }
+
     /// <inheritdoc />
     public override void Shown(string screen, GumInterface ui)
     {
@@ -147,24 +173,30 @@ public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
             ZoomOut();
         }
 
-        if (_canvas is { Visible: true } canvas && Gum.GumService.Default.Cursor is { ScrollWheelChange: not 0 } cursor)
+        if (_canvas is not { Visible: true } canvas || Gum.GumService.Default.Cursor is not { } cursor
+            || (cursor.ScrollWheelChange == 0 && !cursor.SecondaryClick))
         {
-            float x = cursor.XRespectingGumZoomAndBounds();
-            float y = cursor.YRespectingGumZoomAndBounds();
-            if (x >= canvas.AbsoluteLeft
-                && x <= canvas.AbsoluteLeft + canvas.AbsoluteWidth
-                && y >= canvas.AbsoluteTop
-                && y <= canvas.AbsoluteTop + canvas.AbsoluteHeight)
-            {
-                if (cursor.ScrollWheelChange > 0)
-                {
-                    ZoomIn();
-                }
-                else
-                {
-                    ZoomOut();
-                }
-            }
+            return;
+        }
+
+        float across = (cursor.XRespectingGumZoomAndBounds() - canvas.AbsoluteLeft) / canvas.AbsoluteWidth;
+        float down = (cursor.YRespectingGumZoomAndBounds() - canvas.AbsoluteTop) / canvas.AbsoluteHeight;
+        if (across is < 0 or > 1 || down is < 0 or > 1)
+        {
+            return;
+        }
+
+        if (cursor.SecondaryClick)
+        {
+            Mark(across, down);
+        }
+        else if (cursor.ScrollWheelChange > 0)
+        {
+            ZoomIn();
+        }
+        else
+        {
+            ZoomOut();
         }
     }
 

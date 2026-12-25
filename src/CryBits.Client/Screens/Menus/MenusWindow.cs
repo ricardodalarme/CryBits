@@ -612,6 +612,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
     private async Task SignInAsync(string user, string password)
     {
         _party.Clear();
+        MapMarkBook.Of(Context).Forget();
         Status = Context.Texts.Local("ui.login.signing_in", "Signing in...");
         ClientCommandResult result = await Context.Session.LoginAsync(user, password);
         if (!result.Succeeded)

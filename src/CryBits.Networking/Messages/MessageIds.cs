@@ -104,4 +104,7 @@ public static class MessageIds
     public const ushort LoginResult = 118;
     public const ushort AccountActionAuthenticate = 119;
     public const ushort AccountActionAuthenticated = 120;
+
+    /// <summary>The marks of the player's map.</summary>
+    public const ushort MapMarks = 121;
 }

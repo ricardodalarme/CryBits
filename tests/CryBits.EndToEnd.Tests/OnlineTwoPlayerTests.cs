@@ -28,6 +28,7 @@ using CryBits.Networking.Versioning;
 using CryBits.Rendering.Views;
 using CryBits.Server.Composition;
 using CryBits.Server.Options;
+using CryBits.Server.World;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
@@ -231,6 +232,9 @@ public sealed partial class OnlineTwoPlayerTests
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(90));
 
+        ClientEventReader marks = first.Runtime.Events.Subscribe();
+        var fell = false;
+
         // Walk into the nearest wilds spider and stand still until it kills the player.
         while (first.Runtime.Synchronizer.World.CurrentMap != village)
         {
@@ -246,6 +250,12 @@ public sealed partial class OnlineTwoPlayerTests
 
             await Task.Delay(33, deadline.Token);
             first.Pump();
+            while (marks.TryRead(out ClientEvent raised))
+            {
+                fell |= raised.Kind == ClientEventKind.MapMarks
+                    && raised.Map != village
+                    && raised.Marks.Any(static mark => mark.Kind == MapMarkKind.Death);
+            }
         }
 
         await WaitUntilAsync(
@@ -272,6 +282,9 @@ public sealed partial class OnlineTwoPlayerTests
         Assert.Equal(new TilePosition(19, 16), respawned.Position.Tile);
         Assert.True(respawned.Vitals.Hp > 0);
         await WaitUntilAsync(() => Sees(second, first) && Sees(first, second), () => first.Pump() + second.Pump(), deadline.Token);
+
+        // The server marked where they fell, on the map they fell on.
+        Assert.True(fell);
     }
 
     [Fact]
@@ -1524,6 +1537,9 @@ public sealed partial class OnlineTwoPlayerTests
             _loginFingerprint = loginFingerprint;
             _deleteFolder = deleteFolder;
         }
+
+        /// <summary>The content the server plays.</summary>
+        public ContentSnapshot Content => _services.GetRequiredService<IContentReadiness>().Snapshot!;
 
         public static async Task<Server> StartAsync(
             CancellationToken ct,

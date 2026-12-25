@@ -1,4 +1,5 @@
 using VisualEffectMoment = CryBits.Content.Definitions.VisualEffectMoment;
+using CryBits.Simulation.Variables;
 using CryBits.Server.Composition;
 using System.Collections.Immutable;
 using CryBits.Content.Rules;
@@ -135,6 +136,7 @@ public sealed partial class ServerTickHost :
     private readonly ModuleEventDispatcher? _moduleEvents;
     private readonly PartyRegistry? _parties;
     private readonly Dictionary<SessionId, ulong> _partyRosters = [];
+    private readonly VariableStore? _variables;
     private int _partyDroppedChangesSeen;
     private readonly Dictionary<EntityKey, ServerObserverReplication> _observersByKey = [];
     private readonly Dictionary<ulong, PartyRosterSnapshot> _partyRosterCache = [];
@@ -236,6 +238,7 @@ public sealed partial class ServerTickHost :
     /// <param name="recorder">
     /// Records the simulation's inputs on a development server, or <see langword="null"/> to record nothing.
     /// </param>
+    /// <param name="variables">The character variables, read for the places players died.</param>
     /// <param name="claims">
     /// The characters held by sessions, so a lingering one stays while a login loads it, or
     /// <see langword="null"/> when no session claims characters.
@@ -271,8 +274,10 @@ public sealed partial class ServerTickHost :
         AdminTeleportQueue? adminTeleports = null,
         TickRecorder? recorder = null,
         UtcGameDay? gameDay = null,
-        CharacterClaims? claims = null)
+        CharacterClaims? claims = null,
+        VariableStore? variables = null)
     {
+        _variables = variables;
         _isClaimed = claims is null ? static _ => false : claims.IsClaimed;
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
         _world = world ?? throw new ArgumentNullException(nameof(world));
@@ -1182,6 +1187,7 @@ public sealed partial class ServerTickHost :
 
         _keyframeRequests.Remove(id);
         _partyRosters.Remove(id);
+        _mapMarks.Remove(id);
         _ = _interest.UnregisterObserver(id);
         ReleaseBuilders(id);
         actor.Observer.EnterZone(target.Id);
@@ -1217,6 +1223,7 @@ public sealed partial class ServerTickHost :
         var result = _pipeline.Execute(tick);
         EmitPartyChanges();
         UpdatePartyRosters(tick);
+        UpdateMapMarks(tick);
 
         var faulted = _pipeline.FaultedZones;
         for (var index = 0; index < faulted.Count; index++)
@@ -2980,6 +2987,7 @@ public sealed partial class ServerTickHost :
     {
         _keyframeRequests.Remove(session);
         _partyRosters.Remove(session);
+        _mapMarks.Remove(session);
 
         if (_observers.Remove(session, out var entry))
         {

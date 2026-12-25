@@ -1910,6 +1910,18 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
 
                 break;
 
+            case MessageIds.MapMarks:
+                if (TryRead<MapMarks>(frame, out MapMarks marks))
+                {
+                    _runtime.Publish(ClientEvent.MapMarked(
+                        marks.Tick,
+                        new MapId(marks.Map),
+                        marks.Marks.IsDefault ? [] : marks.Marks));
+                    _eventCount++;
+                }
+
+                break;
+
             case MessageIds.TradeUpdated:
                 if (TryRead<TradeUpdated>(frame, out TradeUpdated tradeUpdate))
                 {
