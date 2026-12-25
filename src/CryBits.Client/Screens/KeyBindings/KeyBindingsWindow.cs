@@ -23,9 +23,6 @@ public sealed class KeyBindingsWindow(ScreenContext context) : ClientWindow(cont
     /// <inheritdoc />
     public override WindowKind Kind => WindowKind.Modal;
 
-    /// <inheritdoc />
-    public override InputAction ToggleAction => InputAction.KeyBindings;
-
     /// <summary>The action waiting for a key or gamepad button, or <see langword="null"/> when not capturing.</summary>
     public InputAction? BindingCaptureAction => _bindingCaptureAction;
 
@@ -283,7 +280,6 @@ public sealed class KeyBindingsWindow(ScreenContext context) : ClientWindow(cont
     /// <inheritdoc />
     public override void Bind(InterfaceBindings b)
     {
-        b.Values["hud.keys_button"] = () => Context.Texts.Local("ui.hud.keys_button", "Keys (K)");
         b.Values["hud.keybindings_prev"] = () => Context.Texts.Local("ui.hud.keybindings_prev", "Prev");
         b.Values["hud.keybindings_next"] = () => Context.Texts.Local("ui.hud.keybindings_next", "Next");
         b.Values["hud.keybindings_reset"] = () => Context.Texts.Local("ui.hud.keybindings_reset", "Defaults");

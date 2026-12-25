@@ -89,9 +89,6 @@ public enum InputAction : byte
     /// <summary>Press to open or close the settings window.</summary>
     Settings = 25,
 
-    /// <summary>Press to open or close the key-binding window.</summary>
-    KeyBindings = 26,
-
     /// <summary>Press to open or close the equipment window.</summary>
     Equipment = 27,
 
@@ -154,7 +151,6 @@ public static class InputActions
         InputAction.Party,
         InputAction.Trade,
         InputAction.Settings,
-        InputAction.KeyBindings,
         InputAction.Equipment,
         InputAction.Character,
         InputAction.Quests,

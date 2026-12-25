@@ -55,7 +55,8 @@ public sealed class HudGumBindingTests
         Assert.Contains("party", bound["PartyButton.ActionName"], StringComparison.Ordinal);
         Assert.Contains("trade", bound["TradeButton.ActionName"], StringComparison.Ordinal);
         Assert.Contains("settings", bound["SettingsButton.ActionName"], StringComparison.Ordinal);
-        Assert.Contains("key_bindings", bound["KeyBindingsButton.ActionName"], StringComparison.Ordinal);
+        Assert.False(instances.ContainsKey("KeyBindingsButton"), "the key screen is reached from Options only");
+        Assert.Equal("rpg.open_key_bindings", bound["SettingsOpenKeysButton.ActionName"]);
 
         Assert.Equal("hud.help", bound["Help.ValueName"]);
     }

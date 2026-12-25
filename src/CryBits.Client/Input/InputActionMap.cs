@@ -109,7 +109,6 @@ public sealed class InputActionMap
         Party = P
         Trade = T
         Settings = O
-        KeyBindings = K
         Equipment = G
         Character = C
         Quests = J
@@ -348,6 +347,12 @@ public sealed class InputActionMap
                 }
 
                 deadzone = parsed;
+                continue;
+            }
+
+            // Saved files from when the key screen had its own shortcut still name it.
+            if (name.Equals("KeyBindings", StringComparison.OrdinalIgnoreCase))
+            {
                 continue;
             }
 

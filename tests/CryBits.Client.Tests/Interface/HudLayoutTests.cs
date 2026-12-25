@@ -24,7 +24,7 @@ public sealed class HudLayoutTests
     private static readonly string[] FixedHud =
     [
         "Vitals", "TargetFrame", "Chat", "QuestTracker", "HotbarWindow", "CharacterButton", "EquipmentButton",
-        "InventoryButton", "PartyButton", "TradeButton", "SettingsButton", "KeyBindingsButton",
+        "InventoryButton", "PartyButton", "TradeButton", "SettingsButton",
     ];
 
     [Fact]
