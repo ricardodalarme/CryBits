@@ -15,7 +15,7 @@ using Microsoft.Xna.Framework.Input;
 namespace CryBits.Client.Screens.Minimap;
 
 /// <summary>
-/// The corner minimap HUD widget: zoom controls, round or square shape toggle, and per-map visibility.
+/// The corner minimap HUD widget: zoom and shape, changed in the settings window, and per-map visibility.
 /// </summary>
 public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
 {

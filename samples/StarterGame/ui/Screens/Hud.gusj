@@ -7608,7 +7608,7 @@
           "Name": "SettingsWindow.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 500.0
+          "ValueAsFloat": 528.0
         },
         {
           "Name": "SettingsWindow.HeightUnits",
@@ -8850,7 +8850,7 @@
           "Name": "SettingsOpenKeysButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 422.0
+          "ValueAsFloat": 494.0
         },
         {
           "Name": "SettingsOpenKeysButton.XUnits",
@@ -8922,13 +8922,13 @@
           "Name": "SettingsWindowStatus.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 14.0
+          "ValueAsFloat": 194.0
         },
         {
           "Name": "SettingsWindowStatus.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 458.0
+          "ValueAsFloat": 499.0
         },
         {
           "Name": "SettingsWindowStatus.XUnits",
@@ -8958,7 +8958,7 @@
           "Name": "SettingsWindowStatus.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 352.0
+          "ValueAsFloat": 212.0
         },
         {
           "Name": "SettingsWindowStatus.WidthUnits",
@@ -14673,7 +14673,7 @@
           "Name": "Minimap.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 188.0
+          "ValueAsFloat": 160.0
         },
         {
           "Name": "Minimap.HeightUnits",
@@ -14766,244 +14766,376 @@
           "ValueAsBool": true
         },
         {
-          "Name": "MinimapZoomOut.Parent",
+          "Name": "SettingsMinimapZoomLabel.Parent",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Minimap"
+          "ValueAsString": "SettingsWindow"
         },
         {
-          "Name": "MinimapZoomOut.X",
+          "Name": "SettingsMinimapZoomLabel.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 4.0
+          "ValueAsFloat": 14.0
         },
         {
-          "Name": "MinimapZoomOut.Y",
+          "Name": "SettingsMinimapZoomLabel.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 158.0
+          "ValueAsFloat": 426.0
         },
         {
-          "Name": "MinimapZoomOut.XUnits",
+          "Name": "SettingsMinimapZoomLabel.XUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
-          "Name": "MinimapZoomOut.XOrigin",
+          "Name": "SettingsMinimapZoomLabel.XOrigin",
           "Type": "HorizontalAlignment",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
-          "Name": "MinimapZoomOut.YUnits",
+          "Name": "SettingsMinimapZoomLabel.YUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 1
         },
         {
-          "Name": "MinimapZoomOut.YOrigin",
+          "Name": "SettingsMinimapZoomLabel.YOrigin",
           "Type": "VerticalAlignment",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
-          "Name": "MinimapZoomOut.Width",
+          "Name": "SettingsMinimapZoomLabel.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 32.0
+          "ValueAsFloat": 230.0
         },
         {
-          "Name": "MinimapZoomOut.WidthUnits",
+          "Name": "SettingsMinimapZoomLabel.WidthUnits",
           "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
-          "Name": "MinimapZoomOut.Height",
+          "Name": "SettingsMinimapZoomLabel.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SettingsMinimapZoomLabel.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "settings.minimap_zoom"
+        },
+        {
+          "Name": "SettingsMinimapZoomOut.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsMinimapZoomOut.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 250.0
+        },
+        {
+          "Name": "SettingsMinimapZoomOut.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 422.0
+        },
+        {
+          "Name": "SettingsMinimapZoomOut.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMinimapZoomOut.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMinimapZoomOut.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsMinimapZoomOut.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMinimapZoomOut.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 48.0
+        },
+        {
+          "Name": "SettingsMinimapZoomOut.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMinimapZoomOut.Height",
           "Type": "float",
           "SetsValue": true,
           "ValueAsFloat": 26.0
         },
         {
-          "Name": "MinimapZoomOut.HeightUnits",
+          "Name": "SettingsMinimapZoomOut.HeightUnits",
           "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
-          "Name": "MinimapZoomOut.Text",
+          "Name": "SettingsMinimapZoomOut.Text",
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "-"
         },
         {
-          "Name": "MinimapZoomOut.ActionName",
+          "Name": "SettingsMinimapZoomOut.ActionName",
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "rpg.minimap_zoom_out"
         },
         {
-          "Name": "MinimapZoomIn.Parent",
+          "Name": "SettingsMinimapZoomIn.Parent",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Minimap"
+          "ValueAsString": "SettingsWindow"
         },
         {
-          "Name": "MinimapZoomIn.X",
+          "Name": "SettingsMinimapZoomIn.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 40.0
+          "ValueAsFloat": 304.0
         },
         {
-          "Name": "MinimapZoomIn.Y",
+          "Name": "SettingsMinimapZoomIn.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 158.0
+          "ValueAsFloat": 422.0
         },
         {
-          "Name": "MinimapZoomIn.XUnits",
+          "Name": "SettingsMinimapZoomIn.XUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
-          "Name": "MinimapZoomIn.XOrigin",
+          "Name": "SettingsMinimapZoomIn.XOrigin",
           "Type": "HorizontalAlignment",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
-          "Name": "MinimapZoomIn.YUnits",
+          "Name": "SettingsMinimapZoomIn.YUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 1
         },
         {
-          "Name": "MinimapZoomIn.YOrigin",
+          "Name": "SettingsMinimapZoomIn.YOrigin",
           "Type": "VerticalAlignment",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
-          "Name": "MinimapZoomIn.Width",
+          "Name": "SettingsMinimapZoomIn.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 32.0
+          "ValueAsFloat": 48.0
         },
         {
-          "Name": "MinimapZoomIn.WidthUnits",
+          "Name": "SettingsMinimapZoomIn.WidthUnits",
           "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
-          "Name": "MinimapZoomIn.Height",
+          "Name": "SettingsMinimapZoomIn.Height",
           "Type": "float",
           "SetsValue": true,
           "ValueAsFloat": 26.0
         },
         {
-          "Name": "MinimapZoomIn.HeightUnits",
+          "Name": "SettingsMinimapZoomIn.HeightUnits",
           "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
-          "Name": "MinimapZoomIn.Text",
+          "Name": "SettingsMinimapZoomIn.Text",
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "+"
         },
         {
-          "Name": "MinimapZoomIn.ActionName",
+          "Name": "SettingsMinimapZoomIn.ActionName",
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "rpg.minimap_zoom_in"
         },
         {
-          "Name": "MinimapShapeButton.Parent",
+          "Name": "SettingsMinimapShapeLabel.Parent",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Minimap"
+          "ValueAsString": "SettingsWindow"
         },
         {
-          "Name": "MinimapShapeButton.X",
+          "Name": "SettingsMinimapShapeLabel.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 76.0
+          "ValueAsFloat": 14.0
         },
         {
-          "Name": "MinimapShapeButton.Y",
+          "Name": "SettingsMinimapShapeLabel.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 158.0
+          "ValueAsFloat": 460.0
         },
         {
-          "Name": "MinimapShapeButton.XUnits",
+          "Name": "SettingsMinimapShapeLabel.XUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
-          "Name": "MinimapShapeButton.XOrigin",
+          "Name": "SettingsMinimapShapeLabel.XOrigin",
           "Type": "HorizontalAlignment",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
-          "Name": "MinimapShapeButton.YUnits",
+          "Name": "SettingsMinimapShapeLabel.YUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
           "ValueAsInt": 1
         },
         {
-          "Name": "MinimapShapeButton.YOrigin",
+          "Name": "SettingsMinimapShapeLabel.YOrigin",
           "Type": "VerticalAlignment",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
-          "Name": "MinimapShapeButton.Width",
+          "Name": "SettingsMinimapShapeLabel.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 80.0
+          "ValueAsFloat": 230.0
         },
         {
-          "Name": "MinimapShapeButton.WidthUnits",
+          "Name": "SettingsMinimapShapeLabel.WidthUnits",
           "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
-          "Name": "MinimapShapeButton.Height",
+          "Name": "SettingsMinimapShapeLabel.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SettingsMinimapShapeLabel.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "settings.minimap_shape"
+        },
+        {
+          "Name": "SettingsMinimapShapeButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsMinimapShapeButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 250.0
+        },
+        {
+          "Name": "SettingsMinimapShapeButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 456.0
+        },
+        {
+          "Name": "SettingsMinimapShapeButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMinimapShapeButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMinimapShapeButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsMinimapShapeButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMinimapShapeButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 102.0
+        },
+        {
+          "Name": "SettingsMinimapShapeButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsMinimapShapeButton.Height",
           "Type": "float",
           "SetsValue": true,
           "ValueAsFloat": 26.0
         },
         {
-          "Name": "MinimapShapeButton.HeightUnits",
+          "Name": "SettingsMinimapShapeButton.HeightUnits",
           "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
         },
         {
-          "Name": "MinimapShapeButton.Text",
+          "Name": "SettingsMinimapShapeButton.Text",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "Square"
+          "ValueAsString": ""
         },
         {
-          "Name": "MinimapShapeButton.ValueName",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "minimap.shape"
-        },
-        {
-          "Name": "MinimapShapeButton.ActionName",
+          "Name": "SettingsMinimapShapeButton.ActionName",
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "rpg.minimap_shape"
+        },
+        {
+          "Name": "SettingsMinimapShapeButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.settings_scale"
         }
       ]
     }
@@ -15538,6 +15670,26 @@
       "BaseType": "Controls/ButtonStandard"
     },
     {
+      "Name": "SettingsMinimapZoomLabel",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "SettingsMinimapZoomOut",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsMinimapZoomIn",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsMinimapShapeLabel",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "SettingsMinimapShapeButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
       "Name": "SettingsWindowStatus",
       "BaseType": "Controls/Label"
     },
@@ -15760,18 +15912,6 @@
     {
       "Name": "MinimapCanvas",
       "BaseType": "Container"
-    },
-    {
-      "Name": "MinimapZoomOut",
-      "BaseType": "Controls/ButtonStandard"
-    },
-    {
-      "Name": "MinimapZoomIn",
-      "BaseType": "Controls/ButtonStandard"
-    },
-    {
-      "Name": "MinimapShapeButton",
-      "BaseType": "Controls/ButtonStandard"
     }
   ]
 }

@@ -6,7 +6,9 @@ using CryBits.Client.Settings;
 
 namespace CryBits.Client.Screens.Settings;
 
-/// <summary>The settings window: volumes, interface scale, flashing and weather. Every change is saved.</summary>
+/// <summary>
+/// The settings window: volumes, interface scale, flashing, weather and the minimap. Every change is saved.
+/// </summary>
 public sealed class SettingsWindow(ScreenContext context) : ClientWindow(context)
 {
     /// <inheritdoc />
@@ -111,6 +113,11 @@ public sealed class SettingsWindow(ScreenContext context) : ClientWindow(context
             "ui.settings.ambient", "Ambience: {0}%", Percent(Current.AmbientVolume));
         b.Values["settings.scale"] = () => texts.Format(
             "ui.settings.scale", "Interface scale: {0}x", Current.InterfaceScale);
+        b.Values["settings.minimap_zoom"] = () => texts.Format(
+            "ui.settings.minimap_zoom", "Minimap zoom: {0}", Current.MinimapZoom);
+        b.Values["settings.minimap_shape"] = () => Current.MinimapRound
+            ? texts.Local("ui.settings.minimap_round", "Minimap: round")
+            : texts.Local("ui.settings.minimap_square", "Minimap: square");
         b.Values["settings.mute"] = () => Current.Mute
             ? texts.Local("ui.settings.muted_state", "Muted")
             : texts.Local("ui.settings.sound_on", "Sound on");
