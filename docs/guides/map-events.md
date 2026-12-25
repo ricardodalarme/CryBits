@@ -174,9 +174,16 @@ event, leave it unplaced, and set:
 | `values` | Names of up to four things typed after it. `/pay 5 Bruna` with `amount` and `who` sets the variables `arg.amount` and `arg.who`, which conditions and `{var.arg.amount}` can read. The last takes the rest of the line. |
 | `cooldownSeconds` | How long before the same player can use it again. A server restart ends the wait. |
 
-The page conditions say who may use it; anyone else is told they cannot. A command wins over an animation of
-the same name, and a line that names neither is ordinary chat. A player in the middle of an event cannot start
-a command.
+The page conditions say who may use it; anyone else is told they cannot. The last page whose values and
+conditions hold is the one that runs. A page without commands there means "already done": nothing happens and
+no wait starts. Give it the same values as the page before it. `/help` lists the commands that would do
+something for the player now; a page whose conditions are about `arg.` values is always listed. A number
+typed as a value may be negative, and a word where you expect a number compares as 0, so check the range
+(for example `arg.amount` above 0) before using it.
+
+A command wins over an animation of the same name, and a line that names neither is ordinary chat. A player
+in the middle of an event cannot start a command. A command refused after the player has already seen
+something of it keeps its wait.
 
 ## Ready examples
 

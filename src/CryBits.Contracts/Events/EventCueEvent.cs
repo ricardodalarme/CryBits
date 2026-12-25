@@ -5,7 +5,10 @@ using CryBits.Core.Time;
 
 namespace CryBits.Contracts.Events;
 
-/// <summary>An event showed or played something for its player without stopping.</summary>
+/// <summary>
+/// An event showed or played something for its player without stopping, or a command is listed for who
+/// asked what they may type.
+/// </summary>
 /// <param name="Entity">The player.</param>
 /// <param name="Event">The event.</param>
 /// <param name="Page">The page that runs.</param>
@@ -21,4 +24,8 @@ public readonly record struct EventCueEvent(
     int Page,
     int Step,
     Tick Tick,
-    TextValues Values = default);
+    TextValues Values = default)
+{
+    /// <summary>The <see cref="Step"/> of a cue that lists the page's chat command for <c>/help</c>.</summary>
+    public const int CommandListed = -1;
+}

@@ -115,10 +115,11 @@ public sealed class ChatSystem : ISystem
                 continue;
             }
 
-            // A command of the game is run by the event system, also for a player who may not speak.
-            if (command.Channel != ChatChannel.System
-                && SlashLine.IsCommand(context.Content, command.Message.ToString() ?? string.Empty))
+            // A command of the game is run by the event system, also for a player who may not speak. It
+            // counts toward the sender's limit, which the event system applies to commands itself.
+            if (command.Channel != ChatChannel.System && IsGameCommand(context, command.Message))
             {
+                _acceptedSenders.Add(command.Actor);
                 continue;
             }
 
@@ -168,6 +169,10 @@ public sealed class ChatSystem : ISystem
             _acceptedSenders.Add(command.Actor);
         }
     }
+
+    private static bool IsGameCommand(in SystemContext context, in FixedString256 message) =>
+        TrySanitize(message, out var line)
+        && SlashLine.IsCommand(context.Content, line.ToString() ?? string.Empty);
 
     /// <summary>Counts the accepted messages of the same sender in this tick.</summary>
     private int CountAccepted(EntityHandle actor)
@@ -279,7 +284,7 @@ public sealed class ChatSystem : ISystem
     /// <param name="message">The accepted contract value.</param>
     /// <param name="sanitized">The filtered value, or <see langword="default"/> when nothing remains.</param>
     /// <returns><see langword="true"/> when at least one printable character remains.</returns>
-    private static bool TrySanitize(in FixedString256 message, out FixedString256 sanitized)
+    internal static bool TrySanitize(in FixedString256 message, out FixedString256 sanitized)
     {
         var text = message.ToString();
         Span<char> buffer = stackalloc char[FixedString256.Capacity];

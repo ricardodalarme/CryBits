@@ -36,7 +36,8 @@ public sealed class EmoteSystem : ISystem
             var command = pending[index];
             if (world.Entities.IsAlive(command.Actor)
                 && world.Has<PlayerProfile>(command.Actor)
-                && command.Message.ToString()?.Trim() is { } line
+                && ChatSystem.TrySanitize(command.Message, out var said)
+                && said.ToString() is { } line
                 && !SlashLine.IsCommand(context.Content, line)
                 && Emotes.Named(context.Content, world, command.Actor, line) is { } name)
             {

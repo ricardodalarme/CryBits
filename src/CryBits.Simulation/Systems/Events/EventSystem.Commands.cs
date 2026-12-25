@@ -1,6 +1,9 @@
 using System.Globalization;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Events;
+using CryBits.Simulation.Systems.Chat;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
@@ -12,24 +15,34 @@ public sealed partial class EventSystem
 {
     private const int TicksPerSecond = 30;
 
+    // Whether the running command has done something its player could see, which keeps its cooldown.
+    private const string Shown = "rpg.cmd.shown";
+
     private static string CooldownKey(Guid definition) =>
         string.Create(CultureInfo.InvariantCulture, $"rpg.cd.{definition:N}");
 
     private void Typed(in SystemContext context, in ChatCommand command, EntityKey key)
     {
-        if (!SlashLine.TryRead(command.Message.ToString() ?? string.Empty, out var name, out var rest))
+        if (!ChatSystem.TrySanitize(command.Message, out var line)
+            || !SlashLine.TryRead(line.ToString() ?? string.Empty, out var name, out var rest))
         {
             return;
         }
 
         var actor = command.Actor;
+        if (name == SlashLine.Help)
+        {
+            ListCommands(context, actor, key);
+            return;
+        }
+
         CommandRejectionReason? refusal = null;
         foreach (var definition in context.Content.Definitions.Events.All)
         {
             for (var index = definition.Pages.Length - 1; index >= 0; index--)
             {
                 var page = definition.Pages[index];
-                if (page.Trigger != EventTrigger.ChatCommand || page.About != name || page.Commands.IsEmpty)
+                if (page.Trigger != EventTrigger.ChatCommand || page.About != name)
                 {
                     continue;
                 }
@@ -54,6 +67,12 @@ public sealed partial class EventSystem
                     continue;
                 }
 
+                // A page without commands is how a command says "already done".
+                if (page.Commands.IsEmpty)
+                {
+                    return;
+                }
+
                 var now = context.Tick.Tick.Value;
                 var wait = (long)page.CooldownSeconds * TicksPerSecond;
                 var ready = _variables.GetCharacterNumber(key, CooldownKey(id));
@@ -70,6 +89,7 @@ public sealed partial class EventSystem
                     _variables.SetNumber(VariableScope.Character, key.Value, CooldownKey(id), now + wait);
                 }
 
+                _variables.SetSwitch(VariableScope.Character, key.Value, Shown, false);
                 Save(key, new EventRun(id, id, index, 0, Applied: false));
                 return;
             }
@@ -78,6 +98,67 @@ public sealed partial class EventSystem
         if (refusal is { } reason)
         {
             Reject(context, actor, command.Sequence, reason);
+        }
+    }
+
+    // Tells the player's program which commands would do something for them now, one cue for each.
+    private void ListCommands(in SystemContext context, EntityHandle actor, EntityKey key)
+    {
+        var listed = new SortedDictionary<string, (ContentId<EventDefinition> Event, int Page)>(StringComparer.Ordinal);
+        var decided = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var definition in context.Content.Definitions.Events.All)
+        {
+            for (var index = definition.Pages.Length - 1; index >= 0; index--)
+            {
+                var page = definition.Pages[index];
+                if (page.Trigger != EventTrigger.ChatCommand || decided.Contains(page.About))
+                {
+                    continue;
+                }
+
+                // Conditions about what is typed cannot be judged before it is typed.
+                var typed = page.Conditions.Any(AsksWhatWasTyped);
+                if (typed ? page.Commands.IsEmpty : !PageHolds(context, actor, definition.Id.Value, page))
+                {
+                    continue;
+                }
+
+                decided.Add(page.About);
+                for (var described = index; !page.Commands.IsEmpty && described >= 0; described--)
+                {
+                    var other = definition.Pages[described];
+                    if (other.Trigger == EventTrigger.ChatCommand && other.About == page.About && !other.Help.IsEmpty)
+                    {
+                        listed[page.About] = (definition.Id, described);
+                        break;
+                    }
+                }
+            }
+        }
+
+        foreach (var (id, page) in listed.Values)
+        {
+            context.Events?.Emit(new EventCueEvent(actor, id, page, EventCueEvent.CommandListed, context.Tick.Tick));
+        }
+    }
+
+    private static bool AsksWhatWasTyped(Condition condition) => condition switch
+    {
+        VariableCondition variable => variable.Key.StartsWith("arg.", StringComparison.Ordinal)
+            || variable.OtherKey?.StartsWith("arg.", StringComparison.Ordinal) == true,
+        FormulaCondition formula => formula.Expression.Contains("arg.", StringComparison.Ordinal),
+        AllCondition all => all.Conditions.Any(AsksWhatWasTyped),
+        AnyCondition any => any.Conditions.Any(AsksWhatWasTyped),
+        NoneCondition none => none.Conditions.Any(AsksWhatWasTyped),
+        _ => false,
+    };
+
+    // Waiting and branching show nothing; an effect that was applied is known from the run itself.
+    private void Remember(EntityKey key, EventCommand command)
+    {
+        if (command is not (IfCommand or WaitCommand or BreakCommand or EndCommand or EffectsCommand))
+        {
+            _variables.SetSwitch(VariableScope.Character, key.Value, Shown, true);
         }
     }
 

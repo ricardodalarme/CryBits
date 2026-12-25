@@ -6,6 +6,7 @@ using CryBits.Client.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
+using CryBits.Contracts.Events;
 using CryBits.Rendering.Views;
 using Microsoft.Xna.Framework.Input;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
@@ -446,6 +447,9 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
             case ClientEventKind.DialogueShown when raised.Subject == self:
                 ShowDialogue(raised);
                 break;
+            case ClientEventKind.EventCue when raised.Subject == self && raised.Detail == EventCueEvent.CommandListed:
+                ListCommand(raised);
+                break;
             case ClientEventKind.EventCue when raised.Subject == self:
                 if (raised.CueCommand(Context.Content) is NoticeCommand notice)
                 {
@@ -458,6 +462,19 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
             case ClientEventKind.ReplicaReset:
                 CloseDialogue();
                 break;
+        }
+    }
+
+    // One line of /help: the command, the values it takes and what the maker says about it.
+    private void ListCommand(in ClientEvent raised)
+    {
+        if (Guid.TryParse(raised.Message, out var id)
+            && Context.Content.Definitions.Events.TryGet(new ContentId<EventDefinition>(id), out var definition)
+            && (uint)raised.Amount < (uint)definition.Pages.Length)
+        {
+            var page = definition.Pages[raised.Amount];
+            var values = string.Concat(page.Values.Select(static value => $" <{value}>"));
+            Context.Log.Add($"/{page.About}{values} - {Context.Texts.Text(page.Help)}");
         }
     }
 

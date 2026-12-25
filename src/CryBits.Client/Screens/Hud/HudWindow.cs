@@ -4,7 +4,6 @@ using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens.Shared;
 using CryBits.Content.Rules;
-using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
@@ -25,38 +24,7 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
     private int? _minute;
 
     /// <summary>Sends a chat line.</summary>
-    public void Say(string text)
-    {
-        if (SlashLine.TryRead(text, out var name, out _) && name == SlashLine.Help && SlashLine.IsCommand(Context.Content, text))
-        {
-            ShowHelp();
-            return;
-        }
-
-        Context.Requests.Send(() => Context.Session.SendChatAsync(text));
-    }
-
-    // The game's commands that say what they do.
-    private void ShowHelp()
-    {
-        var listed = new SortedDictionary<string, string>(StringComparer.Ordinal);
-        foreach (var definition in Context.Content.Definitions.Events.All)
-        {
-            foreach (var page in definition.Pages)
-            {
-                if (page.Trigger == EventTrigger.ChatCommand && !page.Help.IsEmpty)
-                {
-                    var values = string.Concat(page.Values.Select(static value => $" <{value}>"));
-                    listed[page.About] = $"/{page.About}{values} - {Context.Texts.Text(page.Help)}";
-                }
-            }
-        }
-
-        foreach (var line in listed.Values)
-        {
-            Context.Log.Add(line);
-        }
-    }
+    public void Say(string text) => Context.Requests.Send(() => Context.Session.SendChatAsync(text));
 
     /// <inheritdoc />
     public override bool ReadCapturedKeys(ScreenKeys keys)

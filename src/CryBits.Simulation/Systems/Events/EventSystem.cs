@@ -4,6 +4,7 @@ using CryBits.Simulation.Systems.Quests;
 using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Domain.History;
 using CryBits.Core.History;
+using CryBits.Simulation.Systems.Chat;
 using CryBits.Content.Localization;
 using System.Collections.Immutable;
 using System.Globalization;
@@ -252,10 +253,24 @@ public sealed partial class EventSystem : ISystem
         if (context.Commands is { } chat)
         {
             var lines = chat.Get<ChatCommand>();
+            var admitted = 0;
             for (var index = 0; index < lines.Length; index++)
             {
                 if (lines[index].Actor == actor && lines[index].Channel != ChatChannel.System)
                 {
+                    // The chat's limit holds for commands too.
+                    if (!ChatSystem.TrySanitize(lines[index].Message, out var line)
+                        || !SlashLine.IsCommand(context.Content, line.ToString() ?? string.Empty))
+                    {
+                        continue;
+                    }
+
+                    if (++admitted > ChatSystem.MaxMessagesPerTick)
+                    {
+                        Reject(context, actor, lines[index].Sequence, CommandRejectionReason.RateLimited);
+                        continue;
+                    }
+
                     Typed(context, lines[index], key);
                 }
             }
@@ -704,6 +719,11 @@ public sealed partial class EventSystem : ISystem
             }
 
             var step = program[run.Step];
+            if (page.Trigger == EventTrigger.ChatCommand && step.Command is { } shown)
+            {
+                Remember(key, shown);
+            }
+
             switch (step.Command)
             {
                 case null:
@@ -1280,7 +1300,7 @@ public sealed partial class EventSystem : ISystem
                 if (typedCommand)
                 {
                     // A command is not kept for later: the player types it again.
-                    if (!run.Applied)
+                    if (!run.Applied && !_variables.GetSwitch(VariableScope.Character, key.Value, Shown))
                     {
                         _variables.SetNumber(VariableScope.Character, key.Value, CooldownKey(run.Event), 0);
                     }
