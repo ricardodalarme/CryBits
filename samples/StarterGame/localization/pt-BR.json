@@ -471,6 +471,7 @@
     "ui.item.effect.take_item": "-{0} item",
     "ui.item.effect.experience": "+{0} experiência",
     "ui.item.effect.warp": "teletransporta para ({0}, {1})",
+    "ui.item.effect.set_respawn": "renascer em ({0}, {1})",
     "ui.item.effect.apply_status": "{0} por {1} ticks",
     "ui.item.effect.remove_status": "remove {0}",
     "ui.quest.status_ready_short": "pronta para entregar",
