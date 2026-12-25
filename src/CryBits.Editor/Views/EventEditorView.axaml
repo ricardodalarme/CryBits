@@ -26,6 +26,13 @@
                 <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" AutomationProperties.Name="Page picture" ItemsSource="{Binding PictureChoices}" SelectedIndex="{Binding PictureIndex, Mode=TwoWay}" />
             </Grid>
             <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Trigger about" IsVisible="{Binding HasAbout}" ItemsSource="{Binding AboutChoices}" SelectedIndex="{Binding AboutIndex, Mode=TwoWay}" />
+            <StackPanel Spacing="6" IsVisible="{Binding IsCommand}">
+                <TextBox AutomationProperties.Name="Command name" PlaceholderText="Typed after /, such as home" Text="{Binding CommandName, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                <TextBox AutomationProperties.Name="Command help" PlaceholderText="What /help says about it, empty to leave it out" Text="{Binding CommandHelp, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                <TextBox AutomationProperties.Name="Command values" PlaceholderText="Names of what is typed after it, such as: amount" Text="{Binding CommandValues, Mode=TwoWay, UpdateSourceTrigger=LostFocus}" />
+                <TextBlock Text="Seconds before it can be used again" FontSize="11" Opacity="0.7" />
+                <NumericUpDown Minimum="0" Maximum="86400" AutomationProperties.Name="Command cooldown" Value="{Binding Cooldown, Mode=TwoWay}" />
+            </StackPanel>
             <CheckBox Content="Blocks the way" AutomationProperties.Name="Page blocks" IsChecked="{Binding Blocks, Mode=TwoWay}" />
             <CheckBox Content="The player stands still while it runs (a scene)" AutomationProperties.Name="Page holds player" IsChecked="{Binding HoldsPlayer, Mode=TwoWay}" />
             <props:RuleListView Title="Page condition" Columns="{Binding ConditionColumns}" Value="{Binding PageConditions}" />

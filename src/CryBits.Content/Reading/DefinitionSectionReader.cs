@@ -1133,6 +1133,9 @@ internal static class DefinitionSectionReader
                     Conditions = ReadConditionList(ref reader),
                     Trigger = ReadEnumValue<EventTrigger>(reader.ReadByte(), "event trigger", reader.Offset),
                     About = reader.ReadString(),
+                    Help = new LocalizationKey(reader.ReadString()),
+                    Values = ReadStrings(ref reader),
+                    CooldownSeconds = reader.ReadInt32(),
                     Picture = new AssetId(reader.ReadGuid()),
                     Blocks = reader.ReadBool(),
                     HoldsPlayer = reader.ReadBool(),
@@ -1152,6 +1155,19 @@ internal static class DefinitionSectionReader
         }
 
         return builder.MoveToImmutable();
+    }
+
+    private static ImmutableArray<string> ReadStrings(ref SectionPayloadReader reader)
+    {
+        var count = reader.ReadUInt32();
+        reader.EnsureCount(count, sizeof(int));
+        var values = ImmutableArray.CreateBuilder<string>(checked((int)count));
+        for (var index = 0; index < count; index++)
+        {
+            values.Add(reader.ReadString());
+        }
+
+        return values.MoveToImmutable();
     }
 
     private static ImmutableArray<EventCommand> ReadCommands(

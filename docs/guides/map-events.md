@@ -150,11 +150,40 @@ wherever they are.
 
 Leave `about` out to mean any. Each occurrence counts once, also when the player leaves or the server
 restarts before the event has run. Events wait their turn behind the one a player is already in; up to 32
-wait. What could not be given, such as to a full bag, is tried again when the bag changes. The page is
+wait. The page is
 chosen when the event starts: the last one for that trigger whose conditions hold.
+
+Events of this kind that are due when a player joins or changes zone start a second later, so that the
+player sees them. A page with no commands that holds means "nothing this time", as on a map: use it to say
+"already done". What could not be given is tried again when the bag changes, but only if the command takes
+nothing. Taking off and putting on again counts as a change of equipment each time, and dropping and picking
+up, or trading back and forth, counts as gaining an item each time: guard rewards with a variable.
 
 What a character already is when you add such an event counts as no change. An event that gives the very
 thing it waits for can go round for ever: guard it with a condition.
+
+## Chat commands
+
+A page with the trigger `chatCommand` runs when a player types its command, such as `/home`. Make the
+event, leave it unplaced, and set:
+
+| Field | What it does |
+|---|---|
+| `about` | The command without `/`: small letters, digits and `_`. |
+| `help` | What `/help` says about it. Without it the command is not listed. |
+| `values` | Names of up to four things typed after it. `/pay 5 Bruna` with `amount` and `who` sets the variables `arg.amount` and `arg.who`, which conditions and `{var.arg.amount}` can read. The last takes the rest of the line. |
+| `cooldownSeconds` | How long before the same player can use it again. A server restart ends the wait. |
+
+The page conditions say who may use it; anyone else is told they cannot. The last page whose values and
+conditions hold is the one that runs. A page without commands there means "already done": nothing happens and
+no wait starts. Give it the same values as the page before it. `/help` lists the commands that would do
+something for the player now; a page whose conditions are about `arg.` values is always listed. A number
+typed as a value may be negative, and a word where you expect a number compares as 0, so check the range
+(for example `arg.amount` above 0) before using it.
+
+A command wins over an animation of the same name, and a line that names neither is ordinary chat. A player
+in the middle of an event cannot start a command. A command refused after the player has already seen
+something of it keeps its wait.
 
 ## Ready examples
 

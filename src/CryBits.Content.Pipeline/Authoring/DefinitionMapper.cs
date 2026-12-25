@@ -777,6 +777,9 @@ internal static class DefinitionMapper
                     ? EventTrigger.Talk
                     : AuthoringValues.Enum<EventTrigger>(diagnostics, page.Trigger, at, "trigger"),
                 About = page?.About?.Trim() ?? string.Empty,
+                Help = string.IsNullOrWhiteSpace(page?.Help) ? default : new LocalizationKey(page.Help),
+                Values = [.. (page?.Values ?? []).Select(static value => value?.Trim() ?? string.Empty)],
+                CooldownSeconds = page?.CooldownSeconds ?? 0,
                 Picture = picture is { } asset ? new AssetId(asset) : AssetId.Empty,
                 Blocks = page?.Blocks ?? false,
                 HoldsPlayer = page?.HoldsPlayer ?? false,

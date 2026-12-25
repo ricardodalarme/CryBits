@@ -4,6 +4,7 @@ using CryBits.Simulation.Systems.Quests;
 using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Domain.History;
 using CryBits.Core.History;
+using CryBits.Simulation.Systems.Chat;
 using CryBits.Content.Localization;
 using System.Collections.Immutable;
 using System.Globalization;
@@ -71,7 +72,7 @@ namespace CryBits.Simulation.Systems.Events;
     After = [typeof(MapAreaSystem), typeof(DialogueSystem), typeof(CombatSystem), typeof(CustomVitalsSystem), typeof(LevelRewardSystem)],
     Before = [typeof(EffectSystem)],
     Cadence = 1)]
-public sealed class EventSystem : ISystem
+public sealed partial class EventSystem : ISystem
 {
     /// <summary>How close to an event a player must be to use it, in world units.</summary>
     public const int InteractionRange = WorldUnits.PerTile + (WorldUnits.PerTile / 2);
@@ -91,6 +92,9 @@ public sealed class EventSystem : ISystem
 
     // How long a scene waits for an NPC another player's scene has, before it goes on without moving it.
     private const int TakenWaitTicks = 30 * 20;
+
+    // What joining or changing zone starts waits this long, until the player's program can show it.
+    private const int SettleTicks = 30;
 
     private readonly VariableStore _variables;
     private readonly IPartyQuery? _parties;
@@ -147,7 +151,7 @@ public sealed class EventSystem : ISystem
             var key = world.Entities.Key(actor);
             if (!_sessions.TryGetValue(key, out var session))
             {
-                _sessions[key] = session = new Session();
+                _sessions[key] = session = new Session { Entered = tick };
             }
 
             session.Seen = tick;
@@ -177,6 +181,14 @@ public sealed class EventSystem : ISystem
         var position = world.Read<Position>(actor);
         var arrived = session.Map != map.Id;
         var dead = world.Has<VitalsComponent>(actor) && world.Read<VitalsComponent>(actor).IsDead;
+
+        // A player who is back to a character that stayed in the world has just joined too.
+        if (_variables.GetSwitch(VariableScope.Character, key.Value, EventTriggers.Fresh))
+        {
+            session.Entered = context.Tick.Tick.Value;
+            _variables.SetSwitch(VariableScope.Character, key.Value, EventTriggers.Fresh, false);
+        }
+
         if (session.Sighted != actor)
         {
             session.Sighted = actor;
@@ -191,7 +203,8 @@ public sealed class EventSystem : ISystem
         }
 
         if (map.Events.IsEmpty && views.Count == 0 && !views.Prompt.IsOpen && !HasRun(key)
-            && !EventTriggers.TryPeek(_variables, key, out _))
+            && !EventTriggers.TryPeek(_variables, key, out _)
+            && (context.Commands is not { } typed || typed.Get<ChatCommand>().IsEmpty))
         {
             return;
         }
@@ -233,6 +246,32 @@ public sealed class EventSystem : ISystem
                 if (answers[index].Actor == actor)
                 {
                     Answer(context, answers[index], key, session, ref views);
+                }
+            }
+        }
+
+        if (context.Commands is { } chat)
+        {
+            var lines = chat.Get<ChatCommand>();
+            var admitted = 0;
+            for (var index = 0; index < lines.Length; index++)
+            {
+                if (lines[index].Actor == actor && lines[index].Channel != ChatChannel.System)
+                {
+                    // The chat's limit holds for commands too.
+                    if (!ChatSystem.TrySanitize(lines[index].Message, out var line)
+                        || !SlashLine.IsCommand(context.Content, line.ToString() ?? string.Empty))
+                    {
+                        continue;
+                    }
+
+                    if (++admitted > ChatSystem.MaxMessagesPerTick)
+                    {
+                        Reject(context, actor, lines[index].Sequence, CommandRejectionReason.RateLimited);
+                        continue;
+                    }
+
+                    Typed(context, lines[index], key);
                 }
             }
         }
@@ -438,6 +477,13 @@ public sealed class EventSystem : ISystem
         return _variables.SetText(VariableScope.Character, key.Value, EventRun.Key, run.Write());
     }
 
+    private static bool OnlyGives(EffectsCommand command) =>
+        command.Effects.Any(static effect => effect is GiveItemEffect)
+        && !command.Effects.Any(static effect => effect
+            is TakeItemEffect or DamageEffect or DrainEffect
+            or ChangeVitalEffect { Amount: < 0 }
+            or SetVariableEffect { Operation: VariableOperation.Subtract });
+
     // Starts the oldest thing waiting for this player that still has a page for it.
     private bool TryNext(in SystemContext context, EntityHandle actor, EntityKey key, out EventRun run)
     {
@@ -448,19 +494,30 @@ public sealed class EventSystem : ISystem
             var found = false;
             if (!EventTriggers.TryReadOccurrence(entry, out var id, out var trigger, out var about))
             {
-                // A run that was refused earlier goes on from where it stopped.
-                found = EventRun.TryRead(entry, out run);
+                // A run that was refused earlier goes on from where it stopped, unless it had given
+                // nothing yet and its page no longer holds.
+                found = EventRun.TryRead(entry, out run)
+                    && context.Content.Definitions.Events.TryGet(new ContentId<EventDefinition>(run.Event), out var held)
+                    && run.Page < held.Pages.Length
+                    && (run.Applied
+                        || Holds(
+                            context,
+                            actor,
+                            PageGate(held, run.Page, run.Placement),
+                            DeterministicRandom.Create(PageSeed(context, actor, run.Placement))));
             }
             else if (context.Content.Definitions.Events.TryGet(new ContentId<EventDefinition>(id), out var definition))
             {
-                for (var page = definition.Pages.Length - 1; page >= 0 && !found; page--)
+                // The last page that holds is the one, also when it has nothing to do: that is how an
+                // event says "already taken".
+                for (var page = definition.Pages.Length - 1; page >= 0; page--)
                 {
                     if (definition.Pages[page].Matches(trigger, about)
-                        && !definition.Pages[page].Commands.IsEmpty
                         && PageHolds(context, actor, id, definition.Pages[page]))
                     {
+                        found = !definition.Pages[page].Commands.IsEmpty;
                         run = new EventRun(id, id, page, 0, Applied: false);
-                        found = true;
+                        break;
                     }
                 }
             }
@@ -563,7 +620,7 @@ public sealed class EventSystem : ISystem
             session.Standing.Clear();
         }
 
-        var welcoming = session.Arriving && !HasRun(key);
+        var welcoming = session.Arriving && session.IsSettled(context.Tick.Tick.Value) && !HasRun(key);
         if (welcoming)
         {
             session.Arriving = false;
@@ -619,7 +676,8 @@ public sealed class EventSystem : ISystem
         Session session,
         EventViews views)
     {
-        if (!TryRun(key, out var run) && !TryNext(context, actor, key, out run))
+        if (!TryRun(key, out var run)
+            && !(session.IsSettled(context.Tick.Tick.Value) && TryNext(context, actor, key, out run)))
         {
             if (views.Prompt.IsOpen)
             {
@@ -661,6 +719,11 @@ public sealed class EventSystem : ISystem
             }
 
             var step = program[run.Step];
+            if (page.Trigger == EventTrigger.ChatCommand && step.Command is { } shown)
+            {
+                Remember(key, shown);
+            }
+
             switch (step.Command)
             {
                 case null:
@@ -806,7 +869,7 @@ public sealed class EventSystem : ISystem
                     run = run with { Step = run.Step + 1 };
                     break;
                 // Nothing reaches the dead, so what a death event gives waits until they are up.
-                case EffectsCommand when context.World.Has<VitalsComponent>(actor)
+                case EffectsCommand or QuestCommand when context.World.Has<VitalsComponent>(actor)
                     && context.World.Read<VitalsComponent>(actor).IsDead:
                     Save(key, run);
                     session.Taken = 0;
@@ -1225,6 +1288,7 @@ public sealed class EventSystem : ISystem
             gate = PageGate(definition, run.Page, run.Placement);
         }
 
+        var typedCommand = TryPage(context, run, out var own) && own.Trigger == EventTrigger.ChatCommand;
         var action = new EffectAction(0, gate, PageSeed(context, actor, run.Placement))
         {
             Actor = actor,
@@ -1233,9 +1297,26 @@ public sealed class EventSystem : ISystem
             // is kept there for the next use; otherwise it simply starts over.
             OnRefused = () =>
             {
-                if (run.Placement == run.Event)
+                if (typedCommand)
                 {
-                    EventTriggers.Hold(_variables, key, run.Write());
+                    // A command is not kept for later: the player types it again.
+                    if (!run.Applied && !_variables.GetSwitch(VariableScope.Character, key.Value, Shown))
+                    {
+                        _variables.SetNumber(VariableScope.Character, key.Value, CooldownKey(run.Event), 0);
+                    }
+                }
+                else if (run.Placement == run.Event)
+                {
+                    // Only a full bag is cured by waiting. Anything that costs is not kept: it would be
+                    // charged long after what caused it.
+                    if (OnlyGives(command))
+                    {
+                        EventTriggers.Hold(_variables, key, run.Write());
+                    }
+                    else
+                    {
+                        EventTriggers.Dropped(key, run.Write(), "it could not be applied");
+                    }
                 }
                 else if (run.Applied)
                 {
@@ -1347,6 +1428,7 @@ public sealed class EventSystem : ISystem
     private sealed class Session
     {
         public long Seen;
+        public long Entered;
         public MapId Map;
         public bool Dirty;
 
@@ -1364,5 +1446,7 @@ public sealed class EventSystem : ISystem
         public bool Looped;
         public long ResumeAt;
         public readonly HashSet<Guid> Standing = [];
+
+        public bool IsSettled(long tick) => tick - Entered >= SettleTicks;
     }
 }

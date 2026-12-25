@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Definitions;
 using System.Collections.Immutable;
 
@@ -28,6 +29,73 @@ public sealed partial class EventEditorForm
         }
     }
 
+    /// <summary>Whether the page is a chat command.</summary>
+    public bool IsCommand => Page?.Trigger == EventTrigger.ChatCommand;
+
+    /// <summary>What a player types after <c>/</c>.</summary>
+    public string CommandName
+    {
+        get => IsCommand ? Page!.About : string.Empty;
+        set
+        {
+            if (IsCommand && value is not null)
+            {
+                var name = value.Trim().TrimStart('/').ToLowerInvariant();
+                if (name != Page!.About)
+                {
+                    ChangePage(page => page with { About = name });
+                }
+            }
+        }
+    }
+
+    /// <summary>What <c>/help</c> says about the command; empty keeps it off the list.</summary>
+    public string CommandHelp
+    {
+        get => Page is { Help.IsEmpty: false } page ? Read(page.Help) : string.Empty;
+        set
+        {
+            if (_loading || !IsCommand || _event is null || Page is not { } page || value is null || value == CommandHelp)
+            {
+                return;
+            }
+
+            var edits = new List<WorkspaceEdit>();
+            var key = string.IsNullOrWhiteSpace(value) ? default : Write(page.Help, value, "help", edits);
+            Stage(_event with { Pages = _event.Pages.SetItem(_page, page with { Help = key }) }, edits);
+        }
+    }
+
+    /// <summary>The names of what is typed after the command, parted by spaces.</summary>
+    public string CommandValues
+    {
+        get => IsCommand ? string.Join(' ', Page!.Values) : string.Empty;
+        set
+        {
+            if (IsCommand && value is not null && value != CommandValues)
+            {
+                var names = value.ToLowerInvariant().Split([' ', ','], StringSplitOptions.RemoveEmptyEntries);
+                ChangePage(page => page with { Values = [.. names] });
+            }
+        }
+    }
+
+    /// <summary>Seconds a player waits before using the command again.</summary>
+    public decimal Cooldown
+    {
+        get => Page?.CooldownSeconds ?? 0;
+        set
+        {
+            if (IsCommand && value != Cooldown)
+            {
+                ChangePage(page => page with
+                {
+                    CooldownSeconds = (int)Math.Clamp(value, 0, EventDefinition.MaxCooldownSeconds),
+                });
+            }
+        }
+    }
+
     private void ReadAboutChoices()
     {
         var choices = AboutOf(Page?.Trigger ?? EventTrigger.Talk);
@@ -36,7 +104,9 @@ public sealed partial class EventEditorForm
     }
 
     private string FirstAbout(EventTrigger trigger) =>
-        trigger == EventTrigger.VariableChanged && AboutOf(trigger) is [var first, ..] ? first.About : string.Empty;
+        trigger == EventTrigger.ChatCommand ? "command"
+        : trigger == EventTrigger.VariableChanged && AboutOf(trigger) is [var first, ..] ? first.About
+        : string.Empty;
 
     private List<(string About, string Name)> AboutOf(EventTrigger trigger)
     {

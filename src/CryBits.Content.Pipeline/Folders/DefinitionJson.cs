@@ -1285,6 +1285,21 @@ internal static class DefinitionJson
                 written["about"] = page.About;
             }
 
+            if (!page.Help.IsEmpty)
+            {
+                written["help"] = page.Help.Value;
+            }
+
+            if (!page.Values.IsEmpty)
+            {
+                written["values"] = Array(page.Values, static value => JsonValue.Create(value));
+            }
+
+            if (page.CooldownSeconds != 0)
+            {
+                written["cooldownSeconds"] = page.CooldownSeconds;
+            }
+
             if (!page.Conditions.IsDefaultOrEmpty)
             {
                 written["conditions"] = ConditionJson.WriteArray(page.Conditions);

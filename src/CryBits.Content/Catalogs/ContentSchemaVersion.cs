@@ -42,6 +42,7 @@ namespace CryBits.Content.Catalogs;
 /// Look, title, name colour and quest event commands bumped it to version 45.
 /// The rule that marks monsters on the minimap bumped it to version 46.
 /// Event triggers without a place bumped it to version 47; 46 belongs to the minimap.
+/// Chat commands made from events bumped it to version 48.
 /// </para>
 /// <para>
 /// The value carries no validation of its own so a future version can be constructed before this
@@ -53,5 +54,5 @@ namespace CryBits.Content.Catalogs;
 public readonly record struct ContentSchemaVersion(int Value)
 {
     /// <summary>The schema version produced by the current content model.</summary>
-    public static readonly ContentSchemaVersion Current = new(47);
+    public static readonly ContentSchemaVersion Current = new(48);
 }

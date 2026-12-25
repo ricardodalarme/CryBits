@@ -51,6 +51,9 @@ public enum EventTrigger : byte
 
     /// <summary>When a variable the page names changes.</summary>
     VariableChanged = 13,
+
+    /// <summary>When a player types the command the page names, such as <c>/home</c>.</summary>
+    ChatCommand = 14,
 }
 
 /// <summary>Where an event picture is drawn compared with characters.</summary>
@@ -85,6 +88,15 @@ public sealed record EventDefinition : Definition<EventDefinition>
 
     /// <summary>The most choices one question can offer.</summary>
     public const int MaxChoices = 8;
+
+    /// <summary>The most values a chat command can take.</summary>
+    public const int MaxValues = 4;
+
+    /// <summary>The longest name of a chat command or of one of its values.</summary>
+    public const int MaxCommandName = 20;
+
+    /// <summary>The longest a chat command can make a player wait.</summary>
+    public const int MaxCooldownSeconds = 24 * 60 * 60;
 
     /// <summary>A variable key that starts with this belongs to one placement of the event.</summary>
     public const string SelfPrefix = "self.";
@@ -123,6 +135,24 @@ public sealed record EventPage
     /// Empty means any of them.
     /// </summary>
     public string About { get; init; } = string.Empty;
+
+    private readonly ImmutableArray<string> _values = [];
+
+    /// <summary>What <c>/help</c> says about a chat command; without it the command is not listed.</summary>
+    public LocalizationKey Help { get; init; }
+
+    /// <summary>
+    /// The names of what is typed after a chat command, in order. Each is kept in the character's variable
+    /// <c>arg.name</c> while the command runs; the last one takes the rest of the line.
+    /// </summary>
+    public ImmutableArray<string> Values
+    {
+        get => _values;
+        init => _values = ContentArrays.Normalize(value);
+    }
+
+    /// <summary>How long a player waits before using the chat command again.</summary>
+    public int CooldownSeconds { get; init; }
 
     /// <summary>The texture drawn on each tile of the placement, or empty for nothing.</summary>
     public AssetId Picture { get; init; } = AssetId.Empty;

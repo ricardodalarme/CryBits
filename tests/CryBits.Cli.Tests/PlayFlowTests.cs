@@ -8,6 +8,24 @@ namespace CryBits.Cli.Tests;
 /// <summary>Plays the starter game through the play tools against a real server, without a window.</summary>
 public sealed class PlayFlowTests
 {
+    // A notice sent before the player's program knows the character is lost, so this needs a real server.
+    [Fact]
+    public async Task A_login_event_is_heard_on_joining_and_again_on_coming_back()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using var session = new PlaySession(new Repository(FindRoot()));
+        var tools = new PlayTools(session);
+
+        await tools.StartGame(players: 1, cancellationToken: ct);
+        string joined = await tools.WaitFor("Alice", "Welcome, Alice", seconds: 10, cancellationToken: ct);
+        Assert.StartsWith("happened", joined, StringComparison.Ordinal);
+
+        await tools.Leave("Alice");
+        await tools.Rejoin("Alice", ct);
+        string back = await tools.WaitFor("Alice", "Welcome, Alice", seconds: 10, cancellationToken: ct);
+        Assert.StartsWith("happened", back, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task Talking_accepting_a_quest_buying_and_handing_in_work_through_the_tools()
     {

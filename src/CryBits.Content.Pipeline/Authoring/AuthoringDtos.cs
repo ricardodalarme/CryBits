@@ -81,6 +81,12 @@ internal sealed class EventPageDto
 
     public string? About { get; set; }
 
+    public string? Help { get; set; }
+
+    public List<string>? Values { get; set; }
+
+    public int? CooldownSeconds { get; set; }
+
     public string? Picture { get; set; }
 
     public bool? Blocks { get; set; }
