@@ -56,8 +56,7 @@ cat "$work/README.md"
 ### The code is behind the documents
 
 `docs/architecture` describes the target. The project layout is in place. Messages are C#
-types in `CryBits.Networking/Messages`; there is no schema language. The old engine is
-deleted; the `legacy-final` tag is only history, not something to copy from.
+types in `CryBits.Networking/Messages`; there is no schema language.
 
 An ADR marked **proposed** needs the orchestrator to accept it before anyone builds it. The owner
 delegated that on 2026-12-23.
