@@ -180,6 +180,13 @@ public sealed class SecureSessionChannel : ISessionChannel
             bool opened;
             lock (_receiveGate)
             {
+                // Another thread can close the session while the transport receive is pending, and closing
+                // disposes the cipher under this lock.
+                if (Volatile.Read(ref _secretsZeroed) != 0)
+                {
+                    return ClosedResult();
+                }
+
                 ReplayWindow window = _windows[(int)received.Channel];
                 replay = !window.CanAccept(sequence);
                 opened = !replay && _receiveCipher.TryOpen(sequence, received.Channel, envelope, plaintext);

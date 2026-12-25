@@ -58,6 +58,8 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
         _directory = directory;
     }
 
+    public LiveClientSession Session => _session;
+
     public ScriptedConnectionFactory Factory { get; }
 
     public FakeClientConnection Connection { get; }

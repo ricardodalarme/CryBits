@@ -275,6 +275,7 @@
     "ui.login.entering_world": "Entering the world...",
     "ui.login.empty": "Type your user name and password.",
     "ui.connection.lost": "You were disconnected from the server. Log in again.",
+    "ui.connection.server_error": "Something went wrong on the server and it disconnected you. Log in again.",
     "ui.connection.unreachable": "The server is not answering. Check that it is running, then try again.",
     "ui.connection.bad_credentials": "Wrong user name or password.",
     "ui.register.user_name": "The user name needs 3 or more letters, digits or underscores.",

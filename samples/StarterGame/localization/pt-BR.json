@@ -276,6 +276,7 @@
     "ui.login.entering_world": "Entrando no mundo...",
     "ui.login.empty": "Digite seu nome de usuário e senha.",
     "ui.connection.lost": "Você foi desconectado do servidor. Entre novamente.",
+    "ui.connection.server_error": "Algo deu errado no servidor e ele desconectou você. Entre novamente.",
     "ui.connection.unreachable": "O servidor não está respondendo. Verifique se ele está em execução e tente novamente.",
     "ui.connection.bad_credentials": "Nome de usuário ou senha incorretos.",
     "ui.register.user_name": "O nome de usuário precisa de 3 ou mais letras, dígitos ou sublinhados.",

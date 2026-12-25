@@ -48,6 +48,20 @@ public sealed class SecureChannelTests
     }
 
     [Fact]
+    public async Task A_payload_that_arrives_as_the_session_closes_ends_the_receive_without_an_error()
+    {
+        var (client, server, _, _) = Pair();
+        await using var _1 = client;
+        await using var _2 = server;
+        await client.SendAsync("late"u8.ToArray(), new SendOptions(ChannelKind.Commands, DeliveryMode.ReliableOrdered), CancellationToken.None);
+
+        await server.CloseAsync(TransportCloseReason.Normal);
+        TransportReceiveResult received = await server.ReceiveAsync(CancellationToken.None);
+
+        Assert.False(received.Success);
+    }
+
+    [Fact]
     public async Task Wrong_key_or_altered_channel_is_dropped_and_the_window_does_not_advance()
     {
         (DuplexChannel clientInner, DuplexChannel serverInner) = DuplexChannel.Pair();
