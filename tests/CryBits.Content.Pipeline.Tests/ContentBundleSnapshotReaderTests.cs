@@ -543,7 +543,7 @@ public sealed class ContentBundleSnapshotReaderTests
         Assert.Equal(
             new WarpEffect(
                 new MapId(CompilerTestWorkspace.FirstMapId),
-                new TilePosition(5, 5)),
+                new TilePosition(4, 4)),
             item.Effects[6]);
         Assert.Equal(new ApplyStatusEffect("burning", 10), item.Effects[7]);
         Assert.Equal(new RemoveStatusEffect("burning"), item.Effects[8]);

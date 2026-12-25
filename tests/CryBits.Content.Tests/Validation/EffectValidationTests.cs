@@ -35,6 +35,24 @@ public sealed class EffectValidationTests
         Assert.True(report.IsValid, string.Join("; ", report.Diagnostics.Select(static diagnostic => diagnostic.Message)));
     }
 
+    /// <summary>A warp to a tile nobody can stand on is reported.</summary>
+    [Fact]
+    public void A_warp_to_a_blocked_tile_is_reported()
+    {
+        var item = ValidationTestData.CreateItem() with
+        {
+            Effects = [new WarpEffect(ValidationTestData.FirstMapId, ValidationTestData.FirstMapBlockedTile)],
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(items: [item]));
+
+        ValidationAssertions.AssertContains(
+            report,
+            ValidationCodes.BlockedTile,
+            DiagnosticSeverity.Error,
+            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}"));
+    }
+
     /// <summary>Each malformed effect field is reported once with the item source and the field path.</summary>
     [Fact]
     public void Invalid_effect_fields_name_the_item_and_effect_path()

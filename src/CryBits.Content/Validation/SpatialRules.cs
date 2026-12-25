@@ -564,7 +564,7 @@ internal static class SpatialRules
     }
 
     /// <summary>Determines whether a tile blocks movement, reading the collision mask and attribute marker.</summary>
-    private static bool IsBlocked(MapContent map, TilePosition position)
+    internal static bool IsBlocked(MapContent map, TilePosition position)
     {
         if (!map.TryGetChunk(ChunkCoord.FromTile(position), out var chunk))
         {

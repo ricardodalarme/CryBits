@@ -480,6 +480,17 @@ internal static class EffectRules
 
             case WarpEffect warp:
                 ValidateMapPosition(context, warp.Map, warp.Position, source, field);
+                if (context.TryGetMap(warp.Map, out var warped)
+                    && warped.Definition.Contains(warp.Position)
+                    && SpatialRules.IsBlocked(warped, warp.Position))
+                {
+                    context.Error(
+                        ValidationCodes.BlockedTile,
+                        FormattableString.Invariant(
+                            $"The field '{field}.position' ({warp.Position.X}, {warp.Position.Y}) is a tile nobody can stand on."),
+                        source);
+                }
+
                 break;
 
             case SetRespawnEffect respawn:
