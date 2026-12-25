@@ -54,6 +54,18 @@ public enum ReadyObjectKind
 
     /// <summary>An item on the ground that disappears when picked up and reappears after a delay.</summary>
     Pickup = 12,
+
+    /// <summary>Holds its switch on for the whole world while someone stands on it.</summary>
+    PressurePlate = 13,
+
+    /// <summary>Gives each player its item again a while after they gathered it.</summary>
+    GatheringSpot = 14,
+
+    /// <summary>Offers up to three quests to choose from.</summary>
+    QuestBoard = 15,
+
+    /// <summary>Another copy of an event the game already has; changing the event changes every copy.</summary>
+    MyObject = 16,
 }
 
 /// <summary>What the form of a ready object was filled in with. A kind reads only the fields it needs.</summary>
@@ -68,7 +80,19 @@ public sealed record ReadyObject(ReadyObjectKind Kind)
     /// <summary>How many items are given, or how much damage spikes do.</summary>
     public int Amount { get; init; } = 1;
 
-    /// <summary>How many seconds pass before a taken pickup reappears.</summary>
+    /// <summary>The quests a board offers; the first is needed.</summary>
+    public ContentId<QuestDefinition> Quest { get; init; }
+
+    /// <summary>The second quest of a board.</summary>
+    public ContentId<QuestDefinition> SecondQuest { get; init; }
+
+    /// <summary>The third quest of a board.</summary>
+    public ContentId<QuestDefinition> ThirdQuest { get; init; }
+
+    /// <summary>The event another copy is placed of.</summary>
+    public ContentId<EventDefinition> Event { get; init; }
+
+    /// <summary>How many seconds pass before a pickup reappears or a spot can be gathered again.</summary>
     public int Seconds { get; init; } = 30;
 
     /// <summary>The destination map of a teleporter.</summary>
@@ -99,13 +123,15 @@ public static class ReadyObjects
     /// <summary>Whether <paramref name="kind"/> asks for a primary item.</summary>
     public static bool UsesItem(ReadyObjectKind kind) =>
         kind is ReadyObjectKind.Chest or ReadyObjectKind.DailyChest or ReadyObjectKind.SharedChest
-            or ReadyObjectKind.Pickup or ReadyObjectKind.LockedDoor or ReadyObjectKind.Welcome;
+            or ReadyObjectKind.Pickup or ReadyObjectKind.GatheringSpot or ReadyObjectKind.LockedDoor
+            or ReadyObjectKind.Welcome;
 
     /// <summary>The label shown above the item picker for <paramref name="kind"/>.</summary>
     public static string ItemLabel(ReadyObjectKind kind) => kind switch
     {
         ReadyObjectKind.LockedDoor => "Key item",
         ReadyObjectKind.Pickup => "Item picked up",
+        ReadyObjectKind.GatheringSpot => "Item gathered",
         ReadyObjectKind.Welcome => "Gift item",
         _ => "Item inside",
     };
@@ -117,25 +143,38 @@ public static class ReadyObjects
     /// <summary>Whether <paramref name="kind"/> asks for an amount.</summary>
     public static bool UsesAmount(ReadyObjectKind kind) =>
         kind is ReadyObjectKind.Chest or ReadyObjectKind.DailyChest or ReadyObjectKind.SharedChest
-            or ReadyObjectKind.Pickup or ReadyObjectKind.Spikes or ReadyObjectKind.Welcome;
+            or ReadyObjectKind.Pickup or ReadyObjectKind.GatheringSpot or ReadyObjectKind.Spikes
+            or ReadyObjectKind.Welcome;
 
     /// <summary>The label shown above the amount field for <paramref name="kind"/>.</summary>
     public static string AmountLabel(ReadyObjectKind kind) =>
         kind == ReadyObjectKind.Spikes ? "Damage" : "Amount";
 
     /// <summary>Whether <paramref name="kind"/> asks for a respawn delay in seconds.</summary>
-    public static bool UsesSeconds(ReadyObjectKind kind) => kind == ReadyObjectKind.Pickup;
+    public static bool UsesSeconds(ReadyObjectKind kind) =>
+        kind is ReadyObjectKind.Pickup or ReadyObjectKind.GatheringSpot;
+
+    /// <summary>The label shown above the seconds field for <paramref name="kind"/>.</summary>
+    public static string SecondsLabel(ReadyObjectKind kind) =>
+        kind == ReadyObjectKind.GatheringSpot ? "Seconds before it can be gathered again" : "Seconds before it reappears";
+
+    /// <summary>Whether <paramref name="kind"/> asks for quests.</summary>
+    public static bool UsesQuests(ReadyObjectKind kind) => kind == ReadyObjectKind.QuestBoard;
+
+    /// <summary>Whether <paramref name="kind"/> asks for an existing event.</summary>
+    public static bool UsesEvent(ReadyObjectKind kind) => kind == ReadyObjectKind.MyObject;
 
     /// <summary>Whether <paramref name="kind"/> asks for a destination map and tile.</summary>
     public static bool UsesTarget(ReadyObjectKind kind) => kind == ReadyObjectKind.Teleporter;
 
     /// <summary>Whether <paramref name="kind"/> asks for a shared switch name.</summary>
     public static bool UsesSwitch(ReadyObjectKind kind) =>
-        kind is ReadyObjectKind.Lever or ReadyObjectKind.Gate;
+        kind is ReadyObjectKind.Lever or ReadyObjectKind.Gate or ReadyObjectKind.PressurePlate;
 
     /// <summary>Whether <paramref name="kind"/> asks for a line of text.</summary>
     public static bool UsesText(ReadyObjectKind kind) =>
-        kind is not (ReadyObjectKind.Spikes or ReadyObjectKind.Teleporter);
+        kind is not (ReadyObjectKind.Spikes or ReadyObjectKind.Teleporter or ReadyObjectKind.PressurePlate
+            or ReadyObjectKind.MyObject);
 
     /// <summary>The placeholder shown in the text box for <paramref name="kind"/>.</summary>
     public static string TextPlaceholder(ReadyObjectKind kind) => kind switch
@@ -150,16 +189,20 @@ public static class ReadyObjects
         ReadyObjectKind.Rest => "What it says when resting (optional)",
         ReadyObjectKind.RespawnShrine => "What it says when touched (optional)",
         ReadyObjectKind.Pickup => "Notice when picked up (optional)",
+        ReadyObjectKind.GatheringSpot => "What it says when gathered (optional)",
+        ReadyObjectKind.QuestBoard => "What the board says (optional)",
         _ => "What it says (optional)",
     };
 
     /// <summary>Whether <paramref name="kind"/> shows a picture before use.</summary>
-    public static bool UsesPicture(ReadyObjectKind kind) => kind != ReadyObjectKind.Welcome;
+    public static bool UsesPicture(ReadyObjectKind kind) =>
+        kind is not (ReadyObjectKind.Welcome or ReadyObjectKind.MyObject);
 
     /// <summary>Whether <paramref name="kind"/> shows a second picture after use.</summary>
     public static bool UsesPictureAfter(ReadyObjectKind kind) =>
         kind is ReadyObjectKind.Chest or ReadyObjectKind.DailyChest or ReadyObjectKind.SharedChest
-            or ReadyObjectKind.LockedDoor or ReadyObjectKind.Lever or ReadyObjectKind.Gate;
+            or ReadyObjectKind.LockedDoor or ReadyObjectKind.Lever or ReadyObjectKind.Gate
+            or ReadyObjectKind.PressurePlate or ReadyObjectKind.GatheringSpot;
 
     /// <summary>Whether <paramref name="placement"/> covers <paramref name="tile"/>.</summary>
     public static bool Covers(EventPlacement placement, TilePosition tile)
@@ -195,6 +238,18 @@ public static class ReadyObjects
             return ([], FormattableString.Invariant($"A map holds at most {EventPlacement.MaxPerMap} objects."));
         }
 
+        if (UsesEvent(form.Kind))
+        {
+            return content.Definitions.Events.TryGet(form.Event, out _)
+                ? ([new SetEventPlacementEdit(map.Id, new EventPlacement(Guid.NewGuid(), form.Event, tile))], null)
+                : ([], "Choose which of your events to place.");
+        }
+
+        if (UsesQuests(form.Kind) && !content.Definitions.Quests.TryGet(form.Quest, out _))
+        {
+            return ([], "Choose the first quest of the board.");
+        }
+
         if (UsesItem(form.Kind) && !content.Definitions.Items.TryGet(form.Item, out _))
         {
             return ([], form.Kind == ReadyObjectKind.LockedDoor ? "Choose the key item." : "Choose what is given.");
@@ -212,7 +267,7 @@ public static class ReadyObjects
 
         if (UsesSeconds(form.Kind) && form.Seconds is < 1 or > 86_400)
         {
-            return ([], "The reappear delay must be between 1 and 86400 seconds.");
+            return ([], "The delay must be between 1 and 86400 seconds.");
         }
 
         if (UsesTarget(form.Kind))
@@ -292,6 +347,36 @@ public static class ReadyObjects
                 new VariableCondition("self.opened", VariableScope.World),
                 "It is empty."),
             ReadyObjectKind.Pickup => BuildPickupPages(form, Line),
+            ReadyObjectKind.GatheringSpot => BuildGatheringPages(form, after, Line),
+            ReadyObjectKind.QuestBoard => BuildBoardPages(content, form, Line),
+            ReadyObjectKind.PressurePlate =>
+            [
+                new EventPage
+                {
+                    Trigger = EventTrigger.Enter,
+                    Blocks = false,
+                    Layer = EventLayer.Below,
+                    Picture = form.Picture,
+                    Commands =
+                    [
+                        new EffectsCommand(
+                            [new SetVariableEffect(switchName, VariableScope.World, VariableOperation.Set, 1)]),
+                    ],
+                },
+                new EventPage
+                {
+                    Conditions = [switchOn],
+                    Trigger = EventTrigger.Leave,
+                    Blocks = false,
+                    Layer = EventLayer.Below,
+                    Picture = after,
+                    Commands =
+                    [
+                        new EffectsCommand(
+                            [new SetVariableEffect(switchName, VariableScope.World, VariableOperation.Set, 0)]),
+                    ],
+                },
+            ],
             ReadyObjectKind.Teleporter =>
             [
                 new EventPage
@@ -456,7 +541,10 @@ public static class ReadyObjects
         var shared = content.Maps.Items
             .SelectMany(static other => other.Definition.Events)
             .Any(other => other.Event == placement.Event && other.Key != placement.Key);
-        if (shared || !content.Definitions.Events.TryGet(placement.Event, out var definition))
+        // An event the maker renamed is one of their own objects, and stays for the next copy.
+        if (shared
+            || !content.Definitions.Events.TryGet(placement.Event, out var definition)
+            || !StillUnnamed(content, definition))
         {
             return edits.ToImmutable();
         }
@@ -481,6 +569,12 @@ public static class ReadyObjects
         return edits.ToImmutable();
     }
 
+    private static bool StillUnnamed(ContentSnapshot content, EventDefinition definition)
+    {
+        var name = GameText.Read(content.Localization, definition.Name);
+        return Enum.GetValues<ReadyObjectKind>().Any(kind => string.Equals(name, Title(kind), StringComparison.Ordinal));
+    }
+
     /// <summary>The name a kind shows in the editor.</summary>
     public static string Title(ReadyObjectKind kind) =>
         kind switch
@@ -491,6 +585,10 @@ public static class ReadyObjects
             ReadyObjectKind.SharedChest => "Shared chest",
             ReadyObjectKind.Rest => "Bed or fire",
             ReadyObjectKind.RespawnShrine => "Respawn shrine",
+            ReadyObjectKind.PressurePlate => "Pressure plate",
+            ReadyObjectKind.GatheringSpot => "Gathering spot",
+            ReadyObjectKind.QuestBoard => "Quest board",
+            ReadyObjectKind.MyObject => "My object",
             _ => kind.ToString(),
         };
 
@@ -591,6 +689,81 @@ public static class ReadyObjects
                 Conditions = [new FormulaCondition($"world.self.ready > tick && world.self.ready <= tick + {delay}")],
                 Blocks = false,
                 Layer = EventLayer.Below,
+            },
+        ];
+    }
+
+    private static ImmutableArray<EventPage> BuildGatheringPages(
+        ReadyObject form,
+        AssetId after,
+        Func<string, string, string, LocalizationKey> line)
+    {
+        var delay = string.Create(CultureInfo.InvariantCulture, $"{form.Seconds} * hertz");
+        return
+        [
+            new EventPage
+            {
+                Picture = form.Picture,
+                Blocks = true,
+                Commands =
+                [
+                    new EffectsCommand(
+                    [
+                        new GiveItemEffect(form.Item, form.Amount),
+                        new SetVariableEffect("self.ready", VariableScope.Character, VariableOperation.Set, 1)
+                        {
+                            AmountFormula = $"tick + {delay}",
+                        },
+                    ]),
+                    new SayCommand(line(form.Text, "You gather something.", "gathered")),
+                ],
+            },
+
+            // The upper bound keeps a spot from staying empty when the server's clock starts again.
+            new EventPage
+            {
+                Conditions = [new FormulaCondition($"var.self.ready > tick && var.self.ready <= tick + {delay}")],
+                Picture = after,
+                Blocks = true,
+                Commands = [new SayCommand(line(string.Empty, "There is nothing to gather yet.", "waiting"))],
+            },
+        ];
+    }
+
+    private static ImmutableArray<EventPage> BuildBoardPages(
+        ContentSnapshot content,
+        ReadyObject form,
+        Func<string, string, string, LocalizationKey> line)
+    {
+        var choices = ImmutableArray.CreateBuilder<EventChoice>();
+        var taken = line(string.Empty, "You already took that one.", "taken");
+        foreach (var id in new[] { form.Quest, form.SecondQuest, form.ThirdQuest }.Distinct())
+        {
+            if (content.Definitions.Quests.TryGet(id, out var quest))
+            {
+                choices.Add(new EventChoice(
+                    quest.Name,
+                    [],
+                    [
+                        new IfCommand(
+                            [new QuestStateCondition(id, QuestState.Available)],
+                            [new QuestCommand(id, Finish: false)],
+                            [new SayCommand(taken)]),
+                    ]));
+            }
+        }
+
+        choices.Add(new EventChoice(line(string.Empty, "Not now", "leave"), [], []));
+        return
+        [
+            new EventPage
+            {
+                Picture = form.Picture,
+                Blocks = true,
+                Commands =
+                [
+                    new ChoicesCommand(line(form.Text, "Notices", "board"), choices.ToImmutable()),
+                ],
             },
         ];
     }

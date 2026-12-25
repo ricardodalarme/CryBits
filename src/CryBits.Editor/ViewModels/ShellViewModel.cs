@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Workspace.Diffs;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
@@ -84,6 +85,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
             AssetName = _images.NameOf,
         };
         _mapModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
+        _mapModule.EditEventRequested += OnEditEventRequested;
         _definitionModule = new DefinitionEditorViewModel(
             _images.NameOf,
             assetThumbnail: id => _images.FileOf(id),
@@ -426,6 +428,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         _play.Dispose();
         _validation.Dispose();
         _mapModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
+        _mapModule.EditEventRequested -= OnEditEventRequested;
         _mapModule.DetachSession();
         _mapModule.Dispose();
         _definitionModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
@@ -540,6 +543,14 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
                 : null;
             _diagnostics.Add(new DiagnosticItemViewModel(diagnostic, target, NavigateToDiagnostic));
         }
+    }
+
+    private void OnEditEventRequested(ContentId<EventDefinition> id)
+    {
+        var path = DocumentPath.Definition(id);
+        SelectedModule = Modules.FirstOrDefault(module =>
+            string.Equals(module.Id, ModuleFor(path), StringComparison.Ordinal)) ?? SelectedModule;
+        _ = _definitionModule.Select(path);
     }
 
     private void NavigateToDiagnostic(DiagnosticItemViewModel item)

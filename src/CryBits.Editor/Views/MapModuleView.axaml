@@ -336,12 +336,38 @@
                                                     Value="{Binding ObjectAmount, Mode=TwoWay}" />
                                             </StackPanel>
                                             <StackPanel Spacing="3" IsVisible="{Binding ObjectShowsSeconds}">
-                                                <TextBlock Text="Seconds before it reappears" FontSize="11" Opacity="0.7" />
+                                                <TextBlock Text="{Binding ObjectSecondsLabel}" FontSize="11" Opacity="0.7" />
                                                 <NumericUpDown
                                                     Minimum="1"
                                                     Maximum="86400"
                                                     AutomationProperties.Name="Object seconds"
                                                     Value="{Binding ObjectSeconds, Mode=TwoWay}" />
+                                            </StackPanel>
+                                            <StackPanel Spacing="3" IsVisible="{Binding ObjectShowsQuests}">
+                                                <TextBlock Text="Quests on the board (the first is needed)" FontSize="11" Opacity="0.7" />
+                                                <ComboBox
+                                                    HorizontalAlignment="Stretch"
+                                                    AutomationProperties.Name="Object quest"
+                                                    ItemsSource="{Binding ObjectQuestChoices}"
+                                                    SelectedIndex="{Binding ObjectQuestIndex, Mode=TwoWay}" />
+                                                <ComboBox
+                                                    HorizontalAlignment="Stretch"
+                                                    AutomationProperties.Name="Object second quest"
+                                                    ItemsSource="{Binding ObjectQuestChoices}"
+                                                    SelectedIndex="{Binding ObjectSecondQuestIndex, Mode=TwoWay}" />
+                                                <ComboBox
+                                                    HorizontalAlignment="Stretch"
+                                                    AutomationProperties.Name="Object third quest"
+                                                    ItemsSource="{Binding ObjectQuestChoices}"
+                                                    SelectedIndex="{Binding ObjectThirdQuestIndex, Mode=TwoWay}" />
+                                            </StackPanel>
+                                            <StackPanel Spacing="3" IsVisible="{Binding ObjectShowsEvent}">
+                                                <TextBlock Text="Event to place again; a change to it changes every copy" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
+                                                <ComboBox
+                                                    HorizontalAlignment="Stretch"
+                                                    AutomationProperties.Name="Object event"
+                                                    ItemsSource="{Binding ObjectEventChoices}"
+                                                    SelectedIndex="{Binding ObjectEventIndex, Mode=TwoWay}" />
                                             </StackPanel>
                                             <StackPanel Spacing="3" IsVisible="{Binding ObjectShowsTarget}">
                                                 <TextBlock Text="Destination map and tile" FontSize="11" Opacity="0.7" />
@@ -571,6 +597,10 @@
                                             Content="Remove warp"
                                             IsVisible="{Binding HasWarpSelection}"
                                             Command="{Binding RemoveSelectedWarpCommand}" />
+                                        <Button
+                                            Content="Edit object's commands"
+                                            IsVisible="{Binding HasObjectSelection}"
+                                            Command="{Binding EditSelectedObjectCommand}" />
                                         <Button
                                             Content="Remove object"
                                             IsVisible="{Binding HasObjectSelection}"
