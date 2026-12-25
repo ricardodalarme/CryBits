@@ -16,5 +16,4 @@
 Guides for making a game (first map, first item, first module) will be written once
 the steps work from start to finish.
 
-[`archive/`](archive/README.md) holds the analysis of the original engine and the
-first rewrite plan. It is history, not instructions.
+The analysis of the original engine and the first rewrite plan are in Git history, under `docs/archive`.

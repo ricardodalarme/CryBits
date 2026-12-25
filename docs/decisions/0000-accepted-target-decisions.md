@@ -1,6 +1,6 @@
 # ADR-000: Accepted target decisions
 
-The target specification in [`target-architecture.md`](../archive/rewrite-2026/target-architecture.md)
+The target specification in `docs/archive/rewrite-2026/target-architecture.md` (in Git history)
 is the design authority. This file records delivery decisions and the
 implementation-level interpretations needed to execute it.
 
