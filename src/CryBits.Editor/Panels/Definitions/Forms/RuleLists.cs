@@ -153,9 +153,9 @@ internal static class RuleLists
             {
                 ReferenceType = typeof(VisualEffectDefinition),
             },
-            Reference("Map", "Map", DefinitionReferenceKind.Map, typeof(MapId?), When(EffectKind.Warp)),
-            Number("X", "Tile X", typeof(int), When(EffectKind.Warp)),
-            Number("Y", "Tile Y", typeof(int), When(EffectKind.Warp)),
+            Reference("Map", "Map", DefinitionReferenceKind.Map, typeof(MapId?), When(EffectKind.Warp, EffectKind.SetRespawn)),
+            Number("X", "Tile X", typeof(int), When(EffectKind.Warp, EffectKind.SetRespawn)),
+            Number("Y", "Tile Y", typeof(int), When(EffectKind.Warp, EffectKind.SetRespawn)),
             Text("Name", "Name", When(
                 EffectKind.SetVariable, EffectKind.ApplyStatus, EffectKind.RemoveStatus, EffectKind.LearnSpell)),
             Enum<StatusCategory>("StatusCategory", "Status category", When(EffectKind.RemoveStatus)),

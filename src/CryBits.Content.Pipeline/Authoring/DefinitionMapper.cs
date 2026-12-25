@@ -2084,6 +2084,13 @@ internal static class DefinitionMapper
                 EffectPosition(diagnostics, dto, "position", source));
         }
 
+        if (effectType == typeof(SetRespawnEffect))
+        {
+            return new SetRespawnEffect(
+                new CryBits.Core.Ids.MapId(EffectGuid(diagnostics, dto, "map", source)),
+                EffectPosition(diagnostics, dto, "position", source));
+        }
+
         if (effectType == typeof(ApplyStatusEffect))
         {
             return new ApplyStatusEffect(

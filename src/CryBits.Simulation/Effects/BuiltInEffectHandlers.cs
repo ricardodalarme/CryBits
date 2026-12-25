@@ -10,6 +10,7 @@ using CryBits.Simulation.Systems.Progression;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Systems.Combat;
 using CryBits.Simulation.Systems.Common;
+using CryBits.Simulation.Systems.Death;
 using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Systems.Spells;
 using CryBits.Simulation.Systems.Statuses;
@@ -337,7 +338,18 @@ internal sealed class WarpEffectHandler : IEffectHandler<WarpEffect>
         if (!context.Content.Maps.TryGet(from.Map, out var sourceMap)
             || !sourceMap.Definition.SharesZoneWith(map.Definition))
         {
-            return false;
+            if (!world.Has<ZoneTransfer>(context.Target))
+            {
+                return false;
+            }
+
+            using var transfer = world.Write<ZoneTransfer>(context.Target);
+            transfer.Value = new ZoneTransfer(
+                map.Definition.Zone,
+                effect.Map,
+                effect.Position,
+                TransferState.Requested);
+            return true;
         }
 
         var to = new Position(effect.Map, effect.Position.ToWorldCenter(), from.Facing);
@@ -367,6 +379,29 @@ internal sealed class WarpEffectHandler : IEffectHandler<WarpEffect>
         }
 
         return true;
+    }
+}
+
+/// <summary>Records where a player returns after dying.</summary>
+internal sealed class SetRespawnEffectHandler : IEffectHandler<SetRespawnEffect>
+{
+    /// <inheritdoc />
+    public bool Apply(EffectContext context, SetRespawnEffect effect)
+    {
+        if (context.Variables is null
+            || !context.World.Has<PlayerProfile>(context.Target)
+            || !context.Content.Maps.TryGet(effect.Map, out var map)
+            || !map.Definition.Contains(effect.Position)
+            || !map.Definition.Copy.IsShared)
+        {
+            return false;
+        }
+
+        return RespawnPlace.Record(
+            context.Variables,
+            context.World.Entities.Key(context.Target),
+            effect.Map,
+            effect.Position);
     }
 }
 

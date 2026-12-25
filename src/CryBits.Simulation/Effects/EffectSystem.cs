@@ -15,6 +15,7 @@ using CryBits.Simulation.Formulas;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Equipment;
 using CryBits.Simulation.Systems.Inventory;
+using CryBits.Simulation.Systems.Quests;
 using CryBits.Simulation.Variables;
 using InventoryState = CryBits.Contracts.Components.InventoryState;
 using Position = CryBits.Contracts.Components.Position;
@@ -122,6 +123,7 @@ public sealed class EffectSystem : ISystem
     private readonly EffectHandlerRegistry _handlers;
     private readonly EffectDispatch _dispatch;
     private readonly VariableStore? _variables;
+    private readonly IGameDay? _day;
     private readonly List<EntityHandle> _recipients = [];
     private readonly Dictionary<string, Formula?> _formulas = new(StringComparer.Ordinal);
     private DeterministicRandom _random;
@@ -153,6 +155,7 @@ public sealed class EffectSystem : ISystem
     /// </param>
     /// <param name="variables">The store variable effects write, or <see langword="null"/> to refuse them.</param>
     /// <param name="parties">The parties: who a party-wide effect reaches and who may not be hurt.</param>
+    /// <param name="day">Optional game day provider for daily formulas.</param>
     /// <exception cref="ArgumentOutOfRangeException">
     /// <paramref name="maxChainDepth"/> is negative or <paramref name="maxApplicationsPerTick"/> is not positive.
     /// </exception>
@@ -162,7 +165,8 @@ public sealed class EffectSystem : ISystem
         int maxChainDepth = DefaultMaxChainDepth,
         int maxApplicationsPerTick = DefaultMaxApplicationsPerTick,
         VariableStore? variables = null,
-        IPartyQuery? parties = null)
+        IPartyQuery? parties = null,
+        IGameDay? day = null)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(maxChainDepth);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxApplicationsPerTick);
@@ -170,6 +174,7 @@ public sealed class EffectSystem : ISystem
         _reservations = reservations;
         _variables = variables;
         _parties = parties;
+        _day = day;
         _handlers = handlers ?? EffectHandlerRegistry.BuiltIn;
         _dispatch = new EffectDispatch(maxChainDepth, maxApplicationsPerTick);
     }
@@ -433,7 +438,9 @@ public sealed class EffectSystem : ISystem
             actor,
             variables: _variables,
             parties: _parties,
-            random: DeterministicRandom.Create(action.GateSeed));
+            random: DeterministicRandom.Create(action.GateSeed),
+            tick: context.Tick,
+            day: _day);
         return ConditionEvaluator.EvaluateAll(in conditions, action.Gate).Passed;
     }
 
@@ -659,7 +666,9 @@ public sealed class EffectSystem : ISystem
             request.Source,
             _variables,
             _parties,
-            DeterministicRandom.Create(_random.NextUInt64()));
+            DeterministicRandom.Create(_random.NextUInt64()),
+            context.Tick,
+            _day);
         return ConditionEvaluator.EvaluateAll(in conditions, request.Effect.Conditions).Passed;
     }
 
@@ -685,7 +694,7 @@ public sealed class EffectSystem : ISystem
         var user = request.Source.IsNone ? recipient : request.Source;
         var variables = _variables is null ? null : _variables.CreateFormulaResolver(context.World.Entities.Key(user));
         var value = SimulationFormulaContext.Evaluate(
-            formula, context.World, context.Content, user, recipient, ref _random, _parties, variables).Value;
+            formula, context.World, context.Content, user, recipient, ref _random, _parties, variables, context.Tick, _day).Value;
         return EffectResolution.WithAmount(request.Effect, value);
     }
 

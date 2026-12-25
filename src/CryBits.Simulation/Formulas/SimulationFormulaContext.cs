@@ -4,9 +4,11 @@ using CryBits.Content.Formulas;
 using CryBits.Contracts.Components;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
+using CryBits.Core.Time;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Systems.Common;
+using CryBits.Simulation.Systems.Quests;
 using ProgressionComponent = CryBits.Contracts.Components.Progression;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
@@ -29,6 +31,8 @@ public static class SimulationFormulaContext
     /// <param name="parties">Optional party registry for <c>party.size</c>.</param>
     /// <param name="random">Optional seeded random stream for <c>random(min, max)</c>.</param>
     /// <param name="extraResolver">Optional fallback resolver (e.g. for character/world variables).</param>
+    /// <param name="tick">Optional simulation tick context for <c>tick</c> and <c>hertz</c>.</param>
+    /// <param name="day">Optional game day provider for <c>day</c>.</param>
     /// <returns>The integer evaluation result and division-by-zero flag.</returns>
     public static FormulaEvaluation Evaluate(
         Formula formula,
@@ -38,7 +42,9 @@ public static class SimulationFormulaContext
         EntityHandle target = default,
         IPartyQuery? parties = null,
         DeterministicRandom? random = null,
-        FormulaValueResolver? extraResolver = null)
+        FormulaValueResolver? extraResolver = null,
+        TickContext? tick = null,
+        IGameDay? day = null)
     {
         ArgumentNullException.ThrowIfNull(formula);
         ArgumentNullException.ThrowIfNull(world);
@@ -57,7 +63,7 @@ public static class SimulationFormulaContext
 
         var context = new FormulaContext(
             (ReadOnlySpan<char> name, out long value) =>
-                TryResolve(world, content, actor, target, parties, extraResolver, name, out value),
+                TryResolve(world, content, actor, target, parties, extraResolver, tick, day, name, out value),
             rngProvider);
 
         return formula.Evaluate(in context);
@@ -75,7 +81,9 @@ public static class SimulationFormulaContext
         EntityHandle target,
         ref DeterministicRandom random,
         IPartyQuery? parties = null,
-        FormulaValueResolver? extraResolver = null)
+        FormulaValueResolver? extraResolver = null,
+        TickContext? tick = null,
+        IGameDay? day = null)
     {
         ArgumentNullException.ThrowIfNull(formula);
         ArgumentNullException.ThrowIfNull(world);
@@ -84,7 +92,7 @@ public static class SimulationFormulaContext
         var rng = random;
         var context = new FormulaContext(
             (ReadOnlySpan<char> name, out long value) =>
-                TryResolve(world, content, actor, target, parties, extraResolver, name, out value),
+                TryResolve(world, content, actor, target, parties, extraResolver, tick, day, name, out value),
             (min, max) =>
             {
                 var value = NextInRange(ref rng, min, max);
@@ -103,6 +111,8 @@ public static class SimulationFormulaContext
         EntityHandle target,
         IPartyQuery? parties,
         FormulaValueResolver? extraResolver,
+        TickContext? tick,
+        IGameDay? day,
         ReadOnlySpan<char> name,
         out long value)
     {
@@ -114,6 +124,24 @@ public static class SimulationFormulaContext
         if (name.Equals("party.size", StringComparison.Ordinal))
         {
             value = ResolvePartySize(world, actor, parties);
+            return true;
+        }
+
+        if (name.Equals("day", StringComparison.Ordinal))
+        {
+            value = Math.Max(1, day?.Today ?? 1);
+            return true;
+        }
+
+        if (name.Equals("tick", StringComparison.Ordinal))
+        {
+            value = tick is { } current ? (long)current.WorldTick : 0L;
+            return true;
+        }
+
+        if (name.Equals("hertz", StringComparison.Ordinal))
+        {
+            value = tick is { } current ? Math.Max(1, current.Rate.Hertz) : 30L;
             return true;
         }
 

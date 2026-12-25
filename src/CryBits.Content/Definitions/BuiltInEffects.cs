@@ -69,6 +69,15 @@ public sealed record WarpEffect(MapId Map, TilePosition Position) : Effect
     public override string Type => EffectTypes.Warp;
 }
 
+/// <summary>Sets the map and tile where a character returns after dying.</summary>
+/// <param name="Map">The respawn map.</param>
+/// <param name="Position">The respawn tile inside the map bounds.</param>
+public sealed record SetRespawnEffect(MapId Map, TilePosition Position) : Effect
+{
+    /// <inheritdoc />
+    public override string Type => EffectTypes.SetRespawn;
+}
+
 /// <summary>Applies a named status to a target for a number of ticks.</summary>
 /// <param name="Status">The non-empty status name.</param>
 /// <param name="DurationTicks">How long the status lasts in simulation ticks; must be positive.</param>

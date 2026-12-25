@@ -401,6 +401,12 @@ internal static class DefinitionJson
                 ["map"] = warp.Map.Value.ToString("D"),
                 ["position"] = new JsonObject { ["x"] = warp.Position.X, ["y"] = warp.Position.Y },
             },
+            SetRespawnEffect respawn => new JsonObject
+            {
+                ["type"] = EffectTypes.SetRespawn,
+                ["map"] = respawn.Map.Value.ToString("D"),
+                ["position"] = new JsonObject { ["x"] = respawn.Position.X, ["y"] = respawn.Position.Y },
+            },
             ApplyStatusEffect apply => new JsonObject
             {
                 ["type"] = EffectTypes.ApplyStatus,

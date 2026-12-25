@@ -24,6 +24,7 @@ public sealed class EffectValidationTests
                 new TakeItemEffect(ValidationTestData.ItemId, 1),
                 new GiveExperienceEffect(10),
                 new WarpEffect(ValidationTestData.FirstMapId, new CryBits.Core.Math.TilePosition(1, 1)),
+                new SetRespawnEffect(ValidationTestData.FirstMapId, new CryBits.Core.Math.TilePosition(2, 2)),
                 new ApplyStatusEffect("burning", 5),
                 new RemoveStatusEffect("burning"),
             ],
@@ -94,6 +95,24 @@ public sealed class EffectValidationTests
             Effects =
             [
                 new WarpEffect(ValidationTestData.FirstMapId, new CryBits.Core.Math.TilePosition(100, 100)),
+            ],
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(items: [item]));
+        var diagnostic = ValidationAssertions.AssertContains(report, ValidationCodes.OutOfBounds);
+
+        Assert.Contains("effects[0].position", diagnostic.Message, StringComparison.Ordinal);
+    }
+
+    /// <summary>A respawn shrine effect pointing outside the map bounds is reported with its position field.</summary>
+    [Fact]
+    public void Set_respawn_outside_map_bounds_is_reported()
+    {
+        var item = ValidationTestData.CreateItem() with
+        {
+            Effects =
+            [
+                new SetRespawnEffect(ValidationTestData.FirstMapId, new CryBits.Core.Math.TilePosition(100, 100)),
             ],
         };
 

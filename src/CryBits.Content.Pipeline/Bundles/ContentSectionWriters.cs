@@ -1377,6 +1377,12 @@ internal static class ContentSectionWriters
                 writer.WriteInt32(warp.Position.Y);
                 break;
 
+            case SetRespawnEffect respawn:
+                writer.WriteGuid(respawn.Map.Value);
+                writer.WriteInt32(respawn.Position.X);
+                writer.WriteInt32(respawn.Position.Y);
+                break;
+
             case ApplyStatusEffect apply:
                 writer.WriteString(apply.Status);
                 writer.WriteInt32(apply.DurationTicks);

@@ -148,6 +148,11 @@ public static class ItemText
             "warp to ({0}, {1})",
             warp.Position.X,
             warp.Position.Y),
+        SetRespawnEffect respawn => context.Texts.Format(
+            "ui.item.effect.set_respawn",
+            "respawn at ({0}, {1})",
+            respawn.Position.X,
+            respawn.Position.Y),
         ApplyStatusEffect apply => context.Texts.Format(
             "ui.item.effect.apply_status",
             "{0} for {1} ticks",
