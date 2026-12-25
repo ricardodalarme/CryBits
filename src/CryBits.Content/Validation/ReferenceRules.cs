@@ -788,6 +788,20 @@ internal static class ReferenceRules
             ValidateAsset(context, step, source, "step sound");
         }
 
+        if (definition.Minimap.Picture is { } minimapPicture)
+        {
+            ValidateAsset(context, minimapPicture, source, "minimap picture");
+            if (context.Assets.TryGet(minimapPicture, out var minimapAsset)
+                && minimapAsset.Kind != CryBits.Content.Assets.AssetKind.Texture)
+            {
+                context.Error(
+                    ValidationCodes.InvalidDescriptor,
+                    FormattableString.Invariant(
+                        $"The minimap picture asset '{minimapPicture.Value:D}' must be a texture."),
+                    source);
+            }
+        }
+
         if (definition.Environment.Weather is { } weather && !context.Definitions.Weathers.TryGet(weather, out _))
         {
             context.Error(

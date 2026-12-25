@@ -898,7 +898,7 @@ internal static class ContentSectionWriters
 
         var writer = new SectionWriter(4096);
         writer.WriteUInt32(MapsMagic);
-        writer.WriteUInt16(4);
+        writer.WriteUInt16(5);
         writer.WriteUInt16(0);
         writer.WriteUInt32(checked((uint)ordered.Count));
 
@@ -926,6 +926,9 @@ internal static class ContentSectionWriters
                 writer.WriteInt32(respawn.Position.Y);
                 writer.WriteByte((byte)respawn.Facing);
             }
+
+            writer.WriteBool(definition.Minimap.Enabled);
+            WriteOptionalGuid(writer, definition.Minimap.Picture?.Value);
 
             WriteOptionalGuid(writer, definition.Environment.Music?.Value);
             writer.WriteInt32(definition.Environment.Darkness);

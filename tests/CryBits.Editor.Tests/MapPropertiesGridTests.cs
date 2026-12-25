@@ -118,6 +118,28 @@ public sealed class MapPropertiesGridTests : IDisposable
         Assert.True(saved.Definition.Environment.Indoors);
         Assert.Equal(40, saved.Definition.Environment.Darkness);
         Assert.Equal(musicId, saved.Definition.Environment.Music);
+
+        var pictureChoice = maps.FogChoices.First(static choice => choice.Id is not null);
+        var pictureId = pictureChoice.Id!.Value;
+        Set(maps, "ShowMinimap", false);
+        Set(maps, "MinimapPicture", new ReferenceChoice(pictureId.Value.ToString("D"), pictureChoice.Label));
+        Assert.False(maps.Map!.Definition.Minimap.Enabled);
+        Assert.Equal(pictureId, maps.Map.Definition.Minimap.Picture);
+
+        shell.Undo();
+        shell.Undo();
+        AvaloniaTestHost.Pump();
+        Assert.True(maps.Map!.Definition.Minimap.Enabled);
+        Assert.Null(maps.Map.Definition.Minimap.Picture);
+
+        shell.Redo();
+        shell.Redo();
+        AvaloniaTestHost.Pump();
+        await shell.SaveAsync(ct);
+        var savedMinimap = ProjectFolder.Open(_game).Snapshot.Maps.Items
+            .Single(map => map.Definition.Id == villageId).Definition.Minimap;
+        Assert.False(savedMinimap.Enabled);
+        Assert.Equal(pictureId, savedMinimap.Picture);
         var text = File.ReadAllText(Path.Combine(_game, "maps", "village.json"));
         Assert.Contains("\"indoors\": true", text, StringComparison.Ordinal);
         Assert.Contains("\"darkness\": 40", text, StringComparison.Ordinal);

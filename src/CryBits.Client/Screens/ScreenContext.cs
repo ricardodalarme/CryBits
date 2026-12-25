@@ -70,6 +70,9 @@ public sealed class ScreenContext
     /// <summary>Requests, whose answers are applied on the game thread.</summary>
     public ScreenRequests Requests { get; }
 
+    /// <summary>Whether any modal or item window is currently open on screen.</summary>
+    public bool IsModalOpen { get; internal set; }
+
     private InterfaceBindings Bindings { get; }
 
     /// <summary>Marks every bound widget for the next refresh.</summary>

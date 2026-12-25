@@ -751,6 +751,30 @@ public sealed class ContentTools(ContentSession projects)
                 content.SetMapCopies(ParseMapId(map), ParseEnum<MapCopies>(copies, "copies"), resetSeconds)),
             cancellationToken).ConfigureAwait(false));
 
+    /// <summary>Sets whether a map shows the corner minimap and an optional custom picture.</summary>
+    /// <param name="project">The project folder path.</param>
+    /// <param name="map">The map UUID.</param>
+    /// <param name="enabled">Whether the minimap is shown while players are on this map.</param>
+    /// <param name="picture">Optional texture asset UUID drawn instead of the map's tiles; empty clears it.</param>
+    /// <param name="cancellationToken">Cancels waiting for the project lock or the tool call.</param>
+    /// <returns>The save result.</returns>
+    [McpServerTool(Name = "set_map_minimap"), Description("Turn the corner minimap on or off for a map, or give a texture asset UUID to draw instead of the map's tiles. Pass picture=\"\" to draw the map's own tiles.")]
+    public Task<string> SetMapMinimap(
+        string project,
+        [Description("Map UUID")] string map,
+        [Description("Whether the minimap is shown on this map")] bool enabled = true,
+        [Description("Optional texture asset UUID drawn instead of the map's tiles")] string picture = "",
+        CancellationToken cancellationToken = default) => Run(async () =>
+        await projects.WithProjectAsync(
+            project,
+            content => Mutation(
+                "set map minimap",
+                content.SetMapMinimap(
+                    ParseMapId(map),
+                    enabled,
+                    OptionalId(picture, "picture asset") is { } id ? new AssetId(id) : null)),
+            cancellationToken).ConfigureAwait(false));
+
     /// <summary>Removes an NPC placement on a tile.</summary>
     /// <param name="project">The project folder path.</param>
     /// <param name="map">The map UUID.</param>

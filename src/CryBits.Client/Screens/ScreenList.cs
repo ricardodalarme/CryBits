@@ -116,9 +116,12 @@ public sealed class ScreenList
             part.Update();
         }
 
+        bool modalOpen = HasModalOpen();
+        bool modalChanged = modalOpen != _context.IsModalOpen;
+        _context.IsModalOpen = modalOpen;
         bool noticeExpired = _context.Log.Expire();
         bool snapshotChanged = _hud.Changed(snapshots, ShowsNearbyPlayers());
-        if (eventsRead || snapshotChanged || noticeExpired)
+        if (eventsRead || snapshotChanged || noticeExpired || modalChanged)
         {
             _context.Changed();
         }
@@ -232,6 +235,19 @@ public sealed class ScreenList
         foreach (ScreenPart part in _parts)
         {
             if (part is ClientWindow { IsOpen: true, ShowsNearbyPlayers: true })
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool HasModalOpen()
+    {
+        foreach (ScreenPart part in _parts)
+        {
+            if (part is ClientWindow { IsOpen: true, Kind: WindowKind.Modal or WindowKind.Items })
             {
                 return true;
             }

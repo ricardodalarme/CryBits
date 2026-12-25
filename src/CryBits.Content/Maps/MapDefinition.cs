@@ -72,6 +72,9 @@ public sealed record MapDefinition
     /// <summary>What this map changes about dying on it.</summary>
     public MapDeathRule Death { get; init; }
 
+    /// <summary>How this map is shown on the player's minimap.</summary>
+    public MapMinimap Minimap { get; init; }
+
     /// <summary>The ambient presentation settings of the map.</summary>
     public required MapEnvironment Environment { get; init; }
 

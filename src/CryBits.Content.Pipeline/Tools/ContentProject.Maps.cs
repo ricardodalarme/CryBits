@@ -716,6 +716,18 @@ public sealed partial class ContentProject
         return ApplyEdits([new SetMapCopyEdit(mapId, new MapCopyRule(copies, resetSeconds))]);
     }
 
+    /// <summary>Sets whether a map shows the corner minimap, and optionally an image to draw instead of its tiles.</summary>
+    /// <param name="mapId">The map.</param>
+    /// <param name="enabled">Whether the minimap is shown on this map.</param>
+    /// <param name="picture">An optional texture asset drawn instead of the map's tiles.</param>
+    /// <returns>The edit result.</returns>
+    public ContentEditResult SetMapMinimap(MapId mapId, bool enabled, AssetId? picture = null)
+    {
+        var map = RequireMap(mapId);
+        var updated = map.Definition with { Minimap = new MapMinimap(enabled, picture) };
+        return ApplyEdits([new SetMapEdit(mapId, updated)]);
+    }
+
     /// <summary>Adds a directed warp from one map tile to a tile on another map.</summary>
     /// <param name="mapId">The source map identity.</param>
     /// <param name="x">The source tile X coordinate.</param>
