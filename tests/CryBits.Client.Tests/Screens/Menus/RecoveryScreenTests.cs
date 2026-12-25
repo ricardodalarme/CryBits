@@ -57,6 +57,27 @@ public sealed class RecoveryScreenTests
     }
 
     [Fact]
+    public async Task A_sign_in_that_fails_after_registering_still_shows_the_recovery_code()
+    {
+        var factory = new ScriptedConnectionFactory();
+        FakeClientConnection connection = factory.Enqueue();
+        connection.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHello());
+        connection.Enqueue(MessageIds.RegisterResult, MessageChannel.Control, new RegisterResult(0, "CODE-1"));
+
+        // No second connection is scripted, so signing in cannot connect.
+        ScreenList screens = Screens(HostTestKit.Session(HostTestKit.OnlineOptions(), factory));
+        screens.Get<MenusWindow>().Credentials = () => ("hero", "password-1");
+        screens.Get<MenusWindow>().ConfirmPassword = () => "password-1";
+        screens.Bindings.Actions["client.show_register"]();
+        screens.Bindings.Actions["client.register"]();
+
+        await PumpUntilAsync(
+            screens,
+            () => screens.Get<MenusWindow>().Screen == "Login" && screens.Get<MenusWindow>().Status.Contains("CODE-1", StringComparison.Ordinal),
+            "the recovery code was lost");
+    }
+
+    [Fact]
     public async Task Register_screen_validates_sends_an_optional_recovery_email_and_signs_in()
     {
         var factory = new ScriptedConnectionFactory();

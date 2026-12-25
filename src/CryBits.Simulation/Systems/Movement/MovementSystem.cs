@@ -342,7 +342,17 @@ public sealed class MovementSystem : ISystem
 
         if (next.Tile != position.Tile && world.Has<PlayerProfile>(handle))
         {
-            FollowWarp(context, world, handle, next);
+            WarpTiles.TryFollow(
+                world,
+                context.Content,
+                context.Tick,
+                context.Spatial,
+                context.Events,
+                _variables,
+                _parties,
+                ConditionRandom.For(context, handle, 0),
+                handle,
+                next);
         }
 
         context.Events?.Emit(new EntityMovedEvent(
@@ -353,65 +363,6 @@ public sealed class MovementSystem : ISystem
             next.Facing,
             context.Tick.Tick));
         return true;
-    }
-
-    private void FollowWarp(in SystemContext context, World world, EntityHandle handle, in Position from)
-    {
-        if (!context.Content.Maps.TryGet(from.Map, out var source))
-        {
-            return;
-        }
-
-        foreach (var warp in source.Definition.Warps)
-        {
-            if (warp.From != from.Tile
-                || !context.Content.Maps.TryGet(warp.Target.Map, out var target))
-            {
-                continue;
-            }
-
-            if (!warp.Conditions.IsDefaultOrEmpty)
-            {
-                var condCtx = new ConditionContext(
-                    world,
-                    context.Content,
-                    handle,
-                    variables: _variables,
-                    parties: _parties,
-                    random: ConditionRandom.For(context, handle, 0));
-                if (!ConditionEvaluator.EvaluateAll(in condCtx, warp.Conditions).Passed)
-                {
-                    continue;
-                }
-            }
-
-            if (!source.Definition.SharesZoneWith(target.Definition))
-            {
-                // Another zone owns that map: the host moves the character between ticks.
-                if (world.Has<ZoneTransfer>(handle))
-                {
-                    using var transfer = world.Write<ZoneTransfer>(handle);
-                    transfer.Value = new ZoneTransfer(
-                        target.Definition.Zone,
-                        warp.Target.Map,
-                        warp.Target.Position,
-                        TransferState.Requested);
-                }
-
-                return;
-            }
-
-            var to = new Position(warp.Target.Map, warp.Target.Position.ToWorldCenter(), warp.Target.Facing);
-            using (var write = world.Write<Position>(handle))
-            {
-                write.Value = to;
-            }
-
-            SpatialIndexSync.Reconcile(world, context.Spatial, handle, from, to);
-            context.Events?.Emit(new EntityWarpedEvent(handle, from.Map, to.Map, to.Tile, context.Tick.Tick));
-            ImpactCues.Appeared(context, world, handle);
-            return;
-        }
     }
 
     /// <summary>Writes only a change, so an idle entity is not replicated every tick.</summary>

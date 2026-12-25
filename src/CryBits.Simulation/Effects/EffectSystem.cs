@@ -87,8 +87,10 @@ namespace CryBits.Simulation.Effects;
         typeof(PendingLevelReward),
         typeof(Appearance),
         typeof(Spellbook),
+        typeof(EventViews),
     ],
     Writes = [
+        typeof(ZoneTransfer),
         typeof(PlayerProfile),
         typeof(Appearance),
         typeof(Position),

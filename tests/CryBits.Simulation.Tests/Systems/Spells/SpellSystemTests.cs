@@ -1,3 +1,6 @@
+using CryBits.Contracts.Movement.Free;
+using CryBits.Content.Maps;
+using System.Collections.Immutable;
 using CombatComponent = CryBits.Contracts.Components.Combat;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -65,13 +68,18 @@ public sealed class SpellSystemTests
 
     private sealed class Field
     {
-        internal Field(Func<TilePosition, bool>? blocked = null, bool duel = true)
+        internal Field(
+            Func<TilePosition, bool>? blocked = null,
+            bool duel = true,
+            ImmutableArray<WarpEdge> warps = default,
+            Func<ContentSnapshot, ContentSnapshot>? change = null)
         {
             var rules = GameRules.Default with
             {
                 FairPlay = new FairPlayRules { PlayersCanFight = duel, ProtectionSeconds = 0 },
             };
-            var content = CoreSystemTestKit.NewContent(rules, blocked: blocked, includeWarpMap: true);
+            var content = CoreSystemTestKit.NewContent(rules, blocked: blocked, includeWarpMap: true, warps: warps);
+            content = change?.Invoke(content) ?? content;
             content = content.WithDefinitions(content.Definitions with
             {
                 Spells = new DefinitionCatalog<SpellDefinition>(
@@ -298,6 +306,102 @@ public sealed class SpellSystemTests
         field.Cast(alice, Dash, EntityHandle.None, 1000);
 
         Assert.Equal(new TilePosition(2, 3), field.World.Read<Position>(alice).Tile);
+    }
+
+    [Fact]
+    public void A_dash_from_between_tiles_stops_at_a_wall_and_walking_does_not_pass_it()
+    {
+        var field = new Field(blocked: tile => tile.Y == 5);
+        var alice = field.Caster(1, 2, 1);
+        using (var write = field.World.Write<Position>(alice))
+        {
+            write.Value = write.Value with { World = write.Value.World with { Y = 1924 } };
+        }
+
+        field.Cast(alice, Dash, EntityHandle.None, 1000);
+        for (var tick = 1001; tick < 1041; tick++)
+        {
+            field.Walk(alice, tick);
+        }
+
+        var feet = field.World.Read<Position>(alice).World.Y + CharacterBody.Box.HalfHeight;
+        Assert.Equal(5 * WorldUnits.PerTile, feet);
+    }
+
+    [Fact]
+    public void A_dash_stops_at_an_event_the_player_sees_as_solid()
+    {
+        var gate = new ContentId<EventDefinition>(Guid.Parse("e7e70000-0000-4000-8000-0000000000aa"));
+        var field = new Field(change: content => WithEvent(content, gate, new TilePosition(2, 3)));
+        var alice = field.Caster(1, 2, 1);
+        field.World.Add(alice, EventViews.Create(CoreSystemTestKit.Map, default, [new EventView(0, 0)]));
+
+        field.Cast(alice, Dash, EntityHandle.None, 1000);
+
+        Assert.Equal(new TilePosition(2, 2), field.World.Read<Position>(alice).Tile);
+    }
+
+    [Fact]
+    public void A_dash_takes_the_warp_it_crosses()
+    {
+        var door = new TilePosition(2, 3);
+        var field = new Field(
+            warps: [new WarpEdge(door, new WarpTarget(CoreSystemTestKit.WarpMap, new TilePosition(5, 5), Direction.Down))]);
+        var alice = field.Caster(1, 2, 1);
+
+        field.Cast(alice, Dash, EntityHandle.None, 1000);
+
+        var at = field.World.Read<Position>(alice);
+        Assert.Equal((CoreSystemTestKit.WarpMap, new TilePosition(5, 5)), (at.Map, at.Tile));
+    }
+
+    [Fact]
+    public void A_stunned_player_cannot_dash()
+    {
+        var stun = new StatusDefinition
+        {
+            Id = new ContentId<StatusDefinition>(Guid.Parse("57000000-0000-4000-8000-0000000000aa")),
+            Name = new LocalizationKey("status.stun"),
+            Key = "stun",
+            Restrictions = StatusRestriction.CannotMove,
+            DurationTicks = 100,
+        };
+        var field = new Field(change: content => content.WithDefinitions(content.Definitions with
+        {
+            Statuses = new DefinitionCatalog<StatusDefinition>([stun]),
+        }));
+        var alice = field.Caster(1, 2, 1);
+        field.World.Add(alice, ActiveStatuses.Empty.WithSlot(0, new StatusInstance(stun.Id, default, 0, 0, 0, 1)));
+
+        field.Cast(alice, Dash, EntityHandle.None, 1000);
+
+        Assert.Equal(new TilePosition(2, 1), field.World.Read<Position>(alice).Tile);
+    }
+
+    private static ContentSnapshot WithEvent(ContentSnapshot content, ContentId<EventDefinition> id, TilePosition tile)
+    {
+        var events = new DefinitionCatalog<EventDefinition>(
+        [
+            new EventDefinition
+            {
+                Id = id,
+                Name = new LocalizationKey("event.gate"),
+                Pages = [new EventPage { Blocks = true }],
+            },
+        ]);
+        var maps = content.Maps.Items.Select(map => map.Definition.Id != CoreSystemTestKit.Map
+            ? map
+            : new MapContent(
+                map.Definition with { Events = [new EventPlacement(Guid.Parse("e7e70000-0000-4000-8000-0000000000ab"), id, tile)] },
+                map.Chunks));
+        return new ContentSnapshot(
+            content.Revision,
+            content.SchemaVersion,
+            content.Definitions with { Events = events },
+            new MapCatalog([.. maps]),
+            content.Assets,
+            content.Rules,
+            content.Localization);
     }
 
     [Fact]
