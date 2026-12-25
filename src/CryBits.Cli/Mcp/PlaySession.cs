@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Client;
 using CryBits.Client.Events;
 using CryBits.Client.Screens;
@@ -652,10 +653,10 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
     private string Text(LocalizationKey key) => Content.Localization.Get(key);
 
-    private string Filled(Player player, NoticeCommand notice) => TextCodes.Fill(
+    private string Filled(Player player, NoticeCommand notice, ImmutableArray<string> values) => TextCodes.Fill(
         Text(notice.Text),
         TextCodes.Of(Content.Localization, TextCodes.Keys(notice)),
-        player.Self?.TextValues ?? []).Replace("{name}", player.Name, StringComparison.Ordinal);
+        values.IsDefault ? [] : values).Replace("{name}", player.Name, StringComparison.Ordinal);
 
     private string ItemName(ContentId<ItemDefinition> id) =>
         Content.Definitions.Items.TryGet(id, out ItemDefinition? item) ? Text(item.Name) : "unknown item";
@@ -728,7 +729,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         ClientEventKind.Chat => $"chat {Who(happened.Subject)}: {happened.Message}",
         ClientEventKind.EventCue => happened.CueCommand(Content) switch
         {
-            NoticeCommand notice => $"notice: {Filled(player, notice)}",
+            NoticeCommand notice => $"notice: {Filled(player, notice, happened.TextValues)}",
             SoundCommand played => $"sound: {played.Sound.Value:D}",
             MusicCommand music => music.Music.IsEmpty ? "music: the map's own" : $"music: {music.Music.Value:D}",
             _ => null,

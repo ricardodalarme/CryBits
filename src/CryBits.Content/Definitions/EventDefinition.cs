@@ -221,7 +221,11 @@ public sealed record LookCommand(ContentId<LookDefinition> Look) : EventCommand;
 
 /// <summary>Sets the words shown under the character's name, or takes them away.</summary>
 /// <param name="Title">The words, or an empty key for no title.</param>
-public sealed record TitleCommand(LocalizationKey Title) : EventCommand;
+public sealed record TitleCommand(LocalizationKey Title) : EventCommand
+{
+    /// <summary>The most characters of a title that are drawn.</summary>
+    public const int MaxLength = 32;
+}
 
 /// <summary>Changes the colour of the character's name, for everyone who sees it.</summary>
 /// <param name="Color">The colour, or <see langword="null"/> for the usual one. Its alpha is not used.</param>

@@ -671,18 +671,13 @@ public sealed class EventSystem : ISystem
                     ShowVisual(context, actor, run.Placement, visual);
                     run = run with { Step = run.Step + 1 };
                     break;
-                case NoticeCommand notice when session.ValuesSentFor != run.Step
-                        && ShownValues.Refresh(context, actor, TextCodes.Keys(notice), _variables):
-                    // The values reach the player before the words that use them.
-                    session.ValuesSentFor = run.Step;
-                    Pause(context, actor, session, run, page.HoldsPlayer, views);
-                    Save(key, run);
-                    session.Taken = 0;
-                    return;
                 case NoticeCommand or SoundCommand or MusicCommand:
-                    session.ValuesSentFor = -1;
                     context.Events?.Emit(new EventCueEvent(
-                        actor, new ContentId<EventDefinition>(run.Event), run.Page, run.Step, context.Tick.Tick));
+                        actor, new ContentId<EventDefinition>(run.Event),
+                        run.Page,
+                        run.Step,
+                        context.Tick.Tick,
+                        ShownValues.Of(context, actor, TextCodes.Keys(step.Command), _variables)));
                     run = run with { Step = run.Step + 1 };
                     break;
                 case LookCommand look:
@@ -1285,8 +1280,6 @@ public sealed class EventSystem : ISystem
         // Kept until no run is active: the door that brought the player may still be running.
         public bool Arriving { get; set; }
         public int Taken;
-        public int ValuesSentFor = -1;
-
         public int WaitStep = -1;
         public int WalkStep = -1;
         public EntityHandle Walker;

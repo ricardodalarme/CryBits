@@ -425,22 +425,25 @@ public sealed class EventSceneTests
     }
 
     [Fact]
-    public void The_values_of_text_codes_reach_the_player_before_a_notice()
+    public void Each_line_keeps_its_own_text_code_values()
     {
-        var game = new Game(holds: false, new NoticeCommand(new("event.codes")));
+        var game = new Game(
+            holds: false,
+            new NoticeCommand(new("event.gold")),
+            new NoticeCommand(new("event.logs")),
+            new NoticeCommand(new("event.gold")),
+            new SayCommand(new("event.logs")));
         var player = game.Join(1);
-        game.World.Variables.SetNumber(
-            VariableScope.Character, game.World.World.Entities.Key(player).Value, "gold", 7);
+        var character = game.World.World.Entities.Key(player).Value;
+        game.World.Variables.SetNumber(VariableScope.Character, character, "gold", 7);
+        game.World.Variables.SetNumber(VariableScope.Character, character, "logs", 3);
 
         game.Use(player);
-        var values = game.World.World.Read<TextValues>(player);
-        Assert.Empty(game.World.Events<EventCueEvent>().ToArray());
-        game.Run(1);
 
-        Assert.Single(game.World.Events<EventCueEvent>().ToArray());
-        Assert.Equal(2, values.Count);
-        Assert.Matches("^[0-2][0-9]:[0-5][0-9]$", values[0].ToString());
-        Assert.Equal("7", values[1].ToString());
+        Assert.Equal(
+            ["7", "3", "7"],
+            game.World.Events<EventCueEvent>().ToArray().Select(static cue => cue.Values[0].ToString()));
+        Assert.Equal("3", game.World.World.Read<TextValues>(player)[0].ToString());
     }
 
     private static readonly LocalizationSet Words = new(
@@ -449,7 +452,8 @@ public sealed class EventSceneTests
             new LocalizationCatalog(
                 "en",
                 ImmutableDictionary<LocalizationKey, string>.Empty.Add(
-                    new("event.codes"), "You have {var.gold} at {time}, {name}."))),
+                    new("event.gold"), "{var.gold} gold, {name}.")
+                    .Add(new("event.logs"), "{var.logs} logs."))),
         "en");
 
     private sealed class Game

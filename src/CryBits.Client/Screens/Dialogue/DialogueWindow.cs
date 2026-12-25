@@ -310,8 +310,10 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
     }
 
     // Writers put {name} where the player's name belongs, and other codes whose values the server sends.
-    private string Line(LocalizationKey key) =>
-        TextCodes.Fill(Context.Texts.Text(key), _codes, Context.Self?.TextValues ?? [])
+    private string Line(LocalizationKey key) => Line(key, _codes, Context.Self?.TextValues ?? []);
+
+    private string Line(LocalizationKey key, ImmutableArray<string> codes, ImmutableArray<string> values) =>
+        TextCodes.Fill(Context.Texts.Text(key), codes, values.IsDefault ? [] : values)
             .Replace("{name}", Context.Player.Name, StringComparison.Ordinal);
 
     private void ShowEvent(EventViewsView seen)
@@ -447,8 +449,8 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
             case ClientEventKind.EventCue when raised.Subject == self:
                 if (raised.CueCommand(Context.Content) is NoticeCommand notice)
                 {
-                    _codes = TextCodes.Of(Context.Content.Localization, TextCodes.Keys(notice));
-                    Context.Log.Add(Line(notice.Text));
+                    var codes = TextCodes.Of(Context.Content.Localization, TextCodes.Keys(notice));
+                    Context.Log.Add(Line(notice.Text, codes, raised.TextValues));
                 }
 
                 break;

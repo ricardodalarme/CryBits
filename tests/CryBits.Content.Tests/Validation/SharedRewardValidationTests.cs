@@ -1,3 +1,4 @@
+using CryBits.Content.Localization;
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Content.Validation;
@@ -90,6 +91,26 @@ public sealed class SharedRewardValidationTests
         var diagnostics = ContentValidator.Validate(ValidationTestData.CreateSnapshot(events: [definition])).Diagnostics;
 
         Assert.Equal(warned, diagnostics.Any(static diagnostic => diagnostic.Code == ValidationCodes.EndlessScene));
+    }
+
+    [Theory]
+    [InlineData(TitleCommand.MaxLength, false)]
+    [InlineData(TitleCommand.MaxLength + 1, true)]
+    public void A_title_too_long_to_draw_is_reported(int length, bool warned)
+    {
+        var definition = new EventDefinition
+        {
+            Id = Shared,
+            Name = new("event.open"),
+            Pages = [new EventPage { Commands = [new TitleCommand(new("event.title"))] }],
+        };
+        var entries = ImmutableDictionary<LocalizationKey, string>.Empty.Add(new("event.title"), new string('a', length));
+        var snapshot = ValidationTestData.CreateSnapshot(
+            events: [definition], localization: ValidationTestData.CreateLocalization(entries));
+
+        var diagnostics = ContentValidator.Validate(snapshot).Diagnostics;
+
+        Assert.Equal(warned, diagnostics.Any(static diagnostic => diagnostic.Code == ValidationCodes.LongTitle));
     }
 
     private static bool Warns(params EventCommand[] commands) => WarnsWith(null, commands);

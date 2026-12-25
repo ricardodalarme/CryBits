@@ -45,7 +45,7 @@ The last page whose conditions hold is the one a player sees. If none holds, the
 | `hide`, `show` | `npc` | Hides every NPC of a kind from this player, or shows it again. |
 | `music` | `sound` | Changes this player's music until they leave the map. Without `sound`, the map's music returns. |
 | `look` | `look` | Gives the character another look of their class. A look of another class changes nothing, so give one `look` for each class that should change. |
-| `title` | `text` | Writes words under the character's name for everyone. Without `text`, takes them away. |
+| `title` | `text` | Writes words under the character's name for everyone, up to 32 characters. Without `text`, takes them away. |
 | `nameColor` | `color` | Colours the name, as `#RRGGBB`. Without `color`, the usual one. |
 | `giveQuest`, `finishQuest` | `quest` | Gives a quest the player may take, or hands in one whose goals are met and pays its reward. Otherwise nothing happens and the event goes on. |
 | `end` | | Stops. |

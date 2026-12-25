@@ -9,11 +9,28 @@ using CryBits.Simulation.Variables;
 
 namespace CryBits.Simulation.Systems.Common;
 
-/// <summary>Tells a player the values of the text codes in words they are about to be shown.</summary>
+/// <summary>The values of the text codes in words a player is shown.</summary>
 internal static class ShownValues
 {
-    /// <summary>Writes the values; <see langword="true"/> when they changed.</summary>
-    internal static bool Refresh(
+    /// <summary>The values of the codes some words use, for the player who reads them.</summary>
+    internal static TextValues Of(
+        in SystemContext context,
+        EntityHandle actor,
+        IEnumerable<LocalizationKey> keys,
+        VariableStore? variables)
+    {
+        var values = default(TextValues);
+        var character = context.World.Entities.Key(actor);
+        foreach (var code in TextCodes.Of(context.Content.Localization, keys))
+        {
+            values.Add(FixedString64.From(Value(context, code, variables, character)));
+        }
+
+        return values;
+    }
+
+    /// <summary>Keeps the values of the question a player is being asked, which stays on screen.</summary>
+    internal static void Refresh(
         in SystemContext context,
         EntityHandle actor,
         IEnumerable<LocalizationKey> keys,
@@ -22,30 +39,17 @@ internal static class ShownValues
         var world = context.World;
         if (!world.Components.TryGet<TextValues>(out _) || !world.Has<TextValues>(actor))
         {
-            return false;
+            return;
         }
 
-        var codes = TextCodes.Of(context.Content.Localization, keys);
-        if (codes.IsEmpty)
+        var values = Of(context, actor, keys, variables);
+        if (values.Count == 0 || world.Read<TextValues>(actor) == values)
         {
-            return false;
-        }
-
-        var character = world.Entities.Key(actor);
-        var values = default(TextValues);
-        foreach (var code in codes)
-        {
-            values.Add(FixedString64.From(Value(context, code, variables, character)));
-        }
-
-        if (world.Read<TextValues>(actor) == values)
-        {
-            return false;
+            return;
         }
 
         using var write = world.Write<TextValues>(actor);
         write.Value = values;
-        return true;
     }
 
     private static string Value(

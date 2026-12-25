@@ -408,6 +408,13 @@ internal static class EventRules
                 case TitleCommand title when System.Text.Encoding.UTF8.GetByteCount(title.Title.Value ?? "") > 64:
                     Fail("gives a title whose key is longer than 64 characters.");
                     break;
+                case TitleCommand title when IsTooLong(context, title):
+                    context.Warning(
+                        ValidationCodes.LongTitle,
+                        FormattableString.Invariant(
+                            $"The title at '{path}' is longer than {TitleCommand.MaxLength} characters and is cut when drawn."),
+                        source);
+                    break;
                 case QuestCommand quest when !context.Definitions.Get<QuestDefinition>().TryGet(quest.Quest, out _):
                     Fail("gives or finishes a quest that does not exist.");
                     break;
@@ -429,6 +436,20 @@ internal static class EventRules
                     break;
             }
         }
+    }
+
+    private static bool IsTooLong(ValidationContext context, TitleCommand command)
+    {
+        foreach (var locale in context.Localization.SortedLocales)
+        {
+            if (context.Localization.Locales[locale].Entries.TryGetValue(command.Title, out var text)
+                && text.Length > TitleCommand.MaxLength)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private static bool Offered(ValidationContext context, ContentId<LookDefinition> look)

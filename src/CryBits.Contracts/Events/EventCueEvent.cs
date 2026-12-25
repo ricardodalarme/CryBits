@@ -1,4 +1,5 @@
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 
@@ -10,9 +11,14 @@ namespace CryBits.Contracts.Events;
 /// <param name="Page">The page that runs.</param>
 /// <param name="Step">The command, as a step of the compiled page.</param>
 /// <param name="Tick">When it happened.</param>
+/// <param name="Values">
+/// The values of the text codes in the words of the command. They travel with the cue, so a later line
+/// cannot replace them.
+/// </param>
 public readonly record struct EventCueEvent(
     EntityHandle Entity,
     ContentId<EventDefinition> Event,
     int Page,
     int Step,
-    Tick Tick);
+    Tick Tick,
+    TextValues Values = default);

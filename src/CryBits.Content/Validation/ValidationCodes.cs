@@ -84,6 +84,9 @@ public static class ValidationCodes
     /// <summary>A page that holds the player repeats with no way out.</summary>
     public const string EndlessScene = "content.gameplay.endless-scene";
 
+    /// <summary>A title is longer than what is drawn under a name.</summary>
+    public const string LongTitle = "content.gameplay.long-title";
+
     /// <summary>A quest objective is malformed or there are too many.</summary>
     public const string InvalidQuest = "content.gameplay.invalid-quest";
 
