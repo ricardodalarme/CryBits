@@ -166,6 +166,46 @@ public sealed class ItemGridScreenTests
     }
 
     [Fact]
+    public async Task Dragging_a_known_spell_to_the_hotbar_binds_it()
+    {
+        await using ScreenFixture fixture = await ScreenFixture.StartAsync(InventorySlots());
+        await fixture.EnqueueSnapshotAsync(
+            SnapshotFactory.Update(7, ReplicaComponentMask.Spellbook(ClientContentFixture.Firebolt.Value)),
+            () => fixture.Screens.Player?.Spellbook.Spells.Length == 1);
+
+        fixture.Screens.Bindings.GridDrops[ItemGridNames.Spells](new ItemGridDrop(
+            ItemGridNames.Spells, 0, HotbarWindow.HotbarGrid, 3, Split: false));
+
+        FakeClientConnection.SentFrame frame = await fixture.SingleSentAsync(MessageIds.BindSpell);
+        Assert.True(MessageRegistry.TryRead(MessageIds.BindSpell, frame.Payload, out object? decoded));
+        var bind = Assert.IsType<BindSpell>(decoded);
+        Assert.Equal((3, ClientContentFixture.Firebolt.Value), (bind.HotbarSlot, bind.SpellId));
+    }
+
+    [Fact]
+    public async Task Dragging_one_hotbar_button_onto_another_swaps_them()
+    {
+        await using ScreenFixture fixture = await ScreenFixture.StartAsync(
+            InventorySlots((4, ClientContentFixture.Potion.Value, 3)),
+            hotbar:
+            [
+                (0, ClientContentFixture.Potion.Value, SlotType.Inventory),
+                (1, ClientContentFixture.Firebolt.Value, SlotType.Spell),
+            ]);
+
+        Assert.True(fixture.Screens.Get<ItemGrids>().Apply(new ItemGridDrop(
+            HotbarWindow.HotbarGrid, 0, HotbarWindow.HotbarGrid, 1, Split: false)));
+
+        FakeClientConnection.SentFrame item = await fixture.SingleSentAsync(MessageIds.BindHotbar);
+        FakeClientConnection.SentFrame spell = await fixture.SingleSentAsync(MessageIds.BindSpell);
+        Assert.True(MessageRegistry.TryRead(MessageIds.BindHotbar, item.Payload, out object? first));
+        Assert.True(MessageRegistry.TryRead(MessageIds.BindSpell, spell.Payload, out object? second));
+        var toSecond = Assert.IsType<BindHotbar>(first);
+        Assert.Equal((1, 4), (toSecond.HotbarSlot, toSecond.InventorySlot));
+        Assert.Equal(0, Assert.IsType<BindSpell>(second).HotbarSlot);
+    }
+
+    [Fact]
     public async Task Dragging_a_bag_item_to_the_hotbar_binds_it_and_clicking_clears_it()
     {
         await using ScreenFixture fixture = await ScreenFixture.StartAsync(

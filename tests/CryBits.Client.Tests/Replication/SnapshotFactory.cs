@@ -184,6 +184,18 @@ internal static class SnapshotFactory
         return bytes;
     }
 
+    public static byte[] Spellbook(params Guid[] known)
+    {
+        var bytes = new byte[1 + (known.Length * 24)];
+        bytes[0] = (byte)known.Length;
+        for (var index = 0; index < known.Length; index++)
+        {
+            known[index].TryWriteBytes(bytes.AsSpan(1 + (index * 24)));
+        }
+
+        return bytes;
+    }
+
     public static byte[] Hotbar(params (int Index, Guid Item, SlotType Type)[] entries)
     {
         HotbarState hotbar = HotbarState.Empty;
@@ -244,6 +256,10 @@ internal readonly record struct ReplicaComponentMask(ulong Mask, byte[] Body)
             SnapshotComponentId.Mask(SnapshotComponentId.Hotbar),
             SnapshotFactory.Set((SnapshotComponentId.Hotbar, SnapshotFactory.Hotbar(slots))));
     }
+
+    public static ReplicaComponentMask Spellbook(params Guid[] known) => new(
+        SnapshotComponentId.Mask(SnapshotComponentId.Spellbook),
+        SnapshotFactory.Set((SnapshotComponentId.Spellbook, SnapshotFactory.Spellbook(known))));
 
     public static ReplicaComponentMask Unknown(ushort id, byte[] body)
     {

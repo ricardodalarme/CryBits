@@ -12,6 +12,9 @@ public static class ItemGridNames
     /// <summary>The quick-use bar.</summary>
     public const string Hotbar = "hotbar.items";
 
+    /// <summary>The known spells.</summary>
+    public const string Spells = "spells.list";
+
     /// <summary>The shop's stock.</summary>
     public const string Shop = "shop.stock";
 }
