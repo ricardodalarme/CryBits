@@ -26,6 +26,8 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
     private static readonly (string MetadataName, string[] ExpectedMembers)[] ReplicatedComponents =
     [
         ("CryBits.Contracts.Components.Emote", ["Name", "StartTick"]),
+        ("CryBits.Contracts.Components.NameStyle", ["Title", "Color"]),
+        ("CryBits.Contracts.Components.TextValues", ["Count"]),
         ("CryBits.Contracts.Components.Position", ["Tile", "World", "Facing"]),
         ("CryBits.Contracts.Components.Movement", ["Heading", "Mode", "Moving"]),
         ("CryBits.Contracts.Components.Vitals", ["Hp", "Mp", "MaxHp", "MaxMp"]),
@@ -575,6 +577,52 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
                 BinaryPrimitives.WriteInt64LittleEndian(body, value.StartTick);
                 var name = value.Name;
                 name.CopyTo(body.Slice(sizeof(long)));
+                writer.Advance(size);
+            }
+
+            /// <summary>Returns the encoded size of a <see cref="NameStyle"/> body.</summary>
+            public static int NameStyleBodySize(in NameStyle value) => sizeof(uint) + value.Title.Length;
+
+            /// <summary>Writes a name's style: its colour and the key of its title.</summary>
+            public static void WriteNameStyle(IBufferWriter<byte> writer, in NameStyle value)
+            {
+                ArgumentNullException.ThrowIfNull(writer);
+                var size = NameStyleBodySize(in value);
+                Span<byte> body = writer.GetSpan(size);
+                BinaryPrimitives.WriteUInt32LittleEndian(body, value.Color);
+                var title = value.Title;
+                title.CopyTo(body.Slice(sizeof(uint)));
+                writer.Advance(size);
+            }
+
+            /// <summary>Returns the encoded size of a <see cref="TextValues"/> body.</summary>
+            public static int TextValuesBodySize(in TextValues value)
+            {
+                var size = 1;
+                for (var index = 0; index < value.Count; index++)
+                {
+                    size += 1 + value[index].Length;
+                }
+
+                return size;
+            }
+
+            /// <summary>Writes the text code values: their number, then each with its length.</summary>
+            public static void WriteTextValues(IBufferWriter<byte> writer, in TextValues value)
+            {
+                ArgumentNullException.ThrowIfNull(writer);
+                var size = TextValuesBodySize(in value);
+                Span<byte> body = writer.GetSpan(size);
+                body[0] = (byte)value.Count;
+                var offset = 1;
+                for (var index = 0; index < value.Count; index++)
+                {
+                    var text = value[index];
+                    body[offset] = (byte)text.Length;
+                    text.CopyTo(body.Slice(offset + 1));
+                    offset += 1 + text.Length;
+                }
+
                 writer.Advance(size);
             }
 

@@ -248,9 +248,17 @@ public readonly record struct ClientEvent(
     /// <param name="eventId">The event identity.</param>
     /// <param name="page">The page that runs.</param>
     /// <param name="step">The step of the compiled page.</param>
+    /// <param name="values">The values of the text codes in the words of the command.</param>
     /// <returns>The event.</returns>
-    public static ClientEvent EventCue(ulong serverTick, EntityKey player, Guid eventId, int page, int step) =>
-        new(ClientEventKind.EventCue, serverTick, player, EntityKey.Empty, page, 0, step, default, default, eventId.ToString("D"));
+    public static ClientEvent EventCue(
+        ulong serverTick, EntityKey player, Guid eventId, int page, int step, ImmutableArray<string> values) =>
+        new(ClientEventKind.EventCue, serverTick, player, EntityKey.Empty, page, 0, step, default, default, eventId.ToString("D"))
+        {
+            TextValues = values,
+        };
+
+    /// <summary>The values of the text codes, for <see cref="ClientEventKind.EventCue"/>.</summary>
+    public ImmutableArray<string> TextValues { get; init; }
 
     /// <summary>The command a cue names, or <see langword="null"/> when the content does not have it.</summary>
     /// <param name="content">The loaded content.</param>

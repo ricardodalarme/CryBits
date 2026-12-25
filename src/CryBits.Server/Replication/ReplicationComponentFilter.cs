@@ -64,6 +64,7 @@ public record ReplicationComponentFilter
                 return kind is EntityKind.Player or EntityKind.Npc;
 
             case SnapshotComponentId.PlayerProfile:
+            case SnapshotComponentId.NameStyle:
                 return kind == EntityKind.Player;
 
             case SnapshotComponentId.Equipment:
@@ -82,6 +83,7 @@ public record ReplicationComponentFilter
             case SnapshotComponentId.CustomVitals:
             case SnapshotComponentId.Spellbook:
             case SnapshotComponentId.EventViews:
+            case SnapshotComponentId.TextValues:
                 return kind == EntityKind.Player && isOwner;
 
             default:

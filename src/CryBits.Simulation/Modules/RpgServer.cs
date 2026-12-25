@@ -234,7 +234,11 @@ public sealed class RpgServer : IServerModule
                 name: "rpg.map_area"),
             static s => s.AddSystem(
                 services => new EventSystem(
-                    Optional<VariableStore>(services), Require<PartyRegistry>(services), Optional<EventStage>(services)),
+                    Optional<VariableStore>(services),
+                    Require<PartyRegistry>(services),
+                    Optional<EventStage>(services),
+                    Require<TradeRegistry>(services),
+                    Optional<IItemHistoryJournal>(services)),
                 name: "rpg.events"),
             static s => s.AddSystem(
                 services => new CombatSystem(Require<PartyRegistry>(services), Optional<VariableStore>(services)),

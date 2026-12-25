@@ -102,6 +102,9 @@ internal static class DialogueQuestTestKit
     internal static readonly ContentId<DialogueDefinition> GatedDialogue =
         new(Guid.Parse("40000000-0000-4000-8000-000000000002"));
 
+    internal static readonly ContentId<LookDefinition> HeroLook =
+        new(Guid.Parse("10000000-0000-4000-8000-0000000000a1"));
+
     /// <summary>The quest that counts defeated wolves.</summary>
     internal static readonly ContentId<QuestDefinition> KillQuest =
         new(Guid.Parse("50000000-0000-4000-8000-000000000001"));
@@ -177,6 +180,7 @@ internal static class DialogueQuestTestKit
                 StartMap = CoreSystemTestKit.Map,
                 StartPosition = new TilePosition(1, 1),
                 StartDirection = Direction.Down,
+                Looks = [new LookDefinition { Id = HeroLook, Name = new LocalizationKey("look.hero.name") }],
             },
         ]);
 
@@ -598,6 +602,8 @@ internal sealed class DialogueQuestZone
         World.Add(handle, default(DialogueSession));
         World.Add(handle, default(EventViews));
         World.Add(handle, default(HiddenNpcs));
+        World.Add(handle, default(NameStyle));
+        World.Add(handle, default(TextValues));
         World.Add(handle, default(QuestLog));
         World.Add(handle, new CombatComponent(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));

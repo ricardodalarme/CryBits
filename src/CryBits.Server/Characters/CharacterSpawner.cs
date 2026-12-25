@@ -3,6 +3,7 @@ using CryBits.Content.Definitions;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
+using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Results;
@@ -179,7 +180,8 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 & zone.World.Add(handle, Casting.Empty)
                 & zone.World.Add(handle, Emote.None)
                 & zone.World.Add(handle, default(EventViews))
-                & zone.World.Add(handle, default(HiddenNpcs));
+                & zone.World.Add(handle, default(HiddenNpcs))
+                & zone.World.Add(handle, default(TextValues));
 
             // A save at no health was written after its death was charged.
             if (components.Vitals.IsDead)
@@ -195,6 +197,7 @@ public sealed class CharacterSpawner : ICharacterSpawner
             }
 
             RestoreSavedSections(zone, handle, spawn);
+            zone.World.Add(handle, BuildNameStyle(spawn));
 
             zone.Spatial.Add(handle, position, collidable: false);
             indexed = true;
@@ -390,6 +393,17 @@ public sealed class CharacterSpawner : ICharacterSpawner
         }
 
         return progression with { CustomStats = custom };
+    }
+
+    // The title and name colour are remembered as variables, so they are read after those are restored.
+    private NameStyle BuildNameStyle(CharacterSpawnRequest spawn)
+    {
+        var character = new EntityKey(spawn.CharacterId);
+        return _variables is null
+            ? default
+            : new NameStyle(
+                FixedString64.From(_variables.GetText(VariableScope.Character, spawn.CharacterId, NameStyle.TitleVariable)),
+                (uint)_variables.GetCharacterNumber(character, NameStyle.ColorVariable));
     }
 
     private void RestoreSavedSections(ZoneState zone, EntityHandle handle, CharacterSpawnRequest spawn)

@@ -49,8 +49,10 @@ namespace CryBits.Simulation.Systems.Dialogues;
         typeof(ZoneTransfer),
         typeof(ShopSession),
         typeof(ActiveStatuses),
+        typeof(TextValues),
     ],
     Writes = [
+        typeof(TextValues),
         typeof(DialogueSession),
         typeof(QuestLog),
         typeof(InventoryState),
@@ -235,28 +237,8 @@ public sealed class DialogueSystem : ISystem
             return;
         }
 
-        if (hasInventory)
-        {
-            var previousInventory = world.Read<InventoryState>(actor);
-            if (!nextInventory.Equals(previousInventory))
-            {
-                using var write = world.Write<InventoryState>(actor);
-                write.Value = nextInventory;
-                ItemHistoryFacts.RecordInventoryDelta(
-                    in context, _history, actor, previousInventory, nextInventory, ItemHistoryReason.Quest);
-            }
-        }
-
-        if (hasLog)
-        {
-            using var write = world.Write<QuestLog>(actor);
-            write.Value = nextLog;
-        }
-
-        if (experience > 0)
-        {
-            context.Events?.Emit(new ExperienceAwardedEvent(actor, experience, context.Tick.Tick));
-        }
+        QuestHandIn.Commit(
+            context, actor, hasInventory ? nextInventory : null, hasLog ? nextLog : null, experience, _history);
 
         if (!choice.Effects.IsDefaultOrEmpty && context.Commands is { } commandBuffer)
         {
@@ -314,6 +296,8 @@ public sealed class DialogueSystem : ISystem
             }
         }
 
+        ShownValues.Refresh(context, actor, TextCodes.Keys(dialogue.Nodes[node]), _variables);
+
         var session = new DialogueSession(npc, dialogue.Id, node, roll);
         if (world.Read<DialogueSession>(actor) != session)
         {
@@ -365,7 +349,9 @@ public sealed class DialogueSystem : ISystem
 
         if (choice.FinishesQuest is { } finished)
         {
-            if (!TryPrepareFinish(context, actor, finished, out nextInventory, out nextLog, out experience, out reason))
+            if (!QuestHandIn.TryPrepareFinish(
+                    context, actor, finished, _reservations, _variables, _parties,
+                    out nextInventory, out nextLog, out experience, out reason))
             {
                 return false;
             }
@@ -377,7 +363,7 @@ public sealed class DialogueSystem : ISystem
 
         if (choice.StartsQuest is { } started)
         {
-            if (!TryPrepareStart(context, actor, started, out nextLog, out reason))
+            if (!QuestHandIn.TryPrepareStart(context, actor, started, _variables, _parties, out nextLog, out reason))
             {
                 return false;
             }
@@ -386,102 +372,6 @@ public sealed class DialogueSystem : ISystem
             return true;
         }
 
-        return true;
-    }
-
-    private bool TryPrepareStart(
-        in SystemContext context,
-        EntityHandle actor,
-        ContentId<QuestDefinition> quest,
-        out QuestLog nextLog,
-        out CommandRejectionReason reason)
-    {
-        var world = context.World;
-        nextLog = default;
-        reason = CommandRejectionReason.InvalidState;
-
-        if (QuestRules.State(world, context.Content, actor, quest, _variables, _parties) != QuestState.Available
-            || !world.Has<QuestLog>(actor))
-        {
-            return false;
-        }
-
-        var log = world.Read<QuestLog>(actor);
-        var slot = log.IndexOf(default);
-        if (slot < 0)
-        {
-            return false;
-        }
-
-        nextLog = log.With(slot, new QuestEntry(quest, 0, 0, 0, 0, Done: false));
-        return true;
-    }
-
-    private bool TryPrepareFinish(
-        in SystemContext context,
-        EntityHandle actor,
-        ContentId<QuestDefinition> id,
-        out InventoryState nextInventory,
-        out QuestLog nextLog,
-        out long experience,
-        out CommandRejectionReason reason)
-    {
-        var world = context.World;
-        nextInventory = default;
-        nextLog = default;
-        experience = 0;
-        reason = CommandRejectionReason.InvalidState;
-
-        if (QuestRules.State(world, context.Content, actor, id, _variables, _parties) != QuestState.Ready
-            || !context.Content.Definitions.Get<QuestDefinition>().TryGet(id, out var quest)
-            || !world.Has<InventoryState>(actor)
-            || !world.Has<QuestLog>(actor))
-        {
-            return false;
-        }
-
-        var log = world.Read<QuestLog>(actor);
-        var slot = log.IndexOf(id);
-        if (slot < 0)
-        {
-            return false;
-        }
-
-        var owner = world.Entities.Key(actor);
-        var inventory = world.Read<InventoryState>(actor);
-        var next = inventory;
-        foreach (var objective in quest.Objectives)
-        {
-            if (objective.Item is { } item)
-            {
-                if (InventoryOperations.TryRemove(
-                        context.Content, next, item, objective.Count, _reservations, owner, out var removed)
-                    != InventoryFailure.None)
-                {
-                    reason = CommandRejectionReason.ReservationConflict;
-                    return false;
-                }
-
-                next = removed;
-            }
-        }
-
-        foreach (var reward in quest.Rewards)
-        {
-            if (InventoryOperations.TryAdd(
-                    context.Content, next, reward.Item, reward.Amount, _reservations, owner, out var added)
-                != InventoryFailure.None)
-            {
-                reason = CommandRejectionReason.InventoryFull;
-                return false;
-            }
-
-            next = added;
-        }
-
-        nextInventory = next;
-        nextLog = log.With(slot, log[slot] with { Done = true });
-        experience = quest.Experience;
         return true;
     }
 

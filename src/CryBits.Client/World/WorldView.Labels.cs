@@ -76,7 +76,20 @@ internal sealed partial class WorldView
         if (entity.Profile is { } profile)
         {
             var color = entity.Key == player ? new Rgba(160, 255, 160, 255) : new Rgba(255, 255, 255, 255);
-            return new LabelSubject(entity.Key, x, top, profile.Name, color, health < 1 && !dead ? health : null);
+            var style = entity.NameStyle;
+            if (style.Color != 0)
+            {
+                color = new Rgba((byte)(style.Color >> 16), (byte)(style.Color >> 8), (byte)style.Color, 255);
+            }
+
+            return new LabelSubject(
+                entity.Key,
+                x,
+                top,
+                profile.Name,
+                color,
+                health < 1 && !dead ? health : null,
+                style.Title.Length > 0 ? Shortened(Localized(new CryBits.Content.Localization.LocalizationKey(style.Title))) : string.Empty);
         }
 
         if (entity.Npc is { } npc && _content.Definitions.Npcs.TryGet(npc, out var definition))
@@ -102,6 +115,10 @@ internal sealed partial class WorldView
             ? new LabelSubject(entity.Key, x, top, Localized(item.Name), new Rgba(215, 215, 215, 255), null)
             : null;
     }
+
+    // A title longer than the check allows must not cover the screen.
+    private static string Shortened(string title) =>
+        title.Length <= TitleCommand.MaxLength ? title : string.Concat(title.AsSpan(0, TitleCommand.MaxLength - 3), "...");
 
     private string Localized(CryBits.Content.Localization.LocalizationKey key) =>
         _content.Localization.TryGet(key, out var text) ? text : key.Value;

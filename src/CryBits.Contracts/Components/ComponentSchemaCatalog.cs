@@ -87,18 +87,18 @@ public static class ComponentSchemaCatalog
     /// <para>
     /// Validation requires the registered set and order to match the <see cref="ComponentId"/>
     /// constants: exactly one entry per identity, from <see cref="ComponentId.Position"/> through
-    /// <see cref="ComponentId.HiddenNpcs"/>, in ascending order. It also requires every component to be
+    /// <see cref="ComponentId.TextValues"/>, in ascending order. It also requires every component to be
     /// exactly one of <see cref="ComponentFlags.Replicated"/> or <see cref="ComponentFlags.ServerOnly"/>,
     /// because the authority boundary is a total decision.
     /// </para>
     /// </remarks>
     public static void Validate()
     {
-        if (Registrations.Length != ComponentId.HiddenNpcs)
+        if (Registrations.Length != ComponentId.TextValues)
         {
             throw new InvalidOperationException(
                 $"The catalog must register one component per identity from {ComponentId.Position} to " +
-                $"{ComponentId.HiddenNpcs}, but it registers {Registrations.Length} components.");
+                $"{ComponentId.TextValues}, but it registers {Registrations.Length} components.");
         }
 
         for (var index = 0; index < Registrations.Length; index++)

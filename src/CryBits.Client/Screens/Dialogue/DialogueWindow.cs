@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Localization;
 using CryBits.Client.Events;
 using CryBits.Client.Interface;
@@ -21,6 +22,7 @@ public sealed record DialogueChoiceOption(int Choice, string Text, bool Locked =
 public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context)
 {
     private readonly List<DialogueChoiceOption> _dialogueChoices = [];
+    private ImmutableArray<string> _codes = [];
     private bool _dialogueWaiting;
     private bool _dialogueSingleLine;
     private EventViewsView _event = EventViewsView.Empty;
@@ -235,6 +237,7 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
             }
 
             _dialogueSingleLine = true;
+            _codes = [];
             _dialogueNode = 0;
             _dialogueSpeakerName = speakerName;
             _dialogueText = Line(line);
@@ -257,6 +260,7 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
         }
 
         DialogueNode node = dialogue.Nodes[nodeIndex];
+        _codes = TextCodes.Of(content.Localization, TextCodes.Keys(node));
         _dialogueSingleLine = false;
         _dialogueNode = nodeIndex;
         _dialogueSpeakerName = speakerName;
@@ -305,9 +309,12 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
         }
     }
 
-    // Writers put {name} where the player's name belongs.
-    private string Line(LocalizationKey key) =>
-        Context.Texts.Text(key).Replace("{name}", Context.Player.Name, StringComparison.Ordinal);
+    // Writers put {name} where the player's name belongs, and other codes whose values the server sends.
+    private string Line(LocalizationKey key) => Line(key, _codes, Context.Self?.TextValues ?? []);
+
+    private string Line(LocalizationKey key, ImmutableArray<string> codes, ImmutableArray<string> values) =>
+        TextCodes.Fill(Context.Texts.Text(key), codes, values.IsDefault ? [] : values)
+            .Replace("{name}", Context.Player.Name, StringComparison.Ordinal);
 
     private void ShowEvent(EventViewsView seen)
     {
@@ -325,6 +332,7 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
         }
 
         _dialogueChoices.Clear();
+        _codes = TextCodes.Of(content.Localization, TextCodes.Keys(program[seen.PromptStep].Command));
         switch (program[seen.PromptStep].Command)
         {
             case SayCommand say:
@@ -441,7 +449,8 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
             case ClientEventKind.EventCue when raised.Subject == self:
                 if (raised.CueCommand(Context.Content) is NoticeCommand notice)
                 {
-                    Context.Log.Add(Line(notice.Text));
+                    var codes = TextCodes.Of(Context.Content.Localization, TextCodes.Keys(notice));
+                    Context.Log.Add(Line(notice.Text, codes, raised.TextValues));
                 }
 
                 break;

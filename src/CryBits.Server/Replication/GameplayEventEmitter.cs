@@ -229,7 +229,19 @@ public sealed class GameplayEventEmitter
             return Skipped();
         }
 
-        var payload = new EventCue(entity.Value, fact.Event.Value, fact.Page, fact.Step, (ulong)fact.Tick.Value);
+        var values = new string[fact.Values.Count];
+        for (var index = 0; index < values.Length; index++)
+        {
+            values[index] = fact.Values[index].ToString();
+        }
+
+        var payload = new EventCue(
+            entity.Value,
+            fact.Event.Value,
+            fact.Page,
+            fact.Step,
+            (ulong)fact.Tick.Value,
+            string.Join(EventCue.Separator, values));
         return EmitAsync(GameplayEventKind.EventCue, payload, cancellationToken);
     }
 

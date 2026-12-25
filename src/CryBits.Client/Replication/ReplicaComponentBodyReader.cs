@@ -105,6 +105,8 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
         CastingView? casting = null;
         EventViewsView? events = null;
         EmoteView? emote = null;
+        NameStyleView? nameStyle = null;
+        ImmutableArray<string>? textValues = null;
 
         var offset = 0;
         while (components.Length - offset >= EntryHeaderSize)
@@ -334,6 +336,24 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 
                     break;
 
+                case SnapshotComponentId.NameStyle:
+                    if (body.Length >= sizeof(uint))
+                    {
+                        nameStyle = new NameStyleView(
+                            System.Text.Encoding.UTF8.GetString(body[sizeof(uint)..]),
+                            BinaryPrimitives.ReadUInt32LittleEndian(body));
+                    }
+
+                    break;
+
+                case SnapshotComponentId.TextValues:
+                    if (TryReadTextValues(body, out var shown))
+                    {
+                        textValues = shown;
+                    }
+
+                    break;
+
                 case SnapshotComponentId.Casting:
                     if (body.Length >= 33 && body.Length == 33 + (body[32] * 32))
                     {
@@ -401,6 +421,8 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
             Casting = casting,
             Events = events,
             Emote = emote,
+            NameStyle = nameStyle,
+            TextValues = textValues,
         };
     }
 
@@ -459,6 +481,31 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
             body[GuidSize + sizeof(int) + 2],
             new ContentId<LookDefinition>(new Guid(body[(AppearanceBodySize - GuidSize)..])));
 
+        return true;
+    }
+
+    private static bool TryReadTextValues(ReadOnlySpan<byte> body, out ImmutableArray<string> values)
+    {
+        values = [];
+        if (body.IsEmpty)
+        {
+            return false;
+        }
+
+        var read = ImmutableArray.CreateBuilder<string>(body[0]);
+        var offset = 1;
+        for (var index = 0; index < body[0]; index++)
+        {
+            if (offset >= body.Length || offset + 1 + body[offset] > body.Length)
+            {
+                return false;
+            }
+
+            read.Add(System.Text.Encoding.UTF8.GetString(body.Slice(offset + 1, body[offset])));
+            offset += 1 + body[offset];
+        }
+
+        values = read.ToImmutable();
         return true;
     }
 

@@ -709,6 +709,11 @@
     "event.bell.rang": "Os slimes vêm com o barulho!",
     "event.bell.hidden": "Tomas entrou em casa.",
     "ui.minimap.round": "Redondo",
-    "ui.minimap.square": "Quadrado"
+    "ui.minimap.square": "Quadrado",
+    "event.bell.ringer": "Ser o sineiro",
+    "event.bell.spiders": "Perguntar sobre as aranhas",
+    "event.bell.report": "Avisar que as aranhas morreram",
+    "event.bell.title": "Sineiro",
+    "event.bell.named": "{name} virou sineiro às {time}."
   }
 }

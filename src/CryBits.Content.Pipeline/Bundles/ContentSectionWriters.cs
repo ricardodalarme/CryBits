@@ -1263,6 +1263,27 @@ internal static class ContentSectionWriters
                     writer.WriteGuid(hide.Npc.Value);
                     writer.WriteBool(hide.Hidden);
                     break;
+                case LookCommand look:
+                    writer.WriteByte(20);
+                    writer.WriteGuid(look.Look.Value);
+                    break;
+                case TitleCommand title:
+                    writer.WriteByte(21);
+                    writer.WriteString(title.Title.Value ?? string.Empty);
+                    break;
+                case NameColorCommand name:
+                    writer.WriteByte(22);
+                    writer.WriteBool(name.Color is not null);
+                    var tint = name.Color ?? LookTint.White;
+                    writer.WriteByte(tint.R);
+                    writer.WriteByte(tint.G);
+                    writer.WriteByte(tint.B);
+                    break;
+                case QuestCommand quest:
+                    writer.WriteByte(23);
+                    writer.WriteGuid(quest.Quest.Value);
+                    writer.WriteBool(quest.Finish);
+                    break;
                 case MusicCommand music:
                     writer.WriteByte(15);
                     writer.WriteGuid(music.Music.Value);

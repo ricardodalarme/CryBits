@@ -126,8 +126,14 @@ public static class SnapshotComponentId
     /// <summary>The animation a player started by name. Public; 28 is server-only.</summary>
     public const ushort Emote = 29;
 
+    /// <summary>A player's title and name colour. Public; 30 is server-only.</summary>
+    public const ushort NameStyle = 31;
+
+    /// <summary>The values of the text codes the player was last shown.</summary>
+    public const ushort TextValues = 32;
+
     /// <summary>The highest id this build declares.</summary>
-    public const ushort Highest = Emote;
+    public const ushort Highest = TextValues;
 
     /// <summary>Returns whether this build declares <paramref name="id"/>.</summary>
     /// <param name="id">Component id to test.</param>

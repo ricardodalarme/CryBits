@@ -1247,6 +1247,21 @@ internal static class DefinitionSectionReader
                     var hidden = new ContentId<NpcDefinition>(reader.ReadGuid());
                     builder.Add(new HideNpcCommand(hidden, reader.ReadBool()));
                     break;
+                case 20:
+                    builder.Add(new LookCommand(new ContentId<LookDefinition>(reader.ReadGuid())));
+                    break;
+                case 21:
+                    builder.Add(new TitleCommand(new LocalizationKey(reader.ReadString())));
+                    break;
+                case 22:
+                    var colored = reader.ReadBool();
+                    var tint = new LookTint(reader.ReadByte(), reader.ReadByte(), reader.ReadByte());
+                    builder.Add(new NameColorCommand(colored ? tint : null));
+                    break;
+                case 23:
+                    var quest = new ContentId<QuestDefinition>(reader.ReadGuid());
+                    builder.Add(new QuestCommand(quest, reader.ReadBool()));
+                    break;
                 default:
                     throw new SectionDecodeException("An event command kind is not known.", reader.Offset);
             }

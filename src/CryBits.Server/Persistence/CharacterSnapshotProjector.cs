@@ -161,7 +161,8 @@ public static class CharacterSnapshotProjector
                 baseline.State.PartyId,
                 playedTicks ?? baseline.State.PlayedTicks,
                 updatedAt,
-                baseline.State.LookId,
+                // An event may have changed the look; a character without one keeps what was saved.
+                snapshot.Appearance.Look.IsEmpty ? baseline.State.LookId : snapshot.Appearance.Look.Value,
                 ProjectSections(baseline.State.Sections, snapshot.Sections),
                 ProjectStats(baseline.State.Stats, snapshot.Stats),
                 ProjectCustomEquipment(baseline.State.CustomEquipment, snapshot.CustomEquipment),

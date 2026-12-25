@@ -32,7 +32,19 @@ public readonly partial record struct SpellNotice(uint Caster, uint Target, Guid
 
 /// <summary>A map event showed or played something.</summary>
 [Message("rpg.event_cue")]
-public readonly partial record struct EventCue(uint Entity, Guid EventId, int Page, int Step, ulong Tick);
+public readonly partial record struct EventCue(
+    uint Entity,
+    Guid EventId,
+    int Page,
+    int Step,
+    ulong Tick,
+    string Values = "") : IBoundedMessage
+{
+    /// <summary>Parts the values of the text codes in <see cref="Values"/>.</summary>
+    public const char Separator = '\u001f';
+
+    string? IBoundedMessage.Violation() => MessageLimits.Text(Values, 600);
+}
 
 /// <summary>An entity died.</summary>
 [Message("rpg.entity_died")]

@@ -399,6 +399,22 @@ public sealed class SnapshotProjection
 
                 break;
 
+            case SnapshotComponentId.NameStyle:
+                if (Has<NameStyle>(zone, handle))
+                {
+                    _writer.WriteNameStyle(zone.World.Read<NameStyle>(handle));
+                }
+
+                break;
+
+            case SnapshotComponentId.TextValues:
+                if (Has<TextValues>(zone, handle))
+                {
+                    _writer.WriteTextValues(zone.World.Read<TextValues>(handle));
+                }
+
+                break;
+
             case SnapshotComponentId.Casting:
                 if (Has<Casting>(zone, handle))
                 {

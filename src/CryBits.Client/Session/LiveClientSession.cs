@@ -1763,7 +1763,13 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
             case MessageIds.EventCue:
                 if (TryRead<EventCue>(frame, out EventCue cue))
                 {
-                    _runtime.Publish(ClientEvent.EventCue(cue.Tick, KeyFor(cue.Entity), cue.EventId, cue.Page, cue.Step));
+                    _runtime.Publish(ClientEvent.EventCue(
+                        cue.Tick,
+                        KeyFor(cue.Entity),
+                        cue.EventId,
+                        cue.Page,
+                        cue.Step,
+                        cue.Values.Length == 0 ? [] : [.. cue.Values.Split(EventCue.Separator)]));
                     _eventCount++;
                 }
 
