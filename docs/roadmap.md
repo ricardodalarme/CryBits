@@ -1,29 +1,28 @@
 # Roadmap
 
 What a player or game maker can do decides the status, not which code exists. The full list
-is in [Features](features.md). Last checked against the code on 2026-12-23.
+is in [Features](features.md). Last checked against the code on 2026-12-25.
 
 ## What works today
 
-- **Play:** play alone in one command or online with another player: sign up, create a
-  character, walk freely, fight, gain levels, loot, equip, shop, talk, follow quests, chat, join
-  a party, trade and change maps. The whole slice is proved from sign-up to a server restart,
-  including a lossy delayed link.
-- **Make:** edit maps with autotiles, items, NPCs, classes, shops, dialogue, quests, rules and
-  languages, and press Play. Change the game's windows with Gum; the interface is compiled
-  into the bundle and checked for missing images, fonts and broken files.
+- **Play:** play alone in one command or online: sign up, create a character, walk, fight, cast
+  spells, gain levels, loot, equip, shop, talk, follow quests, chat, join a party, trade and
+  change maps. Private dungeon copies, bosses, factions, a minimap, day and night, weather,
+  light, sound and music.
+- **Make:** edit maps, items, NPCs, classes, spells, shops, dialogue, quests, map events,
+  animations, effects, rules and languages, and press Play. Change the game's windows with Gum.
 - **Extend:** add commands, components, effects and content with a C# module.
-- **Run:** one zone per map that restarts after a fault, safe trades and saves, staff commands,
-  health and measurements. Single-player runs the real server program with a local SQLite file.
+- **Run:** one zone per map that restarts after a fault, encrypted traffic, safe trades and
+  saves, item and money history, backup and restore, staff commands, health and measurements.
+  Single-player runs the real server program with a local SQLite file.
 - **Agents:** make, play and check a game through `crybits mcp`.
 
 ## What stops a public game today
 
 - A player cannot type a server's fingerprint on the login screen; they start the client with `--pin`.
-- Players can attack each other everywhere.
-- Anyone can take loot from the ground.
-- There is no backup command and no item history.
 - Crowds are too slow: see the table in [Server](architecture/server.md).
+- There is no download without .NET and no update for the players' program.
+- Saves are not yet proven to survive every content change.
 
 ## Order
 
