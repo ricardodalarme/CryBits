@@ -57,13 +57,14 @@ internal static class QuestHandIn
         VariableStore? variables,
         IPartyQuery? parties,
         out QuestLog nextLog,
-        out CommandRejectionReason reason)
+        out CommandRejectionReason reason,
+        IGameDay? day = null)
     {
         var world = context.World;
         nextLog = default;
         reason = CommandRejectionReason.InvalidState;
 
-        if (QuestRules.State(world, context.Content, actor, quest, variables, parties) != QuestState.Available
+        if (QuestRules.State(world, context.Content, actor, quest, variables, parties, context.Tick, day) != QuestState.Available
             || !world.Has<QuestLog>(actor))
         {
             return false;
@@ -90,7 +91,8 @@ internal static class QuestHandIn
         out InventoryState nextInventory,
         out QuestLog nextLog,
         out long experience,
-        out CommandRejectionReason reason)
+        out CommandRejectionReason reason,
+        IGameDay? day = null)
     {
         var world = context.World;
         nextInventory = default;
@@ -98,7 +100,7 @@ internal static class QuestHandIn
         experience = 0;
         reason = CommandRejectionReason.InvalidState;
 
-        if (QuestRules.State(world, context.Content, actor, id, variables, parties) != QuestState.Ready
+        if (QuestRules.State(world, context.Content, actor, id, variables, parties, context.Tick, day) != QuestState.Ready
             || !context.Content.Definitions.Get<QuestDefinition>().TryGet(id, out var quest)
             || !world.Has<InventoryState>(actor)
             || !world.Has<QuestLog>(actor))

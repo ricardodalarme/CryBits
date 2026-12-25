@@ -228,10 +228,12 @@ public sealed class RpgServer : IServerModule
                 services => new StatusSystem(Require<PartyRegistry>(services)), name: "rpg.statuses"),
             static s => s.AddSystem(
                 services => new MovementSystem(
-                    Optional<VariableStore>(services), Require<PartyRegistry>(services), Optional<EventStage>(services)),
+                    Optional<VariableStore>(services), Require<PartyRegistry>(services), Optional<EventStage>(services),
+                    Optional<IGameDay>(services)),
                 name: "rpg.movement"),
             static s => s.AddSystem(
-                services => new MapAreaSystem(Optional<VariableStore>(services), Require<PartyRegistry>(services)),
+                services => new MapAreaSystem(
+                    Optional<VariableStore>(services), Require<PartyRegistry>(services), Optional<IGameDay>(services)),
                 name: "rpg.map_area"),
             static s => s.AddSystem(
                 services => new EventSystem(
@@ -251,7 +253,8 @@ public sealed class RpgServer : IServerModule
                 services => new SpellSystem(
                     Require<PartyRegistry>(services),
                     Optional<VariableStore>(services),
-                    Require<TradeRegistry>(services)),
+                    Require<TradeRegistry>(services),
+                    Optional<IGameDay>(services)),
                 name: "rpg.spells"),
             static s => s.AddSystem<AggroSystem>(name: "rpg.aggro"),
             static s => s.AddSystem<NpcBrainSystem>(name: "rpg.npc_brain"),
@@ -268,7 +271,8 @@ public sealed class RpgServer : IServerModule
                     Require<TradeRegistry>(services),
                     Optional<IItemHistoryJournal>(services),
                     Optional<VariableStore>(services),
-                    Require<PartyRegistry>(services)),
+                    Require<PartyRegistry>(services),
+                    Optional<IGameDay>(services)),
                 name: "rpg.inventory"),
             static s => s.AddSystem(
                 services => new LevelRewardSystem(Require<TradeRegistry>(services)),
@@ -290,14 +294,16 @@ public sealed class RpgServer : IServerModule
                     Optional<IItemHistoryJournal>(services),
                     Optional<VariableStore>(services),
                     Require<PartyRegistry>(services),
-                    Optional<EventStage>(services)),
+                    Optional<EventStage>(services),
+                    Optional<IGameDay>(services)),
                 name: "rpg.shops"),
             static s => s.AddSystem(
                 services => new DialogueSystem(
                     Require<TradeRegistry>(services),
                     Optional<IItemHistoryJournal>(services),
                     Optional<VariableStore>(services),
-                    Require<PartyRegistry>(services)),
+                    Require<PartyRegistry>(services),
+                    Optional<IGameDay>(services)),
                 name: "rpg.dialogue"),
             static s => s.AddSystem(
                 services => new QuestSystem(

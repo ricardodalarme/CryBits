@@ -319,10 +319,9 @@ internal sealed class WarpEffectHandler : IEffectHandler<WarpEffect>
 {
     /// <inheritdoc />
     /// <remarks>
-    /// A warp only moves an entity between maps of the same zone. A target map in another zone is
-    /// refused here rather than writing <c>Position.Map</c> directly, because the entity would otherwise
-    /// be simulated by the source zone while standing on another zone's map. Cross-zone movement belongs
-    /// to the warp-tile transfer path, which writes <c>ZoneTransfer</c> for the host to move between ticks.
+    /// Within a zone the entity moves at once. A player warped to another zone's map is handed to the host
+    /// through a committed <c>ZoneTransfer</c>, which names its destination and needs no warp on the source
+    /// tile; writing <c>Position.Map</c> here would leave the source zone simulating it on a foreign map.
     /// </remarks>
     public bool Apply(EffectContext context, WarpEffect effect)
     {
@@ -335,10 +334,21 @@ internal sealed class WarpEffectHandler : IEffectHandler<WarpEffect>
         }
 
         var from = world.Read<Position>(context.Target);
+
+        // A destination nobody fits in is refused here, so what paid for the warp is kept.
+        if (!FreeMovementKernel.Fits(
+                new MapWalls(new MapCatalogCollision(context.Content.Maps), effect.Map),
+                effect.Position.ToWorldCenter(),
+                CharacterBody.Box))
+        {
+            return false;
+        }
+
         if (!context.Content.Maps.TryGet(from.Map, out var sourceMap)
             || !sourceMap.Definition.SharesZoneWith(map.Definition))
         {
-            if (!world.Has<ZoneTransfer>(context.Target))
+            // Only players move between zones.
+            if (!world.Has<ZoneTransfer>(context.Target) || !world.Has<PlayerProfile>(context.Target))
             {
                 return false;
             }
@@ -348,7 +358,7 @@ internal sealed class WarpEffectHandler : IEffectHandler<WarpEffect>
                 map.Definition.Zone,
                 effect.Map,
                 effect.Position,
-                TransferState.Requested);
+                TransferState.Committed);
             return true;
         }
 
@@ -703,7 +713,8 @@ internal sealed class DashEffectHandler : IEffectHandler<DashEffect>
                     context.Parties,
                     DeterministicRandom.Create(context.RandomSeed),
                     context.Target,
-                    to))
+                    to,
+                    context.Day))
             {
                 break;
             }

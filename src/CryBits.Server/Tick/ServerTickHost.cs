@@ -1020,7 +1020,7 @@ public sealed partial class ServerTickHost :
         Position destination;
         if (transfer.State == TransferState.Committed)
         {
-            // A committed transfer is an explicit administrative teleport: it names its destination
+            // A committed transfer is an administrative teleport or a warp effect: it names its destination
             // directly instead of requiring an authored warp edge at the source tile.
             destination = new Position(transfer.TargetMap, transfer.TargetPosition.ToWorldCenter(), from.Facing);
         }

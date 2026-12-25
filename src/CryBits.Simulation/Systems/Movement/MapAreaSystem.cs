@@ -1,3 +1,4 @@
+using CryBits.Simulation.Systems.Quests;
 using CryBits.Core.Ids;
 using CryBits.Content.Maps;
 using CryBits.Contracts.Components;
@@ -35,14 +36,17 @@ namespace CryBits.Simulation.Systems.Movement;
     Cadence = 1)]
 public sealed class MapAreaSystem : ISystem
 {
+    private readonly IGameDay? _day;
     private readonly VariableStore? _variables;
     private readonly IPartyQuery? _parties;
 
     /// <summary>Initializes the map area system.</summary>
     /// <param name="variables">Optional variable store for area condition checks.</param>
     /// <param name="parties">Optional party query for area condition checks.</param>
-    public MapAreaSystem(VariableStore? variables = null, IPartyQuery? parties = null)
+    /// <param name="day">The game day, for conditions that read it.</param>
+    public MapAreaSystem(VariableStore? variables = null, IPartyQuery? parties = null, IGameDay? day = null)
     {
+        _day = day;
         _variables = variables;
         _parties = parties;
     }
@@ -85,7 +89,9 @@ public sealed class MapAreaSystem : ISystem
                     handle,
                     variables: _variables,
                     parties: _parties,
-                    random: ConditionRandom.For(context, handle, (uint)area.Id));
+                    random: ConditionRandom.For(context, handle, (uint)area.Id),
+                    tick: context.Tick,
+                    day: _day);
                 if (!ConditionEvaluator.EvaluateAll(in condCtx, area.Conditions).Passed)
                 {
                     continue;

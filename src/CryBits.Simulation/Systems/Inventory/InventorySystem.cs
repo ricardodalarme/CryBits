@@ -1,3 +1,4 @@
+using CryBits.Simulation.Systems.Quests;
 using CryBits.Core.History;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -82,6 +83,7 @@ namespace CryBits.Simulation.Systems.Inventory;
     Cadence = 1)]
 public sealed class InventorySystem : ISystem
 {
+    private readonly IGameDay? _day;
     private readonly IInventoryReservationQuery? _reservations;
     private readonly IItemHistoryJournal? _history;
     private readonly VariableStore? _variables;
@@ -97,12 +99,15 @@ public sealed class InventorySystem : ISystem
     /// <param name="history">The item history port, or <see langword="null"/> when history is off.</param>
     /// <param name="variables">Optional variable store for item use conditions.</param>
     /// <param name="parties">Optional party query for item use conditions.</param>
+    /// <param name="day">The game day, for conditions that read it.</param>
     public InventorySystem(
         IInventoryReservationQuery? reservations = null,
         IItemHistoryJournal? history = null,
         VariableStore? variables = null,
-        IPartyQuery? parties = null)
+        IPartyQuery? parties = null,
+        IGameDay? day = null)
     {
+        _day = day;
         _reservations = reservations;
         _history = history;
         _variables = variables;
@@ -303,7 +308,9 @@ public sealed class InventorySystem : ISystem
                 command.Actor,
                 variables: _variables,
                 parties: _parties,
-                random: ConditionRandom.For(context, command.Actor, command.Sequence));
+                random: ConditionRandom.For(context, command.Actor, command.Sequence),
+                tick: context.Tick,
+                day: _day);
             var allowed = ConditionEvaluator.EvaluateAll(in condCtx, definition.UseConditions);
             if (!allowed.Passed)
             {

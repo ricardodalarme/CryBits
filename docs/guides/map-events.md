@@ -136,8 +136,10 @@ change them, or **Remove object** to take it away. A game that names its picture
 
 **Your own objects:** give an object's event a name of your own in the event editor. It then stays in the
 list when you remove it from a map, and **My object** places more copies. A change to the event changes
-every copy. A pressure plate turns its switch off when anyone steps off it, even if someone else is
-still on it.
+every copy.
+
+A pressure plate turns its switch off when nobody is left on it, however the last one left. The same
+goes for any event whose **Leave** page does nothing but set world switches.
 
 ## The event editor
 

@@ -1,3 +1,4 @@
+using CryBits.Core.Time;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Components;
@@ -20,7 +21,9 @@ public static class QuestRules
         EntityHandle actor,
         ContentId<QuestDefinition> id,
         VariableStore? variables = null,
-        IPartyQuery? parties = null)
+        IPartyQuery? parties = null,
+        TickContext? tick = null,
+        IGameDay? day = null)
     {
         if (!world.Has<QuestLog>(actor) || !content.Definitions.Get<QuestDefinition>().TryGet(id, out var quest))
         {
@@ -44,7 +47,8 @@ public static class QuestRules
 
             if (!quest.CompleteConditions.IsDefaultOrEmpty)
             {
-                var condCtx = new ConditionContext(world, content, actor, variables: variables, parties: parties);
+                var condCtx = new ConditionContext(
+                    world, content, actor, variables: variables, parties: parties, tick: tick, day: day);
                 if (!ConditionEvaluator.EvaluateAll(in condCtx, quest.CompleteConditions).Passed)
                 {
                     return QuestState.Active;
@@ -64,7 +68,8 @@ public static class QuestRules
 
         if (!quest.StartConditions.IsDefaultOrEmpty)
         {
-            var condCtx = new ConditionContext(world, content, actor, variables: variables, parties: parties);
+            var condCtx = new ConditionContext(
+                    world, content, actor, variables: variables, parties: parties, tick: tick, day: day);
             if (!ConditionEvaluator.EvaluateAll(in condCtx, quest.StartConditions).Passed)
             {
                 return QuestState.Locked;
@@ -132,9 +137,12 @@ public static class QuestRules
         EntityHandle actor,
         in DialogueCondition condition,
         VariableStore? variables = null,
-        IPartyQuery? parties = null) =>
+        IPartyQuery? parties = null,
+        TickContext? tick = null,
+        IGameDay? day = null) =>
         Level(world, actor) >= condition.MinLevel
-        && (condition.Quest is not { } quest || State(world, content, actor, quest, variables, parties) == condition.Is);
+        && (condition.Quest is not { } quest
+            || State(world, content, actor, quest, variables, parties, tick, day) == condition.Is);
 
     /// <summary>How many of an item an entity carries.</summary>
     public static int Carried(World world, EntityHandle actor, ContentId<ItemDefinition> item)

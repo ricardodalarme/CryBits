@@ -104,6 +104,9 @@ public sealed partial class EventSystem : ISystem
     private readonly Dictionary<(Guid Placement, EventPage Page), ImmutableArray<Condition>> _pageConditions = [];
     private readonly List<EventView> _views = [];
     private readonly List<EntityKey> _gone = [];
+    private readonly Dictionary<Guid, EventPage> _held = [];
+    private readonly HashSet<MapId> _looked = [];
+    private readonly List<Guid> _released = [];
     private ContentSnapshot? _content;
 
     private readonly IInventoryReservationQuery? _reservations;
@@ -142,6 +145,8 @@ public sealed partial class EventSystem : ISystem
             _content = context.Content;
             _programs.Clear();
             _pageConditions.Clear();
+            _held.Clear();
+            _looked.Clear();
         }
 
         var tick = context.Tick.Tick.Value;
@@ -176,6 +181,8 @@ public sealed partial class EventSystem : ISystem
             _sessions.Remove(key);
             _stage.Release(key);
         }
+
+        Release(context);
     }
 
     private void Play(in SystemContext context, EntityHandle actor, EntityKey key, MapDefinition map, Session session)
@@ -661,8 +668,12 @@ public sealed partial class EventSystem : ISystem
                 session.Standing.Remove(placement.Key);
             }
 
-            // Arriving on an event does not set it off: only walking onto or off it does.
-            if (arrived
+            // Arriving on an event does not set it off: only walking onto or off it does. What a release
+            // page does is not this player's to do: it happens when the last one is gone.
+            if ((!inside
+                    && context.Content.Definitions.Events.TryGet(placement.Event, out var left)
+                    && ReleasePage(left) is not null)
+                || arrived
                 || views.PageOf(index) is not (>= 0 and var page)
                 || !context.Content.Definitions.Events.TryGet(placement.Event, out var definition)
                 || page >= definition.Pages.Length
@@ -674,6 +685,101 @@ public sealed partial class EventSystem : ISystem
             Start(context, actor, key, placement, definition, page, session, out _);
         }
     }
+
+    // A page run on leaving that only sets world switches, asking nothing but how those switches stand,
+    // describes what holds while someone stands there.
+    private static EventPage? ReleasePage(EventDefinition definition)
+    {
+        foreach (var page in definition.Pages)
+        {
+            if (page.Trigger == EventTrigger.Leave
+                && !page.Commands.IsDefaultOrEmpty
+                && page.Commands.All(static command => command is EffectsCommand effects
+                    && effects.Effects.All(static effect => effect is SetVariableEffect
+                    {
+                        Scope: VariableScope.World,
+                        Operation: VariableOperation.Set,
+                        AmountFormula: null,
+                    }))
+                && page.Conditions.All(condition => condition is VariableCondition { Scope: VariableScope.World } check
+                    && Writes(page, check.Key)))
+            {
+                return page;
+            }
+        }
+
+        return null;
+    }
+
+    // Who is on a plate is looked at, not remembered from their steps, so that leaving by disconnect, warp
+    // or death releases it too. A map is also looked at once when its first player arrives, which releases
+    // what was held when the server or the zone stopped.
+    private void Release(in SystemContext context)
+    {
+        foreach (var actor in context.World.Query<EventViews>())
+        {
+            if (!context.World.Has<Position>(actor)
+                || !context.Content.Maps.TryGet(context.World.Read<Position>(actor).Map, out var content))
+            {
+                continue;
+            }
+
+            var map = content.Definition;
+            var first = _looked.Add(map.Id);
+            foreach (var placement in map.Events)
+            {
+                if (context.Content.Definitions.Events.TryGet(placement.Event, out var definition)
+                    && ReleasePage(definition) is { } page
+                    && (first || IsStoodOn(placement.Key)))
+                {
+                    _held[placement.Key] = page;
+                }
+            }
+        }
+
+        _released.Clear();
+        foreach (var (placement, _) in _held)
+        {
+            if (!IsStoodOn(placement))
+            {
+                _released.Add(placement);
+            }
+        }
+
+        foreach (var placement in _released)
+        {
+            var page = _held[placement];
+            _held.Remove(placement);
+            foreach (var command in page.Commands)
+            {
+                foreach (var effect in ((EffectsCommand)command).Effects)
+                {
+                    // Another plate of the same switch may still be stood on.
+                    var set = (SetVariableEffect)effect;
+                    if (!_held.Any(other => IsStoodOn(other.Key) && Writes(other.Value, set.Key)))
+                    {
+                        _ = _variables.SetNumber(VariableScope.World, Guid.Empty, set.Key, set.Value);
+                    }
+                }
+            }
+        }
+    }
+
+    private bool IsStoodOn(Guid placement)
+    {
+        foreach (var session in _sessions.Values)
+        {
+            if (session.Standing.Contains(placement))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool Writes(EventPage page, string key) => page.Commands.Any(command =>
+        ((EffectsCommand)command).Effects.Any(effect => ((SetVariableEffect)effect).Key == key));
 
     private void Advance(
         in SystemContext context,
@@ -988,7 +1094,7 @@ public sealed partial class EventSystem : ISystem
         CommandRejectionReason reason;
         if (!command.Finish)
         {
-            if (QuestHandIn.TryPrepareStart(context, actor, command.Quest, _variables, _parties, out var started, out reason))
+            if (QuestHandIn.TryPrepareStart(context, actor, command.Quest, _variables, _parties, out var started, out reason, _day))
             {
                 QuestHandIn.Commit(context, actor, null, started, 0, _history);
             }
@@ -998,7 +1104,7 @@ public sealed partial class EventSystem : ISystem
 
         if (QuestHandIn.TryPrepareFinish(
                 context, actor, command.Quest, _reservations, _variables, _parties,
-                out var inventory, out var log, out var experience, out reason))
+                out var inventory, out var log, out var experience, out reason, _day))
         {
             QuestHandIn.Commit(context, actor, inventory, log, experience, _history);
         }
@@ -1059,7 +1165,9 @@ public sealed partial class EventSystem : ISystem
                 out var reason,
                 WorldTime.Hour(context),
                 _variables,
-                _parties))
+                _parties,
+                context.Tick,
+                _day))
         {
             context.Events?.Emit(new ShopOpenedEvent(actor, command.Shop, context.Tick.Tick));
         }
