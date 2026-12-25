@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - main
-      - stable
   pull_request:
     types:
       - opened
@@ -38,8 +37,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 11.0.x
-          dotnet-quality: preview
+          global-json-file: global.json
 
       - name: Restore
         run: dotnet restore CryBits.slnx
@@ -68,8 +66,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 11.0.x
-          dotnet-quality: preview
+          global-json-file: global.json
 
       # Only the simulation test graph is restored: no server, transport, Docker, or PostgreSQL dependency.
       - name: Restore harness tests
@@ -121,8 +118,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 11.0.x
-          dotnet-quality: preview
+          global-json-file: global.json
 
       - name: Restore
         run: dotnet restore CryBits.slnx
@@ -147,8 +143,7 @@ jobs:
       - name: Setup .NET
         uses: actions/setup-dotnet@v5
         with:
-          dotnet-version: 11.0.x
-          dotnet-quality: preview
+          global-json-file: global.json
 
       - name: Restore
         run: dotnet restore CryBits.slnx
