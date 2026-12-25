@@ -41,6 +41,7 @@ public static class FormulaCompletions
         new("attack", FormulaCompletionKind.Variable, "Actor's effective attack."),
         new("defense", FormulaCompletionKind.Variable, "Actor's effective defense."),
         new("party.size", FormulaCompletionKind.Variable, "Number of members in the actor's party (1 when solo)."),
+        new("map.monsters", FormulaCompletionKind.Variable, "Living monsters on the actor's map."),
         new("day", FormulaCompletionKind.Variable, "Current game day (resets daily)."),
         new("tick", FormulaCompletionKind.Variable, "Current world tick."),
         new("hertz", FormulaCompletionKind.Variable, "Simulation ticks per second."),

@@ -1,5 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Validation;
 using CryBits.Core.Math;
@@ -33,6 +34,9 @@ public sealed class ReadyObjectTests : IDisposable
     [InlineData(ReadyObjectKind.PressurePlate)]
     [InlineData(ReadyObjectKind.GatheringSpot)]
     [InlineData(ReadyObjectKind.QuestBoard)]
+    [InlineData(ReadyObjectKind.MonsterGate)]
+    [InlineData(ReadyObjectKind.Ladder)]
+    [InlineData(ReadyObjectKind.HiddenPassage)]
     public async Task An_object_is_placed_saved_and_removed_without_leaving_text_keys_behind(ReadyObjectKind kind)
     {
         var snapshot = ProjectFolder.Open(_game).Snapshot;
@@ -318,6 +322,30 @@ public sealed class ReadyObjectTests : IDisposable
         Assert.Equal(MapToolKind.Select, editor.ActiveTool);
         Assert.Equal(beforeX, editor.ObjectTargetX);
         Assert.Equal(beforeY, editor.ObjectTargetY);
+    }
+
+    [Fact]
+    public void A_hidden_passage_on_a_blocked_tile_is_refused()
+    {
+        var content = ProjectFolder.Open(_game).Snapshot;
+        var mapContent = content.Maps.Items[0];
+        var blockedTile = Enumerable.Range(0, 100)
+            .Select(index => new TilePosition(index % 10, index / 10))
+            .First(tile =>
+            {
+                var local = TileGeometry.LocalIndex(tile);
+                return mapContent.TryGetChunk(TileGeometry.ChunkOf(tile), out var chunk)
+                    && chunk.Collision.IsBlocked(TileGeometry.LocalX(local), TileGeometry.LocalY(local));
+            });
+
+        var (edits, problem) = ReadyObjects.Place(
+            content,
+            mapContent.Definition,
+            blockedTile,
+            new ReadyObject(ReadyObjectKind.HiddenPassage));
+
+        Assert.Empty(edits);
+        Assert.NotNull(problem);
     }
 
     private int Events() => ProjectFolder.Open(_game).Snapshot.Definitions.Events.Items.Count;

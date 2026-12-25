@@ -29,6 +29,9 @@ public sealed class ReadyObjectEventTests
     private static readonly ContentId<EventDefinition> RestId = new(Guid.Parse("e8000000-0000-4000-8000-000000000005"));
     private static readonly ContentId<EventDefinition> ShrineId = new(Guid.Parse("e8000000-0000-4000-8000-000000000006"));
     private static readonly ContentId<EventDefinition> TeleporterId = new(Guid.Parse("e8000000-0000-4000-8000-000000000007"));
+    private static readonly ContentId<EventDefinition> MonsterGateId = new(Guid.Parse("e8000000-0000-4000-8000-000000000008"));
+    private static readonly ContentId<EventDefinition> LadderId = new(Guid.Parse("e8000000-0000-4000-8000-000000000009"));
+    private static readonly ContentId<EventDefinition> HiddenPassageId = new(Guid.Parse("e8000000-0000-4000-8000-00000000000a"));
 
     [Fact]
     public void A_daily_chest_pays_once_per_day_for_each_player_and_reopens_the_next_day()
@@ -186,6 +189,50 @@ public sealed class ReadyObjectEventTests
         Assert.Equal(new TilePosition(4, 5), transfer.TargetPosition);
     }
 
+    [Fact]
+    public void A_monster_gate_stays_closed_while_monsters_live_ignores_landmarks_and_opens_when_cleared()
+    {
+        var zone = CreateZone();
+        var player = AddPlayer(zone, 1, new TilePosition(9, 3));
+        // Kit.Speaker is a talk/shop landmark; Kit.Wolf is a monster.
+        _ = zone.AddNpc(101, new TilePosition(1, 5), Kit.Speaker);
+        var wolf = zone.AddNpc(102, new TilePosition(2, 5), Kit.Wolf, hp: 10);
+
+        Step(zone, 1, 8);
+        Assert.Equal(0, zone.World.Read<EventViews>(player).PageOf(7));
+
+        using (var kill = zone.World.Write<VitalsComponent>(wolf))
+        {
+            kill.Value = kill.Value with { Hp = 0 };
+        }
+
+        Step(zone, 10, 8);
+        Assert.Equal(1, zone.World.Read<EventViews>(player).PageOf(7));
+    }
+
+    [Fact]
+    public void A_ladder_warps_on_talk_and_a_hidden_passage_reveals_only_to_the_player_who_steps_in()
+    {
+        var zone = CreateZone();
+        var alice = AddPlayer(zone, 1, new TilePosition(8, 3));
+        var bob = AddPlayer(zone, 2, new TilePosition(7, 3));
+        Step(zone, 1, 8);
+
+        // Stepping into the hidden passage at (8, 4) uncovers page 1 for Alice while Bob still sees page 0.
+        Move(zone, alice, new TilePosition(8, 4));
+        Step(zone, 10, 8);
+        Assert.Equal(1, zone.World.Read<EventViews>(alice).PageOf(9));
+        Assert.Equal(0, zone.World.Read<EventViews>(bob).PageOf(9));
+
+        // Climbing the ladder at (9, 4) moves Alice to (2, 4) on Talk, not by merely standing near it.
+        Move(zone, alice, new TilePosition(9, 3));
+        Step(zone, 20, 4);
+        Assert.Equal(new TilePosition(9, 3), zone.World.Read<Position>(alice).Tile);
+
+        InteractAndFinish(zone, alice, placement: 8, startTick: 30);
+        Assert.Equal(new TilePosition(2, 4), zone.World.Read<Position>(alice).Tile);
+    }
+
     private static EntityHandle AddPlayer(DialogueQuestZone zone, int key, TilePosition tile, int hp = 100) =>
         zone.AddPlayer(key, tile, hp: hp);
 
@@ -242,6 +289,9 @@ public sealed class ReadyObjectEventTests
                     new EventPlacement(Guid.Parse("41000000-0000-4000-8000-000000000005"), RestId, new TilePosition(6, 2)),
                     new EventPlacement(Guid.Parse("51000000-0000-4000-8000-000000000006"), ShrineId, new TilePosition(7, 2)),
                     new EventPlacement(Guid.Parse("61000000-0000-4000-8000-000000000007"), TeleporterId, new TilePosition(8, 2)),
+                    new EventPlacement(Guid.Parse("71000000-0000-4000-8000-000000000008"), MonsterGateId, new TilePosition(9, 2)),
+                    new EventPlacement(Guid.Parse("81000000-0000-4000-8000-000000000009"), LadderId, new TilePosition(9, 4)),
+                    new EventPlacement(Guid.Parse("91000000-0000-4000-8000-00000000000a"), HiddenPassageId, new TilePosition(8, 4)),
                 ],
             },
             map.Chunks);
@@ -418,6 +468,64 @@ public sealed class ReadyObjectEventTests
                         [
                             new EffectsCommand([new WarpEffect(FarZoneMap, new TilePosition(4, 5))]),
                         ],
+                    },
+                ],
+            },
+            new EventDefinition
+            {
+                Id = MonsterGateId,
+                Name = new("event.monster_gate.name"),
+                Pages =
+                [
+                    new EventPage
+                    {
+                        Blocks = true,
+                        Commands = [new SayCommand(new("event.monsters_guard"))],
+                    },
+                    new EventPage
+                    {
+                        Conditions = [new FormulaCondition("map.monsters == 0")],
+                        Blocks = false,
+                        Layer = EventLayer.Below,
+                    },
+                ],
+            },
+            new EventDefinition
+            {
+                Id = LadderId,
+                Name = new("event.ladder.name"),
+                Pages =
+                [
+                    new EventPage
+                    {
+                        Trigger = EventTrigger.Talk,
+                        Blocks = true,
+                        Commands = [new EffectsCommand([new WarpEffect(CoreSystemTestKit.Map, new TilePosition(2, 4))])],
+                    },
+                ],
+            },
+            new EventDefinition
+            {
+                Id = HiddenPassageId,
+                Name = new("event.passage.name"),
+                Pages =
+                [
+                    new EventPage
+                    {
+                        Trigger = EventTrigger.Enter,
+                        Blocks = false,
+                        Layer = EventLayer.Above,
+                        Commands =
+                        [
+                            new EffectsCommand(
+                                [new SetVariableEffect("self.found", VariableScope.Character, VariableOperation.Set, 1)]),
+                        ],
+                    },
+                    new EventPage
+                    {
+                        Conditions = [new VariableCondition("self.found")],
+                        Blocks = false,
+                        Layer = EventLayer.Below,
                     },
                 ],
             },
