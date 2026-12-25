@@ -4,29 +4,57 @@
 
 CryBits is an open source engine for making your own 2D online RPG, written in C#. It aims to give you what RPG Maker gives you (maps, items, NPCs, classes, quests, events and editors), with a server that players connect to.
 
-> **Being rebuilt.** The new engine is not playable yet. See [what works today](docs/roadmap.md) and [how it is designed](docs/architecture/README.md). The original engine is kept in Git history under the `legacy-final` tag.
+> **In development, before 1.0.** The sample game can be played alone or online, but expect missing features and breaking changes. See [what works today](docs/roadmap.md), [every feature and its state](docs/features.md) and [how it is designed](docs/architecture/README.md). The original engine is kept in Git history under the `legacy-final` tag.
 
-[![GitHub version](https://d25lcipzij17d.cloudfront.net/badge.svg?id=gh&type=6&v=0.8.0&x2=0)](https://github.com/ricardodalarme/CryBits/releases/tag/0.8.0) [![CodeFactor](https://www.codefactor.io/repository/github/ricardodalarme/crybits/badge)](https://www.codefactor.io/repository/github/ricardodalarme/crybits) [![Join the chat at https://discord.gg/Ggt3KJV](https://img.shields.io/discord/699374914905571408?color=%237289DA&label=Discord&logoColor=white)](https://discord.gg/zuB9vhU) [![Community](https://camo.githubusercontent.com/5801d7158bceb0aad21b8a8065e3159cf598c2ec/68747470733a2f2f696d672e736869656c64732e696f2f62616467652f436f6d6d756e6974792d417363656e73696f6e25323047616d652532304465762d6f72616e6765)](https://www.ascensiongamedev.com/topic/2588-c-crybits-v071/)  
+[![Build Status](https://github.com/ricardodalarme/CryBits/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/ricardodalarme/CryBits/actions/workflows/build.yml) [![CodeFactor](https://www.codefactor.io/repository/github/ricardodalarme/crybits/badge)](https://www.codefactor.io/repository/github/ricardodalarme/crybits) [![Discord](https://img.shields.io/discord/699374914905571408?color=%237289DA&label=Discord&logoColor=white)](https://discord.gg/zuB9vhU)
 
-## Screenshots
 <p align="center">
-  <img src="https://i.ibb.co/34rgmYm/Post.jpg">
+  <img src="docs/images/game.png" alt="The sample village in the game window" width="800">
 </p>
 
-## Build Status
+## Try the sample game
 
-| Name  | Status |
-|:---|--------|
-| [Main (Nightly)](https://github.com/ricardodalarme/CryBits) | [![Build Status](https://github.com/ricardodalarme/CryBits/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/ricardodalarme/CryBits/actions/workflows/build.yml) |
-| [Stable](https://github.com/ricardodalarme/CryBits/tree/stable) | [![Build Status](https://github.com/ricardodalarme/CryBits/actions/workflows/build.yml/badge.svg?branch=stable)](https://github.com/ricardodalarme/CryBits/actions/workflows/build.yml) |
+You need the [.NET 11 SDK](https://dotnet.microsoft.com/download) and Git. From the repository root:
+
+```bash
+dotnet build CryBits.slnx -c Debug
+dotnet run --project src/CryBits.Cli -- build samples/StarterGame --output artifacts/game
+dotnet run --project src/CryBits.Client.App -- --game artifacts/game --single-player
+```
+
+Choose **Register**, create a character and press **Play**. [Run the sample game](docs/guides/run-the-sample.md) has the keys and how to play with other people.
+
+## Make your own game
+
+Open a game folder in the editor, starting with the sample:
+
+```bash
+dotnet run --project src/CryBits.Editor
+```
+
+A game is a folder of plain files; see [`samples/StarterGame`](samples/StarterGame/README.md). The [documentation](docs/README.md) has guides for combat, spells, quests, map events, effects, bosses and more. AI assistants can make and play a game too: see [the guide](docs/guides/ai-assistants.md).
+
+## What is in the repository
+
+| Folder | What it holds |
+|---|---|
+| `src/` | The engine: server, client, editor and command line |
+| `tests/` | Tests for every project, plus end-to-end and architecture tests |
+| `samples/` | The sample game |
+| `docs/` | Architecture, decisions, guides and roadmap |
 
 ## Contributing
 
-Pull requests are very welcome. You can check the project [roadmap page](https://github.com/ricardodalarme/CryBits/projects/) to check the planned resources to try to implement them. For other changes, please open an issue first to discuss what you would like to change. Bug fixes are always welcome too.
+Pull requests are very welcome. Please open an issue first to discuss larger changes. The rules for code are in [AGENTS.md](AGENTS.md), and `./eng/gates.sh` builds and runs every test.
 
-You can also help the project by donating. This is a great incentive to continue and it would help me a lot. In return for that, I promise to bring even more updates to CryBits.
+You can also help the project by donating.
 
 [![Donate](https://www.paypalobjects.com/en_US/i/btn/btn_donate_LG.gif)](https://www.paypal.com/cgi-bin/webscr?cmd=_s-xclick&hosted_button_id=8X5BJ9BRRALQE&source=url)
 
 ## Support
-For help you can access the [official project page](https://www.ascensiongamedev.com/topic/2588-c-crybits-v060/), start a discussion or even send me an [email](ricardoweasley@hotmail.com), I am always able to help!
+
+Ask on [Discord](https://discord.gg/zuB9vhU), open an issue or send me an [email](mailto:ricardoweasley@hotmail.com).
+
+## Licence
+
+[MIT](LICENSE). The sample game's art has [its own licence](samples/StarterGame/LICENSE-NinjaAdventure.txt).
