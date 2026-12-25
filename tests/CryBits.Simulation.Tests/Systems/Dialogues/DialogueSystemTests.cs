@@ -18,6 +18,25 @@ public sealed class DialogueSystemTests
 {
     /// <summary>An in-range interaction opens the first node whose condition holds and reports its offered choices.</summary>
     [Fact]
+    public void Talking_needs_the_player_to_face_the_npc()
+    {
+        var zone = new DialogueQuestZone(DialogueQuestTestKit.NewContent());
+        var player = zone.AddPlayer(1, new TilePosition(1, 1));
+        var speaker = zone.AddNpc(2, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
+
+        // The NPC stands to the right of the player, who looks away from it.
+        zone.Face(player, new TilePosition(0, 1));
+        zone.AddCommand(new InteractCommand(player, 1, speaker));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+        Assert.False(zone.World.Read<DialogueSession>(player).IsOpen);
+
+        zone.Face(player, new TilePosition(2, 1));
+        zone.AddCommand(new InteractCommand(player, 2, speaker));
+        zone.RunPhase(SystemPhase.Simulation, 2);
+        Assert.True(zone.World.Read<DialogueSession>(player).IsOpen);
+    }
+
+    [Fact]
     public void Interact_opens_the_dialogue_node_and_offers_its_choices()
     {
         var zone = new DialogueQuestZone(DialogueQuestTestKit.NewContent());

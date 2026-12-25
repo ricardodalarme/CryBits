@@ -277,8 +277,17 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
 
     private void Talk()
     {
-        var npc = Nearest(EntityKind.Npc);
-        if (NearestEvent() is { } use && (npc is null || use.Distance <= DistanceSquared(npc)))
+        if (_screens.Player is not { } self)
+        {
+            return;
+        }
+
+        // The predicted turn: the server has it before it reads the talk key.
+        var (from, facing) = _graph.Runtime.Prediction is { } predicted
+            ? (predicted.Position.World, predicted.Position.Facing)
+            : (self.Position.World, self.Position.Facing);
+        var npc = Nearest(entity => TalkFacing.Faces(from, facing, entity.Position.World), EntityKind.Npc);
+        if (NearestEvent(from, facing) is { } use && (npc is null || use.Distance <= DistanceSquared(npc)))
         {
             _screens.Context.Requests.Send(() => _graph.Session.UseEventAsync(use.Placement));
         }
@@ -357,7 +366,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
     }
 
     // The event in reach that answers the talk key, and how far the nearest tile of it is.
-    private (int Placement, long Distance)? NearestEvent()
+    private (int Placement, long Distance)? NearestEvent(WorldPosition from, Direction facing)
     {
         if (_screens.Player is not { } self
             || !_screens.Context.Content.Maps.TryGet(self.Events.Map, out var map))
@@ -389,6 +398,13 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
             long x = Math.Max(0, Math.Max(left - at.X, at.X - (left + ((long)placement.Width * WorldUnits.PerTile) - 1)));
             long y = Math.Max(0, Math.Max(top - at.Y, at.Y - (top + ((long)placement.Height * WorldUnits.PerTile) - 1)));
             var distance = (x * x) + (y * y);
+            var area = new WorldRect(
+                (int)left, (int)top, placement.Width * WorldUnits.PerTile, placement.Height * WorldUnits.PerTile);
+            if (!TalkFacing.Faces(from, facing, area))
+            {
+                continue;
+            }
+
             if (distance <= reach * reach && (best is null || distance < best.Value.Distance))
             {
                 best = (seen.Placement, distance);
@@ -398,7 +414,9 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
         return best;
     }
 
-    private ReplicaEntity? Nearest(params EntityKind[] kinds)
+    private ReplicaEntity? Nearest(params EntityKind[] kinds) => Nearest(static _ => true, kinds);
+
+    private ReplicaEntity? Nearest(Func<ReplicaEntity, bool> wanted, params EntityKind[] kinds)
     {
         if (_screens.Player is not { } self)
         {
@@ -410,7 +428,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
         foreach (ReplicaEntity entity in _graph.World.Entities)
         {
             var corpse = entity.Kind == EntityKind.Npc && entity.Vitals is { MaxHp: > 0, Hp: <= 0 };
-            if (corpse || entity.Key == self.Key || !kinds.Contains(entity.Kind))
+            if (corpse || entity.Key == self.Key || !kinds.Contains(entity.Kind) || !wanted(entity))
             {
                 continue;
             }

@@ -198,6 +198,7 @@ public sealed class PlayTools(PlaySession game)
                 break;
             }
 
+            await Walking.FaceAsync(game, who, Follow(who, npc), cancellationToken).ConfigureAwait(false);
             int before = game.With(() => who.InteractionChanges);
             int rejections = game.With(() => who.Rejections);
             await game.SendAsync(() => who.Session.InteractAsync(npc.Key, cancellationToken)).ConfigureAwait(false);
@@ -259,6 +260,7 @@ public sealed class PlayTools(PlaySession game)
         });
 
         var walked = await Walking.ToAsync(game, who, () => found.Tile.ToWorldCenter(), Walking.Beside, run: false, 30, cancellationToken).ConfigureAwait(false);
+        await Walking.FaceAsync(game, who, () => found.Tile.ToWorldCenter(), cancellationToken).ConfigureAwait(false);
         int rejections = game.With(() => who.Rejections);
         await game.SendAsync(() => who.Session.UseEventAsync(found.Index, cancellationToken)).ConfigureAwait(false);
         await PlaySession.UntilAsync(
@@ -834,6 +836,7 @@ public sealed class PlayTools(PlaySession game)
             throw new InvalidOperationException($"{who.Name} could not reach the trader: {walked}.");
         }
 
+        await Walking.FaceAsync(game, who, Follow(who, keeper), cancellationToken).ConfigureAwait(false);
         int before = game.With(() => who.InteractionChanges);
         int rejections = game.With(() => who.Rejections);
         await game.SendAsync(() => who.Session.InteractAsync(keeper.Key, cancellationToken)).ConfigureAwait(false);

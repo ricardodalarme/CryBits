@@ -440,6 +440,8 @@ public sealed class EventSceneTests
 
         public void Use(EntityHandle player)
         {
+            var map = World.Content.Maps.Items.Single(one => one.Definition.Id == World.World.Read<Position>(player).Map);
+            World.Face(player, map.Definition.Events[0].Position);
             World.AddCommand(new EventInteractCommand(player, 1, 0));
             Run(1);
         }

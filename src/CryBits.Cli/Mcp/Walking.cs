@@ -122,6 +122,35 @@ public static class Walking
         return tiles;
     }
 
+    /// <summary>Turns the player toward a spot, as the talk key needs.</summary>
+    /// <param name="game">The running game.</param>
+    /// <param name="player">The player to turn.</param>
+    /// <param name="goal">The spot to face, read while the game is paused.</param>
+    /// <param name="cancellationToken">Cancels the turn.</param>
+    public static async Task FaceAsync(
+        PlaySession game, Player player, Func<WorldPosition> goal, CancellationToken cancellationToken)
+    {
+        var heading = game.With(() =>
+        {
+            var from = player.Self!.Position.World;
+            var to = goal();
+            long x = to.X - from.X;
+            long y = to.Y - from.Y;
+            return Math.Abs(x) > Math.Abs(y)
+                ? (x < 0 ? Heading.Left : Heading.Right)
+                : (y < 0 ? Heading.Up : Heading.Down);
+        });
+        if (game.With(() => player.Self!.Position.Facing == heading.Facing))
+        {
+            return;
+        }
+
+        await game.SendAsync(() => player.Session.SendMoveAsync(heading, run: false, cancellationToken)).ConfigureAwait(false);
+        await PlaySession.UntilAsync(
+            () => game.With(() => player.Self!.Position.Facing == heading.Facing), 1, cancellationToken).ConfigureAwait(false);
+        await game.SendAsync(() => player.Session.SendMoveAsync(Heading.None, run: false, cancellationToken)).ConfigureAwait(false);
+    }
+
     /// <summary>Walks until the player is within <paramref name="reach"/> world units of the goal.</summary>
     /// <param name="game">The running game.</param>
     /// <param name="player">The player to walk.</param>

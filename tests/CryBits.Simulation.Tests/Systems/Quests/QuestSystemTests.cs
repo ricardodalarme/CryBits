@@ -419,6 +419,7 @@ public sealed class QuestSystemTests
         zone.AcceptQuest(traveller, errand);
 
         var speaker = zone.AddNpc(10, new TilePosition(1, 2), DialogueQuestTestKit.Speaker);
+        zone.Face(player, new TilePosition(1, 2));
         zone.AddCommand(new InteractCommand(player, 1, speaker));
         zone.RunPhase(SystemPhase.Simulation, 1);
         zone.AddCommand(new InteractCommand(player, 2, speaker));

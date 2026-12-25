@@ -1,3 +1,4 @@
+using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Determinism;
 using CryBits.Core.History;
 using CryBits.Content.Definitions;
@@ -142,7 +143,9 @@ public sealed class DialogueSystem : ISystem
             return;
         }
 
-        if (!Within(world.Read<Position>(actor), world.Read<Position>(npc), InteractionRange))
+        var from = world.Read<Position>(actor);
+        var to = world.Read<Position>(npc);
+        if (!Within(from, to, InteractionRange) || !TalkFacing.Faces(from.World, from.Facing, to.World))
         {
             Reject(context, actor, command.Sequence, CommandRejectionReason.OutOfRangeTarget);
             return;

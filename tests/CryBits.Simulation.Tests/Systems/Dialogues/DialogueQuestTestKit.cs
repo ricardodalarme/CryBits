@@ -583,7 +583,7 @@ internal sealed class DialogueQuestZone
         var handle = World.Create(CoreSystemTestKit.Key(key));
         var rules = Content.Rules;
         var placement = map ?? CoreSystemTestKit.Map;
-        var position = new Position(placement, tile.ToWorldCenter(), Direction.Down);
+        var position = new Position(placement, tile.ToWorldCenter(), Direction.Right);
 
         World.Add(handle, position);
         World.Add(handle, new MovementComponent(0, MovementMode.Walk, rules.Movement.WalkUnitsPerTick, Moving: false));
@@ -624,7 +624,7 @@ internal sealed class DialogueQuestZone
         var handle = World.Create(CoreSystemTestKit.Key(key));
         var rules = Content.Rules;
         var placement = map ?? CoreSystemTestKit.Map;
-        var position = new Position(placement, tile.ToWorldCenter(), Direction.Down);
+        var position = new Position(placement, tile.ToWorldCenter(), Direction.Right);
 
         World.Add(handle, position);
         World.Add(handle, new MovementComponent(0, MovementMode.Walk, rules.Movement.WalkUnitsPerTick, Moving: false));
@@ -681,6 +681,19 @@ internal sealed class DialogueQuestZone
         var position = World.Read<Position>(handle);
         using var write = World.Write<Position>(handle);
         write.Value = position with { World = tile.ToWorldCenter() };
+    }
+
+    /// <summary>Turns a character toward a tile, as a player does before the talk key.</summary>
+    internal void Face(EntityHandle handle, TilePosition tile)
+    {
+        var position = World.Read<Position>(handle);
+        var x = tile.ToWorldCenter().X - position.World.X;
+        var y = tile.ToWorldCenter().Y - position.World.Y;
+        var facing = Math.Abs(x) > Math.Abs(y)
+            ? (x < 0 ? Direction.Left : Direction.Right)
+            : (y < 0 ? Direction.Up : Direction.Down);
+        using var write = World.Write<Position>(handle);
+        write.Value = position with { Facing = facing };
     }
 
     /// <summary>Writes a quest into the first empty slot of a player's quest log.</summary>

@@ -125,12 +125,14 @@ public sealed class EventSystemTests
         var first = game.Join(1);
         var second = game.Join(2);
 
+        game.Face(first, Shared);
         game.World.AddCommand(new EventInteractCommand(first, 1, Shared));
         if (ticksLater > 0)
         {
             game.Run(ticksLater);
         }
 
+        game.Face(second, Shared);
         game.World.AddCommand(new EventInteractCommand(second, 1, Shared));
         game.Run(12);
 
@@ -221,6 +223,22 @@ public sealed class EventSystemTests
     }
 
     [Fact]
+    public void A_chest_behind_the_player_cannot_be_used()
+    {
+        var game = new Game(oneAtATime: false);
+        var player = game.Join(1);
+        using (var write = game.World.World.Write<Position>(player))
+        {
+            write.Value = write.Value with { Facing = Direction.Down };
+        }
+
+        game.World.AddCommand(new EventInteractCommand(player, 1, Chest));
+
+        Assert.Equal(CommandRejectionReason.OutOfRangeTarget, game.Run(1));
+        Assert.Equal(0, game.Gold(player));
+    }
+
+    [Fact]
     public void Events_out_of_reach_unknown_or_answered_out_of_turn_are_refused()
     {
         var game = new Game();
@@ -288,8 +306,18 @@ public sealed class EventSystemTests
             return refused;
         }
 
+        public void Face(EntityHandle player, int placement)
+        {
+            var map = World.Content.Maps.Items.Single(one => one.Definition.Id == World.World.Read<Position>(player).Map);
+            if (placement < map.Definition.Events.Length)
+            {
+                World.Face(player, map.Definition.Events[placement].Position);
+            }
+        }
+
         public CommandRejectionReason? Use(EntityHandle player, int placement)
         {
+            Face(player, placement);
             World.AddCommand(new EventInteractCommand(player, 1, placement));
             return Run(1);
         }

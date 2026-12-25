@@ -1,3 +1,4 @@
+using CryBits.Contracts.Movement.Free;
 using System.Collections.Immutable;
 using System.Globalization;
 using CryBits.Content.Catalogs;
@@ -333,11 +334,13 @@ public sealed class EventSystem : ISystem
             return;
         }
 
-        var from = context.World.Read<Position>(actor).World;
+        var position = context.World.Read<Position>(actor);
+        var from = position.World;
         var area = Area(placement);
         long dx = Math.Max(0, Math.Max(area.X - (long)from.X, from.X - (area.Right - 1)));
         long dy = Math.Max(0, Math.Max(area.Y - (long)from.Y, from.Y - (area.Bottom - 1)));
-        if ((dx * dx) + (dy * dy) > (long)InteractionRange * InteractionRange)
+        if ((dx * dx) + (dy * dy) > (long)InteractionRange * InteractionRange
+            || !TalkFacing.Faces(from, position.Facing, area))
         {
             Reject(context, actor, command.Sequence, CommandRejectionReason.OutOfRangeTarget);
             return;

@@ -415,12 +415,14 @@ public sealed partial class OnlineTwoPlayerTests
                     await JoinAsync(client, "chest_player", "Alice", ct);
                     await JoinAsync(other, "other_player", "Bruno", ct);
                     await WalkToAsync(client, new TilePosition(17, 13), ct);
+                    await FaceAsync(client, new TilePosition(16, 13).ToWorldCenter(), ct);
                     await UseAsync(client, chest, ct);
                     await WaitUntilAsync(() => Count(client, gold) == 75, client.Pump, ct);
                     await AnswerAsync(client, ct);
                     await WaitUntilAsync(() => PageOf(client, chest) == 1 && PageOf(other, chest) == 0, () => client.Pump() + other.Pump(), ct);
 
                     await WalkToAsync(client, new TilePosition(15, 21), ct);
+                    await FaceAsync(client, new TilePosition(15, 22).ToWorldCenter(), ct);
                     await client.UseEventAsync(lever, ct);
                     await WaitUntilAsync(() => PageOf(client, gate) == 1, client.Pump, ct);
                     await WaitUntilAsync(() => PageOf(other, gate) == 1, other.Pump, ct);
@@ -516,6 +518,7 @@ public sealed partial class OnlineTwoPlayerTests
             client.Pump();
         }
 
+        await FaceAsync(client, keeper.Position.World, ct);
         await client.InteractAsync(keeper.Key, ct);
         return (keeper, await NextAsync(client, events, ClientEventKind.DialogueShown, ct));
     }
@@ -544,6 +547,7 @@ public sealed partial class OnlineTwoPlayerTests
             client.Pump();
         }
 
+        await FaceAsync(client, keeper.Position.World, ct);
         await client.InteractAsync(keeper.Key, ct);
         ClientEvent dialogue = await NextAsync(client, events, ClientEventKind.DialogueShown, ct);
         Assert.Equal(0, dialogue.Amount);
@@ -868,6 +872,20 @@ public sealed partial class OnlineTwoPlayerTests
         return total;
     }
 
+    // The talk key uses only what the character faces.
+    private static async Task FaceAsync(LiveClientSession client, WorldPosition target, CancellationToken ct)
+    {
+        WorldPosition from = Self(client).Position.World;
+        int x = target.X - from.X;
+        int y = target.Y - from.Y;
+        Heading heading = Math.Abs(x) > Math.Abs(y)
+            ? (x < 0 ? Heading.Left : Heading.Right)
+            : (y < 0 ? Heading.Up : Heading.Down);
+        await client.SendMoveAsync(heading, run: false, ct);
+        await WaitUntilAsync(() => Self(client).Position.Facing == heading.Facing, client.Pump, ct);
+        await client.SendMoveAsync(Heading.None, run: false, ct);
+    }
+
     private static Task<ClientCommandResult> StepAsync(LiveClientSession client, WorldPosition to, CancellationToken ct)
     {
         WorldPosition from = Self(client).Position.World;
@@ -1065,6 +1083,7 @@ public sealed partial class OnlineTwoPlayerTests
                     alice.Pump();
                 }
 
+                await FaceAsync(alice, keeper.Position.World, shopDeadline.Token);
                 await alice.InteractAsync(keeper.Key, shopDeadline.Token);
                 ClientEvent dialogue = await NextAsync(alice, events, ClientEventKind.DialogueShown, shopDeadline.Token);
                 await alice.ChooseDialogueAsync(dialogue.Amount, 0, shopDeadline.Token);
