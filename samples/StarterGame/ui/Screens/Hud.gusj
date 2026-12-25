@@ -15141,7 +15141,7 @@
           "Name": "MapWindow.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 0.0
+          "ValueAsFloat": 40.0
         },
         {
           "Name": "MapWindow.Y",
@@ -15982,6 +15982,12 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "map.coords"
+        },
+        {
+          "Name": "MapMoreButton.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "map.more.visible"
         }
       ]
     }

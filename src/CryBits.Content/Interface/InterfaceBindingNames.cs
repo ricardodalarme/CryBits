@@ -197,6 +197,7 @@ public static class InterfaceBindingNames
         "hotbar.waiting",
         "inventory.waiting",
         "keybindings.waiting",
+        "map.more.visible",
         "minimap.visible",
         "party.waiting",
         "player.can_spend",

@@ -405,6 +405,7 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
         ArgumentNullException.ThrowIfNull(b);
         var texts = Context.Texts;
         b.Flags["window.map"] = () => IsOpen;
+        b.Flags["map.more.visible"] = () => Places().Count > PageSize;
         b.Values["map.coords"] = Coordinates;
         b.Values["map.hint"] = () => Current is { Minimap.Enabled: false }
             ? texts.Local("ui.map.none", "This place cannot be mapped.")
