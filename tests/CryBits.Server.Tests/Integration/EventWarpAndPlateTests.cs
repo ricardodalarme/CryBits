@@ -25,12 +25,19 @@ namespace CryBits.Server.Tests.Integration;
 public sealed class EventWarpAndPlateTests
 {
     private const string Gate = "gate";
+    private const string SelfSwitch = "self.down";
+    private const string Collapsed = "collapsed";
 
+    private static readonly Guid PlatePlacement = Guid.Parse("91000000-0000-4000-8000-000000000001");
+    private static readonly Guid OtherPlacement = Guid.Parse("91000000-0000-4000-8000-000000000002");
     private static readonly ZoneId SecondZone = new(Guid.Parse("12121212-1212-1212-1212-121212121212"));
     private static readonly MapId SecondMap = new(Guid.Parse("a2000000-0000-4000-8000-000000000001"));
     private static readonly TilePosition Spot = new(6, 6);
+    private static readonly TilePosition OtherSpot = new(7, 6);
+    private static readonly TilePosition OffSpot = new(5, 6);
     private static readonly TilePosition Destination = new(2, 2);
     private static readonly ContentId<EventDefinition> EventId = new(Guid.Parse("e9000000-0000-4000-8000-000000000001"));
+    private static readonly ContentId<EventDefinition> OtherEventId = new(Guid.Parse("e9000000-0000-4000-8000-000000000002"));
 
     [Fact]
     public async Task A_warp_effect_takes_a_player_to_a_map_of_another_zone()
@@ -94,6 +101,65 @@ public sealed class EventWarpAndPlateTests
         Assert.Equal(0, Switch(variables));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task A_pressure_plate_with_a_self_switch_releases_on_step_off_and_disconnect(bool disconnect)
+    {
+        var variables = new VariableStore();
+        var boundKey = $"e.{PlatePlacement:N}.down";
+        await using var harness = NewHarness(PressurePlate(SelfSwitch), variables);
+        harness.Tick();
+        SessionActor actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
+        harness.Tick();
+        EntityHandle player = actor.SpawnHandle;
+
+        StepOnto(harness, player, Spot);
+        TickTimes(harness, 4);
+        Assert.Equal(1, variables.GetNumber(VariableScope.World, Guid.Empty, boundKey));
+
+        if (disconnect)
+        {
+            actor.RequestAbort(SessionCloseReason.ClientRequest);
+        }
+        else
+        {
+            StepOnto(harness, player, OffSpot);
+        }
+
+        TickTimes(harness, 4);
+        Assert.Equal(0, variables.GetNumber(VariableScope.World, Guid.Empty, boundKey));
+    }
+
+    [Fact]
+    public async Task A_leave_only_event_and_a_lever_sharing_a_plate_switch_are_not_touched_on_map_entry()
+    {
+        var variables = new VariableStore();
+        _ = variables.SetNumber(VariableScope.World, Guid.Empty, Gate, 1);
+        await using var harness = NewHarness(
+            [PressurePlate(), CollapsingBridge(), Lever()],
+            [
+                new EventPlacement(PlatePlacement, EventId, Spot),
+                new EventPlacement(OtherPlacement, OtherEventId, OtherSpot),
+            ],
+            variables);
+        harness.Tick();
+        SessionActor actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
+        harness.Tick();
+        TickTimes(harness, 4);
+
+        // Neither the Leave-only bridge nor the lever's switch was altered just because a player entered.
+        Assert.Equal(0, variables.GetNumber(VariableScope.World, Guid.Empty, Collapsed));
+        Assert.Equal(1, Switch(variables));
+
+        // Walking onto and off the Leave-only bridge still triggers its Leave page normally.
+        StepOnto(harness, actor.SpawnHandle, OtherSpot);
+        TickTimes(harness, 4);
+        StepOnto(harness, actor.SpawnHandle, OffSpot);
+        TickTimes(harness, 4);
+        Assert.Equal(1, variables.GetNumber(VariableScope.World, Guid.Empty, Collapsed));
+    }
+
     private static long Switch(VariableStore variables) =>
         variables.GetNumber(VariableScope.World, Guid.Empty, Gate);
 
@@ -105,10 +171,10 @@ public sealed class EventWarpAndPlateTests
         }
     }
 
-    private static void StepOnto(OnlineServerHarness harness, EntityHandle player)
+    private static void StepOnto(OnlineServerHarness harness, EntityHandle player, TilePosition? tile = null)
     {
         Position before = harness.Zone.World.Read<Position>(player);
-        Position to = before with { World = Spot.ToWorldCenter() };
+        Position to = before with { World = (tile ?? Spot).ToWorldCenter() };
         harness.Zone.Spatial.Move(player, before, to, collidable: false);
         using var write = harness.Zone.World.Write<Position>(player);
         write.Value = to;
@@ -127,14 +193,20 @@ public sealed class EventWarpAndPlateTests
         return EntityHandle.None;
     }
 
-    private static OnlineServerHarness NewHarness(EventDefinition definition, VariableStore variables)
+    private static OnlineServerHarness NewHarness(EventDefinition definition, VariableStore variables) =>
+        NewHarness([definition], [new EventPlacement(PlatePlacement, definition.Id, Spot)], variables);
+
+    private static OnlineServerHarness NewHarness(
+        ImmutableArray<EventDefinition> definitions,
+        ImmutableArray<EventPlacement> placements,
+        VariableStore variables)
     {
         ContentSnapshot basic = OnlineServerHarness.BuildContent();
         MapContent source = basic.Maps.Get(TestData.Map);
         var village = new MapContent(
             source.Definition with
             {
-                Events = [new EventPlacement(Guid.Parse("91000000-0000-4000-8000-000000000001"), definition.Id, Spot)],
+                Events = placements,
             },
             source.Chunks);
         var wilds = new MapContent(
@@ -143,7 +215,7 @@ public sealed class EventWarpAndPlateTests
         var content = new ContentSnapshot(
             basic.Revision,
             basic.SchemaVersion,
-            basic.Definitions with { Events = new DefinitionCatalog<EventDefinition>([definition]) },
+            basic.Definitions with { Events = new DefinitionCatalog<EventDefinition>(definitions) },
             new MapCatalog([village, wilds]),
             basic.Assets,
             basic.Rules,
@@ -176,9 +248,9 @@ public sealed class EventWarpAndPlateTests
         ],
     };
 
-    private static EventDefinition PressurePlate()
+    private static EventDefinition PressurePlate(string key = Gate)
     {
-        var isOn = new VariableCondition(Gate, VariableScope.World);
+        var isOn = new VariableCondition(key, VariableScope.World);
         return new()
         {
             Id = EventId,
@@ -192,7 +264,7 @@ public sealed class EventWarpAndPlateTests
                     Layer = EventLayer.Below,
                     Commands =
                     [
-                        new EffectsCommand([new SetVariableEffect(Gate, VariableScope.World, VariableOperation.Set, 1)]),
+                        new EffectsCommand([new SetVariableEffect(key, VariableScope.World, VariableOperation.Set, 1)]),
                     ],
                 },
                 new EventPage
@@ -203,10 +275,46 @@ public sealed class EventWarpAndPlateTests
                     Layer = EventLayer.Below,
                     Commands =
                     [
-                        new EffectsCommand([new SetVariableEffect(Gate, VariableScope.World, VariableOperation.Set, 0)]),
+                        new EffectsCommand([new SetVariableEffect(key, VariableScope.World, VariableOperation.Set, 0)]),
                     ],
                 },
             ],
         };
     }
+
+    private static EventDefinition CollapsingBridge() => new()
+    {
+        Id = OtherEventId,
+        Name = new("event.bridge.name"),
+        Pages =
+        [
+            new EventPage
+            {
+                Trigger = EventTrigger.Leave,
+                Blocks = false,
+                Layer = EventLayer.Below,
+                Commands =
+                [
+                    new EffectsCommand([new SetVariableEffect(Collapsed, VariableScope.World, VariableOperation.Set, 1)]),
+                ],
+            },
+        ],
+    };
+
+    private static EventDefinition Lever() => new()
+    {
+        Id = new ContentId<EventDefinition>(Guid.Parse("e9000000-0000-4000-8000-000000000003")),
+        Name = new("event.lever.name"),
+        Pages =
+        [
+            new EventPage
+            {
+                Blocks = true,
+                Commands =
+                [
+                    new EffectsCommand([new SetVariableEffect(Gate, VariableScope.World, VariableOperation.Set, 1)]),
+                ],
+            },
+        ],
+    };
 }

@@ -270,6 +270,11 @@ public static class ReadyObjects
             return ([], "The delay must be between 1 and 86400 seconds.");
         }
 
+        if (form.Kind == ReadyObjectKind.RespawnShrine && !map.Copy.IsShared)
+        {
+            return ([], "A respawn shrine cannot stand on a private or party-copy map.");
+        }
+
         if (UsesTarget(form.Kind))
         {
             if (!content.Maps.TryGet(form.TargetMap, out var targetMap)
@@ -543,11 +548,8 @@ public static class ReadyObjects
 
         var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>();
         edits.Add(new RemoveEventPlacementEdit(map.Id, placement.Key));
-        var shared = content.Maps.Items
-            .SelectMany(static other => other.Definition.Events)
-            .Any(other => other.Event == placement.Event && other.Key != placement.Key);
-        // An event the maker renamed is one of their own objects, and stays for the next copy.
-        if (shared
+        // An event another map, command or object still names, or one the maker renamed, stays.
+        if (IsEventUsedElsewhere(content, map, placement)
             || !content.Definitions.Events.TryGet(placement.Event, out var definition)
             || !StillUnnamed(content, definition))
         {
@@ -882,6 +884,33 @@ public static class ReadyObjects
         }
 
         return keys;
+    }
+
+    private static bool IsEventUsedElsewhere(
+        ContentSnapshot content,
+        MapDefinition map,
+        EventPlacement removedPlacement)
+    {
+        var updatedMaps = content.Maps.Items.Select(existing =>
+            existing.Definition.Id == map.Id
+                ? new MapContent(
+                    existing.Definition with
+                    {
+                        Events = [.. existing.Definition.Events.Where(other => other.Key != removedPlacement.Key)],
+                    },
+                    existing.Chunks)
+                : existing);
+        var withoutPlacement = new ContentSnapshot(
+            content.Revision,
+            content.SchemaVersion,
+            content.Definitions,
+            new MapCatalog(updatedMaps),
+            content.Assets,
+            content.Rules,
+            content.Localization);
+        var selfId = removedPlacement.Event.Value.ToString("D");
+        return ContentProject.UsesOfDefinition(withoutPlacement, removedPlacement.Event)
+            .Any(usage => !(usage.Kind == "event" && string.Equals(usage.Id, selfId, StringComparison.OrdinalIgnoreCase)));
     }
 
     private static bool IsKeyUsedElsewhere(

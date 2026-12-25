@@ -104,7 +104,8 @@ public sealed partial class EventSystem : ISystem
     private readonly Dictionary<(Guid Placement, EventPage Page), ImmutableArray<Condition>> _pageConditions = [];
     private readonly List<EventView> _views = [];
     private readonly List<EntityKey> _gone = [];
-    private readonly Dictionary<Guid, EventPage> _held = [];
+    private readonly Dictionary<Guid, ImmutableArray<string>> _held = [];
+    private readonly Dictionary<Guid, ImmutableArray<string>> _plateSwitches = [];
     private readonly HashSet<MapId> _looked = [];
     private readonly List<Guid> _released = [];
     private ContentSnapshot? _content;
@@ -112,6 +113,7 @@ public sealed partial class EventSystem : ISystem
     private readonly IInventoryReservationQuery? _reservations;
     private readonly IItemHistoryJournal? _history;
     private readonly IGameDay? _day;
+    private readonly CryBits.Simulation.Zones.ZoneCopy? _copy;
 
     /// <summary>Initializes the system.</summary>
     /// <param name="variables">Where switches, variables and running events are kept.</param>
@@ -120,17 +122,20 @@ public sealed partial class EventSystem : ISystem
     /// <param name="reservations">The trade reservations, so finishing a quest cannot take an offered item.</param>
     /// <param name="history">The item history port, or <see langword="null"/> when history is off.</param>
     /// <param name="day">Optional game day provider for daily event conditions.</param>
+    /// <param name="copy">The map this zone is a private or party copy of, or <see langword="null"/> for a shared zone.</param>
     public EventSystem(
         VariableStore? variables = null,
         IPartyQuery? parties = null,
         EventStage? stage = null,
         IInventoryReservationQuery? reservations = null,
         IItemHistoryJournal? history = null,
-        IGameDay? day = null)
+        IGameDay? day = null,
+        CryBits.Simulation.Zones.ZoneCopy? copy = null)
     {
         _reservations = reservations;
         _history = history;
         _day = day;
+        _copy = copy;
         _stage = stage ?? new EventStage();
         _variables = variables ?? new VariableStore();
         _parties = parties;
@@ -146,6 +151,7 @@ public sealed partial class EventSystem : ISystem
             _programs.Clear();
             _pageConditions.Clear();
             _held.Clear();
+            _plateSwitches.Clear();
             _looked.Clear();
         }
 
@@ -662,6 +668,11 @@ public sealed partial class EventSystem : ISystem
             if (inside)
             {
                 session.Standing.Add(placement.Key);
+                var plateSwitches = PlateSwitches(context.Content, placement);
+                if (!plateSwitches.IsEmpty && (!arrived || AnySwitchActive(plateSwitches)))
+                {
+                    HoldPlate(placement.Key, plateSwitches);
+                }
             }
             else
             {
@@ -670,9 +681,7 @@ public sealed partial class EventSystem : ISystem
 
             // Arriving on an event does not set it off: only walking onto or off it does. What a release
             // page does is not this player's to do: it happens when the last one is gone.
-            if ((!inside
-                    && context.Content.Definitions.Events.TryGet(placement.Event, out var left)
-                    && ReleasePage(left) is not null)
+            if ((!inside && !PlateSwitches(context.Content, placement).IsEmpty)
                 || arrived
                 || views.PageOf(index) is not (>= 0 and var page)
                 || !context.Content.Definitions.Events.TryGet(placement.Event, out var definition)
@@ -686,55 +695,321 @@ public sealed partial class EventSystem : ISystem
         }
     }
 
-    // A page run on leaving that only sets world switches, asking nothing but how those switches stand,
-    // describes what holds while someone stands there.
-    private static EventPage? ReleasePage(EventDefinition definition)
+    // A plate holds world switches while stood on: an earlier Enter page sets them to non-zero, and a later
+    // Leave page conditioned on those switches sets the same switches back to zero without delay.
+    private ImmutableArray<string> PlateSwitches(ContentSnapshot content, EventPlacement placement)
     {
-        foreach (var page in definition.Pages)
+        if (_plateSwitches.TryGetValue(placement.Key, out var cached))
         {
-            if (page.Trigger == EventTrigger.Leave
-                && !page.Commands.IsDefaultOrEmpty
-                && page.Commands.All(static command => command is EffectsCommand effects
-                    && effects.Effects.All(static effect => effect is SetVariableEffect
-                    {
-                        Scope: VariableScope.World,
-                        Operation: VariableOperation.Set,
-                        AmountFormula: null,
-                    }))
-                && page.Conditions.All(condition => condition is VariableCondition { Scope: VariableScope.World } check
-                    && Writes(page, check.Key)))
-            {
-                return page;
-            }
+            return cached;
         }
 
-        return null;
+        var bound = ImmutableArray<string>.Empty;
+        if (content.Definitions.Events.TryGet(placement.Event, out var definition)
+            && TryGetRawPlateSwitches(definition, out var rawKeys))
+        {
+            var builder = ImmutableArray.CreateBuilder<string>(rawKeys.Length);
+            foreach (var raw in rawKeys)
+            {
+                var key = EventSelf.Key(raw, placement.Key);
+                if (!builder.Contains(key, StringComparer.Ordinal))
+                {
+                    builder.Add(key);
+                }
+            }
+
+            bound = builder.ToImmutable();
+        }
+
+        _plateSwitches[placement.Key] = bound;
+        return bound;
     }
 
-    // Who is on a plate is looked at, not remembered from their steps, so that leaving by disconnect, warp
-    // or death releases it too. A map is also looked at once when its first player arrives, which releases
-    // what was held when the server or the zone stopped.
-    private void Release(in SystemContext context)
+    private static bool TryGetRawPlateSwitches(EventDefinition definition, out ImmutableArray<string> keys)
     {
-        foreach (var actor in context.World.Query<EventViews>())
+        keys = [];
+        for (var index = 1; index < definition.Pages.Length; index++)
         {
-            if (!context.World.Has<Position>(actor)
-                || !context.Content.Maps.TryGet(context.World.Read<Position>(actor).Map, out var content))
+            var page = definition.Pages[index];
+            if (page.Trigger != EventTrigger.Leave
+                || page.Commands.IsDefaultOrEmpty
+                || page.Conditions.IsDefaultOrEmpty
+                || !OnlyPlainWorldSets(page, zero: true))
             {
                 continue;
             }
 
-            var map = content.Definition;
-            var first = _looked.Add(map.Id);
-            foreach (var placement in map.Events)
+            var conditionsMatch = true;
+            foreach (var condition in page.Conditions)
             {
-                if (context.Content.Definitions.Events.TryGet(placement.Event, out var definition)
-                    && ReleasePage(definition) is { } page
-                    && (first || IsStoodOn(placement.Key)))
+                if (condition is not VariableCondition
+                    {
+                        Scope: VariableScope.World,
+                        OtherKey: null,
+                    } check
+                    || !IsActiveSwitchCheck(check)
+                    || !WritesPlainWorldSet(page, check.Key, zero: true))
                 {
-                    _held[placement.Key] = page;
+                    conditionsMatch = false;
+                    break;
                 }
             }
+
+            if (!conditionsMatch)
+            {
+                continue;
+            }
+
+            var rawBuilder = ImmutableArray.CreateBuilder<string>();
+            foreach (var command in page.Commands)
+            {
+                foreach (var effect in ((EffectsCommand)command).Effects)
+                {
+                    var key = ((SetVariableEffect)effect).Key;
+                    if (!rawBuilder.Contains(key, StringComparer.Ordinal))
+                    {
+                        rawBuilder.Add(key);
+                    }
+                }
+            }
+
+            if (rawBuilder.Count == 0 || !EarlierEnterSetsAll(definition, index, page.Conditions, rawBuilder))
+            {
+                continue;
+            }
+
+            keys = rawBuilder.ToImmutable();
+            return true;
+        }
+
+        return false;
+    }
+
+    private static bool OnlyPlainWorldSets(EventPage page, bool zero)
+    {
+        foreach (var command in page.Commands)
+        {
+            if (command is not EffectsCommand { Effects.IsDefaultOrEmpty: false } effects)
+            {
+                return false;
+            }
+
+            foreach (var effect in effects.Effects)
+            {
+                if (effect is not SetVariableEffect
+                    {
+                        Scope: VariableScope.World,
+                        Operation: VariableOperation.Set,
+                        AmountFormula: null,
+                        DelayTicks: 0,
+                        RepeatCount: 0,
+                        ChancePercent: 100,
+                        Target: EffectTarget.Target,
+                        Conditions.IsDefaultOrEmpty: true,
+                    } set
+                    || (zero ? set.Value != 0 : set.Value == 0))
+                {
+                    return false;
+                }
+            }
+        }
+
+        return true;
+    }
+
+    private static bool WritesPlainWorldSet(EventPage page, string key, bool zero)
+    {
+        foreach (var command in page.Commands)
+        {
+            if (command is not EffectsCommand effects)
+            {
+                continue;
+            }
+
+            foreach (var effect in effects.Effects)
+            {
+                if (effect is SetVariableEffect
+                    {
+                        Scope: VariableScope.World,
+                        Operation: VariableOperation.Set,
+                        AmountFormula: null,
+                        DelayTicks: 0,
+                        RepeatCount: 0,
+                        ChancePercent: 100,
+                        Target: EffectTarget.Target,
+                        Conditions.IsDefaultOrEmpty: true,
+                    } set
+                    && set.Key == key
+                    && (zero ? set.Value == 0 : set.Value != 0))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private static bool IsActiveSwitchCheck(VariableCondition check) => check.Operator switch
+    {
+        ComparisonOperator.Equal => check.Value != 0,
+        ComparisonOperator.NotEqual => check.Value == 0,
+        ComparisonOperator.Greater => check.Value >= 0,
+        ComparisonOperator.GreaterOrEqual => check.Value >= 1,
+        _ => false,
+    };
+
+    private static bool EarlierEnterSetsAll(
+        EventDefinition definition,
+        int beforeIndex,
+        ImmutableArray<Condition> conditions,
+        ImmutableArray<string>.Builder keys)
+    {
+        for (var earlier = 0; earlier < beforeIndex; earlier++)
+        {
+            var enter = definition.Pages[earlier];
+            if (enter.Trigger != EventTrigger.Enter)
+            {
+                continue;
+            }
+
+            var all = true;
+            foreach (var key in keys)
+            {
+                if (!TryReadPlainWorldSet(enter, key, out var written) || written == 0)
+                {
+                    all = false;
+                    break;
+                }
+
+                foreach (var condition in conditions)
+                {
+                    if (condition is VariableCondition check
+                        && string.Equals(check.Key, key, StringComparison.Ordinal)
+                        && check.Operator == ComparisonOperator.Equal
+                        && written != check.Value)
+                    {
+                        all = false;
+                        break;
+                    }
+                }
+
+                if (!all)
+                {
+                    break;
+                }
+            }
+
+            if (all)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool TryReadPlainWorldSet(EventPage page, string key, out long value)
+    {
+        foreach (var command in page.Commands)
+        {
+            if (command is not EffectsCommand effects)
+            {
+                continue;
+            }
+
+            foreach (var effect in effects.Effects)
+            {
+                if (effect is SetVariableEffect
+                    {
+                        Scope: VariableScope.World,
+                        Operation: VariableOperation.Set,
+                        AmountFormula: null,
+                        DelayTicks: 0,
+                        RepeatCount: 0,
+                        ChancePercent: 100,
+                        Target: EffectTarget.Target,
+                        Conditions.IsDefaultOrEmpty: true,
+                    } set
+                    && string.Equals(set.Key, key, StringComparison.Ordinal))
+                {
+                    value = set.Value;
+                    return true;
+                }
+            }
+        }
+
+        value = 0;
+        return false;
+    }
+
+    private static string HoldKey(Guid placement) =>
+        string.Create(CultureInfo.InvariantCulture, $"e.{placement:N}.__held");
+
+    private void HoldPlate(Guid placement, ImmutableArray<string> switches)
+    {
+        if (!_held.ContainsKey(placement))
+        {
+            _held[placement] = switches;
+            if (_copy is null)
+            {
+                _ = _variables.SetNumber(VariableScope.World, Guid.Empty, HoldKey(placement), 1);
+            }
+        }
+    }
+
+    private bool AnySwitchActive(ImmutableArray<string> switches)
+    {
+        foreach (var key in switches)
+        {
+            if (_variables.GetNumber(VariableScope.World, Guid.Empty, key) != 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // Who is on a plate is looked at, not remembered from their steps, so that leaving by disconnect, warp
+    // or death releases it too. A shared map is also looked at once when its first player arrives, which
+    // releases a plate that was held when the server or the zone stopped without touching levers.
+    private void Release(in SystemContext context)
+    {
+        if (_copy is null)
+        {
+            foreach (var actor in context.World.Query<EventViews>())
+            {
+                if (!context.World.Has<Position>(actor)
+                    || !context.Content.Maps.TryGet(context.World.Read<Position>(actor).Map, out var content)
+                    || !_looked.Add(content.Definition.Id))
+                {
+                    continue;
+                }
+
+                foreach (var placement in content.Definition.Events)
+                {
+                    var switches = PlateSwitches(context.Content, placement);
+                    if (switches.IsEmpty)
+                    {
+                        continue;
+                    }
+
+                    if (IsStoodOn(placement.Key))
+                    {
+                        HoldPlate(placement.Key, switches);
+                    }
+                    else if (ShouldRecoverStuckPlate(context.Content, placement.Key, switches))
+                    {
+                        _held[placement.Key] = switches;
+                    }
+                }
+            }
+        }
+
+        if (_held.Count == 0)
+        {
+            return;
         }
 
         _released.Clear();
@@ -748,21 +1023,192 @@ public sealed partial class EventSystem : ISystem
 
         foreach (var placement in _released)
         {
-            var page = _held[placement];
+            var switches = _held[placement];
             _held.Remove(placement);
-            foreach (var command in page.Commands)
+            if (_copy is null)
             {
-                foreach (var effect in ((EffectsCommand)command).Effects)
+                _ = _variables.SetNumber(VariableScope.World, Guid.Empty, HoldKey(placement), 0);
+            }
+
+            foreach (var key in switches)
+            {
+                if (!IsHeldByAnotherPlate(context.Content, placement, key))
                 {
-                    // Another plate of the same switch may still be stood on.
-                    var set = (SetVariableEffect)effect;
-                    if (!_held.Any(other => IsStoodOn(other.Key) && Writes(other.Value, set.Key)))
-                    {
-                        _ = _variables.SetNumber(VariableScope.World, Guid.Empty, set.Key, set.Value);
-                    }
+                    _ = _variables.SetNumber(VariableScope.World, Guid.Empty, key, 0);
                 }
             }
         }
+    }
+
+    private bool IsHeldByAnotherPlate(ContentSnapshot content, Guid releasingPlacement, string boundKey)
+    {
+        foreach (var (otherPlacement, otherSwitches) in _held)
+        {
+            if (otherPlacement != releasingPlacement
+                && IsStoodOn(otherPlacement)
+                && ContainsOrdinal(otherSwitches, boundKey))
+            {
+                return true;
+            }
+        }
+
+        if (_copy is not null)
+        {
+            return false;
+        }
+
+        foreach (var map in content.Maps.Items)
+        {
+            if (!map.Definition.Copy.IsShared)
+            {
+                continue;
+            }
+
+            foreach (var other in map.Definition.Events)
+            {
+                if (other.Key != releasingPlacement
+                    && ContainsOrdinal(PlateSwitches(content, other), boundKey)
+                    && _variables.GetNumber(VariableScope.World, Guid.Empty, HoldKey(other.Key)) != 0)
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    private bool ShouldRecoverStuckPlate(ContentSnapshot content, Guid placement, ImmutableArray<string> switches)
+    {
+        if (_variables.GetNumber(VariableScope.World, Guid.Empty, HoldKey(placement)) != 0)
+        {
+            return true;
+        }
+
+        foreach (var key in switches)
+        {
+            if (_variables.GetNumber(VariableScope.World, Guid.Empty, key) != 0
+                && !NonPlateWritesWorldKey(content, key))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool NonPlateWritesWorldKey(ContentSnapshot content, string boundKey)
+    {
+        foreach (var map in content.Maps.Items)
+        {
+            foreach (var placement in map.Definition.Events)
+            {
+                if (!PlateSwitches(content, placement).IsEmpty
+                    || !content.Definitions.Events.TryGet(placement.Event, out var definition))
+                {
+                    continue;
+                }
+
+                if (EventWritesWorldKey(definition, placement.Key, boundKey))
+                {
+                    return true;
+                }
+            }
+        }
+
+        foreach (var definition in content.Definitions.Events.Items)
+        {
+            if (TryGetRawPlateSwitches(definition, out _))
+            {
+                continue;
+            }
+
+            if (EventWritesWorldKey(definition, definition.Id.Value, boundKey))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool EventWritesWorldKey(EventDefinition definition, Guid placement, string boundKey)
+    {
+        foreach (var page in definition.Pages)
+        {
+            if (CommandsWriteWorldKey(page.Commands, placement, boundKey))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool CommandsWriteWorldKey(ImmutableArray<EventCommand> commands, Guid placement, string boundKey)
+    {
+        if (commands.IsDefaultOrEmpty)
+        {
+            return false;
+        }
+
+        foreach (var command in commands)
+        {
+            switch (command)
+            {
+                case EffectsCommand effects:
+                    foreach (var effect in effects.Effects)
+                    {
+                        if (effect is SetVariableEffect { Scope: VariableScope.World } set
+                            && string.Equals(EventSelf.Key(set.Key, placement), boundKey, StringComparison.Ordinal))
+                        {
+                            return true;
+                        }
+                    }
+
+                    break;
+                case IfCommand branch:
+                    if (CommandsWriteWorldKey(branch.Then, placement, boundKey)
+                        || CommandsWriteWorldKey(branch.Else, placement, boundKey))
+                    {
+                        return true;
+                    }
+
+                    break;
+                case ChoicesCommand question:
+                    foreach (var choice in question.Choices)
+                    {
+                        if (CommandsWriteWorldKey(choice.Commands, placement, boundKey))
+                        {
+                            return true;
+                        }
+                    }
+
+                    break;
+                case RepeatCommand loop:
+                    if (CommandsWriteWorldKey(loop.Commands, placement, boundKey))
+                    {
+                        return true;
+                    }
+
+                    break;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ContainsOrdinal(ImmutableArray<string> values, string target)
+    {
+        foreach (var value in values)
+        {
+            if (string.Equals(value, target, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private bool IsStoodOn(Guid placement)
@@ -777,9 +1223,6 @@ public sealed partial class EventSystem : ISystem
 
         return false;
     }
-
-    private static bool Writes(EventPage page, string key) => page.Commands.Any(command =>
-        ((EffectsCommand)command).Effects.Any(effect => ((SetVariableEffect)effect).Key == key));
 
     private void Advance(
         in SystemContext context,

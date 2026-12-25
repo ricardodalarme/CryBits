@@ -242,7 +242,8 @@ public sealed class RpgServer : IServerModule
                     Optional<EventStage>(services),
                     Require<TradeRegistry>(services),
                     Optional<IItemHistoryJournal>(services),
-                    Optional<IGameDay>(services)),
+                    Optional<IGameDay>(services),
+                    Optional<ZoneCopy>(services)),
                 name: "rpg.events"),
             static s => s.AddSystem(
                 services => new EventTriggerSystem(Optional<VariableStore>(services)), name: "rpg.event_triggers"),

@@ -284,6 +284,8 @@ public sealed partial class MapEditorViewModel : EditorModuleViewModel, IMapCanv
         {
             if (SetProperty(ref _activeTool, value))
             {
+                _pickReturnsTo = MapId.Empty;
+                _pickForObject = false;
                 // The collision tool shows the blocked tiles.
                 OnPropertyChanged(nameof(ActiveToolIndex));
                 InvalidateFrame();

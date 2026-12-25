@@ -189,6 +189,30 @@ public sealed class EffectValidationTests
         Assert.Contains("mygame.unknown", diagnostic.Message, StringComparison.Ordinal);
     }
 
+    /// <summary>A respawn place on a private or party-copy map is rejected at validation time.</summary>
+    [Fact]
+    public void Set_respawn_effect_on_copied_map_is_rejected()
+    {
+        var baseSnapshot = ValidationTestData.CreateSnapshot();
+        var map = baseSnapshot.Maps.Items[0];
+        var copiedMap = new CryBits.Content.Maps.MapContent(
+            map.Definition with { Copy = new CryBits.Content.Maps.MapCopyRule { Kind = CryBits.Content.Maps.MapCopies.Party } },
+            map.Chunks);
+        var item = ValidationTestData.CreateItem() with
+        {
+            Effects = [new SetRespawnEffect(copiedMap.Definition.Id, new CryBits.Core.Math.TilePosition(1, 1))],
+        };
+        var snapshot = ValidationTestData.CreateSnapshot(items: [item], maps: [copiedMap]);
+
+        var report = ContentValidator.Validate(snapshot);
+
+        ValidationAssertions.AssertContains(
+            report,
+            ValidationCodes.InvalidEffect,
+            DiagnosticSeverity.Error,
+            FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}"));
+    }
+
     private sealed record CustomEffect(int Power) : Effect
     {
         public override string Type => "mygame.custom";
