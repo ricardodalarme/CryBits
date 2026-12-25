@@ -46,3 +46,17 @@ game and nothing is slower.
 | Character flashes (ms) | The one it happens to flashes white; off with reduced flashing |
 
 A status with a color tints the character while it lasts.
+
+## Making an effect
+
+Definitions, then Effects. The picture on the right plays what you are editing, with the code
+the game uses, and starts over after every change. Nothing you choose above it is saved.
+
+- **New from preset** adds a ready-made effect (fire, ice, heal, slash, level up, dust, rain
+  splash, explosion, poison cloud, smoke). They need no picture files. **Duplicate** copies one.
+- **Play as** shows it once, held while something lasts, or flying as a shot.
+- **Behind** chooses grass, a light or dark floor, night (to see lights) or the starting map.
+- Drag the time line to look at one moment; turn the wheel over the picture to zoom.
+- **Cost** says how many pieces it has. **Used by** says where it is chosen.
+
+The preview is silent. "Turns with character" expects a picture drawn facing right.
