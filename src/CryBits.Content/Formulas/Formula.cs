@@ -858,7 +858,8 @@ public sealed class Formula
             {
                 var dotPos = _index;
                 _index++;
-                if (_index >= text.Length || !(char.IsAsciiLetterLower(text[_index]) || text[_index] == '_'))
+                if (_index >= text.Length
+                    || !(char.IsAsciiLetterLower(text[_index]) || char.IsAsciiDigit(text[_index]) || text[_index] == '_'))
                 {
                     Fail("formula.invalid_identifier", "Expected an identifier segment after '.'.", dotPos, 1);
                     return null;

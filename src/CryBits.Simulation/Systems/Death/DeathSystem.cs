@@ -78,6 +78,7 @@ namespace CryBits.Simulation.Systems.Death;
         typeof(EquipmentState),
         typeof(CustomVitals),
         typeof(PendingLevelReward),
+        typeof(EventViews),
     ],
     Writes = [
         typeof(CustomVitals),
@@ -345,9 +346,12 @@ public sealed class DeathSystem : ISystem
             var spawn = world.Read<SpawnComponent>(handle);
             if (spawn.RespawnAtTick == WaitNotStarted)
             {
+                var place = ResolveReturnPlace(context, world, handle);
                 using var write = world.Write<SpawnComponent>(handle);
                 write.Value = spawn with
                 {
+                    SpawnMap = place.Map,
+                    SpawnTile = place.Position,
                     RespawnAtTick = RespawnTick(
                         context.Tick.Tick.Value, context.Content.Rules.Death.RespawnSeconds, context.Tick.Rate.Hertz),
                 };
@@ -583,7 +587,7 @@ public sealed class DeathSystem : ISystem
     }
 
     /// <summary>Writes or stages the player respawn binding.</summary>
-    private static void SchedulePlayerRespawn(
+    private void SchedulePlayerRespawn(
         in SystemContext context,
         World world,
         EntityHandle handle,
@@ -594,12 +598,9 @@ public sealed class DeathSystem : ISystem
         var spawnTile = position.Tile;
         MapId spawnMap = default;
 
-        if (world.Has<PlayerProfile>(handle)
-            && context.Content.Definitions.Classes.TryGet(
-                world.Read<PlayerProfile>(handle).Class,
-                out var definition))
+        if (world.Has<PlayerProfile>(handle))
         {
-            var place = DeathPenalty.ReturnPlace(DeathMap(context, world, handle), definition);
+            var place = ResolveReturnPlace(context, world, handle);
             spawnTile = place.Position;
             spawnMap = place.Map;
         }
@@ -791,6 +792,34 @@ public sealed class DeathSystem : ISystem
         context.Structural?.AddComponent(new AddComponentCommand<ZoneTransfer>(handle, transfer));
     }
 
+    private WarpTarget ResolveReturnPlace(in SystemContext context, World world, EntityHandle handle)
+    {
+        var position = world.Read<Position>(handle);
+        if (!context.Content.Definitions.Classes.TryGet(
+                world.Read<PlayerProfile>(handle).Class,
+                out var definition))
+        {
+            return new WarpTarget(default, position.Tile, position.Facing);
+        }
+
+        var deathMap = DeathMap(context, world, handle);
+        if (deathMap?.Death.Respawn is { } forced)
+        {
+            return forced;
+        }
+
+        if (_variables is not null
+            && RespawnPlace.TryGet(_variables, world.Entities.Key(handle), out var boundMap, out var boundTile)
+            && context.Content.Maps.TryGet(boundMap, out var target)
+            && target.Definition.Contains(boundTile)
+            && target.Definition.Copy.IsShared)
+        {
+            return new WarpTarget(boundMap, boundTile, definition.StartDirection);
+        }
+
+        return DeathPenalty.ReturnPlace(deathMap, definition);
+    }
+
     /// <summary>Finds a free respawn tile: the preferred one, then the fixed cardinal neighbours.</summary>
     private bool TryFindRespawnTile(
         in SystemContext context,
@@ -802,7 +831,7 @@ public sealed class DeathSystem : ISystem
     {
         var collision = GetCollision(context);
 
-        if (!collision.IsBlocked(map, preferred, handle))
+        if (!collision.IsBlocked(map, preferred, handle) && !IsBlockedByEvent(context, world, handle, map, preferred))
         {
             tile = preferred;
             return true;
@@ -820,7 +849,7 @@ public sealed class DeathSystem : ISystem
             }
 
             var candidate = new TilePosition((int)x, (int)y);
-            if (!collision.IsBlocked(map, candidate, handle))
+            if (!collision.IsBlocked(map, candidate, handle) && !IsBlockedByEvent(context, world, handle, map, candidate))
             {
                 tile = candidate;
                 return true;
@@ -828,6 +857,50 @@ public sealed class DeathSystem : ISystem
         }
 
         tile = preferred;
+        return false;
+    }
+
+    private static bool IsBlockedByEvent(
+        in SystemContext context,
+        World world,
+        EntityHandle handle,
+        MapId map,
+        TilePosition tile)
+    {
+        if (!world.Components.TryGet<EventViews>(out _)
+            || !world.Has<EventViews>(handle)
+            || !context.Content.Maps.TryGet(map, out var content))
+        {
+            return false;
+        }
+
+        var views = world.Read<EventViews>(handle);
+        if (views.Map != map)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < views.Count; index++)
+        {
+            var seen = views[index];
+            if (seen.Placement >= content.Definition.Events.Length)
+            {
+                continue;
+            }
+
+            var placement = content.Definition.Events[seen.Placement];
+            if (tile.X >= placement.Position.X
+                && tile.X < placement.Position.X + placement.Width
+                && tile.Y >= placement.Position.Y
+                && tile.Y < placement.Position.Y + placement.Height
+                && context.Content.Definitions.Events.TryGet(placement.Event, out var definition)
+                && seen.Page < definition.Pages.Length
+                && definition.Pages[seen.Page].Blocks)
+            {
+                return true;
+            }
+        }
+
         return false;
     }
 

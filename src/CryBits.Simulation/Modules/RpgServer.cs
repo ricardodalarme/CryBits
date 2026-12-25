@@ -239,7 +239,8 @@ public sealed class RpgServer : IServerModule
                     Require<PartyRegistry>(services),
                     Optional<EventStage>(services),
                     Require<TradeRegistry>(services),
-                    Optional<IItemHistoryJournal>(services)),
+                    Optional<IItemHistoryJournal>(services),
+                    Optional<IGameDay>(services)),
                 name: "rpg.events"),
             static s => s.AddSystem(
                 services => new EventTriggerSystem(Optional<VariableStore>(services)), name: "rpg.event_triggers"),
@@ -277,7 +278,8 @@ public sealed class RpgServer : IServerModule
                     Require<TradeRegistry>(services),
                     Optional<EffectHandlerRegistry>(services),
                     variables: Optional<VariableStore>(services),
-                    parties: Require<PartyRegistry>(services)),
+                    parties: Require<PartyRegistry>(services),
+                    day: Optional<IGameDay>(services)),
                 name: "rpg.effects"),
             static s => s.AddSystem(
                 services => new EquipmentSystem(Require<TradeRegistry>(services)),

@@ -103,4 +103,20 @@ public sealed class FormulaTests
         Assert.Equal(15, curve[0].Value);
         Assert.Equal(35, curve[4].Value);
     }
+
+    [Fact]
+    public void Dotted_variable_segments_beginning_with_digits_and_world_time_names_are_valid()
+    {
+        var formula = Formula.Parse("world.e.0123456789abcdef0123456789abcdef.ready > tick && day >= 1 && hertz == 30");
+
+        Assert.Empty(FormulaNames.Unknown(formula));
+        var values = new Dictionary<string, long>
+        {
+            ["world.e.0123456789abcdef0123456789abcdef.ready"] = 100,
+            ["tick"] = 50,
+            ["day"] = 2,
+            ["hertz"] = 30,
+        };
+        Assert.Equal(1, formula.Evaluate(FormulaContext.FromDictionary(values)).Value);
+    }
 }

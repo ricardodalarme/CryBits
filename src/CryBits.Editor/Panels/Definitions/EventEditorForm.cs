@@ -1138,13 +1138,17 @@ public sealed partial class EventEditorForm : ViewModelBase
     {
         GiveItemEffect give => FormattableString.Invariant($"Give {give.Amount} {give.Item.Value:D}"),
         TakeItemEffect take => FormattableString.Invariant($"Take {take.Amount} {take.Item.Value:D}"),
-        SetVariableEffect set => FormattableString.Invariant($"{set.Operation} {set.Key} {set.Value}"),
+        SetVariableEffect set => string.IsNullOrWhiteSpace(set.AmountFormula)
+            ? FormattableString.Invariant($"{set.Operation} {set.Key} {set.Value}")
+            : FormattableString.Invariant($"{set.Operation} {set.Key} ({set.AmountFormula})"),
         DamageEffect damage => FormattableString.Invariant($"Damage {damage.Amount}"),
         HealEffect heal => FormattableString.Invariant($"Heal {heal.Amount}"),
+        FullRestoreEffect => "Full restore",
         GiveExperienceEffect experience => FormattableString.Invariant($"Give {experience.Amount} experience"),
         ChangeClassEffect change => $"Change class to {change.ClassId.Value:D}",
         PlayVisualEffect visual => $"Show effect {visual.Visual.Value:D}",
         WarpEffect warp => FormattableString.Invariant($"Teleport to {warp.Position.X},{warp.Position.Y}"),
+        SetRespawnEffect respawn => FormattableString.Invariant($"Set respawn to {respawn.Position.X},{respawn.Position.Y}"),
         _ => effect.Type,
     };
 

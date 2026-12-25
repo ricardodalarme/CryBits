@@ -7,6 +7,7 @@ using CryBits.Content.Formulas;
 using CryBits.Contracts.Components;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
+using CryBits.Core.Time;
 using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Formulas;
@@ -50,7 +51,9 @@ public readonly ref struct ConditionContext
         EntityHandle target = default,
         VariableStore? variables = null,
         IPartyQuery? parties = null,
-        DeterministicRandom? random = null)
+        DeterministicRandom? random = null,
+        TickContext? tick = null,
+        IGameDay? day = null)
     {
         World = world;
         Content = content;
@@ -59,6 +62,8 @@ public readonly ref struct ConditionContext
         Variables = variables;
         Parties = parties;
         Random = random is { } generator ? new StrongBox<DeterministicRandom>(generator) : null;
+        Tick = tick;
+        Day = day;
     }
 
     /// <summary>The simulation world.</summary>
@@ -84,6 +89,12 @@ public readonly ref struct ConditionContext
     /// <see langword="null"/> when the caller has none; a chance below 100 then never passes.
     /// </summary>
     public StrongBox<DeterministicRandom>? Random { get; }
+
+    /// <summary>Optional simulation tick context for time-based formulas.</summary>
+    public TickContext? Tick { get; }
+
+    /// <summary>Optional game day provider for daily formulas.</summary>
+    public IGameDay? Day { get; }
 }
 
 /// <summary>Evaluates one concrete <see cref="Condition"/> record type.</summary>
@@ -331,9 +342,9 @@ public sealed class ConditionHandlerRegistry
     private static long Evaluate(in ConditionContext ctx, Formula formula, FormulaValueResolver? extra) =>
         ctx.Random is { } random
             ? SimulationFormulaContext.Evaluate(
-                formula, ctx.World, ctx.Content, ctx.Actor, ctx.Target, ref random.Value, ctx.Parties, extra).Value
+                formula, ctx.World, ctx.Content, ctx.Actor, ctx.Target, ref random.Value, ctx.Parties, extra, ctx.Tick, ctx.Day).Value
             : SimulationFormulaContext.Evaluate(
-                formula, ctx.World, ctx.Content, ctx.Actor, ctx.Target, ctx.Parties, null, extra).Value;
+                formula, ctx.World, ctx.Content, ctx.Actor, ctx.Target, ctx.Parties, null, extra, ctx.Tick, ctx.Day).Value;
 }
 
 /// <summary>

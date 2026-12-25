@@ -495,7 +495,11 @@ internal sealed class DialogueQuestZone
     /// <summary>Initializes the fixture.</summary>
     /// <param name="content">The pinned content snapshot.</param>
     /// <param name="reservations">The trade reservation stub, or <see langword="null"/>.</param>
-    internal DialogueQuestZone(ContentSnapshot content, IInventoryReservationQuery? reservations = null)
+    /// <param name="day">The optional game day provider.</param>
+    internal DialogueQuestZone(
+        ContentSnapshot content,
+        IInventoryReservationQuery? reservations = null,
+        IGameDay? day = null)
     {
         Content = content;
         World = NewWorld();
@@ -515,17 +519,17 @@ internal sealed class DialogueQuestZone
             new CustomVitalsSystem(),
             new CryBits.Simulation.Systems.Progression.LevelRewardSystem(),
             new LevelingSystem(),
-            new DeathSystem(Parties),
+            new DeathSystem(Parties, Variables),
             new HotbarSystem(),
             new InventorySystem(reservations, variables: Variables, parties: Parties),
             new EquipmentSystem(reservations),
             new ShopSystem(reservations, stage: stage),
             new MapAreaSystem(Variables, Parties),
-            new CryBits.Simulation.Systems.Events.EventSystem(Variables, Parties, stage),
+            new CryBits.Simulation.Systems.Events.EventSystem(Variables, Parties, stage, day: day),
             new DialogueSystem(reservations, variables: Variables, parties: Parties),
-            new EffectSystem(reservations, variables: Variables, parties: Parties),
+            new EffectSystem(reservations, variables: Variables, parties: Parties, day: day),
             new CryBits.Simulation.Systems.Events.EventTriggerSystem(Variables),
-            new QuestSystem(Parties, Variables),
+            new QuestSystem(Parties, Variables, day),
             new CryBits.Simulation.Domain.Trade.TradeSystem(new CryBits.Simulation.Domain.Trade.TradeRegistry(
                 CryBits.Simulation.Domain.Trade.TradeRules.Default,
                 CoreSystemTestKit.Zone,

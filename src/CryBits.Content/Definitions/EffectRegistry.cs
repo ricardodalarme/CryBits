@@ -224,6 +224,7 @@ public sealed partial class EffectRegistry
             .Register<TakeItemEffect>(EffectTypes.TakeItem)
             .Register<GiveExperienceEffect>(EffectTypes.GiveExperience)
             .Register<WarpEffect>(EffectTypes.Warp)
+            .Register<SetRespawnEffect>(EffectTypes.SetRespawn)
             .Register<ApplyStatusEffect>(EffectTypes.ApplyStatus)
             .Register<RemoveStatusEffect>(EffectTypes.RemoveStatus)
             .Register<LearnSpellEffect>(EffectTypes.LearnSpell)

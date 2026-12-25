@@ -143,6 +143,7 @@ public sealed class EffectHandlerRegistry
             [typeof(TakeItemEffect)] = new TypedHandler<TakeItemEffect>(new TakeItemEffectHandler()),
             [typeof(GiveExperienceEffect)] = new TypedHandler<GiveExperienceEffect>(new GiveExperienceEffectHandler()),
             [typeof(WarpEffect)] = new TypedHandler<WarpEffect>(new WarpEffectHandler()),
+            [typeof(SetRespawnEffect)] = new TypedHandler<SetRespawnEffect>(new SetRespawnEffectHandler()),
             [typeof(ApplyStatusEffect)] = new TypedHandler<ApplyStatusEffect>(new ApplyStatusEffectHandler()),
             [typeof(RemoveStatusEffect)] = new TypedHandler<RemoveStatusEffect>(new RemoveStatusEffectHandler()),
             [typeof(SetVariableEffect)] = new TypedHandler<SetVariableEffect>(new SetVariableEffectHandler()),

@@ -108,6 +108,7 @@ public sealed partial class EventSystem : ISystem
 
     private readonly IInventoryReservationQuery? _reservations;
     private readonly IItemHistoryJournal? _history;
+    private readonly IGameDay? _day;
 
     /// <summary>Initializes the system.</summary>
     /// <param name="variables">Where switches, variables and running events are kept.</param>
@@ -115,15 +116,18 @@ public sealed partial class EventSystem : ISystem
     /// <param name="stage">What other systems read to walk characters and keep shops open for events.</param>
     /// <param name="reservations">The trade reservations, so finishing a quest cannot take an offered item.</param>
     /// <param name="history">The item history port, or <see langword="null"/> when history is off.</param>
+    /// <param name="day">Optional game day provider for daily event conditions.</param>
     public EventSystem(
         VariableStore? variables = null,
         IPartyQuery? parties = null,
         EventStage? stage = null,
         IInventoryReservationQuery? reservations = null,
-        IItemHistoryJournal? history = null)
+        IItemHistoryJournal? history = null,
+        IGameDay? day = null)
     {
         _reservations = reservations;
         _history = history;
+        _day = day;
         _stage = stage ?? new EventStage();
         _variables = variables ?? new VariableStore();
         _parties = parties;
@@ -384,7 +388,9 @@ public sealed partial class EventSystem : ISystem
             actor,
             variables: _variables,
             parties: _parties,
-            random: random);
+            random: random,
+            tick: context.Tick,
+            day: _day);
         return ConditionEvaluator.EvaluateAll(in condition, conditions).Passed;
     }
 

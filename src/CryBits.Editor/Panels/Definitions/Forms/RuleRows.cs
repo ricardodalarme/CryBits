@@ -40,6 +40,7 @@ internal enum EffectKind
     GiveExperience,
     GiveStatPoints,
     Warp,
+    SetRespawn,
     SetVariable,
     ApplyStatus,
     RemoveStatus,
@@ -267,6 +268,7 @@ internal sealed record EffectRow
             ChangeClassEffect e => row with { Kind = EffectKind.ChangeClass, Class = e.ClassId },
             ResetStatsEffect => row with { Kind = EffectKind.ResetStats },
             WarpEffect e => row with { Kind = EffectKind.Warp, Map = e.Map, X = e.Position.X, Y = e.Position.Y },
+            SetRespawnEffect e => row with { Kind = EffectKind.SetRespawn, Map = e.Map, X = e.Position.X, Y = e.Position.Y },
             SetVariableEffect e => row with
             {
                 Kind = EffectKind.SetVariable,
@@ -307,6 +309,7 @@ internal sealed record EffectRow
             EffectKind.ChangeClass => new ChangeClassEffect(row.Class ?? default),
             EffectKind.ResetStats => new ResetStatsEffect(),
             EffectKind.Warp => new WarpEffect(row.Map ?? default, new(row.X, row.Y)),
+            EffectKind.SetRespawn => new SetRespawnEffect(row.Map ?? default, new(row.X, row.Y)),
             EffectKind.SetVariable => new SetVariableEffect(
                 row.Name.Trim(), row.Scope, row.Operation, row.Amount, row.Max),
             EffectKind.ApplyStatus => new ApplyStatusEffect(row.Name.Trim(), amount),

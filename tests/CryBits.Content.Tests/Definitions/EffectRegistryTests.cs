@@ -33,12 +33,13 @@ public sealed class EffectRegistryTests
                 EffectTypes.RemoveStatus,
                 EffectTypes.ResetStats,
                 EffectTypes.Revive,
+                EffectTypes.SetRespawn,
                 EffectTypes.SetVariable,
                 EffectTypes.TakeItem,
                 EffectTypes.Warp,
             ],
             EffectRegistry.BuiltIn.Names);
-        Assert.Equal(19, EffectRegistry.BuiltIn.Count);
+        Assert.Equal(20, EffectRegistry.BuiltIn.Count);
 
         Assert.True(EffectRegistry.BuiltIn.TryGetType(EffectTypes.Damage, out var damageType));
         Assert.Equal(typeof(DamageEffect), damageType);
@@ -59,6 +60,7 @@ public sealed class EffectRegistryTests
             new TakeItemEffect(ContentId<ItemDefinition>.Empty, 1),
             new GiveExperienceEffect(1),
             new WarpEffect(default, default),
+            new SetRespawnEffect(default, default),
             new ApplyStatusEffect("status", 1),
             new RemoveStatusEffect("status"),
         ];

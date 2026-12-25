@@ -571,6 +571,15 @@ internal static class DefinitionSectionReader
             return new WarpEffect(new MapId(map), new TilePosition(x, y));
         }
 
+        if (effectType == typeof(SetRespawnEffect))
+        {
+            var mapOffset = reader.Offset;
+            var map = RequireNonEmptyGuid(reader.ReadGuid(), "respawn map", mapOffset);
+            var x = reader.ReadInt32();
+            var y = reader.ReadInt32();
+            return new SetRespawnEffect(new MapId(map), new TilePosition(x, y));
+        }
+
         if (effectType == typeof(ApplyStatusEffect))
         {
             var status = reader.ReadString();

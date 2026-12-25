@@ -30,6 +30,9 @@ public static class EffectTypes
     /// <summary>Moves the target to a tile on another or the same map.</summary>
     public const string Warp = "warp";
 
+    /// <summary>Binds where the target comes back after dying.</summary>
+    public const string SetRespawn = "set_respawn";
+
     /// <summary>Applies a named status to the target.</summary>
     public const string ApplyStatus = "apply_status";
 

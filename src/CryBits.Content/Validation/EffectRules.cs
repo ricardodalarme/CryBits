@@ -479,7 +479,11 @@ internal static class EffectRules
                 break;
 
             case WarpEffect warp:
-                ValidateWarp(context, warp, source, field);
+                ValidateMapPosition(context, warp.Map, warp.Position, source, field);
+                break;
+
+            case SetRespawnEffect respawn:
+                ValidateMapPosition(context, respawn.Map, respawn.Position, source, field);
                 break;
 
             case ApplyStatusEffect apply:
@@ -580,28 +584,29 @@ internal static class EffectRules
         }
     }
 
-    private static void ValidateWarp(
+    private static void ValidateMapPosition(
         ValidationContext context,
-        WarpEffect warp,
+        CryBits.Core.Ids.MapId mapId,
+        CryBits.Core.Math.TilePosition position,
         string source,
         string field)
     {
-        if (!context.TryGetMap(warp.Map, out var map))
+        if (!context.TryGetMap(mapId, out var map))
         {
             context.Error(
                 ValidationCodes.MissingMap,
                 FormattableString.Invariant(
-                    $"The field '{field}.map' references the map '{warp.Map.Value:D}', which does not exist in the map catalog."),
+                    $"The field '{field}.map' references the map '{mapId.Value:D}', which does not exist in the map catalog."),
                 source);
             return;
         }
 
-        if (!map.Definition.Contains(warp.Position))
+        if (!map.Definition.Contains(position))
         {
             context.Error(
                 ValidationCodes.OutOfBounds,
                 FormattableString.Invariant(
-                    $"The field '{field}.position' ({warp.Position.X}, {warp.Position.Y}) is outside the bounds of map '{warp.Map.Value:D}'."),
+                    $"The field '{field}.position' ({position.X}, {position.Y}) is outside the bounds of map '{mapId.Value:D}'."),
                 source);
         }
     }
