@@ -99,6 +99,10 @@ public sealed class EffectPreviewTests : IDisposable
         module.SelectedPreset = EffectPreset.All.Single(preset => preset.Name == "Ice burst");
         module.NewFromPresetCommand.Execute(null);
         Assert.Equal("Ice burst", module.SelectedDefinition?.Label);
+        module.NewFromPresetCommand.Execute(null);
+        Assert.Equal("Ice burst 2", module.SelectedDefinition?.Label);
+        shell.UndoCommand.Execute(null);
+        module.SelectedDefinition = module.Definitions.Single(entry => entry.Label == "Ice burst");
         module.DuplicateCommand.Execute(null);
         Assert.Equal("Ice burst copy", module.SelectedDefinition?.Label);
         Assert.Equal(before + 2, module.Definitions.Count);
