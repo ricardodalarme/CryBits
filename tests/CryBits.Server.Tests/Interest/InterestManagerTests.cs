@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Networking.Abstractions;
@@ -14,6 +15,31 @@ namespace CryBits.Server.Tests.Interest;
 public sealed class InterestManagerTests
 {
     private static readonly SessionId Session = InterestTestKit.NewSession();
+
+    /// <summary>A player an event hid an NPC from is not told of it; another player still is.</summary>
+    [Fact]
+    public void A_hidden_npc_is_left_out_for_the_player_who_hid_it()
+    {
+        var zone = InterestTestKit.NewZone(InterestTestKit.ZoneAId);
+        zone.World.Components.Register<NpcState>(ComponentId.NpcState);
+        zone.World.Components.Register<HiddenNpcs>(ComponentId.HiddenNpcs);
+        var manager = new InterestManager();
+        _ = manager.RegisterZone(zone);
+        var kind = new ContentId<NpcDefinition>(Guid.Parse("55555555-5555-5555-5555-555555555555"));
+        var npc = InterestTestKit.Spawn(zone, 11, 10);
+        _ = zone.World.Add(npc, new NpcState(kind, EntityHandle.None, 0, 0));
+        var hider = InterestTestKit.Spawn(zone, 10, 10);
+        var hidden = default(HiddenNpcs);
+        Assert.True(hidden.TryHide(kind));
+        _ = zone.World.Add(hider, hidden);
+        var other = InterestTestKit.Spawn(zone, 10, 11);
+        var second = InterestTestKit.NewSession("00000000-0000-0000-0000-000000000002");
+        _ = InterestTestKit.Observe(manager, zone, Session, 10, 10, hider);
+        _ = InterestTestKit.Observe(manager, zone, second, 10, 11, other);
+
+        Assert.DoesNotContain(npc, InterestTestKit.Query(manager, Session));
+        Assert.Contains(npc, InterestTestKit.Query(manager, second));
+    }
 
     /// <summary>The handoff copies the actor's zone and acknowledgement watermarks.</summary>
     [Fact]
