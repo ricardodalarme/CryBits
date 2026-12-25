@@ -90,7 +90,9 @@ internal sealed partial class WorldView
             var source = by == on ? default : by;
             var sourceAt = Anchors(source);
             _visuals.Start(effect, VisualStage.SeedFor(at.Feet, raised.ServerTick), on, at, source, sourceAt);
-            Feel(effect, on, at, source, sourceAt);
+            // Nothing struck someone who was healed or missed, so they are neither stopped nor pushed.
+            var struck = moment is not (VisualEffectMoment.Heal or VisualEffectMoment.Miss);
+            Feel(effect, on, at, struck ? source : default, sourceAt);
             AddEffectSound(effect, on, at.Feet);
         }
     }

@@ -176,6 +176,8 @@ public sealed partial class OnlineTwoPlayerTests
         var item = drop.GroundItem!.Value.Item;
         var beforeFirst = Count(first, item);
         var beforeSecond = Count(second, item);
+        var heard = first.Runtime.Events.Subscribe();
+        var events = new List<ClientEvent>();
         while (Count(first, item) == beforeFirst && Count(second, item) == beforeSecond)
         {
             deadline.Token.ThrowIfCancellationRequested();
@@ -197,6 +199,16 @@ public sealed partial class OnlineTwoPlayerTests
             await TickAsync(first, second, ct);
             ticks++;
         }
+
+        // The whole stack is gone, and whoever watched still hears that it was picked up.
+        await WaitUntilAsync(
+            () =>
+            {
+                heard.Drain(events);
+                return events.Any(static raised => raised.Kind == ClientEventKind.PickUp);
+            },
+            () => first.Pump() + second.Pump(),
+            ct);
     }
 
     [Fact]

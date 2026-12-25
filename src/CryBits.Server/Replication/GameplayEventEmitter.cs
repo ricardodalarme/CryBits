@@ -443,12 +443,13 @@ public sealed class GameplayEventEmitter
     /// <returns><see langword="true"/> when the event was framed.</returns>
     public ValueTask<bool> EmitAsync(in ItemPickedUpEvent fact, CancellationToken cancellationToken = default)
     {
-        if (!TryResolve(fact.Entity, out WireEntityId entity)
-            || !TryResolve(fact.GroundItem, out WireEntityId groundItem))
+        if (!TryResolve(fact.Entity, out WireEntityId entity))
         {
             return Skipped();
         }
 
+        // A stack that was taken whole is already gone, with its alias, and goes out as 0.
+        _ = TryResolve(fact.GroundItem, out WireEntityId groundItem);
         var payload = new ItemPickedUp(entity.Value, groundItem.Value, (ulong)fact.Tick.Value);
         return EmitAsync(GameplayEventKind.ItemPickedUp, payload, cancellationToken);
     }
