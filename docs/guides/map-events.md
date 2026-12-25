@@ -111,11 +111,33 @@ An event with `oneAtATime` refuses a second player while the first one is using 
 
 ## Ready objects in the editor
 
-Choose the **Object** tool on a map, open the **Inspector** tab and pick a chest, sign, spikes, locked
-door, lever or gate. Fill in what it asks for (a chest's item, a door's key, the switch name a lever and
-its gate share) and click a tile. Each is an ordinary event underneath. To take one away, select its tile
-and press **Remove object**. A game that names its pictures `event-<kind>.png` (and `-open`, `-on`, `-off`)
-gets them chosen for you.
+Choose the **Object** tool on a map, open the **Inspector** tab, pick a kind, fill in what it asks for
+and click a tile.
+
+| Kind | What it does |
+|---|---|
+| Chest, Daily chest, Shared chest | Gives an item once per player, once per game day, or to the first player only. A key item is optional |
+| Pickup | An item on the ground that comes back after a delay, for everyone |
+| Gathering spot | Gives an item, then makes that player wait before gathering again |
+| Sign | Says a line |
+| Quest board | Offers up to three quests to choose from |
+| Locked door | Opens for a player who brings the key item |
+| Lever, Gate | The lever turns a switch on; the gate with the same switch name opens |
+| Pressure plate | Keeps its switch on while someone stands on it; with a gate, the gate is open meanwhile |
+| Spikes | Hurt whoever steps on them |
+| Teleporter | Moves whoever steps on it. Without a picture it is a hidden passage |
+| Bed or fire, Respawn shrine | Restores health and mana; sets where the player returns after dying |
+| Welcome gift | Gives an item to each player the first time they arrive |
+| My object | Another copy of an event you already have |
+
+Each is an ordinary event underneath. Select its tile and press **Edit object's commands** to see and
+change them, or **Remove object** to take it away. A game that names its pictures `event-<kind>.png` (and
+`-open`, `-on`, `-off`) gets them chosen for you; without a picture the object is unseen.
+
+**Your own objects:** give an object's event a name of your own in the event editor. It then stays in the
+list when you remove it from a map, and **My object** places more copies. A change to the event changes
+every copy. A pressure plate turns its switch off when anyone steps off it, even if someone else is
+still on it.
 
 ## The event editor
 
