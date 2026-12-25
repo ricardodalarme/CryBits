@@ -38,6 +38,7 @@ internal static class EventRules
                     Fail($"The field '{path}.about' {problem}");
                 }
 
+                Command(page, path, Fail);
                 SharedRewards(context, definition, index, source);
                 if (Endless(Inline(context, page.Commands, EventProgram.MaxCallDepth), page.HoldsPlayer))
                 {
@@ -54,6 +55,23 @@ internal static class EventRules
                 {
                     Fail(FormattableString.Invariant(
                         $"The page '{path}' has more than {EventDefinition.MaxCommands} commands."));
+                }
+            }
+        }
+
+        var names = new Dictionary<string, Guid>(StringComparer.Ordinal);
+        foreach (var definition in context.Definitions.Events.All)
+        {
+            foreach (var page in definition.Pages)
+            {
+                if (page.Trigger == EventTrigger.ChatCommand
+                    && !names.TryAdd(page.About, definition.Id.Value)
+                    && names[page.About] != definition.Id.Value)
+                {
+                    context.Error(
+                        ValidationCodes.InvalidEvent,
+                        $"Another event already has the command '/{page.About}'.",
+                        ValidationSources.Definition("event", definition.Id.Value));
                 }
             }
         }
@@ -443,9 +461,41 @@ internal static class EventRules
         }
     }
 
+    private static bool IsCommandName(string name) =>
+        name.Length is > 0 and <= EventDefinition.MaxCommandName
+        && name.All(static one => one is (>= 'a' and <= 'z') or (>= '0' and <= '9') or '_');
+
+    private static void Command(EventPage page, string path, Action<string> fail)
+    {
+        if (page.Trigger != EventTrigger.ChatCommand)
+        {
+            return;
+        }
+
+        if (page.Values.Length > EventDefinition.MaxValues
+            || !page.Values.All(IsCommandName)
+            || page.Values.Distinct(StringComparer.Ordinal).Count() != page.Values.Length)
+        {
+            fail(FormattableString.Invariant(
+                $"The field '{path}.values' takes up to {EventDefinition.MaxValues} different names of small letters, digits and '_'."));
+        }
+
+        if (page.CooldownSeconds is < 0 or > EventDefinition.MaxCooldownSeconds)
+        {
+            fail($"The field '{path}.cooldownSeconds' must be from 0 to a day.");
+        }
+    }
+
     private static string? AboutProblem(ValidationContext context, EventPage page)
     {
         var about = page.About;
+        if (page.Trigger == EventTrigger.ChatCommand)
+        {
+            return IsCommandName(about) && about != "help"
+                ? null
+                : "must be the command without '/': small letters, digits and '_', and not 'help'.";
+        }
+
         if (page.Trigger == EventTrigger.VariableChanged)
         {
             return VariableDefinition.IsValidKey(about) ? null : "must name the variable to watch.";

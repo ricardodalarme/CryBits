@@ -17,7 +17,7 @@ using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Events;
 
-public sealed class EventTriggerTests
+public sealed partial class EventTriggerTests
 {
     private static readonly TilePosition Start = new(3, 4);
 
@@ -223,7 +223,7 @@ public sealed class EventTriggerTests
         ],
     };
 
-    private sealed class Game
+    private sealed partial class Game
     {
         private long _tick;
 

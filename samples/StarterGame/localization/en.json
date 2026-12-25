@@ -494,6 +494,7 @@
     "variable.village_gate.description": "Shared by everyone: whether the garden gate is open.",
     "ui.dialogue.answer": "Choose with the mouse, arrows and Enter, or 1-8.",
     "ui.refusal.busy": "Someone else is using it.",
+    "ui.refusal.invalid_message": "That was not understood. Type /help to see the commands.",
     "ui.dialogue.choose": "Choose with the mouse, arrows and Enter, 1-8, or Escape to leave.",
     "ui.screen.login.title": "CryBits",
     "ui.screen.login.username": "User name",
@@ -719,6 +720,9 @@
     "event.bell.title": "Bell ringer",
     "event.bell.named": "{name} became the bell ringer at {time}.",
     "event.levelup.name": "Level up message",
-    "event.levelup.message": "Well done, {name}. You grew a level."
+    "event.levelup.message": "Well done, {name}. You grew a level.",
+    "event.home.name": "Home command",
+    "event.home.help": "Go back to the village (once a minute).",
+    "event.home.done": "You are back in the village."
   }
 }

@@ -1184,6 +1184,14 @@ internal static class ContentSectionWriters
                 writer.WriteString(ConditionJson.SerializeList(page.Conditions));
                 writer.WriteByte((byte)page.Trigger);
                 writer.WriteString(page.About);
+                writer.WriteString(page.Help.Value ?? string.Empty);
+                writer.WriteUInt32((uint)page.Values.Length);
+                foreach (var value in page.Values)
+                {
+                    writer.WriteString(value);
+                }
+
+                writer.WriteInt32(page.CooldownSeconds);
                 writer.WriteGuid(page.Picture.Value);
                 writer.WriteBool(page.Blocks);
                 writer.WriteBool(page.HoldsPlayer);

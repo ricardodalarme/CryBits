@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Contracts.Commands;
@@ -111,6 +112,13 @@ public sealed class ChatSystem : ISystem
             if (!TryValidateActor(world, command.Actor, out var reason))
             {
                 Reject(context, command.Actor, command.Sequence, reason);
+                continue;
+            }
+
+            // A command of the game is run by the event system, also for a player who may not speak.
+            if (command.Channel != ChatChannel.System
+                && SlashLine.IsCommand(context.Content, command.Message.ToString() ?? string.Empty))
+            {
                 continue;
             }
 

@@ -166,6 +166,11 @@ internal static class LocalizationRules
             AddOptional(definition.Description, Add);
             foreach (var page in definition.Pages)
             {
+                if (!page.Help.IsEmpty)
+                {
+                    Add(page.Help);
+                }
+
                 AddCommands(page.Commands, Add);
             }
         }

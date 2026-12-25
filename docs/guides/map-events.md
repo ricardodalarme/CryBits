@@ -156,6 +156,22 @@ chosen when the event starts: the last one for that trigger whose conditions hol
 What a character already is when you add such an event counts as no change. An event that gives the very
 thing it waits for can go round for ever: guard it with a condition.
 
+## Chat commands
+
+A page with the trigger `chatCommand` runs when a player types its command, such as `/home`. Make the
+event, leave it unplaced, and set:
+
+| Field | What it does |
+|---|---|
+| `about` | The command without `/`: small letters, digits and `_`. |
+| `help` | What `/help` says about it. Without it the command is not listed. |
+| `values` | Names of up to four things typed after it. `/pay 5 Bruna` with `amount` and `who` sets the variables `arg.amount` and `arg.who`, which conditions and `{var.arg.amount}` can read. The last takes the rest of the line. |
+| `cooldownSeconds` | How long before the same player can use it again. A server restart ends the wait. |
+
+The page conditions say who may use it; anyone else is told they cannot. A command wins over an animation of
+the same name, and a line that names neither is ordinary chat. A player in the middle of an event cannot start
+a command.
+
 ## Ready examples
 
 Look at `samples/StarterGame/definitions/events.json`: a chest, a garden gate, a lever, spikes, a

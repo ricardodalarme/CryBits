@@ -426,6 +426,34 @@
           ]
         }
       ]
+    },
+    {
+      "id": "e7e70000-0000-4000-8000-000000000021",
+      "name": "event.home.name",
+      "pages": [
+        {
+          "trigger": "chatCommand",
+          "about": "home",
+          "help": "event.home.help",
+          "cooldownSeconds": 60,
+          "commands": [
+            {
+              "do": "effects",
+              "effects": [
+                {
+                  "type": "warp",
+                  "map": "db9435c7-ef10-5a47-90c7-5de774dbf274",
+                  "position": { "x": 19, "y": 16 }
+                }
+              ]
+            },
+            {
+              "do": "notice",
+              "text": "event.home.done"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

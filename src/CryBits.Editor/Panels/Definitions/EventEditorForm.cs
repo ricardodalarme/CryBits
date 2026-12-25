@@ -80,6 +80,7 @@ public sealed partial class EventEditorForm : ViewModelBase
         "Talk key", "Stepping on it", "Stepping off it", "Arriving at the map",
         "First login", "Every login", "Level up", "Death", "Respawn", "Defeating a character",
         "Changing equipment", "Gaining an item", "Finishing a quest", "A variable changing",
+        "A chat command",
     ];
 
     /// <summary>Where the picture is drawn.</summary>
@@ -151,7 +152,14 @@ public sealed partial class EventEditorForm : ViewModelBase
     {
         get => (int)(Page?.Trigger ?? EventTrigger.Talk);
         set => ChangePage(page => (uint)value < (uint)Triggers.Count && value != (int)page.Trigger
-            ? page with { Trigger = (EventTrigger)value, About = FirstAbout((EventTrigger)value) }
+            ? page with
+            {
+                Trigger = (EventTrigger)value,
+                About = FirstAbout((EventTrigger)value),
+                Help = default,
+                Values = [],
+                CooldownSeconds = 0,
+            }
             : page);
     }
 

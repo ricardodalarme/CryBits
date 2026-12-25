@@ -194,6 +194,31 @@ public sealed class EventEditorTests : IDisposable
     }
 
     [Fact]
+    public async Task A_chat_command_is_made_with_its_help_values_and_wait()
+    {
+        Guid id = default;
+
+        await Edit(module =>
+        {
+            module.StartNew();
+            var form = module.EventForm;
+            form.TriggerIndex = (int)EventTrigger.ChatCommand;
+            form.CommandName = "/Home";
+            form.CommandHelp = "Go back to the village";
+            form.CommandValues = "amount, who";
+            form.Cooldown = 60;
+            Add(form, "Notice");
+            form.Text = "Off you go";
+            id = form.Id;
+        });
+
+        var page = Assert.Single(Assert.Single(Events(), e => e.Id.Value == id).Pages);
+        Assert.Equal(("home", 60), (page.About, page.CooldownSeconds));
+        Assert.Equal(["amount", "who"], page.Values);
+        Assert.Equal("Go back to the village", Text(page.Help));
+    }
+
+    [Fact]
     public void Sounds_and_music_are_named_by_their_files()
     {
         var images = new EditorAssetImageSource();

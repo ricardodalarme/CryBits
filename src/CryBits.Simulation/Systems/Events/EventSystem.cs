@@ -71,7 +71,7 @@ namespace CryBits.Simulation.Systems.Events;
     After = [typeof(MapAreaSystem), typeof(DialogueSystem), typeof(CombatSystem), typeof(CustomVitalsSystem), typeof(LevelRewardSystem)],
     Before = [typeof(EffectSystem)],
     Cadence = 1)]
-public sealed class EventSystem : ISystem
+public sealed partial class EventSystem : ISystem
 {
     /// <summary>How close to an event a player must be to use it, in world units.</summary>
     public const int InteractionRange = WorldUnits.PerTile + (WorldUnits.PerTile / 2);
@@ -191,7 +191,8 @@ public sealed class EventSystem : ISystem
         }
 
         if (map.Events.IsEmpty && views.Count == 0 && !views.Prompt.IsOpen && !HasRun(key)
-            && !EventTriggers.TryPeek(_variables, key, out _))
+            && !EventTriggers.TryPeek(_variables, key, out _)
+            && (context.Commands is not { } typed || typed.Get<ChatCommand>().IsEmpty))
         {
             return;
         }
@@ -233,6 +234,18 @@ public sealed class EventSystem : ISystem
                 if (answers[index].Actor == actor)
                 {
                     Answer(context, answers[index], key, session, ref views);
+                }
+            }
+        }
+
+        if (context.Commands is { } chat)
+        {
+            var lines = chat.Get<ChatCommand>();
+            for (var index = 0; index < lines.Length; index++)
+            {
+                if (lines[index].Actor == actor && lines[index].Channel != ChatChannel.System)
+                {
+                    Typed(context, lines[index], key);
                 }
             }
         }
@@ -1225,6 +1238,7 @@ public sealed class EventSystem : ISystem
             gate = PageGate(definition, run.Page, run.Placement);
         }
 
+        var typedCommand = TryPage(context, run, out var own) && own.Trigger == EventTrigger.ChatCommand;
         var action = new EffectAction(0, gate, PageSeed(context, actor, run.Placement))
         {
             Actor = actor,
@@ -1233,7 +1247,15 @@ public sealed class EventSystem : ISystem
             // is kept there for the next use; otherwise it simply starts over.
             OnRefused = () =>
             {
-                if (run.Placement == run.Event)
+                if (typedCommand)
+                {
+                    // A command is not kept for later: the player types it again.
+                    if (!run.Applied)
+                    {
+                        _variables.SetNumber(VariableScope.Character, key.Value, CooldownKey(run.Event), 0);
+                    }
+                }
+                else if (run.Placement == run.Event)
                 {
                     EventTriggers.Hold(_variables, key, run.Write());
                 }

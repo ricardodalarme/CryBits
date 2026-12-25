@@ -495,6 +495,7 @@
     "variable.village_gate.description": "Compartilhado por todos: se o portão do jardim está aberto.",
     "ui.dialogue.answer": "Escolha com o mouse, setas e Enter, ou 1-8.",
     "ui.refusal.busy": "Outra pessoa está usando.",
+    "ui.refusal.invalid_message": "Isso não foi entendido. Digite /help para ver os comandos.",
     "ui.dialogue.choose": "Escolha com o mouse, setas e Enter, 1-8, ou Esc para sair.",
     "ui.screen.login.title": "CryBits",
     "ui.screen.login.username": "Nome de usuário",
@@ -719,6 +720,9 @@
     "event.bell.title": "Sineiro",
     "event.bell.named": "{name} virou sineiro às {time}.",
     "event.levelup.name": "Aviso de nível",
-    "event.levelup.message": "Muito bem, {name}. Você subiu de nível."
+    "event.levelup.message": "Muito bem, {name}. Você subiu de nível.",
+    "event.home.name": "Comando para casa",
+    "event.home.help": "Voltar para a vila (uma vez por minuto).",
+    "event.home.done": "Você voltou para a vila."
   }
 }

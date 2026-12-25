@@ -1,5 +1,6 @@
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
+using CryBits.Content.Definitions;
 using CryBits.Simulation.Scheduling;
 using CombatComponent = CryBits.Contracts.Components.Combat;
 using MovementComponent = CryBits.Contracts.Components.Movement;
@@ -35,8 +36,9 @@ public sealed class EmoteSystem : ISystem
             var command = pending[index];
             if (world.Entities.IsAlive(command.Actor)
                 && world.Has<PlayerProfile>(command.Actor)
-                && Emotes.Named(context.Content, world, command.Actor, command.Message.ToString()?.Trim() ?? string.Empty)
-                    is { } name)
+                && command.Message.ToString()?.Trim() is { } line
+                && !SlashLine.IsCommand(context.Content, line)
+                && Emotes.Named(context.Content, world, command.Actor, line) is { } name)
             {
                 using var write = world.Write<Emote>(command.Actor);
                 write.Value = new Emote(name, context.Tick.Tick.Value);
