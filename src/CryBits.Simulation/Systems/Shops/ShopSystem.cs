@@ -1,3 +1,5 @@
+using CryBits.Core.Time;
+using CryBits.Simulation.Systems.Quests;
 using CryBits.Core.History;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -79,6 +81,7 @@ public sealed class ShopSystem : ISystem
     /// <summary>The distance at which an open shop closes; wider than opening so a step does not close it.</summary>
     public const int LeaveRange = 3 * WorldUnits.PerTile;
 
+    private readonly IGameDay? _day;
     private readonly IInventoryReservationQuery? _reservations;
     private readonly IItemHistoryJournal? _history;
     private readonly VariableStore? _variables;
@@ -96,13 +99,16 @@ public sealed class ShopSystem : ISystem
     /// <param name="variables">Optional variable store for shop entry and buy conditions.</param>
     /// <param name="parties">Optional party query for shop entry and buy conditions.</param>
     /// <param name="stage">Where events note the shops they opened without a keeper.</param>
+    /// <param name="day">The game day, for conditions that read it.</param>
     public ShopSystem(
         IInventoryReservationQuery? reservations = null,
         IItemHistoryJournal? history = null,
         VariableStore? variables = null,
         IPartyQuery? parties = null,
-        EventStage? stage = null)
+        EventStage? stage = null,
+        IGameDay? day = null)
     {
+        _day = day;
         _stage = stage;
         _reservations = reservations;
         _history = history;
@@ -149,6 +155,8 @@ public sealed class ShopSystem : ISystem
     /// </param>
     /// <param name="variables">Optional variable store for evaluating shop entry conditions.</param>
     /// <param name="parties">Optional party query for evaluating shop entry conditions.</param>
+    /// <param name="tick">The tick, for conditions that read it.</param>
+    /// <param name="day">The game day, for conditions that read it.</param>
     /// <returns><see langword="true"/> when the session was opened.</returns>
     /// <remarks>
     /// <para>
@@ -169,7 +177,9 @@ public sealed class ShopSystem : ISystem
         out CommandRejectionReason reason,
         int hour = 12,
         VariableStore? variables = null,
-        IPartyQuery? parties = null)
+        IPartyQuery? parties = null,
+        TickContext? tick = null,
+        IGameDay? day = null)
     {
         reason = CommandRejectionReason.InvalidState;
 
@@ -218,7 +228,8 @@ public sealed class ShopSystem : ISystem
 
         if (!shop.EntryConditions.IsDefaultOrEmpty)
         {
-            var condCtx = new ConditionContext(world, content, actor, npc, variables, parties);
+            var condCtx = new ConditionContext(
+                world, content, actor, npc, variables, parties, tick: tick, day: day);
             if (!ConditionEvaluator.EvaluateAll(in condCtx, shop.EntryConditions).Passed)
             {
                 return false;
@@ -246,6 +257,8 @@ public sealed class ShopSystem : ISystem
     /// <param name="hour">The hour of the game day.</param>
     /// <param name="variables">Optional variable store for entry conditions.</param>
     /// <param name="parties">Optional party query for entry conditions.</param>
+    /// <param name="tick">The tick, for conditions that read it.</param>
+    /// <param name="day">The game day, for conditions that read it.</param>
     /// <returns><see langword="true"/> when the session was opened.</returns>
     public static bool TryOpenCounter(
         World world,
@@ -256,7 +269,9 @@ public sealed class ShopSystem : ISystem
         out CommandRejectionReason reason,
         int hour = 12,
         VariableStore? variables = null,
-        IPartyQuery? parties = null)
+        IPartyQuery? parties = null,
+        TickContext? tick = null,
+        IGameDay? day = null)
     {
         reason = CommandRejectionReason.InvalidState;
         if (!world.Has<ShopSession>(actor)
@@ -275,7 +290,8 @@ public sealed class ShopSystem : ISystem
 
         if (!definition.EntryConditions.IsDefaultOrEmpty)
         {
-            var context = new ConditionContext(world, content, actor, variables: variables, parties: parties);
+            var context = new ConditionContext(
+                world, content, actor, variables: variables, parties: parties, tick: tick, day: day);
             if (!ConditionEvaluator.EvaluateAll(in context, definition.EntryConditions).Passed)
             {
                 return false;
@@ -410,7 +426,9 @@ public sealed class ShopSystem : ISystem
                 command.Actor,
                 variables: _variables,
                 parties: _parties,
-                random: ConditionRandom.For(context, command.Actor, command.Sequence));
+                random: ConditionRandom.For(context, command.Actor, command.Sequence),
+                tick: context.Tick,
+                day: _day);
             if (!ConditionEvaluator.EvaluateAll(in condCtx, shop.BuyConditions).Passed)
             {
                 Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);

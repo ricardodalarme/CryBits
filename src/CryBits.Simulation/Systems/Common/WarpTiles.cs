@@ -1,3 +1,4 @@
+using CryBits.Simulation.Systems.Quests;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Components;
@@ -29,7 +30,8 @@ internal static class WarpTiles
         IPartyQuery? parties,
         DeterministicRandom random,
         EntityHandle handle,
-        in Position from)
+        in Position from,
+        IGameDay? day = null)
     {
         if (!content.Maps.TryGet(from.Map, out var source))
         {
@@ -52,7 +54,9 @@ internal static class WarpTiles
                     handle,
                     variables: variables,
                     parties: parties,
-                    random: random);
+                    random: random,
+                    tick: tick,
+                    day: day);
                 if (!ConditionEvaluator.EvaluateAll(in condCtx, warp.Conditions).Passed)
                 {
                     continue;

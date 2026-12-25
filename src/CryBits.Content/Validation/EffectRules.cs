@@ -495,6 +495,15 @@ internal static class EffectRules
 
             case SetRespawnEffect respawn:
                 ValidateMapPosition(context, respawn.Map, respawn.Position, source, field);
+                if (context.TryGetMap(respawn.Map, out var respawnMap) && !respawnMap.Definition.Copy.IsShared)
+                {
+                    context.Error(
+                        ValidationCodes.InvalidEffect,
+                        FormattableString.Invariant(
+                            $"The field '{field}.map' names a private or party-copy map, which cannot be a respawn place."),
+                        source);
+                }
+
                 break;
 
             case ApplyStatusEffect apply:

@@ -1,3 +1,4 @@
+using CryBits.Simulation.Systems.Quests;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
@@ -80,8 +81,10 @@ public readonly ref struct EffectContext
         int depth,
         IPartyQuery? parties,
         VariableStore? variables = null,
-        ulong randomSeed = 0)
+        ulong randomSeed = 0,
+        IGameDay? day = null)
     {
+        Day = day;
         Parties = parties;
         Variables = variables;
         RandomSeed = randomSeed;
@@ -99,6 +102,9 @@ public readonly ref struct EffectContext
 
     /// <summary>The parties, or <see langword="null"/> when the host has none.</summary>
     public IPartyQuery? Parties { get; }
+
+    /// <summary>The game day, or <see langword="null"/> when the host has none.</summary>
+    public IGameDay? Day { get; }
 
     /// <summary>The world the effect changes.</summary>
     public World World { get; }

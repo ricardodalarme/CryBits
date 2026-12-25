@@ -273,7 +273,8 @@ public sealed class ConditionHandlerRegistry
     }
 
     private static bool EvaluateQuestState(in ConditionContext ctx, QuestStateCondition c) =>
-        QuestRules.State(ctx.World, ctx.Content, ctx.Actor, c.Quest, ctx.Variables, ctx.Parties) == c.State;
+        QuestRules.State(
+            ctx.World, ctx.Content, ctx.Actor, c.Quest, ctx.Variables, ctx.Parties, ctx.Tick, ctx.Day) == c.State;
 
     private static bool EvaluateVariable(in ConditionContext ctx, VariableCondition c)
     {

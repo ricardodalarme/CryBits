@@ -543,6 +543,7 @@ public sealed class GroundItemSystem : ISystem
     {
         _rolled.Clear();
         var content = context.Content;
+        var timing = context.Tick;
         var player = looter is { } named && world.Entities.IsAlive(named) ? named : EntityHandle.None;
         var chances = player.IsNone ? default : ConditionRandom.For(context, player, (uint)death);
         var draws = 0UL;
@@ -560,7 +561,9 @@ public sealed class GroundItemSystem : ISystem
                         variables: _variables,
                         parties: _parties,
                         // Each entry rolls its own chance; one generator passed by value would repeat.
-                        random: chances.Fork(++draws)),
+                        random: chances.Fork(++draws),
+                        tick: timing,
+                        day: _day),
                     conditions).Passed,
             _rolled);
 

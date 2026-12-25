@@ -629,7 +629,8 @@ public sealed class EffectSystem : ISystem
             request.Depth,
             _parties,
             _variables,
-            seed);
+            seed,
+            _day);
 
         if (!handler.Apply(effectContext, effect))
         {

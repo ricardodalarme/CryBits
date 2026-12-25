@@ -256,6 +256,70 @@ public sealed class ReadyObjectTests : IDisposable
         Assert.False(editor.HasObjectSelection);
     }
 
+    [Fact]
+    public async Task A_shrine_on_a_copied_map_is_refused_and_a_called_event_is_kept_when_removed()
+    {
+        var content = ProjectFolder.Open(_game).Snapshot;
+        var copiedMap = content.Maps.Items[0].Definition with
+        {
+            Copy = new CryBits.Content.Maps.MapCopyRule { Kind = CryBits.Content.Maps.MapCopies.Party },
+        };
+
+        var (shrineEdits, shrineProblem) = ReadyObjects.Place(
+            content,
+            copiedMap,
+            new TilePosition(2, 2),
+            new ReadyObject(ReadyObjectKind.RespawnShrine));
+        Assert.Empty(shrineEdits);
+        Assert.NotNull(shrineProblem);
+
+        // Place a sign, have another event call it, then remove the sign from the map: its definition must remain.
+        var signTile = new TilePosition(2, 2);
+        await Save(snapshot => ReadyObjects.Place(
+            snapshot, snapshot.Maps.Items[0].Definition, signTile, new ReadyObject(ReadyObjectKind.Sign)).Edits);
+
+        var placedSign = Assert.Single(
+            ProjectFolder.Open(_game).Snapshot.Maps.Items[0].Definition.Events,
+            placed => ReadyObjects.Covers(placed, signTile));
+        await Save(_ =>
+        [
+            new AddDefinitionEdit<EventDefinition>(new EventDefinition
+            {
+                Id = new CryBits.Core.Ids.ContentId<EventDefinition>(Guid.NewGuid()),
+                Name = new("event.caller.name"),
+                Pages = [new EventPage { Commands = [new CallCommand(placedSign.Event)] }],
+            }),
+            new SetLocalizationEdit("en", new("event.caller.name"), "Caller"),
+        ]);
+
+        var eventsBeforeRemove = Events();
+        await Save(snapshot => ReadyObjects.Remove(snapshot, snapshot.Maps.Items[0].Definition, signTile));
+        Assert.Equal(eventsBeforeRemove, Events());
+    }
+
+    [Fact]
+    public void Changing_tools_cancels_picking_an_object_destination()
+    {
+        var folder = ProjectFolder.Open(_game);
+        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        using var editor = new MapEditorViewModel();
+        editor.AttachSession(session);
+        _ = editor.BuildFrame(640, 480);
+
+        editor.ActiveTool = MapToolKind.Object;
+        editor.ObjectKindIndex = (int)ReadyObjectKind.Teleporter;
+        var beforeX = editor.ObjectTargetX;
+        var beforeY = editor.ObjectTargetY;
+
+        editor.PickObjectTargetCommand.Execute(null);
+        editor.ActiveTool = MapToolKind.Select;
+        editor.ApplyToolAt(160, 160, beginStroke: true);
+
+        Assert.Equal(MapToolKind.Select, editor.ActiveTool);
+        Assert.Equal(beforeX, editor.ObjectTargetX);
+        Assert.Equal(beforeY, editor.ObjectTargetY);
+    }
+
     private int Events() => ProjectFolder.Open(_game).Snapshot.Definitions.Events.Items.Count;
 
     private int Placed() => ProjectFolder.Open(_game).Snapshot.Maps.Items[0].Definition.Events.Length;

@@ -1,3 +1,4 @@
+using CryBits.Simulation.Systems.Quests;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
@@ -45,6 +46,7 @@ public sealed class MovementSystem : ISystem
     /// <summary>How many ticks the last input is repeated when none arrives.</summary>
     public const int MaxCoastTicks = 4;
 
+    private readonly IGameDay? _day;
     private readonly HashSet<EntityHandle> _fed = [];
     private readonly EventWalls _eventWalls = new();
 
@@ -58,8 +60,10 @@ public sealed class MovementSystem : ISystem
     /// <param name="variables">Optional variable store for warp condition checks.</param>
     /// <param name="parties">Optional party query for warp condition checks.</param>
     /// <param name="stage">Who events are walking.</param>
-    public MovementSystem(VariableStore? variables = null, IPartyQuery? parties = null, EventStage? stage = null)
+    /// <param name="day">The game day, for conditions that read it.</param>
+    public MovementSystem(VariableStore? variables = null, IPartyQuery? parties = null, EventStage? stage = null, IGameDay? day = null)
     {
+        _day = day;
         _stage = stage;
         _variables = variables;
         _parties = parties;

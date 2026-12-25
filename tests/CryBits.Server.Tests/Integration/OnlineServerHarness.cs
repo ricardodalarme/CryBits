@@ -238,7 +238,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         ILoggerFactory? loggerFactory = null,
         bool withBans = false,
         string? remoteAddress = null,
-        int maxMapCopies = 64)
+        int maxMapCopies = 64,
+        IServerZoneLayout? layout = null)
     {
         Clock = new FakeServerClock();
         Content = contentSnapshot ?? BuildContent();
@@ -251,8 +252,13 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         Readiness = new ContentReadinessState();
         Snapshots = new SnapshotService();
         World = new WorldRuntime(Readiness, Snapshots);
-        _ = World.AdoptZone(_initialZone);
-        if (_initialSecondZone is not null)
+        // A given layout builds its own zones, with what its systems need.
+        if (layout is null)
+        {
+            _ = World.AdoptZone(_initialZone);
+        }
+
+        if (_initialSecondZone is not null && layout is null)
         {
             _ = World.AdoptZone(_initialSecondZone);
         }
@@ -371,7 +377,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
                     content => World.FindZone(SecondZoneId) ?? ReplicationTestKit.NewZone(content, zoneId: SecondZoneId)));
         }
 
-        Layout = new TestServerZoneLayout(
+        Layout = layout ?? new TestServerZoneLayout(
             definitions,
             (definition, _) => definition,
             (id, map) => ServerZoneDefinition.Create(

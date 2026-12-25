@@ -69,6 +69,7 @@ public sealed class DialogueSystem : ISystem
     /// <summary>The distance at which a conversation ends.</summary>
     public const int LeaveRange = ShopSystem.LeaveRange;
 
+    private readonly IGameDay? _day;
     private readonly IInventoryReservationQuery? _reservations;
     private readonly IItemHistoryJournal? _history;
     private readonly VariableStore? _variables;
@@ -79,12 +80,15 @@ public sealed class DialogueSystem : ISystem
     /// <param name="history">The item history port, or <see langword="null"/> when history is off.</param>
     /// <param name="variables">Optional variable store for dialogue conditions.</param>
     /// <param name="parties">Optional party query for dialogue conditions.</param>
+    /// <param name="day">The game day, for conditions that read it.</param>
     public DialogueSystem(
         IInventoryReservationQuery? reservations = null,
         IItemHistoryJournal? history = null,
         VariableStore? variables = null,
-        IPartyQuery? parties = null)
+        IPartyQuery? parties = null,
+        IGameDay? day = null)
     {
+        _day = day;
         _reservations = reservations;
         _history = history;
         _variables = variables;
@@ -314,7 +318,7 @@ public sealed class DialogueSystem : ISystem
         EntityHandle npc,
         out CommandRejectionReason reason)
     {
-        if (!ShopSystem.TryOpen(context.World, context.Content, actor, npc, out reason, WorldTime.Hour(context), _variables, _parties))
+        if (!ShopSystem.TryOpen(context.World, context.Content, actor, npc, out reason, WorldTime.Hour(context), _variables, _parties, context.Tick, _day))
         {
             return false;
         }
@@ -351,7 +355,7 @@ public sealed class DialogueSystem : ISystem
         {
             if (!QuestHandIn.TryPrepareFinish(
                     context, actor, finished, _reservations, _variables, _parties,
-                    out nextInventory, out nextLog, out experience, out reason))
+                    out nextInventory, out nextLog, out experience, out reason, _day))
             {
                 return false;
             }
@@ -363,7 +367,7 @@ public sealed class DialogueSystem : ISystem
 
         if (choice.StartsQuest is { } started)
         {
-            if (!QuestHandIn.TryPrepareStart(context, actor, started, _variables, _parties, out nextLog, out reason))
+            if (!QuestHandIn.TryPrepareStart(context, actor, started, _variables, _parties, out nextLog, out reason, _day))
             {
                 return false;
             }
@@ -401,7 +405,7 @@ public sealed class DialogueSystem : ISystem
 
     private bool NodeHolds(in SystemContext context, EntityHandle actor, DialogueNode node)
     {
-        if (!QuestRules.Holds(context.World, context.Content, actor, node.When, _variables, _parties))
+        if (!QuestRules.Holds(context.World, context.Content, actor, node.When, _variables, _parties, context.Tick, _day))
         {
             return false;
         }
@@ -417,7 +421,9 @@ public sealed class DialogueSystem : ISystem
             actor,
             variables: _variables,
             parties: _parties,
-            random: ConditionRandom.For(context, actor, 0));
+            random: ConditionRandom.For(context, actor, 0),
+            tick: context.Tick,
+            day: _day);
         return ConditionEvaluator.EvaluateAll(in condCtx, node.Conditions).Passed;
     }
 
@@ -425,7 +431,7 @@ public sealed class DialogueSystem : ISystem
 
     private bool ChoiceHolds(in SystemContext context, EntityHandle actor, DialogueChoice choice, ulong seed)
     {
-        if (!QuestRules.Holds(context.World, context.Content, actor, choice.When, _variables, _parties))
+        if (!QuestRules.Holds(context.World, context.Content, actor, choice.When, _variables, _parties, context.Tick, _day))
         {
             return false;
         }
@@ -441,7 +447,9 @@ public sealed class DialogueSystem : ISystem
             actor,
             variables: _variables,
             parties: _parties,
-            random: DeterministicRandom.Create(seed));
+            random: DeterministicRandom.Create(seed),
+            tick: context.Tick,
+            day: _day);
         return ConditionEvaluator.EvaluateAll(in condCtx, choice.Conditions).Passed;
     }
 

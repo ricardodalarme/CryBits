@@ -1,3 +1,4 @@
+using CryBits.Simulation.Systems.Quests;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
@@ -69,6 +70,7 @@ public sealed class SpellSystem : ISystem
     private const int Step = WorldUnits.PerTile / 4;
     private const int HitRadius = WorldUnits.PerTile / 2;
 
+    private readonly IGameDay? _day;
     private readonly IPartyQuery? _parties;
     private readonly VariableStore? _variables;
     private readonly TradeRegistry? _trades;
@@ -80,8 +82,10 @@ public sealed class SpellSystem : ISystem
     /// <param name="parties">The parties, or <see langword="null"/> when the host has none.</param>
     /// <param name="variables">The variables conditions read.</param>
     /// <param name="trades">The trades whose offered items cannot be spent.</param>
-    public SpellSystem(IPartyQuery? parties = null, VariableStore? variables = null, TradeRegistry? trades = null)
+    /// <param name="day">The game day, for conditions that read it.</param>
+    public SpellSystem(IPartyQuery? parties = null, VariableStore? variables = null, TradeRegistry? trades = null, IGameDay? day = null)
     {
+        _day = day;
         _parties = parties;
         _variables = variables;
         _trades = trades;
@@ -270,7 +274,9 @@ public sealed class SpellSystem : ISystem
                 caster,
                 variables: _variables,
                 parties: _parties,
-                random: ConditionRandom.For(context, caster, sequence));
+                random: ConditionRandom.For(context, caster, sequence),
+                tick: context.Tick,
+                day: _day);
             var allowed = ConditionEvaluator.EvaluateAll(in conditions, spell.Conditions);
             if (!allowed.Passed)
             {
