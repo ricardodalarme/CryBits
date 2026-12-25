@@ -61,7 +61,7 @@ Intended curve, set in `rules.json` and content files and checked by a simulated
 
 ## Every roadmap player feature
 
-"Today" = in `new-architecture` or a review lane; "Planned" = dependency of
+"Today" = in the engine or a review lane; "Planned" = dependency of
 E18-02/03/04.
 
 | Feature (priority) | Moment in the demo | Status |
