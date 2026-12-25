@@ -1,3 +1,4 @@
+using Avalonia.Controls;
 using Avalonia.Headless;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Effects;
@@ -137,6 +138,29 @@ public sealed class EffectPreviewTests : IDisposable
 
         Assert.False(shell.IsDirty);
         Assert.Equal(0, shell.ErrorCount);
+    });
+
+    [Fact]
+    public Task With_the_slider_on_screen_it_still_repeats() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        using var provider = Build(out var shell);
+        var preview = (await OpenEffects(shell)).EffectPreview;
+        preview.Advance(0);
+        var window = new Window { Content = new EffectPreviewView { DataContext = preview }, Width = 400, Height = 900 };
+        window.Show();
+        AvaloniaTestHost.Pump();
+
+        // Into the pause after the end, where the slider is already full.
+        preview.Advance((preview.Length + 100) / 1000d);
+        AvaloniaTestHost.Pump();
+
+        Assert.True(preview.IsPlaying);
+        Assert.Equal(preview.Length, preview.Time);
+        preview.Advance(5);
+        AvaloniaTestHost.Pump();
+        Assert.True(preview.IsPlaying);
+        Assert.True(preview.Time < preview.Length);
+        window.Close();
     });
 
     [Fact]

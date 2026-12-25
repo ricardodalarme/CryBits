@@ -155,11 +155,12 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     /// <summary>The moment shown, in milliseconds. Setting it stops there.</summary>
     public double Time
     {
-        get => _time;
+        // Never past the end: a slider cuts that off and writes it back, which would read as a drag.
+        get => Math.Min(_time, _length);
         set
         {
             // The slider also writes back what it was just given.
-            if (Math.Abs(value - _time) < 1)
+            if (Math.Abs(value - Time) < 1)
             {
                 return;
             }
@@ -318,7 +319,13 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
         }
 
         IsPlaying = !IsPlaying;
-        _scrubbed &= !IsPlaying;
+        if (IsPlaying && _scrubbed)
+        {
+            // Playing on from where the time line was dragged asks again before it flashes.
+            _scrubbed = false;
+            _mayFlash = _effect is { FlashOpacity: > 0 } effect && _time < effect.FlashMs
+                && !_reduceFlashing && _gate.TryFlash();
+        }
     }
 
     private void Restart()
