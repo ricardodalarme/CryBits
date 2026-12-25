@@ -526,6 +526,10 @@ internal sealed class DialogueQuestZone
             new EffectSystem(reservations, variables: Variables, parties: Parties),
             new CryBits.Simulation.Systems.Events.EventTriggerSystem(Variables),
             new QuestSystem(Parties, Variables),
+            new CryBits.Simulation.Domain.Trade.TradeSystem(new CryBits.Simulation.Domain.Trade.TradeRegistry(
+                CryBits.Simulation.Domain.Trade.TradeRules.Default,
+                CoreSystemTestKit.Zone,
+                new CryBits.Simulation.Tests.Domain.RecordingTradeJournal())),
             new ChatSystem(),
             new GroundItemSystem(reservations),
             new NpcSpawnSystem(stage: stage),
