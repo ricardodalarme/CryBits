@@ -470,6 +470,7 @@
     "ui.item.effect.take_item": "-{0} item",
     "ui.item.effect.experience": "+{0} experience",
     "ui.item.effect.warp": "warp to ({0}, {1})",
+    "ui.item.effect.set_respawn": "respawn at ({0}, {1})",
     "ui.item.effect.apply_status": "{0} for {1} ticks",
     "ui.item.effect.remove_status": "remove {0}",
     "ui.quest.status_ready_short": "ready to hand in",
