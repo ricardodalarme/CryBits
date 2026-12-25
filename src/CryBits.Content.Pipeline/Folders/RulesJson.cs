@@ -9,6 +9,11 @@ internal static class RulesJson
     internal static JsonObject Write(GameRules rules)
     {
         var json = WriteNumbers(rules);
+        if (rules.Map != default)
+        {
+            json["map"] = new JsonObject { ["showEnemies"] = rules.Map.ShowEnemies };
+        }
+
         if (rules.Death != DeathRules.Default)
         {
             json["death"] = new JsonObject

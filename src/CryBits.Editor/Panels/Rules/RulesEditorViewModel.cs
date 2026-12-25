@@ -73,6 +73,7 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
             Levels("Experience per level of difference (percent, 0 = off)", p => p.LevelDifferenceScalePercent, (p, v) => p with { LevelDifferenceScalePercent = v }),
             Levels("Experience bonus (per mille, 1000 = double)", p => p.ExperienceBonusPerMille, (p, v) => p with { ExperienceBonusPerMille = v }),
             Levels("Party bonus per extra member (per mille)", p => p.PartyBonusPerMemberPerMille, (p, v) => p with { PartyBonusPerMemberPerMille = v }),
+            Field("Minimap and map", "Mark nearby monsters (1 yes, 0 no)", r => r.Map.ShowEnemies ? 1 : 0, (r, v) => r with { Map = new MapRules(Flag(v)) }),
             Fair("Players can fight (1 yes, 0 no)", f => f.PlayersCanFight ? 1 : 0, (f, v) => f with { PlayersCanFight = Flag(v) }),
             Fair("Party members can hurt each other (1 yes, 0 no)", f => f.PartyCanHurt ? 1 : 0, (f, v) => f with { PartyCanHurt = Flag(v) }),
             Fair("No player combat below level (0 = off)", f => f.ProtectedBelowLevel, (f, v) => f with { ProtectedBelowLevel = v }),

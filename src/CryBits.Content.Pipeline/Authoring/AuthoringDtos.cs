@@ -1449,6 +1449,13 @@ internal sealed class RulesDocumentDto
     public ClockDto? Clock { get; set; }
 
     public DeathRulesDto? Death { get; set; }
+
+    public MapRulesDto? Map { get; set; }
+}
+
+internal sealed class MapRulesDto
+{
+    public bool? ShowEnemies { get; set; }
 }
 
 internal sealed class FairPlayRulesDto

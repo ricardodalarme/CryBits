@@ -780,6 +780,7 @@ internal static class ContentSectionWriters
         writer.WriteInt32(rules.Death.ExperiencePercent);
         writer.WriteInt32(rules.Death.RespawnSeconds);
         writer.WriteInt32(rules.Death.ProtectedBelowLevel);
+        writer.WriteBool(rules.Map.ShowEnemies);
         return writer.ToArray();
     }
 

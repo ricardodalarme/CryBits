@@ -108,7 +108,9 @@ internal static class RulesSectionReader
             ProtectedBelowLevel = reader.ReadInt32(),
         };
 
+        var map = new MapRules(reader.ReadBool());
+
         reader.EnsureEnd();
-        return new GameRules(movement, combat, vitals, progression, loot, shops) { TileSize = tileSize, FairPlay = fairPlay, Clock = clock, Death = death };
+        return new GameRules(movement, combat, vitals, progression, loot, shops) { TileSize = tileSize, FairPlay = fairPlay, Clock = clock, Death = death, Map = map };
     }
 }
