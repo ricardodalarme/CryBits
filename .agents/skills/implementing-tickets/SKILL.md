@@ -11,8 +11,8 @@ description: Takes a CryBits pack or ticket from claim to a played, committed la
 - [ ] 3 Work in the lane's worktree
 - [ ] 4 Write the failing test first when behaviour changes
 - [ ] 5 Get the smallest playable version through all layers, then add the rest of the ticket
-- [ ] 6 Play it with ./eng/play.py and look at the pictures
-- [ ] 7 Run ./eng/gates-fast.sh "$(cat eng/integration-branch)"
+- [ ] 6 Play it with $work/eng/play.py and look at the pictures
+- [ ] 7 Run $work/eng/gates-fast.sh "$(cat "$work/eng/integration-branch")"
 - [ ] 8 Commit in logical steps, then report
 ```
 
@@ -26,13 +26,13 @@ python3 "$work/work.py" show <id>
 python3 "$work/work.py" claim <id> <your-name>
 ```
 
-If you were not given a worktree, run `./eng/lane-new.sh <slug>` in the main checkout. Never
+If you were not given a worktree, run `$work/eng/lane-new.sh <slug>` in the main checkout. Never
 edit in the main checkout.
 
 ## While working
 
 - Build and test only the affected project while you iterate. Landing runs everything.
-- `eng/play.py stop` after changing code; the next call builds and starts it again.
+- `$work/eng/play.py stop` after changing code; the next call builds and starts it again.
 - Search for an existing type before adding one. This codebase already has most basics.
 - Replace what the ticket replaces. Do not leave the old path beside the new one unless the
   ticket asks for both.

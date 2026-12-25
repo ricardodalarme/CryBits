@@ -8,10 +8,10 @@ description: Reviews a CryBits lane or diff against its ticket, architecture bou
 Review in a fresh context. Read the ticket and the whole diff, then run things. Do not edit.
 
 ```bash
-base="$(cat eng/integration-branch)"
+base="$(cat "$work/eng/integration-branch")"
 git log --oneline "$base"..HEAD && git diff "$base"...HEAD
 bash .agents/skills/committing-changes/scripts/check_commits.sh
-./eng/play.py tools      # use the feature; landing runs all tests
+$work/eng/play.py tools      # use the feature; landing runs all tests
 ```
 
 ## In this order

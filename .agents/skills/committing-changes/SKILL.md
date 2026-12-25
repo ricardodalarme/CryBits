@@ -47,7 +47,7 @@ Stage files by name. Never commit build output, secrets, `.work/`, `.opencode/` 
 ## Linear history
 
 - Update a lane with `git rebase <integration branch>`. Never merge into a lane.
-- Integrate only with `./eng/lane-finish.sh <slug>`, which rebases, runs the gates and
+- Integrate only with `$work/eng/lane-finish.sh <slug>`, which rebases, runs the gates and
   fast-forwards.
 - Tidy your own lane before review with `git commit --fixup <sha>` and
   `git rebase --autosquash <base>`.

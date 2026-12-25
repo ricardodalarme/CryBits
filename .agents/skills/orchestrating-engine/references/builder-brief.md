@@ -19,7 +19,7 @@ Order: first the smallest version someone can play, through all layers. Then wid
 ticket. Commit every working step. After each finished ticket, report in five lines and go on; the
 orchestrator lands it.
 
-Play it yourself with ./eng/play.py before you report. Look at the pictures.
+Play it yourself with $work/eng/play.py before you report. Look at the pictures.
 Decide open questions the way the skill orchestrating-engine says under "Deciding alone", and
 list them. If one ticket is stuck after two approaches, leave it out, say why, finish the rest.
 End with the report format of implementing-tickets.

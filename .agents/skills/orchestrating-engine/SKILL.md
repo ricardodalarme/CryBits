@@ -11,7 +11,7 @@ state is in Git and `.work/`, so any new session continues from there.
 ## Start or resume
 
 ```bash
-git status --short && git log --oneline -5 && ./eng/lane-status.sh
+git status --short && git log --oneline -5 && $work/eng/lane-status.sh
 tail -40 .work/JOURNAL.md
 python3 .work/work.py next
 ```
@@ -41,7 +41,7 @@ flowchart LR
 4. **Try it.** When a builder says a ticket or the pack works, start a fresh agent with
    [references/player-brief.md](references/player-brief.md). Send its blockers to the same
    builder. After two rounds, land what is good and write the rest as a new ticket.
-5. **Land** often: `./eng/lane-finish.sh --keep <slug>` after each working ticket, without
+5. **Land** often: `$work/eng/lane-finish.sh --keep <slug>` after each working ticket, without
    `--keep` at the end of the pack. It rebases, runs every test and fast-forwards. Only one
    landing at a time. Close a lane with nothing left to land by hand: `git worktree remove
    <path>`, then `git branch -d feat/<slug>`. Set landed tickets to `review`, and to `done` once a player agent

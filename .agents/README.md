@@ -18,7 +18,7 @@ Codex, OpenCode, Cursor, Gemini CLI and GitHub Copilot read `.agents/skills`. Cl
 mkdir -p .claude && ln -s ../.agents/skills .claude/skills
 ```
 
-`eng/lane-new.sh` makes the same link in new worktrees when the main checkout has it. On Windows,
+`lane-new.sh` makes the same link in new worktrees when the main checkout has it. On Windows,
 create the link with Developer Mode on. An agent that reads neither folder can open the files
 listed in `AGENTS.md`.
 

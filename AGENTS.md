@@ -53,6 +53,9 @@ work="$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.wor
 cat "$work/README.md"
 ```
 
+The build, lane and play scripts are in `$work/eng`, outside the repository. Below, and in the
+skills, `$work` is the folder found by the command above. Run them from inside your checkout.
+
 ### The code is behind the documents
 
 `docs/architecture` describes the target. The project layout is in place. Messages are C#
@@ -112,7 +115,7 @@ and `CryBits.Architecture.Tests`. A new folder is preferred over a new project (
 
 - Ship whole features, in packs (`.work/PLAN.md`). One builder takes a pack from content to
   screen and lands each working part.
-- The integration branch is always green: `eng/lane-finish.sh` runs every test before it moves.
+- The integration branch is always green: `$work/eng/lane-finish.sh` runs every test before it moves.
 - A flaky test is fixed by the lane that owns it. It does not hold unrelated work.
 - Do not push, publish or open pull requests until the owner says so.
 - Never add `Co-Authored-By`, session links or any other AI attribution to commits or pull
@@ -120,12 +123,12 @@ and `CryBits.Architecture.Tests`. A new folder is preferred over a new project (
 - Integrate by rebase and `git merge --ff-only`. No merge commits.
 - One pack per lane and worktree. Say which files you own; tell others before touching theirs.
 - Do not edit shared files (`CryBits.slnx`, `Directory.*.props`, `global.json`,
-  `.github/**`, `eng/**`, `docs/**`, `.agents/**`, `AGENTS.md`) beyond the few lines your feature
+  `.github/**`, `docs/**`, `.agents/**`, `AGENTS.md`) beyond the few lines your feature
   needs. Put such a change in its own small commit.
-- The integration branch is read from `eng/integration-branch` (currently
-  `new-architecture`). `eng/lane-new.sh` defaults to it, `eng/lane-finish.sh` refuses a
+- The integration branch is read from `$work/eng/integration-branch` (currently
+  `new-architecture`). `$work/eng/lane-new.sh` defaults to it, `$work/eng/lane-finish.sh` refuses a
   lane that was not based on it and fast-forwards it after gates, and
-  `eng/lane-status.sh` compares against it. `main` is far behind and is never touched by
+  `$work/eng/lane-status.sh` compares against it. `main` is far behind and is never touched by
   the lane scripts.
 
 ## Workflow
@@ -134,8 +137,8 @@ and `CryBits.Architecture.Tests`. A new folder is preferred over a new project (
 2. Work only in your worktree under `.slim/worktrees/<slug>`.
 3. Read the ticket, the architecture page and the skill before editing.
 4. Make the smallest version that can be played through all layers, then widen it.
-5. Build and test what you changed, and play it with `./eng/play.py`. Landing
-   (`./eng/lane-finish.sh`) runs everything.
+5. Build and test what you changed, and play it with `$work/eng/play.py`. Landing
+   (`$work/eng/lane-finish.sh`) runs everything.
 6. Commit with Angular conventional commits, one logical change per commit.
 7. Report: commit SHAs, files, tests, commands and deviations. Update the ticket.
 

@@ -10,9 +10,9 @@ description: Chooses and runs CryBits tests, covering unit, determinism, network
 ```bash
 dotnet build CryBits.slnx -c Debug --nologo
 dotnet test tests/CryBits.Simulation.Tests/CryBits.Simulation.Tests.csproj -c Debug --no-build --filter "FullyQualifiedName~Movement"
-./eng/gates-fast.sh "$(cat eng/integration-branch)" # what your lane can affect
-./eng/gates.sh                       # everything; landing runs it
-ENGINE_FORMAT=1 ./eng/gates.sh       # also formatting
+$work/eng/gates-fast.sh "$(cat "$work/eng/integration-branch")" # what your lane can affect
+$work/eng/gates.sh                       # everything; landing runs it
+ENGINE_FORMAT=1 $work/eng/gates.sh       # also formatting
 ```
 
 `--no-build` tests the last build: build first. Tests use xUnit v3 on
@@ -30,7 +30,7 @@ Microsoft.Testing.Platform. `dotnet test --help` starts a build here and can han
 | Boundary | `tests/CryBits.Architecture.Tests` |
 | Editor or game screen | Headless test of the flow, plus a picture that you look at |
 | Speed | Benchmark before and after, same computer, in Release |
-| Whole feature | Played with `./eng/play.py`, in any worktree, with its own code |
+| Whole feature | Played with `$work/eng/play.py`, in any worktree, with its own code |
 
 ## Good tests here
 

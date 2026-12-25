@@ -79,17 +79,8 @@ against abuse is listed in [security](../architecture/security.md#what-a-server-
 
 ## Ask an agent to play
 
-The repository registers `crybits mcp` in `.mcp.json`. From a shell you can use the same tools
-through the play helper:
-
-```bash
-python3 eng/play.py tools
-python3 eng/play.py start_game '{"players": 2}'
-python3 eng/play.py observe '{"player": "Alice"}'
-```
-
-`python3 eng/play.py help open_window` explains how to open the real game window and act in it.
-`python3 eng/play.py stop` ends the game.
+The repository registers `crybits mcp` in `.mcp.json`, so an AI assistant can build, play and
+check the game. See [AI assistants](ai-assistants.md).
 
 ## Try the slice
 
