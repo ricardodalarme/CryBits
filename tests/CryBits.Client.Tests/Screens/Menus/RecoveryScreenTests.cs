@@ -57,12 +57,15 @@ public sealed class RecoveryScreenTests
     }
 
     [Fact]
-    public async Task Register_screen_validates_and_sends_an_optional_recovery_email()
+    public async Task Register_screen_validates_sends_an_optional_recovery_email_and_signs_in()
     {
         var factory = new ScriptedConnectionFactory();
         FakeClientConnection connection = factory.Enqueue();
         connection.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHello());
         connection.Enqueue(MessageIds.RegisterResult, MessageChannel.Control, new RegisterResult(0, "CODE-1"));
+        FakeClientConnection signIn = factory.Enqueue();
+        signIn.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHello());
+        signIn.Enqueue(MessageIds.AuthResult, MessageChannel.Control, NoCharacters());
 
         ScreenList screens = Screens(HostTestKit.Session(HostTestKit.OnlineOptions(), factory));
         screens.Get<MenusWindow>().Credentials = () => ("hero", "password-1");
@@ -78,8 +81,8 @@ public sealed class RecoveryScreenTests
         screens.Bindings.Actions["client.register"]();
         await PumpUntilAsync(
             screens,
-            () => screens.Get<MenusWindow>().Screen == "Login" && screens.Get<MenusWindow>().Status.Contains("CODE-1", StringComparison.Ordinal),
-            "the registration never finished");
+            () => screens.Get<MenusWindow>().Screen == "Characters" && screens.Get<MenusWindow>().Status.Contains("CODE-1", StringComparison.Ordinal),
+            "the new account never reached character selection");
 
         FakeClientConnection.SentFrame sent = Assert.Single(
             connection.Sends,
@@ -256,6 +259,11 @@ public sealed class RecoveryScreenTests
 
         throw new TimeoutException($"{detail} (status: '{screens.Get<MenusWindow>().Status}', screen: '{screens.Get<MenusWindow>().Screen}').");
     }
+
+    private static AuthResult NoCharacters() => new(
+        Guid.Parse("33333333-3333-3333-3333-333333333333"),
+        [.. Enumerable.Repeat(new CryBits.Networking.Messages.CharacterSummary(Guid.Empty, string.Empty, Guid.Empty, 0), 8)],
+        0);
 
     private static ServerHello ServerHello() => new(
         Guid.Parse("66666666-6666-6666-6666-666666666666"),
