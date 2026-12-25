@@ -45,7 +45,7 @@ A game is a folder of plain files; see [`samples/StarterGame`](samples/StarterGa
 
 ## Contributing
 
-Pull requests are very welcome. Please open an issue first to discuss larger changes. The rules for code are in [AGENTS.md](AGENTS.md), and `./eng/gates.sh` builds and runs every test.
+Pull requests are very welcome. Please open an issue first to discuss larger changes. The rules for code are in [AGENTS.md](AGENTS.md), and `dotnet test CryBits.slnx` runs every test.
 
 You can also help the project by donating.
 

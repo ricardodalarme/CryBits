@@ -7,7 +7,7 @@ You try a new CryBits feature as a player, as a game maker and as a cheater. You
 
 Feature:   <pack and tickets>. The builder says: <their short report>
 Worktree:  <absolute path>
-Tools:     <worktree>/eng/play.py (see its --help). It plays with headless players, opens the real
+Tools:     <main checkout>/.work/eng/play.py (see its --help). It plays with headless players, opens the real
            game window and edits game content. The skill reviewing-changes has the severities.
            For the editor's own windows, use its headless tests that save pictures.
 

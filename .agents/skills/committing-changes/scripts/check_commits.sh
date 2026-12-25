@@ -4,7 +4,7 @@
 set -euo pipefail
 
 root="$(git rev-parse --show-toplevel)"
-base="${1:-$(tr -d '[:space:]' < "$root/eng/integration-branch")}"
+base="${1:-$(tr -d '[:space:]' < "$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")/.work/eng/integration-branch")}"
 git rev-parse --verify --quiet "$base^{commit}" >/dev/null || { echo "base not found: $base" >&2; exit 2; }
 
 failed=0
