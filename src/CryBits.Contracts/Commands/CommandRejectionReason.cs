@@ -19,7 +19,7 @@ public enum CommandRejectionReason
     /// <summary>The target is not visible to the acting entity.</summary>
     NotVisible = 2,
 
-    /// <summary>The target is visible but beyond the range of the action.</summary>
+    /// <summary>The target is visible but beyond the range of the action, or the actor does not face what it uses.</summary>
     OutOfRangeTarget = 3,
 
     /// <summary>The action is still on cooldown.</summary>

@@ -519,7 +519,7 @@ internal sealed class InventoryZone
         var handle = World.Create(CoreSystemTestKit.Key(key));
         var rules = Content.Rules;
 
-        World.Add(handle, new Position(Map, tile.ToWorldCenter(), Direction.Down));
+        World.Add(handle, new Position(Map, tile.ToWorldCenter(), Direction.Right));
         World.Add(handle, CoreSystemTestKit.IdleMovement(rules.Movement.WalkUnitsPerTick));
         World.Add(handle, new VitalsComponent(hp, mp, maxHp, maxMp));
         World.Add(handle, new PlayerProfile(FixedString64.From("Hero"), InventoryTestKit.HeroClass, 0));
