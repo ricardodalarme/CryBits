@@ -203,7 +203,7 @@ public sealed class EventEditorTests : IDisposable
             module.StartNew();
             var form = module.EventForm;
             form.TriggerIndex = (int)EventTrigger.ChatCommand;
-            form.CommandName = "/Home";
+            form.CommandName = "/House";
             form.CommandHelp = "Go back to the village";
             form.CommandValues = "amount, who";
             form.Cooldown = 60;
@@ -213,7 +213,7 @@ public sealed class EventEditorTests : IDisposable
         });
 
         var page = Assert.Single(Assert.Single(Events(), e => e.Id.Value == id).Pages);
-        Assert.Equal(("home", 60), (page.About, page.CooldownSeconds));
+        Assert.Equal(("house", 60), (page.About, page.CooldownSeconds));
         Assert.Equal(["amount", "who"], page.Values);
         Assert.Equal("Go back to the village", Text(page.Help));
     }
