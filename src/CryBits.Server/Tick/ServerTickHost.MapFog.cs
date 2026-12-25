@@ -17,7 +17,7 @@ public sealed partial class ServerTickHost
     // then the chunks that changed.
     private void UpdateMapFog(ServerObserverReplication entry, MapId map, ContentSnapshot content)
     {
-        if (_variables is null || !content.Maps.TryGet(map, out var found) || !found.Definition.Minimap.Fog)
+        if (_variables is null || !content.Maps.TryGet(map, out var found) || found.Definition.Minimap is not { Enabled: true, Fog: true })
         {
             return;
         }

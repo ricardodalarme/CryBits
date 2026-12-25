@@ -73,8 +73,16 @@ public sealed class VariableStore
     /// <summary>The <see cref="ModuleSaveSection.Name"/> used to persist character variables.</summary>
     public const string CharacterSectionName = "rpg.variables";
 
-    /// <summary>The maximum number of variables stored per owner.</summary>
+    /// <summary>
+    /// The maximum number of variables stored per owner, not counting what the engine keeps about maps.
+    /// </summary>
     public const int MaxVariablesPerOwner = 4096;
+
+    /// <summary>
+    /// The maximum number of notes and explored chunks stored per owner. They have their own room, so a
+    /// well-travelled character can still store what quests, events and loot need.
+    /// </summary>
+    public const int MaxMapVariablesPerOwner = 4096;
 
     /// <summary>The maximum number of world-scoped variables.</summary>
     public const int MaxWorldVariables = 1024;
@@ -384,14 +392,14 @@ public sealed class VariableStore
 
         var map = GetOrCreateScoped(VariableScope.Character, character.Value);
         map.Clear();
+        var aboutMaps = 0;
+        var others = 0;
         foreach (var (key, value) in entries)
         {
-            if (map.Count >= MaxVariablesPerOwner)
+            if (IsAboutMaps(key) ? aboutMaps++ < MaxMapVariablesPerOwner : others++ < MaxVariablesPerOwner)
             {
-                break;
+                map[key] = value;
             }
-
-            map[key] = value;
         }
 
         return whole;
@@ -487,7 +495,7 @@ public sealed class VariableStore
         }
 
         var map = GetOrCreateScoped(scope, ownerId);
-        if (!map.ContainsKey(key) && map.Count >= MaxVariablesPerOwner)
+        if (!map.ContainsKey(key) && IsFull(map, IsAboutMaps(key)))
         {
             return false;
         }
@@ -506,6 +514,31 @@ public sealed class VariableStore
         }
 
         return true;
+    }
+
+    private static bool IsAboutMaps(string key) =>
+        key.StartsWith(Systems.Maps.Explored.KeyPrefix, StringComparison.Ordinal)
+        || key.StartsWith(Systems.Maps.MapNotes.KeyPrefix, StringComparison.Ordinal);
+
+    // Only a new key asks, and only a store near its limit has to count.
+    private static bool IsFull(Dictionary<string, VariableValue> map, bool aboutMaps)
+    {
+        var limit = aboutMaps ? MaxMapVariablesPerOwner : MaxVariablesPerOwner;
+        if (map.Count < limit)
+        {
+            return false;
+        }
+
+        var held = 0;
+        foreach (var key in map.Keys)
+        {
+            if (IsAboutMaps(key) == aboutMaps)
+            {
+                held++;
+            }
+        }
+
+        return held >= limit;
     }
 
     private Dictionary<string, VariableValue> GetOrCreateScoped(VariableScope scope, Guid ownerId)

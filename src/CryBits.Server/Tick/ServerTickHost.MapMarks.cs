@@ -158,7 +158,7 @@ public sealed partial class ServerTickHost
     private bool IsUnderFog(EntityKey character, MapId map, TilePosition tile, ContentSnapshot content) =>
         _variables is not null
         && content.Maps.TryGet(map, out var found)
-        && found.Definition.Minimap.Fog
+        && found.Definition.Minimap is { Enabled: true, Fog: true }
         && !Explored.Has(_variables, character, map, tile);
 
     private static bool IsInvisible(Simulation.Ecs.World world, EntityHandle handle, ContentSnapshot content)

@@ -193,6 +193,10 @@ public sealed partial class OnlineTwoPlayerTests
 
                 at = Self(alice).Position.World;
                 Guid village = alice.Runtime.Synchronizer.World.CurrentMap.Value;
+
+                // A note for a map she is not on is refused.
+                AssertOk(await alice.SendModuleCommandAsync(
+                    new SetMapNote(WildsMap.Value, at.X, at.Y, "Elsewhere", Remove: false), ct));
                 AssertOk(await alice.SendModuleCommandAsync(
                     new SetMapNote(village, at.X, at.Y, "Good\nherbs", Remove: false), ct));
                 await WaitUntilAsync(() => mine.Note is "Goodherbs", Pump, ct);
@@ -209,6 +213,11 @@ public sealed partial class OnlineTwoPlayerTests
                 AssertOk(await alice.SendModuleCommandAsync(
                     new SetMapNote(mine.Latest.Map.Value, at.X, at.Y, string.Empty, Remove: true), ct));
                 await WaitUntilAsync(() => mine.Note is null, mine.Pump, ct);
+
+                // The refused note was never written.
+                await EnterWildsAsync(alice, mine.Latest.Map, ct);
+                await WaitUntilAsync(() => mine.Latest.Map == WildsMap, mine.Pump, ct);
+                Assert.Null(mine.Note);
             }
         }
         finally

@@ -30,7 +30,8 @@ public sealed class ExploreSystem(VariableStore? variables = null) : ISystem
         foreach (var handle in world.Query<PlayerProfile, Position>())
         {
             var position = world.Read<Position>(handle);
-            if (context.Content.Maps.TryGet(position.Map, out var map))
+            if (context.Content.Maps.TryGet(position.Map, out var map)
+                && map.Definition.Minimap is { Enabled: true, Fog: true })
             {
                 Explored.Reveal(
                     variables, world.Entities.Key(handle), position.Map, map.Definition.Bounds, position.Tile);

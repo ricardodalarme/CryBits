@@ -34,7 +34,7 @@ The minimap itself has no buttons.
   choose a row to put a frame around the place.
 - Click the map to choose a spot. Right click to write a note there, or to take the note there away.
   **Add note** and **Remove** do the same for the chosen spot, or for where you stand.
-- A map holds 16 notes, of 40 characters each. They are saved with your character; no one else sees them.
+- Notes go on the map you stand on. A map holds 16 notes, of 40 characters each. They are saved with your character; no one else sees them.
 
 ## Fog
 
