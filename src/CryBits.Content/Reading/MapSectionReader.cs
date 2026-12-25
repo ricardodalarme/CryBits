@@ -54,7 +54,7 @@ internal static class MapSectionReader
     internal static MapCatalog Read(ReadOnlySpan<byte> payload)
     {
         var reader = new SectionPayloadReader(payload);
-        reader.ReadHeader(MapsMagic, "maps", 4);
+        reader.ReadHeader(MapsMagic, "maps", 5);
 
         var count = reader.ReadUInt32();
         reader.EnsureCount(count, 48);
@@ -101,6 +101,9 @@ internal static class MapSectionReader
         }
 
         var death = new MapDeathRule(hasDeathPercent ? deathPercent : null, deathReturn);
+        var minimapEnabled = reader.ReadBool();
+        var minimapPicture = ReadOptionalGuid(ref reader, "map minimap picture");
+        var minimap = new MapMinimap(minimapEnabled, minimapPicture is { } minimapAsset ? new AssetId(minimapAsset) : null);
         var hasMusic = reader.ReadBool();
         var musicId = reader.ReadGuid();
         var music = hasMusic ? new AssetId(musicId) : (AssetId?)null;
@@ -305,6 +308,7 @@ internal static class MapSectionReader
             FightRule = fightRule,
             Copy = new MapCopyRule(copies, hasReset ? resetSeconds : null),
             Death = death,
+            Minimap = minimap,
             Environment = environment,
             AssetPalette = palette.MoveToImmutable(),
             Chunks = new ChunkIndex(entries.MoveToImmutable()),

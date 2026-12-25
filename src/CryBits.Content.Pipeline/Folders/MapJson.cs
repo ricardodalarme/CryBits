@@ -185,6 +185,22 @@ internal static class MapJson
             head["death"] = death;
         }
 
+        if (map.Minimap != default)
+        {
+            var minimap = new JsonObject();
+            if (!map.Minimap.Enabled)
+            {
+                minimap["enabled"] = false;
+            }
+
+            if (map.Minimap.Picture is { } picture)
+            {
+                minimap["picture"] = picture.Value.ToString("D");
+            }
+
+            head["minimap"] = minimap;
+        }
+
         if (!map.Events.IsEmpty)
         {
             head["events"] = new JsonArray([.. map.Events.Select(static placement =>

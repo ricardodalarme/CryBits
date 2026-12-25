@@ -1216,6 +1216,13 @@ internal sealed class MapCopiesDto
     public int? ResetSeconds { get; set; }
 }
 
+internal sealed class MapMinimapDto
+{
+    public bool? Enabled { get; set; }
+
+    public string? Picture { get; set; }
+}
+
 internal sealed class MapDocumentDto
 {
     public string? Id { get; set; }
@@ -1231,6 +1238,8 @@ internal sealed class MapDocumentDto
     public MapCopiesDto? Copies { get; set; }
 
     public MapDeathDto? Death { get; set; }
+
+    public MapMinimapDto? Minimap { get; set; }
 
     public EnvironmentDto? Environment { get; set; }
 

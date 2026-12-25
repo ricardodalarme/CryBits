@@ -228,6 +228,31 @@ public sealed partial class MapEditorViewModel
                     environment => environment with { FogOpacity = Percent(value) }),
                 Attributes = [new RangeAttribute(0, 100)],
             },
+            new()
+            {
+                Name = "ShowMinimap",
+                DisplayName = "Show minimap",
+                Category = "Minimap",
+                Description = "Show the small map in the corner while players are on this map.",
+                ValueType = typeof(bool),
+                Getter = static value => ((MapDefinition)value).Minimap.Enabled,
+                Setter = (current, value) => ApplyMinimap(
+                    (MapDefinition)current,
+                    minimap => minimap with { Enabled = value is true }),
+            },
+            new()
+            {
+                Name = "MinimapPicture",
+                DisplayName = "Minimap picture",
+                Category = "Minimap",
+                Description = "An image drawn on the minimap instead of the map's tiles. Empty draws the map itself.",
+                ValueType = typeof(ReferenceChoice),
+                Getter = current => FindChoice(fog, ((MapDefinition)current).Minimap.Picture),
+                Setter = (current, value) => ApplyMinimap(
+                    (MapDefinition)current,
+                    minimap => minimap with { Picture = AssetFromChoice(value, FogChoices, "minimap picture") }),
+                Choices = fog,
+            },
         ];
 
         return new ImmutableRecordAdapter(definition, fields);
@@ -345,6 +370,9 @@ public sealed partial class MapEditorViewModel
 
     private MapDefinition ApplyEnvironment(MapDefinition definition, Func<MapEnvironment, MapEnvironment> change) =>
         ApplyMapEdits(definition, definition with { Environment = change(definition.Environment) }, text: null);
+
+    private MapDefinition ApplyMinimap(MapDefinition definition, Func<MapMinimap, MapMinimap> change) =>
+        ApplyMapEdits(definition, definition with { Minimap = change(definition.Minimap) }, text: null);
 
     private static int Percent(object? value) =>
         value is int percent && percent is >= 0 and <= 100

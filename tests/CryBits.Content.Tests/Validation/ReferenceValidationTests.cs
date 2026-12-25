@@ -253,4 +253,28 @@ public sealed class ReferenceValidationTests
             sources);
         ValidationAssertions.AssertCanonicalOrder(report.Diagnostics);
     }
+
+    [Fact]
+    public void Minimap_picture_must_exist_and_be_a_texture()
+    {
+        var valid = ValidationTestData.CreateFirstDefinition() with
+        {
+            Minimap = new CryBits.Content.Maps.MapMinimap(enabled: true, ValidationTestData.TilesetTextureAssetId),
+        };
+        Assert.Empty(ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(valid)).Diagnostics);
+
+        var missing = ValidationTestData.CreateFirstDefinition() with
+        {
+            Minimap = new CryBits.Content.Maps.MapMinimap(enabled: true, ValidationTestData.UnknownAssetId),
+        };
+        var missingReport = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(missing));
+        Assert.Contains(missingReport.Diagnostics, d => d.Code == ValidationCodes.MissingAsset);
+
+        var music = ValidationTestData.CreateFirstDefinition() with
+        {
+            Minimap = new CryBits.Content.Maps.MapMinimap(enabled: true, ValidationTestData.MusicAssetId),
+        };
+        var musicReport = ContentValidator.Validate(ValidationTestData.CreateSnapshotWithFirstMap(music));
+        Assert.Contains(musicReport.Diagnostics, d => d.Code == ValidationCodes.InvalidDescriptor);
+    }
 }

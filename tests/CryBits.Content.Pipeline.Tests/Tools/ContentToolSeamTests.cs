@@ -1,7 +1,10 @@
+using CryBits.Content.Assets;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Tools;
 using CryBits.Content.Pipeline.Workspace.Documents;
+using CryBits.Content.Reading;
 using CryBits.Core.Ids;
 using System.Text.Json.Nodes;
 using Xunit;
@@ -222,5 +225,54 @@ public sealed class ContentToolSeamTests : IDisposable
         var afterAgain = first.Import(source, AssetUse.Icon);
         var againId = Assert.Single(afterAgain.Items.Select(static asset => asset.Id), id => !beforeAgain.Contains(id));
         Assert.NotEqual(firstId, againId);
+    }
+
+    [Fact]
+    public void Map_minimap_settings_round_trip_and_omit_default_json()
+    {
+        var game = Path.Combine(_root, "minimap");
+        var project = ContentProject.Create(game, ContentProjectTemplate.Starter);
+        if (project.Snapshot.Maps.Items.Count == 0)
+        {
+            Assert.True(project.CreateMap("Town", 20, 15).Result.Saved);
+        }
+
+        var map = project.Snapshot.Maps.Items[0].Definition;
+        Assert.True(map.Minimap.Enabled);
+        Assert.Null(map.Minimap.Picture);
+        Assert.DoesNotContain("\"minimap\"", project.ReadMapJson(map.Id), StringComparison.Ordinal);
+
+        var png = Path.Combine(_root, "minimap-pic.png");
+        File.WriteAllBytes(png, BlankTileAsset.Png());
+        var beforeAssets = project.Snapshot.Assets.Items.Select(static a => a.Id).ToHashSet();
+        ProjectFolder.Open(game).Import(png, AssetUse.Icon);
+        project = ContentProject.Open(game);
+        var texture = project.Snapshot.Assets.Items.First(a => a.Kind == AssetKind.Texture && !beforeAssets.Contains(a.Id)).Id;
+        var disabled = project.SetMapMinimap(map.Id, enabled: false, picture: texture);
+        Assert.True(disabled.Saved);
+        Assert.Contains("\"minimap\"", project.ReadMapJson(map.Id), StringComparison.Ordinal);
+
+        var reopened = ProjectFolder.Open(game).Snapshot.Maps.Items.Single(m => m.Definition.Id == map.Id).Definition;
+        Assert.False(reopened.Minimap.Enabled);
+        Assert.Equal(texture, reopened.Minimap.Picture);
+        Assert.Contains(
+            project.FindUses("asset", texture.Value.ToString("D")),
+            usage => usage.Source.Contains(map.Id.Value.ToString("D"), StringComparison.Ordinal));
+
+        var bundlePath = Path.Combine(_root, "minimap.cbz");
+        var compiled = ContentCompiler.Compile(
+            new ContentCompileRequest(game, Path.Combine(game, "assets"), project.Snapshot.Revision, ContentSchemaVersion.Current, Strict: false, bundlePath));
+        Assert.True(compiled.Success, string.Join(", ", compiled.Diagnostics.Select(static d => d.Message)));
+        var read = ContentBundleSnapshotReader.Read(
+            File.ReadAllBytes(bundlePath),
+            ContentSchemaIdentity.Compute(ContentSchemaVersion.Current));
+        Assert.True(read.Success, read.Error?.Message);
+        var bundleMap = read.Snapshot!.Maps.Items.Single(m => m.Definition.Id == map.Id).Definition;
+        Assert.False(bundleMap.Minimap.Enabled);
+        Assert.Equal(texture, bundleMap.Minimap.Picture);
+
+        var restored = project.SetMapMinimap(map.Id, enabled: true, picture: null);
+        Assert.True(restored.Saved);
+        Assert.DoesNotContain("\"minimap\"", project.ReadMapJson(map.Id), StringComparison.Ordinal);
     }
 }

@@ -59,6 +59,7 @@ internal static class MapMapper
             FightRule = FightRule(diagnostics, document.FightRule, source),
             Copy = Copy(diagnostics, document.Copies, source),
             Death = Death(diagnostics, document.Death, source),
+            Minimap = Minimap(diagnostics, document.Minimap, source),
             Environment = MapEnvironment(diagnostics, document.Environment, source),
             AssetPalette = MapPalette(diagnostics, document.AssetPalette, source),
             Spawns = MapSpawns(diagnostics, document.Spawns, source),
@@ -134,6 +135,19 @@ internal static class MapMapper
                 AuthoringValues.Enum<Direction>(diagnostics, target.Facing, deathSource, "respawn.facing"))
             : null;
         return new MapDeathRule(dto.ExperiencePercent, respawn);
+    }
+
+    private static MapMinimap Minimap(CompileDiagnosticBag diagnostics, MapMinimapDto? dto, string source)
+    {
+        if (dto is null)
+        {
+            return default;
+        }
+
+        var picture = AuthoringValues.OptionalGuid(diagnostics, dto.Picture, source, "minimap.picture");
+        return new MapMinimap(
+            dto.Enabled ?? true,
+            picture is { } id ? new AssetId(id) : null);
     }
 
     private static MapFightRule FightRule(CompileDiagnosticBag diagnostics, string? text, string source)
