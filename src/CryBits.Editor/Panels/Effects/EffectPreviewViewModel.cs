@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using Avalonia;
+using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Tools;
@@ -9,6 +10,7 @@ using CryBits.Editor.Rendering;
 using CryBits.Editor.Skia;
 using CryBits.Editor.ViewModels;
 using CryBits.Rendering.Atmosphere;
+using CryBits.Rendering.Map;
 using CryBits.Rendering.Text;
 
 namespace CryBits.Editor.Panels.Effects;
@@ -35,6 +37,8 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     private readonly EditorAssetImageSource _images;
     private readonly FlashGate _gate = new();
     private SkiaMapRenderer? _renderer;
+    private MapSceneBuilder? _maps;
+    private AssetCatalog? _mapsOf;
     private ContentSnapshot? _game;
     private VisualEffectDefinition? _effect;
     private bool _playing = true;
@@ -132,7 +136,7 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     public int BackgroundIndex
     {
         get => _background;
-        set => Choose(ref _background, value, 3);
+        set => Choose(ref _background, value, 4);
     }
 
     /// <summary>Shows it as a player who asked for less flashing sees it.</summary>
@@ -259,7 +263,8 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
 
         // Dragging the time line back and forth must not flash at will.
         var options = _scrubbed ? Options with { ReduceFlashing = true } : Options;
-        var (list, camera) = EffectScene.Build(_game, _effect, options, _time, _zoom, width, height, gate);
+        var (list, camera) = EffectScene.Build(
+            _game, _effect, options, _time, _zoom, width, height, gate, Maps(_game));
         return new MapCanvasFrame(list, camera, _game.Revision, ImmutableArray<CryBits.Core.Math.ChunkCoord>.Empty);
     }
 
@@ -281,6 +286,16 @@ public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
     {
         _zoom = Math.Clamp(_zoom + Math.Sign(direction), 1, 6);
         Invalidate();
+    }
+
+    private MapSceneBuilder Maps(ContentSnapshot game)
+    {
+        if (_maps is null || !ReferenceEquals(_mapsOf, game.Assets))
+        {
+            (_mapsOf, _maps) = (game.Assets, new MapSceneBuilder(game.Assets, game.Rules.TileSize));
+        }
+
+        return _maps;
     }
 
     private void Choose(ref int field, int value, int last, [System.Runtime.CompilerServices.CallerMemberName] string? name = null)

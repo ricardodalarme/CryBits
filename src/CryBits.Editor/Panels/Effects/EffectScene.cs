@@ -8,6 +8,7 @@ using CryBits.Rendering.Atmosphere;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Effects;
+using CryBits.Rendering.Map;
 using CryBits.Rendering.Scenes;
 
 namespace CryBits.Editor.Panels.Effects;
@@ -39,6 +40,9 @@ public enum EffectBackground
 
     /// <summary>Night, where the lights of effects show.</summary>
     Night = 3,
+
+    /// <summary>Where a new character starts in the game.</summary>
+    Map = 4,
 }
 
 /// <summary>Everything about a preview apart from the effect and the moment.</summary>
@@ -92,6 +96,7 @@ public static class EffectScene
     /// <param name="width">The width of the picture in screen pixels.</param>
     /// <param name="height">The height of the picture in screen pixels.</param>
     /// <param name="gate">Keeps screen flashes apart; a used one shows no flash.</param>
+    /// <param name="maps">Draws the map behind, when that is the background.</param>
     public static (DrawList DrawList, CameraView Camera) Build(
         ContentSnapshot content,
         VisualEffectDefinition effect,
@@ -100,7 +105,8 @@ public static class EffectScene
         int zoom,
         int width,
         int height,
-        FlashGate? gate = null)
+        FlashGate? gate = null,
+        MapSceneBuilder? maps = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(effect);
@@ -115,11 +121,17 @@ public static class EffectScene
             Direction.Left => (-1, 0),
             _ => (1, 0),
         };
-        var from = new WorldPosition(0, 0);
-        var to = new WorldPosition(across * Apart * tile, down * Apart * tile);
+        var classDefinition = content.Definitions.Classes.Items.FirstOrDefault();
+        var map = options.Background == EffectBackground.Map && maps is not null
+            && classDefinition is not null && content.Maps.TryGet(classDefinition.StartMap, out var start)
+                ? start
+                : null;
+        var from = map?.Definition.Spawns is [var spawn, ..]
+            ? new WorldPosition((spawn.Position.X * tile) + (tile / 2), (spawn.Position.Y * tile) + (tile / 2))
+            : new WorldPosition(0, 0);
+        var to = new WorldPosition(from.X + (across * Apart * tile), from.Y + (down * Apart * tile));
         var back = Opposite(options.Facing);
 
-        var classDefinition = content.Definitions.Classes.Items.FirstOrDefault();
         var casterSprite = Sheet(content, classDefinition?.Sprite);
         var otherSprite = content.Definitions.Npcs.Items
             .Select(npc => Sheet(content, npc.Sprite))
@@ -213,6 +225,18 @@ public static class EffectScene
         var builder = new DrawListBuilder();
         builder.Add(new SetCamera(camera));
         AddGround(builder, view, options.Background);
+        if (map is not null)
+        {
+            foreach (var entry in map.Definition.Chunks.All)
+            {
+                if (map.TryGetChunk(entry.Coord, out _))
+                {
+                    var chunk = maps!.GetChunk(map, content.Revision, entry.Coord);
+                    builder.AddRange(chunk.Ground);
+                    builder.AddRange(chunk.Fringe);
+                }
+            }
+        }
 
         // Legs stop with the hit, as they do in the game.
         var stopped = Math.Min(milliseconds, options.OnSelf ? 0 : effect.HitStopMs);

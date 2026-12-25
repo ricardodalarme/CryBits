@@ -89,11 +89,59 @@ public sealed class EffectPreviewTests : IDisposable
     });
 
     [Fact]
+    public Task A_preset_and_a_copy_are_new_effects_that_undo_and_reopen() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var provider = Build(out var shell);
+        var module = await OpenEffects(shell);
+        var before = module.Definitions.Count;
+
+        module.SelectedPreset = EffectPreset.All.Single(preset => preset.Name == "Ice burst");
+        module.NewFromPresetCommand.Execute(null);
+        Assert.Equal("Ice burst", module.SelectedDefinition?.Label);
+        module.DuplicateCommand.Execute(null);
+        Assert.Equal("Ice burst copy", module.SelectedDefinition?.Label);
+        Assert.Equal(before + 2, module.Definitions.Count);
+        module.EffectPreview.Advance(0);
+        Assert.NotEmpty(module.EffectPreview.BuildFrame(380, 300)!.DrawList.Commands.OfType<DrawQuad>());
+
+        shell.UndoCommand.Execute(null);
+        Assert.Equal(before + 1, module.Definitions.Count);
+        await shell.SaveCommand.ExecuteAsync();
+        await shell.OpenProjectAsync(_game, ct);
+        module = shell.Modules.OfType<DefinitionEditorViewModel>().Single();
+        module.SelectedKind = DefinitionEditorKind.VisualEffect;
+
+        module.Search = "ice b";
+        Assert.Contains(module.Definitions, entry => entry.Label == "Ice burst");
+        Assert.True(module.Definitions.Count <= 2);
+    });
+
+    [Fact]
+    public Task Every_preset_is_a_valid_effect() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        using var provider = Build(out var shell);
+        var module = await OpenEffects(shell);
+
+        foreach (var preset in EffectPreset.All)
+        {
+            module.SelectedPreset = preset;
+            module.NewFromPresetCommand.Execute(null);
+        }
+
+        await shell.SaveCommand.ExecuteAsync();
+
+        Assert.False(shell.IsDirty);
+        Assert.Equal(0, shell.ErrorCount);
+    });
+
+    [Fact]
     public Task The_screen_shows_the_form_and_the_preview() => AvaloniaTestHost.RunAsync(async () =>
     {
         using var provider = Build(out var shell);
         var module = await OpenEffects(shell);
         module.SelectedDefinition = module.Definitions.Single(entry => entry.Label == "Level up");
+        module.EffectPreview.BackgroundIndex = (int)EffectBackground.Map;
         var window = new ShellWindow { DataContext = shell, Width = 1440, Height = 900 };
         window.Show();
         module.EffectPreview.Advance(0);

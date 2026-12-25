@@ -48,6 +48,7 @@
                     <ComboBoxItem Content="Light floor" />
                     <ComboBoxItem Content="Dark floor" />
                     <ComboBoxItem Content="Night" />
+                    <ComboBoxItem Content="The starting map" />
                 </ComboBox>
             </Grid>
             <CheckBox Content="Reduce flashing" AutomationProperties.Name="Reduce flashing" IsChecked="{Binding ReduceFlashing, Mode=TwoWay}" />
