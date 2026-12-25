@@ -164,6 +164,36 @@ public sealed class EventEditorTests : IDisposable
     }
 
     [Fact]
+    public async Task A_level_up_event_is_made_without_placing_it()
+    {
+        Guid id = default;
+
+        await Edit(module =>
+        {
+            module.StartNew();
+            var form = module.EventForm;
+            form.TriggerIndex = (int)EventTrigger.ItemGained;
+            form.AboutIndex = 1;
+            Add(form, "Notice");
+            form.Text = "Found it";
+            id = form.Id;
+        });
+
+        var page = Assert.Single(Assert.Single(Events(), e => e.Id.Value == id).Pages);
+        Assert.Equal(EventTrigger.ItemGained, page.Trigger);
+        Assert.NotEmpty(page.About);
+
+        await Edit(module =>
+        {
+            Select(module, id);
+            module.EventForm.TriggerIndex = (int)EventTrigger.LevelUp;
+        });
+
+        page = Assert.Single(Assert.Single(Events(), e => e.Id.Value == id).Pages);
+        Assert.Equal((EventTrigger.LevelUp, string.Empty), (page.Trigger, page.About));
+    }
+
+    [Fact]
     public void Sounds_and_music_are_named_by_their_files()
     {
         var images = new EditorAssetImageSource();
