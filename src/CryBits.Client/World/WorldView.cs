@@ -298,7 +298,8 @@ internal sealed partial class WorldView : IDisposable
             window.Zoom,
             window.IsRound,
             interfaceScale,
-            window.Marks.Collect(QuestMark));
+            window.Marks.Collect(QuestMark),
+            window.Marks);
     }
 
     /// <summary>Renders the map window's picture when it is open, or returns <see langword="null"/>.</summary>
@@ -324,7 +325,8 @@ internal sealed partial class WorldView : IDisposable
             size.Height,
             interfaceScale,
             window.Marks.Collect(QuestMark),
-            window.Chosen);
+            window.Chosen,
+            window.Marks);
     }
 
     public void Dispose()

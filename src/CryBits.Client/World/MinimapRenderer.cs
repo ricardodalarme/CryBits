@@ -1,6 +1,8 @@
 using CryBits.Client.MonoGame;
 using CryBits.Client.Screens.Minimap;
+using CryBits.Client.Screens.Shared;
 using CryBits.Content.Maps;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Camera;
@@ -41,6 +43,10 @@ internal sealed class MinimapRenderer(
 
     private readonly DrawListBuilder _markers = new();
     private readonly List<MinimapMark> _placed = [];
+    private readonly List<MinimapExit> _shownExits = [];
+
+    private Texture2D? _fog;
+    private (MapId Map, int Version, TileRect Bounds) _fogDrawn;
 
     private RenderTarget2D? _bakedMap;
     private MapId _bakedMapId;
@@ -67,7 +73,8 @@ internal sealed class MinimapRenderer(
         int zoom,
         bool round,
         int interfaceScale,
-        IReadOnlyList<MinimapMark> marks)
+        IReadOnlyList<MinimapMark> marks,
+        MapMarkBook book)
     {
         if (!map.Definition.Minimap.Enabled)
         {
@@ -102,6 +109,7 @@ internal sealed class MinimapRenderer(
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
         batch.Draw(_bakedMap, destination, Color.White);
         batch.End();
+        CoverUnexplored(map.Definition, book, destination);
 
         // Draw shared DrawList markers (exits + player directional arrow) with MonoGameRenderer.
         var pixelCamera = new CameraView(0, 0, 1, 1, viewPixels, viewPixels);
@@ -112,7 +120,7 @@ internal sealed class MinimapRenderer(
             _markers,
             playerPosition,
             playerFacing,
-            _exits.AsSpan(),
+            CollectionsMarshal.AsSpan(_shownExits),
             viewPixels,
             zoom,
             round,
@@ -152,7 +160,8 @@ internal sealed class MinimapRenderer(
         int height,
         int interfaceScale,
         IReadOnlyList<MinimapMark> marks,
-        WorldPosition? chosen)
+        WorldPosition? chosen,
+        MapMarkBook book)
     {
         if (!map.Definition.Minimap.Enabled || width <= 0 || height <= 0)
         {
@@ -184,11 +193,10 @@ internal sealed class MinimapRenderer(
         device.SetRenderTarget(_wholeTarget);
         device.Clear(VoidColor);
         batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
-        batch.Draw(
-            _bakedMap,
-            new Rectangle((int)fit.Left, (int)fit.Top, (int)fit.Width, (int)fit.Height),
-            Color.White);
+        var whole = new Rectangle((int)fit.Left, (int)fit.Top, (int)fit.Width, (int)fit.Height);
+        batch.Draw(_bakedMap, whole, Color.White);
         batch.End();
+        CoverUnexplored(map.Definition, book, whole);
 
         _markers.Clear();
         _placed.Clear();
@@ -198,7 +206,7 @@ internal sealed class MinimapRenderer(
             fit,
             playerPosition,
             playerFacing,
-            _exits.AsSpan(),
+            CollectionsMarshal.AsSpan(_shownExits),
             Math.Clamp(interfaceScale, 1, 3),
             CollectionsMarshal.AsSpan(_placed),
             chosen);
@@ -209,12 +217,71 @@ internal sealed class MinimapRenderer(
 
     public void Dispose()
     {
+        _fog?.Dispose();
         _wholeTarget?.Dispose();
         _bakedMap?.Dispose();
         _viewTarget?.Dispose();
         _circleMask?.Dispose();
         _circleBorder?.Dispose();
         _squareBorder?.Dispose();
+    }
+
+    // One pixel per explored cell, stretched over the map so the edge of the fog is soft. Exits under it are
+    // left out of the markers that follow.
+    private void CoverUnexplored(MapDefinition definition, MapMarkBook book, Rectangle map)
+    {
+        _shownExits.Clear();
+        foreach (MinimapExit exit in _exits)
+        {
+            if (book.IsSeen(exit.Position))
+            {
+                _shownExits.Add(exit);
+            }
+        }
+
+        if (!book.HasFog)
+        {
+            return;
+        }
+
+        TileRect bounds = definition.Bounds;
+        int left = ExploredCells.CellOf(bounds.X);
+        int top = ExploredCells.CellOf(bounds.Y);
+        int columns = ExploredCells.CellOf(bounds.X + Math.Max(1, bounds.Width) - 1) - left + 1;
+        int rows = ExploredCells.CellOf(bounds.Y + Math.Max(1, bounds.Height) - 1) - top + 1;
+        var drawn = (definition.Id, book.FogVersion, bounds);
+        if (_fog is null || _fogDrawn != drawn)
+        {
+            var pixels = new Color[columns * rows];
+            var cover = Premultiply(VoidColor, 1f);
+            cover.A = byte.MaxValue;
+            for (var y = 0; y < rows; y++)
+            {
+                for (var x = 0; x < columns; x++)
+                {
+                    pixels[(y * columns) + x] = book.IsCellSeen(left + x, top + y) ? Color.Transparent : cover;
+                }
+            }
+
+            if (_fog is null || _fog.Width != columns || _fog.Height != rows)
+            {
+                _fog?.Dispose();
+                _fog = new Texture2D(device, columns, rows);
+            }
+
+            _fog.SetData(pixels);
+            _fogDrawn = drawn;
+        }
+
+        float perTileAcross = map.Width / (float)Math.Max(1, bounds.Width);
+        float perTileDown = map.Height / (float)Math.Max(1, bounds.Height);
+        var position = new Vector2(
+            map.X + (((left * ExploredCells.CellTiles) - bounds.X) * perTileAcross),
+            map.Y + (((top * ExploredCells.CellTiles) - bounds.Y) * perTileDown));
+        var scale = new Vector2(ExploredCells.CellTiles * perTileAcross, ExploredCells.CellTiles * perTileDown);
+        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.LinearClamp);
+        batch.Draw(_fog, position, null, Color.White, 0f, Vector2.Zero, scale, SpriteEffects.None, 0f);
+        batch.End();
     }
 
     private void EnsureBakedMap(MapContent map, ContentRevision revision)

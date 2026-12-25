@@ -1912,6 +1912,14 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
 
                 break;
 
+            case MessageIds.MapExplored:
+                if (TryRead<MapExplored>(frame, out MapExplored explored))
+                {
+                    _runtime.Publish(ClientEvent.Explored(new MapId(explored.Map), explored.Chunks));
+                }
+
+                break;
+
             case MessageIds.MapMarks:
                 if (TryRead<MapMarks>(frame, out MapMarks marks))
                 {

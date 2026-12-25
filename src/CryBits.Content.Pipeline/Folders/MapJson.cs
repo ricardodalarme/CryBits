@@ -198,6 +198,11 @@ internal static class MapJson
                 minimap["picture"] = picture.Value.ToString("D");
             }
 
+            if (!map.Minimap.Fog)
+            {
+                minimap["fog"] = false;
+            }
+
             head["minimap"] = minimap;
         }
 

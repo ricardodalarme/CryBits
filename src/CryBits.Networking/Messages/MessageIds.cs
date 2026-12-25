@@ -107,4 +107,7 @@ public static class MessageIds
 
     /// <summary>The marks of the player's map.</summary>
     public const ushort MapMarks = 121;
+
+    /// <summary>What a character has explored of its map.</summary>
+    public const ushort MapExplored = 122;
 }

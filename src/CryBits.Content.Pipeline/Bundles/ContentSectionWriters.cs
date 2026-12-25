@@ -930,6 +930,7 @@ internal static class ContentSectionWriters
 
             writer.WriteBool(definition.Minimap.Enabled);
             WriteOptionalGuid(writer, definition.Minimap.Picture?.Value);
+            writer.WriteBool(definition.Minimap.Fog);
 
             WriteOptionalGuid(writer, definition.Environment.Music?.Value);
             writer.WriteInt32(definition.Environment.Darkness);

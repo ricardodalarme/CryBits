@@ -147,7 +147,8 @@ internal static class MapMapper
         var picture = AuthoringValues.OptionalGuid(diagnostics, dto.Picture, source, "minimap.picture");
         return new MapMinimap(
             dto.Enabled ?? true,
-            picture is { } id ? new AssetId(id) : null);
+            picture is { } id ? new AssetId(id) : null,
+            dto.Fog ?? true);
     }
 
     private static MapFightRule FightRule(CompileDiagnosticBag diagnostics, string? text, string source)

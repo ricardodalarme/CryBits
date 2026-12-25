@@ -720,11 +720,12 @@ public sealed partial class ContentProject
     /// <param name="mapId">The map.</param>
     /// <param name="enabled">Whether the minimap is shown on this map.</param>
     /// <param name="picture">An optional texture asset drawn instead of the map's tiles.</param>
+    /// <param name="fog">Whether places a character has not been to are covered.</param>
     /// <returns>The edit result.</returns>
-    public ContentEditResult SetMapMinimap(MapId mapId, bool enabled, AssetId? picture = null)
+    public ContentEditResult SetMapMinimap(MapId mapId, bool enabled, AssetId? picture = null, bool fog = true)
     {
         var map = RequireMap(mapId);
-        var updated = map.Definition with { Minimap = new MapMinimap(enabled, picture) };
+        var updated = map.Definition with { Minimap = new MapMinimap(enabled, picture, fog) };
         return ApplyEdits([new SetMapEdit(mapId, updated)]);
     }
 

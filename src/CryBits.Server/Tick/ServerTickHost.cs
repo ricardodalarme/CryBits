@@ -2989,6 +2989,7 @@ public sealed partial class ServerTickHost :
         _keyframeRequests.Remove(session);
         _partyRosters.Remove(session);
         _mapMarks.Remove(session);
+        _mapFog.Remove(session);
 
         if (_observers.Remove(session, out var entry))
         {

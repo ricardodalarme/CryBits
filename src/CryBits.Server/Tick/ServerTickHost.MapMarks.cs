@@ -45,6 +45,7 @@ public sealed partial class ServerTickHost
             }
 
             MapId map = zone.World.Read<Position>(entry.LocalPlayer).Map;
+            UpdateMapFog(entry, map, content);
             _markScratch.Clear();
             AddNoteMarks(entry, map);
             AddDeathMark(entry, map);
@@ -144,7 +145,8 @@ public sealed partial class ServerTickHost
                 || !content.Definitions.Npcs.TryGet(world.Read<NpcState>(handle).Definition, out var npc)
                 || !npc.IsLandmark
                 || (world.Has<Contracts.Components.Vitals>(handle) && world.Read<Contracts.Components.Vitals>(handle).IsDead)
-                || NpcSight.Apart(world, entry.LocalPlayer, handle))
+                || NpcSight.Apart(world, entry.LocalPlayer, handle)
+                || IsUnderFog(entry.CharacterKey, map, position.Tile, content))
             {
                 continue;
             }
@@ -152,6 +154,12 @@ public sealed partial class ServerTickHost
             AddMark(MapMarkKind.Character, npc.Id.Value, position.Tile);
         }
     }
+
+    private bool IsUnderFog(EntityKey character, MapId map, TilePosition tile, ContentSnapshot content) =>
+        _variables is not null
+        && content.Maps.TryGet(map, out var found)
+        && found.Definition.Minimap.Fog
+        && !Explored.Has(_variables, character, map, tile);
 
     private static bool IsInvisible(Simulation.Ecs.World world, EntityHandle handle, ContentSnapshot content)
     {

@@ -261,6 +261,8 @@ public sealed class RpgServer : IServerModule
             static s => s.AddSystem(
                 services => new MapNoteSystem(Optional<VariableStore>(services)), name: "rpg.map_notes"),
             static s => s.AddSystem(
+                services => new ExploreSystem(Optional<VariableStore>(services)), name: "rpg.explore"),
+            static s => s.AddSystem(
                 services => new InventorySystem(
                     Require<TradeRegistry>(services),
                     Optional<IItemHistoryJournal>(services),

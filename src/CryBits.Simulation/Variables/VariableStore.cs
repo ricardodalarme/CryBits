@@ -494,6 +494,12 @@ public sealed class VariableStore
 
         map.TryGetValue(key, out var previous);
         map[key] = next;
+
+        // Explored ground changes as characters walk, and is nothing quests or events react to.
+        if (key.StartsWith(Systems.Maps.Explored.KeyPrefix, StringComparison.Ordinal))
+        {
+            return true;
+        }
         if (!previous.Equals(next))
         {
             _changes.Add(new VariableChange(scope, ownerId, key, previous, next));

@@ -34,3 +34,20 @@ public readonly partial record struct MapMarks(Guid Map, ImmutableArray<MapMark>
     string? IBoundedMessage.Violation() =>
         Marks is { IsDefault: false, Length: > MaxMarks } ? "A map has more than 128 marks." : null;
 }
+
+/// <summary>One chunk of what the receiving character has explored, as <c>ExploredCells</c> writes it.</summary>
+public readonly record struct ExploredChunk(int X, int Y, string Cells);
+
+/// <summary>
+/// Chunks of a map the receiving character has explored that changed. A chunk replaces what was sent for
+/// its place; a first message of another map starts it over.
+/// </summary>
+[Message("rpg.map_explored")]
+public readonly partial record struct MapExplored(Guid Map, ImmutableArray<ExploredChunk> Chunks) : IBoundedMessage
+{
+    /// <summary>The most chunks one message carries.</summary>
+    public const int MaxChunks = 32;
+
+    string? IBoundedMessage.Violation() =>
+        Chunks is { IsDefault: false, Length: > MaxChunks } ? "A map message has more than 32 chunks." : null;
+}
