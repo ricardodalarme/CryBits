@@ -11,6 +11,7 @@ using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
+using CryBits.Simulation.Systems.Events;
 using CombatComponent = CryBits.Contracts.Components.Combat;
 using MovementComponent = CryBits.Contracts.Components.Movement;
 using SpawnComponent = CryBits.Contracts.Components.Spawn;
@@ -84,6 +85,9 @@ namespace CryBits.Simulation.Systems.Spawning;
     Cadence = 1)]
 public sealed class NpcSpawnSystem : ISystem
 {
+    // The most NPCs events can have brought to one zone at once.
+    private const int MaxBrought = 64;
+
     private readonly List<PlacementEntry> _entries = [];
     private readonly List<int> _timed = [];
     private readonly List<EntityHandle> _entryOwners = [];
@@ -97,7 +101,16 @@ public sealed class NpcSpawnSystem : ISystem
 
     /// <summary>Creates the system of one zone.</summary>
     /// <param name="copy">The map the zone is a copy of, or <see langword="null"/> for a shared zone.</param>
-    public NpcSpawnSystem(ZoneCopy? copy = null) => _copy = copy;
+    /// <param name="stage">Where events leave what they ask of this system, when the zone runs events.</param>
+    public NpcSpawnSystem(ZoneCopy? copy = null, EventStage? stage = null)
+    {
+        _copy = copy;
+        _stage = stage;
+    }
+
+    // Who events brought, and which event copy and kind each counts for.
+    private readonly Dictionary<EntityHandle, (Guid Placement, ContentId<NpcDefinition> Kind)> _brought = [];
+    private readonly EventStage? _stage;
     private readonly SortedSet<int> _pending = [];
     private readonly List<int> _due = [];
     private readonly List<EntityHandle> _stale = [];
@@ -125,6 +138,7 @@ public sealed class NpcSpawnSystem : ISystem
         var night = context.Content.Rules.Clock.IsNight(WorldTime.Minute(context));
         SendHome(context, world, night);
         Summon(context, world);
+        Bring(context, world);
 
         LastDuePlacementCount = 0;
         if (_pending.Count == 0)
@@ -216,6 +230,11 @@ public sealed class NpcSpawnSystem : ISystem
         if (ReferenceEquals(_preparedContent, context.Content) && ReferenceEquals(_preparedWorld, world))
         {
             return;
+        }
+
+        if (!ReferenceEquals(_preparedWorld, world))
+        {
+            _brought.Clear();
         }
 
         _preparedContent = context.Content;
@@ -568,6 +587,127 @@ public sealed class NpcSpawnSystem : ISystem
                     made++;
                 }
             }
+        }
+    }
+
+    // Does what events asked: brings or removes their NPCs, and clears away those that died.
+    private void Bring(in SystemContext context, World world)
+    {
+        if (_stage is null || (_brought.Count == 0 && _stage.NpcRequests.Count == 0))
+        {
+            return;
+        }
+
+        _leaving.Clear();
+        foreach (var handle in _brought.Keys)
+        {
+            if (!world.Entities.IsAlive(handle) || !world.Has<NpcState>(handle) || world.Read<NpcState>(handle).RespawnTick != 0)
+            {
+                _leaving.Add(handle);
+            }
+        }
+
+        foreach (var handle in _leaving)
+        {
+            Dismiss(context, world, handle);
+        }
+
+        var made = 0;
+        foreach (var request in _stage.NpcRequests)
+        {
+            if (request.Count == 0)
+            {
+                _leaving.Clear();
+                foreach (var (handle, brought) in _brought)
+                {
+                    if (brought.Kind == request.Npc && world.Read<Position>(handle).Map == request.Map)
+                    {
+                        _leaving.Add(handle);
+                    }
+                }
+
+                foreach (var handle in _leaving)
+                {
+                    Dismiss(context, world, handle);
+                }
+
+                continue;
+            }
+
+            if (!context.Content.Definitions.Npcs.TryGet(request.Npc, out var definition))
+            {
+                continue;
+            }
+
+            var alive = 0;
+            foreach (var brought in _brought.Values)
+            {
+                alive += brought == (request.Placement, request.Npc) ? 1 : 0;
+            }
+
+            var missing = Math.Min(Math.Min(request.Count, SpawnNpcCommand.MaxCount) - alive, MaxBrought - _brought.Count);
+            var collision = GetCollision(context);
+            for (var ring = 1; ring <= 3 && missing > 0; ring++)
+            {
+                for (var y = -ring; y <= ring && missing > 0; y++)
+                {
+                    for (var x = -ring; x <= ring && missing > 0; x++)
+                    {
+                        var tile = new TilePosition(request.At.X + x, request.At.Y + y);
+                        if (Math.Max(Math.Abs(x), Math.Abs(y)) != ring
+                            || collision.IsBlocked(request.Map, tile, EntityHandle.None))
+                        {
+                            continue;
+                        }
+
+                        var key = DeterministicEntityKeys.ForPlacedNpc(
+                            context.Tick.WorldSeed,
+                            context.Random.Zone,
+                            context.Tick.Tick,
+                            (int.MaxValue >> 16) - 1,
+                            0,
+                            made++);
+                        var handle = world.Create(key);
+                        var position = new Position(request.Map, tile.ToWorldCenter(), Direction.Down);
+                        Equip(
+                            context, world, handle, definition, position, NpcKit.EventSpawnIndex, NpcMind.Empty,
+                            NpcKit.Casts(definition));
+                        context.Spatial.Add(handle, position, collidable: false);
+                        _brought[handle] = (request.Placement, request.Npc);
+                        missing--;
+                    }
+                }
+            }
+        }
+
+        _stage.NpcRequests.Clear();
+    }
+
+    private void Dismiss(in SystemContext context, World world, EntityHandle handle)
+    {
+        _brought.Remove(handle);
+        _stage!.Stop(handle);
+        if (!world.Entities.IsAlive(handle))
+        {
+            return;
+        }
+
+        if (world.Has<Position>(handle))
+        {
+            var position = world.Read<Position>(handle);
+            if (SpatialIndexSync.IsIndexed(context.Spatial, handle, position.Map, position.Tile))
+            {
+                context.Spatial.Remove(handle);
+            }
+        }
+
+        if (context.Structural is { } structural)
+        {
+            structural.Destroy(new DestroyEntityCommand(handle));
+        }
+        else
+        {
+            _ = world.Destroy(handle);
         }
     }
 

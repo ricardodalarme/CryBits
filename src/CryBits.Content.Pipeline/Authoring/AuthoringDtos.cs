@@ -125,6 +125,8 @@ internal sealed class EventCommandDto
     public string? Visual { get; set; }
 
     public bool? AtEvent { get; set; }
+
+    public int? Count { get; set; }
 }
 
 internal sealed class EventChoiceDto

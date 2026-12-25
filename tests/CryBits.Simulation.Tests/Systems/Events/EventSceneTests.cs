@@ -8,6 +8,7 @@ using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Events;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
@@ -262,6 +263,88 @@ public sealed class EventSceneTests
     }
 
     [Fact]
+    public void Spawned_npcs_top_up_to_the_count_and_leave_when_removed_or_killed()
+    {
+        var game = new Game(
+            holds: false,
+            new SpawnNpcCommand(Kit.Plain, 2),
+            new SayCommand(new("event.hello")),
+            new RemoveNpcCommand(Kit.Plain));
+        var player = game.Join(1);
+        var placed = game.World.AddNpc(50, new TilePosition(9, 9), Kit.Plain);
+
+        game.Use(player);
+        game.RunWhole(2);
+        var spawned = game.Npcs().Where(npc => npc != placed).ToArray();
+        Assert.Equal(2, spawned.Length);
+
+        using (var write = game.World.World.Write<NpcState>(spawned[0]))
+        {
+            write.Value = write.Value with { RespawnTick = long.MaxValue };
+        }
+
+        game.RunWhole(2);
+        Assert.Equal([spawned[1]], game.Npcs().Where(npc => npc != placed));
+
+        game.Continue(player);
+        game.RunWhole(3);
+
+        Assert.Equal([placed], game.Npcs());
+    }
+
+    [Fact]
+    public void Running_a_spawn_again_does_not_crowd_the_map()
+    {
+        var game = new Game(holds: false, new SpawnNpcCommand(Kit.Plain, 3));
+        var player = game.Join(1);
+
+        for (var time = 0; time < 3; time++)
+        {
+            game.Use(player);
+            game.RunWhole(3);
+        }
+
+        Assert.Equal(3, game.Npcs().Length);
+    }
+
+    [Fact]
+    public void A_hidden_npc_is_gone_for_one_player_only_and_is_remembered()
+    {
+        var game = new Game(holds: false, new HideNpcCommand(Kit.Plain, true));
+        var player = game.Join(1);
+        var other = game.Join(2);
+        var npc = game.World.AddNpc(50, new TilePosition(6, 2), Kit.Plain);
+
+        game.Use(player);
+        game.RunWhole(2);
+
+        Assert.True(NpcSight.Apart(game.World.World, player, npc));
+        Assert.True(NpcSight.Apart(game.World.World, npc, player));
+        Assert.False(NpcSight.Apart(game.World.World, other, npc));
+        Assert.True(game.World.Variables.GetSwitch(
+            VariableScope.Character,
+            game.World.World.Entities.Key(player).Value,
+            $"npc_hidden.{Kit.Plain.Value:N}"));
+    }
+
+    [Fact]
+    public void A_character_that_comes_back_still_has_the_npc_hidden_until_shown()
+    {
+        // A restart: the variables are all that is left.
+        var again = new Game(holds: false, new HideNpcCommand(Kit.Plain, false));
+        var back = again.World.AddPlayer(1, Start);
+        again.World.Variables.SetSwitch(
+            VariableScope.Character, again.World.World.Entities.Key(back).Value, $"npc_hidden.{Kit.Plain.Value:N}", true);
+        again.RunWhole(2);
+        var there = again.World.AddNpc(50, new TilePosition(6, 2), Kit.Plain);
+        Assert.True(NpcSight.Apart(again.World.World, back, there));
+
+        again.Use(back);
+        again.RunWhole(2);
+        Assert.False(NpcSight.Apart(again.World.World, back, there));
+    }
+
+    [Fact]
     public void A_scene_holds_the_player_through_a_wait_and_ignores_their_input()
     {
         var game = new Game(holds: true, new WaitCommand(20));
@@ -345,6 +428,16 @@ public sealed class EventSceneTests
             }
         }
 
+        // Whole ticks, to the end, where NPCs come and go.
+        public void RunWhole(int ticks)
+        {
+            for (var i = 0; i < ticks; i++)
+            {
+                World.RunPhase(SystemPhase.Simulation, ++_tick);
+                World.RunPhase(SystemPhase.GlobalDomain, _tick);
+            }
+        }
+
         public void Use(EntityHandle player)
         {
             World.AddCommand(new EventInteractCommand(player, 1, 0));
@@ -355,6 +448,17 @@ public sealed class EventSceneTests
         {
             World.AddCommand(new EventAnswerCommand(player, 2, Prompt(player).Step, EventAnswerCommand.Continue));
             Run(1);
+        }
+
+        public EntityHandle[] Npcs()
+        {
+            var found = new List<EntityHandle>();
+            foreach (var npc in World.World.Query<NpcState>())
+            {
+                found.Add(npc);
+            }
+
+            return [.. found];
         }
 
         public WorldPosition Position(EntityHandle entity) => World.World.Read<Position>(entity).World;

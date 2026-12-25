@@ -135,6 +135,7 @@ public sealed class DialogueSystem : ISystem
             || !world.Has<NpcState>(npc)
             || IsDead(world, actor)
             || IsDead(world, npc)
+            || NpcSight.Apart(world, actor, npc)
             || !context.Content.Definitions.Npcs.TryGet(world.Read<NpcState>(npc).Definition, out var speaker))
         {
             Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);

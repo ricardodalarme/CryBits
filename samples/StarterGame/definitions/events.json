@@ -295,6 +295,71 @@
           ]
         }
       ]
+    },
+    {
+      "id": "e7e70000-0000-4000-8000-000000000009",
+      "name": "event.bell.name",
+      "pages": [
+        {
+          "trigger": "talk",
+          "picture": "a7a50000-0000-4000-8000-000000000209",
+          "blocks": true,
+          "layer": "same",
+          "commands": [
+            {
+              "do": "choices",
+              "text": "event.bell.text",
+              "choices": [
+                {
+                  "text": "event.bell.ring",
+                  "commands": [
+                    {
+                      "do": "spawn",
+                      "npc": "c4a2aed2-42c6-56f3-be6f-ed2cc8f98770",
+                      "count": 2
+                    },
+                    {
+                      "do": "notice",
+                      "text": "event.bell.rang"
+                    }
+                  ]
+                },
+                {
+                  "text": "event.bell.quiet",
+                  "commands": [
+                    {
+                      "do": "despawn",
+                      "npc": "c4a2aed2-42c6-56f3-be6f-ed2cc8f98770"
+                    }
+                  ]
+                },
+                {
+                  "text": "event.bell.hide",
+                  "commands": [
+                    {
+                      "do": "hide",
+                      "npc": "c560ecb7-bc28-5210-bf82-93bd84d66344"
+                    },
+                    {
+                      "do": "notice",
+                      "text": "event.bell.hidden"
+                    }
+                  ]
+                },
+                {
+                  "text": "event.bell.show",
+                  "commands": [
+                    {
+                      "do": "show",
+                      "npc": "c560ecb7-bc28-5210-bf82-93bd84d66344"
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ]
 }

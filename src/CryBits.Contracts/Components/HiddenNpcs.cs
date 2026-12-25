@@ -1,0 +1,72 @@
+using System.Runtime.CompilerServices;
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
+
+namespace CryBits.Contracts.Components;
+
+/// <summary>
+/// The kinds of NPC events have hidden from one player. That player is not told of them, cannot harm them or
+/// talk to them, and they do not notice the player. Everyone else is unaffected.
+/// </summary>
+public struct HiddenNpcs
+{
+    /// <summary>The most kinds one player can have hidden.</summary>
+    public const int Capacity = 32;
+
+    private int _count;
+    private Entries _entries;
+
+    /// <summary>How many kinds are hidden.</summary>
+    public readonly int Count => _count;
+
+    /// <summary>Whether a kind is hidden.</summary>
+    public readonly bool Contains(ContentId<NpcDefinition> npc)
+    {
+        for (var index = 0; index < _count; index++)
+        {
+            if (_entries[index] == npc.Value)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>Hides one more kind; <see langword="false"/> when <see cref="Capacity"/> are hidden.</summary>
+    public bool TryHide(ContentId<NpcDefinition> npc)
+    {
+        if (Contains(npc))
+        {
+            return true;
+        }
+
+        if (_count == Capacity)
+        {
+            return false;
+        }
+
+        _entries[_count++] = npc.Value;
+        return true;
+    }
+
+    /// <summary>Shows a kind again.</summary>
+    public void Show(ContentId<NpcDefinition> npc)
+    {
+        for (var index = 0; index < _count; index++)
+        {
+            if (_entries[index] == npc.Value)
+            {
+                _entries[index] = _entries[--_count];
+                _entries[_count] = Guid.Empty;
+                return;
+            }
+        }
+    }
+
+    [InlineArray(Capacity)]
+    private struct Entries
+    {
+        private Guid _element;
+    }
+}

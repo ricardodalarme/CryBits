@@ -523,7 +523,7 @@ internal sealed class DialogueQuestZone
             new QuestSystem(Parties, Variables),
             new ChatSystem(),
             new GroundItemSystem(reservations),
-            new NpcSpawnSystem(),
+            new NpcSpawnSystem(stage: stage),
         ];
 
         var descriptors = new SystemDescriptor[systems.Length];
@@ -597,6 +597,7 @@ internal sealed class DialogueQuestZone
         World.Add(handle, default(ShopSession));
         World.Add(handle, default(DialogueSession));
         World.Add(handle, default(EventViews));
+        World.Add(handle, default(HiddenNpcs));
         World.Add(handle, default(QuestLog));
         World.Add(handle, new CombatComponent(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));

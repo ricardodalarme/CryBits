@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
@@ -53,7 +54,7 @@ namespace CryBits.Simulation.Systems.Events;
         typeof(MovementComponent),
         typeof(ShopSession),
     ],
-    Writes = [typeof(EventViews), typeof(Position), typeof(ShopSession)],
+    Writes = [typeof(EventViews), typeof(Position), typeof(ShopSession), typeof(HiddenNpcs)],
     After = [typeof(MapAreaSystem), typeof(DialogueSystem), typeof(CombatSystem), typeof(CustomVitalsSystem), typeof(LevelRewardSystem)],
     Before = [typeof(EffectSystem)],
     Cadence = 1)]
@@ -151,6 +152,12 @@ public sealed class EventSystem : ISystem
         var position = world.Read<Position>(actor);
         var arrived = session.Map != map.Id;
         var dead = world.Has<VitalsComponent>(actor) && world.Read<VitalsComponent>(actor).IsDead;
+        if (session.Sighted != actor)
+        {
+            session.Sighted = actor;
+            LoadHidden(context, actor, key);
+        }
+
         if (!dead)
         {
             // Arriving dead is still arriving: it counts once the player is up.
@@ -640,6 +647,18 @@ public sealed class EventSystem : ISystem
                         actor, new ContentId<EventDefinition>(run.Event), run.Page, run.Step, context.Tick.Tick));
                     run = run with { Step = run.Step + 1 };
                     break;
+                case HideNpcCommand hide:
+                    Hide(context, actor, key, hide);
+                    run = run with { Step = run.Step + 1 };
+                    break;
+                case SpawnNpcCommand or RemoveNpcCommand:
+                    AskNpcs(context, actor, run.Placement, step.Command);
+                    run = run with { Step = run.Step + 1 };
+
+                    // They come at the end of the tick, so a command about them waits for the next.
+                    Pause(context, actor, session, run, page.HoldsPlayer, views);
+                    Save(key, run);
+                    return;
                 case ShopCommand shop:
                     OpenShop(context, actor, shop);
                     run = run with { Step = run.Step + 1 };
@@ -698,6 +717,71 @@ public sealed class EventSystem : ISystem
 
         Write(context.World, actor, views.WithPrompt(
             hold ? new EventPrompt(new ContentId<EventDefinition>(run.Event), run.Page, run.Step, 0) : default));
+    }
+
+    private static string HiddenKey(ContentId<NpcDefinition> npc) =>
+        string.Create(CultureInfo.InvariantCulture, $"npc_hidden.{npc.Value:N}");
+
+    // What a character has hidden is kept with its variables; the component is what other systems read.
+    private void LoadHidden(in SystemContext context, EntityHandle actor, EntityKey key)
+    {
+        if (!context.World.Components.TryGet<HiddenNpcs>(out _) || !context.World.Has<HiddenNpcs>(actor))
+        {
+            return;
+        }
+
+        var hidden = default(HiddenNpcs);
+        foreach (var npc in context.Content.Definitions.Npcs.All)
+        {
+            if (_variables.GetSwitch(VariableScope.Character, key.Value, HiddenKey(npc.Id)))
+            {
+                hidden.TryHide(npc.Id);
+            }
+        }
+
+        if (hidden.Count > 0 || context.World.Read<HiddenNpcs>(actor).Count > 0)
+        {
+            Write(context.World, actor, hidden);
+        }
+    }
+
+    private void Hide(in SystemContext context, EntityHandle actor, EntityKey key, HideNpcCommand command)
+    {
+        if (!context.World.Components.TryGet<HiddenNpcs>(out _) || !context.World.Has<HiddenNpcs>(actor))
+        {
+            return;
+        }
+
+        var hidden = context.World.Read<HiddenNpcs>(actor);
+        if (!command.Hidden)
+        {
+            hidden.Show(command.Npc);
+        }
+        else if (!hidden.TryHide(command.Npc))
+        {
+            Reject(context, actor, 0, CommandRejectionReason.RateLimited);
+            return;
+        }
+
+        if (_variables.SetSwitch(VariableScope.Character, key.Value, HiddenKey(command.Npc), command.Hidden))
+        {
+            Write(context.World, actor, hidden);
+        }
+    }
+
+    private void AskNpcs(in SystemContext context, EntityHandle actor, Guid placement, EventCommand command)
+    {
+        var map = context.World.Read<Position>(actor).Map;
+        switch (command)
+        {
+            case SpawnNpcCommand spawn when TryCentre(context, map, placement, out var centre):
+                _stage.Spawn(
+                    placement, spawn.Npc, spawn.Count, map, new Position(map, centre, Direction.Down).Tile);
+                break;
+            case RemoveNpcCommand remove:
+                _stage.Remove(map, remove.Npc);
+                break;
+        }
     }
 
     private void OpenShop(in SystemContext context, EntityHandle actor, ShopCommand command)
@@ -1041,6 +1125,12 @@ public sealed class EventSystem : ISystem
         placement.Width * WorldUnits.PerTile,
         placement.Height * WorldUnits.PerTile);
 
+    private static void Write(World world, EntityHandle actor, in HiddenNpcs hidden)
+    {
+        using var write = world.Write<HiddenNpcs>(actor);
+        write.Value = hidden;
+    }
+
     private static void Write(World world, EntityHandle actor, in EventViews views)
     {
         if (world.Read<EventViews>(actor) != views)
@@ -1059,6 +1149,9 @@ public sealed class EventSystem : ISystem
         public long Seen;
         public MapId Map;
         public bool Dirty;
+
+        // Whose hidden NPCs were read from the variables; a player back in the zone is a new entity.
+        public EntityHandle Sighted = EntityHandle.None;
 
         // Kept until no run is active: the door that brought the player may still be running.
         public bool Arriving { get; set; }

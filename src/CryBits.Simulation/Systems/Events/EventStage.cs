@@ -17,6 +17,19 @@ public sealed class EventStage
     private readonly Dictionary<EntityHandle, (ContentId<ShopDefinition> Shop, MapId Map, WorldPosition At)> _counters = [];
     private readonly List<EntityHandle> _released = [];
 
+    private readonly List<NpcRequest> _npcRequests = [];
+
+    /// <summary>What events asked of the NPC spawner and it has not done yet, oldest first.</summary>
+    internal List<NpcRequest> NpcRequests => _npcRequests;
+
+    /// <summary>Asks for NPCs next to an event, until the copy has that many of the kind.</summary>
+    public void Spawn(Guid placement, ContentId<NpcDefinition> npc, int count, MapId map, TilePosition at) =>
+        _npcRequests.Add(new NpcRequest(placement, npc, count, map, at));
+
+    /// <summary>Asks to take away the NPCs of a kind that events brought to a map.</summary>
+    public void Remove(MapId map, ContentId<NpcDefinition> npc) =>
+        _npcRequests.Add(new NpcRequest(default, npc, 0, map, default));
+
     /// <summary>Whether another player's scene has this one, so it cannot be moved yet.</summary>
     /// <param name="entity">Who would be moved.</param>
     /// <param name="owner">The player who asks.</param>
@@ -158,3 +171,7 @@ public sealed class EventStage
 /// <param name="Target">Where it goes.</param>
 /// <param name="Arrived">Whether it is there, or was stopped, and only waits.</param>
 public readonly record struct SceneWalk(EntityKey Owner, MapId Map, WorldPosition Target, bool Arrived);
+
+// A count of zero removes.
+internal readonly record struct NpcRequest(
+    Guid Placement, ContentId<NpcDefinition> Npc, int Count, MapId Map, TilePosition At);

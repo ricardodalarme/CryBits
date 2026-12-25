@@ -37,7 +37,7 @@ namespace CryBits.Content.Catalogs;
 /// Shop, walk and face event commands and pages that hold the player bumped it to version 39.
 /// Hand and head anchors and held look layers bumped it to version 40.
 /// The moments that start effects bumped it to version 42.
-/// Music and visual-effect event commands bumped it to version 43.
+/// Music, visual-effect and NPC event commands bumped it to version 43.
 /// </para>
 /// <para>
 /// The value carries no validation of its own so a future version can be constructed before this

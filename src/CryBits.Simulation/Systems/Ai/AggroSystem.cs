@@ -140,6 +140,7 @@ public sealed class AggroSystem : ISystem
                     || candidate == handle
                     || !world.Has<VitalsComponent>(candidate)
                     || world.Read<VitalsComponent>(candidate).IsDead
+                    || NpcSight.Apart(world, handle, candidate)
                     || HasPendingTransfer(world, candidate))
                 {
                     continue;

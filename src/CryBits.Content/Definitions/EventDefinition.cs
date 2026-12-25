@@ -189,6 +189,30 @@ public sealed record FaceCommand(ContentId<NpcDefinition> Npc, Direction Directi
 /// <param name="Music">A music asset, or empty for the map's own music again.</param>
 public sealed record MusicCommand(AssetId Music) : EventCommand;
 
+/// <summary>
+/// Brings NPCs next to the event, for everyone, until this copy of the event has that many of the kind
+/// alive. They stay until they are killed or removed, never come back by themselves, and are gone after a
+/// server restart.
+/// </summary>
+/// <param name="Npc">The kind of NPC.</param>
+/// <param name="Count">How many.</param>
+public sealed record SpawnNpcCommand(ContentId<NpcDefinition> Npc, int Count) : EventCommand
+{
+    /// <summary>The most one command brings.</summary>
+    public const int MaxCount = 8;
+}
+
+/// <summary>Takes away, for everyone, the NPCs of one kind that events brought to the player's map.</summary>
+/// <param name="Npc">The kind of NPC.</param>
+public sealed record RemoveNpcCommand(ContentId<NpcDefinition> Npc) : EventCommand;
+
+/// <summary>
+/// Hides every NPC of one kind from this player, or shows them again. It is remembered with the character.
+/// </summary>
+/// <param name="Npc">The kind of NPC.</param>
+/// <param name="Hidden">Whether it is hidden.</param>
+public sealed record HideNpcCommand(ContentId<NpcDefinition> Npc, bool Hidden) : EventCommand;
+
 /// <summary>Shows a visual effect at a place, for everyone who can see it. The event goes on.</summary>
 /// <param name="Visual">The effect.</param>
 /// <param name="AtEvent">Whether it plays on the event itself.</param>

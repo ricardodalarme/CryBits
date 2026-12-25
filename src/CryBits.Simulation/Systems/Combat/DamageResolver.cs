@@ -69,7 +69,8 @@ public static class DamageResolver
             TargetLevel = LevelOf(world, target),
             IsBackAttack = !periodic && IsBackAttack(world, attacker, target),
             TargetInvulnerable = StatusRules.HasRestriction(content, world, target, StatusRestriction.Invulnerable)
-                || FightRules.IsUntouchable(content, world, target),
+                || FightRules.IsUntouchable(content, world, target)
+                || NpcSight.Apart(world, attacker, target),
             Category = CategoryOf(content, damageType),
             ResistancePerMille = ResistanceOf(content, world, target, damageType),
             ShieldAvailable = shield,

@@ -309,7 +309,7 @@ public sealed class RpgServer : IServerModule
                     Optional<IGameDay>(services)),
                 name: "rpg.ground_items"),
             static s => s.AddSystem(
-                services => new NpcSpawnSystem(Optional<ZoneCopy>(services)),
+                services => new NpcSpawnSystem(Optional<ZoneCopy>(services), Optional<EventStage>(services)),
                 name: "rpg.npc_spawn"),
             static s => s.AddSystem<LevelingSystem>(name: "rpg.progression"),
             static s => s.AddSystem<NpcRespawnSystem>(name: "rpg.npc_respawn"),

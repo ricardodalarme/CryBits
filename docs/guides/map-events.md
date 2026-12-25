@@ -40,6 +40,9 @@ The last page whose conditions hold is the one a player sees. If none holds, the
 | `walk` | `direction`, `tiles`, `npc` | Walks the player, or the nearest NPC of that kind, and waits until it arrives or is blocked. |
 | `face` | `direction`, `npc` | Turns them. Without a direction, the NPC turns to the player and the player to the event. |
 | `visual` | `visual`, `atEvent`, `npc` | Shows a visual effect on the event, an NPC or the player. Everyone nearby sees it. |
+| `spawn` | `npc`, `count` | Brings NPCs next to the event until this copy of it has that many of the kind alive (1 to 8). |
+| `despawn` | `npc` | Takes away the NPCs of a kind that events brought to the map. |
+| `hide`, `show` | `npc` | Hides every NPC of a kind from this player, or shows it again. |
 | `music` | `sound` | Changes this player's music until they leave the map. Without `sound`, the map's music returns. |
 | `end` | | Stops. |
 
@@ -55,6 +58,20 @@ village, the guide post is one: a sparkle, a few lines, and Lia walking to show 
 - A player being walked is always held, even without the tick.
 - After two minutes with nothing asked, the server ends the scene, so a mistake cannot lock a character up.
   Checking the game warns about a repeat with no `break` or `end` that keeps the player still.
+
+## Bringing and hiding NPCs
+
+`spawn`, `despawn`, `hide` and `show` differ in who they change.
+
+- A spawned NPC is real: **everyone** sees it, fights it and gets its loot. It does not come back when killed,
+  and is gone after a server restart. One zone holds at most 64 of them.
+- Running `spawn` again only tops the number up, so a player cannot flood a map by using an event over and over.
+  Killing them and ringing again brings more: guard it with a variable if the reward should not be repeated.
+- `despawn` leaves alone the NPCs placed on the map in the editor.
+- `hide` changes only **this player**, and is remembered with the character. A hidden NPC cannot be seen,
+  talked to, traded with or harmed by them, and does not attack them. Others are not affected. Up to 32 kinds.
+
+In the village, the old bell calls slimes and sends Tomas indoors.
 
 ## Once per player, or shared
 

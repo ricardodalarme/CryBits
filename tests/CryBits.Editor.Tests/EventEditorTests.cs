@@ -95,6 +95,12 @@ public sealed class EventEditorTests : IDisposable
             Add(form, "Show effect");
             form.VisualIndex = 0;
             form.PlaceIndex = 2;
+            Add(form, "Spawn NPC");
+            form.NpcIndex = 0;
+            form.Count = 3;
+            Add(form, "Remove NPC");
+            Add(form, "Hide NPC");
+            Add(form, "Show NPC");
             id = form.Id;
         });
 
@@ -108,6 +114,12 @@ public sealed class EventEditorTests : IDisposable
         Assert.False(Assert.IsType<MusicCommand>(page.Commands[3]).Music.IsEmpty);
         var visual = Assert.IsType<VisualCommand>(page.Commands[4]);
         Assert.False(visual.AtEvent || visual.Npc.IsEmpty || visual.Visual.IsEmpty);
+        var spawn = Assert.IsType<SpawnNpcCommand>(page.Commands[5]);
+        Assert.Equal(3, spawn.Count);
+        Assert.False(spawn.Npc.IsEmpty);
+        Assert.IsType<RemoveNpcCommand>(page.Commands[6]);
+        Assert.True(Assert.IsType<HideNpcCommand>(page.Commands[7]).Hidden);
+        Assert.False(Assert.IsType<HideNpcCommand>(page.Commands[8]).Hidden);
     }
 
     [Fact]

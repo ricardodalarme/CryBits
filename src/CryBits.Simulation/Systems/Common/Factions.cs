@@ -31,6 +31,11 @@ internal static class Factions
     /// </summary>
     internal static bool MayStrike(ContentSnapshot content, World world, EntityHandle npc, EntityHandle target)
     {
+        if (NpcSight.Apart(world, npc, target))
+        {
+            return false;
+        }
+
         if (world.Has<PlayerProfile>(target))
         {
             if (Of(content, world, npc)?.Behavior == NpcBehavior.Aggressive)

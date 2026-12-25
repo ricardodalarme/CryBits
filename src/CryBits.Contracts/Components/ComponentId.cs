@@ -102,4 +102,7 @@ public static class ComponentId
 
     /// <summary>The animation a player started by name.</summary>
     public const ushort Emote = 29;
+
+    /// <summary>The NPCs events have hidden from a player; server only.</summary>
+    public const ushort HiddenNpcs = 30;
 }

@@ -187,7 +187,7 @@ public sealed class ShopSystem : ISystem
             return false;
         }
 
-        if (IsDead(world, actor) || IsDead(world, npc))
+        if (IsDead(world, actor) || IsDead(world, npc) || NpcSight.Apart(world, actor, npc))
         {
             return false;
         }

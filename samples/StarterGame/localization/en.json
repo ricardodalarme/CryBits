@@ -699,6 +699,14 @@
     "event.order_box.leave": "Leave it",
     "event.tour.name": "Guide post",
     "event.tour.hello": "New here? Stay there, I will show you something.",
-    "event.tour.there": "The road runs that way. Come back if you get lost."
+    "event.tour.there": "The road runs that way. Come back if you get lost.",
+    "event.bell.name": "Old bell",
+    "event.bell.text": "An old bell hangs here.",
+    "event.bell.ring": "Ring it",
+    "event.bell.quiet": "Still it",
+    "event.bell.hide": "Send Tomas indoors",
+    "event.bell.show": "Call Tomas out",
+    "event.bell.rang": "Slimes come to the noise!",
+    "event.bell.hidden": "Tomas went indoors."
   }
 }

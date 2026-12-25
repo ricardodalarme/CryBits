@@ -73,7 +73,7 @@ public sealed partial class EventEditorForm : ViewModelBase
 
     /// <summary>The commands that can be added.</summary>
     public IReadOnlyList<string> CommandKinds { get; } =
-        ["Say", "Choices", "Effects", "If", "Open shop", "Walk", "Face", "Show effect", "Wait", "Notice", "Sound", "Music", "Repeat", "Break", "Call", "End"];
+        ["Say", "Choices", "Effects", "If", "Open shop", "Walk", "Face", "Spawn NPC", "Remove NPC", "Hide NPC", "Show NPC", "Show effect", "Wait", "Notice", "Sound", "Music", "Repeat", "Break", "Call", "End"];
 
     /// <summary>What starts a page.</summary>
     public IReadOnlyList<string> Triggers { get; } = ["Talk key", "Stepping on it", "Stepping off it", "Arriving at the map"];
@@ -674,6 +674,7 @@ public sealed partial class EventEditorForm : ViewModelBase
             .OrderBy(static npc => npc.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
         _npcs = [.. npcs.Select(static npc => npc.Id)];
+        NpcChoices = [.. npcs.Select(static npc => npc.Name)];
         WhoChoices = [ThePlayer, .. npcs.Select(static npc => npc.Name)];
         PlaceChoices = [ThePlayer, "This event", .. npcs.Select(static npc => npc.Name)];
 
@@ -746,6 +747,7 @@ public sealed partial class EventEditorForm : ViewModelBase
                          nameof(HasShop), nameof(ShopIndex), nameof(HasWho), nameof(WayChoices), nameof(WhoIndex),
                          nameof(WayIndex), nameof(HasTiles), nameof(Tiles),
                          nameof(HasMusic), nameof(MusicIndex), nameof(HasVisual), nameof(VisualIndex), nameof(PlaceIndex),
+                         nameof(HasNpc), nameof(NpcIndex), nameof(HasCount), nameof(Count),
                      })
             {
                 OnPropertyChanged(property);
@@ -906,6 +908,10 @@ public sealed partial class EventEditorForm : ViewModelBase
             "Open shop" => new ShopCommand(_shops.IsEmpty ? default : _shops[0]),
             "Walk" => new WalkCommand(default, Direction.Down, 2),
             "Face" => new FaceCommand(default, Direction.None),
+            "Spawn NPC" => new SpawnNpcCommand(FirstNpc, 1),
+            "Remove NPC" => new RemoveNpcCommand(FirstNpc),
+            "Hide NPC" => new HideNpcCommand(FirstNpc, true),
+            "Show NPC" => new HideNpcCommand(FirstNpc, false),
             "Music" => new MusicCommand(AssetId.Empty),
             "Show effect" => new VisualCommand(_visuals.IsEmpty ? default : _visuals[0], AtEvent: true, default),
             "Call" => new CallCommand(_shared.IsEmpty ? default : _shared[0]),
@@ -914,7 +920,8 @@ public sealed partial class EventEditorForm : ViewModelBase
         };
         if (command is SoundCommand { Sound.IsEmpty: true } || (command is CallCommand && _shared.IsEmpty)
             || (command is ShopCommand && _shops.IsEmpty)
-            || (command is VisualCommand && _visuals.IsEmpty))
+            || (command is VisualCommand && _visuals.IsEmpty)
+            || (command is SpawnNpcCommand or RemoveNpcCommand or HideNpcCommand && _npcs.IsEmpty))
         {
             return;
         }
@@ -1071,6 +1078,9 @@ public sealed partial class EventEditorForm : ViewModelBase
             VisualCommand visual => "Show effect "
                 + (_visuals.IndexOf(visual.Visual) is var effect && effect >= 0 ? VisualChoices[effect] : "(missing)")
                 + " on " + (visual.AtEvent ? "this event" : Cast(visual.Npc)),
+            SpawnNpcCommand spawn => FormattableString.Invariant($"Spawn up to {spawn.Count} {NpcName(spawn.Npc)} here"),
+            RemoveNpcCommand remove => $"Remove spawned {NpcName(remove.Npc)}",
+            HideNpcCommand hide => (hide.Hidden ? "Hide " : "Show ") + NpcName(hide.Npc) + (hide.Hidden ? " from this player" : " to this player again"),
             ShopCommand shop => "Open shop " + (_shops.IndexOf(shop.Shop) is var found && found >= 0 ? ShopChoices[found] : "(missing)"),
             WalkCommand walk => FormattableString.Invariant($"Walk {Cast(walk.Npc)} {walk.Tiles} tiles {walk.Direction}"),
             FaceCommand face => $"Turn {Cast(face.Npc)} " + (face.Direction == Direction.None ? "towards the other" : face.Direction.ToString()),
