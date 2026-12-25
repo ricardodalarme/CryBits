@@ -1,4 +1,5 @@
 using CryBits.Contracts.Commands;
+using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -8,11 +9,11 @@ using CryBits.Simulation.Variables;
 
 namespace CryBits.Simulation.Systems.Maps;
 
-/// <summary>Writes and takes away the notes players keep on maps.</summary>
+/// <summary>Writes and takes away the notes players keep on the map they stand on.</summary>
 [System(
     Name = "rpg.map_notes",
-    Phase = SystemPhase.Simulation,
-    Reads = [],
+    Phase = SystemPhase.Persistence,
+    Reads = [typeof(Position)],
     Writes = [])]
 [Handles(typeof(SetMapNote))]
 public sealed class MapNoteSystem(VariableStore? variables = null) : ISystem
@@ -31,7 +32,9 @@ public sealed class MapNoteSystem(VariableStore? variables = null) : ISystem
             var map = new MapId(sent.Command.Map);
             if (variables is null
                 || !world.Entities.IsAlive(sent.Actor)
-                || !context.Content.Maps.TryGet(map, out _))
+                || !context.Content.Maps.TryGet(map, out _)
+                || !world.Has<Position>(sent.Actor)
+                || world.Read<Position>(sent.Actor).Map != map)
             {
                 ModuleCommands.Reject(context, sent, CommandRejectionReason.InvalidState);
                 continue;

@@ -15,7 +15,9 @@ public sealed partial class OnlineTwoPlayerTests
     public async Task Party_members_and_friendly_characters_are_marked_and_monsters_are_not()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;
-        await using var server = await Server.StartAsync(ct);
+        // Without fog, so the shop across the village is marked from where players appear.
+        DirectoryInfo folder = BuildGameWithCaveDoorInTheVillage(villageFog: false);
+        await using var server = await Server.StartAsync(folder, ct);
         await using LiveClientSession first = server.Client();
         await using LiveClientSession second = server.Client();
         ClientEventReader firstHeard = first.Runtime.Events.Subscribe();
@@ -191,6 +193,10 @@ public sealed partial class OnlineTwoPlayerTests
 
                 at = Self(alice).Position.World;
                 Guid village = alice.Runtime.Synchronizer.World.CurrentMap.Value;
+
+                // A note for a map she is not on is refused.
+                AssertOk(await alice.SendModuleCommandAsync(
+                    new SetMapNote(WildsMap.Value, at.X, at.Y, "Elsewhere", Remove: false), ct));
                 AssertOk(await alice.SendModuleCommandAsync(
                     new SetMapNote(village, at.X, at.Y, "Good\nherbs", Remove: false), ct));
                 await WaitUntilAsync(() => mine.Note is "Goodherbs", Pump, ct);
@@ -207,11 +213,80 @@ public sealed partial class OnlineTwoPlayerTests
                 AssertOk(await alice.SendModuleCommandAsync(
                     new SetMapNote(mine.Latest.Map.Value, at.X, at.Y, string.Empty, Remove: true), ct));
                 await WaitUntilAsync(() => mine.Note is null, mine.Pump, ct);
+
+                // The refused note was never written.
+                await EnterWildsAsync(alice, mine.Latest.Map, ct);
+                await WaitUntilAsync(() => mine.Latest.Map == WildsMap, mine.Pump, ct);
+                Assert.Null(mine.Note);
             }
         }
         finally
         {
             folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public async Task Ground_is_under_fog_until_walked_and_stays_explored_after_a_restart()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        DirectoryInfo folder = BuildGameWithCaveDoorInTheVillage();
+        try
+        {
+            int cellX;
+            int cellY;
+            await using (var server = await Server.StartAsync(folder, ct))
+            {
+                await using LiveClientSession alice = server.Client();
+                var mine = new FogListener(alice);
+                await JoinAsync(alice, "alice_account", "Alice", ct);
+                await WaitUntilAsync(() => mine.Cells.Count > 0, mine.Pump, ct);
+                TilePosition tile = Self(alice).Position.World.ToTile();
+                cellX = ExploredCells.CellOf(tile.X);
+                cellY = ExploredCells.CellOf(tile.Y);
+                Assert.True(mine.Seen(cellX, cellY));
+                Assert.False(mine.Seen(cellX + 8, cellY));
+            }
+
+            await using (var server = await Server.StartAsync(folder, ct))
+            {
+                await using LiveClientSession alice = server.Client();
+                var mine = new FogListener(alice);
+                await ReturnAsync(alice, "alice_account", ct);
+                await WaitUntilAsync(() => mine.Seen(cellX, cellY), mine.Pump, ct);
+            }
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    private sealed class FogListener(LiveClientSession client)
+    {
+        private readonly ClientEventReader _heard = client.Runtime.Events.Subscribe();
+
+        public Dictionary<(int X, int Y), string> Cells { get; } = [];
+
+        public bool Seen(int cellX, int cellY) =>
+            Cells.TryGetValue((ExploredCells.ChunkOf(cellX), ExploredCells.ChunkOf(cellY)), out var chunk)
+            && ExploredCells.IsSet(chunk, ExploredCells.IndexOf(cellX, cellY));
+
+        public int Pump()
+        {
+            var read = client.Pump();
+            while (_heard.TryRead(out ClientEvent raised))
+            {
+                if (raised.Kind == ClientEventKind.MapExplored)
+                {
+                    foreach (ExploredChunk chunk in raised.Chunks)
+                    {
+                        Cells[(chunk.X, chunk.Y)] = chunk.Cells;
+                    }
+                }
+            }
+
+            return read;
         }
     }
 

@@ -242,6 +242,18 @@ public sealed partial class MapEditorViewModel
             },
             new()
             {
+                Name = "MinimapFog",
+                DisplayName = "Fog on unvisited places",
+                Category = "Minimap",
+                Description = "Cover the parts of this map a character has not been to, on the minimap and the map.",
+                ValueType = typeof(bool),
+                Getter = static value => ((MapDefinition)value).Minimap.Fog,
+                Setter = (current, value) => ApplyMinimap(
+                    (MapDefinition)current,
+                    minimap => minimap with { Fog = value is true }),
+            },
+            new()
+            {
                 Name = "MinimapPicture",
                 DisplayName = "Minimap picture",
                 Category = "Minimap",

@@ -1235,6 +1235,8 @@ internal sealed class MapMinimapDto
     public bool? Enabled { get; set; }
 
     public string? Picture { get; set; }
+
+    public bool? Fog { get; set; }
 }
 
 internal sealed class MapDocumentDto

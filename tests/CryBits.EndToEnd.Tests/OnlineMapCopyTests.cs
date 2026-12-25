@@ -166,7 +166,7 @@ public sealed partial class OnlineTwoPlayerTests
     }
 
     /// <summary>A copy of the sample whose cave also has a door in the village, away from the wilds' monsters.</summary>
-    private static DirectoryInfo BuildGameWithCaveDoorInTheVillage()
+    private static DirectoryInfo BuildGameWithCaveDoorInTheVillage(bool villageFog = true)
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "CryBits.slnx")))
@@ -197,6 +197,11 @@ public sealed partial class OnlineTwoPlayerTests
                 ["facing"] = "up",
             },
         });
+        if (!villageFog)
+        {
+            map["minimap"] = new JsonObject { ["fog"] = false };
+        }
+
         File.WriteAllText(village, map.ToJsonString());
 
         ContentCompileResult result = ContentCompiler.Compile(new ContentCompileRequest(

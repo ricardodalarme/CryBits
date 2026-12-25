@@ -154,7 +154,7 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
 
         foreach (MinimapExit exit in MinimapSceneBuilder.CollectExits(map))
         {
-            if (Context.Content.Maps.TryGet(exit.TargetMap, out var target))
+            if (_marks.IsSeen(exit.Position) && Context.Content.Maps.TryGet(exit.TargetMap, out var target))
             {
                 places.Add(new MapPlace(
                     texts.Text(target.Definition.Name), texts.Local("ui.map.exit", "Exit"), exit.Position));

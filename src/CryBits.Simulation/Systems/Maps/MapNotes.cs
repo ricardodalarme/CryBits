@@ -18,6 +18,9 @@ public readonly record struct MapNote(WorldPosition Position, string Text);
 /// </summary>
 public static class MapNotes
 {
+    /// <summary>The start of the variable keys that hold them.</summary>
+    public const string KeyPrefix = "sys.note.";
+
     /// <summary>The notes a character has on a map.</summary>
     public static IEnumerable<MapNote> On(VariableStore variables, EntityKey character, MapId map)
     {
@@ -77,7 +80,7 @@ public static class MapNotes
     }
 
     private static string Key(MapId map, int slot) =>
-        string.Create(CultureInfo.InvariantCulture, $"sys.note.{map.Value:N}.{slot}");
+        string.Create(CultureInfo.InvariantCulture, $"{KeyPrefix}{map.Value:N}.{slot}");
 
     // Line breaks and other controls would break the window that shows the note.
     private static string Clean(string text)

@@ -88,6 +88,9 @@ public enum ClientEventKind : byte
 
     /// <summary>The marks of the player's map arrived.</summary>
     MapMarks = 23,
+
+    /// <summary>The server told what the character has explored of a map.</summary>
+    MapExplored = 24,
 }
 
 /// <summary>
@@ -170,6 +173,9 @@ public readonly record struct ClientEvent(
     /// <summary>Gets the map of a <see cref="ClientEventKind.MapMarks"/> event.</summary>
     public MapId Map { get; init; }
 
+    /// <summary>Gets the chunks of a <see cref="ClientEventKind.MapExplored"/> event.</summary>
+    public ImmutableArray<ExploredChunk> Chunks { get; init; }
+
     /// <summary>Gets the local player's offers in a <see cref="ClientEventKind.TradeUpdated"/> event.</summary>
     public ImmutableArray<ClientTradeOffer> OwnOffers { get; init; }
 
@@ -181,6 +187,14 @@ public readonly record struct ClientEvent(
 
     /// <summary>Gets whether the partner confirmed the trade version in a trade event.</summary>
     public bool PartnerConfirmed { get; init; }
+
+    /// <summary>Creates a report of explored ground.</summary>
+    public static ClientEvent Explored(MapId map, ImmutableArray<ExploredChunk> chunks) =>
+        new(ClientEventKind.MapExplored, 0, EntityKey.Empty, EntityKey.Empty, 0, 0, 0, default, default, null)
+        {
+            Map = map,
+            Chunks = chunks,
+        };
 
     /// <summary>Creates an event with every mark of one map.</summary>
     /// <param name="serverTick">The authoritative tick.</param>

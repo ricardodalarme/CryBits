@@ -12,17 +12,41 @@ namespace CryBits.Client.Screens.Shared;
 
 /// <summary>
 /// The marks of the map the player stands on: what the server told, the player's notes among them, and what
-/// the player's own screen shows.
+/// the player's own screen shows, and how much of the map is still under fog.
 /// </summary>
 public sealed class MapMarkBook(ScreenContext context) : ScreenPart(context)
 {
     private readonly List<MinimapMark> _marks = [];
+    private readonly Dictionary<(int X, int Y), string> _explored = [];
+    private MapId _exploredMap;
     private ImmutableArray<MapMark> _told = [];
     private MapId _toldMap;
     private EntityKey _owner;
 
     /// <summary>The one of this window list.</summary>
     public static MapMarkBook Of(ScreenContext context) => context.Shared(static c => new MapMarkBook(c));
+
+    /// <summary>Changes whenever what is explored changes, so a picture of the fog knows to redraw.</summary>
+    public int FogVersion { get; private set; }
+
+    /// <summary>Whether the current map covers places the character has not been to.</summary>
+    public bool HasFog =>
+        Context.Content.Maps.TryGet(Context.World.CurrentMap, out var map) && map.Definition.Minimap.Fog;
+
+    /// <summary>Whether a cell of the current map was explored. Cells are <see cref="ExploredCells"/>.</summary>
+    public bool IsCellSeen(int cellX, int cellY)
+    {
+        ForgetAnotherCharacter();
+        return !HasFog
+            || (_exploredMap == Context.World.CurrentMap
+                && _explored.TryGetValue((ExploredCells.ChunkOf(cellX), ExploredCells.ChunkOf(cellY)), out var chunk)
+                && ExploredCells.IsSet(chunk, ExploredCells.IndexOf(cellX, cellY)));
+    }
+
+    /// <summary>Whether the place may be shown on the current map.</summary>
+    public bool IsSeen(WorldPosition at) => IsCellSeen(
+        ExploredCells.CellOf(Tile(at.X)),
+        ExploredCells.CellOf(Tile(at.Y)));
 
     /// <summary>What the server told about the map the player stands on.</summary>
     public ImmutableArray<MapMark> Told
@@ -153,7 +177,12 @@ public sealed class MapMarkBook(ScreenContext context) : ScreenPart(context)
     /// <summary>
     /// Forgets what the server told. It tells a new connection nothing when there is nothing to mark.
     /// </summary>
-    public void Forget() => _told = [];
+    public void Forget()
+    {
+        _told = [];
+        _explored.Clear();
+        FogVersion++;
+    }
 
     /// <inheritdoc />
     public override void OnEvent(in ClientEvent raised)
@@ -165,7 +194,26 @@ public sealed class MapMarkBook(ScreenContext context) : ScreenPart(context)
             _told = raised.Marks;
             Context.Changed();
         }
+        else if (raised.Kind == ClientEventKind.MapExplored)
+        {
+            ForgetAnotherCharacter();
+            if (_exploredMap != raised.Map)
+            {
+                _exploredMap = raised.Map;
+                _explored.Clear();
+            }
+
+            foreach (ExploredChunk chunk in raised.Chunks)
+            {
+                _explored[(chunk.X, chunk.Y)] = chunk.Cells;
+            }
+
+            FogVersion++;
+            Context.Changed();
+        }
     }
+
+    private static int Tile(int units) => (units / WorldUnits.PerTile) - (units % WorldUnits.PerTile < 0 ? 1 : 0);
 
     // Marks belong to one character; signing in as another starts clean.
     private void ForgetAnotherCharacter()
@@ -174,6 +222,8 @@ public sealed class MapMarkBook(ScreenContext context) : ScreenPart(context)
         {
             _owner = Context.Player.Key;
             _told = [];
+            _explored.Clear();
+            FogVersion++;
         }
     }
 
