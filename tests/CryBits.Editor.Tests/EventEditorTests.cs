@@ -1,8 +1,10 @@
+using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Content.Validation;
 using CryBits.Core.Math;
 using CryBits.Editor.Folders;
 using CryBits.Editor.Panels.Definitions;
+using CryBits.Editor.Rendering;
 using CryBits.Editor.Services;
 
 namespace CryBits.Editor.Tests;
@@ -106,6 +108,21 @@ public sealed class EventEditorTests : IDisposable
         Assert.False(Assert.IsType<MusicCommand>(page.Commands[3]).Music.IsEmpty);
         var visual = Assert.IsType<VisualCommand>(page.Commands[4]);
         Assert.False(visual.AtEvent || visual.Npc.IsEmpty || visual.Visual.IsEmpty);
+    }
+
+    [Fact]
+    public void Sounds_and_music_are_named_by_their_files()
+    {
+        var images = new EditorAssetImageSource();
+        images.Open(_game);
+        var folder = ProjectFolder.Open(_game);
+
+        var heard = folder.Snapshot.Assets.Items
+            .Where(static asset => asset.Kind is AssetKind.Sound or AssetKind.Music)
+            .ToList();
+
+        Assert.NotEmpty(heard);
+        Assert.All(heard, asset => Assert.NotNull(images.NameOf(asset.Id)));
     }
 
     [Fact]

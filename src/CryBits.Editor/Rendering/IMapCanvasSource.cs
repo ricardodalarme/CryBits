@@ -58,6 +58,7 @@ public interface IMapCanvasSource
 public sealed class EditorAssetImageSource : IAssetImageSource
 {
     private Dictionary<AssetId, string> _files = [];
+    private Dictionary<AssetId, string> _names = [];
 
     /// <summary>A source with no images, for a workspace that is not a folder.</summary>
     public static EditorAssetImageSource Empty { get; } = new();
@@ -65,10 +66,14 @@ public sealed class EditorAssetImageSource : IAssetImageSource
     /// <summary>The image file of an asset, or <see langword="null"/>.</summary>
     public string? FileOf(AssetId id) => _files.GetValueOrDefault(id);
 
+    /// <summary>The file name of any asset, sounds and music included, or <see langword="null"/>.</summary>
+    public string? NameOf(AssetId id) => _names.GetValueOrDefault(id);
+
     /// <summary>Reads <c>assets.json</c> of a game folder. <see langword="null"/> forgets the last one.</summary>
     public void Open(string? folder)
     {
         var files = new Dictionary<AssetId, string>();
+        var names = new Dictionary<AssetId, string>();
         var manifest = folder is null ? null : Path.Combine(folder, "assets.json");
         if (manifest is not null && File.Exists(manifest))
         {
@@ -78,6 +83,7 @@ public sealed class EditorAssetImageSource : IAssetImageSource
             foreach (var asset in document.RootElement.GetProperty("assets").EnumerateArray())
             {
                 var file = asset.GetProperty("path").GetString()!;
+                names[new AssetId(asset.GetProperty("id").GetGuid())] = Path.GetFileName(file);
                 if (file.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
                 {
                     files[new AssetId(asset.GetProperty("id").GetGuid())] = Path.Combine(folder!, "assets", file);
@@ -86,6 +92,7 @@ public sealed class EditorAssetImageSource : IAssetImageSource
         }
 
         _files = files;
+        _names = names;
     }
 
     /// <inheritdoc />

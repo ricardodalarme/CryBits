@@ -81,11 +81,11 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         _mapModule = new MapEditorViewModel(_images)
         {
             BlankTile = EnsureBlankTile,
-            AssetName = id => Path.GetFileName(_images.FileOf(id)),
+            AssetName = _images.NameOf,
         };
         _mapModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
         _definitionModule = new DefinitionEditorViewModel(
-            id => Path.GetFileName(_images.FileOf(id)),
+            _images.NameOf,
             assetThumbnail: id => _images.FileOf(id),
             images: _images);
         _definitionModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
