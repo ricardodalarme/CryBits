@@ -20,7 +20,7 @@
             <TextBlock Text="{Binding Status}" VerticalAlignment="Center" Opacity="0.8" TextWrapping="Wrap" />
         </StackPanel>
 
-        <Grid Grid.Row="1" ColumnDefinitions="340,*" ColumnSpacing="16">
+        <Grid Grid.Row="1" ColumnDefinitions="340,*,Auto" ColumnSpacing="16">
             <Border Grid.Column="0" Padding="10" CornerRadius="6" Background="{DynamicResource PanelBackground2}">
                 <Grid RowDefinitions="Auto,*" RowSpacing="8" ColumnDefinitions="Auto,*" ColumnSpacing="8">
                     <TextBlock Text="Definition kind" FontWeight="SemiBold" />
@@ -292,6 +292,9 @@
                     </StackPanel>
                 </ScrollViewer>
             </Grid>
+            <Panel Grid.Column="2" Width="380" IsVisible="{Binding IsEffectKind}">
+                <views:EffectPreviewView DataContext="{Binding EffectPreview}" />
+            </Panel>
         </Grid>
     </Grid>
 </UserControl>

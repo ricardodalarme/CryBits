@@ -9,6 +9,8 @@ using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions.Forms;
+using CryBits.Editor.Panels.Effects;
+using CryBits.Editor.Rendering;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
@@ -259,10 +261,12 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     /// <param name="assetName">Maps an asset identity to the file name shown in pickers.</param>
     /// <param name="registry">The form registry; the editor default when <see langword="null"/>.</param>
     /// <param name="assetThumbnail">Maps an asset identity to an image file preview.</param>
+    /// <param name="images">The pictures of the open game, for the effect preview.</param>
     public DefinitionEditorViewModel(
         Func<AssetId, string?>? assetName = null,
         DefinitionFormRegistry? registry = null,
-        Func<AssetId, string?>? assetThumbnail = null)
+        Func<AssetId, string?>? assetThumbnail = null,
+        EditorAssetImageSource? images = null)
         : base(
             "definitions",
             "Definitions",
@@ -271,6 +275,9 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         _registry = registry ?? DefinitionFormRegistry.Default;
         _assetName = assetName;
         _assetThumbnail = assetThumbnail;
+        EffectPreview = new EffectPreviewViewModel(
+            () => (_draft, IsEffectKind ? VisualEffectForm?.Record as VisualEffectDefinition : null),
+            images ?? EditorAssetImageSource.Empty);
         ClassForm = new DefinitionForm(typeof(ClassDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         ItemForm = new DefinitionForm(typeof(ItemDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
         NpcForm = new DefinitionForm(typeof(NpcDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
@@ -311,6 +318,12 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
     /// <summary>Raised after the module staged a typed edit, so the shell can start validation.</summary>
     public event EventHandler? EditStaged;
+
+    /// <summary>The live preview of the visual effect being edited.</summary>
+    public EffectPreviewViewModel EffectPreview { get; }
+
+    /// <summary>Whether visual effects are being edited.</summary>
+    public bool IsEffectKind => _kind == DefinitionEditorKind.VisualEffect;
 
     /// <summary>The definition kinds the module can author, including definition types modules add.</summary>
     public IReadOnlyList<DefinitionEditorKind> Kinds => _kinds;
@@ -1400,6 +1413,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
     private void RaiseKindFlags()
     {
+        OnPropertyChanged(nameof(IsEffectKind));
         OnPropertyChanged(nameof(IsClassKind));
         OnPropertyChanged(nameof(IsItemKind));
         OnPropertyChanged(nameof(IsNpcKind));

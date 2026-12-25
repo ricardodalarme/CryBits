@@ -2,7 +2,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
-namespace CryBits.Client.World;
+namespace CryBits.Rendering.Effects;
 
 /// <summary>
 /// What makes a hit feel like one: the two characters stop for an instant, the one hit is knocked back a

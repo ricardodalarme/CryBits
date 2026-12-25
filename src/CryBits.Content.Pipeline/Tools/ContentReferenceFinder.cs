@@ -17,6 +17,23 @@ public sealed record ReferenceUsage(string Source, string Kind, string Id);
 
 public sealed partial class ContentProject
 {
+    /// <summary>Finds every built-in definition of a snapshot that names one definition.</summary>
+    /// <param name="snapshot">The content to search.</param>
+    /// <param name="id">The definition looked for.</param>
+    /// <returns>One use for each definition that names it.</returns>
+    public static IReadOnlyList<ReferenceUsage> UsesOfDefinition<T>(ContentSnapshot snapshot, ContentId<T> id)
+        where T : Definition<T>
+    {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        var references = new List<ReferenceUsage>();
+        foreach (var root in Roots(snapshot))
+        {
+            Walk(root, root.Value, null, 0, value => MatchesContentId(value, typeof(T), id.Value), references);
+        }
+
+        return [.. references.DistinctBy(static usage => (usage.Kind, usage.Id))];
+    }
+
     /// <summary>Finds every reference to one definition, map, asset, or localization key.</summary>
     /// <remarks>
     /// Module-defined definition roots are loaded by the runtime module loader and are not part of the

@@ -1,0 +1,85 @@
+<UserControl
+    x:Class="CryBits.Editor.Views.EffectPreviewView"
+    xmlns="https://github.com/avaloniaui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:effects="using:CryBits.Editor.Panels.Effects"
+    xmlns:rendering="using:CryBits.Editor.Rendering"
+    x:DataType="effects:EffectPreviewViewModel">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Spacing="8" Margin="0,0,12,0">
+            <TextBlock Text="Preview" FontWeight="SemiBold" />
+            <Border Height="300" CornerRadius="6" ClipToBounds="True">
+                <rendering:MapCanvasControl AutomationProperties.Name="Effect preview" Source="{Binding}" />
+            </Border>
+            <WrapPanel ItemSpacing="8" LineSpacing="6">
+                <Button Content="{Binding PlayText}" MinWidth="70" AutomationProperties.Name="Play or pause" Command="{Binding PlayPauseCommand}" />
+                <Button Content="Restart" AutomationProperties.Name="Restart preview" Command="{Binding RestartCommand}" />
+                <CheckBox Content="Repeat" AutomationProperties.Name="Repeat" IsChecked="{Binding Repeat, Mode=TwoWay}" />
+                <ComboBox Width="90" AutomationProperties.Name="Preview speed" SelectedIndex="{Binding SpeedIndex, Mode=TwoWay}">
+                    <ComboBoxItem Content="25 %" />
+                    <ComboBoxItem Content="50 %" />
+                    <ComboBoxItem Content="100 %" />
+                </ComboBox>
+            </WrapPanel>
+            <Slider Minimum="0" Maximum="{Binding Length}" Value="{Binding Time, Mode=TwoWay}" AutomationProperties.Name="Preview time" />
+            <TextBlock Text="{Binding TimeText}" FontSize="11" Opacity="0.8" />
+            <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="8" RowSpacing="6">
+                <TextBlock Text="Play as" VerticalAlignment="Center" />
+                <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Play as" SelectedIndex="{Binding PlayAsIndex, Mode=TwoWay}">
+                    <ComboBoxItem Content="Once (cast, hit, moment)" />
+                    <ComboBoxItem Content="While it lasts (status, casting)" />
+                    <ComboBoxItem Content="As a shot" />
+                </ComboBox>
+                <TextBlock Grid.Row="1" Text="Happens to" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="1" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Happens to" SelectedIndex="{Binding TargetIndex, Mode=TwoWay}">
+                    <ComboBoxItem Content="The other character" />
+                    <ComboBoxItem Content="The one doing it" />
+                </ComboBox>
+                <TextBlock Grid.Row="2" Text="Facing" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="2" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Facing" SelectedIndex="{Binding FacingIndex, Mode=TwoWay}">
+                    <ComboBoxItem Content="Right" />
+                    <ComboBoxItem Content="Down" />
+                    <ComboBoxItem Content="Left" />
+                    <ComboBoxItem Content="Up" />
+                </ComboBox>
+                <TextBlock Grid.Row="3" Text="Behind" VerticalAlignment="Center" />
+                <ComboBox Grid.Row="3" Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Preview background" SelectedIndex="{Binding BackgroundIndex, Mode=TwoWay}">
+                    <ComboBoxItem Content="Grass by day" />
+                    <ComboBoxItem Content="Light floor" />
+                    <ComboBoxItem Content="Dark floor" />
+                    <ComboBoxItem Content="Night" />
+                </ComboBox>
+            </Grid>
+            <CheckBox Content="Reduce flashing" AutomationProperties.Name="Reduce flashing" IsChecked="{Binding ReduceFlashing, Mode=TwoWay}" />
+            <TextBlock Text="{Binding Notes}" TextWrapping="Wrap" Opacity="0.8" />
+            <TextBlock Text="{Binding CostText}" TextWrapping="Wrap" />
+            <TextBlock Text="Time line" FontWeight="SemiBold" />
+            <ItemsControl AutomationProperties.Name="Effect parts" ItemsSource="{Binding Parts}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="effects:EffectPartBar">
+                        <Grid ColumnDefinitions="80,230,*" Margin="0,1">
+                            <TextBlock Text="{Binding Name}" FontSize="11" />
+                            <Border
+                                Grid.Column="1"
+                                Height="8"
+                                HorizontalAlignment="Left"
+                                Margin="{Binding Left}"
+                                Width="{Binding Width}"
+                                CornerRadius="2"
+                                Background="{DynamicResource PanelBorderBrush}" />
+                            <TextBlock Grid.Column="2" Text="{Binding Times}" FontSize="10" Opacity="0.7" TextWrapping="Wrap" />
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <TextBlock Text="Used by" FontWeight="SemiBold" />
+            <ItemsControl AutomationProperties.Name="Effect uses" ItemsSource="{Binding UsedBy}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="x:String">
+                        <TextBlock Text="{Binding}" TextWrapping="Wrap" />
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
