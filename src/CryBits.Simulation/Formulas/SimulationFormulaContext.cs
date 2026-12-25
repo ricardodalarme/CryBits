@@ -127,6 +127,12 @@ public static class SimulationFormulaContext
             return true;
         }
 
+        if (name.Equals("map.monsters", StringComparison.Ordinal))
+        {
+            value = CountMapMonsters(world, content, actor);
+            return true;
+        }
+
         if (name.Equals("day", StringComparison.Ordinal))
         {
             value = Math.Max(1, day?.Today ?? 1);
@@ -285,6 +291,59 @@ public static class SimulationFormulaContext
         }
 
         return false;
+    }
+
+    private static long CountMapMonsters(World world, ContentSnapshot content, EntityHandle actor)
+    {
+        if (actor.IsNone || !world.Entities.IsAlive(actor) || !world.Has<Position>(actor))
+        {
+            return 0L;
+        }
+
+        var mapId = world.Read<Position>(actor).Map;
+        var count = 0L;
+        var hasMaterializedPlacements = false;
+        var hasSpawnComponent = world.Components.TryGet<Spawn>(out _);
+        foreach (var npc in world.Query<NpcState, Position>())
+        {
+            if (hasSpawnComponent && world.Has<Spawn>(npc) && world.Read<Spawn>(npc).SpawnMap == mapId)
+            {
+                hasMaterializedPlacements = true;
+            }
+
+            if (world.Read<Position>(npc).Map != mapId)
+            {
+                continue;
+            }
+
+            hasMaterializedPlacements = true;
+            if ((world.Has<VitalsComponent>(npc) && world.Read<VitalsComponent>(npc).IsDead)
+                || NpcSight.Apart(world, actor, npc))
+            {
+                continue;
+            }
+
+            var state = world.Read<NpcState>(npc);
+            if (content.Definitions.Npcs.TryGet(state.Definition, out var definition) && definition.IsLandmark)
+            {
+                continue;
+            }
+
+            count++;
+        }
+
+        if (!hasMaterializedPlacements && content.Maps.TryGet(mapId, out var mapContent))
+        {
+            foreach (var placement in mapContent.Definition.Npcs)
+            {
+                if (!content.Definitions.Npcs.TryGet(placement.Npc, out var definition) || !definition.IsLandmark)
+                {
+                    count += Math.Max(1, placement.Count);
+                }
+            }
+        }
+
+        return count;
     }
 
     private static long ResolvePartySize(World world, EntityHandle actor, IPartyQuery? parties)

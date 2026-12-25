@@ -346,6 +346,10 @@ public sealed partial class MapEditorViewModel
                 file.StartsWith("event-door", StringComparison.OrdinalIgnoreCase))
                 ? ["event-door", "event-door-off"]
                 : ["event-gate", "event-gate-off"],
+            ReadyObjectKind.MonsterGate => ["event-monstergate", "event-monster-gate", "event-gate", "event-gate-off"],
+            ReadyObjectKind.PressurePlate => ["event-pressureplate", "event-pressure-plate", "event-plate", "event-lever-off"],
+            ReadyObjectKind.HiddenPassage => ["event-hiddenpassage", "event-hidden-passage", "event-fence"],
+            ReadyObjectKind.Ladder => ["event-ladder", "event-stairs"],
             ReadyObjectKind.Rest => ["event-rest", "event-bed", "event-fire"],
             ReadyObjectKind.RespawnShrine => ["event-shrine", "event-respawnshrine", "event-respawn-shrine"],
             _ => [$"event-{form.Kind.ToString().ToLowerInvariant()}", $"event-{form.Kind.ToString().ToLowerInvariant()}-off"],
@@ -358,6 +362,9 @@ public sealed partial class MapEditorViewModel
                 file.StartsWith("event-door", StringComparison.OrdinalIgnoreCase))
                 ? ["event-door-open", "event-door-on"]
                 : ["event-gate-open", "event-gate-on"],
+            ReadyObjectKind.MonsterGate => ["event-monstergate-open", "event-monster-gate-open", "event-gate-open", "event-gate-on"],
+            ReadyObjectKind.PressurePlate => ["event-pressureplate-on", "event-pressure-plate-on", "event-plate-on", "event-lever-on"],
+            ReadyObjectKind.HiddenPassage => ["event-hiddenpassage-open", "event-hidden-passage-open"],
             _ => [$"event-{form.Kind.ToString().ToLowerInvariant()}-open", $"event-{form.Kind.ToString().ToLowerInvariant()}-on"],
         };
 

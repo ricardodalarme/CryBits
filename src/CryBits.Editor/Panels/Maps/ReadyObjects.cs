@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using System.Globalization;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -66,6 +65,15 @@ public enum ReadyObjectKind
 
     /// <summary>Another copy of an event the game already has; changing the event changes every copy.</summary>
     MyObject = 16,
+
+    /// <summary>Blocks the way until every monster on the map is defeated.</summary>
+    MonsterGate = 17,
+
+    /// <summary>Climbs to a chosen map and tile when the player interacts with it.</summary>
+    Ladder = 18,
+
+    /// <summary>Covers a secret walkable tile until a player steps into it.</summary>
+    HiddenPassage = 19,
 }
 
 /// <summary>What the form of a ready object was filled in with. A kind reads only the fields it needs.</summary>
@@ -95,10 +103,10 @@ public sealed record ReadyObject(ReadyObjectKind Kind)
     /// <summary>How many seconds pass before a pickup reappears or a spot can be gathered again.</summary>
     public int Seconds { get; init; } = 30;
 
-    /// <summary>The destination map of a teleporter.</summary>
+    /// <summary>The destination map of a teleporter or ladder.</summary>
     public MapId TargetMap { get; init; }
 
-    /// <summary>The destination tile of a teleporter.</summary>
+    /// <summary>The destination tile of a teleporter or ladder.</summary>
     public TilePosition TargetPosition { get; init; }
 
     /// <summary>The line said: by a sign, a locked door, a closed gate, a shrine, a bed, or a chest.</summary>
@@ -115,7 +123,7 @@ public sealed record ReadyObject(ReadyObjectKind Kind)
 }
 
 /// <summary>Turns a ready object into an ordinary event placed on a tile.</summary>
-public static class ReadyObjects
+public static partial class ReadyObjects
 {
     private static readonly Direction[] RespawnSearchOrder =
         [Direction.Down, Direction.Left, Direction.Right, Direction.Up];
@@ -165,7 +173,8 @@ public static class ReadyObjects
     public static bool UsesEvent(ReadyObjectKind kind) => kind == ReadyObjectKind.MyObject;
 
     /// <summary>Whether <paramref name="kind"/> asks for a destination map and tile.</summary>
-    public static bool UsesTarget(ReadyObjectKind kind) => kind == ReadyObjectKind.Teleporter;
+    public static bool UsesTarget(ReadyObjectKind kind) =>
+        kind is ReadyObjectKind.Teleporter or ReadyObjectKind.Ladder;
 
     /// <summary>Whether <paramref name="kind"/> asks for a shared switch name.</summary>
     public static bool UsesSwitch(ReadyObjectKind kind) =>
@@ -185,12 +194,15 @@ public static class ReadyObjects
         ReadyObjectKind.LockedDoor => "What it says while locked (optional)",
         ReadyObjectKind.Lever => "What it says once pulled (optional)",
         ReadyObjectKind.Gate => "What it says while closed (optional)",
+        ReadyObjectKind.MonsterGate => "What it says while monsters remain (optional)",
         ReadyObjectKind.Welcome => "Welcome message (optional)",
         ReadyObjectKind.Rest => "What it says when resting (optional)",
         ReadyObjectKind.RespawnShrine => "What it says when touched (optional)",
         ReadyObjectKind.Pickup => "Notice when picked up (optional)",
         ReadyObjectKind.GatheringSpot => "What it says when gathered (optional)",
         ReadyObjectKind.QuestBoard => "What the board says (optional)",
+        ReadyObjectKind.Ladder => "Notice when climbed (optional)",
+        ReadyObjectKind.HiddenPassage => "Notice when discovered (optional)",
         _ => "What it says (optional)",
     };
 
@@ -202,7 +214,27 @@ public static class ReadyObjects
     public static bool UsesPictureAfter(ReadyObjectKind kind) =>
         kind is ReadyObjectKind.Chest or ReadyObjectKind.DailyChest or ReadyObjectKind.SharedChest
             or ReadyObjectKind.LockedDoor or ReadyObjectKind.Lever or ReadyObjectKind.Gate
-            or ReadyObjectKind.PressurePlate or ReadyObjectKind.GatheringSpot;
+            or ReadyObjectKind.MonsterGate or ReadyObjectKind.PressurePlate or ReadyObjectKind.GatheringSpot
+            or ReadyObjectKind.HiddenPassage;
+
+    /// <summary>The name a kind shows in the editor.</summary>
+    public static string Title(ReadyObjectKind kind) =>
+        kind switch
+        {
+            ReadyObjectKind.LockedDoor => "Locked door",
+            ReadyObjectKind.Welcome => "Welcome gift",
+            ReadyObjectKind.DailyChest => "Daily chest",
+            ReadyObjectKind.SharedChest => "Shared chest",
+            ReadyObjectKind.Rest => "Bed or fire",
+            ReadyObjectKind.RespawnShrine => "Respawn shrine",
+            ReadyObjectKind.PressurePlate => "Pressure plate",
+            ReadyObjectKind.GatheringSpot => "Gathering spot",
+            ReadyObjectKind.QuestBoard => "Quest board",
+            ReadyObjectKind.MyObject => "My object",
+            ReadyObjectKind.MonsterGate => "Monster gate",
+            ReadyObjectKind.HiddenPassage => "Hidden passage",
+            _ => kind.ToString(),
+        };
 
     /// <summary>Whether <paramref name="placement"/> covers <paramref name="tile"/>.</summary>
     public static bool Covers(EventPlacement placement, TilePosition tile)
@@ -240,9 +272,7 @@ public static class ReadyObjects
 
         if (UsesEvent(form.Kind))
         {
-            return content.Definitions.Events.TryGet(form.Event, out _)
-                ? ([new SetEventPlacementEdit(map.Id, new EventPlacement(Guid.NewGuid(), form.Event, tile))], null)
-                : ([], "Choose which of your events to place.");
+            return PlaceExistingObject(content, map, tile, form);
         }
 
         if (UsesQuests(form.Kind) && !content.Definitions.Quests.TryGet(form.Quest, out _))
@@ -275,6 +305,13 @@ public static class ReadyObjects
             return ([], "A respawn shrine cannot stand on a private or party-copy map.");
         }
 
+        if (form.Kind == ReadyObjectKind.HiddenPassage
+            && content.Maps.TryGet(map.Id, out var passageMap)
+            && IsChunkTileBlocked(passageMap, tile))
+        {
+            return ([], "Clear the blocked collision on that tile so players can walk through the hidden passage.");
+        }
+
         if (UsesTarget(form.Kind))
         {
             if (!content.Maps.TryGet(form.TargetMap, out var targetMap)
@@ -297,231 +334,11 @@ public static class ReadyObjects
         var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>();
         var reservedKeys = new HashSet<LocalizationKey>();
 
-        LocalizationKey Line(string typed, string fallback, string suffix)
-        {
-            var value = string.IsNullOrWhiteSpace(typed) ? fallback : typed;
-            var (key, edit) = GameText.Write(content.Localization, default, value, "event", suffix);
-            if (!key.IsEmpty && !reservedKeys.Add(key))
-            {
-                var stem = key.Value[..^(suffix.Length + 1)];
-                for (var number = 2; ; number++)
-                {
-                    var candidate = new LocalizationKey(FormattableString.Invariant($"{stem}-{number}.{suffix}"));
-                    if (!ExistsInLocalization(content.Localization, candidate) && reservedKeys.Add(candidate))
-                    {
-                        key = candidate;
-                        edit = new SetLocalizationEdit(content.Localization.FallbackLocale, key, value.Trim());
-                        break;
-                    }
-                }
-            }
-
-            if (edit is not null)
-            {
-                edits.Add(edit);
-            }
-
-            return key;
-        }
+        LocalizationKey Line(string typed, string fallback, string suffix) =>
+            AllocateLine(content.Localization, edits, reservedKeys, typed, fallback, suffix);
 
         var name = Line(string.Empty, Title(form.Kind), "name");
-        var after = form.PictureAfter.IsEmpty ? form.Picture : form.PictureAfter;
-        var switchName = GameText.Slug(form.Switch, "gate").Replace('-', '_');
-        var switchOn = new VariableCondition(switchName, VariableScope.World);
-        var opened = new VariableCondition("self.opened");
-
-        ImmutableArray<EventPage> pages = form.Kind switch
-        {
-            ReadyObjectKind.Chest => BuildChestPages(
-                form,
-                after,
-                Line,
-                new SetVariableEffect("self.opened", VariableScope.Character, VariableOperation.Set, 1),
-                opened,
-                "It is empty."),
-            ReadyObjectKind.DailyChest => BuildChestPages(
-                form,
-                after,
-                Line,
-                new SetVariableEffect("self.day", VariableScope.Character, VariableOperation.Set, 1)
-                {
-                    AmountFormula = "day",
-                },
-                new FormulaCondition("var.self.day == day"),
-                "Come back tomorrow."),
-            ReadyObjectKind.SharedChest => BuildChestPages(
-                form,
-                after,
-                Line,
-                new SetVariableEffect("self.opened", VariableScope.World, VariableOperation.Set, 1),
-                new VariableCondition("self.opened", VariableScope.World),
-                "It is empty."),
-            ReadyObjectKind.Pickup => BuildPickupPages(form, Line),
-            ReadyObjectKind.GatheringSpot => BuildGatheringPages(form, after, Line),
-            ReadyObjectKind.QuestBoard => BuildBoardPages(content, form, Line),
-            ReadyObjectKind.PressurePlate =>
-            [
-                new EventPage
-                {
-                    Trigger = EventTrigger.Enter,
-                    Blocks = false,
-                    Layer = EventLayer.Below,
-                    Picture = form.Picture,
-                    Commands =
-                    [
-                        new EffectsCommand(
-                            [new SetVariableEffect(switchName, VariableScope.World, VariableOperation.Set, 1)]),
-                    ],
-                },
-                new EventPage
-                {
-                    Conditions = [switchOn],
-                    Trigger = EventTrigger.Leave,
-                    Blocks = false,
-                    Layer = EventLayer.Below,
-                    Picture = after,
-                    Commands =
-                    [
-                        new EffectsCommand(
-                            [new SetVariableEffect(switchName, VariableScope.World, VariableOperation.Set, 0)]),
-                    ],
-                },
-            ],
-            ReadyObjectKind.Teleporter =>
-            [
-                new EventPage
-                {
-                    Trigger = EventTrigger.Enter,
-                    Blocks = false,
-                    Layer = EventLayer.Below,
-                    Picture = form.Picture,
-                    Commands = [new EffectsCommand([new WarpEffect(form.TargetMap, form.TargetPosition)])],
-                },
-            ],
-            ReadyObjectKind.Rest =>
-            [
-                new EventPage
-                {
-                    Picture = form.Picture,
-                    Blocks = true,
-                    Commands =
-                    [
-                        new EffectsCommand([new FullRestoreEffect()]),
-                        new SayCommand(Line(form.Text, "You rest and recover your strength.", "rest")),
-                    ],
-                },
-            ],
-            ReadyObjectKind.RespawnShrine =>
-            [
-                new EventPage
-                {
-                    Picture = form.Picture,
-                    Blocks = true,
-                    Commands =
-                    [
-                        new EffectsCommand([new SetRespawnEffect(map.Id, ChooseShrineReturnTile(content, map, tile))]),
-                        new SayCommand(Line(form.Text, "You will return here if you fall.", "shrine")),
-                    ],
-                },
-            ],
-            ReadyObjectKind.Welcome =>
-            [
-                new EventPage
-                {
-                    Trigger = EventTrigger.Arrive,
-                    Blocks = false,
-                    Layer = EventLayer.Below,
-                    Commands =
-                    [
-                        new EffectsCommand(
-                        [
-                            new GiveItemEffect(form.Item, form.Amount),
-                            new SetVariableEffect("self.welcomed", VariableScope.Character, VariableOperation.Set, 1),
-                        ]),
-                        new SayCommand(Line(form.Text, "Welcome! Here is something to start with.", "welcome")),
-                    ],
-                },
-                new EventPage
-                {
-                    Conditions = [new VariableCondition("self.welcomed")],
-                    Blocks = false,
-                    Layer = EventLayer.Below,
-                },
-            ],
-            ReadyObjectKind.Sign =>
-            [
-                new EventPage
-                {
-                    Picture = form.Picture,
-                    Blocks = true,
-                    Commands = [new SayCommand(Line(form.Text, "Nothing is written here.", "text"))],
-                },
-            ],
-            ReadyObjectKind.Spikes =>
-            [
-                new EventPage
-                {
-                    Trigger = EventTrigger.Enter,
-                    Blocks = false,
-                    Layer = EventLayer.Below,
-                    Picture = form.Picture,
-                    Commands = [new EffectsCommand([new DamageEffect(form.Amount)])],
-                },
-            ],
-            ReadyObjectKind.LockedDoor =>
-            [
-                new EventPage
-                {
-                    Picture = form.Picture,
-                    Blocks = true,
-                    Commands =
-                    [
-                        new IfCommand(
-                            [new HasItemCondition(form.Item)],
-                            [
-                                new EffectsCommand(
-                                [
-                                    new SetVariableEffect(
-                                        "self.opened", VariableScope.Character, VariableOperation.Set, 1),
-                                ]),
-                            ],
-                            [new SayCommand(Line(form.Text, "It is locked.", "locked"))]),
-                    ],
-                },
-                new EventPage { Conditions = [opened], Blocks = false, Layer = EventLayer.Below, Picture = after },
-            ],
-            ReadyObjectKind.Lever =>
-            [
-                new EventPage
-                {
-                    Picture = form.Picture,
-                    Blocks = true,
-                    Commands =
-                    [
-                        new EffectsCommand(
-                            [new SetVariableEffect(switchName, VariableScope.World, VariableOperation.Set, 1)]),
-                    ],
-                },
-                new EventPage
-                {
-                    Conditions = [switchOn],
-                    Picture = after,
-                    Blocks = true,
-                    Commands = [new SayCommand(Line(form.Text, "The lever does not move.", "stuck"))],
-                },
-            ],
-            _ =>
-            [
-                new EventPage
-                {
-                    Picture = form.Picture,
-                    Blocks = true,
-                    Commands = [new SayCommand(Line(form.Text, "The gate is closed.", "closed"))],
-                },
-                new EventPage { Conditions = [switchOn], Blocks = false, Layer = EventLayer.Below, Picture = after },
-            ],
-        };
-
+        var pages = BuildPages(content, map, tile, form, Line);
         var definition = new EventDefinition
         {
             Id = new ContentId<EventDefinition>(Guid.NewGuid()),
@@ -532,6 +349,15 @@ public static class ReadyObjects
         edits.Add(new SetEventPlacementEdit(map.Id, new EventPlacement(Guid.NewGuid(), definition.Id, tile)));
         return (edits.ToImmutable(), null);
     }
+
+    private static (ImmutableArray<WorkspaceEdit> Edits, string? Problem) PlaceExistingObject(
+        ContentSnapshot content,
+        MapDefinition map,
+        TilePosition tile,
+        ReadyObject form) =>
+        content.Definitions.Events.TryGet(form.Event, out _)
+            ? ([new SetEventPlacementEdit(map.Id, new EventPlacement(Guid.NewGuid(), form.Event, tile))], null)
+            : ([], "Choose which of your events to place.");
 
     /// <summary>
     /// The edits that take an object off the map, and its event and text keys when nothing else uses them.
@@ -557,9 +383,52 @@ public static class ReadyObjects
         }
 
         edits.Add(new RemoveDefinitionEdit<EventDefinition>(placement.Event));
+        RemoveUnusedLocalizationKeys(content, placement.Event, definition, edits);
+        return edits.ToImmutable();
+    }
+
+    internal static LocalizationKey AllocateLine(
+        LocalizationSet localization,
+        ImmutableArray<WorkspaceEdit>.Builder edits,
+        HashSet<LocalizationKey> reservedKeys,
+        string typed,
+        string fallback,
+        string suffix)
+    {
+        var value = string.IsNullOrWhiteSpace(typed) ? fallback : typed;
+        var (key, edit) = GameText.Write(localization, default, value, "event", suffix);
+        if (!key.IsEmpty && !reservedKeys.Add(key))
+        {
+            var stem = key.Value[..^(suffix.Length + 1)];
+            for (var number = 2; ; number++)
+            {
+                var candidate = new LocalizationKey(FormattableString.Invariant($"{stem}-{number}.{suffix}"));
+                if (!ExistsInLocalization(localization, candidate) && reservedKeys.Add(candidate))
+                {
+                    key = candidate;
+                    edit = new SetLocalizationEdit(localization.FallbackLocale, key, value.Trim());
+                    break;
+                }
+            }
+        }
+
+        if (edit is not null)
+        {
+            edits.Add(edit);
+        }
+
+        return key;
+    }
+
+    internal static void RemoveUnusedLocalizationKeys(
+        ContentSnapshot content,
+        ContentId<EventDefinition> removedEvent,
+        EventDefinition definition,
+        ImmutableArray<WorkspaceEdit>.Builder edits)
+    {
         foreach (var key in CollectLocalizationKeys(definition))
         {
-            if (IsKeyUsedElsewhere(content, placement.Event, key))
+            if (IsKeyUsedElsewhere(content, removedEvent, key))
             {
                 continue;
             }
@@ -572,8 +441,6 @@ public static class ReadyObjects
                 }
             }
         }
-
-        return edits.ToImmutable();
     }
 
     private static bool StillUnnamed(ContentSnapshot content, EventDefinition definition)
@@ -582,223 +449,11 @@ public static class ReadyObjects
         return Enum.GetValues<ReadyObjectKind>().Any(kind => string.Equals(name, Title(kind), StringComparison.Ordinal));
     }
 
-    /// <summary>The name a kind shows in the editor.</summary>
-    public static string Title(ReadyObjectKind kind) =>
-        kind switch
-        {
-            ReadyObjectKind.LockedDoor => "Locked door",
-            ReadyObjectKind.Welcome => "Welcome gift",
-            ReadyObjectKind.DailyChest => "Daily chest",
-            ReadyObjectKind.SharedChest => "Shared chest",
-            ReadyObjectKind.Rest => "Bed or fire",
-            ReadyObjectKind.RespawnShrine => "Respawn shrine",
-            ReadyObjectKind.PressurePlate => "Pressure plate",
-            ReadyObjectKind.GatheringSpot => "Gathering spot",
-            ReadyObjectKind.QuestBoard => "Quest board",
-            ReadyObjectKind.MyObject => "My object",
-            _ => kind.ToString(),
-        };
-
-    private static ImmutableArray<EventPage> BuildChestPages(
-        ReadyObject form,
-        AssetId after,
-        Func<string, string, string, LocalizationKey> line,
-        SetVariableEffect markOpened,
-        Condition openedCondition,
-        string emptyFallback)
+    private static bool IsChunkTileBlocked(MapContent mapContent, TilePosition tile)
     {
-        // One command: a full bag leaves the chest closed, and a shared chest can never pay twice.
-        ImmutableArray<EventCommand> openCommands =
-        [
-            new EffectsCommand(
-            [
-                new GiveItemEffect(form.Item, form.Amount),
-                markOpened,
-            ]),
-            new SayCommand(line(
-                form.Text,
-                form.Key.IsEmpty ? "You open the chest." : "You unlock the chest.",
-                "found")),
-        ];
-
-        var emptyPage = new EventPage
-        {
-            Conditions = [openedCondition],
-            Picture = after,
-            Blocks = true,
-            Commands = [new SayCommand(line(string.Empty, emptyFallback, "empty"))],
-        };
-
-        if (form.Key.IsEmpty)
-        {
-            return
-            [
-                new EventPage
-                {
-                    Picture = form.Picture,
-                    Blocks = true,
-                    Commands = openCommands,
-                },
-                emptyPage,
-            ];
-        }
-
-        return
-        [
-            new EventPage
-            {
-                Picture = form.Picture,
-                Blocks = true,
-                Commands = [new SayCommand(line(string.Empty, "It is locked.", "locked"))],
-            },
-            new EventPage
-            {
-                Conditions = [new HasItemCondition(form.Key)],
-                Picture = form.Picture,
-                Blocks = true,
-                Commands = openCommands,
-            },
-            emptyPage,
-        ];
-    }
-
-    private static ImmutableArray<EventPage> BuildPickupPages(
-        ReadyObject form,
-        Func<string, string, string, LocalizationKey> line)
-    {
-        var delay = string.Create(CultureInfo.InvariantCulture, $"{form.Seconds} * hertz");
-        var commands = ImmutableArray.CreateBuilder<EventCommand>(2);
-        commands.Add(new EffectsCommand(
-        [
-            new GiveItemEffect(form.Item, form.Amount),
-            new SetVariableEffect("self.ready", VariableScope.World, VariableOperation.Set, 1)
-            {
-                AmountFormula = $"tick + {delay}",
-            },
-        ]));
-        if (!string.IsNullOrWhiteSpace(form.Text))
-        {
-            commands.Add(new NoticeCommand(line(form.Text, string.Empty, "pickup")));
-        }
-
-        return
-        [
-            new EventPage
-            {
-                Trigger = EventTrigger.Enter,
-                Blocks = false,
-                Layer = EventLayer.Below,
-                Picture = form.Picture,
-                Commands = commands.ToImmutable(),
-            },
-            new EventPage
-            {
-                Conditions = [new FormulaCondition($"world.self.ready > tick && world.self.ready <= tick + {delay}")],
-                Blocks = false,
-                Layer = EventLayer.Below,
-            },
-        ];
-    }
-
-    private static ImmutableArray<EventPage> BuildGatheringPages(
-        ReadyObject form,
-        AssetId after,
-        Func<string, string, string, LocalizationKey> line)
-    {
-        var delay = string.Create(CultureInfo.InvariantCulture, $"{form.Seconds} * hertz");
-        return
-        [
-            new EventPage
-            {
-                Picture = form.Picture,
-                Blocks = true,
-                Commands =
-                [
-                    new EffectsCommand(
-                    [
-                        new GiveItemEffect(form.Item, form.Amount),
-                        new SetVariableEffect("self.ready", VariableScope.Character, VariableOperation.Set, 1)
-                        {
-                            AmountFormula = $"tick + {delay}",
-                        },
-                    ]),
-                    new SayCommand(line(form.Text, "You gather something.", "gathered")),
-                ],
-            },
-
-            // The upper bound keeps a spot from staying empty when the server's clock starts again.
-            new EventPage
-            {
-                Conditions = [new FormulaCondition($"var.self.ready > tick && var.self.ready <= tick + {delay}")],
-                Picture = after,
-                Blocks = true,
-                Commands = [new SayCommand(line(string.Empty, "There is nothing to gather yet.", "waiting"))],
-            },
-        ];
-    }
-
-    private static ImmutableArray<EventPage> BuildBoardPages(
-        ContentSnapshot content,
-        ReadyObject form,
-        Func<string, string, string, LocalizationKey> line)
-    {
-        var choices = ImmutableArray.CreateBuilder<EventChoice>();
-        var taken = line(string.Empty, "You already took that one.", "taken");
-        foreach (var id in new[] { form.Quest, form.SecondQuest, form.ThirdQuest }.Distinct())
-        {
-            if (content.Definitions.Quests.TryGet(id, out var quest))
-            {
-                choices.Add(new EventChoice(
-                    quest.Name,
-                    [],
-                    [
-                        new IfCommand(
-                            [new QuestStateCondition(id, QuestState.Available)],
-                            [new QuestCommand(id, Finish: false)],
-                            [new SayCommand(taken)]),
-                    ]));
-            }
-        }
-
-        choices.Add(new EventChoice(line(string.Empty, "Not now", "leave"), [], []));
-        return
-        [
-            new EventPage
-            {
-                Picture = form.Picture,
-                Blocks = true,
-                Commands =
-                [
-                    new ChoicesCommand(line(form.Text, "Notices", "board"), choices.ToImmutable()),
-                ],
-            },
-        ];
-    }
-
-    private static TilePosition ChooseShrineReturnTile(
-        ContentSnapshot content,
-        MapDefinition map,
-        TilePosition shrineTile)
-    {
-        content.Maps.TryGet(map.Id, out var mapContent);
-        foreach (var direction in RespawnSearchOrder)
-        {
-            var delta = direction.Delta();
-            var x = (long)shrineTile.X + delta.X;
-            var y = (long)shrineTile.Y + delta.Y;
-            if (x is < int.MinValue or > int.MaxValue || y is < int.MinValue or > int.MaxValue)
-            {
-                continue;
-            }
-
-            var candidate = new TilePosition((int)x, (int)y);
-            if (map.Contains(candidate) && !IsTileBlocked(content, map, mapContent, candidate))
-            {
-                return candidate;
-            }
-        }
-
-        return shrineTile;
+        var local = TileGeometry.LocalIndex(tile);
+        return mapContent.TryGetChunk(TileGeometry.ChunkOf(tile), out var chunk)
+            && chunk.Collision.IsBlocked(TileGeometry.LocalX(local), TileGeometry.LocalY(local));
     }
 
     private static bool IsTileBlocked(
@@ -807,10 +462,7 @@ public static class ReadyObjects
         MapContent? mapContent,
         TilePosition tile)
     {
-        var local = TileGeometry.LocalIndex(tile);
-        if (mapContent is not null
-            && mapContent.TryGetChunk(TileGeometry.ChunkOf(tile), out var chunk)
-            && chunk.Collision.IsBlocked(TileGeometry.LocalX(local), TileGeometry.LocalY(local)))
+        if (mapContent is not null && IsChunkTileBlocked(mapContent, tile))
         {
             return true;
         }
@@ -831,7 +483,7 @@ public static class ReadyObjects
     private static bool ExistsInLocalization(LocalizationSet text, LocalizationKey key) =>
         text.Locales.Values.Any(locale => locale.Entries.ContainsKey(key));
 
-    private static IReadOnlyCollection<LocalizationKey> CollectLocalizationKeys(EventDefinition definition)
+    internal static IReadOnlyCollection<LocalizationKey> CollectLocalizationKeys(EventDefinition definition)
     {
         var keys = new HashSet<LocalizationKey>();
         void Add(LocalizationKey key)
@@ -880,13 +532,14 @@ public static class ReadyObjects
         Add(definition.Name);
         foreach (var page in definition.Pages)
         {
+            Add(page.Help);
             Walk(page.Commands);
         }
 
         return keys;
     }
 
-    private static bool IsEventUsedElsewhere(
+    internal static bool IsEventUsedElsewhere(
         ContentSnapshot content,
         MapDefinition map,
         EventPlacement removedPlacement)
