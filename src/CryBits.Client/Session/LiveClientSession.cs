@@ -19,6 +19,7 @@ using CryBits.Core.Collections;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Networking.Errors;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Handshake;
@@ -180,6 +181,12 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
 
     /// <summary>Returns whether the session is live.</summary>
     public bool IsActive => _session.IsActive;
+
+    /// <summary>
+    /// The last error the server reported in the live session, such as why it is about to close it. It is
+    /// read before <see cref="DisconnectAsync"/>, which clears it.
+    /// </summary>
+    public ProtocolErrorCode? ServerError { get; private set; }
 
     /// <summary>Connects the transport and completes the opening handshake.</summary>
     /// <param name="ct">Cancels the connect.</param>
@@ -1289,6 +1296,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
         }
 
         _session.Reset();
+        ServerError = null;
         _recentMoveFrames.Clear();
         _lastMoveAckSequence = 0;
         return ClientCommandResult.Ok();
@@ -2050,6 +2058,7 @@ public sealed partial class LiveClientSession : IClientSessionCommands, ICommand
             case MessageIds.ProtocolError:
                 if (TryRead<ProtocolError>(frame, out ProtocolError error))
                 {
+                    ServerError = (ProtocolErrorCode)error.Code;
                     _runtime.Publish(
                         ClientEvent.Chat(
                             0,

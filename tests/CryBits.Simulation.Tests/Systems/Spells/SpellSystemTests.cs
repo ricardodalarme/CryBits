@@ -120,6 +120,15 @@ public sealed class SpellSystemTests
             Cues.AddRange(Zone.Events<VisualCueEvent>().ToArray());
         }
 
+        internal void Walk(EntityHandle entity, long tick)
+        {
+            Zone.AddCommand(new MoveCommand(entity, (uint)tick, CryBits.Contracts.Movement.Free.Heading.Down.Value, MovementMode.Walk));
+            Zone.Boundary.Events.BeginPhase();
+            new CryBits.Simulation.Systems.Movement.MovementSystem().Execute(Zone.Context(tick));
+            Zone.Boundary.Commands.Clear();
+            Zone.Boundary.Events.EndPhase();
+        }
+
         internal List<VisualCueEvent> Cues { get; } = [];
 
         internal int Hp(EntityHandle entity) => World.Read<VitalsComponent>(entity).Hp;
@@ -289,6 +298,24 @@ public sealed class SpellSystemTests
         field.Cast(alice, Dash, EntityHandle.None, 1000);
 
         Assert.Equal(new TilePosition(2, 3), field.World.Read<Position>(alice).Tile);
+    }
+
+    [Fact]
+    public void A_character_who_dashed_can_walk_on()
+    {
+        var field = new Field();
+        var alice = field.Caster(1, 2, 1);
+        field.Cast(alice, Dash, EntityHandle.None, 1000);
+        field.Zone.Spatial.Validate(field.World);
+
+        // Walking far enough to leave the tile moves the index from where the dash landed.
+        for (var tick = 1001; tick < 1021; tick++)
+        {
+            field.Walk(alice, tick);
+        }
+
+        Assert.True(field.World.Read<Position>(alice).Tile.Y > 4);
+        field.Zone.Spatial.Validate(field.World);
     }
 
     [Fact]

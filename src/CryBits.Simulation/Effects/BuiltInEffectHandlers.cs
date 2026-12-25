@@ -642,8 +642,13 @@ internal sealed class DashEffectHandler : IEffectHandler<DashEffect>
             return false;
         }
 
-        using var write = world.Write<Position>(context.Target);
-        write.Value = position with { World = reached };
+        var to = position with { World = reached };
+        using (var write = world.Write<Position>(context.Target))
+        {
+            write.Value = to;
+        }
+
+        SpatialIndexSync.Reconcile(world, context.Spatial, context.Target, position, to);
         return true;
     }
 }

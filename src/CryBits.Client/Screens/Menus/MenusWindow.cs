@@ -1,6 +1,7 @@
 using CryBits.Client.Interface;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Session;
+using CryBits.Networking.Errors;
 
 namespace CryBits.Client.Screens.Menus;
 
@@ -576,9 +577,14 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         {
             Run(async () =>
             {
+                bool failed = Context.Session.ServerError == ProtocolErrorCode.Internal;
                 await Context.Session.DisconnectAsync();
                 Open("Login");
-                Status = Context.Texts.Local("ui.connection.lost", "You were disconnected from the server. Log in again.");
+                Status = failed
+                    ? Context.Texts.Local(
+                        "ui.connection.server_error",
+                        "Something went wrong on the server and it disconnected you. Log in again.")
+                    : Context.Texts.Local("ui.connection.lost", "You were disconnected from the server. Log in again.");
             });
         }
     }
