@@ -109,12 +109,22 @@ public sealed class GameplayEventEmitter
     /// <param name="message">The module event payload.</param>
     /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
     /// <returns><see langword="true"/> when the event was framed.</returns>
-    public async ValueTask<bool> EmitModuleAsync(ModuleEvent message, CancellationToken cancellationToken = default)
+    public ValueTask<bool> EmitModuleAsync(ModuleEvent message, CancellationToken cancellationToken = default) =>
+        EmitMessageAsync(MessageIds.ModuleEvent, message, cancellationToken);
+
+    /// <summary>Emits the marks of this observer's map.</summary>
+    /// <param name="message">Marks already chosen for this observer.</param>
+    /// <param name="cancellationToken">Cancels a send waiting for queue space.</param>
+    /// <returns><see langword="true"/> when the message was framed.</returns>
+    public ValueTask<bool> EmitMapMarksAsync(MapMarks message, CancellationToken cancellationToken = default) =>
+        EmitMessageAsync(MessageIds.MapMarks, message, cancellationToken);
+
+    private async ValueTask<bool> EmitMessageAsync(ushort messageId, object message, CancellationToken cancellationToken)
     {
         var payload = new System.Buffers.ArrayBufferWriter<byte>(64);
         try
         {
-            if (!MessageRegistry.TryWrite(MessageIds.ModuleEvent, message, payload)
+            if (!MessageRegistry.TryWrite(messageId, message, payload)
                 || payload.WrittenCount > FrameCodec.GetMaxPayloadLength(MessageChannel.Control))
             {
                 SkippedEventCount++;
@@ -128,7 +138,7 @@ public sealed class GameplayEventEmitter
         }
 
         await _frames.SendAsync(
-                MessageIds.ModuleEvent,
+                messageId,
                 MessageChannel.Control,
                 payload.WrittenMemory,
                 cancellationToken)

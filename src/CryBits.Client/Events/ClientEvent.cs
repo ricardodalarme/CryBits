@@ -4,6 +4,7 @@ using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
+using CryBits.Networking.Messages;
 using CryBits.Core.Math;
 
 namespace CryBits.Client.Events;
@@ -84,6 +85,9 @@ public enum ClientEventKind : byte
 
     /// <summary>A character picked something up.</summary>
     PickUp = 22,
+
+    /// <summary>The marks of the player's map arrived.</summary>
+    MapMarks = 23,
 }
 
 /// <summary>
@@ -160,6 +164,12 @@ public readonly record struct ClientEvent(
     /// <summary>Gets the members of the party pushed by a <see cref="ClientEventKind.PartyRoster"/> event.</summary>
     public ImmutableArray<ClientPartyMember> PartyMembers { get; init; }
 
+    /// <summary>Gets the marks of a <see cref="ClientEventKind.MapMarks"/> event.</summary>
+    public ImmutableArray<MapMark> Marks { get; init; }
+
+    /// <summary>Gets the map of a <see cref="ClientEventKind.MapMarks"/> event.</summary>
+    public MapId Map { get; init; }
+
     /// <summary>Gets the local player's offers in a <see cref="ClientEventKind.TradeUpdated"/> event.</summary>
     public ImmutableArray<ClientTradeOffer> OwnOffers { get; init; }
 
@@ -171,6 +181,18 @@ public readonly record struct ClientEvent(
 
     /// <summary>Gets whether the partner confirmed the trade version in a trade event.</summary>
     public bool PartnerConfirmed { get; init; }
+
+    /// <summary>Creates an event with every mark of one map.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="map">The map.</param>
+    /// <param name="marks">The marks, which replace the earlier ones.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent MapMarked(ulong serverTick, MapId map, ImmutableArray<MapMark> marks) =>
+        new(ClientEventKind.MapMarks, serverTick, EntityKey.Empty, EntityKey.Empty, 0, 0, 0, default, default, null)
+        {
+            Map = map,
+            Marks = marks,
+        };
 
     /// <summary>Creates a shop-opened event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>

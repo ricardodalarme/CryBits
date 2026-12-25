@@ -76,6 +76,7 @@ public static class MessageRegistry
         Define<SpellNotice>(MessageIds.SpellNotice, MessageChannel.Control),
         Define<EventCue>(MessageIds.EventCue, MessageChannel.Control),
         Define<VisualCue>(MessageIds.VisualCue, MessageChannel.Control),
+        Define<MapMarks>(MessageIds.MapMarks, MessageChannel.Control),
         Define<Register>(MessageIds.Register, MessageChannel.Control),
         Define<RegisterResult>(MessageIds.RegisterResult, MessageChannel.Control),
         Define<CreateCharacter>(MessageIds.CreateCharacter, MessageChannel.Control),

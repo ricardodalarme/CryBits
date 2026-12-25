@@ -113,6 +113,9 @@ public readonly record struct GameRules(
         new LootRules(1000),
         new ShopRules(1000, 500));
 
+    /// <summary>What players see on the minimap and the map.</summary>
+    public MapRules Map { get; init; }
+
     /// <summary>Day and night. The default value has no clock.</summary>
     public ClockRules Clock { get; init; }
 

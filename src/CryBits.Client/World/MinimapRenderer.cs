@@ -10,6 +10,7 @@ using CryBits.Rendering.Scenes;
 using Microsoft.Xna.Framework;
 using Microsoft.Xna.Framework.Graphics;
 using System.Collections.Immutable;
+using System.Runtime.InteropServices;
 
 namespace CryBits.Client.World;
 
@@ -39,6 +40,7 @@ internal sealed class MinimapRenderer(
     };
 
     private readonly DrawListBuilder _markers = new();
+    private readonly List<MinimapMark> _placed = [];
 
     private RenderTarget2D? _bakedMap;
     private MapId _bakedMapId;
@@ -63,7 +65,8 @@ internal sealed class MinimapRenderer(
         Direction playerFacing,
         int zoom,
         bool round,
-        int interfaceScale)
+        int interfaceScale,
+        IReadOnlyList<MinimapMark> marks)
     {
         if (!map.Definition.Minimap.Enabled)
         {
@@ -102,6 +105,8 @@ internal sealed class MinimapRenderer(
         // Draw shared DrawList markers (exits + player directional arrow) with MonoGameRenderer.
         var pixelCamera = new CameraView(0, 0, 1, 1, viewPixels, viewPixels);
         _markers.Clear();
+        _placed.Clear();
+        _placed.AddRange(marks);
         MinimapSceneBuilder.AppendMarkers(
             _markers,
             playerPosition,
@@ -110,7 +115,8 @@ internal sealed class MinimapRenderer(
             viewPixels,
             zoom,
             round,
-            scale);
+            scale,
+            CollectionsMarshal.AsSpan(_placed));
         renderer.Draw(_markers.Build(), pixelCamera);
 
         // Mask corners to premultiplied transparent when round, then draw the border frame.

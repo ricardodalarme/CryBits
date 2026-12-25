@@ -99,6 +99,11 @@ internal static class RulesMapper
             }
         }
 
+        if (document.Map?.ShowEnemies is { } showEnemies)
+        {
+            rules = rules with { Map = new MapRules(showEnemies) };
+        }
+
         if (document.Clock is { } clock)
         {
             rules = rules with { Clock = MapClock(clock, source, diagnostics) };

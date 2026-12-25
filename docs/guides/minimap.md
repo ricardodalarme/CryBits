@@ -1,0 +1,37 @@
+# The minimap
+
+Every map has a minimap in the top right corner, drawn from its own tiles. A game needs no setup.
+
+## What it shows
+
+| Mark | Meaning |
+|---|---|
+| Small arrow in the middle | You, facing the way you look |
+| Doorway | An exit to another map |
+| Money bag | A shopkeeper |
+| `!` | Someone with a quest for you |
+| `?` | Someone you can hand a quest in to |
+| Round dot | Another friendly character |
+| Diamond | A member of your party |
+| Cross | Where you died, until you walk back there |
+| Flag | Your own mark |
+| `x` and skull | A monster and a boss, only if the game allows it |
+
+Shapes differ, so colour is never the only clue. Party members, your mark, the place you died and a
+finished quest stay on the edge when they are out of view and point the way.
+
+Right click the minimap to put your own mark down, and again on it to take it away. `+`, `-` and the
+mouse wheel zoom.
+
+## What a player is told
+
+The server lists, twice a second and only when something changed, the party members on your map,
+the friendly characters who cannot be attacked, trade or talk, and the place you died. A character
+an event hid from you is left out. Monsters are never listed; with the rule on, the game marks only
+the ones already near enough to be seen.
+
+## For makers
+
+- Map properties, **Minimap**: turn it off for a map, or draw a picture instead of the tiles.
+- Rules, **Minimap and map**: mark nearby monsters. In `rules.json` this is
+  `"map": { "showEnemies": true }`. It is off unless set.

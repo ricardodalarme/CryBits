@@ -424,7 +424,8 @@ public static class ServerCompositionExtensions
                 moduleEvents: provider.GetRequiredService<ModuleEventDispatcher>(),
                 parties: provider.GetRequiredService<PartyRegistry>(),
                 adminTeleports: provider.GetRequiredService<AdminTeleportQueue>(),
-                claims: provider.GetRequiredService<CharacterClaims>());
+                claims: provider.GetRequiredService<CharacterClaims>(),
+                variables: provider.GetRequiredService<VariableStore>());
         });
         services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<ServerTickHost>());
         services.TryAddSingleton<ITickControl>(provider => provider.GetRequiredService<ServerTickHost>());

@@ -14,6 +14,7 @@ using CryBits.Contracts.Movement.Collision;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Spawning;
+using CryBits.Simulation.Variables;
 using CombatComponent = CryBits.Contracts.Components.Combat;
 using MovementComponent = CryBits.Contracts.Components.Movement;
 using ProgressionComponent = CryBits.Contracts.Components.Progression;
@@ -99,7 +100,11 @@ public sealed class DeathSystem : ISystem
     // A ledger tick for a death already charged whose wait has not started.
     private const long WaitNotStarted = -1;
 
+    // Walking back is noticed a few times a second, not on every tick.
+    private const int ReachCheckTicks = 8;
+
     private readonly IPartyQuery? _parties;
+    private readonly VariableStore? _variables;
     private MapCatalogCollision? _collision;
     private ContentSnapshot? _collisionContent;
     private ZoneSpatialIndex? _collisionSpatial;
@@ -109,7 +114,14 @@ public sealed class DeathSystem : ISystem
     /// The party registry that decides who shares a kill, or <see langword="null"/> when the host has no
     /// parties and the killer keeps the whole award.
     /// </param>
-    public DeathSystem(IPartyQuery? parties = null) => _parties = parties;
+    /// <param name="variables">
+    /// The character variables that remember where a player died, or <see langword="null"/> to remember nothing.
+    /// </param>
+    public DeathSystem(IPartyQuery? parties = null, VariableStore? variables = null)
+    {
+        _parties = parties;
+        _variables = variables;
+    }
 
     /// <summary>
     /// The ledger of a player loaded from a save while dead. That death was charged before it was saved, so
@@ -144,6 +156,11 @@ public sealed class DeathSystem : ISystem
             if (!vitals.IsDead)
             {
                 ClearStaleLedger(context, world, handle, isNpc);
+                if (!isNpc && context.Tick.Tick.Value % ReachCheckTicks == 0)
+                {
+                    ForgetReachedDeathPlace(world, handle);
+                }
+
                 continue;
             }
 
@@ -157,6 +174,28 @@ public sealed class DeathSystem : ISystem
             {
                 HandlePlayer(context, world, handle, damage);
             }
+        }
+    }
+
+    private void ForgetReachedDeathPlace(World world, EntityHandle handle)
+    {
+        if (_variables is null || !world.Has<PlayerProfile>(handle))
+        {
+            return;
+        }
+
+        var key = world.Entities.Key(handle);
+        if (!DeathPlace.TryGet(_variables, key, out var map, out var tile))
+        {
+            return;
+        }
+
+        var at = world.Read<Position>(handle);
+        if (at.Map == map
+            && Math.Abs((long)at.Tile.X - tile.X) <= DeathPlace.ReachTiles
+            && Math.Abs((long)at.Tile.Y - tile.Y) <= DeathPlace.ReachTiles)
+        {
+            DeathPlace.Forget(_variables, key);
         }
     }
 
@@ -330,6 +369,12 @@ public sealed class DeathSystem : ISystem
         var respawnAt = RespawnTick(tick, context.Content.Rules.Death.RespawnSeconds, context.Tick.Rate.Hertz);
 
         ResolveDeath(context, world, handle, damage);
+        if (_variables is not null)
+        {
+            var at = world.Read<Position>(handle);
+            DeathPlace.Record(_variables, world.Entities.Key(handle), at.Map, at.Tile);
+        }
+
         TakeExperience(context, world, handle);
         SchedulePlayerRespawn(context, world, handle, respawnAt);
     }

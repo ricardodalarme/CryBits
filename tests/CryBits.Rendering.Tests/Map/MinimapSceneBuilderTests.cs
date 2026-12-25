@@ -95,4 +95,34 @@ public sealed class MinimapSceneBuilderTests
         DrawQuad downTip = facingDown.Build().Items.OfType<DrawQuad>().Last();
         Assert.True(upTip.Destination.Y < downTip.Destination.Y);
     }
+
+    [Fact]
+    public void Every_mark_kind_has_its_own_shape_and_only_those_that_point_the_way_stay_on_the_edge()
+    {
+        var player = new WorldPosition(20_000, 20_000);
+        var shapes = new HashSet<string>(StringComparer.Ordinal);
+        foreach (MinimapMarkKind kind in Enum.GetValues<MinimapMarkKind>())
+        {
+            var here = Quads(new MinimapMark(kind, player), round: false);
+            shapes.Add(string.Join(';', here.Select(static quad => quad.Destination.ToString())));
+
+            var far = new MinimapMark(kind, new WorldPosition(player.X + 200_000, player.Y));
+            var away = Quads(far, round: false);
+            Assert.Equal(far.PointsTheWay, away.Count > 0);
+            Assert.All(away, static quad => Assert.InRange(quad.Destination.X + quad.Destination.Width, 0, 152));
+        }
+
+        Assert.Equal(Enum.GetValues<MinimapMarkKind>().Length, shapes.Count);
+
+        // The mark's quads alone, without the player's pointer that is always drawn.
+        List<DrawQuad> Quads(MinimapMark mark, bool round)
+        {
+            var alone = new DrawListBuilder();
+            MinimapSceneBuilder.AppendMarkers(alone, player, Direction.Up, [], 152, 2, round);
+            var marked = new DrawListBuilder();
+            MinimapSceneBuilder.AppendMarkers(marked, player, Direction.Up, [], 152, 2, round, marks: [mark]);
+            var pointer = alone.Build().Items.OfType<DrawQuad>().ToHashSet();
+            return [.. marked.Build().Items.OfType<DrawQuad>().Where(quad => !pointer.Contains(quad))];
+        }
+    }
 }
