@@ -191,7 +191,7 @@ public sealed class EventSystemTests
         game.Run(8);
 
         player = game.Relog(1, player);
-        game.Run(12);
+        game.Run(35);
 
         Assert.Equal(7, game.Gold(player));
         Assert.False(game.World.World.Read<EventViews>(player).Prompt.IsOpen);
@@ -269,7 +269,7 @@ public sealed class EventSystemTests
         public EntityHandle Join(int key, InventoryState? inventory = null)
         {
             var player = World.AddPlayer(key, new TilePosition(3, 4), inventory);
-            Run(8);
+            Run(35);
             return player;
         }
 

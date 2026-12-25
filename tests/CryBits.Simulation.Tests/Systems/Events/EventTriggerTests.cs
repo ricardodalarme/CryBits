@@ -41,9 +41,9 @@ public sealed partial class EventTriggerTests
         var game = new Game(Counting(EventTrigger.FirstLogin), Counting(EventTrigger.Login));
         var player = game.Join(1);
         game.LogIn(player, isNew: true);
-        game.Run(5);
+        game.Run(35);
         game.LogIn(player, isNew: true);
-        game.Run(5);
+        game.Run(35);
 
         Assert.Equal(1, game.Ran(player, "firstlogin"));
         Assert.Equal(2, game.Ran(player, "login"));
@@ -195,9 +195,65 @@ public sealed partial class EventTriggerTests
 
         game.LogIn(player, isNew: false);
         game.SetLevel(player, 2);
-        game.Run(10);
+        game.Run(35);
 
         Assert.Equal((1, 1), (game.Ran(player, "login"), game.Ran(player, "levelup")));
+    }
+
+    [Fact]
+    public void A_page_with_nothing_to_do_means_already_taken()
+    {
+        var gift = Counting(EventTrigger.Login);
+        var first = gift.Pages[0] with
+        {
+            Commands =
+            [
+                new NoticeCommand(new("event.gift")),
+                new EffectsCommand(
+                [
+                    new GiveItemEffect(Kit.Pelt, 1),
+                    new SetVariableEffect("self.taken"),
+                ]),
+            ],
+        };
+        var taken = new EventPage
+        {
+            Trigger = EventTrigger.Login,
+            Conditions = [new VariableCondition("self.taken")],
+        };
+        var game = new Game(gift with { Pages = [first, taken] });
+        var player = game.Join(1);
+        game.LogIn(player, isNew: false);
+        game.Run(35);
+
+        for (var login = 0; login < 10; login++)
+        {
+            game.LogIn(player, isNew: false);
+            game.Whole(31);
+            game.World.RunPhase(SystemPhase.Simulation, 10_000 + login);
+            Assert.Empty(game.World.Events<EventCueEvent>().ToArray());
+        }
+
+        Assert.Equal(1, game.Has(player, Kit.Pelt));
+        Assert.Equal(0, game.World.Variables.GetCharacterNumber(game.World.World.Entities.Key(player), "rpg.q.held"));
+    }
+
+    [Fact]
+    public void A_cost_that_could_not_be_paid_is_not_taken_later()
+    {
+        var fee = Counting(EventTrigger.LevelUp);
+        var game = new Game(fee with
+        {
+            Pages = [fee.Pages[0] with { Commands = [new EffectsCommand([new TakeItemEffect(Kit.Gold, 5)])] }],
+        });
+        var player = game.Join(1);
+
+        game.SetLevel(player, 2);
+        game.Run(10);
+        game.Put(player, Kit.Gold, 20);
+        game.Run(10);
+
+        Assert.Equal(20, game.Has(player, Kit.Gold));
     }
 
     // Counts its runs in a variable named after what starts it.
@@ -250,7 +306,7 @@ public sealed partial class EventTriggerTests
                 World.Variables.TryRestoreCharacterSection(World.World.Entities.Key(player), saved.Data);
             }
 
-            Whole(2);
+            Whole(35);
             return player;
         }
 

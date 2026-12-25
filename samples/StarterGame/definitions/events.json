@@ -454,6 +454,21 @@
           ]
         }
       ]
+    },
+    {
+      "id": "e7e70000-0000-4000-8000-000000000022",
+      "name": "event.welcome.name",
+      "pages": [
+        {
+          "trigger": "login",
+          "commands": [
+            {
+              "do": "notice",
+              "text": "event.welcome.message"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

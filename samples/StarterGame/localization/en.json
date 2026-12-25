@@ -723,6 +723,8 @@
     "event.levelup.message": "Well done, {name}. You grew a level.",
     "event.home.name": "Home command",
     "event.home.help": "Go back to the village (once a minute).",
-    "event.home.done": "You are back in the village."
+    "event.home.done": "You are back in the village.",
+    "event.welcome.name": "Welcome message",
+    "event.welcome.message": "Welcome, {name}. Type /help to see what you can ask for."
   }
 }

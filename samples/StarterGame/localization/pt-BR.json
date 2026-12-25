@@ -723,6 +723,8 @@
     "event.levelup.message": "Muito bem, {name}. Você subiu de nível.",
     "event.home.name": "Comando para casa",
     "event.home.help": "Voltar para a vila (uma vez por minuto).",
-    "event.home.done": "Você voltou para a vila."
+    "event.home.done": "Você voltou para a vila.",
+    "event.welcome.name": "Boas-vindas",
+    "event.welcome.message": "Boas-vindas, {name}. Digite /help para ver o que pode pedir."
   }
 }

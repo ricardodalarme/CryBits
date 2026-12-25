@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -25,6 +26,9 @@ public static class EventTriggers
     private const string HeldCount = "rpg.q.held";
     private const string Seen = "rpg.t.seen";
 
+    // Set when a player joins, until the event system has noted it.
+    internal const string Fresh = "rpg.q.fresh";
+
     private static readonly string[] Slots = Names("rpg.q.", Capacity);
     private static readonly string[] Held = Names("rpg.q.held.", HeldCapacity);
 
@@ -38,6 +42,7 @@ public static class EventTriggers
         ArgumentNullException.ThrowIfNull(variables);
         ArgumentNullException.ThrowIfNull(content);
 
+        variables.SetSwitch(VariableScope.Character, character.Value, Fresh, true);
         if (!variables.GetSwitch(VariableScope.Character, character.Value, Seen))
         {
             variables.SetSwitch(VariableScope.Character, character.Value, Seen, true);
@@ -131,9 +136,13 @@ public static class EventTriggers
             variables.SetText(VariableScope.Character, character.Value, Held[held], run);
             variables.SetNumber(VariableScope.Character, character.Value, HeldCount, held + 1);
         }
+        else
+        {
+            Dropped(character, run, "too many are waiting for room");
+        }
     }
 
-    /// <summary>Puts what was held back on the list.</summary>
+    /// <summary>Puts what was held back on the list, as far as the list has room.</summary>
     internal static void Retry(VariableStore variables, EntityKey character)
     {
         var held = Math.Min(variables.GetCharacterNumber(character, HeldCount), HeldCapacity);
@@ -142,20 +151,35 @@ public static class EventTriggers
             return;
         }
 
-        for (var index = 0; index < held; index++)
+        var moved = 0;
+        while (moved < held
+            && variables.GetCharacterNumber(character, Count) < Capacity)
         {
-            Add(variables, character, variables.GetText(VariableScope.Character, character.Value, Held[index]));
-            variables.SetText(VariableScope.Character, character.Value, Held[index], string.Empty);
+            Add(variables, character, variables.GetText(VariableScope.Character, character.Value, Held[moved++]));
         }
 
-        variables.SetNumber(VariableScope.Character, character.Value, HeldCount, 0);
+        for (var index = 0; index < held; index++)
+        {
+            var rest = index + moved < held
+                ? variables.GetText(VariableScope.Character, character.Value, Held[index + moved])
+                : string.Empty;
+            variables.SetText(VariableScope.Character, character.Value, Held[index], rest);
+        }
+
+        variables.SetNumber(VariableScope.Character, character.Value, HeldCount, held - moved);
     }
+
+    /// <summary>Tells whoever watches the server that something a player was due will not happen.</summary>
+    internal static void Dropped(EntityKey character, string entry, string reason) =>
+        Trace.TraceWarning(FormattableString.Invariant(
+            $"The event '{entry}' of character {character.Value} was dropped: {reason}."));
 
     private static void Add(VariableStore variables, EntityKey character, string entry)
     {
         var count = variables.GetCharacterNumber(character, Count);
         if (count is < 0 or >= Capacity)
         {
+            Dropped(character, entry, "too many are waiting");
             return;
         }
 

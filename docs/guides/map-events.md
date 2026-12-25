@@ -150,8 +150,14 @@ wherever they are.
 
 Leave `about` out to mean any. Each occurrence counts once, also when the player leaves or the server
 restarts before the event has run. Events wait their turn behind the one a player is already in; up to 32
-wait. What could not be given, such as to a full bag, is tried again when the bag changes. The page is
+wait. The page is
 chosen when the event starts: the last one for that trigger whose conditions hold.
+
+Events of this kind that are due when a player joins or changes zone start a second later, so that the
+player sees them. A page with no commands that holds means "nothing this time", as on a map: use it to say
+"already done". What could not be given is tried again when the bag changes, but only if the command takes
+nothing. Taking off and putting on again counts as a change of equipment each time, and dropping and picking
+up, or trading back and forth, counts as gaining an item each time: guard rewards with a variable.
 
 What a character already is when you add such an event counts as no change. An event that gives the very
 thing it waits for can go round for ever: guard it with a condition.
