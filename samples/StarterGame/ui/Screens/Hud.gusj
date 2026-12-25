@@ -15136,6 +15136,852 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "hud.settings_scale"
+        },
+        {
+          "Name": "MapWindow.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "MapWindow.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "MapWindow.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "MapWindow.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "MapWindow.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 7
+        },
+        {
+          "Name": "MapWindow.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "MapWindow.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 730.0
+        },
+        {
+          "Name": "MapWindow.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapWindow.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 510.0
+        },
+        {
+          "Name": "MapWindow.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapWindow.HasEvents",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "MapWindow.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "window.map"
+        },
+        {
+          "Name": "MapWindowBack.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "MapWindow"
+        },
+        {
+          "Name": "MapWindowBack.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "MapWindowBack.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "MapWindowBack.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapWindowBack.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapWindowBack.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "MapWindowBack.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapWindowBack.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "MapWindowBack.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "MapWindowBack.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "MapWindowBack.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "MapWindowBack.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "MapWindowBack.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "MapWindowBack.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 20
+        },
+        {
+          "Name": "MapWindowBack.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 30
+        },
+        {
+          "Name": "MapWindowBack.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 235
+        },
+        {
+          "Name": "MapWindowBack.StrokeRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "MapWindowBack.StrokeGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 100
+        },
+        {
+          "Name": "MapWindowBack.StrokeBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "MapWindowBack.StrokeWidth",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 1.0
+        },
+        {
+          "Name": "MapWindowTitle.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "MapWindow"
+        },
+        {
+          "Name": "MapWindowTitle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "MapWindowTitle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "MapWindowTitle.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapWindowTitle.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapWindowTitle.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "MapWindowTitle.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapWindowTitle.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "MapWindowTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "map.name"
+        },
+        {
+          "Name": "MapWindowClose.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "MapWindow"
+        },
+        {
+          "Name": "MapWindowClose.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "MapWindowClose.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "MapWindowClose.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "MapWindowClose.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "MapWindowClose.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "MapWindowClose.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapWindowClose.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "MapWindowClose.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapWindowClose.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "MapWindowClose.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapWindowClose.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "X"
+        },
+        {
+          "Name": "MapWindowClose.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.close_map"
+        },
+        {
+          "Name": "MapCanvas.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "MapWindow"
+        },
+        {
+          "Name": "MapCanvas.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "MapCanvas.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 44.0
+        },
+        {
+          "Name": "MapCanvas.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapCanvas.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapCanvas.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapCanvas.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapCanvas.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 450.0
+        },
+        {
+          "Name": "MapCanvas.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapCanvas.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 450.0
+        },
+        {
+          "Name": "MapCanvas.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapSearchBox.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "MapWindow"
+        },
+        {
+          "Name": "MapSearchBox.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 478.0
+        },
+        {
+          "Name": "MapSearchBox.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 44.0
+        },
+        {
+          "Name": "MapSearchBox.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapSearchBox.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "MapSearchBox.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapSearchBox.Placeholder",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "MapSearchBox.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 238.0
+        },
+        {
+          "Name": "MapSearchBox.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "map.search_box"
+        },
+        {
+          "Name": "MapPlaces.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "MapWindow"
+        },
+        {
+          "Name": "MapPlaces.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 478.0
+        },
+        {
+          "Name": "MapPlaces.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 80.0
+        },
+        {
+          "Name": "MapPlaces.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapPlaces.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapPlaces.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapPlaces.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapPlaces.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 238.0
+        },
+        {
+          "Name": "MapPlaces.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapPlaces.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 252.0
+        },
+        {
+          "Name": "MapPlaces.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapPlaces.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "map.places"
+        },
+        {
+          "Name": "MapPlaces.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "MapPlaces.StackSpacing",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 2.0
+        },
+        {
+          "Name": "MapMoreButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "MapWindow"
+        },
+        {
+          "Name": "MapMoreButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 478.0
+        },
+        {
+          "Name": "MapMoreButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 336.0
+        },
+        {
+          "Name": "MapMoreButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 238.0
+        },
+        {
+          "Name": "MapMoreButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapMoreButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "MapMoreButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapMoreButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "MapMoreButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.map_more"
+        },
+        {
+          "Name": "MapMoreButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "map.more"
+        },
+        {
+          "Name": "MapNoteBox.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "MapWindow"
+        },
+        {
+          "Name": "MapNoteBox.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 478.0
+        },
+        {
+          "Name": "MapNoteBox.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 372.0
+        },
+        {
+          "Name": "MapNoteBox.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapNoteBox.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "MapNoteBox.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapNoteBox.Placeholder",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "MapNoteBox.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 238.0
+        },
+        {
+          "Name": "MapNoteBox.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "map.note_box"
+        },
+        {
+          "Name": "MapNoteAddButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "MapWindow"
+        },
+        {
+          "Name": "MapNoteAddButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 478.0
+        },
+        {
+          "Name": "MapNoteAddButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 406.0
+        },
+        {
+          "Name": "MapNoteAddButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 140.0
+        },
+        {
+          "Name": "MapNoteAddButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapNoteAddButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "MapNoteAddButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapNoteAddButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "MapNoteAddButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.map_note_add"
+        },
+        {
+          "Name": "MapNoteAddButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "map.note_add"
+        },
+        {
+          "Name": "MapNoteRemoveButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "MapWindow"
+        },
+        {
+          "Name": "MapNoteRemoveButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 624.0
+        },
+        {
+          "Name": "MapNoteRemoveButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 406.0
+        },
+        {
+          "Name": "MapNoteRemoveButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 92.0
+        },
+        {
+          "Name": "MapNoteRemoveButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapNoteRemoveButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "MapNoteRemoveButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapNoteRemoveButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "MapNoteRemoveButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.map_note_remove"
+        },
+        {
+          "Name": "MapNoteRemoveButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "map.note_remove"
+        },
+        {
+          "Name": "MapWindowHint.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "MapWindow"
+        },
+        {
+          "Name": "MapWindowHint.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 478.0
+        },
+        {
+          "Name": "MapWindowHint.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 440.0
+        },
+        {
+          "Name": "MapWindowHint.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 238.0
+        },
+        {
+          "Name": "MapWindowHint.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapWindowHint.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "MapWindowHint.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "map.hint"
+        },
+        {
+          "Name": "MapWindowCoords.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "MapWindow"
+        },
+        {
+          "Name": "MapWindowCoords.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 478.0
+        },
+        {
+          "Name": "MapWindowCoords.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 478.0
+        },
+        {
+          "Name": "MapWindowCoords.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 238.0
+        },
+        {
+          "Name": "MapWindowCoords.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "MapWindowCoords.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "MapWindowCoords.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "map.coords"
         }
       ]
     }
@@ -15912,6 +16758,58 @@
     {
       "Name": "MinimapCanvas",
       "BaseType": "Container"
+    },
+    {
+      "Name": "MapWindow",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "MapWindowBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "MapWindowTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "MapWindowClose",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "MapCanvas",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "MapSearchBox",
+      "BaseType": "Controls/TextBox"
+    },
+    {
+      "Name": "MapPlaces",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "MapMoreButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "MapNoteBox",
+      "BaseType": "Controls/TextBox"
+    },
+    {
+      "Name": "MapNoteAddButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "MapNoteRemoveButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "MapWindowHint",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "MapWindowCoords",
+      "BaseType": "Controls/Label"
     }
   ]
 }

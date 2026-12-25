@@ -301,6 +301,32 @@ internal sealed partial class WorldView : IDisposable
             window.Marks.Collect(QuestMark));
     }
 
+    /// <summary>Renders the map window's picture when it is open, or returns <see langword="null"/>.</summary>
+    public Texture2D? RenderWholeMap(
+        MapContent map,
+        EntityKey player,
+        Screens.Map.MapWindow window,
+        int interfaceScale)
+    {
+        if (window.PictureSize(interfaceScale) is not { } size || !_replica.TryGet(player, out ReplicaEntity? self))
+        {
+            return null;
+        }
+
+        _player = player;
+        window.QuestMark = QuestMark;
+        return _minimap.RenderWhole(
+            map,
+            _content.Revision,
+            Placement(self),
+            self.Position.Facing,
+            size.Width,
+            size.Height,
+            interfaceScale,
+            window.Marks.Collect(QuestMark),
+            window.Chosen);
+    }
+
     public void Dispose()
     {
         _minimap.Dispose();

@@ -1,5 +1,6 @@
 using CryBits.Client.Events;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Networking.Messages;
@@ -10,35 +11,87 @@ using System.Collections.Immutable;
 namespace CryBits.Client.Screens.Shared;
 
 /// <summary>
-/// The marks of the map the player stands on: what the server told, what the player's own screen shows, and
-/// the mark the player put down.
+/// The marks of the map the player stands on: what the server told, the player's notes among them, and what
+/// the player's own screen shows.
 /// </summary>
 public sealed class MapMarkBook(ScreenContext context) : ScreenPart(context)
 {
     private readonly List<MinimapMark> _marks = [];
     private ImmutableArray<MapMark> _told = [];
     private MapId _toldMap;
-    private (MapId Map, WorldPosition At)? _own;
     private EntityKey _owner;
 
     /// <summary>The one of this window list.</summary>
     public static MapMarkBook Of(ScreenContext context) => context.Shared(static c => new MapMarkBook(c));
 
-    /// <summary>Where the player's own mark is, if it is on the map the player stands on.</summary>
-    public WorldPosition? Own => _own is { } own && own.Map == Context.World.CurrentMap ? own.At : null;
+    /// <summary>What the server told about the map the player stands on.</summary>
+    public ImmutableArray<MapMark> Told
+    {
+        get
+        {
+            ForgetAnotherCharacter();
+            return _toldMap == Context.World.CurrentMap ? _told : [];
+        }
+    }
 
     /// <summary>
-    /// Puts the player's own mark down, moves it, or takes it away when the place is within reach of it.
+    /// Takes away the note within reach of a place, or writes a new one there. The server decides; the
+    /// change shows when it answers.
     /// </summary>
     /// <param name="at">A position on the current map.</param>
-    /// <param name="reach">How close, in world units, counts as choosing the mark itself.</param>
-    public void ToggleOwn(WorldPosition at, int reach)
+    /// <param name="reach">How close, in world units, counts as choosing a note.</param>
+    /// <param name="text">What a new note says.</param>
+    public void ToggleNote(WorldPosition at, int reach, string text)
     {
-        ForgetAnotherCharacter();
-        _own = Own is { } own && Math.Abs(own.X - at.X) <= reach && Math.Abs(own.Y - at.Y) <= reach
-            ? null
-            : (Context.World.CurrentMap, at);
-        Context.Changed();
+        if (NoteNear(at, reach) is { } note)
+        {
+            Send(new SetMapNote(Context.World.CurrentMap.Value, note.X, note.Y, string.Empty, Remove: true));
+        }
+        else
+        {
+            AddNote(at, text);
+        }
+    }
+
+    /// <summary>Writes a note at a place, replacing one already there.</summary>
+    public void AddNote(WorldPosition at, string text)
+    {
+        var count = 0;
+        foreach (MapMark mark in Told)
+        {
+            if (mark.Kind == MapMarkKind.Note && (mark.X != at.X || mark.Y != at.Y))
+            {
+                count++;
+            }
+        }
+
+        if (count >= SetMapNote.MaxPerMap)
+        {
+            Context.Log.Announce(Context.Texts.Format(
+                "ui.map.notes_full", "This map holds {0} notes. Remove one first.", SetMapNote.MaxPerMap));
+            return;
+        }
+
+        Send(new SetMapNote(Context.World.CurrentMap.Value, at.X, at.Y, text, Remove: false));
+    }
+
+    /// <summary>The note closest to a place, if one is within reach.</summary>
+    public MapMark? NoteNear(WorldPosition at, int reach)
+    {
+        MapMark? near = null;
+        var best = long.MaxValue;
+        foreach (MapMark mark in Told)
+        {
+            long dx = Math.Abs(mark.X - at.X);
+            long dy = Math.Abs(mark.Y - at.Y);
+            if (mark.Kind == MapMarkKind.Note && dx <= reach && dy <= reach && (dx * dx) + (dy * dy) < best)
+            {
+                best = (dx * dx) + (dy * dy);
+                near = mark;
+            }
+        }
+
+        return near;
     }
 
     /// <summary>Everything to mark on the current map. The list is reused by the next call.</summary>
@@ -56,6 +109,9 @@ public sealed class MapMarkBook(ScreenContext context) : ScreenPart(context)
                 var at = new WorldPosition(mark.X, mark.Y);
                 switch (mark.Kind)
                 {
+                    case MapMarkKind.Note:
+                        _marks.Add(new MinimapMark(MinimapMarkKind.Own, at));
+                        break;
                     case MapMarkKind.Party:
                         _marks.Add(new MinimapMark(MinimapMarkKind.Party, at));
                         break;
@@ -91,11 +147,6 @@ public sealed class MapMarkBook(ScreenContext context) : ScreenPart(context)
             }
         }
 
-        if (Own is { } own)
-        {
-            _marks.Add(new MinimapMark(MinimapMarkKind.Own, own));
-        }
-
         return _marks;
     }
 
@@ -112,6 +163,7 @@ public sealed class MapMarkBook(ScreenContext context) : ScreenPart(context)
             ForgetAnotherCharacter();
             _toldMap = raised.Map;
             _told = raised.Marks;
+            Context.Changed();
         }
     }
 
@@ -122,9 +174,11 @@ public sealed class MapMarkBook(ScreenContext context) : ScreenPart(context)
         {
             _owner = Context.Player.Key;
             _told = [];
-            _own = null;
         }
     }
+
+    private void Send(SetMapNote note) =>
+        Context.Requests.Send(() => Context.Session.SendModuleCommandAsync(note));
 
     private static MinimapMarkKind KindOf(NpcDefinition npc, string? quest) => quest switch
     {

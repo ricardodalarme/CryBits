@@ -37,6 +37,7 @@ public sealed partial class GumInterface
         "KeyBindingsWindow",
         "CombatLogWindow",
         "SpellBookWindow",
+        "MapWindow",
     ];
 
     private readonly InterfaceBindings _bindings;

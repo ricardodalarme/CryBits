@@ -19,7 +19,7 @@ public sealed class ArchitectureRules
             ["CryBits.Core"] = [],
             ["CryBits.Content"] = ["CryBits.Core"],
             ["CryBits.Content.Pipeline"] = ["CryBits.Core", "CryBits.Content"],
-            ["CryBits.Contracts"] = ["CryBits.Core", "CryBits.Content"],
+            ["CryBits.Contracts"] = ["CryBits.Core", "CryBits.Content", "CryBits.CodeGen"],
             ["CryBits.CodeGen"] = [],
             ["CryBits.Networking"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.CodeGen"],
             ["CryBits.Simulation"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts"],

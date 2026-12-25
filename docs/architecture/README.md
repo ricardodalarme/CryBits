@@ -82,6 +82,7 @@ flowchart BT
     clientapp["Client.App"]
     cli["Cli"]
     content --> core
+    contracts --> codegen
     contracts --> content
     contracts --> core
     pipeline --> content

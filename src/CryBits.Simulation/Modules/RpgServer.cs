@@ -22,6 +22,7 @@ using CryBits.Simulation.Systems.Spawning;
 using CryBits.Simulation.Systems.Spells;
 using CryBits.Simulation.Systems.Statuses;
 using CryBits.Simulation.Systems.Vitals;
+using CryBits.Simulation.Systems.Maps;
 using CryBits.Simulation.Variables;
 using CryBits.Simulation.Zones;
 
@@ -257,6 +258,8 @@ public sealed class RpgServer : IServerModule
             static s => s.AddSystem<VitalsRegenSystem>(name: "rpg.vitals_regen"),
             static s => s.AddSystem<CustomVitalsSystem>(name: "rpg.custom_vitals"),
             static s => s.AddSystem<HotbarSystem>(name: "rpg.hotbar"),
+            static s => s.AddSystem(
+                services => new MapNoteSystem(Optional<VariableStore>(services)), name: "rpg.map_notes"),
             static s => s.AddSystem(
                 services => new InventorySystem(
                     Require<TradeRegistry>(services),

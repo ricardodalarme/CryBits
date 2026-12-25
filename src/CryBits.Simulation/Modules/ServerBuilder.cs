@@ -174,7 +174,8 @@ public sealed class ServerBuilder : GamePartBuilder
             _ = server.CreateSystems(server.CreateWorld());
         }
 
-        foreach (var command in model.Commands.Names)
+        // The engine's own commands are handled by RpgServer, which a test world may leave out.
+        foreach (var command in model.Commands.Names.Where(n => !n.StartsWith("rpg.", StringComparison.Ordinal)))
         {
             if (!handled.Any(type => model.Commands.NameOf(type) == command))
             {

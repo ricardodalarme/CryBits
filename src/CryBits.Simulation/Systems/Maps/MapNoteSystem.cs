@@ -1,0 +1,51 @@
+using CryBits.Contracts.Commands;
+using CryBits.Contracts.Modules;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Simulation.Modules;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Variables;
+
+namespace CryBits.Simulation.Systems.Maps;
+
+/// <summary>Writes and takes away the notes players keep on maps.</summary>
+[System(
+    Name = "rpg.map_notes",
+    Phase = SystemPhase.Simulation,
+    Reads = [],
+    Writes = [])]
+[Handles(typeof(SetMapNote))]
+public sealed class MapNoteSystem(VariableStore? variables = null) : ISystem
+{
+    /// <inheritdoc />
+    public void Execute(in SystemContext context)
+    {
+        if (context.Commands is not { } commands)
+        {
+            return;
+        }
+
+        var world = context.World;
+        foreach (ref readonly var sent in commands.Get<PlayerCommand<SetMapNote>>())
+        {
+            var map = new MapId(sent.Command.Map);
+            if (variables is null
+                || !world.Entities.IsAlive(sent.Actor)
+                || !context.Content.Maps.TryGet(map, out _))
+            {
+                ModuleCommands.Reject(context, sent, CommandRejectionReason.InvalidState);
+                continue;
+            }
+
+            var character = world.Entities.Key(sent.Actor);
+            var at = new WorldPosition(sent.Command.X, sent.Command.Y);
+            var done = sent.Command.Remove
+                ? MapNotes.Remove(variables, character, map, at)
+                : MapNotes.Add(variables, character, map, at, sent.Command.Text);
+            if (!done)
+            {
+                ModuleCommands.Reject(context, sent, CommandRejectionReason.InvalidState);
+            }
+        }
+    }
+}

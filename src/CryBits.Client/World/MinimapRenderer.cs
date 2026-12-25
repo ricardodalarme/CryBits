@@ -49,6 +49,7 @@ internal sealed class MinimapRenderer(
     private ImmutableArray<MinimapExit> _exits = [];
 
     private RenderTarget2D? _viewTarget;
+    private RenderTarget2D? _wholeTarget;
     private Texture2D? _circleMask;
     private Texture2D? _circleBorder;
     private Texture2D? _squareBorder;
@@ -141,8 +142,74 @@ internal sealed class MinimapRenderer(
         return _viewTarget;
     }
 
+    /// <summary>Draws the whole map with its marks for the map window, from the same baked surface.</summary>
+    public Texture2D? RenderWhole(
+        MapContent map,
+        ContentRevision revision,
+        WorldPosition playerPosition,
+        Direction playerFacing,
+        int width,
+        int height,
+        int interfaceScale,
+        IReadOnlyList<MinimapMark> marks,
+        WorldPosition? chosen)
+    {
+        if (!map.Definition.Minimap.Enabled || width <= 0 || height <= 0)
+        {
+            return null;
+        }
+
+        EnsureBakedMap(map, revision);
+        if (_bakedMap is null)
+        {
+            return null;
+        }
+
+        if (_wholeTarget is null || _wholeTarget.Width != width || _wholeTarget.Height != height)
+        {
+            _wholeTarget?.Dispose();
+            _wholeTarget = new RenderTarget2D(
+                device,
+                width,
+                height,
+                mipMap: false,
+                SurfaceFormat.Color,
+                DepthFormat.None,
+                preferredMultiSampleCount: 0,
+                RenderTargetUsage.PreserveContents);
+        }
+
+        MapFit fit = MinimapSceneBuilder.Fit(map.Definition.Bounds, width, height);
+        renderer.BeginFrame();
+        device.SetRenderTarget(_wholeTarget);
+        device.Clear(VoidColor);
+        batch.Begin(SpriteSortMode.Deferred, BlendState.AlphaBlend, SamplerState.PointClamp);
+        batch.Draw(
+            _bakedMap,
+            new Rectangle((int)fit.Left, (int)fit.Top, (int)fit.Width, (int)fit.Height),
+            Color.White);
+        batch.End();
+
+        _markers.Clear();
+        _placed.Clear();
+        _placed.AddRange(marks);
+        MinimapSceneBuilder.AppendMapMarkers(
+            _markers,
+            fit,
+            playerPosition,
+            playerFacing,
+            _exits.AsSpan(),
+            Math.Clamp(interfaceScale, 1, 3),
+            CollectionsMarshal.AsSpan(_placed),
+            chosen);
+        renderer.Draw(_markers.Build(), new CameraView(0, 0, 1, 1, width, height));
+        renderer.BeginFrame();
+        return _wholeTarget;
+    }
+
     public void Dispose()
     {
+        _wholeTarget?.Dispose();
         _bakedMap?.Dispose();
         _viewTarget?.Dispose();
         _circleMask?.Dispose();

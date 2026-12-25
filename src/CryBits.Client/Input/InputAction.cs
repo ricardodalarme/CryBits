@@ -118,6 +118,9 @@ public enum InputAction : byte
 
     /// <summary>Press to forget the current target.</summary>
     TargetClear = 36,
+
+    /// <summary>Press to open or close the map.</summary>
+    Map = 37,
 }
 
 /// <summary>Stable groupings of <see cref="InputAction"/> values.</summary>
@@ -161,6 +164,7 @@ public static class InputActions
         InputAction.Spells,
         InputAction.TargetAlly,
         InputAction.TargetClear,
+        InputAction.Map,
     ];
 
     /// <summary>The hotbar bindings in slot order; index zero is <see cref="InputAction.Hotbar1"/>.</summary>

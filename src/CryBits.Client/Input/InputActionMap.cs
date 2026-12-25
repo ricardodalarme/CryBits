@@ -117,6 +117,7 @@ public sealed class InputActionMap
         DropItem = Q
         CombatLog = L
         Spells = B
+        Map = N
         """;
 
     /// <summary>Gets the controls bound to one action.</summary>

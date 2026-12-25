@@ -11,6 +11,7 @@ using CryBits.Server.Sessions;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Death;
+using CryBits.Simulation.Systems.Maps;
 using System.Collections.Immutable;
 
 namespace CryBits.Server.Ticking;
@@ -45,6 +46,7 @@ public sealed partial class ServerTickHost
 
             MapId map = zone.World.Read<Position>(entry.LocalPlayer).Map;
             _markScratch.Clear();
+            AddNoteMarks(entry, map);
             AddDeathMark(entry, map);
             AddPartyMarks(entry, map, content);
             AddCharacterMarks(entry, zone.World, map, content);
@@ -55,6 +57,7 @@ public sealed partial class ServerTickHost
                 hash = Mix(hash, (ulong)mark.Kind);
                 hash = Mix(hash, (ulong)(uint)mark.Subject.GetHashCode());
                 hash = Mix(hash, ((ulong)(uint)mark.X << 32) | (uint)mark.Y);
+                hash = Mix(hash, (ulong)(uint)mark.Text.GetHashCode(StringComparison.Ordinal));
             }
 
             var told = _mapMarks.TryGetValue(entry.Session, out var previous);
@@ -69,6 +72,21 @@ public sealed partial class ServerTickHost
         }
 
         _markScratch.Clear();
+    }
+
+    // Notes go first, so a crowded map never hides what the player wrote.
+    private void AddNoteMarks(ServerObserverReplication entry, MapId map)
+    {
+        if (_variables is null)
+        {
+            return;
+        }
+
+        foreach (var note in MapNotes.On(_variables, entry.CharacterKey, map))
+        {
+            _markScratch.Add(new MapMark(
+                MapMarkKind.Note, Guid.Empty, note.Position.X, note.Position.Y, note.Text));
+        }
     }
 
     private void AddDeathMark(ServerObserverReplication entry, MapId map)
@@ -165,7 +183,8 @@ public sealed partial class ServerTickHost
                 kind,
                 subject,
                 (tile.X * WorldUnits.PerTile) + (WorldUnits.PerTile / 2),
-                (tile.Y * WorldUnits.PerTile) + (WorldUnits.PerTile / 2)));
+                (tile.Y * WorldUnits.PerTile) + (WorldUnits.PerTile / 2),
+                string.Empty));
         }
     }
 }

@@ -9,6 +9,7 @@ using CryBits.Client.Screens.Hotbar;
 using CryBits.Client.Screens.Hud;
 using CryBits.Client.Screens.Inventory;
 using CryBits.Client.Screens.KeyBindings;
+using CryBits.Client.Screens.Map;
 using CryBits.Client.Screens.Menus;
 using CryBits.Client.Screens.Minimap;
 using CryBits.Client.Screens.Party;
@@ -43,6 +44,8 @@ public sealed class BuiltInWindows : IClientModule
         .AddWindow("rpg.settings", context => new SettingsWindow(context))
         .AddWindow("rpg.dialogue", context => new DialogueWindow(context))
         .AddWindow("rpg.key_bindings", context => new KeyBindingsWindow(context))
+        // Before the heads-up display, so Enter in the map's boxes does not open the chat.
+        .AddWindow("rpg.map", context => new MapWindow(context))
         .AddWindow("rpg.hud", context => new HudWindow(context))
         .AddWindow("rpg.quests", context => new QuestsWindow(context))
         .AddWindow("rpg.spell_book", context => new SpellBookWindow(context))
