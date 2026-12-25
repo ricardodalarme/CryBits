@@ -15,6 +15,7 @@ namespace CryBits.Client.Screens.SpellBook;
 public sealed class SpellBookWindow(ScreenContext context) : ClientWindow(context)
 {
     private readonly SpellCasting _spells = SpellCasting.Of(context);
+    private readonly ItemGrids _grids = ItemGrids.Of(context);
     private int _selected;
     private (SpellbookView? Book, long Second) _stamp;
 
@@ -40,7 +41,8 @@ public sealed class SpellBookWindow(ScreenContext context) : ClientWindow(contex
     public override void Bind(InterfaceBindings bindings)
     {
         bindings.Flags["window.spells"] = () => IsOpen;
-        bindings.Lists["spells.list"] = Rows;
+        bindings.Lists[ItemGridNames.Spells] = Rows;
+        bindings.GridDrops[ItemGridNames.Spells] = drop => _grids.Apply(drop);
         bindings.Values["spells.title"] = () => Context.Texts.Local("ui.spells.title", "Spells");
         bindings.Values["spells.detail"] = Detail;
         bindings.Values["spells.hint"] = () => Context.Texts.Local(
@@ -182,17 +184,10 @@ public sealed class SpellBookWindow(ScreenContext context) : ClientWindow(contex
 
     private IReadOnlyList<ListEntry> Rows()
     {
-        var known = Known;
-        var rows = new List<ListEntry>(known.Count);
-        for (var index = 0; index < known.Count; index++)
+        var listed = _spells.Listed();
+        var rows = new List<ListEntry>(listed.Count);
+        foreach (var (at, id, spell) in listed)
         {
-            var at = index;
-            var id = known[index].Spell;
-            if (_spells.Spell(id) is not { } spell)
-            {
-                continue;
-            }
-
             var seconds = _spells.CooldownSeconds(id);
             var chosen = id == Selected;
             rows.Add(new ListEntry(

@@ -2,6 +2,7 @@ using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens.Shared;
+using CryBits.Client.Session;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
 using CryBits.Core.Ids;
@@ -19,8 +20,7 @@ public sealed class HotbarWindow : ClientWindow
 
     private readonly ItemGrids _grids;
     private readonly SpellCasting _spells;
-    private int _pendingHotbarIndex = -1;
-    private HotbarSlotView _pendingHotbar;
+    private readonly Dictionary<int, HotbarSlotView> _pending = [];
 
     /// <summary>Creates the window.</summary>
     /// <param name="context">What every window can see.</param>
@@ -32,6 +32,9 @@ public sealed class HotbarWindow : ClientWindow
         _grids.Settled += ClearPendingHotbar;
         _grids.Take(ItemGridNames.Inventory, HotbarGrid, BindFromInventory);
         _grids.Take(HotbarGrid, ItemGridNames.Inventory, UnbindFromHotbar);
+        _grids.Take(ItemGridNames.Spells, HotbarGrid, BindFromSpellBook);
+        _grids.Take(HotbarGrid, ItemGridNames.Spells, UnbindFromHotbar);
+        _grids.Take(HotbarGrid, HotbarGrid, MoveBinding);
         _grids.Take(ItemGridNames.Equipment, HotbarGrid, _ => _grids.Refuse(
             ItemGridKind.Hotbar,
             Context.Texts.Local("ui.hotbar.refuse_equipment", "Only bag items can be bound to the hotbar.")));
@@ -43,7 +46,7 @@ public sealed class HotbarWindow : ClientWindow
         b.Values["hud.hotbar_title"] = () => Context.Texts.Local("ui.hud.hotbar_title", "Hotbar");
         b.Lists[HotbarGrid] = HotbarRows;
         _grids.Declare(b, HotbarGrid, ItemGridKind.Hotbar, "hotbar",
-            () => Context.Texts.Local("ui.hotbar.hint", "Drag items here. 1-0 use, click clears."));
+            () => Context.Texts.Local("ui.hotbar.hint", "Items or spells: 1-0 use, click clears."));
     }
 
     /// <inheritdoc />
@@ -134,26 +137,16 @@ public sealed class HotbarWindow : ClientWindow
             return HotbarSlotView.Empty;
         }
 
-        if (index == _pendingHotbarIndex)
+        if (_pending.TryGetValue(index, out HotbarSlotView pending))
         {
-            return _pendingHotbar;
+            return pending;
         }
 
         HotbarView? hotbar = Context.Self?.Hotbar;
         return hotbar is null ? HotbarSlotView.Empty : hotbar[index];
     }
 
-    private void SetPendingHotbar(int index, HotbarSlotView slot)
-    {
-        _pendingHotbarIndex = index;
-        _pendingHotbar = slot;
-    }
-
-    private void ClearPendingHotbar()
-    {
-        _pendingHotbarIndex = -1;
-        _pendingHotbar = HotbarSlotView.Empty;
-    }
+    private void ClearPendingHotbar() => _pending.Clear();
 
     /// <summary>Selects the next hotbar slot, wrapping around.</summary>
     public void NextHotbar() =>
@@ -198,6 +191,84 @@ public sealed class HotbarWindow : ClientWindow
         return BindHotbar(drop.FromIndex, BindHotbarCommand.Clear, HotbarSlotView.Empty);
     }
 
+    private bool BindFromSpellBook(ItemGridDrop drop)
+    {
+        var listed = _spells.Listed();
+        if (drop.FromIndex < 0
+            || drop.FromIndex >= listed.Count
+            || drop.ToIndex < 0
+            || drop.ToIndex >= HotbarView.Capacity)
+        {
+            return false;
+        }
+
+        var spell = listed[drop.FromIndex].Id;
+        var bound = new HotbarSlotView(new ContentId<ItemDefinition>(spell.Value), HotbarSlotType.Spell);
+        return !EffectiveHotbarSlot(drop.ToIndex).Equals(bound)
+            && _grids.Send(
+                [ItemGridKind.Hotbar],
+                () => Context.Session.BindSpellAsync(drop.ToIndex, spell),
+                onSent: () => _pending[drop.ToIndex] = bound);
+    }
+
+    // Moves a binding to another position, and swaps the two when that one is taken.
+    private bool MoveBinding(ItemGridDrop drop)
+    {
+        HotbarSlotView moved = EffectiveHotbarSlot(drop.FromIndex);
+        HotbarSlotView displaced = EffectiveHotbarSlot(drop.ToIndex);
+        if (moved.IsEmpty || moved.Equals(displaced) || drop.ToIndex < 0 || drop.ToIndex >= HotbarView.Capacity)
+        {
+            return false;
+        }
+
+        if (Binding(drop.ToIndex, moved) is not { } bindTarget || Binding(drop.FromIndex, displaced) is not { } bindSource)
+        {
+            return _grids.Refuse(
+                ItemGridKind.Hotbar,
+                Context.Texts.Local("ui.hotbar.refuse_gone", "You no longer have that item, so its button cannot move."));
+        }
+
+        return _grids.Send(
+            [ItemGridKind.Hotbar],
+            async () =>
+            {
+                ClientCommandResult result = await bindTarget();
+                return result.Succeeded ? await bindSource() : result;
+            },
+            onSent: () =>
+            {
+                _pending[drop.ToIndex] = moved;
+                _pending[drop.FromIndex] = displaced;
+            });
+    }
+
+    // The request that puts a binding on a position, or null when the client can no longer make it.
+    private Func<Task<ClientCommandResult>>? Binding(int hotbarSlot, HotbarSlotView binding)
+    {
+        if (binding.IsEmpty)
+        {
+            return () => Context.Session.BindHotbarAsync(hotbarSlot, BindHotbarCommand.Clear);
+        }
+
+        if (binding.Type == HotbarSlotType.Spell)
+        {
+            return () => Context.Session.BindSpellAsync(hotbarSlot, new ContentId<SpellDefinition>(binding.Item.Value));
+        }
+
+        // The server binds an item from the bag slot that holds it.
+        for (var index = 0; binding.Type == HotbarSlotType.Inventory
+            && Context.Self?.Inventory is { } inventory && index < inventory.Slots.Length; index++)
+        {
+            if (!inventory[index].IsEmpty && inventory[index].Item == binding.Item)
+            {
+                var found = index;
+                return () => Context.Session.BindHotbarAsync(hotbarSlot, found);
+            }
+        }
+
+        return null;
+    }
+
     private bool BindHotbar(int hotbarSlot, int inventorySlot, HotbarSlotView bound)
     {
         if (hotbarSlot < 0 || hotbarSlot >= HotbarView.Capacity)
@@ -208,7 +279,7 @@ public sealed class HotbarWindow : ClientWindow
         return _grids.Send(
             [ItemGridKind.Hotbar],
             () => Context.Session.BindHotbarAsync(hotbarSlot, inventorySlot),
-            onSent: () => SetPendingHotbar(hotbarSlot, bound));
+            onSent: () => _pending[hotbarSlot] = bound);
     }
 
     private bool ClearHotbar(int hotbarSlot)

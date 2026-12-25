@@ -28,6 +28,7 @@ internal static class ClientContentFixture
     public static readonly ContentId<DialogueDefinition> MerchantDialogue = new(Guid.Parse("f1111111-1111-4111-8111-111111111111"));
     public static readonly ContentId<QuestDefinition> SpiderQuest = new(Guid.Parse("f2222222-2222-4222-8222-222222222222"));
     public static readonly ContentId<RarityDefinition> RareRarity = new(Guid.Parse("f3333333-3333-4333-8333-333333333333"));
+    public static readonly ContentId<SpellDefinition> Firebolt = new(Guid.Parse("f6666666-6666-4666-8666-666666666666"));
     public static readonly ContentId<VitalDefinition> Stamina = new(Guid.Parse("f4444444-4444-4444-8444-444444444444"));
     public static readonly ContentId<ItemCategoryDefinition> WeaponCategory = new(Guid.Parse("f5555555-5555-4555-8555-555555555555"));
 
@@ -115,6 +116,10 @@ internal static class ClientContentFixture
                 DefinitionCatalog<TilesetDefinition>.Empty)
             with
             {
+                Spells = new DefinitionCatalog<SpellDefinition>(
+                [
+                    new SpellDefinition { Id = Firebolt, Name = new LocalizationKey("spell.firebolt.name"), Key = "firebolt" },
+                ]),
                 Rarities = new DefinitionCatalog<RarityDefinition>(
                 [
                     new RarityDefinition

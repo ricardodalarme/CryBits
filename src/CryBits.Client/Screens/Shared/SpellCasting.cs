@@ -55,6 +55,25 @@ public sealed class SpellCasting(ScreenContext context)
                     key) + "\n" + Describe(id, spell)));
     }
 
+    /// <summary>
+    /// The known spells the spell book lists, in its order, each with its place among the known spells.
+    /// A spell the content no longer has is left out.
+    /// </summary>
+    public IReadOnlyList<(int Known, ContentId<SpellDefinition> Id, SpellDefinition Spell)> Listed()
+    {
+        var known = Known;
+        var listed = new List<(int, ContentId<SpellDefinition>, SpellDefinition)>(known.Count);
+        for (var index = 0; index < known.Count; index++)
+        {
+            if (Spell(known[index].Spell) is { } spell)
+            {
+                listed.Add((index, known[index].Spell, spell));
+            }
+        }
+
+        return listed;
+    }
+
     /// <summary>A spell of the game, or <see langword="null"/>.</summary>
     public SpellDefinition? Spell(ContentId<SpellDefinition> id) =>
         Context.Content.Definitions.Spells.TryGet(id, out var spell) ? spell : null;
