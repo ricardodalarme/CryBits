@@ -760,12 +760,17 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         }
     }
 
-    private void NewFromPreset() => AddEffect(SelectedPreset.Template, SelectedPreset.Name);
+    private void NewFromPreset()
+    {
+        Search = string.Empty;
+        AddEffect(SelectedPreset.Template, SelectedPreset.Name);
+    }
 
     private void Duplicate()
     {
         if (SelectedDefinition is { } selection && VisualEffectForm.Record is VisualEffectDefinition effect)
         {
+            Search = string.Empty;
             AddEffect(effect, selection.Label + " copy");
         }
     }
@@ -778,13 +783,19 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             return;
         }
 
+        // Two effects with one name cannot be told apart where one is chosen.
+        var stem = name;
+        for (var number = 2; _definitions.Any(entry => entry.Label == name); number++)
+        {
+            name = FormattableString.Invariant($"{stem} {number}");
+        }
+
         var (key, text) = GameText.Write(_draft.Localization, LocalizationKey.Empty, name, "effect", "name");
         var id = Guid.CreateVersion7();
         var added = DefinitionForm.DefinitionEditFactory.Add(
             typeof(VisualEffectDefinition),
             template with { Id = new ContentId<VisualEffectDefinition>(id), Name = key });
         _session.ApplyAll(text is null ? [added] : [text, added]);
-        Search = string.Empty;
         Reload(reloadForm: false);
         SelectedDefinition = _definitions.FirstOrDefault(entry => entry.Id == id) ?? SelectedDefinition;
         Status = FormattableString.Invariant($"Added {name}.");

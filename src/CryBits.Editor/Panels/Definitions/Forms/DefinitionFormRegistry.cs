@@ -1469,7 +1469,7 @@ internal static class BuiltInSchemas
             Depth(),
             Flag("GlowsInDark", "Bright at night", false),
             Flag("Follows", "Moves with character", defaults.Follows),
-            Flag("Turns", "Turns with character (draw it facing right)", false),
+            Flag("Turns", "Turns with character", false),
         ];
     }
 

@@ -29,7 +29,7 @@ public sealed record EffectPartBar(string Name, string Times, Thickness Left, do
 public sealed class EffectPreviewViewModel : ViewModelBase, IMapCanvasSource
 {
     /// <summary>The width of the time line in the view.</summary>
-    public const double TrackWidth = 220;
+    public const double TrackWidth = 180;
 
     private const int GapMs = 400;
 
