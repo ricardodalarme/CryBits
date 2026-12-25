@@ -10,7 +10,7 @@ description: Chooses and runs CryBits tests, covering unit, determinism, network
 ```bash
 dotnet build CryBits.slnx -c Debug --nologo
 dotnet test tests/CryBits.Simulation.Tests/CryBits.Simulation.Tests.csproj -c Debug --no-build --filter "FullyQualifiedName~Movement"
-./eng/gates-fast.sh new-architecture # what your lane can affect
+./eng/gates-fast.sh "$(cat eng/integration-branch)" # what your lane can affect
 ./eng/gates.sh                       # everything; landing runs it
 ENGINE_FORMAT=1 ./eng/gates.sh       # also formatting
 ```

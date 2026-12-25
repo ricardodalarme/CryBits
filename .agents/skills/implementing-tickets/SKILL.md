@@ -12,7 +12,7 @@ description: Takes a CryBits pack or ticket from claim to a played, committed la
 - [ ] 4 Write the failing test first when behaviour changes
 - [ ] 5 Get the smallest playable version through all layers, then add the rest of the ticket
 - [ ] 6 Play it with ./eng/play.py and look at the pictures
-- [ ] 7 Run ./eng/gates-fast.sh new-architecture
+- [ ] 7 Run ./eng/gates-fast.sh "$(cat eng/integration-branch)"
 - [ ] 8 Commit in logical steps, then report
 ```
 

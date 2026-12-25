@@ -51,7 +51,7 @@ turned into a permanent regression test under `tests/CryBits.Cli.Tests/Recording
 Before enabling automated scheduled runs, the project owner decides:
 
 1. **Where it runs:** local nightly cron, a self-hosted runner, or a scheduled GitHub Actions
-   workflow (e.g. nightly on `new-architecture`).
+   workflow (e.g. nightly on the integration branch).
 2. **Spend cap:** override `--max-cost` per mission (default sum across all 5 missions is \$4.25
    when driven by a paid LLM; deterministic local CLI runs cost \$0.00).
 3. **Retention:** upload `report.md`, `report.json`, and `recordings/*.json` as workflow artifacts
