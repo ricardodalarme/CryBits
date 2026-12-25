@@ -488,6 +488,26 @@ public sealed class VisualEffectFieldTests
     }
 
     [Fact]
+    public void A_lasting_effect_that_makes_room_takes_its_light_with_it()
+    {
+        var lit = Burst with { LightRadius = 2, Priority = VisualEffectPriority.Low };
+        var stage = new VisualStage();
+        Assert.True(stage.Hold(new VisualHoldKey(EntityKey.Empty, Guid.Empty, 1), lit, Anchors));
+        for (var index = 0; index < VisualStage.Capacity; index++)
+        {
+            stage.Start(Burst, (uint)index, EntityKey.Empty, Anchors);
+        }
+
+        stage.ReleaseUnheld();
+        stage.ReleaseUnheld();
+        stage.Advance(10, static _ => null);
+        var lights = new List<LightSource>();
+        stage.AddLights(lights);
+
+        Assert.Empty(lights);
+    }
+
+    [Fact]
     public void Many_large_effects_stay_within_the_particle_budget()
     {
         var large = Burst with { Particles = [Burst.Particles[0] with { Count = VisualEffectParticles.MaxCount }] };

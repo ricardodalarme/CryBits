@@ -223,6 +223,18 @@ public sealed class VisualStage
             return false;
         }
 
+        // A lasting effect takes its light with it, or nothing would ever put the light out.
+        if (_playing[least].Key is { } evicted)
+        {
+            foreach (var glow in _glows)
+            {
+                if (glow.Key == evicted)
+                {
+                    glow.Release();
+                }
+            }
+        }
+
         _playing.RemoveAt(least);
         return true;
     }
