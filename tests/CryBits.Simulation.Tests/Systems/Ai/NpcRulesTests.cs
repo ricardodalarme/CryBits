@@ -139,6 +139,25 @@ public sealed class NpcRulesTests
     }
 
     [Fact]
+    public void An_npc_in_a_fight_lets_go_of_a_player_who_hides_its_kind()
+    {
+        var zone = NewZone(npc => npc with { Rules = BehaviorRules.Preset(BehaviorPreset.Brawler) });
+        var guard = Npc(zone, 1, 2, 2);
+        var player = AiTestKit.AddPlayer(zone, 2, new TilePosition(6, 2));
+        Hurt(zone, player, guard);
+        Run(zone, 5);
+        Assert.Equal(player, zone.World.Read<Aggro>(guard).Target);
+
+        var hidden = default(HiddenNpcs);
+        hidden.TryHide(zone.World.Read<NpcState>(guard).Definition);
+        zone.World.Add(player, hidden);
+        Run(zone, 5, start: 6);
+
+        Assert.False(zone.World.Read<NpcState>(guard).HasTarget);
+        Assert.False(zone.World.Has<Aggro>(guard) && zone.World.Read<Aggro>(guard).HasTarget);
+    }
+
+    [Fact]
     public void A_coward_runs_and_an_archer_keeps_its_distance()
     {
         var coward = NewZone(npc => npc with { Rules = BehaviorRules.Preset(BehaviorPreset.Coward) });

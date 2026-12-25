@@ -874,6 +874,7 @@ public sealed class EventSystem : ISystem
         foreach (var other in world.Query<NpcState>())
         {
             if (world.Read<NpcState>(other).Definition != npc
+                || NpcSight.Apart(world, actor, other)
                 || !world.Has<Position>(other)
                 || (world.Has<VitalsComponent>(other) && world.Read<VitalsComponent>(other).IsDead))
             {
