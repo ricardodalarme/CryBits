@@ -8,10 +8,11 @@ using CryBits.Editor.ViewModels;
 
 namespace CryBits.Editor.Panels.Maps;
 
-/// <summary>The "Object" tool: ready-made chests, doors and traps placed with one click.</summary>
+/// <summary>The "Object" tool: ready-made chests, doors, shrines and traps placed with one click.</summary>
 public sealed partial class MapEditorViewModel
 {
     private const string NoPicture = "(no picture)";
+    private const string NoKey = "(no key)";
 
     private ImmutableArray<ContentId<ItemDefinition>> _objectItemIds = [];
     private ImmutableArray<AssetId> _objectPictureIds = [];
@@ -22,11 +23,50 @@ public sealed partial class MapEditorViewModel
     public IReadOnlyList<string> ObjectKinds { get; } =
         [.. Enum.GetValues<ReadyObjectKind>().Select(ReadyObjects.Title)];
 
-    /// <summary>The items a chest can give or a door can ask for.</summary>
+    /// <summary>The items a chest or pickup can give, or a door can ask for.</summary>
     public IReadOnlyList<string> ObjectItemChoices { get; private set; } = [];
+
+    /// <summary>The optional key choices for locking a chest.</summary>
+    public IReadOnlyList<string> ObjectKeyChoices { get; private set; } = [NoKey];
 
     /// <summary>The pictures an object can have.</summary>
     public IReadOnlyList<string> ObjectPictureChoices { get; private set; } = [NoPicture];
+
+    /// <summary>Whether the selected kind uses the item picker.</summary>
+    public bool ObjectShowsItem => ReadyObjects.UsesItem(_objectForm.Kind);
+
+    /// <summary>The label above the item picker for the selected kind.</summary>
+    public string ObjectItemLabel => ReadyObjects.ItemLabel(_objectForm.Kind);
+
+    /// <summary>Whether the selected kind offers an optional key picker.</summary>
+    public bool ObjectShowsKey => ReadyObjects.UsesKey(_objectForm.Kind);
+
+    /// <summary>Whether the selected kind uses the amount field.</summary>
+    public bool ObjectShowsAmount => ReadyObjects.UsesAmount(_objectForm.Kind);
+
+    /// <summary>The label above the amount field for the selected kind.</summary>
+    public string ObjectAmountLabel => ReadyObjects.AmountLabel(_objectForm.Kind);
+
+    /// <summary>Whether the selected kind uses a reappear delay in seconds.</summary>
+    public bool ObjectShowsSeconds => ReadyObjects.UsesSeconds(_objectForm.Kind);
+
+    /// <summary>Whether the selected kind uses a destination map and tile.</summary>
+    public bool ObjectShowsTarget => ReadyObjects.UsesTarget(_objectForm.Kind);
+
+    /// <summary>Whether the selected kind uses a shared switch name.</summary>
+    public bool ObjectShowsSwitch => ReadyObjects.UsesSwitch(_objectForm.Kind);
+
+    /// <summary>Whether the selected kind uses a line of text.</summary>
+    public bool ObjectShowsText => ReadyObjects.UsesText(_objectForm.Kind);
+
+    /// <summary>The placeholder shown in the text box for the selected kind.</summary>
+    public string ObjectTextPlaceholder => ReadyObjects.TextPlaceholder(_objectForm.Kind);
+
+    /// <summary>Whether the selected kind uses a picture before use.</summary>
+    public bool ObjectShowsPicture => ReadyObjects.UsesPicture(_objectForm.Kind);
+
+    /// <summary>Whether the selected kind uses a second picture after use.</summary>
+    public bool ObjectShowsPictureAfter => ReadyObjects.UsesPictureAfter(_objectForm.Kind);
 
     /// <summary>The kind the tool places.</summary>
     public int ObjectKindIndex
@@ -37,7 +77,17 @@ public sealed partial class MapEditorViewModel
             var kind = (ReadyObjectKind)Math.Clamp(value, 0, ObjectKinds.Count - 1);
             if (kind != _objectForm.Kind)
             {
-                SetForm(WithLooks(_objectForm with { Kind = kind }));
+                var next = _objectForm with { Kind = kind };
+                if (ReadyObjects.UsesTarget(kind) && next.TargetMap.IsEmpty && _mapIds.Length > 0)
+                {
+                    next = next with
+                    {
+                        TargetMap = !_selectedMapId.IsEmpty ? _selectedMapId : _mapIds[0],
+                        TargetPosition = new TilePosition(1, 1),
+                    };
+                }
+
+                SetForm(WithLooks(next));
             }
         }
     }
@@ -46,9 +96,28 @@ public sealed partial class MapEditorViewModel
     public int ObjectItemIndex
     {
         get => _objectItemIds.IndexOf(_objectForm.Item);
+        set
+        {
+            var previousItem = _objectForm.Item;
+            var item = (uint)value < (uint)_objectItemIds.Length ? _objectItemIds[value] : default;
+            var next = _objectForm with { Item = item };
+            if (next.Kind == ReadyObjectKind.Pickup
+                && (next.Picture.IsEmpty || next.Picture == ItemIcon(previousItem)))
+            {
+                next = next with { Picture = ItemIcon(item) };
+            }
+
+            SetForm(next);
+        }
+    }
+
+    /// <summary>The optional key item for locking a chest; 0 means no key.</summary>
+    public int ObjectKeyIndex
+    {
+        get => _objectForm.Key.IsEmpty ? 0 : _objectItemIds.IndexOf(_objectForm.Key) + 1;
         set => SetForm(_objectForm with
         {
-            Item = (uint)value < (uint)_objectItemIds.Length ? _objectItemIds[value] : default,
+            Key = value > 0 && value <= _objectItemIds.Length ? _objectItemIds[value - 1] : default,
         });
     }
 
@@ -57,6 +126,47 @@ public sealed partial class MapEditorViewModel
     {
         get => _objectForm.Amount;
         set => SetForm(_objectForm with { Amount = value });
+    }
+
+    /// <summary>Seconds before a pickup reappears.</summary>
+    public int ObjectSeconds
+    {
+        get => _objectForm.Seconds;
+        set => SetForm(_objectForm with { Seconds = value });
+    }
+
+    /// <summary>The destination map of a teleporter.</summary>
+    public MapId ObjectTargetMapId
+    {
+        get => _objectForm.TargetMap;
+        set => SetForm(_objectForm with { TargetMap = value });
+    }
+
+    /// <summary>The destination map index in <see cref="MapChoices"/>.</summary>
+    public int ObjectTargetMapIndex
+    {
+        get => _objectForm.TargetMap.IsEmpty ? -1 : IndexOfMap(_objectForm.TargetMap);
+        set
+        {
+            if ((uint)value < (uint)_mapIds.Length)
+            {
+                ObjectTargetMapId = _mapIds[value];
+            }
+        }
+    }
+
+    /// <summary>The destination tile X of a teleporter.</summary>
+    public int ObjectTargetX
+    {
+        get => _objectForm.TargetPosition.X;
+        set => SetForm(_objectForm with { TargetPosition = new TilePosition(value, _objectForm.TargetPosition.Y) });
+    }
+
+    /// <summary>The destination tile Y of a teleporter.</summary>
+    public int ObjectTargetY
+    {
+        get => _objectForm.TargetPosition.Y;
+        set => SetForm(_objectForm with { TargetPosition = new TilePosition(_objectForm.TargetPosition.X, value) });
     }
 
     /// <summary>The line the object says.</summary>
@@ -89,11 +199,17 @@ public sealed partial class MapEditorViewModel
 
     /// <summary>Whether an object stands on the selected tile.</summary>
     public bool HasObjectSelection =>
-        _hasSelection && _map is { } map && map.Definition.Events.Any(placed => placed.Position == _selectedTile);
+        _hasSelection
+        && _map is { } map
+        && map.Definition.Events.Any(placed => ReadyObjects.Covers(placed, _selectedTile));
 
     /// <summary>Removes the object on the selected tile.</summary>
     public RelayCommand RemoveSelectedObjectCommand =>
         field ??= new RelayCommand(() => RemoveObject(_selectedTile), () => HasObjectSelection);
+
+    /// <summary>Lets the next map click choose the destination tile of a teleporter object.</summary>
+    public RelayCommand PickObjectTargetCommand =>
+        field ??= new RelayCommand(PickObjectTarget, () => _map is not null);
 
     /// <summary>Places the object the form describes.</summary>
     public bool PlaceObject(TilePosition tile)
@@ -130,13 +246,6 @@ public sealed partial class MapEditorViewModel
     // A game that names its pictures event-<kind>.png gets them without choosing.
     private ReadyObject WithLooks(ReadyObject form)
     {
-        // A game without door art of its own shows a locked door as a gate.
-        var stem = form.Kind != ReadyObjectKind.LockedDoor
-            ? form.Kind.ToString().ToLowerInvariant()
-            : _pictureNames.Any(static file => file.StartsWith("event-door", StringComparison.OrdinalIgnoreCase))
-                ? "door"
-                : "gate";
-
         AssetId Find(params string[] names)
         {
             foreach (var name in names)
@@ -152,12 +261,52 @@ public sealed partial class MapEditorViewModel
             return AssetId.Empty;
         }
 
+        if (form.Kind == ReadyObjectKind.Pickup)
+        {
+            var found = Find("event-pickup");
+            return form with
+            {
+                Picture = !found.IsEmpty ? found : ItemIcon(form.Item),
+                PictureAfter = AssetId.Empty,
+            };
+        }
+
+        string[] before = form.Kind switch
+        {
+            ReadyObjectKind.DailyChest => ["event-dailychest", "event-daily-chest", "event-chest"],
+            ReadyObjectKind.SharedChest => ["event-sharedchest", "event-shared-chest", "event-chest"],
+            ReadyObjectKind.LockedDoor => _pictureNames.Any(static file =>
+                file.StartsWith("event-door", StringComparison.OrdinalIgnoreCase))
+                ? ["event-door", "event-door-off"]
+                : ["event-gate", "event-gate-off"],
+            ReadyObjectKind.Rest => ["event-rest", "event-bed", "event-fire"],
+            ReadyObjectKind.RespawnShrine => ["event-shrine", "event-respawnshrine", "event-respawn-shrine"],
+            _ => [$"event-{form.Kind.ToString().ToLowerInvariant()}", $"event-{form.Kind.ToString().ToLowerInvariant()}-off"],
+        };
+        string[] after = form.Kind switch
+        {
+            ReadyObjectKind.DailyChest => ["event-dailychest-open", "event-daily-chest-open", "event-chest-open"],
+            ReadyObjectKind.SharedChest => ["event-sharedchest-open", "event-shared-chest-open", "event-chest-open"],
+            ReadyObjectKind.LockedDoor => _pictureNames.Any(static file =>
+                file.StartsWith("event-door", StringComparison.OrdinalIgnoreCase))
+                ? ["event-door-open", "event-door-on"]
+                : ["event-gate-open", "event-gate-on"],
+            _ => [$"event-{form.Kind.ToString().ToLowerInvariant()}-open", $"event-{form.Kind.ToString().ToLowerInvariant()}-on"],
+        };
+
         return form with
         {
-            Picture = Find($"event-{stem}", $"event-{stem}-off"),
-            PictureAfter = Find($"event-{stem}-open", $"event-{stem}-on"),
+            Picture = ReadyObjects.UsesPicture(form.Kind) ? Find(before) : AssetId.Empty,
+            PictureAfter = ReadyObjects.UsesPictureAfter(form.Kind) ? Find(after) : AssetId.Empty,
         };
     }
+
+    private AssetId ItemIcon(ContentId<ItemDefinition> id) =>
+        !id.IsEmpty
+        && _definitions.Items.TryGet(id, out var item)
+        && _objectPictureIds.Contains(item.Icon)
+            ? item.Icon
+            : AssetId.Empty;
 
     private AssetId PictureAt(int index) =>
         index > 0 && index <= _objectPictureIds.Length ? _objectPictureIds[index - 1] : AssetId.Empty;
@@ -184,13 +333,25 @@ public sealed partial class MapEditorViewModel
         _objectItemIds = [.. items.Select(static item => item.Id)];
         _objectPictureIds = [.. pictures.Select(static asset => asset.Id)];
 
+        if (_objectForm.TargetMap.IsEmpty && _mapIds.Length > 0)
+        {
+            _objectForm = _objectForm with
+            {
+                TargetMap = !_selectedMapId.IsEmpty ? _selectedMapId : _mapIds[0],
+                TargetPosition = new TilePosition(1, 1),
+            };
+        }
+
         // Replacing an unchanged list would clear what the combo box shows.
         var names = items.Select(static item => item.Name).ToList();
         if (!names.SequenceEqual(ObjectItemChoices))
         {
             ObjectItemChoices = names;
+            ObjectKeyChoices = [NoKey, .. names];
             OnPropertyChanged(nameof(ObjectItemChoices));
+            OnPropertyChanged(nameof(ObjectKeyChoices));
             OnPropertyChanged(nameof(ObjectItemIndex));
+            OnPropertyChanged(nameof(ObjectKeyIndex));
         }
 
         List<string> shown = [NoPicture, .. pictures.Select(static asset => asset.Name)];
@@ -203,11 +364,15 @@ public sealed partial class MapEditorViewModel
             OnPropertyChanged(nameof(ObjectPictureIndex));
             OnPropertyChanged(nameof(ObjectPictureAfterIndex));
         }
+
+        OnPropertyChanged(nameof(ObjectTargetMapIndex));
+        PickObjectTargetCommand.RaiseCanExecuteChanged();
     }
 
     private void RefreshObjectSelection()
     {
         OnPropertyChanged(nameof(HasObjectSelection));
         RemoveSelectedObjectCommand.RaiseCanExecuteChanged();
+        PickObjectTargetCommand.RaiseCanExecuteChanged();
     }
 }

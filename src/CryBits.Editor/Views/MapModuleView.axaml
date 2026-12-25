@@ -311,37 +311,89 @@
                                                 AutomationProperties.Name="Object kind"
                                                 ItemsSource="{Binding ObjectKinds}"
                                                 SelectedIndex="{Binding ObjectKindIndex, Mode=TwoWay}" />
-                                            <TextBlock Text="Item: chest content or door key" FontSize="11" Opacity="0.7" />
-                                            <ComboBox
-                                                HorizontalAlignment="Stretch"
-                                                AutomationProperties.Name="Object item"
-                                                ItemsSource="{Binding ObjectItemChoices}"
-                                                SelectedIndex="{Binding ObjectItemIndex, Mode=TwoWay}" />
-                                            <TextBlock Text="Amount of items or damage" FontSize="11" Opacity="0.7" />
-                                            <NumericUpDown
-                                                Minimum="1"
-                                                Maximum="1000000"
-                                                AutomationProperties.Name="Object amount"
-                                                Value="{Binding ObjectAmount, Mode=TwoWay}" />
+                                            <StackPanel Spacing="3" IsVisible="{Binding ObjectShowsItem}">
+                                                <TextBlock Text="{Binding ObjectItemLabel}" FontSize="11" Opacity="0.7" />
+                                                <ComboBox
+                                                    HorizontalAlignment="Stretch"
+                                                    AutomationProperties.Name="Object item"
+                                                    ItemsSource="{Binding ObjectItemChoices}"
+                                                    SelectedIndex="{Binding ObjectItemIndex, Mode=TwoWay}" />
+                                            </StackPanel>
+                                            <StackPanel Spacing="3" IsVisible="{Binding ObjectShowsKey}">
+                                                <TextBlock Text="Key to open (optional)" FontSize="11" Opacity="0.7" />
+                                                <ComboBox
+                                                    HorizontalAlignment="Stretch"
+                                                    AutomationProperties.Name="Object key"
+                                                    ItemsSource="{Binding ObjectKeyChoices}"
+                                                    SelectedIndex="{Binding ObjectKeyIndex, Mode=TwoWay}" />
+                                            </StackPanel>
+                                            <StackPanel Spacing="3" IsVisible="{Binding ObjectShowsAmount}">
+                                                <TextBlock Text="{Binding ObjectAmountLabel}" FontSize="11" Opacity="0.7" />
+                                                <NumericUpDown
+                                                    Minimum="1"
+                                                    Maximum="1000000"
+                                                    AutomationProperties.Name="Object amount"
+                                                    Value="{Binding ObjectAmount, Mode=TwoWay}" />
+                                            </StackPanel>
+                                            <StackPanel Spacing="3" IsVisible="{Binding ObjectShowsSeconds}">
+                                                <TextBlock Text="Seconds before it reappears" FontSize="11" Opacity="0.7" />
+                                                <NumericUpDown
+                                                    Minimum="1"
+                                                    Maximum="86400"
+                                                    AutomationProperties.Name="Object seconds"
+                                                    Value="{Binding ObjectSeconds, Mode=TwoWay}" />
+                                            </StackPanel>
+                                            <StackPanel Spacing="3" IsVisible="{Binding ObjectShowsTarget}">
+                                                <TextBlock Text="Destination map and tile" FontSize="11" Opacity="0.7" />
+                                                <ComboBox
+                                                    HorizontalAlignment="Stretch"
+                                                    AutomationProperties.Name="Object target map"
+                                                    ItemsSource="{Binding MapChoices}"
+                                                    SelectedIndex="{Binding ObjectTargetMapIndex, Mode=TwoWay}" />
+                                                <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
+                                                    <NumericUpDown
+                                                        Minimum="0"
+                                                        Maximum="4096"
+                                                        AutomationProperties.Name="Object target X"
+                                                        Value="{Binding ObjectTargetX, Mode=TwoWay}" />
+                                                    <NumericUpDown
+                                                        Grid.Column="1"
+                                                        Minimum="0"
+                                                        Maximum="4096"
+                                                        AutomationProperties.Name="Object target Y"
+                                                        Value="{Binding ObjectTargetY, Mode=TwoWay}" />
+                                                </Grid>
+                                                <Button
+                                                    Content="Pick destination on map"
+                                                    AutomationProperties.Name="Pick object target"
+                                                    Command="{Binding PickObjectTargetCommand}" />
+                                            </StackPanel>
                                             <TextBox
+                                                IsVisible="{Binding ObjectShowsText}"
                                                 AutomationProperties.Name="Object text"
-                                                PlaceholderText="What it says (optional)"
+                                                PlaceholderText="{Binding ObjectTextPlaceholder}"
                                                 Text="{Binding ObjectText, Mode=TwoWay}" />
                                             <TextBox
+                                                IsVisible="{Binding ObjectShowsSwitch}"
                                                 AutomationProperties.Name="Object switch"
                                                 PlaceholderText="Switch name (lever and gate)"
                                                 Text="{Binding ObjectSwitch, Mode=TwoWay}" />
-                                            <TextBlock Text="Picture, and picture after use" FontSize="11" Opacity="0.7" />
-                                            <ComboBox
-                                                HorizontalAlignment="Stretch"
-                                                AutomationProperties.Name="Object picture"
-                                                ItemsSource="{Binding ObjectPictureChoices}"
-                                                SelectedIndex="{Binding ObjectPictureIndex, Mode=TwoWay}" />
-                                            <ComboBox
-                                                HorizontalAlignment="Stretch"
-                                                AutomationProperties.Name="Object picture after use"
-                                                ItemsSource="{Binding ObjectPictureChoices}"
-                                                SelectedIndex="{Binding ObjectPictureAfterIndex, Mode=TwoWay}" />
+                                            <StackPanel Spacing="3" IsVisible="{Binding ObjectShowsPicture}">
+                                                <TextBlock Text="Picture" FontSize="11" Opacity="0.7" />
+                                                <ComboBox
+                                                    HorizontalAlignment="Stretch"
+                                                    AutomationProperties.Name="Object picture"
+                                                    ItemsSource="{Binding ObjectPictureChoices}"
+                                                    SelectedIndex="{Binding ObjectPictureIndex, Mode=TwoWay}" />
+                                            </StackPanel>
+                                            <StackPanel Spacing="3" IsVisible="{Binding ObjectShowsPictureAfter}">
+                                                <TextBlock Text="Picture after use" FontSize="11" Opacity="0.7" />
+                                                <ComboBox
+                                                    HorizontalAlignment="Stretch"
+                                                    AutomationProperties.Name="Object picture after use"
+                                                    ItemsSource="{Binding ObjectPictureChoices}"
+                                                    SelectedIndex="{Binding ObjectPictureAfterIndex, Mode=TwoWay}" />
+                                            </StackPanel>
                                         </StackPanel>
                                         <StackPanel Spacing="3">
                                             <TextBlock Text="Spawn kind / facing" FontSize="11" Opacity="0.7" />

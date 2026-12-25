@@ -1,9 +1,11 @@
 using System.Collections.Immutable;
+using System.Globalization;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
+using CryBits.Content.Pipeline.Tools;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -14,7 +16,7 @@ namespace CryBits.Editor.Panels.Maps;
 /// <summary>The things a game maker can place on a map without writing commands.</summary>
 public enum ReadyObjectKind
 {
-    /// <summary>Gives each player its item once.</summary>
+    /// <summary>Gives each player its item once; optionally locked with a key item.</summary>
     Chest = 0,
 
     /// <summary>Says a line when read.</summary>
@@ -34,18 +36,48 @@ public enum ReadyObjectKind
 
     /// <summary>Unseen: gives each player its item the first time they arrive at the map.</summary>
     Welcome = 6,
+
+    /// <summary>Gives each player its item once per game day; optionally locked with a key item.</summary>
+    DailyChest = 7,
+
+    /// <summary>Gives its item once to the first player in the world who opens it; optionally locked with a key.</summary>
+    SharedChest = 8,
+
+    /// <summary>Moves whoever steps on it to a chosen map and tile.</summary>
+    Teleporter = 9,
+
+    /// <summary>A bed or campfire that restores health and mana when used.</summary>
+    Rest = 10,
+
+    /// <summary>Binds where the player returns after dying.</summary>
+    RespawnShrine = 11,
+
+    /// <summary>An item on the ground that disappears when picked up and reappears after a delay.</summary>
+    Pickup = 12,
 }
 
 /// <summary>What the form of a ready object was filled in with. A kind reads only the fields it needs.</summary>
 public sealed record ReadyObject(ReadyObjectKind Kind)
 {
-    /// <summary>The chest's content, or the door's key.</summary>
+    /// <summary>The chest's content, the pickup's item, or the door's key.</summary>
     public ContentId<ItemDefinition> Item { get; init; }
 
-    /// <summary>How many items a chest gives, or how much damage spikes do.</summary>
+    /// <summary>An optional key item required to open a chest.</summary>
+    public ContentId<ItemDefinition> Key { get; init; }
+
+    /// <summary>How many items are given, or how much damage spikes do.</summary>
     public int Amount { get; init; } = 1;
 
-    /// <summary>The line said: by a sign, a locked door, a closed gate or a found chest.</summary>
+    /// <summary>How many seconds pass before a taken pickup reappears.</summary>
+    public int Seconds { get; init; } = 30;
+
+    /// <summary>The destination map of a teleporter.</summary>
+    public MapId TargetMap { get; init; }
+
+    /// <summary>The destination tile of a teleporter.</summary>
+    public TilePosition TargetPosition { get; init; }
+
+    /// <summary>The line said: by a sign, a locked door, a closed gate, a shrine, a bed, or a chest.</summary>
     public string Text { get; init; } = string.Empty;
 
     /// <summary>The name a lever and its gate share.</summary>
@@ -61,6 +93,84 @@ public sealed record ReadyObject(ReadyObjectKind Kind)
 /// <summary>Turns a ready object into an ordinary event placed on a tile.</summary>
 public static class ReadyObjects
 {
+    private static readonly Direction[] RespawnSearchOrder =
+        [Direction.Down, Direction.Left, Direction.Right, Direction.Up];
+
+    /// <summary>Whether <paramref name="kind"/> asks for a primary item.</summary>
+    public static bool UsesItem(ReadyObjectKind kind) =>
+        kind is ReadyObjectKind.Chest or ReadyObjectKind.DailyChest or ReadyObjectKind.SharedChest
+            or ReadyObjectKind.Pickup or ReadyObjectKind.LockedDoor or ReadyObjectKind.Welcome;
+
+    /// <summary>The label shown above the item picker for <paramref name="kind"/>.</summary>
+    public static string ItemLabel(ReadyObjectKind kind) => kind switch
+    {
+        ReadyObjectKind.LockedDoor => "Key item",
+        ReadyObjectKind.Pickup => "Item picked up",
+        ReadyObjectKind.Welcome => "Gift item",
+        _ => "Item inside",
+    };
+
+    /// <summary>Whether <paramref name="kind"/> offers an optional key item.</summary>
+    public static bool UsesKey(ReadyObjectKind kind) =>
+        kind is ReadyObjectKind.Chest or ReadyObjectKind.DailyChest or ReadyObjectKind.SharedChest;
+
+    /// <summary>Whether <paramref name="kind"/> asks for an amount.</summary>
+    public static bool UsesAmount(ReadyObjectKind kind) =>
+        kind is ReadyObjectKind.Chest or ReadyObjectKind.DailyChest or ReadyObjectKind.SharedChest
+            or ReadyObjectKind.Pickup or ReadyObjectKind.Spikes or ReadyObjectKind.Welcome;
+
+    /// <summary>The label shown above the amount field for <paramref name="kind"/>.</summary>
+    public static string AmountLabel(ReadyObjectKind kind) =>
+        kind == ReadyObjectKind.Spikes ? "Damage" : "Amount";
+
+    /// <summary>Whether <paramref name="kind"/> asks for a respawn delay in seconds.</summary>
+    public static bool UsesSeconds(ReadyObjectKind kind) => kind == ReadyObjectKind.Pickup;
+
+    /// <summary>Whether <paramref name="kind"/> asks for a destination map and tile.</summary>
+    public static bool UsesTarget(ReadyObjectKind kind) => kind == ReadyObjectKind.Teleporter;
+
+    /// <summary>Whether <paramref name="kind"/> asks for a shared switch name.</summary>
+    public static bool UsesSwitch(ReadyObjectKind kind) =>
+        kind is ReadyObjectKind.Lever or ReadyObjectKind.Gate;
+
+    /// <summary>Whether <paramref name="kind"/> asks for a line of text.</summary>
+    public static bool UsesText(ReadyObjectKind kind) =>
+        kind is not (ReadyObjectKind.Spikes or ReadyObjectKind.Teleporter);
+
+    /// <summary>The placeholder shown in the text box for <paramref name="kind"/>.</summary>
+    public static string TextPlaceholder(ReadyObjectKind kind) => kind switch
+    {
+        ReadyObjectKind.Chest or ReadyObjectKind.DailyChest or ReadyObjectKind.SharedChest =>
+            "What it says when opened (optional)",
+        ReadyObjectKind.Sign => "What is written on it",
+        ReadyObjectKind.LockedDoor => "What it says while locked (optional)",
+        ReadyObjectKind.Lever => "What it says once pulled (optional)",
+        ReadyObjectKind.Gate => "What it says while closed (optional)",
+        ReadyObjectKind.Welcome => "Welcome message (optional)",
+        ReadyObjectKind.Rest => "What it says when resting (optional)",
+        ReadyObjectKind.RespawnShrine => "What it says when touched (optional)",
+        ReadyObjectKind.Pickup => "Notice when picked up (optional)",
+        _ => "What it says (optional)",
+    };
+
+    /// <summary>Whether <paramref name="kind"/> shows a picture before use.</summary>
+    public static bool UsesPicture(ReadyObjectKind kind) => kind != ReadyObjectKind.Welcome;
+
+    /// <summary>Whether <paramref name="kind"/> shows a second picture after use.</summary>
+    public static bool UsesPictureAfter(ReadyObjectKind kind) =>
+        kind is ReadyObjectKind.Chest or ReadyObjectKind.DailyChest or ReadyObjectKind.SharedChest
+            or ReadyObjectKind.LockedDoor or ReadyObjectKind.Lever or ReadyObjectKind.Gate;
+
+    /// <summary>Whether <paramref name="placement"/> covers <paramref name="tile"/>.</summary>
+    public static bool Covers(EventPlacement placement, TilePosition tile)
+    {
+        ArgumentNullException.ThrowIfNull(placement);
+        return tile.X >= placement.Position.X
+            && tile.X < placement.Position.X + placement.Width
+            && tile.Y >= placement.Position.Y
+            && tile.Y < placement.Position.Y + placement.Height;
+    }
+
     /// <summary>
     /// The edits that create the event, its lines and its place, to be applied as one step. A problem
     /// with the form is returned instead, and then there are no edits.
@@ -75,7 +185,7 @@ public static class ReadyObjects
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(form);
 
-        if (map.Events.Any(placed => placed.Position == tile))
+        if (map.Events.Any(placed => Covers(placed, tile)))
         {
             return ([], "An object already stands on that tile.");
         }
@@ -85,23 +195,62 @@ public static class ReadyObjects
             return ([], FormattableString.Invariant($"A map holds at most {EventPlacement.MaxPerMap} objects."));
         }
 
-        if (form.Kind is ReadyObjectKind.Chest or ReadyObjectKind.LockedDoor or ReadyObjectKind.Welcome
-            && !content.Definitions.Items.TryGet(form.Item, out _))
+        if (UsesItem(form.Kind) && !content.Definitions.Items.TryGet(form.Item, out _))
         {
             return ([], form.Kind == ReadyObjectKind.LockedDoor ? "Choose the key item." : "Choose what is given.");
         }
 
-        if (form.Kind is ReadyObjectKind.Chest or ReadyObjectKind.Spikes or ReadyObjectKind.Welcome && form.Amount < 1)
+        if (UsesKey(form.Kind) && !form.Key.IsEmpty && !content.Definitions.Items.TryGet(form.Key, out _))
+        {
+            return ([], "Choose a valid key item, or leave it unlocked.");
+        }
+
+        if (UsesAmount(form.Kind) && form.Amount < 1)
         {
             return ([], "The amount must be 1 or more.");
         }
 
+        if (UsesSeconds(form.Kind) && form.Seconds is < 1 or > 86_400)
+        {
+            return ([], "The reappear delay must be between 1 and 86400 seconds.");
+        }
+
+        if (UsesTarget(form.Kind))
+        {
+            if (!content.Maps.TryGet(form.TargetMap, out var targetMap)
+                || !targetMap.Definition.Contains(form.TargetPosition))
+            {
+                return ([], "Choose a destination tile inside the target map.");
+            }
+
+            if (form.TargetMap == map.Id && form.TargetPosition == tile)
+            {
+                return ([], "Choose a destination tile different from where the object stands.");
+            }
+        }
+
         var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>();
+        var reservedKeys = new HashSet<LocalizationKey>();
 
         LocalizationKey Line(string typed, string fallback, string suffix)
         {
             var value = string.IsNullOrWhiteSpace(typed) ? fallback : typed;
             var (key, edit) = GameText.Write(content.Localization, default, value, "event", suffix);
+            if (!key.IsEmpty && !reservedKeys.Add(key))
+            {
+                var stem = key.Value[..^(suffix.Length + 1)];
+                for (var number = 2; ; number++)
+                {
+                    var candidate = new LocalizationKey(FormattableString.Invariant($"{stem}-{number}.{suffix}"));
+                    if (!ExistsInLocalization(content.Localization, candidate) && reservedKeys.Add(candidate))
+                    {
+                        key = candidate;
+                        edit = new SetLocalizationEdit(content.Localization.FallbackLocale, key, value.Trim());
+                        break;
+                    }
+                }
+            }
+
             if (edit is not null)
             {
                 edits.Add(edit);
@@ -115,29 +264,69 @@ public static class ReadyObjects
         var switchName = GameText.Slug(form.Switch, "gate").Replace('-', '_');
         var switchOn = new VariableCondition(switchName, VariableScope.World);
         var opened = new VariableCondition("self.opened");
+
         ImmutableArray<EventPage> pages = form.Kind switch
         {
-            ReadyObjectKind.Chest =>
+            ReadyObjectKind.Chest => BuildChestPages(
+                form,
+                after,
+                Line,
+                new SetVariableEffect("self.opened", VariableScope.Character, VariableOperation.Set, 1),
+                opened,
+                "It is empty."),
+            ReadyObjectKind.DailyChest => BuildChestPages(
+                form,
+                after,
+                Line,
+                new SetVariableEffect("self.day", VariableScope.Character, VariableOperation.Set, 1)
+                {
+                    AmountFormula = "day",
+                },
+                new FormulaCondition("var.self.day == day"),
+                "Come back tomorrow."),
+            ReadyObjectKind.SharedChest => BuildChestPages(
+                form,
+                after,
+                Line,
+                new SetVariableEffect("self.opened", VariableScope.World, VariableOperation.Set, 1),
+                new VariableCondition("self.opened", VariableScope.World),
+                "It is empty."),
+            ReadyObjectKind.Pickup => BuildPickupPages(form, Line),
+            ReadyObjectKind.Teleporter =>
+            [
+                new EventPage
+                {
+                    Trigger = EventTrigger.Enter,
+                    Blocks = false,
+                    Layer = EventLayer.Below,
+                    Picture = form.Picture,
+                    Commands = [new EffectsCommand([new WarpEffect(form.TargetMap, form.TargetPosition)])],
+                },
+            ],
+            ReadyObjectKind.Rest =>
             [
                 new EventPage
                 {
                     Picture = form.Picture,
+                    Blocks = true,
                     Commands =
                     [
-                        // One command: a full bag leaves the chest closed, and it can never pay twice.
-                        new EffectsCommand(
-                        [
-                            new GiveItemEffect(form.Item, form.Amount),
-                            new SetVariableEffect("self.opened", VariableScope.Character, VariableOperation.Set, 1),
-                        ]),
-                        new SayCommand(Line(form.Text, "You open the chest.", "found")),
+                        new EffectsCommand([new FullRestoreEffect()]),
+                        new SayCommand(Line(form.Text, "You rest and recover your strength.", "rest")),
                     ],
                 },
+            ],
+            ReadyObjectKind.RespawnShrine =>
+            [
                 new EventPage
                 {
-                    Conditions = [opened],
-                    Picture = after,
-                    Commands = [new SayCommand(Line(string.Empty, "It is empty.", "empty"))],
+                    Picture = form.Picture,
+                    Blocks = true,
+                    Commands =
+                    [
+                        new EffectsCommand([new SetRespawnEffect(map.Id, ChooseShrineReturnTile(content, map, tile))]),
+                        new SayCommand(Line(form.Text, "You will return here if you fall.", "shrine")),
+                    ],
                 },
             ],
             ReadyObjectKind.Welcome =>
@@ -169,6 +358,7 @@ public static class ReadyObjects
                 new EventPage
                 {
                     Picture = form.Picture,
+                    Blocks = true,
                     Commands = [new SayCommand(Line(form.Text, "Nothing is written here.", "text"))],
                 },
             ],
@@ -188,6 +378,7 @@ public static class ReadyObjects
                 new EventPage
                 {
                     Picture = form.Picture,
+                    Blocks = true,
                     Commands =
                     [
                         new IfCommand(
@@ -209,6 +400,7 @@ public static class ReadyObjects
                 new EventPage
                 {
                     Picture = form.Picture,
+                    Blocks = true,
                     Commands =
                     [
                         new EffectsCommand(
@@ -219,6 +411,7 @@ public static class ReadyObjects
                 {
                     Conditions = [switchOn],
                     Picture = after,
+                    Blocks = true,
                     Commands = [new SayCommand(Line(form.Text, "The lever does not move.", "stuck"))],
                 },
             ],
@@ -227,6 +420,7 @@ public static class ReadyObjects
                 new EventPage
                 {
                     Picture = form.Picture,
+                    Blocks = true,
                     Commands = [new SayCommand(Line(form.Text, "The gate is closed.", "closed"))],
                 },
                 new EventPage { Conditions = [switchOn], Blocks = false, Layer = EventLayer.Below, Picture = after },
@@ -244,24 +438,47 @@ public static class ReadyObjects
         return (edits.ToImmutable(), null);
     }
 
-    /// <summary>The edits that take an object off the map, and its event when nothing else places it.</summary>
+    /// <summary>
+    /// The edits that take an object off the map, and its event and text keys when nothing else uses them.
+    /// </summary>
     public static ImmutableArray<WorkspaceEdit> Remove(ContentSnapshot content, MapDefinition map, TilePosition tile)
     {
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(map);
 
-        if (map.Events.FirstOrDefault(placed => placed.Position == tile) is not { } placement)
+        if (map.Events.FirstOrDefault(placed => Covers(placed, tile)) is not { } placement)
         {
             return [];
         }
 
-        var removal = new RemoveEventPlacementEdit(map.Id, placement.Key);
+        var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>();
+        edits.Add(new RemoveEventPlacementEdit(map.Id, placement.Key));
         var shared = content.Maps.Items
             .SelectMany(static other => other.Definition.Events)
             .Any(other => other.Event == placement.Event && other.Key != placement.Key);
-        return shared || !content.Definitions.Events.TryGet(placement.Event, out _)
-            ? [removal]
-            : [removal, new RemoveDefinitionEdit<EventDefinition>(placement.Event)];
+        if (shared || !content.Definitions.Events.TryGet(placement.Event, out var definition))
+        {
+            return edits.ToImmutable();
+        }
+
+        edits.Add(new RemoveDefinitionEdit<EventDefinition>(placement.Event));
+        foreach (var key in CollectLocalizationKeys(definition))
+        {
+            if (IsKeyUsedElsewhere(content, placement.Event, key))
+            {
+                continue;
+            }
+
+            foreach (var locale in content.Localization.SortedLocales)
+            {
+                if (content.Localization.Locales[locale].Entries.ContainsKey(key))
+                {
+                    edits.Add(new SetLocalizationEdit(locale, key, null));
+                }
+            }
+        }
+
+        return edits.ToImmutable();
     }
 
     /// <summary>The name a kind shows in the editor.</summary>
@@ -270,6 +487,236 @@ public static class ReadyObjects
         {
             ReadyObjectKind.LockedDoor => "Locked door",
             ReadyObjectKind.Welcome => "Welcome gift",
+            ReadyObjectKind.DailyChest => "Daily chest",
+            ReadyObjectKind.SharedChest => "Shared chest",
+            ReadyObjectKind.Rest => "Bed or fire",
+            ReadyObjectKind.RespawnShrine => "Respawn shrine",
             _ => kind.ToString(),
         };
+
+    private static ImmutableArray<EventPage> BuildChestPages(
+        ReadyObject form,
+        AssetId after,
+        Func<string, string, string, LocalizationKey> line,
+        SetVariableEffect markOpened,
+        Condition openedCondition,
+        string emptyFallback)
+    {
+        // One command: a full bag leaves the chest closed, and a shared chest can never pay twice.
+        ImmutableArray<EventCommand> openCommands =
+        [
+            new EffectsCommand(
+            [
+                new GiveItemEffect(form.Item, form.Amount),
+                markOpened,
+            ]),
+            new SayCommand(line(
+                form.Text,
+                form.Key.IsEmpty ? "You open the chest." : "You unlock the chest.",
+                "found")),
+        ];
+
+        var emptyPage = new EventPage
+        {
+            Conditions = [openedCondition],
+            Picture = after,
+            Blocks = true,
+            Commands = [new SayCommand(line(string.Empty, emptyFallback, "empty"))],
+        };
+
+        if (form.Key.IsEmpty)
+        {
+            return
+            [
+                new EventPage
+                {
+                    Picture = form.Picture,
+                    Blocks = true,
+                    Commands = openCommands,
+                },
+                emptyPage,
+            ];
+        }
+
+        return
+        [
+            new EventPage
+            {
+                Picture = form.Picture,
+                Blocks = true,
+                Commands = [new SayCommand(line(string.Empty, "It is locked.", "locked"))],
+            },
+            new EventPage
+            {
+                Conditions = [new HasItemCondition(form.Key)],
+                Picture = form.Picture,
+                Blocks = true,
+                Commands = openCommands,
+            },
+            emptyPage,
+        ];
+    }
+
+    private static ImmutableArray<EventPage> BuildPickupPages(
+        ReadyObject form,
+        Func<string, string, string, LocalizationKey> line)
+    {
+        var delay = string.Create(CultureInfo.InvariantCulture, $"{form.Seconds} * hertz");
+        var commands = ImmutableArray.CreateBuilder<EventCommand>(2);
+        commands.Add(new EffectsCommand(
+        [
+            new GiveItemEffect(form.Item, form.Amount),
+            new SetVariableEffect("self.ready", VariableScope.World, VariableOperation.Set, 1)
+            {
+                AmountFormula = $"tick + {delay}",
+            },
+        ]));
+        if (!string.IsNullOrWhiteSpace(form.Text))
+        {
+            commands.Add(new NoticeCommand(line(form.Text, string.Empty, "pickup")));
+        }
+
+        return
+        [
+            new EventPage
+            {
+                Trigger = EventTrigger.Enter,
+                Blocks = false,
+                Layer = EventLayer.Below,
+                Picture = form.Picture,
+                Commands = commands.ToImmutable(),
+            },
+            new EventPage
+            {
+                Conditions = [new FormulaCondition($"world.self.ready > tick && world.self.ready <= tick + {delay}")],
+                Blocks = false,
+                Layer = EventLayer.Below,
+            },
+        ];
+    }
+
+    private static TilePosition ChooseShrineReturnTile(
+        ContentSnapshot content,
+        MapDefinition map,
+        TilePosition shrineTile)
+    {
+        content.Maps.TryGet(map.Id, out var mapContent);
+        foreach (var direction in RespawnSearchOrder)
+        {
+            var delta = direction.Delta();
+            var x = (long)shrineTile.X + delta.X;
+            var y = (long)shrineTile.Y + delta.Y;
+            if (x is < int.MinValue or > int.MaxValue || y is < int.MinValue or > int.MaxValue)
+            {
+                continue;
+            }
+
+            var candidate = new TilePosition((int)x, (int)y);
+            if (map.Contains(candidate) && !IsTileBlocked(content, map, mapContent, candidate))
+            {
+                return candidate;
+            }
+        }
+
+        return shrineTile;
+    }
+
+    private static bool IsTileBlocked(
+        ContentSnapshot content,
+        MapDefinition map,
+        MapContent? mapContent,
+        TilePosition tile)
+    {
+        var local = TileGeometry.LocalIndex(tile);
+        if (mapContent is not null
+            && mapContent.TryGetChunk(TileGeometry.ChunkOf(tile), out var chunk)
+            && chunk.Collision.IsBlocked(TileGeometry.LocalX(local), TileGeometry.LocalY(local)))
+        {
+            return true;
+        }
+
+        foreach (var placed in map.Events)
+        {
+            if (Covers(placed, tile)
+                && content.Definitions.Events.TryGet(placed.Event, out var definition)
+                && definition.Pages.Any(static page => page.Blocks))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static bool ExistsInLocalization(LocalizationSet text, LocalizationKey key) =>
+        text.Locales.Values.Any(locale => locale.Entries.ContainsKey(key));
+
+    private static IReadOnlyCollection<LocalizationKey> CollectLocalizationKeys(EventDefinition definition)
+    {
+        var keys = new HashSet<LocalizationKey>();
+        void Add(LocalizationKey key)
+        {
+            if (!key.IsEmpty)
+            {
+                keys.Add(key);
+            }
+        }
+
+        void Walk(ImmutableArray<EventCommand> commands)
+        {
+            foreach (var command in commands.IsDefault ? [] : commands)
+            {
+                switch (command)
+                {
+                    case SayCommand say:
+                        Add(say.Text);
+                        break;
+                    case NoticeCommand notice:
+                        Add(notice.Text);
+                        break;
+                    case TitleCommand title:
+                        Add(title.Title);
+                        break;
+                    case ChoicesCommand question:
+                        Add(question.Text);
+                        foreach (var choice in question.Choices)
+                        {
+                            Add(choice.Text);
+                            Walk(choice.Commands);
+                        }
+
+                        break;
+                    case IfCommand branch:
+                        Walk(branch.Then);
+                        Walk(branch.Else);
+                        break;
+                    case RepeatCommand loop:
+                        Walk(loop.Commands);
+                        break;
+                }
+            }
+        }
+
+        Add(definition.Name);
+        foreach (var page in definition.Pages)
+        {
+            Walk(page.Commands);
+        }
+
+        return keys;
+    }
+
+    private static bool IsKeyUsedElsewhere(
+        ContentSnapshot content,
+        ContentId<EventDefinition> removedEvent,
+        LocalizationKey key)
+    {
+        var withoutRemoved = content.WithDefinitions(
+            content.Definitions with
+            {
+                Events = new DefinitionCatalog<EventDefinition>(
+                    content.Definitions.Events.Items.Where(other => other.Id != removedEvent)),
+            });
+        return ContentProject.UsesOfLocalizationKey(withoutRemoved, key).Count > 0;
+    }
 }

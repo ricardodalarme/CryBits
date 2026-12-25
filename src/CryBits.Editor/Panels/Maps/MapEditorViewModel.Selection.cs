@@ -16,6 +16,7 @@ public sealed partial class MapEditorViewModel
     private string _selectedNightCount = string.Empty;
     private string _selectedNightTile = string.Empty;
     private MapId _pickReturnsTo = MapId.Empty;
+    private bool _pickForObject;
 
     /// <summary>Whether the selected tile holds an NPC.</summary>
     public bool HasNpcSelection => _selection?.Npc is not null;
@@ -223,6 +224,7 @@ public sealed partial class MapEditorViewModel
             return;
         }
 
+        _pickForObject = false;
         _pickReturnsTo = _selectedMapId;
         if (!WarpTargetMapId.IsEmpty && WarpTargetMapId != _selectedMapId)
         {
@@ -230,6 +232,23 @@ public sealed partial class MapEditorViewModel
         }
 
         Status = "Click the tile the warp leads to.";
+    }
+
+    private void PickObjectTarget()
+    {
+        if (_map is null)
+        {
+            return;
+        }
+
+        _pickForObject = true;
+        _pickReturnsTo = _selectedMapId;
+        if (!ObjectTargetMapId.IsEmpty && ObjectTargetMapId != _selectedMapId)
+        {
+            SelectMap(ObjectTargetMapId);
+        }
+
+        Status = "Click the destination tile on the map.";
     }
 
     private bool TryPickWarpTarget(TilePosition tile)
@@ -240,7 +259,25 @@ public sealed partial class MapEditorViewModel
         }
 
         var back = _pickReturnsTo;
+        var forObject = _pickForObject;
         _pickReturnsTo = MapId.Empty;
+        _pickForObject = false;
+        if (forObject)
+        {
+            ObjectTargetMapId = map.Definition.Id;
+            ObjectTargetX = tile.X;
+            ObjectTargetY = tile.Y;
+            if (back != _selectedMapId)
+            {
+                SelectMap(back);
+            }
+
+            ActiveTool = MapToolKind.Object;
+            Status = FormattableString.Invariant(
+                $"Destination set to {tile.X},{tile.Y}. Click where the object stands.");
+            return true;
+        }
+
         WarpTargetMapId = map.Definition.Id;
         WarpTargetX = tile.X;
         WarpTargetY = tile.Y;
