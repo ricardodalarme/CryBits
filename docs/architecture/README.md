@@ -155,6 +155,57 @@ boundary. Everything else is a folder.
 
 The engine ships as binaries. Game makers bring their own assets and game folder.
 
+## Next layout
+
+[ADR-088](../decisions/0088-built-in-gameplay-has-its-own-projects.md) splits the engine from the built-in gameplay. It is
+planned, not built. The sections above show today.
+
+| Project | Will hold | May use |
+|---|---|---|
+| `Contracts` | engine only: module API, wire format, position, collision | Content, Core |
+| `Simulation` | engine only: ECS, scheduler, zones, saved state, state hash | Contracts, Content, Core |
+| `Gameplay.Shared` (new) | built-in components, commands, events | Contracts, Content, Core |
+| `Gameplay.Server` (new) | built-in systems, effects, conditions, movement rules | Gameplay.Shared, Simulation, Contracts, Content, Core |
+| `Server` | clock, sessions, replication, saving, accounts | Gameplay.Server, Gameplay.Shared, Simulation, Networking, Persistence, Contracts, Content, Core |
+| `Client` | what every device shares: session, prediction, state, drawing, windows, sound, input | Gameplay.Shared, Networking, Rendering, Contracts, Content, Core |
+| `Client.Desktop` (today `Client.App`) | starts the game; window size, full screen, the local server program | Client |
+
+The compiler will guard these lines:
+
+- `Contracts`, `Simulation`, `Networking`, `Rendering` and `Persistence` never see `Gameplay.*`.
+- `Client`, `Rendering` and `Editor` never see `Gameplay.Server`.
+
+Tests will guard these:
+
+- Only a known, shrinking list of files in `Server` uses `Gameplay.Server`.
+- Session, prediction and feature state in `Client` never use MonoGame or Gum.
+- `Client` holds nothing made for desktops only, so a phone could later get its own small starting project. Phones are not
+  planned before 1.0.
+
+What moves:
+
+| Today | Next |
+|---|---|
+| `Simulation`: `Ecs`, `Scheduling`, `Buffers`, `Zones`, module API | stays in `Simulation` |
+| `Simulation`: every feature folder, and `Effects`, `Conditions`, `Formulas`, `Movement` | `Gameplay.Server` |
+| `Simulation/Common` | each file goes to the feature that owns it |
+| `Contracts`: module API, wire format, position, collision and the movement kernel | stays in `Contracts` |
+| `Contracts`: components, commands and events of the features | `Gameplay.Shared` |
+| `Client`: window size, full screen, `SinglePlayer` | `Client.Desktop` |
+| `Client`: everything else | stays in `Client` |
+
+To decide where something goes, ask: would a farming game without combat still need it? If yes, it is engine. If no, it is
+gameplay.
+
+Where things go:
+
+1. Gameplay goes in a feature folder with the same name in every project.
+2. Engine code goes in a folder named for its job. No `Common`, `Shared`, `Services` or `Models`.
+3. If two features need a type, the lower one owns it. If neither is lower, it belongs to the engine.
+4. A namespace is the project plus the folder. A test has the same folder path as its code.
+5. A fact has one route: a saved or visible value is a declared component, a request is a command, something that happened
+   is an event.
+
 ## Rules that do not change
 
 1. **The server decides.** The client sends requests and shows results.
