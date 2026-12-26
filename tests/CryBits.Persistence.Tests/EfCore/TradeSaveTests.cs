@@ -111,13 +111,22 @@ public sealed class TradeSaveTests
             observer: outcomes.Add);
         Assert.True(worker.TryEnqueueTogether(Holding(giver, 0), Holding(taker, Items), Trade()));
 
+        // Run until the pair was tried more often than it may reload. Attempts are counted, not timed.
+        using var stop = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        var running = worker.RunAsync(stop.Token);
+        while (outcomes.Count < 2 * (CharacterPersistenceWorker.MaxJointConflictRetries + 2))
+        {
+            await Task.Delay(1, stop.Token);
+        }
+
+        await stop.CancelAsync();
+        await running;
         var flush = await worker.FlushAsync(TimeSpan.FromMilliseconds(200));
 
         Assert.False(flush.IsComplete);
         Assert.True(worker.HasPending(giver.Id));
         Assert.True(worker.HasPending(taker.Id));
-        Assert.True(gateway.Loads.Count <= 2 * CharacterPersistenceWorker.MaxJointConflictRetries);
-        Assert.True(gateway.Loads.Count > 0);
+        Assert.Equal(2 * CharacterPersistenceWorker.MaxJointConflictRetries, gateway.Loads.Count);
         Assert.NotEmpty(outcomes);
         Assert.All(outcomes, outcome =>
         {
