@@ -293,12 +293,13 @@ public sealed class ContentBundleSnapshotReaderTests
             },
             {
                 ContentSectionId.Metadata,
-                static payload => Set(payload, 9, 1),
+                static payload => Set(payload, 9, (byte)(payload[9] ^ 1)),
                 ContentSnapshotReadErrorCode.MetadataMismatch
             },
             {
                 ContentSectionId.Metadata,
-                static payload => Set(payload, 8, 0),
+                // The schema version is the four bytes after the header.
+                static payload => Set(Set(Set(Set(payload, 8, 0), 9, 0), 10, 0), 11, 0),
                 ContentSnapshotReadErrorCode.MalformedSection
             },
         };

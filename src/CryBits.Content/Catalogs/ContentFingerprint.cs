@@ -1,0 +1,104 @@
+using CryBits.Core.Hashing;
+using System.Buffers.Binary;
+using System.Reflection;
+using System.Text;
+
+namespace CryBits.Content.Catalogs;
+
+/// <summary>
+/// Describes the shape of a content model: every type reachable from a root, with its public properties and
+/// enum values.
+/// </summary>
+/// <remarks>
+/// The content schema version is derived from this, so a changed type changes the version by itself and two
+/// branches that add content never edit the same number. Layout changes of a binary section that leave the
+/// types alone are covered by that section's own version.
+/// </remarks>
+public static class ContentFingerprint
+{
+    /// <summary>The canonical text of the shape reachable from a root type.</summary>
+    /// <param name="root">The type to start from.</param>
+    /// <returns>One line per type, in ordinal order.</returns>
+    public static string Describe(Type root)
+    {
+        ArgumentNullException.ThrowIfNull(root);
+        var lines = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var pending = new Stack<Type>([root]);
+        while (pending.TryPop(out Type? type))
+        {
+            if (type.IsArray)
+            {
+                pending.Push(type.GetElementType()!);
+                continue;
+            }
+
+            foreach (Type argument in type.GetGenericArguments())
+            {
+                pending.Push(argument);
+            }
+
+            // Framework types are named by whoever holds them; only our own have a shape to follow.
+            if (type.Assembly.GetName().Name?.StartsWith("CryBits.", StringComparison.Ordinal) != true)
+            {
+                continue;
+            }
+
+            string name = Name(type);
+            if (lines.ContainsKey(name))
+            {
+                continue;
+            }
+
+            if (type.IsEnum)
+            {
+                lines[name] = string.Join(
+                    ',',
+                    Enum.GetNames(type).Select(value => $"{value}={Enum.Parse(type, value):D}").Order(StringComparer.Ordinal));
+                continue;
+            }
+
+            var members = new List<string>();
+            foreach (PropertyInfo property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public))
+            {
+                members.Add($"{property.Name}:{Name(property.PropertyType)}");
+                pending.Push(property.PropertyType);
+            }
+
+            members.Sort(StringComparer.Ordinal);
+            lines[name] = string.Join(',', members);
+
+            // A property typed as a base or an interface can hold any of its subtypes.
+            if (!type.IsValueType && !type.IsSealed)
+            {
+                foreach (Type derived in type.Assembly.GetTypes().Where(other => other != type && type.IsAssignableFrom(other)))
+                {
+                    pending.Push(derived);
+                }
+            }
+        }
+
+        var text = new StringBuilder();
+        foreach (var (name, members) in lines)
+        {
+            text.Append(name).Append('{').Append(members).Append("}\n");
+        }
+
+        return text.ToString();
+    }
+
+    /// <summary>A positive number that stands for <see cref="Describe"/> of a root type.</summary>
+    /// <param name="root">The type to start from.</param>
+    /// <returns>The fingerprint, the same on every machine.</returns>
+    public static int Of(Type root)
+    {
+        Span<byte> hash = stackalloc byte[ContentHash.Size];
+        ContentHash.FromUtf8(Describe(root)).WriteTo(hash);
+
+        // 30 bits, never zero: a snapshot refuses a version that is not positive.
+        return (BinaryPrimitives.ReadInt32LittleEndian(hash) & 0x3FFFFFFF) | 1;
+    }
+
+    private static string Name(Type type) => type.IsGenericType
+        ? $"{type.Namespace}.{type.Name}<{string.Join(',', type.GetGenericArguments().Select(Name))}>"
+        : type.FullName ?? type.Name;
+}
