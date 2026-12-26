@@ -22,4 +22,4 @@ public readonly partial record struct CommandRejectedEvent(
     uint Sequence,
     CommandRejectionReason Reason,
     Tick Tick,
-    string Text = "");
+    RefusalText Text = default);

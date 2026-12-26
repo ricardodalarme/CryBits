@@ -36,11 +36,14 @@ public static class ModuleCommands
         in SystemContext context,
         in PlayerCommand<T> command,
         string textKey)
-        where T : struct =>
+        where T : struct
+    {
+        var text = RefusalText.From(textKey);
         context.Events?.Emit(new CommandRejectedEvent(
             command.Actor,
             command.Sequence,
             CommandRejectionReason.Custom,
             context.Tick.Tick,
-            textKey));
+            text));
+    }
 }

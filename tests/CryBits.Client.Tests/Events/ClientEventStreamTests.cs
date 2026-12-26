@@ -316,7 +316,7 @@ public sealed class ClientEventStreamTests
         Assert.Empty(prediction.Unacked);
 
         runtime.ApplyCommandRejection(new CommandRejectedEvent(
-            new EntityHandle(1, 1), 5, CommandRejectionReason.Custom, new Tick(43), "mining.too_hard"));
+            new EntityHandle(1, 1), 5, CommandRejectionReason.Custom, new Tick(43), RefusalText.From("mining.too_hard")));
 
         Assert.True(reader.TryRead(out ClientEvent own));
         Assert.Equal("mining.too_hard", own.Message);
