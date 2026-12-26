@@ -1,3 +1,7 @@
+using CryBits.Core.Time;
+using CryBits.Contracts.Modules.Wire;
+using CryBits.Contracts.Common;
+using CryBits.Testing;
 using CryBits.Contracts.Inventory;
 using CryBits.Client.Content;
 using CryBits.Client.Replication;
@@ -207,12 +211,13 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
         return fixture;
     }
 
-    public async Task<FakeClientConnection.SentFrame> SingleSentAsync(ushort messageId, int skip = 0)
+    public async Task<FakeClientConnection.SentFrame> SingleSentAsync<T>()
+        where T : struct, IWireContract<T>
     {
         await PumpUntilAsync(
-            () => Connection.Sends.Count(frame => frame.MessageId == messageId) > skip,
-            $"no {messageId} command was sent");
-        return Connection.Sends.Where(frame => frame.MessageId == messageId).Skip(skip).First();
+            () => Connection.Sends.Any(frame => ModuleFrames.IsCommand<T>(frame.Payload)),
+            $"no {typeof(T).Name} command was sent");
+        return Connection.Sends.First(frame => ModuleFrames.IsCommand<T>(frame.Payload));
     }
 
     public async Task PumpUntilAsync(Func<bool> condition, string detail, double seconds = 10)
@@ -236,16 +241,10 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
 
     public void EnqueueRejection(CryBits.Contracts.Common.CommandRejectionReason reason)
     {
-        var payload = new ArrayBufferWriter<byte>(32);
-        Assert.True(MessageRegistry.TryWrite(
-            MessageIds.CommandRejected,
-            new CommandRejected(OtherAlias, 1, reason, 200),
-            payload));
-        Connection.EnqueueRaw(
-            ChannelKind.Control,
-            MessageIds.CommandRejected,
+        Connection.Enqueue(
+            MessageIds.ModuleEvent,
             MessageChannel.Control,
-            payload.WrittenSpan.ToArray());
+            ModuleFrames.Event(new CommandRejectedEvent(new EntityHandle(OtherAlias, 1), 1, reason, new Tick(200))));
     }
 
     public async ValueTask DisposeAsync()

@@ -1,6 +1,7 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Contracts.Modules;
 
 namespace CryBits.Contracts.Shops;
 
@@ -16,7 +17,8 @@ namespace CryBits.Contracts.Shops;
 /// <param name="Amount">The number of items bought.</param>
 /// <param name="TotalPrice">The total currency charged.</param>
 /// <param name="Tick">The tick at which the purchase committed.</param>
-public readonly record struct ShopPurchaseEvent(
+[Event("rpg.shop_purchase")]
+public readonly partial record struct ShopPurchaseEvent(
     EntityHandle Entity,
     ContentId<ItemDefinition> Item,
     int Amount,

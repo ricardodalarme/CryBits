@@ -1,3 +1,7 @@
+using CryBits.Core.Ids;
+using CryBits.Contracts.Modules.Wire;
+using CryBits.Contracts.Death;
+using CryBits.Contracts.Combat;
 using System.Buffers;
 using CryBits.Networking.Messages;
 
@@ -57,21 +61,23 @@ public sealed class HostileInputTests
     [Fact]
     public void ABoolThatIsNeitherZeroNorOne_IsRefused()
     {
-        var bytes = Valid(MessageIds.DamageDealt, new DamageDealt(1, 2, 3, true, 4));
-        Assert.Equal(1, bytes[12]);
-        bytes[12] = 2;
+        var bytes = WireContract.ToBytes(new DamageDealtEvent(default, default, 3, true, default));
+        var other = WireContract.ToBytes(new DamageDealtEvent(default, default, 3, false, default));
+        var flag = Enumerable.Range(0, bytes.Length).Single(index => bytes[index] != other[index]);
+        bytes[flag] = 2;
 
-        Assert.False(MessageRegistry.TryRead(MessageIds.DamageDealt, bytes, out _));
+        Assert.False(WireContract.TryRead<DamageDealtEvent>(bytes, out _));
     }
 
     [Fact]
     public void APresenceByteThatIsNeitherZeroNorOne_IsRefused()
     {
-        var bytes = Valid(MessageIds.EntityDied, new EntityDied(1, 2u, 3));
-        Assert.Equal(1, bytes[4]);
-        bytes[4] = 2;
+        var bytes = WireContract.ToBytes(new EntityDiedEvent(default, new EntityHandle(2, 1), default));
+        var other = WireContract.ToBytes(new EntityDiedEvent(default, null, default));
+        var presence = Enumerable.Range(0, other.Length).First(index => bytes[index] != other[index]);
+        bytes[presence] = 2;
 
-        Assert.False(MessageRegistry.TryRead(MessageIds.EntityDied, bytes, out _));
+        Assert.False(WireContract.TryRead<EntityDiedEvent>(bytes, out _));
     }
 
     private static byte[] Valid(ushort id, object message)

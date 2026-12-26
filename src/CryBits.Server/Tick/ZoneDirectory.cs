@@ -30,7 +30,7 @@ public sealed class ZoneDirectory : IZoneTickSource
     private readonly TickCharacterPersistence _persistence;
     private readonly ISnapshotService _snapshots;
     private readonly Replicator _replicator;
-    private readonly ModuleEventDispatcher? _moduleEvents;
+    private readonly ModuleEventDispatcher _moduleEvents;
     private readonly ServerOptions _options;
     private readonly int _eventBatchCapacity;
     private readonly ILogger _logger;
@@ -43,7 +43,7 @@ public sealed class ZoneDirectory : IZoneTickSource
         TickCharacterPersistence persistence,
         ISnapshotService snapshots,
         Replicator replicator,
-        ModuleEventDispatcher? moduleEvents,
+        ModuleEventDispatcher moduleEvents,
         ServerOptions options,
         int eventBatchCapacity,
         ILogger logger)
@@ -168,7 +168,7 @@ public sealed class ZoneDirectory : IZoneTickSource
         // One batch per zone: the plan attaches it to the zone's boundary, so the accumulator captures
         // every phase of that zone's tick and nothing of another zone's.
         var batch = new TickEventAccumulator(_eventBatchCapacity);
-        _moduleEvents?.RegisterCaptures(batch);
+        _moduleEvents.RegisterCaptures(batch);
         var plan = ZoneTickPlan.Create(
             zone,
             definition.ScheduledSystems,

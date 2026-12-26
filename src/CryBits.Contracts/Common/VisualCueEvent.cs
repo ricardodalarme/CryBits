@@ -2,6 +2,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
+using CryBits.Contracts.Modules;
 
 namespace CryBits.Contracts.Common;
 
@@ -14,7 +15,8 @@ namespace CryBits.Contracts.Common;
 /// <param name="Source">The character who caused it, where a beam starts, or none.</param>
 /// <param name="OnBlow">Whether it waits for the swing of <paramref name="Source"/> to land.</param>
 /// <param name="Swing">Whether it is the swing of a weapon, which its own player has already seen.</param>
-public readonly record struct VisualCueEvent(
+[Event("rpg.visual_cue")]
+public readonly partial record struct VisualCueEvent(
     EntityHandle Entity,
     ContentId<VisualEffectDefinition> Visual,
     MapId Map,

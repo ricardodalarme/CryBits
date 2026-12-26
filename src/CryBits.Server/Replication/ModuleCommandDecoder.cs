@@ -1,7 +1,11 @@
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Core.Ids;
+using CryBits.Server.Ingress;
 using CryBits.Simulation.Buffers;
+using CryBits.Simulation.Modules;
+using CryBits.Contracts.Common;
+using System.Reflection;
 
 namespace CryBits.Server.Replication;
 
@@ -21,6 +25,8 @@ public sealed class ModuleCommandDecoder : IContractVisitor
         out bool unresolvedTarget);
 
     private readonly Dictionary<ushort, Decode> _commands = [];
+    private readonly Dictionary<ushort, CommandPolicy> _policies = [];
+    private readonly ServerModel? _server;
 
     /// <summary>Builds the decoder from every command the game registers.</summary>
     /// <param name="model">The frozen game model.</param>
@@ -28,6 +34,7 @@ public sealed class ModuleCommandDecoder : IContractVisitor
     public ModuleCommandDecoder(GameModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
+        _server = model.FindPart<ServerModel>();
         model.VisitCommands(this);
     }
 
@@ -35,6 +42,10 @@ public sealed class ModuleCommandDecoder : IContractVisitor
     /// <param name="number">The module command number.</param>
     /// <returns><see langword="true"/> when a decoder exists.</returns>
     public bool Contains(ushort number) => _commands.ContainsKey(number);
+
+    /// <summary>What a command declares about who may send it and how often.</summary>
+    /// <param name="number">The module command number.</param>
+    public CommandPolicy PolicyOf(ushort number) => _policies.GetValueOrDefault(number);
 
     /// <summary>Decodes one command payload and appends it to the buffer.</summary>
     /// <param name="number">The module command number.</param>
@@ -68,7 +79,13 @@ public sealed class ModuleCommandDecoder : IContractVisitor
 
     /// <inheritdoc />
     public void Contract<T>(string name, ushort number)
-        where T : struct, IWireContract<T> =>
+        where T : struct, IWireContract<T>
+    {
+        if (typeof(T).GetCustomAttribute<CommandAttribute>() is { } declared)
+        {
+            _policies[number] = new CommandPolicy(number, declared.PerSecond, !declared.WorksWhileDead);
+        }
+
         _commands[number] = (
             ReadOnlySpan<byte> payload,
             EntityHandle actor,
@@ -106,7 +123,24 @@ public sealed class ModuleCommandDecoder : IContractVisitor
                 return false;
             }
 
-            destination.Add(new PlayerCommand<T>(actor, sequence, command));
+            var received = new PlayerCommand<T>(actor, sequence, command);
+            try
+            {
+                if (_server is null)
+                {
+                    destination.Add(received);
+                }
+                else
+                {
+                    _server.Receive(received, destination);
+                }
+            }
+            catch (ArgumentException exception)
+            {
+                throw new CommandValidationException(CommandRejectionReason.OutOfRange, exception.Message);
+            }
+
             return true;
         };
+    }
 }

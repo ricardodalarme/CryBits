@@ -34,6 +34,22 @@ public sealed class RpgShared : IGameModule
         VisitSchemas(new BuilderSink(game));
         game.AddCommand<SetMapNote>();
         game.Add<Spells.SpellsModule>();
+        game.Add<Chat.ChatModule>();
+        game.Add<Combat.CombatModule>();
+        game.Add<Common.CommonModule>();
+        game.Add<Death.DeathModule>();
+        game.Add<Dialogues.DialoguesModule>();
+        game.Add<Equipment.EquipmentModule>();
+        game.Add<Events.EventsModule>();
+        game.Add<GroundItems.GroundItemsModule>();
+        game.Add<Hotbar.HotbarModule>();
+        game.Add<Inventory.InventoryModule>();
+        game.Add<Party.PartyModule>();
+        game.Add<Progression.ProgressionModule>();
+        game.Add<Shops.ShopsModule>();
+        game.Add<Spawning.SpawningModule>();
+        game.Add<Statuses.StatusesModule>();
+        game.Add<Trade.TradeModule>();
     }
 
     /// <summary>Visits every engine component with its module name and stable number.</summary>

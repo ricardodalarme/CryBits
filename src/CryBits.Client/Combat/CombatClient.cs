@@ -1,0 +1,29 @@
+using CryBits.Client.Events;
+using CryBits.Client.Modules;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Death;
+using CryBits.Contracts.Spawning;
+using CryBits.Core.Ids;
+
+namespace CryBits.Client.Combat;
+
+/// <summary>Turns this feature's events into what the screens read.</summary>
+public sealed class CombatClient : IClientModule
+{
+    /// <inheritdoc />
+    public void Configure(ClientBuilder client) => client
+        .HandleEvent<DamageDealtEvent>(static (hit, events) => events.Publish(ClientEvent.Damage(
+            (ulong)hit.Tick.Value,
+            events.KeyOf(hit.Attacker),
+            events.KeyOf(hit.Victim),
+            hit.Amount,
+            hit.Critical,
+            hit.Outcome,
+            hit.ShieldAbsorbed,
+            hit.Source)))
+        .HandleEvent<EntityDiedEvent>(static (died, events) => events.Publish(ClientEvent.EntityDied(
+            (ulong)died.Tick.Value,
+            events.KeyOf(died.Entity),
+            died.Killer is { } killer ? events.KeyOf(killer) : EntityKey.Empty)))
+        .HandleEvent<EntityRespawnedEvent>(static (_, _) => { });
+}

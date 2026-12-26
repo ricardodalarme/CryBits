@@ -1,3 +1,19 @@
+using CryBits.Contracts.Statuses;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Events;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Trade;
+using CryBits.Contracts.Party;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Shops;
+using CryBits.Core.Time;
+using CryBits.Contracts.Modules.Wire;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Common;
+using CryBits.Testing;
 using CryBits.Client.Dialogues;
 using CryBits.Contracts.Dialogues;
 using CryBits.Client.Content;
@@ -167,13 +183,13 @@ public sealed class DialogueScreenTests
 
         // A choice outside the offered mask is ignored and sends nothing.
         fixture.Screens.Get<DialogueWindow>().ChooseDialogue(1);
-        Assert.DoesNotContain(fixture.Connection.Sends, frame => frame.MessageId == MessageIds.DialogueChoose);
+        Assert.DoesNotContain(fixture.Connection.Sends, frame => ModuleFrames.IsCommand<ChooseDialogue>(frame.Payload));
 
         // Clicking the second offered row answers definition choice 2.
         fixture.Screens.Bindings.Lists["dialogue.choices"]()[1].Activate();
-        FakeClientConnection.SentFrame frame = await fixture.SingleSentAsync(MessageIds.DialogueChoose);
-        Assert.True(MessageRegistry.TryRead(MessageIds.DialogueChoose, frame.Payload, out object? decoded));
-        var choose = Assert.IsType<DialogueChoose>(decoded);
+        FakeClientConnection.SentFrame frame = await fixture.SingleSentAsync<ChooseDialogue>();
+        var decoded = frame.Payload;
+        var choose = ModuleFrames.ReadCommand<ChooseDialogue>(decoded);
         Assert.Equal(0, choose.Node);
         Assert.Equal(2, choose.Choice);
         Assert.True(fixture.Screens.Get<DialogueWindow>().DialogueWaiting);
@@ -191,9 +207,9 @@ public sealed class DialogueScreenTests
         await fixture.WaitUntilAsync(() => fixture.Screens.Get<DialogueWindow>().IsOpen, "the dialogue never opened");
 
         fixture.Screens.Get<DialogueWindow>().CancelDialogue();
-        FakeClientConnection.SentFrame frame = await fixture.SingleSentAsync(MessageIds.DialogueChoose);
-        Assert.True(MessageRegistry.TryRead(MessageIds.DialogueChoose, frame.Payload, out object? decoded));
-        var choose = Assert.IsType<DialogueChoose>(decoded);
+        FakeClientConnection.SentFrame frame = await fixture.SingleSentAsync<ChooseDialogue>();
+        var decoded = frame.Payload;
+        var choose = ModuleFrames.ReadCommand<ChooseDialogue>(decoded);
         Assert.Equal(0, choose.Node);
         Assert.Equal(DialogueChooseCommand.Leave, choose.Choice);
         Assert.True(fixture.Screens.Get<DialogueWindow>().DialogueWaiting);
@@ -329,22 +345,24 @@ public sealed class DialogueScreenTests
             int node,
             int choices) =>
             Connection.Enqueue(
-                MessageIds.DialogueShown,
+                MessageIds.ModuleEvent,
                 MessageChannel.Control,
-                new DialogueShown(7, speaker.Value, dialogue.Value, node, choices, 110 + _sequence));
+                ModuleFrames.Event(new DialogueShownEvent(
+                    new EntityHandle(7, 1), speaker, dialogue, node, choices, new Tick(110 + _sequence))));
 
         public void EnqueueDialogueClosed() =>
             Connection.Enqueue(
-                MessageIds.DialogueClosed,
+                MessageIds.ModuleEvent,
                 MessageChannel.Control,
-                new DialogueClosed(7, 120 + _sequence));
+                ModuleFrames.Event(new DialogueClosedEvent(new EntityHandle(7, 1), new Tick(120 + _sequence))));
 
-        public async Task<FakeClientConnection.SentFrame> SingleSentAsync(ushort messageId, int skip = 0)
+        public async Task<FakeClientConnection.SentFrame> SingleSentAsync<T>(int skip = 0)
+            where T : struct, IWireContract<T>
         {
             await WaitUntilAsync(
-                () => Connection.Sends.Count(frame => frame.MessageId == messageId) > skip,
-                $"no {messageId} command was sent");
-            return Connection.Sends.Where(frame => frame.MessageId == messageId).Skip(skip).First();
+                () => Connection.Sends.Count(frame => ModuleFrames.IsCommand<T>(frame.Payload)) > skip,
+                $"no {typeof(T).Name} command was sent");
+            return Connection.Sends.Where(frame => ModuleFrames.IsCommand<T>(frame.Payload)).Skip(skip).First();
         }
 
         public async Task WaitUntilAsync(Func<bool> condition, string detail)

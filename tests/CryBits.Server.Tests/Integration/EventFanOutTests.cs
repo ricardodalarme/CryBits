@@ -1,3 +1,5 @@
+using CryBits.Testing;
+using CryBits.Contracts.Dialogues;
 using CryBits.Contracts.Chat;
 using CryBits.Contracts.Combat;
 using CryBits.Simulation.Combat;
@@ -7,7 +9,6 @@ using System.Buffers;
 using System.Buffers.Binary;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
-using CryBits.Networking.Commands;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
@@ -211,25 +212,17 @@ public sealed class EventFanOutTests
         Assert.Equal(4, result.EventsConsumed);
         Assert.False(result.FanOutFaulted);
 
-        var aliceShown = Assert.Single(DecodeEvents<DialogueShown>(
-            aliceSession,
-            GameplayEventIds.MessageId(GameplayEventKind.DialogueShown)));
-        var bobShown = Assert.Single(DecodeEvents<DialogueShown>(
-            bobSession,
-            GameplayEventIds.MessageId(GameplayEventKind.DialogueShown)));
+        var aliceShown = Assert.Single(ModuleFrames.Read<DialogueShownEvent>(aliceSession.ControlFrames));
+        var bobShown = Assert.Single(ModuleFrames.Read<DialogueShownEvent>(bobSession.ControlFrames));
 
-        Assert.Equal(AliasOf(harness, aliceSession, alice).Value, aliceShown.Entity);
-        Assert.Equal(AliasOf(harness, bobSession, bob).Value, bobShown.Entity);
-        Assert.Equal(speaker.Value, aliceShown.Speaker);
-        Assert.Equal(dialogue.Value, aliceShown.Dialogue);
+        Assert.Equal(AliasOf(harness, aliceSession, alice).Value, aliceShown.Entity.Index);
+        Assert.Equal(AliasOf(harness, bobSession, bob).Value, bobShown.Entity.Index);
+        Assert.Equal(speaker, aliceShown.Speaker);
+        Assert.Equal(dialogue, aliceShown.Dialogue);
         Assert.Equal(2, aliceShown.Node);
         Assert.Equal(41, aliceShown.Choices);
-        Assert.Equal(aliceShown.Entity, Assert.Single(DecodeEvents<DialogueClosed>(
-            aliceSession,
-            GameplayEventIds.MessageId(GameplayEventKind.DialogueClosed))).Entity);
-        Assert.Equal(bobShown.Entity, Assert.Single(DecodeEvents<DialogueClosed>(
-            bobSession,
-            GameplayEventIds.MessageId(GameplayEventKind.DialogueClosed))).Entity);
+        Assert.Equal(aliceShown.Entity.Index, Assert.Single(ModuleFrames.Read<DialogueClosedEvent>(aliceSession.ControlFrames)).Entity.Index);
+        Assert.Equal(bobShown.Entity.Index, Assert.Single(ModuleFrames.Read<DialogueClosedEvent>(bobSession.ControlFrames)).Entity.Index);
     }
 
     /// <summary>A command rejection is not delivered by the fan-out; it travels to its sender only.</summary>
@@ -246,7 +239,7 @@ public sealed class EventFanOutTests
         // The death, the respawn and the rejection name no entity, so nothing is framed.
         Assert.Equal(3, result.EventsConsumed);
         Assert.Equal(0, harness.Metrics.EventsEmittedCount);
-        Assert.Equal(4, harness.Metrics.EventsSkippedCount);
+        Assert.Equal(6, harness.Metrics.EventsSkippedCount);
         Assert.Empty(session.ControlFrames);
     }
 
@@ -422,7 +415,7 @@ public sealed class EventFanOutTests
         var queued = session.Transport.Sent.Skip(before).ToList();
         int snapshot = queued.FindIndex(entry => entry.Channel == ChannelKind.Snapshots);
         int fact = queued.FindIndex(
-            entry => entry.Channel == ChannelKind.Control && FrameCodec.Read(new ReadOnlySequence<byte>(entry.Payload)).Header.MessageId == GameplayEventIds.MessageId(GameplayEventKind.ChatMessage));
+            entry => entry.Channel == ChannelKind.Control && ModuleFrames.Is<ChatLine>(entry.Payload));
 
         Assert.True(snapshot >= 0, "The tick queued no snapshot.");
         Assert.True(fact >= 0, "The tick queued no chat fact.");
@@ -471,8 +464,8 @@ public sealed class EventFanOutTests
             harness.QueueCommand(
                 attackerSession,
                 RuntimeHarness.FrameCommand(
-                    MessageIds.Attack,
-                    new Attack(OwnAlias(harness, attackerSession, attacker).Value, sequence, victimAlias.Value),
+                    MessageIds.ModuleCommand,
+                    ModuleFrames.Command(OwnAlias(harness, attackerSession, attacker).Value, sequence, new Attack(new EntityHandle(victimAlias.Value, 1))),
                     sequence),
                 sequence));
 
@@ -504,8 +497,8 @@ public sealed class EventFanOutTests
     {
         WireEntityId alias = OwnAlias(harness, session, sender);
         var frame = RuntimeHarness.FrameCommand(
-            MessageIds.Chat,
-            new Chat(alias.Value, sequence, channel, text, string.Empty),
+            MessageIds.ModuleCommand,
+            ModuleFrames.Command(alias.Value, sequence, new SendChat(channel, text, string.Empty)),
             sequence);
 
         Assert.True(harness.QueueCommand(session, frame, sequence));
@@ -522,8 +515,8 @@ public sealed class EventFanOutTests
     {
         WireEntityId alias = OwnAlias(harness, session, sender);
         var frame = RuntimeHarness.FrameCommand(
-            MessageIds.Chat,
-            new Chat(alias.Value, sequence, ChatChannel.Private, text, targetName),
+            MessageIds.ModuleCommand,
+            ModuleFrames.Command(alias.Value, sequence, new SendChat(ChatChannel.Private, text, targetName)),
             sequence);
 
         Assert.True(harness.QueueCommand(session, frame, sequence));
@@ -555,38 +548,11 @@ public sealed class EventFanOutTests
         return alias;
     }
 
-    /// <summary>Decodes every chat event frame the session received.</summary>
-    private static List<ChatMessage> ChatEvents(JoinedSession session) =>
-        DecodeEvents<ChatMessage>(session, GameplayEventIds.MessageId(GameplayEventKind.ChatMessage));
+    private static List<ChatLine> ChatEvents(JoinedSession session) =>
+        ModuleFrames.Read<ChatLine>(session.ControlFrames);
 
-    /// <summary>Decodes every damage event frame the session received.</summary>
-    private static List<DamageDealt> DamageEvents(JoinedSession session) =>
-        DecodeEvents<DamageDealt>(session, GameplayEventIds.MessageId(GameplayEventKind.DamageDealt));
-
-    /// <summary>Decodes every event frame of one message id the session received, in arrival order.</summary>
-    private static List<T> DecodeEvents<T>(JoinedSession session, ushort messageId)
-    {
-        var decoded = new List<T>();
-
-        foreach (byte[] frame in session.ControlFrames)
-        {
-            FrameReadResult read = FrameCodec.Read(new ReadOnlySequence<byte>(frame));
-            if (!read.Success || read.Header.MessageId != messageId)
-            {
-                continue;
-            }
-
-            byte[] body = read.Payload.IsSingleSegment ? read.Payload.First.ToArray() : read.Payload.ToArray();
-
-            Assert.True(
-                MessageRegistry.TryRead(messageId, body, out object? message, out ProtocolDecodeError error),
-                error.Detail);
-
-            decoded.Add(Assert.IsType<T>(message));
-        }
-
-        return decoded;
-    }
+    private static List<DamageDealtEvent> DamageEvents(JoinedSession session) =>
+        ModuleFrames.Read<DamageDealtEvent>(session.ControlFrames);
 
     /// <summary>Reads the health an entity's latest snapshot record carries.</summary>
     private static int SnapshotHp(JoinedSession session, WireEntityId alias)

@@ -1,5 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Contracts.Modules;
 
 namespace CryBits.Contracts.Common;
 
@@ -14,7 +15,8 @@ namespace CryBits.Contracts.Common;
 /// <param name="Sequence">The client sequence of the rejected command.</param>
 /// <param name="Reason">The structured reason for the rejection.</param>
 /// <param name="Tick">The tick at which the command was rejected.</param>
-public readonly record struct CommandRejectedEvent(
+[Event("rpg.command_rejected")]
+public readonly partial record struct CommandRejectedEvent(
     EntityHandle Actor,
     uint Sequence,
     CommandRejectionReason Reason,

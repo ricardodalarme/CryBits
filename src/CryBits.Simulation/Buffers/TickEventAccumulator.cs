@@ -1,17 +1,3 @@
-using CryBits.Contracts.Chat;
-using CryBits.Contracts.Combat;
-using CryBits.Contracts.Common;
-using CryBits.Contracts.Death;
-using CryBits.Contracts.Dialogues;
-using CryBits.Contracts.Equipment;
-using CryBits.Contracts.GroundItems;
-using CryBits.Contracts.Inventory;
-using CryBits.Contracts.Progression;
-using CryBits.Contracts.Shops;
-using CryBits.Contracts.Spawning;
-using CryBits.Contracts.Trade;
-using CryBits.Contracts.Events;
-
 namespace CryBits.Simulation.Buffers;
 
 /// <summary>
@@ -136,29 +122,6 @@ public sealed class TickEventAccumulator : IPhaseEventSink
         }
 
         _lastCapturedPhase = phase;
-
-        Append(events.Read<ChatMessageEvent>());
-        Append(events.Read<CommandRejectedEvent>());
-        Append(events.Read<DamageDealtEvent>());
-        Append(events.Read<EntityDiedEvent>());
-        Append(events.Read<EntityRespawnedEvent>());
-        Append(events.Read<ExperienceAwardedEvent>());
-        Append(events.Read<LevelUpEvent>());
-        Append(events.Read<ItemUsedEvent>());
-        Append(events.Read<ItemEquippedEvent>());
-        Append(events.Read<ItemUnequippedEvent>());
-        Append(events.Read<ItemDroppedEvent>());
-        Append(events.Read<ItemPickedUpEvent>());
-        Append(events.Read<ShopOpenedEvent>());
-        Append(events.Read<ShopClosedEvent>());
-        Append(events.Read<ShopPurchaseEvent>());
-        Append(events.Read<ShopSaleEvent>());
-        Append(events.Read<DialogueShownEvent>());
-        Append(events.Read<DialogueClosedEvent>());
-        Append(events.Read<EventCueEvent>());
-        Append(events.Read<VisualCueEvent>());
-        Append(events.Read<TradeCommittedEvent>());
-        Append(events.Read<TradeUpdatedEvent>());
 
         for (var index = 0; index < _extraCaptures.Count; index++)
         {

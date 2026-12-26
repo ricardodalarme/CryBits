@@ -26,6 +26,14 @@ namespace CryBits.Server.Tests.Ticking;
 
 public sealed class ServerTickPipelineTests
 {
+    private static TickEventAccumulator Captured()
+    {
+        var batch = new TickEventAccumulator();
+        new CryBits.Server.Replication.ModuleEventDispatcher(CryBits.Simulation.Modules.RpgServer.CreateDefaultGame())
+            .RegisterCaptures(batch);
+        return batch;
+    }
+
     private static readonly TickRate ThirtyHertz = new(30);
 
     [Fact]
@@ -1007,7 +1015,7 @@ public sealed class ServerTickPipelineTests
         var plan = ZoneTickPlan.Create(
             zone,
             [SystemDescriptor.FromInstance(new FactEmittingSystem(order))],
-            new TickEventAccumulator());
+            Captured());
 
         var pipeline = NewPipeline(
             new RecordingIngressStep(order),

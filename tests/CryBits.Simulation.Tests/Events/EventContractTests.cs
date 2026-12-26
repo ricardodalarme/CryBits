@@ -1,3 +1,4 @@
+using System.Reflection;
 using CryBits.Contracts.Chat;
 using CryBits.Contracts.Combat;
 using CryBits.Contracts.Common;
@@ -260,7 +261,8 @@ public sealed class EventContractTests
     public void Every_event_type_is_covered_by_the_tick_sample()
     {
         var reflected = typeof(EntitySpawnedEvent).Assembly.GetTypes()
-            .Where(type => type.IsPublic && type.Name.EndsWith("Event", StringComparison.Ordinal) && type.Namespace != "CryBits.Contracts.Spells" && type.IsValueType && !type.IsEnum)
+            .Where(type => type.IsPublic && type.Name.EndsWith("Event", StringComparison.Ordinal) && type.Namespace != "CryBits.Contracts.Spells" && type.IsValueType && !type.IsEnum
+                && type.GetCustomAttribute<CryBits.Contracts.Modules.CommandAttribute>() is null)
             .Select(type => type.Name)
             .OrderBy(name => name, StringComparer.Ordinal);
 

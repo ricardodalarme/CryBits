@@ -1,3 +1,4 @@
+using CryBits.Simulation.Modules;
 using CryBits.Core.Time;
 using CryBits.Server.Admin;
 using CryBits.Server.Characters;
@@ -231,12 +232,13 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         var sends = new OutboundSends(metrics, logger, lastTick);
         _tickSessions = new TickSessions(sessions);
         Observers = new ObserverDirectory();
-        _partyReplication = new PartyReplication(world, Observers, parties, sends, logger);
+        moduleEvents ??= new ModuleEventDispatcher(RpgServer.CreateDefaultGame());
+        var router = new EventRouter(sessions, content, _tickSessions, Observers, sends, metrics, moduleEvents);
+        _partyReplication = new PartyReplication(world, Observers, parties, router, logger);
         _mapGuide = new MapGuide(world, content, variables, parties, Observers, sends);
         Replicator = new Replicator(
             _tickSessions, Observers, interest, persistence, parties, _partyReplication, _mapGuide,
             flowPolicy ?? SnapshotClientFlowPolicy.Default, _options, aliases, metrics, sends, logger);
-        var router = new EventRouter(sessions, content, _tickSessions, Observers, sends, metrics, moduleEvents);
         Directory = new ZoneDirectory(
             world, content, layout, interest, persistence, snapshots, Replicator, moduleEvents, _options,
             eventBatch, logger);

@@ -3,6 +3,7 @@ using System.Collections.Immutable;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Buffers;
 
 namespace CryBits.Simulation.Modules;
 
@@ -10,12 +11,45 @@ namespace CryBits.Simulation.Modules;
 public sealed class ServerModel
 {
     private readonly ImmutableArray<SystemRegistration> _systems;
+    private readonly Dictionary<Type, object> _receivers;
+    private readonly ImmutableArray<Action<IEventDeliveryVisitor>> _deliveries;
 
     internal ServerModel(
         GameModel game,
         ImmutableArray<SystemRegistration> systems,
-        EffectHandlerRegistry effectHandlers) =>
-        (Game, _systems, EffectHandlers) = (game, systems, effectHandlers);
+        EffectHandlerRegistry effectHandlers,
+        Dictionary<Type, object> receivers,
+        ImmutableArray<Action<IEventDeliveryVisitor>> deliveries) =>
+        (Game, _systems, EffectHandlers, _receivers, _deliveries) =
+            (game, systems, effectHandlers, receivers, deliveries);
+
+    /// <summary>Appends a received command in the form its feature's system reads.</summary>
+    /// <typeparam name="T">The command type.</typeparam>
+    /// <param name="command">The decoded command.</param>
+    /// <param name="destination">The zone's command buffer.</param>
+    public void Receive<T>(in PlayerCommand<T> command, CommandBuffer destination)
+        where T : struct
+    {
+        ArgumentNullException.ThrowIfNull(destination);
+        if (_receivers.TryGetValue(typeof(T), out var receiver))
+        {
+            ((Action<PlayerCommand<T>, CommandBuffer>)receiver)(command, destination);
+        }
+        else
+        {
+            destination.Add(command);
+        }
+    }
+
+    /// <summary>Visits the events that have their own audience rules.</summary>
+    public void VisitDeliveries(IEventDeliveryVisitor visitor)
+    {
+        ArgumentNullException.ThrowIfNull(visitor);
+        foreach (var delivery in _deliveries)
+        {
+            delivery(visitor);
+        }
+    }
 
     /// <summary>The game this belongs to.</summary>
     public GameModel Game { get; }

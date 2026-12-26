@@ -17,63 +17,14 @@ public static class MessageIds
     public const ushort KeyframeRequest = 9;
     public const ushort KeyframeResponse = 10;
     public const ushort Move = 11;
-    public const ushort Attack = 12;
-    public const ushort UseItem = 13;
-    public const ushort UseHotbar = 14;
-    public const ushort Equip = 15;
-    public const ushort Unequip = 16;
-    public const ushort DropItem = 17;
-    public const ushort PickupItem = 18;
-    public const ushort ShopBuy = 19;
-    public const ushort ShopSell = 20;
-    public const ushort Chat = 21;
-    // 22 was a client warp request; retired without reuse.
-    public const ushort PartyInvite = 23;
-    public const ushort PartyAccept = 24;
-    public const ushort PartyLeave = 25;
-    public const ushort TradeInvite = 26;
-    public const ushort TradeOffer = 27;
-    public const ushort TradeConfirm = 28;
-    public const ushort TradeCancel = 29;
-    public const ushort ChatMessage = 30;
-    public const ushort DamageDealt = 31;
-    public const ushort EntityDied = 32;
-    public const ushort EntityRespawned = 33;
-    public const ushort ExperienceAwarded = 34;
-    public const ushort LevelUp = 35;
-    public const ushort CommandRejected = 36;
-    public const ushort ItemUsed = 37;
-    public const ushort ItemEquipped = 38;
-    public const ushort ItemUnequipped = 39;
-    public const ushort ItemDropped = 40;
-    public const ushort ItemPickedUp = 41;
-    public const ushort ShopPurchase = 42;
-    public const ushort ShopSale = 43;
-    public const ushort PartyChanged = 44;
-    public const ushort TradeCommitted = 45;
-    public const ushort AllocateStat = 46;
-    public const ushort Interact = 47;
-    public const ushort ShopOpened = 48;
-    public const ushort ShopClosed = 49;
-    public const ushort MoveItem = 50;
-    public const ushort BindHotbar = 51;
-    public const ushort DialogueShown = 52;
-    public const ushort DialogueClosed = 53;
-    public const ushort DialogueChoose = 54;
-    public const ushort PartyRoster = 55;
-    public const ushort TradeUpdated = 56;
-    public const ushort CancelStatus = 57;
+
+    // 12 to 64 were the engine's commands and events, retired when features registered their own.
 
     /// <summary>Use a map event.</summary>
-    public const ushort EventInteract = 61;
 
     /// <summary>Answer a map event.</summary>
-    public const ushort EventAnswer = 62;
-
-    public const ushort EventCue = 63;
 
     /// <summary>Show a visual effect.</summary>
-    public const ushort VisualCue = 64;
     public const ushort Register = 100;
     public const ushort RegisterResult = 101;
     public const ushort CreateCharacter = 102;
@@ -101,4 +52,5 @@ public static class MessageIds
 
     /// <summary>What a character has explored of its map.</summary>
     public const ushort MapExplored = 122;
+    public const ushort ServerNotice = 123;
 }

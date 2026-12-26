@@ -388,10 +388,8 @@ public sealed class AdminCommandsTests
         Assert.Equal("1", result.Value.Values["delivered"]);
 
         var frame = await harness.ReadControlAsync(ct);
-        Assert.Equal(MessageIds.ChatMessage, frame.MessageId);
-        var chat = Assert.IsType<ChatMessage>(frame.Payload);
-        Assert.Equal(0u, chat.Sender);
-        Assert.Equal(CryBits.Contracts.Chat.ChatChannel.System, chat.Channel);
+        Assert.Equal(MessageIds.ServerNotice, frame.MessageId);
+        var chat = Assert.IsType<ServerNotice>(frame.Payload);
         Assert.Equal("Server restart soon", chat.Message);
     }
 
@@ -407,7 +405,7 @@ public sealed class AdminCommandsTests
 
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
         var frame = await harness.ReadControlAsync(ct);
-        var chat = Assert.IsType<ChatMessage>(frame.Payload);
+        var chat = Assert.IsType<ServerNotice>(frame.Payload);
         Assert.Equal("ui.server.welcome", chat.Message);
     }
 
@@ -641,9 +639,9 @@ public sealed class AdminCommandsTests
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
         Assert.Equal("1", result.Value.Values["delivered"]);
         Assert.Equal(SessionState.Active, active.State);
-        Assert.DoesNotContain(MessageIds.ChatMessage, harness.SentControlMessageIds(connecting.Channel));
+        Assert.DoesNotContain(MessageIds.ServerNotice, harness.SentControlMessageIds(connecting.Channel));
         var frame = await harness.ReadControlAsync(ct);
-        Assert.Equal(MessageIds.ChatMessage, frame.MessageId);
+        Assert.Equal(MessageIds.ServerNotice, frame.MessageId);
     }
 
     [Fact]

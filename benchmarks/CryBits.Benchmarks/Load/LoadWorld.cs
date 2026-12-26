@@ -1,3 +1,7 @@
+using CryBits.Contracts.Modules.Wire;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts;
 using System.Buffers;
 using System.Globalization;
 using CryBits.Contracts.Movement;
@@ -114,6 +118,29 @@ internal sealed class LoadWorld : IAsyncDisposable
         }
     }
 
+    private static readonly ushort AttackContract = ContractOfAttack();
+
+    private static ushort ContractOfAttack()
+    {
+        var finder = new AttackFinder();
+        new GameBuilder().Add<RpgShared>().Build().VisitCommands(finder);
+        return finder.Number;
+    }
+
+    private sealed class AttackFinder : IContractVisitor
+    {
+        public ushort Number { get; private set; }
+
+        public void Contract<T>(string name, ushort number)
+            where T : struct, IWireContract<T>
+        {
+            if (typeof(T) == typeof(Attack))
+            {
+                Number = number;
+            }
+        }
+    }
+
     /// <summary>Queues one attack per player on the player next to it.</summary>
     internal void QueueAttacks()
     {
@@ -121,7 +148,12 @@ internal sealed class LoadWorld : IAsyncDisposable
         {
             var sequence = ++_sequences[index];
             var target = _aliases[index ^ 1];
-            Queue(index, MessageIds.Attack, new Attack(_aliases[index].Value, sequence, target.Value), sequence);
+            var attack = WireContract.ToBytes(new Attack(new EntityHandle(target.Value, 1)));
+            Queue(
+                index,
+                MessageIds.ModuleCommand,
+                new ModuleCommand(_aliases[index].Value, sequence, AttackContract, attack),
+                sequence);
         }
     }
 

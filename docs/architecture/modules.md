@@ -246,7 +246,7 @@ module the program did not load.
 |---|---|---|
 | Definition | JSON loading, validation, references, game bundle | Editor form for every field |
 | Component | Storage, number, dirty tracking, state hash, saving when `Saved` | Snapshots |
-| Command | Number, serializer, decoder, ownership check, sequence, target aliases | Rate limit, dead check declaration |
+| Command | Number, serializer, decoder, ownership check, sequence, target aliases, rate limit, dead check | |
 | Event | Number, serializer, audience, observer alias filtering, client handler | Phase visibility |
 | System | Order, checked writes, zone service factory | Timing metrics |
 | Condition or effect | Nothing | Serialization, editor picker, handler lookup |
@@ -297,14 +297,11 @@ module can bring items, text and definitions of its own. Without `--modules`, th
 
 ## Still open
 
-- **Built-in features.** `RpgShared` registers the engine's components and `RpgServer` registers the
-  engine's built-in systems with `rpg.*` names, so the server and the simulation harness share one
-  system list and modules can order against built-in systems. Built-in commands and events are not
-  modules yet.
-- **Commands and events over the network** (E03-04). A module command or event crosses the wire
-  and the sample round-trips, but per-command rate limits and a declared works-while-dead flag are
-  not part of the API yet. The handshake now compares the game's module contract; module event
-  visibility is limited to one player or the whole zone.
+- **Built-in features** register their commands and events like any module, in `<Feature>Module` and
+  `<Feature>Server`. `[Command]` can declare `PerSecond` and `WorksWhileDead`, and `ServerBuilder.SendEvent`
+  gives an event its own audience. Movement stays an engine message, for prediction, and built-in systems
+  still read internal command types that `ReceiveCommand` maps the wire commands to. A module's client part
+  has no audience or rate declaration of its own, and `ModuleEvent` only says "one player" or "the zone".
 - **Replication** of module components (E03-06). `MiningSkill` is saved but never reaches the
   client, and `OreNode` is neither saved nor replicated; the ore node is visible because the sample gives it the ordinary NPC
   content definition.

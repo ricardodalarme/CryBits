@@ -72,6 +72,14 @@ namespace CryBits.Server.Tests.Integration;
 /// </summary>
 public sealed class ProductionZoneLayoutTests
 {
+    private static TickEventAccumulator Captured()
+    {
+        var batch = new TickEventAccumulator();
+        new CryBits.Server.Replication.ModuleEventDispatcher(CryBits.Simulation.Modules.RpgServer.CreateDefaultGame())
+            .RegisterCaptures(batch);
+        return batch;
+    }
+
     private static readonly EntityKey MoverKey = new(Guid.Parse("a1000000-0000-4000-8000-000000000001"));
     private static readonly EntityKey AttackerKey = new(Guid.Parse("a1000000-0000-4000-8000-000000000002"));
     private static readonly EntityKey VictimKey = new(Guid.Parse("a1000000-0000-4000-8000-000000000003"));
@@ -157,7 +165,7 @@ public sealed class ProductionZoneLayoutTests
         ZoneTickPlan plan = ZoneTickPlan.Create(
             zone,
             layout.Zones[0].ScheduledSystems,
-            new TickEventAccumulator());
+            Captured());
 
         EntityHandle mover = AddPlayer(zone, content, 10, 10, MoverKey, hp: 40);
         EntityHandle attacker = AddPlayer(zone, content, 20, 20, AttackerKey);
@@ -625,7 +633,7 @@ public sealed class ProductionZoneLayoutTests
             var layout = new ProductionServerZoneLayout([TestData.Zone], new RecordingSnapshotSink(), itemHistory: journal);
             ContentSnapshot content = WalkableContent();
             ZoneState zone = layout.Zones[0].Factory!(content);
-            ZoneTickPlan plan = ZoneTickPlan.Create(zone, layout.Zones[0].ScheduledSystems, new TickEventAccumulator());
+            ZoneTickPlan plan = ZoneTickPlan.Create(zone, layout.Zones[0].ScheduledSystems, Captured());
             EntityHandle a = AddPlayer(zone, content, 20, 20, AttackerKey);
             EntityHandle b = AddPlayer(zone, content, 21, 20, VictimKey);
             SetInventory(zone, a, item, 8);
@@ -763,7 +771,7 @@ public sealed class ProductionZoneLayoutTests
         var sink = new LastSnapshotSink();
         var layout = new ProductionServerZoneLayout([TestData.Zone], sink);
         ZoneState zone = layout.Zones[0].Factory!(content);
-        ZoneTickPlan plan = ZoneTickPlan.Create(zone, layout.Zones[0].ScheduledSystems, new TickEventAccumulator());
+        ZoneTickPlan plan = ZoneTickPlan.Create(zone, layout.Zones[0].ScheduledSystems, Captured());
         EntityHandle player = AddPlayer(zone, content, 20, 20, AttackerKey);
         SetInventory(zone, player, ring, 1);
         var clock = new TestClock(content);

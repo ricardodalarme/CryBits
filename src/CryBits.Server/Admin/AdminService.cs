@@ -985,8 +985,8 @@ public sealed class AdminService : IAdminService
         var sent = 0;
         var payload = new System.Buffers.ArrayBufferWriter<byte>(128);
         if (!MessageRegistry.TryWrite(
-                MessageIds.ChatMessage,
-                new ChatMessage(0, CryBits.Contracts.Chat.ChatChannel.System, text, 0),
+                MessageIds.ServerNotice,
+                new ServerNotice(text),
                 payload))
         {
             return Result<AdminCommandResult>.Fail(
@@ -1003,7 +1003,7 @@ public sealed class AdminService : IAdminService
             try
             {
                 await actor.Frames
-                    .SendAsync(MessageIds.ChatMessage, MessageChannel.Control, payload.WrittenMemory, cancellationToken)
+                    .SendAsync(MessageIds.ServerNotice, MessageChannel.Control, payload.WrittenMemory, cancellationToken)
                     .ConfigureAwait(false);
                 sent++;
             }

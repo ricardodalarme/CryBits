@@ -74,6 +74,10 @@ internal sealed class RecordingCommandDecoder : ICommandMessageDecoder
 
     public Func<CommandFrame, CommandValidationException>? ThrowOnDecode { get; set; }
 
+    public CommandPolicy Policy { get; set; }
+
+    public CommandPolicy PolicyOf(in CommandFrame frame) => Policy;
+
     public CommandDecodeStatus Decode(in CommandFrame frame, CommandBuffer destination)
     {
         Frames.Add((frame.SessionId, frame.Sequence, frame.Actor));

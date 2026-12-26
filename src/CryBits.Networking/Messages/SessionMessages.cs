@@ -232,3 +232,10 @@ public readonly partial record struct AccountActionResult(ushort ErrorCode) : IB
     /// <summary>Names the error only.</summary>
     public override string ToString() => $"{nameof(AccountActionResult)}({nameof(ErrorCode)}={ErrorCode})";
 }
+
+/// <summary>A line the server wrote itself: an admin's notice or a restart warning.</summary>
+[Message("crybits.server_notice")]
+public readonly partial record struct ServerNotice(string Message) : IBoundedMessage
+{
+    string? IBoundedMessage.Violation() => MessageLimits.Text(Message, 256);
+}

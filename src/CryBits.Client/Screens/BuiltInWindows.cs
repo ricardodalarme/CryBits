@@ -18,6 +18,7 @@ using CryBits.Client.Screens.Hud;
 using CryBits.Client.Screens.KeyBindings;
 using CryBits.Client.Screens.Menus;
 using CryBits.Client.Screens.Settings;
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 
 namespace CryBits.Client.Screens;
@@ -33,7 +34,27 @@ public sealed class BuiltInWindows : IClientModule
         new GameBuilder().Add<RpgShared>().AddClient(new BuiltInWindows()).Build().Client();
 
     /// <inheritdoc />
-    public void Configure(ClientBuilder client) => client
+    public void Configure(ClientBuilder client)
+    {
+        client.Game.AddClient(new Chat.ChatClient());
+        client.Game.AddClient(new Combat.CombatClient());
+        client.Game.AddClient(new Dialogues.DialoguesClient());
+        client.Game.AddClient(new Inventory.InventoryClient());
+        client.Game.AddClient(new Party.PartyClient());
+        client.Game.AddClient(new Progression.ProgressionClient());
+        client.Game.AddClient(new Shops.ShopsClient());
+        client.Game.AddClient(new Trade.TradeClient());
+        client
+        // Prediction reads a refusal before any handler; the screens show nothing for it.
+        .HandleEvent<CommandRejectedEvent>(static (_, _) => { })
+        .HandleEvent<VisualCueEvent>(static (cue, events) => events.Publish(ClientEvent.VisualCue(
+            (ulong)cue.Tick.Value,
+            events.KeyOf(cue.Entity),
+            cue.Visual,
+            cue.At,
+            events.KeyOf(cue.Source),
+            cue.OnBlow,
+            cue.Swing)))
         .HandleEvent<SpellEvent>(static (spell, events) => events.Publish(ClientEvent.Spell(
             (ulong)spell.Tick.Value,
             events.KeyOf(spell.Caster),
@@ -62,4 +83,5 @@ public sealed class BuiltInWindows : IClientModule
         .AddWindow("rpg.shop", context => new ShopWindow(context))
         .AddWindow("rpg.hotbar", context => new HotbarWindow(context))
         .AddWindow("rpg.minimap", context => new MinimapWindow(context));
+    }
 }

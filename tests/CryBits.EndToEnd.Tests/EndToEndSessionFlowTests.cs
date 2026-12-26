@@ -1,3 +1,7 @@
+using CryBits.Core.Time;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Combat;
+using CryBits.Testing;
 using CryBits.Contracts.Characters;
 using CryBits.Contracts.GroundItems;
 using CryBits.Contracts.Inventory;
@@ -108,8 +112,8 @@ public sealed class EndToEndSessionFlowTests
         await session.Commands.SendCommandFrameAsync(PickupFrame(playerAlias, 3, groundAlias), ct);
 
         AssertCommand(connection, 1, MessageIds.Move);
-        AssertCommand(connection, 2, MessageIds.Attack);
-        AssertCommand(connection, 3, MessageIds.PickupItem);
+        AssertCommand(connection, 2, MessageIds.ModuleCommand);
+        AssertCommand(connection, 3, MessageIds.ModuleCommand);
 
         // A delta acknowledges all three commands, moves the player, despawns the picked-up ground item,
         // and updates the inventory to the looted stack.
@@ -151,14 +155,21 @@ public sealed class EndToEndSessionFlowTests
         Assert.Equal(1, session.Runtime.Synchronizer.World.Count);
 
         // The pickup fact is ignored by the UI event mapping without being counted as a decode failure.
-        connection.Enqueue(MessageIds.ItemPickedUp, MessageChannel.Control, new ItemPickedUp(playerAlias, groundAlias, 2));
+        connection.Enqueue(
+            MessageIds.ModuleEvent,
+            MessageChannel.Control,
+            ModuleFrames.Event(new ItemPickedUpEvent(
+                new EntityHandle(playerAlias, 1), new EntityHandle(groundAlias, 1), new Tick(2))));
         session.Pump();
         Assert.Equal(0, session.Decoder.Failures);
 
         // 5. Level-up is published as an immutable event keyed by the durable player identity.
         ClientEventReader reader = session.Runtime.Events.Subscribe();
         long eventsBefore = session.Messages.EventCount;
-        connection.Enqueue(MessageIds.LevelUp, MessageChannel.Control, new LevelUp(playerAlias, 5, 3));
+        connection.Enqueue(
+            MessageIds.ModuleEvent,
+            MessageChannel.Control,
+            ModuleFrames.Event(new LevelUpEvent(new EntityHandle(playerAlias, 1), 5, new Tick(3))));
         await WaitUntilAsync(
             () =>
             {
@@ -247,22 +258,17 @@ public sealed class EndToEndSessionFlowTests
         return Frame(MessageIds.Move, sequence, payload.WrittenMemory);
     }
 
-    private static ReadOnlyMemory<byte> AttackFrame(uint alias, uint sequence, uint target)
-    {
-        var payload = new ArrayBufferWriter<byte>();
-        Assert.True(MessageRegistry.TryWrite(MessageIds.Attack, new Attack(alias, sequence, target), payload));
-        return Frame(MessageIds.Attack, sequence, payload.WrittenMemory);
-    }
+    private static ReadOnlyMemory<byte> AttackFrame(uint alias, uint sequence, uint target) =>
+        ModuleFrame(sequence, ModuleFrames.Command(alias, sequence, new Attack(new EntityHandle(target, 1))));
 
-    private static ReadOnlyMemory<byte> PickupFrame(uint alias, uint sequence, uint groundItem)
+    private static ReadOnlyMemory<byte> PickupFrame(uint alias, uint sequence, uint groundItem) =>
+        ModuleFrame(sequence, ModuleFrames.Command(alias, sequence, new PickUpItem(new EntityHandle(groundItem, 1))));
+
+    private static ReadOnlyMemory<byte> ModuleFrame(uint sequence, ModuleCommand command)
     {
         var payload = new ArrayBufferWriter<byte>();
-        Assert.True(
-            MessageRegistry.TryWrite(
-                MessageIds.PickupItem,
-                new PickupItem(alias, sequence, groundItem),
-                payload));
-        return Frame(MessageIds.PickupItem, sequence, payload.WrittenMemory);
+        Assert.True(MessageRegistry.TryWrite(MessageIds.ModuleCommand, command, payload));
+        return Frame(MessageIds.ModuleCommand, sequence, payload.WrittenMemory);
     }
 
     private static byte[] Frame(ushort messageId, uint sequence, ReadOnlyMemory<byte> payload)

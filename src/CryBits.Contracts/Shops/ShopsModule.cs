@@ -1,0 +1,20 @@
+using CryBits.Contracts.Modules;
+
+namespace CryBits.Contracts.Shops;
+
+/// <summary>The shared part of this feature: the commands and events that cross the network.</summary>
+public sealed class ShopsModule : IGameModule
+{
+    /// <inheritdoc />
+    public void Configure(GameBuilder game)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        game
+            .AddCommand<BuyItem>()
+            .AddCommand<SellItem>()
+            .AddEvent<ShopOpenedEvent>()
+            .AddEvent<ShopClosedEvent>()
+            .AddEvent<ShopPurchaseEvent>()
+            .AddEvent<ShopSaleEvent>();
+    }
+}

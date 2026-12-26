@@ -450,7 +450,7 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
             character.Key,
             handle,
             new SnapshotSender(actor.Frames, transport),
-            new GameplayEventEmitter(actor.Frames, observer, characterKey: character.Key),
+            new GameplayEventEmitter(actor.Frames),
             observer)
         {
             BaseRadiusChunks = observer.Policy.RadiusChunks,

@@ -6,7 +6,6 @@ using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
-using CryBits.Networking.Commands;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
@@ -281,15 +280,11 @@ public sealed class SnapshotBuilder
         }
 
         var response = new KeyframeResponseMessage(request.ZoneId, draft.Sequence, draft.Result.Payload);
-        if (!GameplayEventSender.Instance.TryEncodeKeyframe(
-                GameplayMessageIds.KeyframeResponse,
-                response,
-                out ReadOnlyMemory<byte> payload,
-                out GameplayEventSendError sendError))
+        if (!KeyframeFrame.TryEncode(response, out ReadOnlyMemory<byte> payload))
         {
             return KeyframeResponseResult.Fail(
                 KeyframeResponseErrorCode.Invariant,
-                sendError.ToString());
+                "The keyframe response could not be written.");
         }
 
         Commit(observer, ledger, in draft);

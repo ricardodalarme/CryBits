@@ -1,3 +1,7 @@
+using CryBits.Core.Time;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Combat;
+using CryBits.Testing;
 using CryBits.Client;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
@@ -205,7 +209,7 @@ public sealed class LiveSessionTests
         Assert.True((await session.Commands.SendChatAsync("two", TestContext.Current.CancellationToken)).Succeeded);
 
         FakeClientConnection.SentFrame[] chats = connection.Sends
-            .Where(frame => frame.MessageId == MessageIds.Chat)
+            .Where(frame => frame.MessageId == MessageIds.ModuleCommand)
             .ToArray();
 
         Assert.Equal(2, chats.Length);
@@ -214,8 +218,8 @@ public sealed class LiveSessionTests
 
         for (var index = 0; index < chats.Length; index++)
         {
-            Assert.True(MessageRegistry.TryRead(MessageIds.Chat, chats[index].Payload, out object? decoded));
-            var chat = Assert.IsType<Chat>(decoded);
+            Assert.True(MessageRegistry.TryRead(MessageIds.ModuleCommand, chats[index].Payload, out object? decoded));
+            var chat = Assert.IsType<ModuleCommand>(decoded);
             Assert.Equal(chats[index].Sequence, chat.Sequence);
         }
     }
@@ -254,9 +258,10 @@ public sealed class LiveSessionTests
         LiveClientSession session = await ActiveSessionAsync(factory, connection);
 
         connection.Enqueue(
-            MessageIds.DamageDealt,
+            MessageIds.ModuleEvent,
             MessageChannel.Control,
-            new DamageDealt(1, 2, 17, Critical: true, Tick: 3));
+            ModuleFrames.Event(new DamageDealtEvent(
+                new EntityHandle(1, 1), new EntityHandle(2, 1), 17, Critical: true, new Tick(3))));
 
 
         ClientEventReader reader = session.Runtime.Events.Subscribe();
@@ -305,13 +310,14 @@ public sealed class LiveSessionTests
         ClientEventReader reader = session.Runtime.Events.Subscribe();
 
         connection.Enqueue(
-            MessageIds.DialogueShown,
+            MessageIds.ModuleEvent,
             MessageChannel.Control,
-            new DialogueShown(alias, speaker, dialogue, Node: 2, Choices: 41, Tick: 12));
+            ModuleFrames.Event(new DialogueShownEvent(
+                new EntityHandle(alias, 1), new(speaker), new(dialogue), 2, 41, new Tick(12))));
         connection.Enqueue(
-            MessageIds.DialogueClosed,
+            MessageIds.ModuleEvent,
             MessageChannel.Control,
-            new DialogueClosed(alias, Tick: 13));
+            ModuleFrames.Event(new DialogueClosedEvent(new EntityHandle(alias, 1), new Tick(13))));
 
         await WaitUntilAsync(
             () =>

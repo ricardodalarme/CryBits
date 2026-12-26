@@ -1,3 +1,4 @@
+using CryBits.Testing;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Networking.Messages;
@@ -105,15 +106,17 @@ public sealed class AliasExhaustionTests
         _ = manager.SyncFrom(session, state, zone.World.Read<Position>(player));
         _ = manager.Query(session, visible);
 
-        var decoder = new GameplayCommandMessageDecoder(manager);
+        var decoder = new GameplayCommandMessageDecoder(
+            manager,
+            new ModuleCommandDecoder(CryBits.Simulation.Modules.RpgServer.CreateDefaultGame()));
         var frame = new CryBits.Server.Ingress.CommandFrame(
             session,
             zone.Id,
             player,
             1,
             MessageChannel.Commands,
-            MessageIds.PartyLeave,
-            EncodePartyLeave(0, 1));
+            MessageIds.ModuleCommand,
+            EncodeLeave(0, 1));
 
         // The command cannot name an actor alias the session holds, so ingress turns this into an
         // Unauthorized rejection instead of silently accepting a command from a hidden player.
@@ -125,12 +128,12 @@ public sealed class AliasExhaustionTests
             exception.Reason);
     }
 
-    private static byte[] EncodePartyLeave(uint actor, uint sequence)
+    private static byte[] EncodeLeave(uint actor, uint sequence)
     {
         var buffer = new System.Buffers.ArrayBufferWriter<byte>();
         Assert.True(MessageRegistry.TryWrite(
-            MessageIds.PartyLeave,
-            new PartyLeave(actor, sequence),
+            MessageIds.ModuleCommand,
+            ModuleFrames.Command(actor, sequence, new CryBits.Contracts.Party.LeaveParty()),
             buffer));
         return buffer.WrittenSpan.ToArray();
     }

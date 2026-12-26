@@ -1,5 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Contracts.Modules;
 
 namespace CryBits.Contracts.Trade;
 
@@ -19,7 +20,8 @@ namespace CryBits.Contracts.Trade;
 /// The durable identities gate delivery to the two participants; the handles only let each participant's
 /// observer resolve the partner alias the wire payload names.
 /// </remarks>
-public readonly record struct TradeCommittedEvent(
+[Event("rpg.trade_committed")]
+public readonly partial record struct TradeCommittedEvent(
     EntityHandle A,
     EntityHandle B,
     EntityKey ParticipantA,

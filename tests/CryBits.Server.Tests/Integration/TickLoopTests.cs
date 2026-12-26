@@ -1,3 +1,4 @@
+using CryBits.Testing;
 using CryBits.Contracts.Movement;
 using System.Buffers;
 using CryBits.Core.Ids;
@@ -341,14 +342,11 @@ public sealed class TickLoopTests
 
         Assert.True(harness.Host.Observers.TryGetEmitter(session.Id, out GameplayEventEmitter emitter));
 
-        var chat = new CryBits.Contracts.Chat.ChatMessageEvent(
-            player,
-            CryBits.Contracts.Chat.ChatChannel.Local,
-            CryBits.Core.Collections.FixedString256.From("hello"),
-            harness.CurrentTick);
+        var line = ModuleFrames.Event(new CryBits.Contracts.Chat.ChatLine(
+            player, CryBits.Contracts.Chat.ChatChannel.Local, "hello", harness.CurrentTick));
 
-        Assert.True(await emitter.EmitAsync(chat, TestContext.Current.CancellationToken));
-        Assert.True(await emitter.EmitAsync(chat, TestContext.Current.CancellationToken));
+        Assert.True(await emitter.EmitModuleAsync(line, TestContext.Current.CancellationToken));
+        Assert.True(await emitter.EmitModuleAsync(line, TestContext.Current.CancellationToken));
 
         // One counter per channel lives in SessionFrames; the emitter never owns a sequence of its own.
         uint[] sequences = [.. session.ControlFrames

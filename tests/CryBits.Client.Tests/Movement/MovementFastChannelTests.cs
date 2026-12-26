@@ -1,3 +1,20 @@
+using CryBits.Core.Time;
+using CryBits.Contracts.Modules.Wire;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Common;
+using CryBits.Testing;
+using CryBits.Contracts.Statuses;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Events;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Trade;
+using CryBits.Contracts.Party;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Shops;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Prediction;
@@ -130,7 +147,7 @@ public sealed class MovementFastChannelTests
         Assert.Equal(ChannelKind.Commands, action.Channel);
         FrameReadResult frame = FrameCodec.Read(new ReadOnlySequence<byte>(action.Payload));
         Assert.True(frame.Success);
-        Assert.Equal(MessageIds.UseItem, frame.Header.MessageId);
+        Assert.Equal(MessageIds.ModuleCommand, frame.Header.MessageId);
 
         // Redundant frames never exceed the packet's fast-channel budget and never carry duplicates beyond the window.
         Assert.All(

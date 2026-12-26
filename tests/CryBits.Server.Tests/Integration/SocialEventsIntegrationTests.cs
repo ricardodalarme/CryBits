@@ -1,3 +1,4 @@
+using CryBits.Testing;
 using CryBits.Contracts.Characters;
 using CryBits.Contracts.Maps;
 using CryBits.Contracts.Party;
@@ -49,75 +50,75 @@ public sealed class SocialEventsIntegrationTests
         harness.Tick();
 
         // Alice invites Bob: only Bob is told, and the event names Alice as the inviter.
-        Queue(harness, aliceSession, 1, MessageIds.PartyInvite, new PartyInvite(
+        Queue(harness, aliceSession, 1, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, aliceSession, alice).Value,
             1,
-            AliasOf(harness, aliceSession, bob).Value));
+            new InviteToParty(new EntityHandle(AliasOf(harness, aliceSession, bob).Value, 1))));
         TickResult inviteTick = harness.Tick();
         Assert.Equal(1, inviteTick.CommandsAccepted);
 
         var invited = SinglePartyEvent(bobSession, PartyChangeKind.Invited);
-        Assert.Equal(BobKey.Value, invited.Entity);
-        Assert.Equal(AliceKey.Value, invited.Leader);
+        Assert.Equal(BobKey, invited.Entity);
+        Assert.Equal(AliceKey, invited.Leader);
         Assert.DoesNotContain(PartyEvents(aliceSession), change => change.Kind == PartyChangeKind.Invited);
 
         // Bob accepts: both receive Joined facts and the full roster with names and vitals.
-        Queue(harness, bobSession, 1, MessageIds.PartyAccept, new PartyAccept(
+        Queue(harness, bobSession, 1, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, bobSession, bob).Value,
             1,
-            AliasOf(harness, bobSession, alice).Value));
+            new AcceptParty(new EntityHandle(AliasOf(harness, bobSession, alice).Value, 1))));
         TickResult acceptTick = harness.Tick();
         Assert.Equal(1, acceptTick.CommandsAccepted);
         Assert.True(parties.TryGetParty(BobKey, out var party));
         Assert.Equal(AliceKey, party.Leader);
 
-        PartyChanged joined = PartyEvents(bobSession).Last(change =>
-            change.Kind == PartyChangeKind.Joined && change.Entity == BobKey.Value);
-        Assert.Equal(BobKey.Value, joined.Entity);
-        Assert.Equal(AliceKey.Value, joined.Leader);
+        PartyChangedEvent joined = PartyEvents(bobSession).Last(change =>
+            change.Kind == PartyChangeKind.Joined && change.Entity == BobKey);
+        Assert.Equal(BobKey, joined.Entity);
+        Assert.Equal(AliceKey, joined.Leader);
         Assert.Contains(PartyEvents(aliceSession), change => change.Kind == PartyChangeKind.Joined);
 
-        PartyRoster aliceRoster = Assert.Single(SocialEvents<PartyRoster>(aliceSession, MessageIds.PartyRoster));
-        PartyRoster bobRoster = Assert.Single(SocialEvents<PartyRoster>(bobSession, MessageIds.PartyRoster));
+        PartyRosterNotice aliceRoster = Assert.Single(ModuleFrames.Read<PartyRosterNotice>(aliceSession.ControlFrames));
+        PartyRosterNotice bobRoster = Assert.Single(ModuleFrames.Read<PartyRosterNotice>(bobSession.ControlFrames));
         Assert.Equal(party.Id.Value, aliceRoster.Party);
-        Assert.Equal(AliceKey.Value, aliceRoster.Leader);
+        Assert.Equal(AliceKey, aliceRoster.Leader);
         Assert.Equal(2, aliceRoster.Members.Length);
-        Assert.Contains(aliceRoster.Members, member => member.Character == AliceKey.Value && member.Name == "Alice" && member.Hp == 100 && member.MaxHp == 100);
-        Assert.Contains(aliceRoster.Members, member => member.Character == BobKey.Value && member.Name == "Bob" && member.Hp == 100 && member.MaxHp == 100);
+        Assert.Contains(aliceRoster.Members, member => member.Character == AliceKey && member.Name == "Alice" && member.Hp == 100 && member.MaxHp == 100);
+        Assert.Contains(aliceRoster.Members, member => member.Character == BobKey && member.Name == "Bob" && member.Hp == 100 && member.MaxHp == 100);
         Assert.Equal(party.Id.Value, bobRoster.Party);
         Assert.Equal(2, bobRoster.Members.Length);
 
         // Bob leaves the two-member party: Bob is told Left, Alice (the remaining member) is told Disbanded.
-        Queue(harness, bobSession, 2, MessageIds.PartyLeave, new PartyLeave(OwnAlias(harness, bobSession, bob).Value, 2));
+        Queue(harness, bobSession, 2, MessageIds.ModuleCommand, ModuleFrames.Command(OwnAlias(harness, bobSession, bob).Value, 2, new LeaveParty()));
         TickResult leaveTick = harness.Tick();
         Assert.Equal(1, leaveTick.CommandsAccepted);
         Assert.Equal(0, parties.ActivePartyCount);
 
-        PartyChanged left = PartyEvents(bobSession).Last(change => change.Kind == PartyChangeKind.Left);
-        Assert.Equal(BobKey.Value, left.Entity);
-        PartyChanged disbanded = PartyEvents(aliceSession).Last(change => change.Kind == PartyChangeKind.Disbanded);
-        Assert.Equal(AliceKey.Value, disbanded.Entity);
+        PartyChangedEvent left = PartyEvents(bobSession).Last(change => change.Kind == PartyChangeKind.Left);
+        Assert.Equal(BobKey, left.Entity);
+        PartyChangedEvent disbanded = PartyEvents(aliceSession).Last(change => change.Kind == PartyChangeKind.Disbanded);
+        Assert.Equal(AliceKey, disbanded.Entity);
         Assert.False(parties.TryGetParty(AliceKey, out _));
 
         // The roster is never re-sent to a player who is no longer on it.
         Assert.All(
-            SocialEvents<PartyRoster>(aliceSession, MessageIds.PartyRoster),
+            ModuleFrames.Read<PartyRosterNotice>(aliceSession.ControlFrames),
             roster => Assert.NotEmpty(roster.Members));
 
         // Alice invites again and Bob declines by leaving: both are told about the decline.
-        Queue(harness, aliceSession, 2, MessageIds.PartyInvite, new PartyInvite(
+        Queue(harness, aliceSession, 2, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, aliceSession, alice).Value,
             2,
-            AliasOf(harness, aliceSession, bob).Value));
+            new InviteToParty(new EntityHandle(AliasOf(harness, aliceSession, bob).Value, 1))));
         harness.Tick();
-        Queue(harness, bobSession, 3, MessageIds.PartyLeave, new PartyLeave(OwnAlias(harness, bobSession, bob).Value, 3));
+        Queue(harness, bobSession, 3, MessageIds.ModuleCommand, ModuleFrames.Command(OwnAlias(harness, bobSession, bob).Value, 3, new LeaveParty()));
         TickResult declineTick = harness.Tick();
         Assert.Equal(1, declineTick.CommandsAccepted);
         Assert.Equal(0, parties.PendingInviteCount);
 
-        PartyChanged declinedForAlice = SinglePartyEvent(aliceSession, PartyChangeKind.Declined);
-        Assert.Equal(BobKey.Value, declinedForAlice.Entity);
-        Assert.Equal(AliceKey.Value, declinedForAlice.Leader);
+        PartyChangedEvent declinedForAlice = SinglePartyEvent(aliceSession, PartyChangeKind.Declined);
+        Assert.Equal(BobKey, declinedForAlice.Entity);
+        Assert.Equal(AliceKey, declinedForAlice.Leader);
         Assert.Contains(PartyEvents(bobSession), change => change.Kind == PartyChangeKind.Declined);
     }
 
@@ -140,97 +141,93 @@ public sealed class SocialEventsIntegrationTests
         harness.Tick();
 
         // Alice opens the trade: both participants learn the partner identity.
-        Queue(harness, aliceSession, 1, MessageIds.TradeInvite, new TradeInvite(
+        Queue(harness, aliceSession, 1, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, aliceSession, alice).Value,
             1,
-            AliasOf(harness, aliceSession, bob).Value));
+            new InviteToTrade(new EntityHandle(AliasOf(harness, aliceSession, bob).Value, 1))));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
 
-        TradeUpdated aliceInvite = Assert.Single(SocialEvents<TradeUpdated>(aliceSession, MessageIds.TradeUpdated));
-        Assert.Equal(BobKey.Value, aliceInvite.Partner);
+        TradeUpdatedEvent aliceInvite = Assert.Single(ModuleFrames.Read<TradeUpdatedEvent>(aliceSession.ControlFrames));
+        Assert.Equal(BobKey, aliceInvite.ParticipantB);
         Assert.Equal(TradeChangeKind.Invited, aliceInvite.Change);
-        TradeUpdated bobInvite = Assert.Single(SocialEvents<TradeUpdated>(bobSession, MessageIds.TradeUpdated));
-        Assert.Equal(AliceKey.Value, bobInvite.Partner);
+        TradeUpdatedEvent bobInvite = Assert.Single(ModuleFrames.Read<TradeUpdatedEvent>(bobSession.ControlFrames));
+        Assert.Equal(AliceKey, bobInvite.ParticipantB);
         Assert.Equal(TradeChangeKind.Invited, bobInvite.Change);
 
         // Alice offers one item: both see Alice's offer on the correct side.
-        Queue(harness, aliceSession, 2, MessageIds.TradeOffer, new TradeOffer(
+        Queue(harness, aliceSession, 2, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, aliceSession, alice).Value,
             2,
-            AliasOf(harness, aliceSession, bob).Value,
-            0,
-            1));
+            new OfferTrade(new EntityHandle(AliasOf(harness, aliceSession, bob).Value, 1), 0, 1)));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
 
-        TradeUpdated aliceOffer = SocialEvents<TradeUpdated>(aliceSession, MessageIds.TradeUpdated).Last();
+        TradeUpdatedEvent aliceOffer = ModuleFrames.Read<TradeUpdatedEvent>(aliceSession.ControlFrames).Last();
         Assert.Equal(TradeChangeKind.OfferChanged, aliceOffer.Change);
-        Assert.Single(aliceOffer.OwnOffers);
-        Assert.Empty(aliceOffer.PartnerOffers);
+        Assert.Single(Offers(aliceOffer.OffersA, aliceOffer.OfferCountA));
+        Assert.Empty(Offers(aliceOffer.OffersB, aliceOffer.OfferCountB));
         Assert.Equal(1, aliceOffer.Version);
 
-        TradeUpdated bobOffer = SocialEvents<TradeUpdated>(bobSession, MessageIds.TradeUpdated).Last();
+        TradeUpdatedEvent bobOffer = ModuleFrames.Read<TradeUpdatedEvent>(bobSession.ControlFrames).Last();
         Assert.Equal(TradeChangeKind.OfferChanged, bobOffer.Change);
-        Assert.Empty(bobOffer.OwnOffers);
-        TradeOfferSnapshot partnerOffer = Assert.Single(bobOffer.PartnerOffers);
+        Assert.Empty(Offers(bobOffer.OffersA, bobOffer.OfferCountA));
+        TradeOfferSnapshot partnerOffer = Assert.Single(Offers(bobOffer.OffersB, bobOffer.OfferCountB));
         Assert.Equal(0, partnerOffer.InventorySlot);
         Assert.Equal(ReplicationTestKit.ItemId.Value, partnerOffer.Item);
         Assert.Equal(1, partnerOffer.Amount);
 
         // Bob offers too: both sides' offers are carried in the update.
-        Queue(harness, bobSession, 1, MessageIds.TradeOffer, new TradeOffer(
+        Queue(harness, bobSession, 1, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, bobSession, bob).Value,
             1,
-            AliasOf(harness, bobSession, alice).Value,
-            0,
-            1));
+            new OfferTrade(new EntityHandle(AliasOf(harness, bobSession, alice).Value, 1), 0, 1)));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
-        TradeUpdated bobBothOffers = SocialEvents<TradeUpdated>(bobSession, MessageIds.TradeUpdated).Last();
-        Assert.Single(bobBothOffers.OwnOffers);
-        Assert.Single(bobBothOffers.PartnerOffers);
+        TradeUpdatedEvent bobBothOffers = ModuleFrames.Read<TradeUpdatedEvent>(bobSession.ControlFrames).Last();
+        Assert.Single(Offers(bobBothOffers.OffersA, bobBothOffers.OfferCountA));
+        Assert.Single(Offers(bobBothOffers.OffersB, bobBothOffers.OfferCountB));
         Assert.Equal(2, bobBothOffers.Version);
 
         // Alice confirms first: her side says own confirmed, Bob's says partner confirmed.
-        Queue(harness, aliceSession, 3, MessageIds.TradeConfirm, new TradeConfirm(
+        Queue(harness, aliceSession, 3, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, aliceSession, alice).Value,
             3,
-            AliasOf(harness, aliceSession, bob).Value));
+            new ConfirmTrade(new EntityHandle(AliasOf(harness, aliceSession, bob).Value, 1), TradeConfirmCommand.CurrentOfferVersion)));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
-        TradeUpdated aliceConfirm = SocialEvents<TradeUpdated>(aliceSession, MessageIds.TradeUpdated).Last();
+        TradeUpdatedEvent aliceConfirm = ModuleFrames.Read<TradeUpdatedEvent>(aliceSession.ControlFrames).Last();
         Assert.Equal(TradeChangeKind.Confirmed, aliceConfirm.Change);
-        Assert.True(aliceConfirm.OwnConfirmed);
-        Assert.False(aliceConfirm.PartnerConfirmed);
-        TradeUpdated bobWait = SocialEvents<TradeUpdated>(bobSession, MessageIds.TradeUpdated).Last();
-        Assert.False(bobWait.OwnConfirmed);
-        Assert.True(bobWait.PartnerConfirmed);
+        Assert.True(aliceConfirm.ConfirmedA);
+        Assert.False(aliceConfirm.ConfirmedB);
+        TradeUpdatedEvent bobWait = ModuleFrames.Read<TradeUpdatedEvent>(bobSession.ControlFrames).Last();
+        Assert.False(bobWait.ConfirmedA);
+        Assert.True(bobWait.ConfirmedB);
 
         // Bob confirms: both receive the committed fact and the final state closes.
         int bobFramesBeforeCommit = bobSession.ControlFrames.Count;
-        Queue(harness, bobSession, 2, MessageIds.TradeConfirm, new TradeConfirm(
+        Queue(harness, bobSession, 2, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, bobSession, bob).Value,
             2,
-            AliasOf(harness, bobSession, alice).Value));
+            new ConfirmTrade(new EntityHandle(AliasOf(harness, bobSession, alice).Value, 1), TradeConfirmCommand.CurrentOfferVersion)));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
 
         // The confirmed update must be framed before the commit fact, so the client applies it and then
         // clears the window instead of reopening it on a late update.
         List<ushort> commitTick = FrameIds(bobSession).Skip(bobFramesBeforeCommit).ToList();
-        int confirmedFrame = commitTick.IndexOf(MessageIds.TradeUpdated);
-        int committedFrame = commitTick.IndexOf(MessageIds.TradeCommitted);
+        int confirmedFrame = commitTick.IndexOf(ModuleFrames.EventNumber<TradeUpdatedEvent>());
+        int committedFrame = commitTick.IndexOf(ModuleFrames.EventNumber<TradeCommittedEvent>());
         Assert.True(confirmedFrame >= 0, "the confirmed update frame is missing");
         Assert.True(committedFrame > confirmedFrame, "TradeCommitted was framed before TradeUpdated");
-        Assert.DoesNotContain(MessageIds.TradeUpdated, commitTick.Skip(committedFrame + 1));
+        Assert.DoesNotContain(ModuleFrames.EventNumber<TradeUpdatedEvent>(), commitTick.Skip(committedFrame + 1));
 
-        TradeUpdated aliceBothConfirmed = SocialEvents<TradeUpdated>(aliceSession, MessageIds.TradeUpdated).Last();
+        TradeUpdatedEvent aliceBothConfirmed = ModuleFrames.Read<TradeUpdatedEvent>(aliceSession.ControlFrames).Last();
         Assert.Equal(TradeChangeKind.Confirmed, aliceBothConfirmed.Change);
-        Assert.True(aliceBothConfirmed.OwnConfirmed);
-        Assert.True(aliceBothConfirmed.PartnerConfirmed);
-        TradeUpdated bobBothConfirmed = SocialEvents<TradeUpdated>(bobSession, MessageIds.TradeUpdated).Last();
+        Assert.True(aliceBothConfirmed.ConfirmedA);
+        Assert.True(aliceBothConfirmed.ConfirmedB);
+        TradeUpdatedEvent bobBothConfirmed = ModuleFrames.Read<TradeUpdatedEvent>(bobSession.ControlFrames).Last();
         Assert.Equal(TradeChangeKind.Confirmed, bobBothConfirmed.Change);
-        Assert.True(bobBothConfirmed.OwnConfirmed);
-        Assert.True(bobBothConfirmed.PartnerConfirmed);
+        Assert.True(bobBothConfirmed.ConfirmedA);
+        Assert.True(bobBothConfirmed.ConfirmedB);
 
-        Assert.Single(SocialEvents<TradeCommitted>(aliceSession, MessageIds.TradeCommitted));
-        Assert.Single(SocialEvents<TradeCommitted>(bobSession, MessageIds.TradeCommitted));
+        Assert.Single(ModuleFrames.Read<TradeCommittedEvent>(aliceSession.ControlFrames));
+        Assert.Single(ModuleFrames.Read<TradeCommittedEvent>(bobSession.ControlFrames));
     }
 
     [Fact]
@@ -254,59 +251,55 @@ public sealed class SocialEventsIntegrationTests
         harness.Tick();
 
         // Party invite and accept between Alice and Bob.
-        Queue(harness, aliceSession, 1, MessageIds.PartyInvite, new PartyInvite(
+        Queue(harness, aliceSession, 1, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, aliceSession, alice).Value,
             1,
-            AliasOf(harness, aliceSession, bob).Value));
+            new InviteToParty(new EntityHandle(AliasOf(harness, aliceSession, bob).Value, 1))));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
-        Queue(harness, bobSession, 1, MessageIds.PartyAccept, new PartyAccept(
+        Queue(harness, bobSession, 1, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, bobSession, bob).Value,
             1,
-            AliasOf(harness, bobSession, alice).Value));
+            new AcceptParty(new EntityHandle(AliasOf(harness, bobSession, alice).Value, 1))));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
 
         // Trade invite and offer between Alice and Bob.
-        Queue(harness, aliceSession, 2, MessageIds.TradeInvite, new TradeInvite(
+        Queue(harness, aliceSession, 2, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, aliceSession, alice).Value,
             2,
-            AliasOf(harness, aliceSession, bob).Value));
+            new InviteToTrade(new EntityHandle(AliasOf(harness, aliceSession, bob).Value, 1))));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
-        Queue(harness, aliceSession, 3, MessageIds.TradeOffer, new TradeOffer(
+        Queue(harness, aliceSession, 3, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, aliceSession, alice).Value,
             3,
-            AliasOf(harness, aliceSession, bob).Value,
-            0,
-            1));
+            new OfferTrade(new EntityHandle(AliasOf(harness, aliceSession, bob).Value, 1), 0, 1)));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
-        Queue(harness, bobSession, 2, MessageIds.TradeOffer, new TradeOffer(
+        Queue(harness, bobSession, 2, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, bobSession, bob).Value,
             2,
-            AliasOf(harness, bobSession, alice).Value,
-            0,
-            1));
+            new OfferTrade(new EntityHandle(AliasOf(harness, bobSession, alice).Value, 1), 0, 1)));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
-        Queue(harness, aliceSession, 4, MessageIds.TradeConfirm, new TradeConfirm(
+        Queue(harness, aliceSession, 4, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, aliceSession, alice).Value,
             4,
-            AliasOf(harness, aliceSession, bob).Value));
+            new ConfirmTrade(new EntityHandle(AliasOf(harness, aliceSession, bob).Value, 1), TradeConfirmCommand.CurrentOfferVersion)));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
-        Queue(harness, bobSession, 3, MessageIds.TradeConfirm, new TradeConfirm(
+        Queue(harness, bobSession, 3, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, bobSession, bob).Value,
             3,
-            AliasOf(harness, bobSession, alice).Value));
+            new ConfirmTrade(new EntityHandle(AliasOf(harness, bobSession, alice).Value, 1), TradeConfirmCommand.CurrentOfferVersion)));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
 
         // The participant sessions got their events; the bystander saw none of the addressed ones.
         Assert.NotEmpty(PartyEvents(aliceSession));
         Assert.NotEmpty(PartyEvents(bobSession));
-        Assert.NotEmpty(SocialEvents<PartyRoster>(aliceSession, MessageIds.PartyRoster));
-        Assert.NotEmpty(SocialEvents<TradeUpdated>(aliceSession, MessageIds.TradeUpdated));
-        Assert.Single(SocialEvents<TradeCommitted>(aliceSession, MessageIds.TradeCommitted));
-        Assert.Single(SocialEvents<TradeCommitted>(bobSession, MessageIds.TradeCommitted));
-        Assert.Empty(SocialEvents<PartyChanged>(charlieSession, MessageIds.PartyChanged));
-        Assert.Empty(SocialEvents<PartyRoster>(charlieSession, MessageIds.PartyRoster));
-        Assert.Empty(SocialEvents<TradeUpdated>(charlieSession, MessageIds.TradeUpdated));
-        Assert.Empty(SocialEvents<TradeCommitted>(charlieSession, MessageIds.TradeCommitted));
+        Assert.NotEmpty(ModuleFrames.Read<PartyRosterNotice>(aliceSession.ControlFrames));
+        Assert.NotEmpty(ModuleFrames.Read<TradeUpdatedEvent>(aliceSession.ControlFrames));
+        Assert.Single(ModuleFrames.Read<TradeCommittedEvent>(aliceSession.ControlFrames));
+        Assert.Single(ModuleFrames.Read<TradeCommittedEvent>(bobSession.ControlFrames));
+        Assert.Empty(ModuleFrames.Read<PartyChangedEvent>(charlieSession.ControlFrames));
+        Assert.Empty(ModuleFrames.Read<PartyRosterNotice>(charlieSession.ControlFrames));
+        Assert.Empty(ModuleFrames.Read<TradeUpdatedEvent>(charlieSession.ControlFrames));
+        Assert.Empty(ModuleFrames.Read<TradeCommittedEvent>(charlieSession.ControlFrames));
     }
 
     [Fact]
@@ -326,17 +319,15 @@ public sealed class SocialEventsIntegrationTests
         JoinedSession bobSession = await harness.JoinAsync(record: Record("Bob", 2), key: BobKey);
         harness.Tick();
 
-        Queue(harness, aliceSession, 1, MessageIds.TradeInvite, new TradeInvite(
+        Queue(harness, aliceSession, 1, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, aliceSession, alice).Value,
             1,
-            AliasOf(harness, aliceSession, bob).Value));
+            new InviteToTrade(new EntityHandle(AliasOf(harness, aliceSession, bob).Value, 1))));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
-        Queue(harness, aliceSession, 2, MessageIds.TradeOffer, new TradeOffer(
+        Queue(harness, aliceSession, 2, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, aliceSession, alice).Value,
             2,
-            AliasOf(harness, aliceSession, bob).Value,
-            0,
-            1));
+            new OfferTrade(new EntityHandle(AliasOf(harness, aliceSession, bob).Value, 1), 0, 1)));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
 
         // Bob disconnects, leaves the session manager, and his entity is released before the tick runs.
@@ -349,13 +340,13 @@ public sealed class SocialEventsIntegrationTests
         Assert.Equal(1, harness.Host.ObserverCount);
         Assert.False(harness.LiveZone.World.Entities.IsAlive(bob));
 
-        TradeUpdated closed = SocialEvents<TradeUpdated>(aliceSession, MessageIds.TradeUpdated).Last();
+        TradeUpdatedEvent closed = ModuleFrames.Read<TradeUpdatedEvent>(aliceSession.ControlFrames).Last();
         Assert.Equal(TradeChangeKind.Closed, closed.Change);
-        Assert.Equal(BobKey.Value, closed.Partner);
-        Assert.Empty(closed.OwnOffers);
-        Assert.Empty(closed.PartnerOffers);
-        Assert.False(closed.OwnConfirmed);
-        Assert.False(closed.PartnerConfirmed);
+        Assert.Equal(BobKey, closed.ParticipantB);
+        Assert.Empty(Offers(closed.OffersA, closed.OfferCountA));
+        Assert.Empty(Offers(closed.OffersB, closed.OfferCountB));
+        Assert.False(closed.ConfirmedA);
+        Assert.False(closed.ConfirmedB);
     }
 
     [Fact]
@@ -375,10 +366,10 @@ public sealed class SocialEventsIntegrationTests
         JoinedSession bobSession = await harness.JoinAsync(record: Record("Bob", 2), key: BobKey);
         harness.Tick();
 
-        Queue(harness, aliceSession, 1, MessageIds.TradeInvite, new TradeInvite(
+        Queue(harness, aliceSession, 1, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, aliceSession, alice).Value,
             1,
-            AliasOf(harness, aliceSession, bob).Value));
+            new InviteToTrade(new EntityHandle(AliasOf(harness, aliceSession, bob).Value, 1))));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
 
         _ = harness.LiveZone.World.Add(bob, default(ZoneTransfer));
@@ -393,11 +384,11 @@ public sealed class SocialEventsIntegrationTests
 
         harness.Tick();
 
-        TradeUpdated closed = SocialEvents<TradeUpdated>(aliceSession, MessageIds.TradeUpdated).Last();
+        TradeUpdatedEvent closed = ModuleFrames.Read<TradeUpdatedEvent>(aliceSession.ControlFrames).Last();
         Assert.Equal(TradeChangeKind.Closed, closed.Change);
-        Assert.Equal(BobKey.Value, closed.Partner);
-        Assert.Empty(closed.OwnOffers);
-        Assert.Empty(closed.PartnerOffers);
+        Assert.Equal(BobKey, closed.ParticipantB);
+        Assert.Empty(Offers(closed.OffersA, closed.OfferCountA));
+        Assert.Empty(Offers(closed.OffersB, closed.OfferCountB));
     }
 
     [Fact]
@@ -419,23 +410,23 @@ public sealed class SocialEventsIntegrationTests
         JoinedSession bobSession = await harness.JoinAsync(record: Record("Bob", 2), key: BobKey);
         harness.Tick();
 
-        Queue(harness, aliceSession, 1, MessageIds.PartyInvite, new PartyInvite(
+        Queue(harness, aliceSession, 1, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, aliceSession, alice).Value,
             1,
-            AliasOf(harness, aliceSession, bob).Value));
+            new InviteToParty(new EntityHandle(AliasOf(harness, aliceSession, bob).Value, 1))));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
-        Queue(harness, bobSession, 1, MessageIds.PartyAccept, new PartyAccept(
+        Queue(harness, bobSession, 1, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, bobSession, bob).Value,
             1,
-            AliasOf(harness, bobSession, alice).Value));
+            new AcceptParty(new EntityHandle(AliasOf(harness, bobSession, alice).Value, 1))));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
 
         // An unchanged roster is not re-sent on a later tick.
-        int rostersBeforeIdleTick = SocialEvents<PartyRoster>(aliceSession, MessageIds.PartyRoster).Count;
+        int rostersBeforeIdleTick = ModuleFrames.Read<PartyRosterNotice>(aliceSession.ControlFrames).Count;
         harness.Tick();
         Assert.Equal(
             rostersBeforeIdleTick,
-            SocialEvents<PartyRoster>(aliceSession, MessageIds.PartyRoster).Count);
+            ModuleFrames.Read<PartyRosterNotice>(aliceSession.ControlFrames).Count);
 
         // Bob moves to the second zone: the roster must still resolve his name and vitals from there.
         ZoneState targetZone = harness.World.FindZone(secondZone)!;
@@ -455,14 +446,14 @@ public sealed class SocialEventsIntegrationTests
 
         harness.Tick();
 
-        PartyRoster aliceRoster = SocialEvents<PartyRoster>(aliceSession, MessageIds.PartyRoster).Last();
-        Assert.Equal(AliceKey.Value, aliceRoster.Leader);
+        PartyRosterNotice aliceRoster = ModuleFrames.Read<PartyRosterNotice>(aliceSession.ControlFrames).Last();
+        Assert.Equal(AliceKey, aliceRoster.Leader);
         Assert.Contains(aliceRoster.Members, member =>
-            member.Character == BobKey.Value && member.Name == "Bobby" && member.Hp == 37 && member.MaxHp == 90);
+            member.Character == BobKey && member.Name == "Bobby" && member.Hp == 37 && member.MaxHp == 90);
 
-        PartyRoster bobRoster = SocialEvents<PartyRoster>(bobSession, MessageIds.PartyRoster).Last();
+        PartyRosterNotice bobRoster = ModuleFrames.Read<PartyRosterNotice>(bobSession.ControlFrames).Last();
         Assert.Contains(bobRoster.Members, member =>
-            member.Character == BobKey.Value && member.Name == "Bobby" && member.Hp == 37 && member.MaxHp == 90);
+            member.Character == BobKey && member.Name == "Bobby" && member.Hp == 37 && member.MaxHp == 90);
     }
 
     private static CryBits.Persistence.Models.CharacterRecord Record(string name, int index) =>
@@ -484,50 +475,22 @@ public sealed class SocialEventsIntegrationTests
     private static WireEntityId OwnAlias(RuntimeHarness harness, JoinedSession session, EntityHandle handle) =>
         AliasOf(harness, session, handle);
 
-    private static List<PartyChanged> PartyEvents(JoinedSession session) =>
-        SocialEvents<PartyChanged>(session, MessageIds.PartyChanged);
+    private static List<PartyChangedEvent> PartyEvents(JoinedSession session) =>
+        ModuleFrames.Read<PartyChangedEvent>(session.ControlFrames);
 
-    private static PartyChanged SinglePartyEvent(JoinedSession session, PartyChangeKind kind) =>
+    private static PartyChangedEvent SinglePartyEvent(JoinedSession session, PartyChangeKind kind) =>
         Assert.Single(PartyEvents(session), change => change.Kind == kind);
 
-    private static List<T> SocialEvents<T>(JoinedSession session, ushort messageId)
-        where T : struct
-    {
-        var events = new List<T>();
+    private static TradeOfferSnapshot[] Offers(TradeOfferList offers, int count) =>
+        [.. Enumerable.Range(0, count).Select(index => offers[index])];
 
-        foreach (byte[] frame in session.ControlFrames)
-        {
-            FrameReadResult read = FrameCodec.Read(new ReadOnlySequence<byte>(frame));
-            if (!read.Success || read.Header.MessageId != messageId)
-            {
-                continue;
-            }
-
-            byte[] body = read.Payload.IsSingleSegment ? read.Payload.FirstSpan.ToArray() : read.Payload.ToArray();
-            Assert.True(
-                MessageRegistry.TryRead(messageId, body, out object? message, out var error),
-                error.Detail);
-            events.Add(Assert.IsType<T>(message));
-        }
-
-        return events;
-    }
-
-    private static List<ushort> FrameIds(JoinedSession session)
-    {
-        var ids = new List<ushort>();
-
-        foreach (byte[] frame in session.ControlFrames)
-        {
-            FrameReadResult read = FrameCodec.Read(new ReadOnlySequence<byte>(frame));
-            if (read.Success)
-            {
-                ids.Add(read.Header.MessageId);
-            }
-        }
-
-        return ids;
-    }
+    private static List<ushort> FrameIds(JoinedSession session) =>
+    [
+        .. session.ControlFrames.Select(frame =>
+            ModuleFrames.Is<TradeUpdatedEvent>(frame) ? ModuleFrames.EventNumber<TradeUpdatedEvent>()
+            : ModuleFrames.Is<TradeCommittedEvent>(frame) ? ModuleFrames.EventNumber<TradeCommittedEvent>()
+            : ushort.MaxValue),
+    ];
 
     private sealed class AcceptingSink : ICharacterSnapshotSink
     {

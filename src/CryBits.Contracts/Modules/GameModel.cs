@@ -150,6 +150,10 @@ public sealed class GameModel
         ? (TPart)part
         : throw new ModuleException($"This game has no {typeof(TPart).Name}: no module of that side was added.");
 
+    /// <summary>The part of one side, or <see langword="null"/> when no module of that side was added.</summary>
+    public TPart? FindPart<TPart>()
+        where TPart : class => _parts.TryGetValue(typeof(TPart), out var part) ? (TPart)part : null;
+
     internal void Attach(object part) => _parts.Add(part.GetType(), part);
 
     private static ImmutableArray<string> Describe(

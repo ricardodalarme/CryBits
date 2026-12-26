@@ -1,5 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Contracts.Modules;
 
 namespace CryBits.Contracts.GroundItems;
 
@@ -13,4 +14,5 @@ namespace CryBits.Contracts.GroundItems;
 /// <param name="Entity">The zone-local handle of the entity that dropped the items.</param>
 /// <param name="GroundItem">The zone-local handle of the ground item that was created.</param>
 /// <param name="Tick">The tick at which the items were dropped.</param>
-public readonly record struct ItemDroppedEvent(EntityHandle Entity, EntityHandle GroundItem, Tick Tick);
+[Event("rpg.item_dropped")]
+public readonly partial record struct ItemDroppedEvent(EntityHandle Entity, EntityHandle GroundItem, Tick Tick);

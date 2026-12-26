@@ -1,7 +1,6 @@
 using System.Buffers;
 using System.Collections.Immutable;
 using BenchmarkDotNet.Attributes;
-using CryBits.Contracts.Chat;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Networking.Messages;
@@ -29,11 +28,6 @@ public class MessageBenchmarks
     private byte[] _newMoveBytes = [];
     private byte[] _legacyMoveBytes = [];
 
-    private Chat _newChat;
-    private LegacyChat _legacyChat;
-    private byte[] _newChatBytes = [];
-    private byte[] _legacyChatBytes = [];
-
     private AuthResult _newAuthResult;
     private LegacyAuthResult _legacyAuthResult;
     private byte[] _newAuthResultBytes = [];
@@ -55,20 +49,6 @@ public class MessageBenchmarks
         if (_newMoveBytes.Length != 13 || _legacyMoveBytes.Length != 10)
         {
             throw new InvalidOperationException("The Move layouts changed; update the documented sizes.");
-        }
-
-        _newChat = new Chat(7, 43, ChatChannel.Party, "olá, this is a sample chat line that travels over the wire", "target");
-        _legacyChat = new LegacyChat(7, 43, LegacyChatChannel.Party, _newChat.Message, _newChat.TargetName);
-        _newChatBytes = EncodeNew(in _newChat);
-        _legacyChatBytes = EncodeLegacy(_legacyChat);
-        if (!WireContract.TryRead<Chat>(_newChatBytes, out var newChat) || newChat != _newChat)
-        {
-            throw new InvalidOperationException("The new Chat codec did not round-trip.");
-        }
-
-        if (_newChatBytes.Length != 81 || _legacyChatBytes.Length != 78)
-        {
-            throw new InvalidOperationException("The Chat layouts changed; update the documented sizes.");
         }
 
         var characters = ImmutableArray.CreateBuilder<CharacterSummary>(8);
@@ -150,49 +130,6 @@ public class MessageBenchmarks
     /// <summary>Encodes the new generated Chat message.</summary>
     /// <returns>The encoded size in bytes.</returns>
     [Benchmark]
-    public int Chat_Encode_New()
-    {
-        _buffer.ResetWrittenCount();
-        var writer = new WireWriter(_buffer);
-        Chat.Write(ref writer, in _newChat);
-        return _buffer.WrittenCount;
-    }
-
-    /// <summary>Encodes the old generated Chat message.</summary>
-    /// <returns>The encoded size in bytes.</returns>
-    [Benchmark]
-    public int Chat_Encode_Old()
-    {
-        _buffer.ResetWrittenCount();
-        _legacyChat.WriteTo(_buffer);
-        return _buffer.WrittenCount;
-    }
-
-    /// <summary>Decodes the new generated Chat message.</summary>
-    /// <returns>A checksum of the decoded fields.</returns>
-    [Benchmark]
-    public int Chat_Decode_New()
-    {
-        if (!WireContract.TryRead<Chat>(_newChatBytes, out var value))
-        {
-            return -1;
-        }
-
-        return value.Message.Length + value.TargetName.Length + (int)value.Channel;
-    }
-
-    /// <summary>Decodes the old generated Chat message.</summary>
-    /// <returns>A checksum of the decoded fields.</returns>
-    [Benchmark]
-    public int Chat_Decode_Old()
-    {
-        LegacyChat value = LegacyChat.ReadFrom(_legacyChatBytes);
-        return value.Message.Length + value.TargetName.Length + (int)value.Channel;
-    }
-
-    /// <summary>Encodes the new generated AuthResult message.</summary>
-    /// <returns>The encoded size in bytes.</returns>
-    [Benchmark]
     public int AuthResult_Encode_New()
     {
         _buffer.ResetWrittenCount();
@@ -243,13 +180,6 @@ public class MessageBenchmarks
     }
 
     private byte[] EncodeLegacy(LegacyMove value)
-    {
-        _buffer.ResetWrittenCount();
-        value.WriteTo(_buffer);
-        return _buffer.WrittenSpan.ToArray();
-    }
-
-    private byte[] EncodeLegacy(LegacyChat value)
     {
         _buffer.ResetWrittenCount();
         value.WriteTo(_buffer);

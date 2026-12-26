@@ -337,12 +337,12 @@ public sealed class MapCopySet
 
         var text = content.Localization.TryGet(new LocalizationKey(key), out var localized) ? localized : fallback;
         var payload = new ArrayBufferWriter<byte>(128);
-        if (!MessageRegistry.TryWrite(MessageIds.ChatMessage, new ChatMessage(0, ChatChannel.System, text, 0), payload))
+        if (!MessageRegistry.TryWrite(MessageIds.ServerNotice, new ServerNotice(text), payload))
         {
             return;
         }
 
-        var send = frames.SendAsync(MessageIds.ChatMessage, MessageChannel.Control, payload.WrittenMemory);
+        var send = frames.SendAsync(MessageIds.ServerNotice, MessageChannel.Control, payload.WrittenMemory);
         if (!send.IsCompletedSuccessfully)
         {
             _ = _sends.ObserveAsync(send.AsTask(), session);

@@ -1,5 +1,5 @@
+using CryBits.Networking.Snapshots;
 using CryBits.Networking.Abstractions;
-using CryBits.Networking.Commands;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Messages;
 using CryBits.Server.Sessions;
@@ -130,19 +130,15 @@ public sealed class SnapshotSender
             return ValueTask.FromResult(false);
         }
 
-        var response = new KeyframeResponse(result.Zone.Value, result.SnapshotSequence, result.Payload);
-        if (!GameplayEventSender.Instance.TryEncodeKeyframe(
-                GameplayMessageIds.KeyframeResponse,
-                response,
-                out ReadOnlyMemory<byte> payload,
-                out _))
+        var response = new CryBits.Networking.Messages.KeyframeResponse(result.Zone.Value, result.SnapshotSequence, result.Payload);
+        if (!KeyframeFrame.TryEncode(response, out ReadOnlyMemory<byte> payload))
         {
             return ValueTask.FromResult(false);
         }
 
         ValueTask send = _frames.SendAsync(
-            GameplayMessageIds.KeyframeResponse,
-            GameplayChannels.KeyframeResponse,
+            MessageIds.KeyframeResponse,
+            SnapshotChannels.KeyframeResponse,
             payload,
             cancellationToken);
         return CompleteAsync(send);
@@ -186,8 +182,8 @@ public sealed class SnapshotSender
         }
 
         return _frames.SendAsync(
-            GameplayMessageIds.KeyframeResponse,
-            GameplayChannels.KeyframeResponse,
+            MessageIds.KeyframeResponse,
+            SnapshotChannels.KeyframeResponse,
             result.Payload,
             cancellationToken);
     }

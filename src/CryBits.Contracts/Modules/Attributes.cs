@@ -36,6 +36,12 @@ public sealed class CommandAttribute(string name) : Attribute
 {
     /// <summary>The <c>module.thing</c> name.</summary>
     public string Name => name;
+
+    /// <summary>The most one player may send in a second, or zero for no limit of its own.</summary>
+    public int PerSecond { get; init; }
+
+    /// <summary>Whether a dead player may send it.</summary>
+    public bool WorksWhileDead { get; init; } = true;
 }
 
 /// <summary>Names an event struct: a fact the server reports.</summary>

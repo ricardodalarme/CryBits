@@ -409,13 +409,34 @@ public sealed class ServerIngressTests
         queue.TryEnqueue(IngressTestKit.Command(
             actor.Id,
             1,
-            IngressTestKit.FrameBytes(1, MessageIds.Attack)));
+            IngressTestKit.FrameBytes(1, MessageIds.ModuleCommand)));
 
         var result = ingress.Drain(Tick.Zero);
 
         Assert.Equal(1, result.Rejected);
         Assert.Equal(CommandRejectionReason.Unauthorized, Assert.Single(rejections.Rejections).Reason);
         Assert.Equal(SessionState.Active, actor.State);
+    }
+
+    [Fact]
+    public async Task A_command_over_its_own_limit_is_refused()
+    {
+        var queue = new SessionCommandQueue(16);
+        var actor = await IngressTestKit.CreateActiveSessionAsync(queue);
+        var manager = new TestSessionManager();
+        manager.Live.Add(actor);
+        var rejections = new RecordingRejectionSink();
+        var decoder = new RecordingCommandDecoder { Policy = new CommandPolicy(1, 1, false) };
+        var zone = IngressTestKit.NewZone();
+        zone.World.Create(IngressTestKit.PlayerKey);
+        var ingress = NewIngress(queue, manager, [IngressTestKit.NewPlan(zone)], decoder, null, rejections);
+
+        queue.TryEnqueue(IngressTestKit.Command(actor.Id, 1, IngressTestKit.FrameBytes(1, MessageIds.ModuleCommand)));
+        queue.TryEnqueue(IngressTestKit.Command(actor.Id, 2, IngressTestKit.FrameBytes(2, MessageIds.ModuleCommand)));
+        var result = ingress.Drain(Tick.Zero);
+
+        Assert.Equal(1, result.Accepted);
+        Assert.Equal(CommandRejectionReason.RateLimited, Assert.Single(rejections.Rejections).Reason);
     }
 
     [Fact]

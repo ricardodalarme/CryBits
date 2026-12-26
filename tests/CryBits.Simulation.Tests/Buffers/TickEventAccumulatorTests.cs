@@ -28,6 +28,12 @@ public sealed class TickEventAccumulatorTests
     {
         var world = BufferTestKit.NewWorld();
         var accumulator = new TickEventAccumulator();
+        accumulator.Register<ChatMessageEvent>();
+        accumulator.Register<DamageDealtEvent>();
+        accumulator.Register<EntityDiedEvent>();
+        accumulator.Register<EntityRespawnedEvent>();
+        accumulator.Register<LevelUpEvent>();
+        accumulator.Register<TradeCommittedEvent>();
         var boundary = new BuffersPhaseBoundary(world, accumulator);
         var context = NewContext(world, boundary);
 
@@ -46,6 +52,12 @@ public sealed class TickEventAccumulatorTests
     {
         var world = BufferTestKit.NewWorld();
         var accumulator = new TickEventAccumulator();
+        accumulator.Register<ChatMessageEvent>();
+        accumulator.Register<DamageDealtEvent>();
+        accumulator.Register<EntityDiedEvent>();
+        accumulator.Register<EntityRespawnedEvent>();
+        accumulator.Register<LevelUpEvent>();
+        accumulator.Register<TradeCommittedEvent>();
         var boundary = new BuffersPhaseBoundary(world, accumulator);
 
         var graph = SystemGraph.Build(
@@ -65,6 +77,12 @@ public sealed class TickEventAccumulatorTests
     {
         var world = BufferTestKit.NewWorld();
         var accumulator = new TickEventAccumulator();
+        accumulator.Register<ChatMessageEvent>();
+        accumulator.Register<DamageDealtEvent>();
+        accumulator.Register<EntityDiedEvent>();
+        accumulator.Register<EntityRespawnedEvent>();
+        accumulator.Register<LevelUpEvent>();
+        accumulator.Register<TradeCommittedEvent>();
         var boundary = new BuffersPhaseBoundary(world, accumulator);
         var context = NewContext(world, boundary);
 
@@ -87,6 +105,12 @@ public sealed class TickEventAccumulatorTests
     {
         var world = BufferTestKit.NewWorld();
         var accumulator = new TickEventAccumulator();
+        accumulator.Register<ChatMessageEvent>();
+        accumulator.Register<DamageDealtEvent>();
+        accumulator.Register<EntityDiedEvent>();
+        accumulator.Register<EntityRespawnedEvent>();
+        accumulator.Register<LevelUpEvent>();
+        accumulator.Register<TradeCommittedEvent>();
         var boundary = new BuffersPhaseBoundary(world, accumulator);
 
         var graph = SystemGraph.Build(
@@ -108,6 +132,12 @@ public sealed class TickEventAccumulatorTests
     {
         var world = BufferTestKit.NewWorld();
         var accumulator = new TickEventAccumulator();
+        accumulator.Register<ChatMessageEvent>();
+        accumulator.Register<DamageDealtEvent>();
+        accumulator.Register<EntityDiedEvent>();
+        accumulator.Register<EntityRespawnedEvent>();
+        accumulator.Register<LevelUpEvent>();
+        accumulator.Register<TradeCommittedEvent>();
         var boundary = new BuffersPhaseBoundary(world, accumulator);
 
         var graph = SystemGraph.Build(
@@ -131,6 +161,12 @@ public sealed class TickEventAccumulatorTests
     {
         var world = BufferTestKit.NewWorld();
         var accumulator = new TickEventAccumulator();
+        accumulator.Register<ChatMessageEvent>();
+        accumulator.Register<DamageDealtEvent>();
+        accumulator.Register<EntityDiedEvent>();
+        accumulator.Register<EntityRespawnedEvent>();
+        accumulator.Register<LevelUpEvent>();
+        accumulator.Register<TradeCommittedEvent>();
         var boundary = new BuffersPhaseBoundary(world, accumulator);
 
         var graph = SystemGraph.Build(
@@ -157,6 +193,12 @@ public sealed class TickEventAccumulatorTests
     {
         var world = BufferTestKit.NewWorld();
         var accumulator = new TickEventAccumulator();
+        accumulator.Register<ChatMessageEvent>();
+        accumulator.Register<DamageDealtEvent>();
+        accumulator.Register<EntityDiedEvent>();
+        accumulator.Register<EntityRespawnedEvent>();
+        accumulator.Register<LevelUpEvent>();
+        accumulator.Register<TradeCommittedEvent>();
         var boundary = new BuffersPhaseBoundary(world, accumulator);
 
         var graph = SystemGraph.Build(
@@ -179,6 +221,12 @@ public sealed class TickEventAccumulatorTests
     {
         var world = BufferTestKit.NewWorld();
         var accumulator = new TickEventAccumulator();
+        accumulator.Register<ChatMessageEvent>();
+        accumulator.Register<DamageDealtEvent>();
+        accumulator.Register<EntityDiedEvent>();
+        accumulator.Register<EntityRespawnedEvent>();
+        accumulator.Register<LevelUpEvent>();
+        accumulator.Register<TradeCommittedEvent>();
         var boundary = new BuffersPhaseBoundary(world, accumulator);
 
         // Nothing has opened a phase yet, so the buffer reports phase -1 and holds no generation.
@@ -195,6 +243,12 @@ public sealed class TickEventAccumulatorTests
     {
         var world = BufferTestKit.NewWorld();
         var accumulator = new TickEventAccumulator();
+        accumulator.Register<ChatMessageEvent>();
+        accumulator.Register<DamageDealtEvent>();
+        accumulator.Register<EntityDiedEvent>();
+        accumulator.Register<EntityRespawnedEvent>();
+        accumulator.Register<LevelUpEvent>();
+        accumulator.Register<TradeCommittedEvent>();
         var boundary = new BuffersPhaseBoundary(world, accumulator);
         var context = NewContext(world, boundary);
 
@@ -218,6 +272,12 @@ public sealed class TickEventAccumulatorTests
     {
         var world = BufferTestKit.NewWorld();
         var accumulator = new TickEventAccumulator();
+        accumulator.Register<ChatMessageEvent>();
+        accumulator.Register<DamageDealtEvent>();
+        accumulator.Register<EntityDiedEvent>();
+        accumulator.Register<EntityRespawnedEvent>();
+        accumulator.Register<LevelUpEvent>();
+        accumulator.Register<TradeCommittedEvent>();
         var boundary = new BuffersPhaseBoundary(world, accumulator);
         var context = NewContext(world, boundary);
 
@@ -239,6 +299,12 @@ public sealed class TickEventAccumulatorTests
     {
         var world = BufferTestKit.NewWorld();
         var accumulator = new TickEventAccumulator(capacityPerType: 2);
+        accumulator.Register<ChatMessageEvent>();
+        accumulator.Register<DamageDealtEvent>();
+        accumulator.Register<EntityDiedEvent>();
+        accumulator.Register<EntityRespawnedEvent>();
+        accumulator.Register<LevelUpEvent>();
+        accumulator.Register<TradeCommittedEvent>();
         var boundary = new BuffersPhaseBoundary(world, accumulator);
         var context = NewContext(world, boundary);
 
@@ -265,6 +331,12 @@ public sealed class TickEventAccumulatorTests
     {
         var world = BufferTestKit.NewWorld();
         var accumulator = new TickEventAccumulator();
+        accumulator.Register<ChatMessageEvent>();
+        accumulator.Register<DamageDealtEvent>();
+        accumulator.Register<EntityDiedEvent>();
+        accumulator.Register<EntityRespawnedEvent>();
+        accumulator.Register<LevelUpEvent>();
+        accumulator.Register<TradeCommittedEvent>();
         var boundary = new BuffersPhaseBoundary(world, accumulator);
         var context = NewContext(world, boundary);
 

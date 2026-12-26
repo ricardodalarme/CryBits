@@ -263,7 +263,7 @@ public sealed class ModuleWireBoundaryTests
     {
         var harness = new Harness();
         var frames = new RecordingFrames();
-        var emitter = new GameplayEventEmitter(frames, harness.Observer);
+        var emitter = new GameplayEventEmitter(frames);
         var oversized = new ModuleEvent(
             harness.MineContract,
             0,
@@ -318,6 +318,7 @@ public sealed class ModuleWireBoundaryTests
             }
 
             Accumulator = new TickEventAccumulator();
+            Accumulator.Register<CommandRejectedEvent>();
             Events = new ModuleEventDispatcher(Model);
             Events.RegisterCaptures(Accumulator);
             Boundary = new BuffersPhaseBoundary(Zone.World, Accumulator);

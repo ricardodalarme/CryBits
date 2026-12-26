@@ -1,3 +1,4 @@
+using CryBits.Testing;
 using CryBits.Contracts.Combat;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Maps;
@@ -418,9 +419,7 @@ public sealed class RespawnZoneTransferTests
         Assert.Equal(ChannelKind.Control, cue.Channel);
     }
 
-    private static bool IsVisualCue(byte[] payload) =>
-        FrameCodec.Read(new ReadOnlySequence<byte>(payload)) is { Success: true } read
-        && read.Header.MessageId == MessageIds.VisualCue;
+    private static bool IsVisualCue(byte[] payload) => ModuleFrames.Is<VisualCueEvent>(payload);
 
     private static async Task<(SessionActor Actor, EntityKey Key, EntityHandle WildsHandle)> KillPlayerInWildsAsync(
         OnlineServerHarness harness,

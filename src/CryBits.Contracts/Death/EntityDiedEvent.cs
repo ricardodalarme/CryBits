@@ -1,5 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Contracts.Modules;
 
 namespace CryBits.Contracts.Death;
 
@@ -22,4 +23,5 @@ namespace CryBits.Contracts.Death;
 /// <param name="Entity">The zone-local handle of the entity that died.</param>
 /// <param name="Killer">The entity credited with the kill, or <see langword="null"/> when there is none.</param>
 /// <param name="Tick">The tick at which the entity died.</param>
-public readonly record struct EntityDiedEvent(EntityHandle Entity, EntityHandle? Killer, Tick Tick);
+[Event("rpg.entity_died")]
+public readonly partial record struct EntityDiedEvent(EntityHandle Entity, EntityHandle? Killer, Tick Tick);

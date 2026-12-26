@@ -1,5 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Contracts.Modules;
 
 namespace CryBits.Contracts.Progression;
 
@@ -13,4 +14,5 @@ namespace CryBits.Contracts.Progression;
 /// <param name="Entity">The zone-local handle of the entity that gained experience.</param>
 /// <param name="Amount">The experience awarded.</param>
 /// <param name="Tick">The tick at which the experience was awarded.</param>
-public readonly record struct ExperienceAwardedEvent(EntityHandle Entity, long Amount, Tick Tick);
+[Event("rpg.experience_awarded")]
+public readonly partial record struct ExperienceAwardedEvent(EntityHandle Entity, long Amount, Tick Tick);

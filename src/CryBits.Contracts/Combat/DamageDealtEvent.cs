@@ -1,6 +1,7 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Contracts.Modules;
 
 namespace CryBits.Contracts.Combat;
 
@@ -21,7 +22,8 @@ namespace CryBits.Contracts.Combat;
 /// <param name="Outcome">The visible outcome of the hit.</param>
 /// <param name="ShieldAbsorbed">How much damage was absorbed by shields on the victim.</param>
 /// <param name="Source">What did it.</param>
-public readonly record struct DamageDealtEvent(
+[Event("rpg.damage_dealt")]
+public readonly partial record struct DamageDealtEvent(
     EntityHandle Attacker,
     EntityHandle Victim,
     int Amount,

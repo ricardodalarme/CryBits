@@ -1,3 +1,9 @@
+using CryBits.Contracts.GroundItems;
+using CryBits.Core.Time;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Trade;
+using CryBits.Contracts.Party;
+using CryBits.Testing;
 using CryBits.Client.Inventory;
 using CryBits.Client.Party;
 using CryBits.Client.Trade;
@@ -29,10 +35,10 @@ public sealed class PartyTradeScreenTests
         Assert.True(screens.Get<PartyWindow>().InviteToParty(SocialScreenFixture.Other));
 
         FakeClientConnection.SentFrame frame =
-            await fixture.SingleSentAsync(MessageIds.PartyInvite);
-        Assert.True(MessageRegistry.TryRead(MessageIds.PartyInvite, frame.Payload, out object? decoded));
-        var invite = Assert.IsType<PartyInvite>(decoded);
-        Assert.Equal(SocialScreenFixture.OtherAlias, invite.Target);
+            await fixture.SingleSentAsync<InviteToParty>();
+        var decoded = frame.Payload;
+        var invite = ModuleFrames.ReadCommand<InviteToParty>(decoded);
+        Assert.Equal(SocialScreenFixture.OtherAlias, invite.Target.Index);
 
         await fixture.PumpUntilAsync(
             () => !screens.Get<PartyWindow>().PartyWaiting && screens.Bindings.Values["party.status"]().Contains("Invite sent", StringComparison.Ordinal),
@@ -114,10 +120,10 @@ public sealed class PartyTradeScreenTests
 
         Assert.True(screens.Get<PartyWindow>().AcceptPartyInvite(SocialScreenFixture.Other));
         FakeClientConnection.SentFrame frame =
-            await fixture.SingleSentAsync(MessageIds.PartyAccept);
-        Assert.True(MessageRegistry.TryRead(MessageIds.PartyAccept, frame.Payload, out object? decoded));
-        var accept = Assert.IsType<PartyAccept>(decoded);
-        Assert.Equal(SocialScreenFixture.OtherAlias, accept.Leader);
+            await fixture.SingleSentAsync<AcceptParty>();
+        var decoded = frame.Payload;
+        var accept = ModuleFrames.ReadCommand<AcceptParty>(decoded);
+        Assert.Equal(SocialScreenFixture.OtherAlias, accept.Leader.Index);
 
         await fixture.PumpUntilAsync(
             () => screens.Get<PartyWindow>().PartyMembers.Count == 2 && screens.Get<PartyWindow>().PartyLeader == SocialScreenFixture.Other,
@@ -145,9 +151,9 @@ public sealed class PartyTradeScreenTests
 
         Assert.True(screens.Get<PartyWindow>().LeaveParty());
         FakeClientConnection.SentFrame frame =
-            await fixture.SingleSentAsync(MessageIds.PartyLeave);
-        Assert.True(MessageRegistry.TryRead(MessageIds.PartyLeave, frame.Payload, out object? decoded));
-        Assert.IsType<PartyLeave>(decoded);
+            await fixture.SingleSentAsync<LeaveParty>();
+        var decoded = frame.Payload;
+        ModuleFrames.ReadCommand<LeaveParty>(decoded);
 
         await fixture.PumpUntilAsync(
             () => !screens.Get<PartyWindow>().InParty && screens.Get<PartyWindow>().PartyMembers.Count == 0,
@@ -196,9 +202,9 @@ public sealed class PartyTradeScreenTests
         ScreenList screens = fixture.Screens;
 
         Assert.True(screens.Get<InventoryWindow>().DropItem(0, 2));
-        FakeClientConnection.SentFrame frame = await fixture.SingleSentAsync(MessageIds.DropItem);
-        Assert.True(MessageRegistry.TryRead(MessageIds.DropItem, frame.Payload, out object? decoded));
-        var drop = Assert.IsType<DropItem>(decoded);
+        FakeClientConnection.SentFrame frame = await fixture.SingleSentAsync<DropItem>();
+        var decoded = frame.Payload;
+        var drop = ModuleFrames.ReadCommand<DropItem>(decoded);
         Assert.Equal(0, drop.InventorySlot);
         Assert.Equal(2, drop.Amount);
     }
@@ -210,7 +216,7 @@ public sealed class PartyTradeScreenTests
         ScreenList screens = fixture.Screens;
 
         Assert.True(screens.Get<TradeWindow>().InviteToTrade(SocialScreenFixture.Other));
-        _ = await fixture.SingleSentAsync(MessageIds.TradeInvite);
+        _ = await fixture.SingleSentAsync<InviteToTrade>();
         await fixture.PumpUntilAsync(() => !screens.Get<TradeWindow>().TradeWaiting, "the trade invite never completed");
 
         fixture.Runtime.Publish(ClientEvent.TradeUpdated(
@@ -240,20 +246,20 @@ public sealed class PartyTradeScreenTests
         Assert.True(screens.Get<TradeWindow>().SelectTradePlayer(SocialScreenFixture.Other));
         Assert.True(screens.Get<TradeWindow>().InviteToTrade(SocialScreenFixture.Other));
         FakeClientConnection.SentFrame inviteFrame =
-            await fixture.SingleSentAsync(MessageIds.TradeInvite);
-        Assert.True(MessageRegistry.TryRead(MessageIds.TradeInvite, inviteFrame.Payload, out object? decodedInvite));
-        var invite = Assert.IsType<TradeInvite>(decodedInvite);
-        Assert.Equal(SocialScreenFixture.OtherAlias, invite.Target);
+            await fixture.SingleSentAsync<InviteToTrade>();
+        var decodedInvite = inviteFrame.Payload;
+        var invite = ModuleFrames.ReadCommand<InviteToTrade>(decodedInvite);
+        Assert.Equal(SocialScreenFixture.OtherAlias, invite.Target.Index);
         await fixture.PumpUntilAsync(
             () => screens.Get<TradeWindow>().TradePartner == SocialScreenFixture.Other && !screens.Get<TradeWindow>().TradeWaiting,
             "the trade invite never completed");
 
         Assert.True(screens.Get<TradeWindow>().OfferItem(0));
         FakeClientConnection.SentFrame offerFrame =
-            await fixture.SingleSentAsync(MessageIds.TradeOffer);
-        Assert.True(MessageRegistry.TryRead(MessageIds.TradeOffer, offerFrame.Payload, out object? decodedOffer));
-        var offer = Assert.IsType<TradeOffer>(decodedOffer);
-        Assert.Equal(SocialScreenFixture.OtherAlias, offer.Target);
+            await fixture.SingleSentAsync<OfferTrade>();
+        var decodedOffer = offerFrame.Payload;
+        var offer = ModuleFrames.ReadCommand<OfferTrade>(decodedOffer);
+        Assert.Equal(SocialScreenFixture.OtherAlias, offer.Target.Index);
         Assert.Equal(0, offer.InventorySlot);
         Assert.Equal(5, offer.Amount);
         Assert.False(screens.Get<TradeWindow>().OfferItem(0));
@@ -265,10 +271,10 @@ public sealed class PartyTradeScreenTests
 
         Assert.True(screens.Get<TradeWindow>().ConfirmTrade());
         FakeClientConnection.SentFrame confirmFrame =
-            await fixture.SingleSentAsync(MessageIds.TradeConfirm);
-        Assert.True(MessageRegistry.TryRead(MessageIds.TradeConfirm, confirmFrame.Payload, out object? decodedConfirm));
-        TradeConfirm confirmed = Assert.IsType<TradeConfirm>(decodedConfirm);
-        Assert.Equal(SocialScreenFixture.OtherAlias, confirmed.Target);
+            await fixture.SingleSentAsync<ConfirmTrade>();
+        var decodedConfirm = confirmFrame.Payload;
+        var confirmed = ModuleFrames.ReadCommand<ConfirmTrade>(decodedConfirm);
+        Assert.Equal(SocialScreenFixture.OtherAlias, confirmed.Target.Index);
         Assert.Equal(screens.Get<TradeWindow>().TradeVersion, confirmed.Version);
         await fixture.PumpUntilAsync(() => screens.Get<TradeWindow>().TradeWaiting, "the confirmed waiting state never appeared");
         Assert.True(screens.Bindings.Flags["trade.waiting"]());
@@ -276,9 +282,9 @@ public sealed class PartyTradeScreenTests
 
         Assert.True(screens.Get<TradeWindow>().CancelTrade());
         FakeClientConnection.SentFrame cancelFrame =
-            await fixture.SingleSentAsync(MessageIds.TradeCancel);
-        Assert.True(MessageRegistry.TryRead(MessageIds.TradeCancel, cancelFrame.Payload, out object? decodedCancel));
-        Assert.Equal(SocialScreenFixture.OtherAlias, Assert.IsType<TradeCancel>(decodedCancel).Target);
+            await fixture.SingleSentAsync<CancelTrade>();
+        var decodedCancel = cancelFrame.Payload;
+        Assert.Equal(SocialScreenFixture.OtherAlias, ModuleFrames.ReadCommand<CancelTrade>(decodedCancel).Target.Index);
         await fixture.PumpUntilAsync(
             () => screens.Get<TradeWindow>().TradePartner.IsEmpty && !screens.Get<TradeWindow>().TradeWaiting && screens.Get<TradeWindow>().TradeOffers.Count == 0,
             "the cancel never cleared the trade");
@@ -392,7 +398,7 @@ public sealed class PartyTradeScreenTests
 
         // The next invite is not blocked by the old confirmed flag.
         Assert.True(live.Get<TradeWindow>().InviteToTrade(SocialScreenFixture.Other));
-        await fixture.SingleSentAsync(MessageIds.TradeInvite);
+        await fixture.SingleSentAsync<InviteToTrade>();
     }
 
     [Fact]
@@ -449,7 +455,7 @@ public sealed class PartyTradeScreenTests
 
         // Let both sends finish without a frame. The delay only gives a wrong, off-thread completion time to run.
         while (fixture.Connection.Sends.Count(frame =>
-            frame.MessageId is MessageIds.TradeInvite or MessageIds.PartyInvite) < 2)
+            ModuleFrames.IsCommand<InviteToTrade>(frame.Payload) || ModuleFrames.IsCommand<InviteToParty>(frame.Payload)) < 2)
         {
             await Task.Delay(10, TestContext.Current.CancellationToken);
         }
@@ -608,47 +614,37 @@ public sealed class PartyTradeScreenTests
         ScreenList screens = fixture.Screens;
 
         fixture.Connection.Enqueue(
-            MessageIds.PartyChanged,
+            MessageIds.ModuleEvent,
             MessageChannel.Control,
-            new PartyChanged(
-                SocialScreenFixture.Local.Value,
-                CryBits.Contracts.Party.PartyChangeKind.Invited,
-                SocialScreenFixture.Other.Value,
-                10));
+            ModuleFrames.Event(new PartyChangedEvent(
+                SocialScreenFixture.Local, CryBits.Contracts.Party.PartyChangeKind.Invited, SocialScreenFixture.Other, new Tick(10))));
         await fixture.PumpUntilAsync(
             () => screens.Get<PartyWindow>().SelectedPartyPlayer == SocialScreenFixture.Other,
             "the party invite event never decoded");
         Assert.Contains("Friend invited you", screens.Bindings.Values["party.status"](), StringComparison.Ordinal);
 
         fixture.Connection.Enqueue(
-            MessageIds.PartyRoster,
+            MessageIds.ModuleEvent,
             MessageChannel.Control,
-            new Networking.Messages.PartyRoster(
+            ModuleFrames.Event(new PartyRosterNotice(
                 7,
-                SocialScreenFixture.Other.Value,
+                SocialScreenFixture.Other,
                 [
-                    new PartyMember(SocialScreenFixture.Other.Value, "Friend", 80, 100),
-                    new PartyMember(SocialScreenFixture.Local.Value, "Hero", 65, 100),
+                    new PartyMemberLine(SocialScreenFixture.Other, "Friend", 80, 100),
+                    new PartyMemberLine(SocialScreenFixture.Local, "Hero", 65, 100),
                 ],
-                11));
+                new Tick(11))));
         await fixture.PumpUntilAsync(
             () => screens.Get<PartyWindow>().InParty && screens.Get<PartyWindow>().PartyMembers.Count == 2,
             "the party roster event never decoded");
         Assert.Equal(SocialScreenFixture.Other, screens.Get<PartyWindow>().PartyLeader);
 
         fixture.Connection.Enqueue(
-            MessageIds.TradeUpdated,
+            MessageIds.ModuleEvent,
             MessageChannel.Control,
-            new TradeUpdated(
-                9,
-                SocialScreenFixture.Other.Value,
-                CryBits.Contracts.Trade.TradeChangeKind.Invited,
-                0,
-                false,
-                false,
-                [],
-                [],
-                12));
+            ModuleFrames.Event(new TradeUpdatedEvent(
+                9, SocialScreenFixture.Local, SocialScreenFixture.Other,
+                CryBits.Contracts.Trade.TradeChangeKind.Invited, 0, false, false, default, default, 0, 0, new Tick(12))));
         await fixture.PumpUntilAsync(
             () => screens.Get<TradeWindow>().IsOpen && screens.Get<TradeWindow>().TradePartner == SocialScreenFixture.Other,
             "the trade update event never decoded");

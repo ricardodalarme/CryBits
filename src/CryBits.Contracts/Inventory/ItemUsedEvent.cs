@@ -1,5 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Contracts.Modules;
 
 namespace CryBits.Contracts.Inventory;
 
@@ -13,4 +14,5 @@ namespace CryBits.Contracts.Inventory;
 /// <param name="Entity">The zone-local handle of the entity that used the item.</param>
 /// <param name="Slot">The zero-based inventory slot the item came from.</param>
 /// <param name="Tick">The tick at which the item was used.</param>
-public readonly record struct ItemUsedEvent(EntityHandle Entity, int Slot, Tick Tick);
+[Event("rpg.item_used")]
+public readonly partial record struct ItemUsedEvent(EntityHandle Entity, int Slot, Tick Tick);

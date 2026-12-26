@@ -17,20 +17,20 @@ internal sealed class PartyReplication
     private readonly IWorldRuntime _world;
     private readonly ObserverDirectory _observers;
     private readonly PartyRegistry? _parties;
-    private readonly OutboundSends _sends;
+    private readonly EventRouter _router;
     private readonly ILogger _logger;
 
     internal PartyReplication(
         IWorldRuntime world,
         ObserverDirectory observers,
         PartyRegistry? parties,
-        OutboundSends sends,
+        EventRouter router,
         ILogger logger)
     {
         _world = world;
         _observers = observers;
         _parties = parties;
-        _sends = sends;
+        _router = router;
         _logger = logger;
     }
 
@@ -156,7 +156,7 @@ internal sealed class PartyReplication
                 snapshot.Members,
                 snapshot.MemberCount,
                 tick);
-            _sends.SendEvent(entry, entry.Emitter.EmitAsync(roster));
+            _router.Offer(entry, in roster, tick);
         }
 
         _partyRosterCache.Clear();
@@ -224,7 +224,7 @@ internal sealed class PartyReplication
     {
         if (_observers.TryFind(member, out var entry))
         {
-            _sends.SendEvent(entry, entry.Emitter.EmitAsync(change));
+            _router.Offer(entry, in change, change.Tick);
         }
     }
 

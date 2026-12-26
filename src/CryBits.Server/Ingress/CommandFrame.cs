@@ -73,8 +73,18 @@ public enum CommandDecodeStatus
 /// once per host by the composition root.
 /// </para>
 /// </remarks>
+/// <summary>What a command declares about who may send it and how often. The default restricts nothing.</summary>
+/// <param name="Command">The command number.</param>
+/// <param name="PerSecond">The most one session may send in a second, or zero for no limit of its own.</param>
+/// <param name="RefusedWhileDead">Whether a dead character is refused.</param>
+public readonly record struct CommandPolicy(ushort Command, int PerSecond, bool RefusedWhileDead);
+
 public interface ICommandMessageDecoder
 {
+    /// <summary>What the command of a frame declares.</summary>
+    CommandPolicy PolicyOf(in CommandFrame frame) => default;
+
+
     /// <summary>Decodes one frame into the tick's command buffer.</summary>
     /// <param name="frame">The decoded frame and its resolved actor.</param>
     /// <param name="destination">The zone buffer the typed command is appended to.</param>

@@ -1,3 +1,4 @@
+using CryBits.Contracts.Vitals;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
 using System.Buffers;
@@ -400,7 +401,20 @@ public sealed class ServerIngress : ICommandIngressStep
                 ? ReadOnlyMemory<byte>.Empty
                 : frame.Payload.IsSingleSegment ? frame.Payload.First : frame.Payload.ToArray());
 
-        CommandDecodeStatus status;
+        var policy = _decoder.PolicyOf(in decoded);
+        if (policy.RefusedWhileDead
+            && plan.Zone.World.Has<VitalPools>(handle)
+            && plan.Zone.World.Read<VitalPools>(handle).IsDead)
+        {
+            return Reject(actor.Id, handle, header.Sequence, CommandRejectionReason.InvalidState, tick);
+        }
+
+        if (policy.PerSecond > 0 && !state.TryCount(policy, tick.Value / _hertz))
+        {
+            return Reject(actor.Id, handle, header.Sequence, CommandRejectionReason.RateLimited, tick);
+        }
+
+                CommandDecodeStatus status;
 
         try
         {
@@ -958,6 +972,21 @@ public sealed class ServerIngress : ICommandIngressStep
     /// <summary>The per-session sequence, budget, and saturation state.</summary>
     private sealed class SessionIngressState
     {
+        private readonly Dictionary<ushort, (long Second, int Count)> _sent = [];
+
+        public bool TryCount(CommandPolicy policy, long second)
+        {
+            var (last, count) = _sent.GetValueOrDefault(policy.Command);
+            count = last == second ? count : 0;
+            if (count >= policy.PerSecond)
+            {
+                return false;
+            }
+
+            _sent[policy.Command] = (second, count + 1);
+            return true;
+        }
+
         private readonly uint[] _lastSequence = new uint[ChannelCount];
 
         public Queue<PendingMove> PendingMoves { get; } = new();

@@ -1,3 +1,6 @@
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Death;
+using CryBits.Testing;
 using CryBits.Contracts.Combat;
 using CryBits.Contracts.Progression;
 using CryBits.Content.Definitions;
@@ -6,7 +9,6 @@ using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
 using Microsoft.Extensions.Logging.Abstractions;
 using CryBits.Core.Ids;
-using CryBits.Networking.Commands;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Composition;
@@ -86,8 +88,8 @@ public sealed class MultiClientConvergenceTests
             harness.QueueCommand(
                 firstSession,
                 RuntimeHarness.FrameCommand(
-                    MessageIds.Attack,
-                    new Attack(OwnAlias(harness, firstSession, first).Value, sequence, victimAlias.Value),
+                    MessageIds.ModuleCommand,
+                    OldAttack(OwnAlias(harness, firstSession, first).Value, sequence, victimAlias.Value),
                     sequence),
                 sequence));
 
@@ -156,8 +158,8 @@ public sealed class MultiClientConvergenceTests
             harness.QueueCommand(
                 attacker,
                 RuntimeHarness.FrameCommand(
-                    MessageIds.Attack,
-                    new Attack(OwnAlias(harness, attacker, first).Value, 1, AliasOf(harness, attacker, second).Value),
+                    MessageIds.ModuleCommand,
+                    OldAttack(OwnAlias(harness, attacker, first).Value, 1, AliasOf(harness, attacker, second).Value),
                     1),
                 1));
         for (var tick = 0; tick < 4; tick++)
@@ -165,12 +167,12 @@ public sealed class MultiClientConvergenceTests
             harness.Tick();
         }
 
-        ushort died = GameplayEventIds.MessageId(GameplayEventKind.EntityDied);
+        // The envelope carries every death.
         foreach (JoinedSession session in new[] { attacker, victim })
         {
             Assert.Single(
                 session.ControlFrames,
-                frame => FrameCodec.Read(new ReadOnlySequence<byte>(frame)).Header.MessageId == died);
+                ModuleFrames.Is<EntityDiedEvent>);
         }
     }
 
@@ -196,14 +198,14 @@ public sealed class MultiClientConvergenceTests
             harness.QueueCommand(
                 asker,
                 RuntimeHarness.FrameCommand(
-                    MessageIds.AllocateStat,
-                    new AllocateStat(OwnAlias(harness, asker, first).Value, 1, AttributeKind.Strength),
+                    MessageIds.ModuleCommand,
+                    ModuleFrames.Command(
+                        OwnAlias(harness, asker, first).Value, 1, new AllocateStat(AttributeKind.Strength, "")),
                     1),
                 1));
         harness.Tick();
 
-        static bool IsRejection(byte[] frame) =>
-            FrameCodec.Read(new ReadOnlySequence<byte>(frame)).Header.MessageId == MessageIds.CommandRejected;
+        static bool IsRejection(byte[] frame) => ModuleFrames.Is<CommandRejectedEvent>(frame);
         Assert.Single(asker.ControlFrames, IsRejection);
         Assert.DoesNotContain(other.ControlFrames, IsRejection);
     }
@@ -328,31 +330,11 @@ public sealed class MultiClientConvergenceTests
     private static WireEntityId OwnAlias(RuntimeHarness harness, JoinedSession session, EntityHandle handle) =>
         AliasOf(harness, session, handle);
 
-    /// <summary>Decodes every damage event frame the session received.</summary>
-    private static List<DamageDealt> DamageEvents(JoinedSession session)
-    {
-        ushort messageId = GameplayEventIds.MessageId(GameplayEventKind.DamageDealt);
-        var events = new List<DamageDealt>();
+    private static List<DamageDealtEvent> DamageEvents(JoinedSession session) =>
+        ModuleFrames.Read<DamageDealtEvent>(session.ControlFrames);
 
-        foreach (byte[] frame in session.ControlFrames)
-        {
-            var read = CryBits.Networking.Framing.FrameCodec.Read(new ReadOnlySequence<byte>(frame));
-            if (!read.Success || read.Header.MessageId != messageId)
-            {
-                continue;
-            }
-
-            byte[] body = read.Payload.IsSingleSegment ? read.Payload.First.ToArray() : read.Payload.ToArray();
-
-            Assert.True(
-                MessageRegistry.TryRead(messageId, body, out object? message, out var error),
-                error.Detail);
-
-            events.Add(Assert.IsType<DamageDealt>(message));
-        }
-
-        return events;
-    }
+    private static ModuleCommand OldAttack(uint actor, uint sequence, uint target) =>
+        ModuleFrames.Command(actor, sequence, new Attack(new EntityHandle(target, 1)));
 
     /// <summary>Accepts and records every character snapshot the persistence phase extracts.</summary>
     private sealed class AcceptingSnapshotSink : ICharacterSnapshotSink

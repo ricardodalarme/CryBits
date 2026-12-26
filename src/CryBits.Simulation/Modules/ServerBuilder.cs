@@ -4,6 +4,8 @@ using System.Collections.Immutable;
 using System.Reflection;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
+using CryBits.Contracts.Modules.Wire;
+using CryBits.Simulation.Buffers;
 
 namespace CryBits.Simulation.Modules;
 
@@ -28,6 +30,65 @@ public sealed class ServerBuilder : GamePartBuilder
     private readonly List<SystemRegistration> _systems = [];
     private readonly List<EffectHandlerRegistration> _effectHandlers = [];
     private readonly List<(string First, string Then)> _orders = [];
+    private readonly Dictionary<Type, (string Module, object Receive)> _receivers = [];
+    private readonly List<(string Module, Type Sent, Action<IEventDeliveryVisitor> Visit)> _deliveries = [];
+
+    /// <summary>
+    /// Turns a command into the form a system reads, instead of <see cref="PlayerCommand{T}"/>. A
+    /// <see cref="CryBits.Contracts.Common.CommandValidationException"/> or an argument error it throws
+    /// refuses the command.
+    /// </summary>
+    /// <typeparam name="TWire">The registered command.</typeparam>
+    /// <typeparam name="TCommand">What the system reads from the command buffer.</typeparam>
+    public ServerBuilder ReceiveCommand<TWire, TCommand>(Func<PlayerCommand<TWire>, TCommand> receive)
+        where TWire : struct
+        where TCommand : struct
+    {
+        ArgumentNullException.ThrowIfNull(receive);
+        Action<PlayerCommand<TWire>, CommandBuffer> append = (command, buffer) => buffer.Add(receive(command));
+        var owner = Game.CurrentModule?.Name ?? "(program)";
+        if (!_receivers.TryAdd(typeof(TWire), (owner, append)))
+        {
+            throw new ModuleException($"{owner}: {typeof(TWire).Name} already has a receiver.");
+        }
+
+        return this;
+    }
+
+    /// <summary>
+    /// Sends a fact a system emits to the players a rule chooses: a party, the two sides of a trade, or
+    /// anything else a <see cref="ToPlayer{T}"/> or <see cref="ToZone{T}"/> cannot say.
+    /// </summary>
+    /// <typeparam name="TFact">What systems emit.</typeparam>
+    /// <typeparam name="TSent">The registered event clients receive.</typeparam>
+    /// <param name="delivery">Chooses the players and what each receives.</param>
+    /// <param name="maxPerTick">The most one player is sent in a tick.</param>
+    public ServerBuilder SendEvent<TFact, TSent>(EventDelivery<TFact, TSent> delivery, int maxPerTick = int.MaxValue)
+        where TFact : struct
+        where TSent : struct, IWireContract<TSent>
+    {
+        ArgumentNullException.ThrowIfNull(delivery);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxPerTick);
+        _deliveries.Add((
+            Game.CurrentModule?.Name ?? "(program)",
+            typeof(TSent),
+            visitor => visitor.Delivery(delivery, maxPerTick)));
+        return this;
+    }
+
+    /// <summary>Sends a registered event, as it is, to the players a rule chooses.</summary>
+    /// <typeparam name="TEvent">The registered event, which systems emit.</typeparam>
+    /// <param name="audience">Whether one player is told.</param>
+    public ServerBuilder SendEvent<TEvent>(EventAudience<TEvent> audience)
+        where TEvent : struct, IWireContract<TEvent>
+    {
+        ArgumentNullException.ThrowIfNull(audience);
+        return SendEvent((in TEvent fact, IEventViewer viewer, out TEvent sent) =>
+        {
+            sent = fact;
+            return audience(in fact, viewer);
+        });
+    }
 
     /// <summary>
     /// Runs one system or stage before another. For a program that combines two modules which do not know
@@ -155,6 +216,24 @@ public sealed class ServerBuilder : GamePartBuilder
             }
         }
 
+        foreach (var (type, receiver) in _receivers)
+        {
+            if (!model.Commands.Contains(type))
+            {
+                throw new ModuleException(
+                    $"{receiver.Module}: {type.Name} is received but no module registers it with AddCommand.");
+            }
+        }
+
+        foreach (var delivery in _deliveries)
+        {
+            if (!model.Events.Contains(delivery.Sent))
+            {
+                throw new ModuleException(
+                    $"{delivery.Module}: {delivery.Sent.Name} is sent but no module registers it with AddEvent.");
+            }
+        }
+
         var server = new ServerModel(
             model,
             [
@@ -166,7 +245,9 @@ public sealed class ServerBuilder : GamePartBuilder
                     })
                     .OrderBy(s => s.Name, StringComparer.Ordinal),
             ],
-            effectHandlers);
+            effectHandlers,
+            _receivers.ToDictionary(r => r.Key, r => r.Value.Receive),
+            [.. _deliveries.Select(d => d.Visit)]);
 
         // Fails at startup, not on the first zone. Systems that need services are checked with the first zone.
         if (!_systems.Exists(s => s.NeedsServices))
@@ -177,7 +258,8 @@ public sealed class ServerBuilder : GamePartBuilder
         // The engine's own commands are handled by RpgServer, which a test world may leave out.
         foreach (var command in model.Commands.Names.Where(n => !n.StartsWith("rpg.", StringComparison.Ordinal)))
         {
-            if (!handled.Any(type => model.Commands.NameOf(type) == command))
+            if (!handled.Any(type => model.Commands.NameOf(type) == command)
+                && !_receivers.Keys.Any(type => model.Commands.NameOf(type) == command))
             {
                 model.Warn($"No system declares [Handles] for the command '{command}', so sending it does nothing.");
             }

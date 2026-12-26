@@ -1,3 +1,4 @@
+using CryBits.Testing;
 using CryBits.Contracts.Characters;
 using CryBits.Contracts.Combat;
 using CryBits.Contracts.Equipment;
@@ -574,8 +575,8 @@ public sealed class OnlineHandshakeTests
         Assert.Equal(new TilePosition(5, 5), harness.Zone.World.Read<Position>(handle).Tile);
 
         await harness.SendCommandAsync(
-            MessageIds.Attack,
-            new Attack(alias.Value, 2, alias.Value),
+            MessageIds.ModuleCommand,
+            ModuleFrames.Command(alias.Value, 2, new Attack(new EntityHandle(alias.Value, 1))),
             sequence: 2,
             TestContext.Current.CancellationToken);
         await Wait.UntilAsync(() => harness.Queue.Count > 0, "the attack command to be queued by the actor");

@@ -1,6 +1,7 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Contracts.Modules;
 
 namespace CryBits.Contracts.Equipment;
 
@@ -14,4 +15,5 @@ namespace CryBits.Contracts.Equipment;
 /// <param name="Entity">The zone-local handle of the entity that equipped the item.</param>
 /// <param name="Slot">The equipment slot that now holds the item.</param>
 /// <param name="Tick">The tick at which the item was equipped.</param>
-public readonly record struct ItemEquippedEvent(EntityHandle Entity, EquipmentSlot Slot, Tick Tick);
+[Event("rpg.item_equipped")]
+public readonly partial record struct ItemEquippedEvent(EntityHandle Entity, EquipmentSlot Slot, Tick Tick);

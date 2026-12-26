@@ -1,0 +1,24 @@
+using CryBits.Client.Events;
+using CryBits.Client.Modules;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Events;
+
+namespace CryBits.Client.Dialogues;
+
+/// <summary>Turns this feature's events into what the screens read.</summary>
+public sealed class DialoguesClient : IClientModule
+{
+    /// <inheritdoc />
+    public void Configure(ClientBuilder client) => client
+        .HandleEvent<DialogueShownEvent>(static (shown, events) => events.Publish(ClientEvent.DialogueShown(
+            (ulong)shown.Tick.Value,
+            events.KeyOf(shown.Entity),
+            shown.Speaker,
+            shown.Dialogue,
+            shown.Node,
+            shown.Choices)))
+        .HandleEvent<DialogueClosedEvent>(static (closed, events) => events.Publish(
+            ClientEvent.DialogueClosed((ulong)closed.Tick.Value, events.KeyOf(closed.Entity))))
+        .HandleEvent<EventShown>(static (cue, events) => events.Publish(ClientEvent.EventCue(
+            (ulong)cue.Tick.Value, events.KeyOf(cue.Entity), cue.Event.Value, cue.Page, cue.Step, cue.Values)));
+}

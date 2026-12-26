@@ -1,6 +1,7 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Contracts.Modules;
 
 namespace CryBits.Contracts.Shops;
 
@@ -8,4 +9,5 @@ namespace CryBits.Contracts.Shops;
 /// <param name="Entity">The zone-local handle of the entity that opened the shop.</param>
 /// <param name="Shop">The shop. Its stock and prices are in the content.</param>
 /// <param name="Tick">The tick at which it opened.</param>
-public readonly record struct ShopOpenedEvent(EntityHandle Entity, ContentId<ShopDefinition> Shop, Tick Tick);
+[Event("rpg.shop_opened")]
+public readonly partial record struct ShopOpenedEvent(EntityHandle Entity, ContentId<ShopDefinition> Shop, Tick Tick);

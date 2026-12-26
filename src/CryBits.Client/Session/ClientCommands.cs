@@ -91,16 +91,18 @@ public sealed class ClientCommands : ICommandSink
 
         MovementMode mode = run ? MovementMode.Run : MovementMode.Walk;
         uint sequence = _commandSequences.Next(MessageChannel.Commands);
-        var actor = new EntityHandle(0, 0);
-        var encoder = new ClientCommandEncoder(actor, local.WireId);
-        var framed = new System.Buffers.ArrayBufferWriter<byte>(64);
-        if (!encoder.TryEncode(
-                new MoveCommand(actor, sequence, heading.Value, mode),
-                framed,
-                out CommandEncodeError error))
+        var body = new ArrayBufferWriter<byte>(16);
+        var framed = new ArrayBufferWriter<byte>(64);
+        if (!MessageRegistry.TryWrite(MessageIds.Move, new Move(local.WireId.Value, sequence, heading.Value, mode), body))
         {
-            return ClientCommandResult.Fail("The move could not be encoded: " + error.Detail);
+            return ClientCommandResult.Fail("The move could not be encoded.");
         }
+
+        FrameCodec.Write(
+            framed,
+            FrameCodec.CreateHeader(
+                MessageIds.Move, FrameFlags.None, MessageChannel.Commands, sequence, body.WrittenSpan),
+            body.WrittenSpan);
 
         _runtime.Prediction?.Predict(PendingCommand.Move(sequence, heading, mode));
         byte[] bundle = _moves.Add(sequence, framed.WrittenSpan.ToArray());
@@ -139,14 +141,8 @@ public sealed class ClientCommands : ICommandSink
             return ClientCommandResult.Fail("That message is too long.");
         }
 
-        return await SendCommandAsync(
-            (actor, sequence) => new ChatCommand(
-                actor,
-                sequence,
-                CryBits.Contracts.Chat.ChatChannel.Local,
-                FixedString256.From(message),
-                default),
-            "chat message",
+        return await SendModuleCommandAsync(
+            new SendChat(CryBits.Contracts.Chat.ChatChannel.Local, message, string.Empty),
             cancellationToken).ConfigureAwait(false);
     }
 
@@ -199,64 +195,34 @@ public sealed class ClientCommands : ICommandSink
     /// Success when the request was sent. The server decides whether a point is spent; the next snapshot
     /// carries the result.
     /// </returns>
-    public async Task<ClientCommandResult> AllocateStatAsync(
+    public Task<ClientCommandResult> AllocateStatAsync(
         AttributeKind attribute,
-        CancellationToken cancellationToken = default)
-    {
-        if (!_session.CanSendCommands || _link.Connection is null)
-        {
-            return ClientCommandResult.Fail("The session is not live.");
-        }
-
-        return await SendCommandAsync(
-            (actor, sequence) => new AllocateStatCommand(actor, sequence, attribute),
-            "stat allocation",
-            cancellationToken).ConfigureAwait(false);
-    }
+        CancellationToken cancellationToken = default) =>
+        SendModuleCommandAsync(new AllocateStat(attribute, ""), cancellationToken);
 
     /// <summary>Spends one stat point on a content-defined stat.</summary>
     /// <param name="statKey">The stable key of the stat, such as <c>luck</c>.</param>
     /// <param name="cancellationToken">Cancels the send.</param>
     /// <returns>Success when the request was sent.</returns>
-    public async Task<ClientCommandResult> AllocateNamedStatAsync(
+    public Task<ClientCommandResult> AllocateNamedStatAsync(
         string statKey,
-        CancellationToken cancellationToken = default)
-    {
-        if (!_session.CanSendCommands || _link.Connection is null)
-        {
-            return ClientCommandResult.Fail("The session is not live.");
-        }
-
-        return await SendCommandAsync(
-            (actor, sequence) => new AllocateStatCommand(actor, sequence, statKey),
-            "stat allocation",
-            cancellationToken).ConfigureAwait(false);
-    }
+        CancellationToken cancellationToken = default) =>
+        SendModuleCommandAsync(new AllocateStat(default, statKey), cancellationToken);
 
     /// <summary>Requests cancellation of one of the local player's own positive active statuses.</summary>
     /// <param name="statusId">The status definition identity to cancel.</param>
     /// <param name="cancellationToken">Cancels the send.</param>
     /// <returns>Success when the request was sent.</returns>
-    public async Task<ClientCommandResult> CancelStatusAsync(
+    public Task<ClientCommandResult> CancelStatusAsync(
         ContentId<StatusDefinition> statusId,
-        CancellationToken cancellationToken = default)
-    {
-        if (!_session.CanSendCommands || _link.Connection is null)
-        {
-            return ClientCommandResult.Fail("The session is not live.");
-        }
-
-        return await SendCommandAsync(
-            (actor, sequence) => new CancelStatusCommand(actor, sequence, statusId),
-            "status cancellation",
-            cancellationToken).ConfigureAwait(false);
-    }
+        CancellationToken cancellationToken = default) =>
+        SendModuleCommandAsync(new CancelStatus(statusId), cancellationToken);
 
     /// <summary>Attacks another entity, or with an empty key swings the way the character faces.</summary>
     public Task<ClientCommandResult> AttackAsync(EntityKey target, CancellationToken cancellationToken = default) =>
         target.IsEmpty
-            ? SendAsync((actor, sequence) => new AttackCommand(actor, sequence, EntityHandle.None), "attack", cancellationToken)
-            : SendTargetAsync(target, (actor, sequence, handle) => new AttackCommand(actor, sequence, handle), "attack", cancellationToken);
+            ? SendModuleCommandAsync(new Attack(EntityHandle.None), cancellationToken)
+            : SendTargetAsync(target, static handle => new Attack(handle), cancellationToken);
 
     /// <summary>Casts a known spell.</summary>
     /// <param name="spellId">The spell.</param>
@@ -286,7 +252,7 @@ public sealed class ClientCommands : ICommandSink
 
     /// <summary>Picks up an item lying on the ground.</summary>
     public Task<ClientCommandResult> PickUpAsync(EntityKey groundItem, CancellationToken cancellationToken = default) =>
-        SendTargetAsync(groundItem, (actor, sequence, handle) => new PickupItemCommand(actor, sequence, handle), "pickup", cancellationToken);
+        SendTargetAsync(groundItem, static handle => new PickUpItem(handle), cancellationToken);
 
     /// <summary>Drops items from one inventory slot onto the ground.</summary>
     /// <param name="slot">The zero-based inventory slot.</param>
@@ -294,73 +260,61 @@ public sealed class ClientCommands : ICommandSink
     /// <param name="cancellationToken">Cancels the send.</param>
     /// <returns>Success when the request was sent. The server answers with a drop event or a refusal.</returns>
     public Task<ClientCommandResult> DropItemAsync(int slot, int amount = 1, CancellationToken cancellationToken = default) =>
-        SendAsync((actor, sequence) => new DropItemCommand(actor, sequence, slot, amount), "drop", cancellationToken);
+        SendModuleCommandAsync(new DropItem(slot, amount), cancellationToken);
 
     /// <summary>Uses the item of one inventory slot.</summary>
     public Task<ClientCommandResult> UseItemAsync(int slot, CancellationToken cancellationToken = default) =>
-        SendAsync((actor, sequence) => new UseItemCommand(actor, sequence, slot), "item use", cancellationToken);
+        SendModuleCommandAsync(new UseItem(slot), cancellationToken);
 
     /// <summary>Triggers one hotbar binding.</summary>
     public Task<ClientCommandResult> UseHotbarAsync(int hotbarSlot, CancellationToken cancellationToken = default) =>
-        SendAsync((actor, sequence) => new UseHotbarCommand(actor, sequence, hotbarSlot), "hotbar use", cancellationToken);
+        SendModuleCommandAsync(new UseHotbar(hotbarSlot), cancellationToken);
 
     /// <summary>Equips the item of one inventory slot.</summary>
     public Task<ClientCommandResult> EquipAsync(int slot, CancellationToken cancellationToken = default) =>
-        SendAsync((actor, sequence) => new EquipCommand(actor, sequence, slot), "equip", cancellationToken);
+        SendModuleCommandAsync(new EquipItem(slot), cancellationToken);
 
     /// <summary>Takes off the item of one equipment slot.</summary>
     public Task<ClientCommandResult> UnequipAsync(EquipmentSlot slot, CancellationToken cancellationToken = default) =>
-        SendAsync((actor, sequence) => new UnequipCommand(actor, sequence, slot), "unequip", cancellationToken);
+        SendModuleCommandAsync(new UnequipItem(slot, UnequipCommand.NoSlotIndex), cancellationToken);
 
     /// <summary>Takes off the item of one absolute equipment slot index, including content-defined slots.</summary>
     /// <param name="slotIndex">The zero-based absolute slot index.</param>
     /// <param name="cancellationToken">Cancels the send.</param>
     /// <returns>Success when the request was sent.</returns>
     public Task<ClientCommandResult> UnequipSlotAsync(int slotIndex, CancellationToken cancellationToken = default) =>
-        SendAsync((actor, sequence) => new UnequipCommand(actor, sequence, slotIndex), "unequip", cancellationToken);
+        SendModuleCommandAsync(new UnequipItem(EquipmentSlot.Weapon, slotIndex), cancellationToken);
 
     /// <summary>Talks to another entity. A shop keeper answers with <see cref="ClientEventKind.ShopOpened"/>.</summary>
     public Task<ClientCommandResult> InteractAsync(EntityKey target, CancellationToken cancellationToken = default) =>
-        SendTargetAsync(target, (actor, sequence, handle) => new InteractCommand(actor, sequence, handle), "interaction", cancellationToken);
+        SendTargetAsync(target, static handle => new Interact(handle), cancellationToken);
 
     /// <summary>Invites another player into the local player's party.</summary>
     /// <param name="target">The player to invite.</param>
     /// <param name="cancellationToken">Cancels the send.</param>
     /// <returns>Success when the request was sent. The server answers with a party event or a refusal.</returns>
     public Task<ClientCommandResult> PartyInviteAsync(EntityKey target, CancellationToken cancellationToken = default) =>
-        SendTargetAsync(
-            target,
-            (actor, sequence, handle) => new PartyInviteCommand(actor, sequence, handle),
-            "party invite",
-            cancellationToken);
+        SendTargetAsync(target, static handle => new InviteToParty(handle), cancellationToken);
 
     /// <summary>Accepts a party invitation from another player.</summary>
     /// <param name="leader">The player that sent the invitation.</param>
     /// <param name="cancellationToken">Cancels the send.</param>
     /// <returns>Success when the request was sent. The server answers with a party event or a refusal.</returns>
     public Task<ClientCommandResult> PartyAcceptAsync(EntityKey leader, CancellationToken cancellationToken = default) =>
-        SendTargetAsync(
-            leader,
-            (actor, sequence, handle) => new PartyAcceptCommand(actor, sequence, handle),
-            "party accept",
-            cancellationToken);
+        SendTargetAsync(leader, static handle => new AcceptParty(handle), cancellationToken);
 
     /// <summary>Leaves the local player's party.</summary>
     /// <param name="cancellationToken">Cancels the send.</param>
     /// <returns>Success when the request was sent. The server answers with a party event or a refusal.</returns>
     public Task<ClientCommandResult> PartyLeaveAsync(CancellationToken cancellationToken = default) =>
-        SendAsync((actor, sequence) => new PartyLeaveCommand(actor, sequence), "party leave", cancellationToken);
+        SendModuleCommandAsync(new LeaveParty(), cancellationToken);
 
     /// <summary>Invites another player to trade.</summary>
     /// <param name="target">The player to trade with.</param>
     /// <param name="cancellationToken">Cancels the send.</param>
     /// <returns>Success when the request was sent. The server answers with a trade event or a refusal.</returns>
     public Task<ClientCommandResult> TradeInviteAsync(EntityKey target, CancellationToken cancellationToken = default) =>
-        SendTargetAsync(
-            target,
-            (actor, sequence, handle) => new TradeInviteCommand(actor, sequence, handle),
-            "trade invite",
-            cancellationToken);
+        SendTargetAsync(target, static handle => new InviteToTrade(handle), cancellationToken);
 
     /// <summary>Offers items from one inventory slot in the open trade.</summary>
     /// <param name="target">The other participant.</param>
@@ -373,11 +327,7 @@ public sealed class ClientCommands : ICommandSink
         int inventorySlot,
         int amount,
         CancellationToken cancellationToken = default) =>
-        SendTargetAsync(
-            target,
-            (actor, sequence, handle) => new TradeOfferCommand(actor, sequence, handle, inventorySlot, amount),
-            "trade offer",
-            cancellationToken);
+        SendTargetAsync(target, handle => new OfferTrade(handle, inventorySlot, amount), cancellationToken);
 
     /// <summary>Confirms the local player's side of the trade.</summary>
     /// <param name="target">The other participant.</param>
@@ -391,54 +341,37 @@ public sealed class ClientCommands : ICommandSink
         EntityKey target,
         int offerVersion = TradeConfirmCommand.CurrentOfferVersion,
         CancellationToken cancellationToken = default) =>
-        SendTargetAsync(
-            target,
-            (actor, sequence, handle) => new TradeConfirmCommand(actor, sequence, handle, offerVersion),
-            "trade confirm",
-            cancellationToken);
+        SendTargetAsync(target, handle => new ConfirmTrade(handle, offerVersion), cancellationToken);
 
     /// <summary>Cancels the local player's trade.</summary>
     /// <param name="target">The other participant.</param>
     /// <param name="cancellationToken">Cancels the send.</param>
     /// <returns>Success when the request was sent. The server answers with a trade event or a refusal.</returns>
     public Task<ClientCommandResult> TradeCancelAsync(EntityKey target, CancellationToken cancellationToken = default) =>
-        SendTargetAsync(
-            target,
-            (actor, sequence, handle) => new TradeCancelCommand(actor, sequence, handle),
-            "trade cancel",
-            cancellationToken);
+        SendTargetAsync(target, static handle => new CancelTrade(handle), cancellationToken);
 
     /// <summary>Answers the open conversation node, or leaves it with <see cref="DialogueChooseCommand.Leave"/>.</summary>
     public Task<ClientCommandResult> ChooseDialogueAsync(
         int node,
         int choice,
         CancellationToken cancellationToken = default) =>
-        SendAsync(
-            (actor, sequence) => new DialogueChooseCommand(actor, sequence, node, choice),
-            "dialogue choice",
-            cancellationToken);
+        SendModuleCommandAsync(new ChooseDialogue(node, choice), cancellationToken);
 
     /// <summary>Uses the map event with this index.</summary>
     public Task<ClientCommandResult> UseEventAsync(int placement, CancellationToken cancellationToken = default) =>
-        SendAsync(
-            (actor, sequence) => new EventInteractCommand(actor, sequence, placement),
-            "event use",
-            cancellationToken);
+        SendModuleCommandAsync(new UseEvent(placement), cancellationToken);
 
     /// <summary>Reads on from, or answers, what a map event shows.</summary>
     public Task<ClientCommandResult> AnswerEventAsync(int step, int choice, CancellationToken cancellationToken = default) =>
-        SendAsync(
-            (actor, sequence) => new EventAnswerCommand(actor, sequence, step, choice),
-            "event answer",
-            cancellationToken);
+        SendModuleCommandAsync(new AnswerEvent(step, choice), cancellationToken);
 
     /// <summary>Moves, merges, swaps, or splits inventory stacks.</summary>
     public Task<ClientCommandResult> MoveItemAsync(int from, int to, int amount, CancellationToken cancellationToken = default) =>
-        SendAsync((actor, sequence) => new MoveItemCommand(actor, sequence, from, to, amount), "item move", cancellationToken);
+        SendModuleCommandAsync(new MoveItem(from, to, amount), cancellationToken);
 
     /// <summary>Binds an inventory slot's item to a hotbar position; slot -1 clears it.</summary>
     public Task<ClientCommandResult> BindHotbarAsync(int hotbarSlot, int inventorySlot, CancellationToken cancellationToken = default) =>
-        SendAsync((actor, sequence) => new BindHotbarCommand(actor, sequence, hotbarSlot, inventorySlot), "hotbar binding", cancellationToken);
+        SendModuleCommandAsync(new BindHotbar(hotbarSlot, inventorySlot), cancellationToken);
 
     /// <summary>Buys from a shop.</summary>
     public Task<ClientCommandResult> BuyAsync(
@@ -446,7 +379,7 @@ public sealed class ClientCommands : ICommandSink
         ContentId<ItemDefinition> item,
         int amount,
         CancellationToken cancellationToken = default) =>
-        SendAsync((actor, sequence) => new ShopBuyCommand(actor, sequence, shop, item, amount), "purchase", cancellationToken);
+        SendModuleCommandAsync(new BuyItem(shop, item, amount), cancellationToken);
 
     /// <summary>Sells to a shop.</summary>
     public Task<ClientCommandResult> SellAsync(
@@ -454,7 +387,7 @@ public sealed class ClientCommands : ICommandSink
         ContentId<ItemDefinition> item,
         int amount,
         CancellationToken cancellationToken = default) =>
-        SendAsync((actor, sequence) => new ShopSellCommand(actor, sequence, shop, item, amount), "sale", cancellationToken);
+        SendModuleCommandAsync(new SellItem(shop, item, amount), cancellationToken);
 
     /// <summary>Sends one module command of the local player.</summary>
     /// <typeparam name="T">The module command type.</typeparam>
@@ -542,102 +475,7 @@ public sealed class ClientCommands : ICommandSink
         }
     }
 
-    private Task<ClientCommandResult> SendAsync(
-        Func<EntityHandle, uint, object> create,
-        string name,
-        CancellationToken cancellationToken,
-        Func<uint, PendingCommand>? predicted = null) =>
-        !_session.CanSendCommands || _link.Connection is null
-            ? Task.FromResult(ClientCommandResult.Fail("The session is not live."))
-            : SendCommandAsync(create, name, cancellationToken, predicted: predicted);
-
-    private Task<ClientCommandResult> SendTargetAsync(
-        EntityKey target,
-        Func<EntityHandle, uint, EntityHandle, object> create,
-        string name,
-        CancellationToken cancellationToken)
-    {
-        if (!_runtime.Synchronizer.World.TryGet(target, out ReplicaEntity? entity))
-        {
-            return Task.FromResult(ClientCommandResult.Fail("That is no longer there."));
-        }
-
-        // The command types name targets by local handle; the encoder turns it back into the wire alias.
-        var handle = new EntityHandle(1, 1);
-        WireEntityId alias = entity.WireId;
-        return !_session.CanSendCommands || _link.Connection is null
-            ? Task.FromResult(ClientCommandResult.Fail("The session is not live."))
-            : SendCommandAsync(
-                (actor, sequence) => create(actor, sequence, handle),
-                name,
-                cancellationToken,
-                (EntityHandle wanted, out WireEntityId id) =>
-                {
-                    id = alias;
-                    return wanted == handle;
-                });
-    }
-
-    /// <summary>Frames one command of the local player and sends it on the command channel.</summary>
-    private async Task<ClientCommandResult> SendCommandAsync(
-        Func<EntityHandle, uint, object> create,
-        string name,
-        CancellationToken cancellationToken,
-        WireEntityLookup? targets = null,
-        Func<uint, PendingCommand>? predicted = null)
-    {
-        if (_localPlayer.Key.IsEmpty)
-        {
-            return ClientCommandResult.Fail("The session has no placed local player yet.");
-        }
-
-        if (!_runtime.Synchronizer.World.TryGet(_localPlayer.Key, out ReplicaEntity? local))
-        {
-            return ClientCommandResult.Fail("The local player is not in the replica yet.");
-        }
-
-        // One sequence authority for every command: the payload sequence and the frame sequence come from
-        // the same allocator, so the server can never see two different numbers for one request.
-        uint sequence = _commandSequences.Next(MessageChannel.Commands);
-        var actor = new EntityHandle(0, 0);
-        var encoder = new ClientCommandEncoder(actor, local.WireId, targets);
-
-        var payload = new ArrayBufferWriter<byte>(64);
-        if (!encoder.TryEncode(create(actor, sequence), payload, out CommandEncodeError error))
-        {
-            return ClientCommandResult.Fail($"The {name} could not be encoded: " + error.Detail);
-        }
-
-        // Apply the predicted effect before awaiting the transport, so the character moves in the frame
-        // the key was read. A failed send retires the pending command again.
-        PendingCommand? pending = predicted?.Invoke(sequence);
-        if (pending is { } pendingCommand)
-        {
-            _runtime.Prediction?.Predict(pendingCommand);
-        }
-
-        try
-        {
-            await _link.Connection!.SendFramedAsync(ChannelKind.Commands, payload.WrittenMemory, cancellationToken)
-                .ConfigureAwait(false);
-            return ClientCommandResult.Ok();
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            if (pending is { } failedCommand)
-            {
-                _runtime.Prediction?.Reject(failedCommand.Sequence);
-            }
-
-            return ClientCommandResult.Fail($"The {name} could not be sent: " + exception.Message);
-        }
-    }
-
-    /// <summary>Sends one already-framed gameplay command.</summary>
-    /// <param name="framedPayload">The complete W5-C frame produced by the command encoder.</param>
-    /// <param name="ct">Cancels the send.</param>
-    /// <returns>A task that completes when the frame is queued.</returns>
-    /// <exception cref="InvalidOperationException">The session is not live.</exception>
+    /// <summary>Sends an already framed command over the commands channel.</summary>
     public ValueTask SendCommandFrameAsync(ReadOnlyMemory<byte> framedPayload, CancellationToken ct)
     {
         if (!_session.CanSendCommands || _link.Connection is null)
@@ -647,4 +485,16 @@ public sealed class ClientCommands : ICommandSink
 
         return _link.Connection.SendFramedAsync(ChannelKind.Commands, framedPayload, ct);
     }
+
+    private Task<ClientCommandResult> SendTargetAsync<T>(
+        EntityKey target,
+        Func<EntityHandle, T> create,
+        CancellationToken cancellationToken)
+        where T : struct =>
+        _runtime.Synchronizer.World.TryGet(target, out ReplicaEntity? entity)
+            ? SendModuleCommandAsync(create(Alias(entity)), cancellationToken)
+            : Task.FromResult(ClientCommandResult.Fail("That is no longer there."));
+
+    // Commands name other entities by the session's alias; the server turns it back into the entity.
+    private static EntityHandle Alias(ReplicaEntity entity) => new(entity.WireId.Value, 1);
 }

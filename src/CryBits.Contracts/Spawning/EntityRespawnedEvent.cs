@@ -1,6 +1,7 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
+using CryBits.Contracts.Modules;
 
 namespace CryBits.Contracts.Spawning;
 
@@ -14,4 +15,5 @@ namespace CryBits.Contracts.Spawning;
 /// <param name="Entity">The zone-local handle of the respawned entity.</param>
 /// <param name="Position">The tile the entity respawned on.</param>
 /// <param name="Tick">The tick at which the entity respawned.</param>
-public readonly record struct EntityRespawnedEvent(EntityHandle Entity, TilePosition Position, Tick Tick);
+[Event("rpg.entity_respawned")]
+public readonly partial record struct EntityRespawnedEvent(EntityHandle Entity, TilePosition Position, Tick Tick);

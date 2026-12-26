@@ -1,5 +1,5 @@
 using CryBits.Contracts.Chat;
-using CryBits.Contracts.Trade;
+using CryBits.Contracts.Common;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
@@ -58,20 +58,6 @@ public sealed class ClientControlReader
     {
         switch (frame.MessageId)
         {
-            case MessageIds.CommandRejected:
-                if (_decoder.TryRead<CommandRejected>(frame, out CommandRejected rejection))
-                {
-                    _runtime.ApplyCommandRejection(
-                        new CryBits.Contracts.Common.CommandRejectedEvent(
-                            EntityHandle.None,
-                            rejection.Sequence,
-                            rejection.Reason,
-                            new CryBits.Core.Time.Tick((long)rejection.Tick)));
-                    _eventCount++;
-                }
-
-                break;
-
             case MessageIds.KeyframeResponse:
                 {
                     KeyframeResponseReadResult keyframe =
@@ -89,150 +75,10 @@ public sealed class ClientControlReader
                     break;
                 }
 
-            case MessageIds.ChatMessage:
-                if (_decoder.TryRead<ChatMessage>(frame, out ChatMessage chat))
+            case MessageIds.ServerNotice:
+                if (_decoder.TryRead<ServerNotice>(frame, out ServerNotice notice))
                 {
-                    _runtime.Publish(
-                        ClientEvent.Chat(
-                            chat.Tick,
-                            KeyFor(chat.Sender),
-                            chat.Channel,
-                            chat.Message));
-                    _eventCount++;
-                }
-
-                break;
-
-            case MessageIds.EventCue:
-                if (_decoder.TryRead<EventCue>(frame, out EventCue cue))
-                {
-                    _runtime.Publish(ClientEvent.EventCue(
-                        cue.Tick,
-                        KeyFor(cue.Entity),
-                        cue.EventId,
-                        cue.Page,
-                        cue.Step,
-                        cue.Values.Length == 0 ? [] : [.. cue.Values.Split(EventCue.Separator)]));
-                    _eventCount++;
-                }
-
-                break;
-
-            case MessageIds.ItemPickedUp:
-                if (_decoder.TryRead<ItemPickedUp>(frame, out ItemPickedUp picked))
-                {
-                    _runtime.Publish(ClientEvent.PickUp(picked.Tick, KeyFor(picked.Entity)));
-                    _eventCount++;
-                }
-
-                break;
-
-            case MessageIds.VisualCue:
-                if (_decoder.TryRead<VisualCue>(frame, out VisualCue visual))
-                {
-                    _runtime.Publish(ClientEvent.VisualCue(
-                        visual.Tick,
-                        visual.Entity == 0 ? EntityKey.Empty : KeyFor(visual.Entity),
-                        new ContentId<VisualEffectDefinition>(visual.Visual),
-                        new WorldPosition(visual.X, visual.Y),
-                        visual.From == 0 ? EntityKey.Empty : KeyFor(visual.From),
-                        visual.OnBlow,
-                        visual.Swing));
-                    _eventCount++;
-                }
-
-                break;
-
-            case MessageIds.DamageDealt:
-                if (_decoder.TryRead<DamageDealt>(frame, out DamageDealt damage))
-                {
-                    _runtime.Publish(
-                        ClientEvent.Damage(
-                            damage.Tick,
-                            KeyFor(damage.Attacker),
-                            KeyFor(damage.Victim),
-                            damage.Amount,
-                            damage.Critical,
-                            damage.Outcome,
-                            damage.ShieldAbsorbed,
-                            damage.Source));
-                    _eventCount++;
-                }
-
-                break;
-
-            case MessageIds.EntityDied:
-                if (_decoder.TryRead<EntityDied>(frame, out EntityDied died))
-                {
-                    _runtime.Publish(
-                        ClientEvent.EntityDied(
-                            died.Tick,
-                            KeyFor(died.Entity),
-                            died.Killer is { } killer ? KeyFor(killer) : EntityKey.Empty));
-                    _eventCount++;
-                }
-
-                break;
-
-            case MessageIds.ExperienceAwarded:
-                if (_decoder.TryRead<ExperienceAwarded>(frame, out ExperienceAwarded award))
-                {
-                    _runtime.Publish(
-                        ClientEvent.Experience(
-                            award.Tick,
-                            KeyFor(award.Entity),
-                            (int)Math.Clamp(award.Amount, int.MinValue, int.MaxValue)));
-                    _eventCount++;
-                }
-
-                break;
-
-            case MessageIds.LevelUp:
-                if (_decoder.TryRead<LevelUp>(frame, out LevelUp level))
-                {
-                    _runtime.Publish(ClientEvent.LevelUp(level.Tick, KeyFor(level.Entity), level.NewLevel));
-                    _eventCount++;
-                }
-
-                break;
-
-            case MessageIds.PartyChanged:
-                if (_decoder.TryRead<PartyChanged>(frame, out PartyChanged party))
-                {
-                    _runtime.Publish(
-                        ClientEvent.Party(
-                            party.Tick,
-                            new EntityKey(party.Entity),
-                            party.Kind,
-                            new EntityKey(party.Leader)));
-                    _eventCount++;
-                }
-
-                break;
-
-            case MessageIds.PartyRoster:
-                if (_decoder.TryRead<PartyRoster>(frame, out PartyRoster roster))
-                {
-                    var members = System.Collections.Immutable.ImmutableArray.CreateBuilder<ClientPartyMember>(
-                        roster.Members.IsDefault ? 0 : roster.Members.Length);
-                    if (!roster.Members.IsDefault)
-                    {
-                        for (var index = 0; index < roster.Members.Length; index++)
-                        {
-                            PartyMember member = roster.Members[index];
-                            members.Add(new ClientPartyMember(
-                                new EntityKey(member.Character),
-                                member.Name ?? string.Empty,
-                                member.Hp,
-                                member.MaxHp));
-                        }
-                    }
-
-                    _runtime.Publish(
-                        ClientEvent.PartyRoster(
-                            roster.Tick,
-                            new EntityKey(roster.Leader),
-                            members.ToImmutable()));
+                    _runtime.Publish(ClientEvent.Chat(0, EntityKey.Empty, ChatChannel.System, notice.Message));
                     _eventCount++;
                 }
 
@@ -253,138 +99,6 @@ public sealed class ClientControlReader
                         marks.Tick,
                         new MapId(marks.Map),
                         marks.Marks.IsDefault ? [] : marks.Marks));
-                    _eventCount++;
-                }
-
-                break;
-
-            case MessageIds.TradeUpdated:
-                if (_decoder.TryRead<TradeUpdated>(frame, out TradeUpdated tradeUpdate))
-                {
-                    var own = System.Collections.Immutable.ImmutableArray.CreateBuilder<ClientTradeOffer>(
-                        tradeUpdate.OwnOffers.IsDefault ? 0 : tradeUpdate.OwnOffers.Length);
-                    if (!tradeUpdate.OwnOffers.IsDefault)
-                    {
-                        for (var index = 0; index < tradeUpdate.OwnOffers.Length; index++)
-                        {
-                            TradeOfferSnapshot offer = tradeUpdate.OwnOffers[index];
-                            own.Add(new ClientTradeOffer(
-                                offer.InventorySlot,
-                                new ContentId<ItemDefinition>(offer.Item),
-                                offer.Amount));
-                        }
-                    }
-
-                    var partner = System.Collections.Immutable.ImmutableArray.CreateBuilder<ClientTradeOffer>(
-                        tradeUpdate.PartnerOffers.IsDefault ? 0 : tradeUpdate.PartnerOffers.Length);
-                    if (!tradeUpdate.PartnerOffers.IsDefault)
-                    {
-                        for (var index = 0; index < tradeUpdate.PartnerOffers.Length; index++)
-                        {
-                            TradeOfferSnapshot offer = tradeUpdate.PartnerOffers[index];
-                            partner.Add(new ClientTradeOffer(
-                                offer.InventorySlot,
-                                new ContentId<ItemDefinition>(offer.Item),
-                                offer.Amount));
-                        }
-                    }
-
-                    _runtime.Publish(
-                        ClientEvent.TradeUpdated(
-                            tradeUpdate.Tick,
-                            _localPlayer.Key,
-                            new EntityKey(tradeUpdate.Partner),
-                            tradeUpdate.Change,
-                            tradeUpdate.Version,
-                            tradeUpdate.OwnConfirmed,
-                            tradeUpdate.PartnerConfirmed,
-                            own.ToImmutable(),
-                            partner.ToImmutable()));
-                    _eventCount++;
-                }
-
-                break;
-
-            case MessageIds.TradeCommitted:
-                if (_decoder.TryRead<TradeCommitted>(frame, out TradeCommitted trade))
-                {
-                    _runtime.Publish(
-                        ClientEvent.Trade(trade.Tick, KeyFor(trade.A), KeyFor(trade.B)));
-                    _eventCount++;
-                }
-
-                break;
-
-            case MessageIds.ShopOpened:
-                if (_decoder.TryRead<ShopOpened>(frame, out ShopOpened opened))
-                {
-                    _runtime.Publish(ClientEvent.ShopOpened(opened.Tick, KeyFor(opened.Entity), new ContentId<ShopDefinition>(opened.Shop)));
-                    _eventCount++;
-                }
-
-                break;
-
-            case MessageIds.ShopClosed:
-                if (_decoder.TryRead<ShopClosed>(frame, out ShopClosed closed))
-                {
-                    _runtime.Publish(ClientEvent.ShopClosed(closed.Tick, KeyFor(closed.Entity)));
-                    _eventCount++;
-                }
-
-                break;
-
-            case MessageIds.DialogueShown:
-                if (_decoder.TryRead<DialogueShown>(frame, out DialogueShown shown))
-                {
-                    _runtime.Publish(
-                        ClientEvent.DialogueShown(
-                            shown.Tick,
-                            KeyFor(shown.Entity),
-                            new ContentId<NpcDefinition>(shown.Speaker),
-                            new ContentId<DialogueDefinition>(shown.Dialogue),
-                            shown.Node,
-                            shown.Choices));
-                    _eventCount++;
-                }
-
-                break;
-
-            case MessageIds.DialogueClosed:
-                if (_decoder.TryRead<DialogueClosed>(frame, out DialogueClosed dialogueClosed))
-                {
-                    _runtime.Publish(ClientEvent.DialogueClosed(dialogueClosed.Tick, KeyFor(dialogueClosed.Entity)));
-                    _eventCount++;
-                }
-
-                break;
-
-            case MessageIds.ShopPurchase:
-                if (_decoder.TryRead<ShopPurchase>(frame, out ShopPurchase purchase))
-                {
-                    _runtime.Publish(
-                        ClientEvent.Shop(
-                            purchase.Tick,
-                            KeyFor(purchase.Entity),
-                            new ContentId<ItemDefinition>(purchase.Item),
-                            purchase.Amount,
-                            purchase.TotalPrice,
-                            bought: true));
-                    _eventCount++;
-                }
-
-                break;
-
-            case MessageIds.ShopSale:
-                if (_decoder.TryRead<ShopSale>(frame, out ShopSale sale))
-                {
-                    _runtime.Publish(
-                        ClientEvent.Shop(
-                            sale.Tick,
-                            KeyFor(sale.Entity),
-                            new ContentId<ItemDefinition>(sale.Item),
-                            sale.Amount,
-                            sale.TotalPrice,
-                            bought: false));
                     _eventCount++;
                 }
 
@@ -440,6 +154,12 @@ public sealed class ClientControlReader
                             this,
                             module.Tick,
                             module.Audience == ModuleEventAudience.Player ? KeyFor(module.Target) : EntityKey.Empty);
+                        // Prediction has to drop what was refused, before any screen hears of it.
+                        if (decoded is CommandRejectedEvent rejected)
+                        {
+                            _runtime.ApplyCommandRejection(rejected with { Actor = EntityHandle.None });
+                        }
+
                         try
                         {
                             if (!_modules.TryHandleEvent(decoded, sink))
@@ -464,8 +184,6 @@ public sealed class ClientControlReader
                 break;
 
             default:
-                // Facts the UI does not model yet (item used/equipped/dropped, respawn) are ignored rather than failing the frame. The four social channels the shell
-                // renders (damage, level-up, party, trade, shop) are mapped above.
                 break;
         }
     }

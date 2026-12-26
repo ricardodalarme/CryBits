@@ -1,3 +1,20 @@
+using CryBits.Core.Time;
+using CryBits.Contracts.Modules.Wire;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Common;
+using CryBits.Testing;
+using CryBits.Contracts.Statuses;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Events;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Trade;
+using CryBits.Contracts.Party;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Shops;
 using CryBits.Contracts.Movement;
 using CryBits.Client.Commands;
 using CryBits.Client.Content;
@@ -134,13 +151,10 @@ public sealed class PredictionWiringTests
         Assert.Single(fixture.Runtime.Prediction.Unacked);
         fixture.EnqueueRaw(
             ChannelKind.Control,
-            MessageIds.CommandRejected,
+            MessageIds.ModuleEvent,
             MessageChannel.Control,
-            Encode(new CommandRejected(
-                7,
-                2,
-                CryBits.Contracts.Common.CommandRejectionReason.InvalidState,
-                102)));
+            Encode(ModuleFrames.Event(new CommandRejectedEvent(
+                new EntityHandle(7, 1), 2, CryBits.Contracts.Common.CommandRejectionReason.InvalidState, new Tick(102)))));
         await fixture.WaitUntilAsync(
             () => fixture.Runtime.Prediction!.Unacked.Count == 0,
             "the refused move was never retired");
@@ -161,7 +175,7 @@ public sealed class PredictionWiringTests
         where T : struct
     {
         var payload = new System.Buffers.ArrayBufferWriter<byte>(64);
-        Assert.True(MessageRegistry.TryWrite(MessageIds.CommandRejected, message, payload));
+        Assert.True(MessageRegistry.TryWrite(MessageIds.ModuleEvent, message, payload));
         return payload.WrittenSpan.ToArray();
     }
 

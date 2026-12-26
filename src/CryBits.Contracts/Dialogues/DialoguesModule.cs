@@ -1,0 +1,17 @@
+using CryBits.Contracts.Modules;
+
+namespace CryBits.Contracts.Dialogues;
+
+/// <summary>The shared part of this feature: the commands and events that cross the network.</summary>
+public sealed class DialoguesModule : IGameModule
+{
+    /// <inheritdoc />
+    public void Configure(GameBuilder game)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        game
+            .AddCommand<ChooseDialogue>()
+            .AddEvent<DialogueShownEvent>()
+            .AddEvent<DialogueClosedEvent>();
+    }
+}

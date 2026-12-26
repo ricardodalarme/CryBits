@@ -335,6 +335,24 @@ public sealed class RpgServer : IServerModule
                 name: SystemNames.CharacterSnapshot),
         ];
 
+        // What each feature receives and tells.
+        server.Game.AddServer<ChatServer>();
+        server.Game.AddServer<CombatServer>();
+        server.Game.AddServer<CommonServer>();
+        server.Game.AddServer<DeathServer>();
+        server.Game.AddServer<DialoguesServer>();
+        server.Game.AddServer<EquipmentServer>();
+        server.Game.AddServer<EventsServer>();
+        server.Game.AddServer<GroundItemsServer>();
+        server.Game.AddServer<HotbarServer>();
+        server.Game.AddServer<InventoryServer>();
+        server.Game.AddServer<PartyServer>();
+        server.Game.AddServer<ProgressionServer>();
+        server.Game.AddServer<ShopsServer>();
+        server.Game.AddServer<SpawningServer>();
+        server.Game.AddServer<StatusesServer>();
+        server.Game.AddServer<TradeServer>();
+
         IEnumerable<Action<ServerBuilder>> ordered = _order is null ? registrations : _order(registrations);
         foreach (Action<ServerBuilder> register in ordered)
         {

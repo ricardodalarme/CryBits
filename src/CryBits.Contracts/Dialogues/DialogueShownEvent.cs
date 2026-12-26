@@ -1,6 +1,7 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Contracts.Modules;
 
 namespace CryBits.Contracts.Dialogues;
 
@@ -11,7 +12,8 @@ namespace CryBits.Contracts.Dialogues;
 /// <param name="Node">The index of the node in the conversation.</param>
 /// <param name="Choices">One bit for each choice of the node the player is offered.</param>
 /// <param name="Tick">The tick at which it was said.</param>
-public readonly record struct DialogueShownEvent(
+[Event("rpg.dialogue_shown")]
+public readonly partial record struct DialogueShownEvent(
     EntityHandle Entity,
     ContentId<NpcDefinition> Speaker,
     ContentId<DialogueDefinition> Dialogue,

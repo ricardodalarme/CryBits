@@ -1,3 +1,20 @@
+using CryBits.Core.Time;
+using CryBits.Contracts.Modules.Wire;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Common;
+using CryBits.Testing;
+using CryBits.Contracts.Statuses;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Events;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Trade;
+using CryBits.Contracts.Party;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Shops;
 using CryBits.Client.Events;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -61,38 +78,5 @@ public sealed class DialogueEventTests
         Assert.Equal(
             [ClientEventKind.DialogueShown, ClientEventKind.DialogueClosed],
             events.Select(static item => item.Kind));
-    }
-
-    /// <summary>The wire messages round-trip through the registry with their declared ids.</summary>
-    [Fact]
-    public void Wire_messages_round_trip()
-    {
-        var shown = new DialogueShown(
-            7,
-            Guid.Parse("44444444-4444-4444-4444-444444444444"),
-            Guid.Parse("55555555-5555-5555-5555-555555555555"),
-            3,
-            5,
-            99);
-        var closed = new DialogueClosed(7, 100);
-
-        var shownBytes = Encode(MessageIds.DialogueShown, shown);
-        var closedBytes = Encode(MessageIds.DialogueClosed, closed);
-
-        Assert.True(MessageRegistry.TryRead(MessageIds.DialogueShown, shownBytes, out object? shownDecoded));
-        Assert.Equal(shown, Assert.IsType<DialogueShown>(shownDecoded));
-        Assert.True(MessageRegistry.TryRead(MessageIds.DialogueClosed, closedBytes, out object? closedDecoded));
-        Assert.Equal(closed, Assert.IsType<DialogueClosed>(closedDecoded));
-        Assert.Equal(MessageChannel.Control, MessageChannels.Of(MessageIds.DialogueShown));
-        Assert.Equal(MessageChannel.Control, MessageChannels.Of(MessageIds.DialogueClosed));
-    }
-
-    /// <summary>Encodes one message through the registry.</summary>
-    private static byte[] Encode<T>(ushort messageId, T message)
-        where T : struct
-    {
-        var buffer = new System.Buffers.ArrayBufferWriter<byte>(64);
-        Assert.True(MessageRegistry.TryWrite(messageId, message, buffer));
-        return buffer.WrittenSpan.ToArray();
     }
 }

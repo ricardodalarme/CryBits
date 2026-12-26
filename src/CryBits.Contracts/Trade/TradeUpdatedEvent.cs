@@ -1,5 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Contracts.Modules;
 
 namespace CryBits.Contracts.Trade;
 
@@ -24,7 +25,8 @@ namespace CryBits.Contracts.Trade;
 /// <param name="OfferCountA">The number of offers the first participant made.</param>
 /// <param name="OfferCountB">The number of offers the second participant made.</param>
 /// <param name="Tick">The tick at which the change was applied.</param>
-public readonly record struct TradeUpdatedEvent(
+[Event("rpg.trade_changed")]
+public readonly partial record struct TradeUpdatedEvent(
     ulong Trade,
     EntityKey ParticipantA,
     EntityKey ParticipantB,

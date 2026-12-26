@@ -1,17 +1,5 @@
-using CryBits.Contracts.Chat;
-using CryBits.Contracts.Combat;
 using CryBits.Contracts.Common;
-using CryBits.Contracts.Death;
-using CryBits.Contracts.Dialogues;
-using CryBits.Contracts.Equipment;
-using CryBits.Contracts.Events;
-using CryBits.Contracts.GroundItems;
-using CryBits.Contracts.Inventory;
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Progression;
-using CryBits.Contracts.Shops;
-using CryBits.Contracts.Spawning;
-using CryBits.Contracts.Trade;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
@@ -31,16 +19,13 @@ namespace CryBits.Server.Ticking;
 /// </summary>
 public sealed class EventRouter : IEventFanOutStep, ICommandRejectionSink, IProtocolErrorSink
 {
-    /// <summary>The most visual effects one observer is told about in one tick.</summary>
-    public const int MaxVisualCuesPerTick = 32;
-
     private readonly ISessionManager _sessions;
     private readonly IContentReadiness _content;
     private readonly TickSessions _tickSessions;
     private readonly ObserverDirectory _observers;
     private readonly OutboundSends _sends;
     private readonly ServerMetrics _metrics;
-    private readonly ModuleEventDispatcher? _moduleEvents;
+    private readonly ModuleEventDispatcher _events;
 
     internal EventRouter(
         ISessionManager sessions,
@@ -49,7 +34,7 @@ public sealed class EventRouter : IEventFanOutStep, ICommandRejectionSink, IProt
         ObserverDirectory observers,
         OutboundSends sends,
         ServerMetrics metrics,
-        ModuleEventDispatcher? moduleEvents)
+        ModuleEventDispatcher events)
     {
         _sessions = sessions;
         _content = content;
@@ -57,7 +42,7 @@ public sealed class EventRouter : IEventFanOutStep, ICommandRejectionSink, IProt
         _observers = observers;
         _sends = sends;
         _metrics = metrics;
-        _moduleEvents = moduleEvents;
+        _events = events;
     }
 
     private readonly List<Arrival> _arrivals = [];
@@ -200,288 +185,44 @@ public sealed class EventRouter : IEventFanOutStep, ICommandRejectionSink, IProt
                     if (_observers.TryGetValue(_tickSessions.Found[session].Id, out var entry)
                         && entry.Zone == plan.Zone.Id)
                     {
-                        _sends.SendEvent(entry, entry.Emitter.EmitAsync(fact));
+                        Offer(entry, in fact, tick);
                     }
                 }
             }
         }
     }
 
-    /// <summary>Offers every type's facts of one tick to one observer, in batch order.</summary>
-    /// <param name="entry">The observer whose alias table resolves the payloads.</param>
-    /// <param name="batch">The zone's whole-tick batch.</param>
-    /// <param name="tick">The authoritative tick the facts belong to.</param>
-    /// <remarks>
-    /// Emission order inside a type is the emission order of the phase that produced it, and the type order
-    /// is fixed by this method, so the frames a session receives are a function of the tick only. Every
-    /// emitter call is observed instead of awaited: the tick never blocks on a client's queue.
-    /// </remarks>
+    /// <summary>Offers the facts of one tick to one observer.</summary>
     private void EmitBatch(ServerObserverReplication entry, TickEventAccumulator batch, Tick tick)
     {
-        // A rejection is not a broadcast: only the player whose command was refused hears of it.
-        var rejections = batch.Read<CommandRejectedEvent>();
-        for (var index = 0; index < rejections.Length; index++)
+        if (entry.Observer is { } observer)
         {
-            if (rejections[index].Actor == entry.LocalPlayer)
-            {
-                _sends.SendEvent(entry, entry.Emitter.EmitAsync(rejections[index]));
-            }
-        }
-
-        var chat = batch.Read<ChatMessageEvent>();
-        for (var index = 0; index < chat.Length; index++)
-        {
-            EmitFact(entry, chat[index]);
-        }
-
-        var damage = batch.Read<DamageDealtEvent>();
-        for (var index = 0; index < damage.Length; index++)
-        {
-            EmitFact(entry, damage[index]);
-        }
-
-        // Bounded per observer, so a crowd of effects cannot fill the reliable channel.
-        var visuals = batch.Read<VisualCueEvent>();
-        var sent = 0;
-        for (var index = 0; index < visuals.Length && sent < MaxVisualCuesPerTick; index++)
-        {
-            if (entry.Emitter.Shows(visuals[index]))
-            {
-                _sends.SendEvent(entry, entry.Emitter.EmitAsync(visuals[index]));
-                sent++;
-            }
-        }
-
-        var died = batch.Read<EntityDiedEvent>();
-        for (var index = 0; index < died.Length; index++)
-        {
-            EmitFact(entry, died[index]);
-        }
-
-        var respawned = batch.Read<EntityRespawnedEvent>();
-        for (var index = 0; index < respawned.Length; index++)
-        {
-            EmitFact(entry, respawned[index]);
-        }
-
-        var experience = batch.Read<ExperienceAwardedEvent>();
-        for (var index = 0; index < experience.Length; index++)
-        {
-            EmitFact(entry, experience[index]);
-        }
-
-        var levelUp = batch.Read<LevelUpEvent>();
-        for (var index = 0; index < levelUp.Length; index++)
-        {
-            EmitFact(entry, levelUp[index]);
-        }
-
-        var itemUsed = batch.Read<ItemUsedEvent>();
-        for (var index = 0; index < itemUsed.Length; index++)
-        {
-            EmitFact(entry, itemUsed[index]);
-        }
-
-        var equipped = batch.Read<ItemEquippedEvent>();
-        for (var index = 0; index < equipped.Length; index++)
-        {
-            EmitFact(entry, equipped[index]);
-        }
-
-        var unequipped = batch.Read<ItemUnequippedEvent>();
-        for (var index = 0; index < unequipped.Length; index++)
-        {
-            EmitFact(entry, unequipped[index]);
-        }
-
-        var dropped = batch.Read<ItemDroppedEvent>();
-        for (var index = 0; index < dropped.Length; index++)
-        {
-            EmitFact(entry, dropped[index]);
-        }
-
-        var pickedUp = batch.Read<ItemPickedUpEvent>();
-        for (var index = 0; index < pickedUp.Length; index++)
-        {
-            EmitFact(entry, pickedUp[index]);
-        }
-
-        // The shop window concerns only the player who asked.
-        var opened = batch.Read<ShopOpenedEvent>();
-        for (var index = 0; index < opened.Length; index++)
-        {
-            if (opened[index].Entity == entry.LocalPlayer)
-            {
-                EmitFact(entry, opened[index]);
-            }
-        }
-
-        var closed = batch.Read<ShopClosedEvent>();
-        for (var index = 0; index < closed.Length; index++)
-        {
-            if (closed[index].Entity == entry.LocalPlayer)
-            {
-                EmitFact(entry, closed[index]);
-            }
-        }
-
-        // A conversation concerns only the player it is held with.
-        var cues = batch.Read<EventCueEvent>();
-        for (var index = 0; index < cues.Length; index++)
-        {
-            if (cues[index].Entity == entry.LocalPlayer)
-            {
-                EmitFact(entry, cues[index]);
-            }
-        }
-
-        var dialogueShown = batch.Read<DialogueShownEvent>();
-        for (var index = 0; index < dialogueShown.Length; index++)
-        {
-            if (dialogueShown[index].Entity == entry.LocalPlayer)
-            {
-                EmitFact(entry, dialogueShown[index]);
-            }
-        }
-
-        var dialogueClosed = batch.Read<DialogueClosedEvent>();
-        for (var index = 0; index < dialogueClosed.Length; index++)
-        {
-            if (dialogueClosed[index].Entity == entry.LocalPlayer)
-            {
-                EmitFact(entry, dialogueClosed[index]);
-            }
-        }
-
-        var purchased = batch.Read<ShopPurchaseEvent>();
-        for (var index = 0; index < purchased.Length; index++)
-        {
-            EmitFact(entry, purchased[index]);
-        }
-
-        var sold = batch.Read<ShopSaleEvent>();
-        for (var index = 0; index < sold.Length; index++)
-        {
-            EmitFact(entry, sold[index]);
-        }
-
-        // A visible trade update must precede the commit fact: the client applies the updates and then
-        // clears the window on the commit. Emitting the commit first would let a late Confirmed update
-        // re-open the closed window and leave the waiting flag stuck.
-        var tradeUpdates = batch.Read<TradeUpdatedEvent>();
-        for (var index = 0; index < tradeUpdates.Length; index++)
-        {
-            var update = tradeUpdates[index];
-
-            if (update.ParticipantA.Equals(entry.CharacterKey)
-                || update.ParticipantB.Equals(entry.CharacterKey))
-            {
-                EmitFact(entry, update);
-            }
-        }
-
-        var trade = batch.Read<TradeCommittedEvent>();
-        for (var index = 0; index < trade.Length; index++)
-        {
-            var committed = trade[index];
-
-            if (committed.ParticipantA.Equals(entry.CharacterKey)
-                || committed.ParticipantB.Equals(entry.CharacterKey))
-            {
-                EmitFact(entry, committed);
-            }
-        }
-
-        if (_moduleEvents is not null && entry.Observer is { } observer)
-        {
-            _moduleEvents.Dispatch(
+            var skipped = _events.Dispatch(
                 observer,
                 entry.LocalPlayer,
                 batch,
                 (ulong)tick.Value,
-                message => _sends.SendEvent(entry, entry.Emitter.EmitModuleAsync(message)));
+                message => _sends.SendEvent(entry, entry.Emitter.EmitModuleAsync(message)),
+                entry.CharacterKey);
+            _metrics.EventsSkipped(skipped);
         }
     }
 
-    /// <summary>Frames one chat fact for one observer.</summary>
-    private void EmitFact(ServerObserverReplication entry, in ChatMessageEvent fact) =>
-        _sends.SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
-    /// <summary>Frames one damage fact for one observer.</summary>
-    private void EmitFact(ServerObserverReplication entry, in DamageDealtEvent fact) =>
-        _sends.SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
-    /// <summary>Frames one death fact for one observer.</summary>
-    private void EmitFact(ServerObserverReplication entry, in EntityDiedEvent fact) =>
-        _sends.SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
-    /// <summary>Frames one respawn fact for one observer.</summary>
-    private void EmitFact(ServerObserverReplication entry, in EntityRespawnedEvent fact) =>
-        _sends.SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
-    /// <summary>Frames one experience fact for one observer.</summary>
-
-    private void EmitFact(ServerObserverReplication entry, in ExperienceAwardedEvent fact) =>
-        _sends.SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
-    /// <summary>Frames one level-up fact for one observer.</summary>
-    private void EmitFact(ServerObserverReplication entry, in LevelUpEvent fact) =>
-        _sends.SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
-    /// <summary>Frames one item-use fact for one observer.</summary>
-    private void EmitFact(ServerObserverReplication entry, in ItemUsedEvent fact) =>
-        _sends.SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
-    /// <summary>Frames one equip fact for one observer.</summary>
-    private void EmitFact(ServerObserverReplication entry, in ItemEquippedEvent fact) =>
-        _sends.SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
-    /// <summary>Frames one unequip fact for one observer.</summary>
-    private void EmitFact(ServerObserverReplication entry, in ItemUnequippedEvent fact) =>
-        _sends.SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
-    /// <summary>Frames one drop fact for one observer.</summary>
-    private void EmitFact(ServerObserverReplication entry, in ItemDroppedEvent fact) =>
-        _sends.SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
-    /// <summary>Frames one pickup fact for one observer.</summary>
-    private void EmitFact(ServerObserverReplication entry, in ItemPickedUpEvent fact) =>
-        _sends.SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
-    /// <summary>Frames one shop-opened fact for its player.</summary>
-    private void EmitFact(ServerObserverReplication entry, in ShopOpenedEvent fact) =>
-        _sends.SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
-    /// <summary>Frames one shop-closed fact for its player.</summary>
-    private void EmitFact(ServerObserverReplication entry, in ShopClosedEvent fact) =>
-        _sends.SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
-    private void EmitFact(ServerObserverReplication entry, in EventCueEvent fact) =>
-        _sends.SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
-    /// <summary>Frames one dialogue-shown fact for its player.</summary>
-    private void EmitFact(ServerObserverReplication entry, in DialogueShownEvent fact) =>
-        _sends.SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
-    /// <summary>Frames one dialogue-closed fact for its player.</summary>
-    private void EmitFact(ServerObserverReplication entry, in DialogueClosedEvent fact) =>
-        _sends.SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
-    /// <summary>Frames one shop-purchase fact for one observer.</summary>
-    private void EmitFact(ServerObserverReplication entry, in ShopPurchaseEvent fact) =>
-        _sends.SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
-    /// <summary>Frames one shop-sale fact for one observer.</summary>
-    private void EmitFact(ServerObserverReplication entry, in ShopSaleEvent fact) =>
-        _sends.SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
-    /// <summary>Frames one trade-commit fact for one observer.</summary>
-    private void EmitFact(ServerObserverReplication entry, in TradeCommittedEvent fact) =>
-        _sends.SendEvent(entry, entry.Emitter.EmitAsync(fact));
-
-    /// <summary>Frames one visible trade-state fact for one participant.</summary>
-    private void EmitFact(ServerObserverReplication entry, in TradeUpdatedEvent fact) =>
-        _sends.SendEvent(entry, entry.Emitter.EmitAsync(fact));
+    /// <summary>Offers one fact the host raised itself to one observer.</summary>
+    internal void Offer<TFact>(ServerObserverReplication entry, in TFact fact, Tick tick)
+        where TFact : struct
+    {
+        if (entry.Observer is { } observer)
+        {
+            _events.Offer(
+                in fact,
+                observer,
+                entry.LocalPlayer,
+                entry.CharacterKey,
+                (ulong)tick.Value,
+                message => _sends.SendEvent(entry, entry.Emitter.EmitModuleAsync(message)));
+        }
+    }
 
     /// <inheritdoc />
     public void Reject(SessionId session, ProtocolErrorCode code, string detail)
@@ -519,10 +260,6 @@ public sealed class EventRouter : IEventFanOutStep, ICommandRejectionSink, IProt
             return;
         }
 
-        var send = entry.Emitter.EmitAsync(rejection);
-        if (!send.IsCompletedSuccessfully)
-        {
-            _ = _sends.ObserveAsync(send.AsTask(), entry.Session);
-        }
+        Offer(entry, in rejection, rejection.Tick);
     }
 }
