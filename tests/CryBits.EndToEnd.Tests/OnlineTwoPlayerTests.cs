@@ -690,7 +690,7 @@ public sealed partial class OnlineTwoPlayerTests
             ct);
         await using var connection = new TransportClientConnection(channel);
         var hello = new ClientHello(
-            new ProtocolVersion(1, 0),
+            ProtocolVersion.Current,
             NetworkContract.HashFor(RpgShared.Model),
             "test-client",
             Guid.Empty,

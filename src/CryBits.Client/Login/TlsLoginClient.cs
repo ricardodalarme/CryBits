@@ -77,7 +77,7 @@ public interface IClientLoginFactory
 /// </remarks>
 public sealed class TlsLoginClient : IClientLogin
 {
-    private static readonly ProtocolVersion Version = new(1, 0);
+    private static readonly ProtocolVersion Version = ProtocolVersion.Current;
 
     private readonly ClientConnectionOptions _options;
     private readonly LoginTrustStore _store;

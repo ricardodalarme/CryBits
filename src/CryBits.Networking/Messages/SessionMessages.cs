@@ -5,7 +5,11 @@ using CryBits.Core.Hashing;
 namespace CryBits.Networking.Messages;
 
 /// <summary>The wire version a program speaks.</summary>
-public readonly record struct ProtocolVersion(ushort Major, ushort Minor);
+public readonly record struct ProtocolVersion(ushort Major, ushort Minor)
+{
+    /// <summary>The version this build speaks. Raise the major number when the wire layout changes.</summary>
+    public static ProtocolVersion Current { get; } = new(2, 0);
+}
 
 /// <summary>One character on the selection screen.</summary>
 public readonly record struct CharacterSummary(Guid CharacterId, string Name, Guid ClassId, ushort Level);

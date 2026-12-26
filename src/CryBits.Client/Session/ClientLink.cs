@@ -84,7 +84,7 @@ public sealed class ClientLink
 
         Handshake = new ClientHandshake(
             new ClientHandshakeOptions(
-                new ProtocolVersion(1, 0),
+                ProtocolVersion.Current,
                 NetworkContract.HashFor(_modules?.Model ?? RpgShared.Model),
                 _options.Connection.ClientVersion,
                 Guid.Empty,

@@ -521,7 +521,7 @@ public sealed class ClientAccounts
             _session.Fire(ClientSessionEvent.Connected, _link.Now);
             _link.Handshake = new ClientHandshake(
                 new ClientHandshakeOptions(
-                    new ProtocolVersion(1, 0),
+                    ProtocolVersion.Current,
                     _contractHash,
                     _options.Connection.ClientVersion,
                     Guid.Empty,

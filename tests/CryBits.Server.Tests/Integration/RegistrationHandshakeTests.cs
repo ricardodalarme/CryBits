@@ -153,7 +153,7 @@ public sealed class RegistrationHandshakeTests
             client.Channel,
             MessageIds.ClientHello,
             new ClientHello(
-                new ProtocolVersion(1, 0),
+                ProtocolVersion.Current,
                 NetworkContract.HashFor(RpgShared.Model),
                 "crybits-test-client",
                 harness.Content.Revision.Value,

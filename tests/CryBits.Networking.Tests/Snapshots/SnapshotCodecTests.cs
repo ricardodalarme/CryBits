@@ -207,6 +207,18 @@ public sealed class SnapshotCodecTests
     }
 
     [Fact]
+    public void Update_CarriesMoreThanSixtyFourComponents()
+    {
+        var entries = Enumerable.Range(100, 200).Select(static id => ((ushort)id, new byte[] { 1 })).ToArray();
+
+        SnapshotReadResult result = Decode(Encode(Header(), [Spawn(1, KeyOne)], [], []));
+        SnapshotReadResult updated = Decode(Encode(Header(), [], [Update(1, entries)], []));
+
+        Assert.True(result.Success);
+        Assert.True(updated.Success, updated.Error?.Code.ToString());
+    }
+
+    [Fact]
     public void SpawnMissingRequiredComponent_IsRejected()
     {
         byte[] components = ComponentSet((SnapshotComponentId.Position, [1]));

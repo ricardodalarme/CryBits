@@ -94,7 +94,7 @@ public sealed class ServerModuleLoadingTests : IDisposable
             warning => warning.Contains("Mining.Server.dll", StringComparison.Ordinal));
 
         var handshake = new ServerHandshake(new ServerHandshakeOptions(
-            new ProtocolVersion(1, 0),
+            ProtocolVersion.Current,
             NetworkContract.HashFor(server),
             Guid.NewGuid(),
             30,
@@ -107,14 +107,14 @@ public sealed class ServerModuleLoadingTests : IDisposable
             Contract: NetworkContract.SummaryFor(server)));
 
         HandshakeStep refused = handshake.AcceptClientHello(
-            new ClientHello(new ProtocolVersion(1, 0), NetworkContract.HashFor(RpgShared.Model), "test", content.Revision.Value, 0),
+            new ClientHello(ProtocolVersion.Current, NetworkContract.HashFor(RpgShared.Model), "test", content.Revision.Value, 0),
             0,
             100);
         Assert.True(refused.IsRejected);
         Assert.Equal(ProtocolErrorCode.SchemaMismatch, refused.Error!.Value.Code);
 
         var matching = new ServerHandshake(new ServerHandshakeOptions(
-            new ProtocolVersion(1, 0),
+            ProtocolVersion.Current,
             NetworkContract.HashFor(server),
             Guid.NewGuid(),
             30,
@@ -126,7 +126,7 @@ public sealed class ServerModuleLoadingTests : IDisposable
             0,
             Contract: NetworkContract.SummaryFor(server)));
         HandshakeStep accepted = matching.AcceptClientHello(
-            new ClientHello(new ProtocolVersion(1, 0), NetworkContract.HashFor(client.Model), "test", content.Revision.Value, 0),
+            new ClientHello(ProtocolVersion.Current, NetworkContract.HashFor(client.Model), "test", content.Revision.Value, 0),
             0,
             100);
         Assert.Equal(HandshakeAction.SendServerHello, accepted.Action);

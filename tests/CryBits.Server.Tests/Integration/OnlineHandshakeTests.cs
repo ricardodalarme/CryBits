@@ -100,7 +100,7 @@ public sealed class OnlineHandshakeTests
             client.Channel,
             MessageIds.ClientHello,
             new ClientHello(
-                new ProtocolVersion(1, 0),
+                ProtocolVersion.Current,
                 NetworkContract.HashFor(RpgShared.Model),
                 "crybits-test-client",
                 harness.Content.Revision.Value,
@@ -295,7 +295,7 @@ public sealed class OnlineHandshakeTests
         await harness.SendHandshakeAsync(
             MessageIds.ClientHello,
             new ClientHello(
-                new ProtocolVersion(1, 0),
+                ProtocolVersion.Current,
                 NetworkContract.HashFor(RpgShared.Model),
                 "crybits-test-client",
                 harness.Content.Revision.Value,
@@ -335,7 +335,7 @@ public sealed class OnlineHandshakeTests
         await harness.SendHandshakeAsync(
             MessageIds.ClientHello,
             new ClientHello(
-                versionMismatch ? new ProtocolVersion(2, 0) : new ProtocolVersion(1, 0),
+                versionMismatch ? new ProtocolVersion(1, 0) : ProtocolVersion.Current,
                 versionMismatch ? NetworkContract.HashFor(RpgShared.Model) : ContentHash.FromUtf8("different-schema"),
                 "crybits-test-client",
                 harness.Content.Revision.Value,
@@ -362,7 +362,7 @@ public sealed class OnlineHandshakeTests
         await using var harness = new OnlineServerHarness();
         SessionActor actor = await harness.ConnectAsync(TestContext.Current.CancellationToken);
         var hello = new ClientHello(
-            new ProtocolVersion(1, 0),
+            ProtocolVersion.Current,
             NetworkContract.HashFor(RpgShared.Model),
             "crybits-test-client",
             harness.Content.Revision.Value,
@@ -405,7 +405,7 @@ public sealed class OnlineHandshakeTests
         await harness.SendHandshakeAsync(
             MessageIds.ClientHello,
             new ClientHello(
-                new ProtocolVersion(1, 0),
+                ProtocolVersion.Current,
                 NetworkContract.HashFor(RpgShared.Model),
                 "crybits-test-client",
                 harness.Content.Revision.Value,
@@ -438,7 +438,7 @@ public sealed class OnlineHandshakeTests
         await harness.SendHandshakeAsync(
             MessageIds.ClientHello,
             new ClientHello(
-                new ProtocolVersion(1, 0),
+                ProtocolVersion.Current,
                 NetworkContract.HashFor(RpgShared.Model),
                 "crybits-test-client",
                 harness.Content.Revision.Value,
@@ -478,7 +478,7 @@ public sealed class OnlineHandshakeTests
         await harness.SendHandshakeAsync(
             MessageIds.ClientHello,
             new ClientHello(
-                new ProtocolVersion(1, 0),
+                ProtocolVersion.Current,
                 NetworkContract.HashFor(RpgShared.Model),
                 "crybits-test-client",
                 Guid.Empty,
@@ -614,7 +614,7 @@ public sealed class OnlineHandshakeTests
         byte[] hello = harness.Frame(
             MessageIds.ClientHello,
             new ClientHello(
-                new ProtocolVersion(1, 0),
+                ProtocolVersion.Current,
                 NetworkContract.HashFor(RpgShared.Model),
                 "crybits-test-client",
                 harness.Content.Revision.Value,
@@ -671,7 +671,7 @@ public sealed class OnlineHandshakeTests
         OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(
             TestContext.Current.CancellationToken);
         var hello = new ClientHello(
-            new ProtocolVersion(1, 0),
+            ProtocolVersion.Current,
             NetworkContract.HashFor(RpgShared.Model),
             "crybits-test-client",
             harness.Content.Revision.Value,
@@ -856,7 +856,7 @@ public sealed class OnlineHandshakeTests
         OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(
             TestContext.Current.CancellationToken);
         var hello = new ClientHello(
-            new ProtocolVersion(1, 0),
+            ProtocolVersion.Current,
             NetworkContract.HashFor(RpgShared.Model),
             "crybits-test-client",
             harness.Content.Revision.Value,
@@ -927,7 +927,7 @@ public sealed class OnlineHandshakeTests
         OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(
             TestContext.Current.CancellationToken);
         var hello = new ClientHello(
-            new ProtocolVersion(1, 0),
+            ProtocolVersion.Current,
             NetworkContract.HashFor(RpgShared.Model),
             "crybits-test-client",
             harness.Content.Revision.Value,
@@ -985,7 +985,7 @@ public sealed class OnlineHandshakeTests
                 byte[] hello = harness.Frame(
                     MessageIds.ClientHello,
                     new ClientHello(
-                        new ProtocolVersion(1, 0),
+                        ProtocolVersion.Current,
                         NetworkContract.HashFor(RpgShared.Model),
                         "crybits-test-client",
                         harness.Content.Revision.Value,
@@ -1020,7 +1020,7 @@ public sealed class OnlineHandshakeTests
         OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(
             TestContext.Current.CancellationToken);
         var hello = new ClientHello(
-            new ProtocolVersion(1, 0),
+            ProtocolVersion.Current,
             NetworkContract.HashFor(RpgShared.Model),
             "crybits-test-client",
             harness.Content.Revision.Value,
@@ -1082,7 +1082,7 @@ public sealed class OnlineHandshakeTests
         OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(
             TestContext.Current.CancellationToken);
         var hello = new ClientHello(
-            new ProtocolVersion(1, 0),
+            ProtocolVersion.Current,
             NetworkContract.HashFor(RpgShared.Model),
             "crybits-test-client",
             Guid.Empty,
@@ -1162,7 +1162,7 @@ public sealed class OnlineHandshakeTests
             second.Channel,
             MessageIds.ClientHello,
             new ClientHello(
-                new ProtocolVersion(1, 0),
+                ProtocolVersion.Current,
                 NetworkContract.HashFor(RpgShared.Model),
                 "crybits-test-client",
                 harness.Content.Revision.Value,
@@ -1344,7 +1344,7 @@ public sealed class OnlineHandshakeTests
         OnlineServerHarness.OnlineClient client)
     {
         var hello = new ClientHello(
-            new ProtocolVersion(1, 0),
+            ProtocolVersion.Current,
             NetworkContract.HashFor(RpgShared.Model),
             "crybits-test-client",
             harness.Content.Revision.Value,

@@ -497,7 +497,7 @@ public sealed class LoginEndpointTests
 
         await using var raw = await RawLoginConnection.OpenAsync(host.Endpoint.LocalAddress!.Value);
         await raw.WriteAsync(MessageIds.LoginHello, new LoginHello(
-            new ProtocolVersion(1, 0), NetworkContract.HashFor(RpgShared.Model), "raw-client", LoginPurpose.SignIn));
+            ProtocolVersion.Current, NetworkContract.HashFor(RpgShared.Model), "raw-client", LoginPurpose.SignIn));
         await raw.WriteAsync(MessageIds.Register, new Register("alice", "secret"));
         (ushort MessageId, object Payload)? reply = await raw.ReadAsync();
         Assert.NotNull(reply);
@@ -508,7 +508,7 @@ public sealed class LoginEndpointTests
 
         await using var versionRaw = await RawLoginConnection.OpenAsync(host.Endpoint.LocalAddress!.Value);
         await versionRaw.WriteAsync(MessageIds.LoginHello, new LoginHello(
-            new ProtocolVersion(2, 0), NetworkContract.HashFor(RpgShared.Model), "raw-client", LoginPurpose.SignIn));
+            new ProtocolVersion(1, 0), NetworkContract.HashFor(RpgShared.Model), "raw-client", LoginPurpose.SignIn));
         (ushort MessageId, object Payload)? versionReply = await versionRaw.ReadAsync();
         Assert.Equal(MessageIds.ProtocolError, versionReply!.Value.MessageId);
         Assert.Equal(

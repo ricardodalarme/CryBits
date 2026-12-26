@@ -697,7 +697,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             client.Channel,
             MessageIds.ClientHello,
             new ClientHello(
-                version ?? new ProtocolVersion(1, 0),
+                version ?? ProtocolVersion.Current,
                 schemaHash ?? NetworkContract.HashFor(RpgShared.Model),
                 "crybits-test-client",
                 revision,

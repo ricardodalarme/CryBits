@@ -28,5 +28,5 @@ public readonly record struct SnapshotCodecOptions(
     public const int MaxEntitiesPerSectionDefault = 4096;
 
     /// <summary>Default component limit per entity.</summary>
-    public const int MaxComponentsPerEntityDefault = 64;
+    public const int MaxComponentsPerEntityDefault = 256;
 }

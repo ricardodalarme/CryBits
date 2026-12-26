@@ -437,7 +437,7 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         }
 
         ContentHash expectedContract = NetworkContract.HashFor(_game ?? RpgShared.Model);
-        if (hello.Version.Major != 1)
+        if (hello.Version.Major != ProtocolVersion.Current.Major)
         {
             await TrySendProtocolErrorAsync(connection, ProtocolErrorCode.VersionMismatch, "The protocol version is not supported.", ct)
                 .ConfigureAwait(false);

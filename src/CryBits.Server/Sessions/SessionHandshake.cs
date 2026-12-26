@@ -1202,7 +1202,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         var assetCount = content is null ? 0u : (uint)content.Assets.Count;
 
         return new ServerHandshake(new ServerHandshakeOptions(
-            new ProtocolVersion(1, 0),
+            ProtocolVersion.Current,
             _contractHash,
             _sessionId.Value,
             (ushort)_options.TickRate,
