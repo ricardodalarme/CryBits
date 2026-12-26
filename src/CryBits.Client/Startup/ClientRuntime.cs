@@ -193,7 +193,8 @@ public sealed class ClientRuntime : IReplicaChangeSink
         Publish(ClientEvent.CommandRejected(
             TickOf(rejected.Tick),
             LocalPlayerKey,
-            rejected.Reason));
+            rejected.Reason,
+            rejected.Reason == CommandRejectionReason.Custom ? rejected.Text : null));
 
         return removed;
     }

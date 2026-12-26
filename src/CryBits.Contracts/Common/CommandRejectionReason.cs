@@ -93,4 +93,7 @@ public enum CommandRejectionReason
 
     /// <summary>Another player is using it.</summary>
     Busy = 26,
+
+    /// <summary>A game's own refusal, named by <see cref="CommandRejectedEvent.Text"/>.</summary>
+    Custom = 27,
 }

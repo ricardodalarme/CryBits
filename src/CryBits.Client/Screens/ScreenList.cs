@@ -121,7 +121,7 @@ public sealed class ScreenList
             eventsRead = true;
             if (raised is CommandRejectedRaised)
             {
-                Refused((CommandRejectionReason)raised.Detail);
+                Refused((CommandRejectionReason)raised.Detail, raised.Message);
                 continue;
             }
 
@@ -234,9 +234,9 @@ public sealed class ScreenList
     }
 
     // A reason the player knows is always told; an unknown one only when a window was waiting for an answer.
-    private void Refused(CommandRejectionReason reason)
+    private void Refused(CommandRejectionReason reason, string? textKey)
     {
-        string? why = Refusals.Text(_context.Texts, reason);
+        string? why = textKey is null ? Refusals.Text(_context.Texts, reason) : _context.Texts.Local(textKey, textKey);
         string told = why ?? _context.Texts.Local("ui.refusal.default", "The server refused that.");
         var waiting = false;
         foreach (ScreenPart part in _parts)

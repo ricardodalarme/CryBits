@@ -26,4 +26,21 @@ public static class ModuleCommands
             command.Sequence,
             reason,
             context.Tick.Tick));
+
+    /// <summary>Rejects one module command with words of the game's own.</summary>
+    /// <typeparam name="T">The module command type.</typeparam>
+    /// <param name="context">The tick the system is running in.</param>
+    /// <param name="command">The command the system refused.</param>
+    /// <param name="textKey">The localization key of what the player is told.</param>
+    public static void Reject<T>(
+        in SystemContext context,
+        in PlayerCommand<T> command,
+        string textKey)
+        where T : struct =>
+        context.Events?.Emit(new CommandRejectedEvent(
+            command.Actor,
+            command.Sequence,
+            CommandRejectionReason.Custom,
+            context.Tick.Tick,
+            textKey));
 }

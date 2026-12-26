@@ -399,12 +399,14 @@ public abstract record ClientEvent
     /// <param name="serverTick">The authoritative tick.</param>
     /// <param name="entity">The entity whose command was rejected.</param>
     /// <param name="reason">The structured rejection reason.</param>
+    /// <param name="textKey">The localization key of a game's own refusal.</param>
     /// <returns>The event.</returns>
     public static ClientEvent CommandRejected(
         ulong serverTick,
         EntityKey entity,
-        CommandRejectionReason reason) =>
-        new CommandRejectedRaised { ServerTick = serverTick, Subject = entity, Detail = (int)reason };
+        CommandRejectionReason reason,
+        string? textKey = null) =>
+        new CommandRejectedRaised { ServerTick = serverTick, Subject = entity, Detail = (int)reason, Message = textKey };
 
     /// <summary>Creates an entity-moved event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>

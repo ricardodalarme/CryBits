@@ -1,3 +1,4 @@
+using System.Text.Json;
 using CryBits.Contracts.Common;
 
 namespace CryBits.Client.Screens.Shared;
@@ -13,36 +14,11 @@ public static class Refusals
     public static string? Text(ScreenTexts texts, CommandRejectionReason reason) =>
         RefusalKey(reason) is { } key ? texts.Local(key, RefusalFallback(reason)!) : null;
 
-    private static string? RefusalKey(CommandRejectionReason reason) => reason switch
-    {
-        CommandRejectionReason.OutOfRangeTarget => "ui.refusal.out_of_range_target",
-        CommandRejectionReason.NotVisible => "ui.refusal.not_visible",
-        CommandRejectionReason.NotEnoughCurrency => "ui.refusal.not_enough_currency",
-        CommandRejectionReason.InventoryFull => "ui.refusal.inventory_full",
-        CommandRejectionReason.OutOfRange => "ui.refusal.out_of_range",
-        CommandRejectionReason.InvalidState => "ui.refusal.invalid_state",
-        CommandRejectionReason.ReservationConflict => "ui.refusal.reservation_conflict",
-        CommandRejectionReason.OnCooldown => "ui.refusal.on_cooldown",
-        CommandRejectionReason.RateLimited => "ui.refusal.rate_limited",
-        CommandRejectionReason.Unauthorized => "ui.refusal.unauthorized",
-        CommandRejectionReason.UnknownTarget => "ui.refusal.unknown_target",
-        CommandRejectionReason.RequirementNotMet => "ui.refusal.requirement_not_met",
-        CommandRejectionReason.SafeArea => "ui.refusal.safe_area",
-        CommandRejectionReason.TargetProtected => "ui.refusal.target_protected",
-        CommandRejectionReason.SameParty => "ui.refusal.same_party",
-        CommandRejectionReason.InCombat => "ui.refusal.in_combat",
-        CommandRejectionReason.NotYourLoot => "ui.refusal.not_your_loot",
-        CommandRejectionReason.ShopClosed => "ui.refusal.shop_closed",
-        CommandRejectionReason.StatusPrevented => "ui.refusal.status_prevented",
-        CommandRejectionReason.RewardWaiting => "ui.refusal.reward_waiting",
-        CommandRejectionReason.AlreadyCasting => "ui.refusal.already_casting",
-        CommandRejectionReason.Busy => "ui.refusal.busy",
-        CommandRejectionReason.InvalidMessage => "ui.refusal.invalid_message",
-        CommandRejectionReason.MissingCostItem => "ui.refusal.missing_cost_item",
-        CommandRejectionReason.NotEnoughMana => "ui.refusal.not_enough_mana",
-        CommandRejectionReason.UnknownSpell => "ui.refusal.unknown_spell",
-        _ => null,
-    };
+    // ui.refusal.<the reason in snake case>, for every reason that has words.
+    private static string? RefusalKey(CommandRejectionReason reason) =>
+        RefusalFallback(reason) is null
+            ? null
+            : "ui.refusal." + JsonNamingPolicy.SnakeCaseLower.ConvertName(reason.ToString());
 
     private static string? RefusalFallback(CommandRejectionReason reason) => reason switch
     {

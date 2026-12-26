@@ -1,5 +1,6 @@
 using CryBits.Contracts.Common;
 using System.Globalization;
+using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Modules;
 using CryBits.Content.Localization;
@@ -9,6 +10,13 @@ using CryBits.Rendering.Scenes;
 using Mining.Shared;
 
 namespace Mining.Client;
+
+/// <summary>The module's own client event, for any window or sound of the game to match on.</summary>
+public sealed record OreMined : ClientEvent
+{
+    /// <summary>The ore that was mined.</summary>
+    public required ContentId<OreDefinition> Ore { get; init; }
+}
 
 public sealed class MiningClient : IClientModule
 {
@@ -25,12 +33,16 @@ public sealed class MiningClient : IClientModule
             InputControl.E,
             input => new Mine(input.Target),
             when: input => input.TargetKind == EntityKind.Npc && input.TargetNpc == MiningContent.NodeDefinition)
-        .HandleEvent<Mined>((mined, events) => events.Log(string.Format(
-            CultureInfo.InvariantCulture,
-            events.Text(new LocalizationKey("mining.mined")),
-            events.NameOf(mined.Ore),
-            mined.ExperienceGained,
-            mined.Level)))
+        .HandleEvent<Mined>((mined, events) =>
+        {
+            events.Publish(new OreMined { Ore = mined.Ore, Amount = mined.ExperienceGained });
+            events.Log(string.Format(
+                CultureInfo.InvariantCulture,
+                events.Text(new LocalizationKey("mining.mined")),
+                events.NameOf(mined.Ore),
+                mined.ExperienceGained,
+                mined.Level));
+        })
         .AddEntityVisual<MiningSkill>("mining.pickaxe_badge", (skill, visual) =>
         {
             if (skill.Level > 0)

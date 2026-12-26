@@ -262,7 +262,7 @@ public sealed class MiningSystem(MiningOptions options) : ISystem
 
             if (world.Read<MiningSkill>(sent.Actor).Level < ore.RequiredLevel)
             {
-                ModuleCommands.Reject(context, sent, CommandRejectionReason.InvalidState);
+                ModuleCommands.Reject(context, sent, "mining.too_hard");
                 continue;
             }
 
