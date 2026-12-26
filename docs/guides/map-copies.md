@@ -6,7 +6,7 @@ and its own items on the ground. In the sample, the Cyclops cave is one copy per
 ## Make one
 
 In the editor, open the map, then set **Who shares this map** in the map's settings. In a map file it is
-`"copies": { "kind": "party", "resetSeconds": 60 }`. With `crybits mcp` it is `set_map_copies`.
+`"copy": { "kind": "party", "resetSeconds": 60 }`. With `crybits mcp` it is `set_map_copies`.
 
 | Kind | Who meets there |
 |---|---|

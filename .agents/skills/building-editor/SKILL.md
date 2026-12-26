@@ -15,7 +15,8 @@ never have written code.
   or database, and never loads MonoGame.
 - `CryBits.Content` has no file I/O. The same compiler runs in the editor, server and CI.
 - Definitions are immutable. Every change is a `WorkspaceEdit` applied through
-  `IEditorWorkspaceSession.Apply(edit, coalesceWithPrevious)`, so undo always works.
+  `IProjectSession.Apply(edit, coalesceWithPrevious)`, so undo always works. `ProjectSession`,
+  in `CryBits.Content.Pipeline`, is the one editing session: the editor and the agent tools use it.
 
 ## Views
 

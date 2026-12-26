@@ -44,7 +44,7 @@ in `Gameplay.Server`.
 A warp removes the character from one zone and adds it to another between ticks. The
 character is always in exactly one place, even if the target zone fails to start.
 
-A map can be copied per party or per player (`copies` in the map file). The simulation only
+A map can be copied per party or per player (`copy` in the map file). The simulation only
 asks to go to a map; the server picks or opens the copy. A copy is a zone that runs that one
 map. It closes when it has been empty for the map's reset time, or when its party ends, and
 at most `MaxMapCopies` are open. Leaving the party sends a character to the map's entrance.

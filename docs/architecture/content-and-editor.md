@@ -23,11 +23,17 @@ A definition file is `{ "items": [ ... ] }`, and each entry is the C# record its
 names in camel case, ids as GUIDs, colours as `"#RRGGBB"`, flags as a list of names. A field at
 its default is not written, and an unknown field is an error that names it. Bundles hold the same
 JSON. So a new field is added to the record only; `ContentJson` reads and writes it. The game
-rules are a record too: `rules.json` is `GameRules` plus the fallback locale.
+rules are a record too: `rules.json` is `GameRules` plus the fallback locale. A map file is its
+`MapDefinition` record plus its painted chunks, one line of text per tile row; a bundle holds the
+same record JSON, and only the tile chunks are binary.
 
 `ContentType`, made from `[Definition]`, is the one description of a content type, built-in or
 from a module. One walk, `ContentWalk`, finds every reference, asset and text key in any
 definition or map; validation, find-uses, asset usage and translation checks all use it.
+
+A new built-in type is its record and one line in `ContentType.BuiltIn`, plus its own rules if it
+has any. It gets its files, bundle list, editor tab, generated form, agent tools and identity
+checks from that. A typed property on `DefinitionSet` is optional; `Get<T>()` works without it.
 
 ## From folder to game
 
@@ -76,6 +82,10 @@ flowchart TB
   program and comes with the download. See [the client page](client.md#game-interface).
 - **Problems** updates while you type and jumps to the source.
 - **Play** starts a server and a client on the current folder.
+
+The editor and the agent tools change content only through `ProjectSession`, in
+`CryBits.Content.Pipeline`. It opens a game folder, applies edits, undoes and redoes them, checks
+the draft and saves it. Saving keeps the history.
 
 ## Live reload
 
