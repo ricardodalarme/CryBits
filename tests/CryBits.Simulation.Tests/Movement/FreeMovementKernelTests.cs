@@ -175,14 +175,19 @@ public sealed class FreeMovementKernelTests
     {
         var grid = new Grid(["..#..", ".....", "..#.."]);
         var position = new WorldPosition(512, Tile + 50);
-        FreeMovementKernel.Move(grid, position, Body, Heading.Right, 80, 256);
 
-        var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var tick = 0; tick < 1000; tick++)
+        void Walk()
         {
-            position = FreeMovementKernel.Move(grid, position, Body, new Heading((byte)(1 + (tick % 64))), 900, 256).Position;
+            for (var tick = 0; tick < 1000; tick++)
+            {
+                position = FreeMovementKernel.Move(grid, position, Body, new Heading((byte)(1 + (tick % 64))), 900, 256).Position;
+            }
         }
 
+        // The same walk first, so what the runtime allocates once is not counted against a move.
+        Walk();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Walk();
         Assert.Equal(0, GC.GetAllocatedBytesForCurrentThread() - before);
     }
 }
