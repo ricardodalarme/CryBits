@@ -182,5 +182,6 @@ Every group is optional.
 Code is laid out by feature: `Contracts/<Feature>`, `Simulation/<Feature>` and `Client/<Feature>` use the same
 names. A feature folder in the simulation uses its own layer and the layers below, never in a circle. A higher
 layer is told by an event, and systems that need an order across features give it by name (`RunsAfter`,
-`RunsBefore`). Shared helpers live in `Common`. `FeatureLayerTests` in the architecture tests holds the layers
-and fails on a circle or an upward link.
+`RunsBefore`). Shared helpers live in `Common`. `FolderCircleTests` in the architecture tests
+reads the compiled code and fails on any new circle between folders. The circles that exist today are listed
+in `KnownCircles.txt`, which may only get shorter.

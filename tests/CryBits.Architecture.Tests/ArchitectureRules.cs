@@ -410,7 +410,7 @@ public sealed class ArchitectureRules
         Assert.True(failures.Count == 0, string.Join(Environment.NewLine, failures));
     }
 
-    private static string[] TargetProjects(string root) =>
+    internal static string[] TargetProjects(string root) =>
         Directory.GetFiles(Path.Combine(root, "src"), "*.csproj", SearchOption.AllDirectories);
 
     private static string Project(string root, string name) =>
@@ -418,23 +418,26 @@ public sealed class ArchitectureRules
 
     private static string[] CompiledReferences(string root, string project)
     {
+        using var stream = File.OpenRead(CompiledPath(root, project));
+        using var portable = new PEReader(stream);
+        MetadataReader metadata = portable.GetMetadataReader();
+        return metadata.AssemblyReferences
+            .Select(handle => metadata.GetString(metadata.GetAssemblyReference(handle).Name))
+            .ToArray();
+    }
+
+    internal static string CompiledPath(string root, string project)
+    {
         string name = Path.GetFileNameWithoutExtension(project);
         string assembly = XDocument.Load(project).Descendants("AssemblyName").SingleOrDefault()?.Value ?? name;
 
         // The tests run from artifacts/bin/<test project>/<configuration>/; every build output is a sibling.
         var output = new DirectoryInfo(AppContext.BaseDirectory);
         string bin = Path.Combine(root, "artifacts", "bin", name, output.Name);
-        string path = File.Exists(Path.Combine(bin, assembly + ".dll"))
+        return File.Exists(Path.Combine(bin, assembly + ".dll"))
             ? Path.Combine(bin, assembly + ".dll")
             : Directory.GetFiles(Path.Combine(root, "artifacts", "bin", name), assembly + ".dll", SearchOption.AllDirectories)
                 .First(file => file.Contains(output.Name, StringComparison.Ordinal));
-
-        using var stream = File.OpenRead(path);
-        using var portable = new PEReader(stream);
-        MetadataReader metadata = portable.GetMetadataReader();
-        return metadata.AssemblyReferences
-            .Select(handle => metadata.GetString(metadata.GetAssemblyReference(handle).Name))
-            .ToArray();
     }
 
     private static string[] ProjectReferences(string project) =>
@@ -460,7 +463,7 @@ public sealed class ArchitectureRules
                 !file.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}", StringComparison.Ordinal));
     }
 
-    private static string FindRepositoryRoot()
+    internal static string FindRepositoryRoot()
     {
         var directory = new DirectoryInfo(AppContext.BaseDirectory);
         while (directory is not null)
