@@ -136,7 +136,8 @@ sending the way the UDP transport does. Two runs.
 
 Goals, not yet met in a crowd: tick under 12 ms with 200 players in one place and under 60 ms with
 500, then under one tick (33 ms). Save delay against a real database is not measured yet: the load
-test saves to memory.
+test saves to memory. `--check-budgets` fails only on a change for the worse: allocation or bytes
+about 25% above this table, or a tick several times slower.
 
 ## Scale
 
