@@ -130,6 +130,25 @@ public sealed class TickLoopLifecycleTests
         Assert.Equal(7, day.Today);
     }
 
+    [Fact]
+    public async Task Changed_content_goes_live_at_the_next_tick_and_disconnects_players()
+    {
+        using var harness = new RuntimeHarness();
+        _ = harness.SpawnPlayer();
+        JoinedSession session = await harness.JoinAsync();
+        harness.Tick();
+        var before = harness.Readiness.ContentRevision;
+        var next = TickTestKit.NewContent().WithRevision(
+            new ContentRevision(Guid.Parse("a3000000-0000-4000-8000-000000000002")));
+
+        harness.Readiness.Change(next);
+        Assert.Equal(before, harness.Readiness.ContentRevision);
+        harness.Tick();
+
+        Assert.Equal(next.Revision, harness.Readiness.ContentRevision);
+        Assert.Equal(SessionCloseReason.ContentChanged, session.Actor.AbortReason);
+    }
+
     private static ZoneDefinition ValidDefinition(ZoneId zone) =>
         ZoneDefinition.Create(zone, 0, systems: null, _ => TickTestKit.NewZone(zone.Value));
 
@@ -142,7 +161,7 @@ public sealed class TickLoopLifecycleTests
         return new TickLoop(
             new FakeSessionManager(),
             new RecordingWorldRuntime(),
-            new ContentReadinessState(),
+            new ContentHost(),
             layout,
             interest,
             new SessionCommandQueue(16),

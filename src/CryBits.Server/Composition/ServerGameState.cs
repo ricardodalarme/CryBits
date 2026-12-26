@@ -14,14 +14,14 @@ namespace CryBits.Server.Composition;
 /// </remarks>
 public sealed class ServerGameState
 {
-    private ServerGameState(ContentReadinessState readiness, GameModel model)
+    private ServerGameState(ContentHost readiness, GameModel model)
     {
         Readiness = readiness;
         Model = model;
     }
 
     /// <summary>The live content source the server publishes to its ticks.</summary>
-    public ContentReadinessState Readiness { get; }
+    public ContentHost Readiness { get; }
 
     /// <summary>The frozen game model: engine components plus every loaded module.</summary>
     public GameModel Model { get; }
@@ -36,7 +36,7 @@ public sealed class ServerGameState
     /// <exception cref="InvalidOperationException">The game bundle is missing or broken.</exception>
     public static ServerGameState Load(string? gameFolder)
     {
-        var readiness = new ContentReadinessState();
+        var readiness = new ContentHost();
         if (string.IsNullOrWhiteSpace(gameFolder))
         {
             return new ServerGameState(readiness, BuildModel([], []));

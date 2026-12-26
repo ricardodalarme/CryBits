@@ -90,7 +90,7 @@ public sealed class HandshakeCompositionTests
         EntityKey[] members = [new EntityKey(record.Id), new EntityKey(Guid.Parse("c4000000-0000-4000-8000-000000000001"))];
         Assert.True(provider.GetRequiredService<PartyRegistry>().Restore(new PartyId(1), members[0], members));
         var content = OnlineServerHarness.BuildContent();
-        var readiness = provider.GetRequiredService<ContentReadinessState>();
+        var readiness = provider.GetRequiredService<ContentHost>();
         readiness.Publish(content);
 
         var snapshots = provider.GetRequiredService<Snapshots.ISnapshotService>();

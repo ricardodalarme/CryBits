@@ -50,4 +50,7 @@ public enum SessionCloseReason
 
     /// <summary>The account, character or address was banned by an administrator.</summary>
     Banned = 13,
+
+    /// <summary>The server's content changed; the player joins again to get it.</summary>
+    ContentChanged = 14,
 }

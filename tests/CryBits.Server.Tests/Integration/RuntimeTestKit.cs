@@ -323,7 +323,7 @@ internal sealed class RuntimeHarness : IDisposable
             ? ReplicationTestKit.NewZone(Content, zoneId: SecondZoneId)
             : null;
         _usesSubmittedLayout = layout is not null;
-        Readiness = new ContentReadinessState();
+        Readiness = new ContentHost();
         Snapshots = new SnapshotService();
         World = new WorldRuntime(Readiness, Snapshots);
         if (!_usesSubmittedLayout)
@@ -449,7 +449,7 @@ internal sealed class RuntimeHarness : IDisposable
     public ContentSnapshot Content { get; }
 
     /// <summary>The content readiness seam the agent publishes into.</summary>
-    public ContentReadinessState Readiness { get; }
+    public ContentHost Readiness { get; }
 
     /// <summary>The entry-gate baseline seam.</summary>
     public SnapshotService Snapshots { get; }

@@ -243,7 +243,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         _initialSecondZone = withSecondZone
             ? ReplicationTestKit.NewZone(Content, zoneId: SecondZoneId)
             : null;
-        Readiness = new ContentReadinessState();
+        Readiness = new ContentHost();
         Snapshots = new SnapshotService();
         World = new WorldRuntime(Readiness, Snapshots);
         // A given layout builds its own zones, with what its systems need.
@@ -427,7 +427,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             ? null
             : World.FindZone(SecondZoneId) ?? _initialSecondZone;
 
-    public ContentReadinessState Readiness { get; }
+    public ContentHost Readiness { get; }
 
     public SnapshotService Snapshots { get; }
 

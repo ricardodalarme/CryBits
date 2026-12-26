@@ -244,7 +244,7 @@ public sealed class AdminService : IAdminService
     private readonly AdminTeleportQueue? _teleports;
     private readonly TickCharacterPersistence? _tickPersistence;
     private readonly IContentReadiness? _content;
-    private readonly ContentReadinessState? _contentState;
+    private readonly ContentHost? _contentState;
     private readonly IContentReloadSource? _reloadSource;
     private readonly ServerTelemetry? _telemetry;
     private readonly TimeProvider _timeProvider;
@@ -282,7 +282,7 @@ public sealed class AdminService : IAdminService
         AdminTeleportQueue? teleports = null,
         TickCharacterPersistence? tickPersistence = null,
         IContentReadiness? content = null,
-        ContentReadinessState? contentState = null,
+        ContentHost? contentState = null,
         IContentReloadSource? reloadSource = null,
         ServerTelemetry? telemetry = null,
         TimeProvider? timeProvider = null,
@@ -1184,8 +1184,8 @@ public sealed class AdminService : IAdminService
                     : AdminErrors.ReloadFailedError(loaded.Error.Message));
         }
 
-        _contentState.Publish(loaded.Value);
-        var current = _contentState.ContentRevision;
+        _contentState.Change(loaded.Value);
+        var current = loaded.Value.Revision;
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
         {
             ["previousRevision"] = previous.Value.ToString("D", CultureInfo.InvariantCulture),
@@ -1195,7 +1195,7 @@ public sealed class AdminService : IAdminService
         };
         return Result<AdminResult>.Ok(
             new AdminResult(
-                $"Reloaded content revision '{current.Value:D}'; it becomes visible to zones at the next tick boundary.",
+                $"Reloaded content revision '{current.Value:D}'; it goes live at the next tick boundary and players join again.",
                 values));
     }
 

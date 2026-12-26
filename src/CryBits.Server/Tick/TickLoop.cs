@@ -82,7 +82,7 @@ namespace CryBits.Server.Ticking;
 public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickControl, IAsyncDisposable
 {
     private readonly ISessionManager _sessions;
-    private readonly IContentReadiness _content;
+    private readonly ContentHost _content;
     private readonly IZoneLayout _layout;
     private readonly InterestManager _interest;
     private readonly TickCharacterPersistence _persistence;
@@ -111,7 +111,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     /// <summary>Creates the composed tick host.</summary>
     /// <param name="sessions">The live session registry.</param>
     /// <param name="world">The zone runtime; zones are created through it so the entry gate sees them.</param>
-    /// <param name="content">The live content source a zone is created against.</param>
+    /// <param name="content">The content the server runs; a queued change goes live at a tick boundary.</param>
     /// <param name="layout">The zones to create and the systems each one schedules.</param>
     /// <param name="interest">The tick-thread interest manager.</param>
     /// <param name="commands">The ordered command queue the session actors write to.</param>
@@ -179,7 +179,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     public TickLoop(
         ISessionManager sessions,
         IWorldRuntime world,
-        IContentReadiness content,
+        ContentHost content,
         IZoneLayout layout,
         InterestManager interest,
         ISessionCommandSource commands,
@@ -485,6 +485,11 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
             _recorder?.Day(_gameDay.Today);
         }
 
+        if (_content.ApplyChange())
+        {
+            ReconnectSessions();
+        }
+
         Directory.EnsureZones();
         Placement.PruneClosedSessions();
         _tickSessions.Capture();
@@ -517,6 +522,19 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         _recorder?.EndTick(Directory.Zones, _states);
 
         return result;
+    }
+
+    // Clients learn content when they join, so after a change every session ends and its player joins again.
+    private void ReconnectSessions()
+    {
+        foreach (var actor in _sessions.Sessions)
+        {
+            actor.RequestAbort(SessionCloseReason.ContentChanged);
+        }
+
+        _logger.LogInformation(
+            "Content changed to revision {Revision}; every session was disconnected.",
+            _content.ContentRevision.Value);
     }
 
     /// <inheritdoc />

@@ -173,20 +173,8 @@ public sealed class ServerTickPipeline : ITickStep
 
         var ingress = _ingress.Drain(tick);
 
-        // The content interface is the single source of truth: readiness, the revision every tick context
-        // declares, and the snapshot a zone pins. A torn read (a snapshot whose revision is not the live
-        // revision) must not simulate, because the zone would pin a revision the tick does not declare.
-        var content = _content.Snapshot;
-        var revision = _content.ContentRevision;
-        var contentReady = _content.IsContentReady && content is not null && content.Revision == revision;
-
-        if (_content.IsContentReady && !contentReady)
-        {
-            _logger.LogError(
-                "Content reports itself ready but the pinned snapshot is missing or declares revision {SnapshotRevision} instead of {LiveRevision}; zones stay stopped for this tick.",
-                content?.Revision.Value ?? Guid.Empty,
-                revision.Value);
-        }
+        // Content only changes between ticks, so this one value serves the whole tick.
+        var content = _content.IsContentReady ? _content.Snapshot : null;
 
         var zonesTicked = 0;
         var zonesFaulted = 0;
@@ -201,7 +189,7 @@ public sealed class ServerTickPipeline : ITickStep
         {
             var plan = _zones.Zones[index];
 
-            if (!contentReady)
+            if (content is null)
             {
                 // Content is not published yet: the zone cannot pin a revision. Drop the commands staged
                 // for it so a later tick cannot apply an input the player sent before the world existed.
@@ -212,7 +200,7 @@ public sealed class ServerTickPipeline : ITickStep
             if (ExecuteZone(
                     plan,
                     tick,
-                    content!,
+                    content,
                     ref baselineFaulted,
                     ref replicationFaulted,
                     ref fanOutFaulted,

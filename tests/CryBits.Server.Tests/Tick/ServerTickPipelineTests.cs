@@ -368,27 +368,6 @@ public sealed class ServerTickPipelineTests
     }
 
     [Fact]
-    public void Pipeline_DoesNotTickWhenTheLiveRevisionDiffersFromTheSnapshot()
-    {
-        var zone = TickTestKit.NewZone(TickTestKit.ZoneA);
-        var counter = new CountingSystem();
-        var plan = ZoneTickPlan.Create(zone, [SystemDescriptor.FromInstance(counter)]);
-        var content = TickTestKit.NewContent();
-
-        var pipeline = NewPipeline(
-            new RecordingIngressStep(new List<string>()),
-            new ZoneTickRegistry([plan]),
-            new RecordingBaselineService(),
-            new FakeContentReadiness(content) { LiveRevision = new ContentRevision(Guid.CreateVersion7()) },
-            new RecordingPersistenceStep(new List<string>()));
-
-        var result = pipeline.Execute(Tick.Zero);
-
-        Assert.Equal(0, result.ZonesTicked);
-        Assert.Equal(0, counter.Executions);
-    }
-
-    [Fact]
     public void Pipeline_DiscardsAPersistenceSnapshotStagedBeforeAFault()
     {
         var worker = new RecordingPersistenceWorker();
@@ -1238,11 +1217,7 @@ public sealed class ServerTickPipelineTests
 
         public bool IsContentReady { get; init; } = true;
 
-        public ContentRevision LiveRevision { get; init; }
-
-        public ContentRevision ContentRevision => LiveRevision.IsEmpty
-            ? Snapshot?.Revision ?? ContentRevision.Empty
-            : LiveRevision;
+        public ContentRevision ContentRevision => Snapshot?.Revision ?? ContentRevision.Empty;
 
         public ContentSnapshot? Snapshot { get; }
     }

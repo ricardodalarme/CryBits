@@ -187,7 +187,7 @@ public static class ServerCompositionExtensions
         });
         services.TryAddSingleton(provider => provider.GetRequiredService<ServerGameState>().Readiness);
         services.TryAddSingleton(provider => provider.GetRequiredService<ServerGameState>().Model);
-        services.TryAddSingleton<IContentReadiness>(provider => provider.GetRequiredService<ContentReadinessState>());
+        services.TryAddSingleton<IContentReadiness>(provider => provider.GetRequiredService<ContentHost>());
         services.TryAddSingleton<ISnapshotService, SnapshotService>();
         services.TryAddSingleton<UtcGameDay>();
         services.TryAddSingleton<IGameDay>(provider => provider.GetRequiredService<UtcGameDay>());
@@ -287,7 +287,7 @@ public static class ServerCompositionExtensions
         });
         services.TryAddSingleton<IAdminService>(provider =>
         {
-            var content = provider.GetRequiredService<ContentReadinessState>();
+            var content = provider.GetRequiredService<ContentHost>();
             return new AdminService(
                 provider.GetRequiredService<ISessionManager>(),
                 provider.GetRequiredService<IWorldRuntime>(),
@@ -360,7 +360,7 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<ITradeJournal>(),
                 provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>(),
                 provider.GetRequiredService<PartyRegistry>(),
-                provider.GetRequiredService<ContentReadinessState>().Snapshot,
+                provider.GetRequiredService<ContentHost>().Snapshot,
                 effectHandlers: provider.GetService<EffectHandlerRegistry>(),
                 modules: provider.GetRequiredService<GameModel>().Server(),
                 services: provider,
@@ -403,7 +403,7 @@ public static class ServerCompositionExtensions
             return new TickLoop(
                 provider.GetRequiredService<ISessionManager>(),
                 provider.GetRequiredService<IWorldRuntime>(),
-                provider.GetRequiredService<IContentReadiness>(),
+                provider.GetRequiredService<ContentHost>(),
                 provider.GetRequiredService<IZoneLayout>(),
                 provider.GetRequiredService<InterestManager>(),
                 provider.GetRequiredService<ISessionCommandSource>(),

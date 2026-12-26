@@ -69,8 +69,7 @@ public interface IWorldRuntime
 /// The live content the server runs.
 /// </summary>
 /// <remarks>
-/// The content agent (W7-G) publishes a new immutable snapshot through this seam. The world runtime
-/// pins a snapshot per tick, so a publish never changes a running frame.
+/// <see cref="ContentHost"/> changes it between ticks only, so a whole tick reads one snapshot.
 /// </remarks>
 public interface IContentReadiness
 {

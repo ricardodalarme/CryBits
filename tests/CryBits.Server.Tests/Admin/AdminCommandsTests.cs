@@ -461,12 +461,13 @@ public sealed class AdminCommandsTests
         var reloaded = await admin.ExecuteAsync(new AdminCommand("reload-content", []), ct);
 
         Assert.True(reloaded.IsSuccess, reloaded.IsFailure ? reloaded.Error.Message : null);
-        Assert.Equal(next, harness.Readiness.ContentRevision);
+        Assert.Equal(original, harness.Readiness.ContentRevision);
         Assert.Equal(next.Value.ToString("D"), reloaded.Value.Values["revision"]);
         Assert.Equal(original.Value.ToString("D"), reloaded.Value.Values["previousRevision"]);
         Assert.Equal("True", reloaded.Value.Values["changed"]);
 
         _ = harness.Tick();
+        Assert.Equal(next, harness.Readiness.ContentRevision);
         Assert.Equal(next, harness.Zone.Content.Revision);
 
         source.Next = Result<ContentSnapshot>.Fail(AdminErrors.ReloadFailedError("broken bundle"));
