@@ -126,10 +126,9 @@ and `CryBits.Architecture.Tests`. A new folder is preferred over a new project (
   `.github/**`, `docs/**`, `.agents/**`, `AGENTS.md`) beyond the few lines your feature
   needs. Put such a change in its own small commit.
 - The integration branch is read from `$work/eng/integration-branch` (currently
-  `new-architecture`). `$work/eng/lane-new.sh` defaults to it, `$work/eng/lane-finish.sh` refuses a
+  `architecture`). `$work/eng/lane-new.sh` defaults to it, `$work/eng/lane-finish.sh` refuses a
   lane that was not based on it and fast-forwards it after gates, and
-  `$work/eng/lane-status.sh` compares against it. `main` is far behind and is never touched by
-  the lane scripts.
+  `$work/eng/lane-status.sh` compares against it. The lane scripts never touch `main`.
 
 ## Workflow
 
