@@ -1,23 +1,23 @@
-using CryBits.Simulation.Modules;
-using CryBits.Gameplay.Shared.Registration;
-using CryBits.Gameplay.Server.Registration;
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Shared.Spells;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Server.Registration;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Registration;
+using CryBits.Gameplay.Shared.Spells;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
-using CryBits.Contracts.Components;
+using CryBits.Simulation.Modules;
 using System.Buffers.Binary;
-using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Server.Tests.Replication;
 

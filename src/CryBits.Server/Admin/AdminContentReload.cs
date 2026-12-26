@@ -1,7 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Results;
-using CryBits.Server.Composition;
+using CryBits.Server.Setup;
 using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Admin;

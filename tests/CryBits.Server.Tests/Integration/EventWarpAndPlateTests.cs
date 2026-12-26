@@ -7,8 +7,8 @@ using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Maps;
-using CryBits.Server.Composition;
 using CryBits.Server.Sessions;
+using CryBits.Server.Setup;
 using CryBits.Simulation.Zones;
 using System.Collections.Immutable;
 

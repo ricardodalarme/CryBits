@@ -3,7 +3,6 @@ using CryBits.Contracts.Modules.Wire;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Networking.Messages;
-using CryBits.Server.Interest;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Modules;
 

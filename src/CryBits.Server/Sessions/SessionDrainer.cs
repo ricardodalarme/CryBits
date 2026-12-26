@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
-using CryBits.Server.Characters;
+using CryBits.Server.Accounts;
 using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Sessions;
@@ -72,7 +72,7 @@ public interface ISessionDrainSteps
 public sealed class SessionDrainer : ISessionDrainSteps
 {
     private readonly ICharacterSessionPersistence _characters;
-    private readonly CryBits.Server.Observability.ServerMetrics? _metrics;
+    private readonly CryBits.Server.Operations.ServerMetrics? _metrics;
     private readonly Microsoft.Extensions.Logging.ILogger<SessionDrainer> _logger;
 
     /// <summary>Creates the drainer.</summary>
@@ -83,7 +83,7 @@ public sealed class SessionDrainer : ISessionDrainSteps
     public SessionDrainer(
         ICharacterSessionPersistence characters,
         Microsoft.Extensions.Logging.ILogger<SessionDrainer> logger,
-        CryBits.Server.Observability.ServerMetrics? metrics = null)
+        CryBits.Server.Operations.ServerMetrics? metrics = null)
     {
         _characters = characters ?? throw new ArgumentNullException(nameof(characters));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));

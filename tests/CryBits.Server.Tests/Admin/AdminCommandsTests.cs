@@ -14,21 +14,21 @@ using CryBits.Networking.Errors;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Versioning;
 using CryBits.Persistence.Models;
+using CryBits.Server.Accounts;
 using CryBits.Server.Admin;
-using CryBits.Server.Auth;
-using CryBits.Server.Characters;
-using CryBits.Server.Composition;
-using CryBits.Server.Persistence;
+using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
+using CryBits.Server.Setup;
 using CryBits.Server.Tests.Integration;
 using CryBits.Server.Tests.Replication;
+using CryBits.Server.Tests.Sessions;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.DependencyInjection;
 using System.Collections.Immutable;
 
-namespace CryBits.Server.Tests.Administration;
+namespace CryBits.Server.Tests.Admin;
 
 /// <summary>Verifies administrative roles, commands, audit, moderation, teleports and content reload.</summary>
 public sealed class AdminCommandsTests
@@ -438,7 +438,7 @@ public sealed class AdminCommandsTests
         var spawn = TestSpawns.Spawn(record, new EntityKey(record.Id));
 
         var result = await persistence.SaveAllAsync(
-            [new CryBits.Server.Characters.SessionCharacter(spawn)],
+            [new CryBits.Server.Accounts.SessionCharacter(spawn)],
             TimeSpan.FromMilliseconds(30),
             TestContext.Current.CancellationToken);
 

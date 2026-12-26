@@ -1,9 +1,12 @@
-using System.ComponentModel;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
-using CryBits.Server.Characters;
+using CryBits.Server.Accounts;
+using CryBits.Server.Admin;
+using CryBits.Server.Replication;
+using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
-using CryBits.Server.World;
+using CryBits.Server.Zones;
+using System.ComponentModel;
 
 namespace CryBits.Server.Tests;
 
@@ -219,7 +222,7 @@ internal sealed class FakeTransportListener : ITransportListener
     public bool Disposed { get; private set; }
 }
 
-internal sealed class FakeTransportFactory : CryBits.Server.Composition.IServerTransportFactory
+internal sealed class FakeTransportFactory : CryBits.Server.Setup.IServerTransportFactory
 {
     public FakeTransportFactory(List<string>? order = null) => Listener = new FakeTransportListener(order);
 
@@ -229,7 +232,7 @@ internal sealed class FakeTransportFactory : CryBits.Server.Composition.IServerT
         ValueTask.FromResult<ITransportListener>(Listener);
 }
 
-internal sealed class RecordingSnapshotService : Snapshots.ISnapshotService
+internal sealed class RecordingSnapshotService : ISnapshotService
 {
     private readonly List<string>? _order;
 
@@ -288,7 +291,7 @@ internal sealed class RecordingWorldRuntime : IWorldRuntime
     }
 }
 
-internal sealed class RecordingPersistenceWorker : Persistence.ICharacterPersistenceWorker
+internal sealed class RecordingPersistenceWorker : ICharacterPersistenceWorker
 {
     private readonly List<string>? _order;
 
@@ -436,18 +439,18 @@ internal sealed class RecordingCommandIngress : ISessionCommandIngress
     }
 }
 
-internal sealed class FakeAdminService : Admin.IAdminService
+internal sealed class FakeAdminService : IAdminService
 {
     public int Calls { get; private set; }
 
-    public Task<CryBits.Core.Results.Result<Admin.AdminResult>> ExecuteAsync(
-        Admin.AdminCommand command,
+    public Task<CryBits.Core.Results.Result<AdminResult>> ExecuteAsync(
+        AdminCommand command,
         CancellationToken cancellationToken = default)
     {
         Calls++;
         return Task.FromResult(
-            CryBits.Core.Results.Result<Admin.AdminResult>.Ok(
-                new Admin.AdminResult("ok", new Dictionary<string, string>())));
+            CryBits.Core.Results.Result<AdminResult>.Ok(
+                new AdminResult("ok", new Dictionary<string, string>())));
     }
 }
 
@@ -462,8 +465,8 @@ internal static class TestActorFactory
         int capacity = 8,
         int authenticatingTimeout = 10_000,
         int activeIdleTimeout = 120_000,
-        Admin.IAdminService? admin = null,
-        CryBits.Server.Ingress.ServerIngressOptions? ingressOptions = null)
+        IAdminService? admin = null,
+        CryBits.Server.Sessions.ServerIngressOptions? ingressOptions = null)
     {
         return new SessionActor(
             new SessionId(Guid.CreateVersion7()),
@@ -472,7 +475,7 @@ internal static class TestActorFactory
             drain ?? new RecordingDrainSteps(),
             commands ?? new RecordingCommandSink(),
             gate ?? new FakeEntryGate { Baselines = { ZoneA } },
-            new CryBits.Server.Options.SessionTimeoutOptions
+            new CryBits.Server.Setup.SessionTimeoutOptions
             {
                 AuthenticatingMilliseconds = authenticatingTimeout,
                 ActiveIdleMilliseconds = activeIdleTimeout,

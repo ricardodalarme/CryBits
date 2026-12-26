@@ -1,4 +1,4 @@
-using CryBits.Server.Composition;
+using CryBits.Server.Setup;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Diagnostics.HealthChecks;

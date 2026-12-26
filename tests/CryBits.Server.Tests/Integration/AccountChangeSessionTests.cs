@@ -3,8 +3,9 @@ using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Handshake;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Versioning;
-using CryBits.Server.Auth;
+using CryBits.Server.Accounts;
 using CryBits.Server.Sessions;
+using CryBits.Server.Tests.Sessions;
 
 namespace CryBits.Server.Tests.Integration;
 

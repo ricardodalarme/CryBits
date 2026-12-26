@@ -1,24 +1,20 @@
-using CryBits.Simulation.Modules;
-using CryBits.Gameplay.Server.Registration;
-using CryBits.Simulation.State;
-using CryBits.Server.Admin;
-using CryBits.Server.Characters;
-using CryBits.Server.Recording;
-using CryBits.Server.Composition;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Server.Ingress;
-using CryBits.Server.Interest;
-using CryBits.Server.Observability;
-using CryBits.Server.Options;
-using CryBits.Server.Persistence;
+using CryBits.Gameplay.Server.Registration;
+using CryBits.Server.Accounts;
+using CryBits.Server.Admin;
+using CryBits.Server.Operations;
 using CryBits.Server.Replication;
+using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
+using CryBits.Server.Setup;
 using CryBits.Server.Tests.Ticking;
 using CryBits.Server.Ticking;
-using CryBits.Server.World;
+using CryBits.Server.Zones;
 using CryBits.Simulation.Game;
+using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.State;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -172,7 +168,7 @@ public sealed class TickLoopLifecycleTests
             new SessionCommandQueue(16),
             new GameplayCommandMessageDecoder(interest),
             new TickCharacterPersistence(worker, new TickRate(30)),
-            new CryBits.Server.Snapshots.SnapshotService(),
+            new CryBits.Server.Replication.SnapshotService(),
             new StopwatchMonotonicClock(),
             new ServerMetrics(),
             Microsoft.Extensions.Options.Options.Create(new ServerOptions { TickRate = 30 }),

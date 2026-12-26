@@ -1,13 +1,13 @@
-using CryBits.Gameplay.Shared.Registration;
 using CryBits.Client.Modules;
 using CryBits.Content.Catalogs;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Hashing;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Handshake;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Versioning;
-using CryBits.Server.Composition;
+using CryBits.Server.Setup;
 using CryBits.Server.Tests.Replication;
 using CryBits.Simulation.Modules;
 using Mining.Server;

@@ -1,11 +1,10 @@
-using CryBits.Testing;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Networking.Messages;
-using CryBits.Server.Interest;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Simulation.Zones;
+using CryBits.Testing;
 
 namespace CryBits.Server.Tests.Replication;
 
@@ -109,7 +108,7 @@ public sealed class AliasExhaustionTests
         var decoder = new GameplayCommandMessageDecoder(
             manager,
             new ModuleCommandDecoder(CryBits.Gameplay.Server.Registration.RpgServer.CreateDefaultGame()));
-        var frame = new CryBits.Server.Ingress.CommandFrame(
+        var frame = new CryBits.Server.Sessions.CommandFrame(
             session,
             zone.Id,
             player,

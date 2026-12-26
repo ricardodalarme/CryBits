@@ -1,9 +1,9 @@
-using CryBits.Gameplay.Shared.Characters;
 using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Progression;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Progression;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
 using CryBits.Server.Tests.Integration;

@@ -1,7 +1,8 @@
 using CryBits.Server.Admin;
 using CryBits.Server.App;
+using CryBits.Server.Tests.Sessions;
 
-namespace CryBits.Server.Tests.Administration;
+namespace CryBits.Server.Tests.Admin;
 
 /// <summary>Verifies the host console parses and runs operator commands.</summary>
 public sealed class AdminConsoleTests

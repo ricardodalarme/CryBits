@@ -1,8 +1,8 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Persistence.Models;
-using CryBits.Server.Characters;
-using CryBits.Server.Persistence;
+using CryBits.Server.Accounts;
+using CryBits.Server.Saving;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -31,7 +31,7 @@ public sealed class CharacterPersistenceBindingTests
         var spawn = TestSpawns.Spawn(record, key);
         Assert.True(
             persistence.RequestSave(
-                new CryBits.Server.Characters.SessionCharacter(spawn),
+                new CryBits.Server.Accounts.SessionCharacter(spawn),
                 CharacterSavePriority.Disconnect));
         Assert.True(
             await persistence.Scheduler.FlushAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));

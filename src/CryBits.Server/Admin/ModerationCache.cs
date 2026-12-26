@@ -1,6 +1,7 @@
-using CryBits.Gameplay.Server.Chat;
-using System.Collections.Concurrent;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Server.Chat;
+using CryBits.Server.Accounts;
+using System.Collections.Concurrent;
 
 namespace CryBits.Server.Admin;
 
@@ -8,7 +9,7 @@ namespace CryBits.Server.Admin;
 /// The in-memory view of account mutes that the chat system reads on the tick thread.
 /// </summary>
 /// <remarks>
-/// A mute belongs to an account and is stored on it (<see cref="Auth.AccountStatusPolicy.Muted"/>), so it
+/// A mute belongs to an account and is stored on it (<see cref="AccountStatusPolicy.Muted"/>), so it
 /// covers every character of the account and survives a restart. The cache answers
 /// <see cref="IChatModerationQuery.IsSilenced"/> without I/O or allocation: selecting a character records
 /// which account owns it, and <see cref="AdminService"/> mutes accounts off the tick.

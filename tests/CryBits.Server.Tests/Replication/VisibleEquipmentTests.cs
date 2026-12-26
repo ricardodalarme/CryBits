@@ -1,10 +1,10 @@
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Common;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
 

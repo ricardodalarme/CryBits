@@ -1,6 +1,6 @@
 using CryBits.Networking.Errors;
-using CryBits.Server.Options;
 using CryBits.Server.Sessions;
+using CryBits.Server.Setup;
 
 namespace CryBits.Server.Tests.Sessions;
 

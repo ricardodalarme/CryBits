@@ -2,7 +2,7 @@ using CryBits.Core.Time;
 using CryBits.Server.Admin;
 using CryBits.Server.Ticking;
 
-namespace CryBits.Server.Tests.Administration;
+namespace CryBits.Server.Tests.Admin;
 
 /// <summary>
 /// Pause, step and seed are development-server controls: a normal server refuses them, and a development

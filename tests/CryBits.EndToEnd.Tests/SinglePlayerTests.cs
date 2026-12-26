@@ -1,19 +1,19 @@
-using CryBits.Contracts.Common;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
-using CryBits.Client.Session;
 using CryBits.Client.Desktop;
 using CryBits.Client.Desktop.SinglePlayer;
+using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Reading;
+using CryBits.Contracts.Common;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
-using CryBits.Server.Composition;
+using CryBits.Server.Setup;
 using CryBits.Simulation.Game;
 
 namespace CryBits.EndToEnd.Tests;
@@ -287,12 +287,12 @@ public sealed class SinglePlayerTests
     [Fact]
     public void The_product_has_one_gameplay_zone_layout()
     {
-        Type[] layouts = [.. typeof(CryBits.Server.Composition.ProductionServerZoneLayout).Assembly
+        Type[] layouts = [.. typeof(CryBits.Server.Setup.ProductionServerZoneLayout).Assembly
             .GetTypes()
             .Where(type => typeof(CryBits.Simulation.Game.IZoneLayout).IsAssignableFrom(type)
                 && type is { IsClass: true, IsAbstract: false })];
 
-        Assert.Equal([typeof(CryBits.Server.Composition.ProductionServerZoneLayout)], layouts);
+        Assert.Equal([typeof(CryBits.Server.Setup.ProductionServerZoneLayout)], layouts);
     }
 
     private static ReplicaEntity Self(LiveClientSession client)

@@ -1,7 +1,8 @@
 using CryBits.Server.Admin;
-using CryBits.Server.Composition;
+using CryBits.Server.Setup;
+using CryBits.Server.Tests.Setup;
 
-namespace CryBits.Server.Tests.LiveContent;
+namespace CryBits.Server.Tests.Admin;
 
 /// <summary>Verifies the administrative content reload source maps valid, broken and missing bundles.</summary>
 public sealed class AdminContentReloadTests

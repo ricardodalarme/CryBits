@@ -3,7 +3,6 @@ using CryBits.Networking.Abstractions;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
-using CryBits.Server.Characters;
 using CryBits.Server.Sessions;
 using System.Buffers;
 
@@ -289,7 +288,7 @@ public sealed class SessionActorTests
             clock,
             transport,
             admin: admin,
-            ingressOptions: new CryBits.Server.Ingress.ServerIngressOptions
+            ingressOptions: new CryBits.Server.Sessions.ServerIngressOptions
             {
                 CommandsPerSecond = 1,
                 BurstCapacity = 1,

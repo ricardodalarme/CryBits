@@ -1,9 +1,8 @@
+using CryBits.Server.Accounts;
 using CryBits.Server.Admin;
-using CryBits.Server.Auth;
-using CryBits.Server.Tests.Integration;
 using Microsoft.Extensions.Logging;
 
-namespace CryBits.Server.Tests.Administration;
+namespace CryBits.Server.Tests.Admin;
 
 /// <summary>Verifies the administrative account recovery command.</summary>
 public sealed class AdminServiceTests

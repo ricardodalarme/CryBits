@@ -1,8 +1,7 @@
-using CryBits.Gameplay.Shared.Combat;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Combat;
 using CryBits.Networking.Snapshots;
-using CryBits.Server.Interest;
 using CryBits.Server.Replication;
 
 namespace CryBits.Server.Tests.Replication;

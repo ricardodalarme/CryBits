@@ -1,5 +1,4 @@
 using CryBits.Client.Quests;
-using CryBits.Gameplay.Shared.Quests;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Client.Session;
@@ -8,9 +7,9 @@ using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Quests;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
-using CryBits.Server.Replication;
 using System.Buffers;
 
 namespace CryBits.Client.Tests.Screens.Quests;

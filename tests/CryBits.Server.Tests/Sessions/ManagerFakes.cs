@@ -1,9 +1,9 @@
-using System.Threading.Channels;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Sessions;
+using System.Threading.Channels;
 
-namespace CryBits.Server.Tests;
+namespace CryBits.Server.Tests.Sessions;
 
 internal sealed class FakeSessionChannel : ISessionChannel
 {
@@ -123,7 +123,7 @@ internal sealed class TestSessionActorFactory : ISessionActorFactory
         RecordingCommandSink? commands = null,
         int inboxCapacity = 8,
         int authenticatingTimeout = 10_000,
-        CryBits.Server.World.IWorldEntryGate? gate = null,
+        CryBits.Server.Zones.IWorldEntryGate? gate = null,
         Func<int, ISessionDrainSteps>? drainFactory = null,
         AccountSessionGate? accountGate = null)
     {
@@ -147,7 +147,7 @@ internal sealed class TestSessionActorFactory : ISessionActorFactory
 
     public int AuthenticatingTimeout { get; }
 
-    public CryBits.Server.World.IWorldEntryGate Gate { get; }
+    public CryBits.Server.Zones.IWorldEntryGate Gate { get; }
 
     public Func<int, ISessionDrainSteps>? DrainFactory { get; }
 
@@ -164,7 +164,7 @@ internal sealed class TestSessionActorFactory : ISessionActorFactory
             DrainFactory?.Invoke(Created.Count) ?? Drain,
             Commands,
             Gate,
-            new CryBits.Server.Options.SessionTimeoutOptions
+            new CryBits.Server.Setup.SessionTimeoutOptions
             {
                 AuthenticatingMilliseconds = AuthenticatingTimeout,
             },
@@ -210,7 +210,7 @@ internal sealed class CoordinatedDrainSteps : ISessionDrainSteps
         ValueTask.CompletedTask;
 }
 
-internal sealed class ThrowingEntryGate : CryBits.Server.World.IWorldEntryGate
+internal sealed class ThrowingEntryGate : CryBits.Server.Zones.IWorldEntryGate
 {
     public bool IsContentReady => true;
 

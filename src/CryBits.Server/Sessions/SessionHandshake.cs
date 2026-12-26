@@ -9,12 +9,11 @@ using CryBits.Networking.Framing;
 using CryBits.Networking.Handshake;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Versioning;
+using CryBits.Server.Accounts;
 using CryBits.Server.Admin;
-using CryBits.Server.Auth;
-using CryBits.Server.Characters;
-using CryBits.Server.Options;
-using CryBits.Server.Persistence;
-using CryBits.Server.World;
+using CryBits.Server.Saving;
+using CryBits.Server.Setup;
+using CryBits.Server.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using System.Buffers;
@@ -420,7 +419,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             var found = await scope.Accounts.GetAsync(claims.AccountId, cancellationToken).ConfigureAwait(false);
             if (found.IsFailure
                 || found.Value.Version != claims.CredentialVersion
-                || !CryBits.Server.Auth.AccountStatusPolicy.IsActive(found.Value.Status))
+                || !CryBits.Server.Accounts.AccountStatusPolicy.IsActive(found.Value.Status))
             {
                 return await RefuseTokenAuthenticationAsync(serverHello, cancellationToken).ConfigureAwait(false);
             }

@@ -1,0 +1,48 @@
+using CryBits.Core.Ids;
+using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Trade;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Server.Setup;
+
+namespace CryBits.Server.Tests.Setup;
+
+/// <summary>
+/// Covers the composed durability ports: a bounded trade journal refuses a commit instead of dropping it,.
+/// </summary>
+public sealed class ServerGameplayPortsTests
+{
+    private static readonly EntityKey First = new(Guid.Parse("d4000000-0000-4000-8000-000000000001"));
+    private static readonly EntityKey Second = new(Guid.Parse("d4000000-0000-4000-8000-000000000002"));
+
+    /// <summary>A full journal refuses the next commit; the refusal is counted, not a silent drop.</summary>
+    [Fact]
+    public void A_full_trade_journal_refuses_the_commit_and_counts_it()
+    {
+        var journal = new BoundedTradeJournal(capacity: 2);
+
+        Assert.True(journal.TryRecord(Entry(1)));
+        Assert.True(journal.TryRecord(Entry(2)));
+
+        Assert.False(journal.TryRecord(Entry(3)));
+
+        Assert.Equal(2, journal.PendingCount);
+        Assert.Equal(2, journal.AcceptedCount);
+        Assert.Equal(1, journal.DroppedCount);
+
+        // The drain is the outbox owner's job (W7-H); nothing is lost by draining.
+        TradeJournalEntry[] drained = journal.Drain();
+
+        Assert.Equal(2, drained.Length);
+        Assert.Equal(0, journal.PendingCount);
+        Assert.Equal([1L, 2L], drained.Select(entry => entry.Tick.Value));
+    }
+
+    /// <summary>Creates one journal entry for a fake commit.</summary>
+    private static TradeJournalEntry Entry(long tick) => new(
+        default,
+        new Tick(tick),
+        First,
+        Second,
+        InventoryState.Empty,
+        InventoryState.Empty);
+}

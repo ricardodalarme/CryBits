@@ -1,9 +1,10 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Server.Characters;
-using CryBits.Server.Persistence;
-using CryBits.Server.Tests.Durability;
+using CryBits.Server.Accounts;
+using CryBits.Server.Saving;
+using CryBits.Server.Tests.Saving;
+using CryBits.Server.Tests.Sessions;
 using CryBits.Server.Ticking;
 
 namespace CryBits.Server.Tests.Integration;
@@ -102,7 +103,7 @@ public sealed class PersistenceIntegrationTests
         // periodic path uses.
         Assert.True(
             persistence.RequestSave(
-                new CryBits.Server.Characters.SessionCharacter(spawn),
+                new CryBits.Server.Accounts.SessionCharacter(spawn),
                 CharacterSavePriority.Disconnect));
 
         Assert.Equal(1, persistence.Pump(new Tick(55)).Enqueued);
@@ -137,7 +138,7 @@ public sealed class PersistenceIntegrationTests
 
         Assert.True(
             persistence.RequestSave(
-                new CryBits.Server.Characters.SessionCharacter(spawn),
+                new CryBits.Server.Accounts.SessionCharacter(spawn),
                 CharacterSavePriority.Disconnect));
 
         Assert.True(
@@ -169,7 +170,7 @@ public sealed class PersistenceIntegrationTests
         // Nothing was ever projected, so the session snapshot is the only durable state there is.
         Assert.True(
             persistence.RequestSave(
-                new CryBits.Server.Characters.SessionCharacter(spawn),
+                new CryBits.Server.Accounts.SessionCharacter(spawn),
                 CharacterSavePriority.Disconnect));
 
         Assert.Equal(1, persistence.Pump(new Tick(35)).Enqueued);

@@ -2,8 +2,9 @@ using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.GroundItems;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Server.Characters;
-using CryBits.Server.Persistence;
+using CryBits.Server.Accounts;
+using CryBits.Server.Saving;
+using CryBits.Server.Tests.Saving;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -45,13 +46,13 @@ public sealed class DropShutdownTests
 
             var spawn = TestSpawns.Spawn(owner, key);
             Assert.True(harness.Persistence.RequestSave(
-                new CryBits.Server.Characters.SessionCharacter(spawn), CharacterSavePriority.Disconnect));
+                new CryBits.Server.Accounts.SessionCharacter(spawn), CharacterSavePriority.Disconnect));
 
             Assert.True(await harness.Host.FlushPersistenceAsync(TimeSpan.FromSeconds(10), ct));
 
             var written = Assert.Single(harness.Worker.Written, record => record.Id == owner.Id);
-            var returned = Durability.PendingReturnKit.EnterAgain(written, key);
-            Assert.Equal(originalTotal, Durability.PendingReturnKit.Total(returned));
+            var returned = PendingReturnKit.EnterAgain(written, key);
+            Assert.Equal(originalTotal, PendingReturnKit.Total(returned));
         }
         finally
         {

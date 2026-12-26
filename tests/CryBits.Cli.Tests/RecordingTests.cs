@@ -1,6 +1,6 @@
 using CryBits.Cli.Mcp;
 using CryBits.Cli.Replay;
-using CryBits.Server.Recording;
+using CryBits.Server.Operations;
 
 namespace CryBits.Cli.Tests;
 
