@@ -22,8 +22,12 @@ break references.
 A definition file is `{ "items": [ ... ] }`, and each entry is the C# record itself: the same
 names in camel case, ids as GUIDs, colours as `"#RRGGBB"`, flags as a list of names. A field at
 its default is not written, and an unknown field is an error that names it. Bundles hold the same
-JSON. So a new field is added to the record only; `ContentJson` reads and writes it, and
-`DefinitionList` is the one table of content types.
+JSON. So a new field is added to the record only; `ContentJson` reads and writes it. The game
+rules are a record too: `rules.json` is `GameRules` plus the fallback locale.
+
+`ContentType`, made from `[Definition]`, is the one description of a content type, built-in or
+from a module. One walk, `ContentWalk`, finds every reference, asset and text key in any
+definition or map; validation, find-uses, asset usage and translation checks all use it.
 
 ## From folder to game
 
