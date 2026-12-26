@@ -168,7 +168,6 @@ internal static class BenchmarkContent
             ImmutableArray<EquipmentSlotState>.Empty,
             ImmutableArray<HotbarSlotState>.Empty,
             ImmutableArray<QuestSlotState>.Empty,
-            null,
             0,
             Timestamp);
 

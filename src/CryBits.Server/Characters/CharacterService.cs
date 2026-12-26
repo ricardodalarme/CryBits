@@ -23,7 +23,6 @@ public sealed class CharacterService : ICharacterService
     public const int MaxPerAccount = 8;
 
     private readonly IPersistenceStoreFactory _storeFactory;
-    private readonly IPartyService _parties;
     private readonly TimeProvider _timeProvider;
     private readonly CharacterClaims _claims;
     private readonly ModerationCache? _moderation;
@@ -33,20 +32,17 @@ public sealed class CharacterService : ICharacterService
 
     /// <summary>Creates the service.</summary>
     /// <param name="storeFactory">The persistence scope factory.</param>
-    /// <param name="parties">The party membership service.</param>
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
     /// <param name="claims">The registry of characters in use, shared with the sessions.</param>
     /// <param name="moderation">The mute view told who owns each selected character, or <see langword="null"/>.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public CharacterService(
         IPersistenceStoreFactory storeFactory,
-        IPartyService parties,
         TimeProvider? timeProvider = null,
         CharacterClaims? claims = null,
         ModerationCache? moderation = null)
     {
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
-        _parties = parties ?? throw new ArgumentNullException(nameof(parties));
         _timeProvider = timeProvider ?? TimeProvider.System;
         _claims = claims ?? new CharacterClaims();
         _moderation = moderation;
@@ -137,7 +133,6 @@ public sealed class CharacterService : ICharacterService
             ImmutableArray<EquipmentSlotState>.Empty,
             ImmutableArray<HotbarSlotState>.Empty,
             ImmutableArray<QuestSlotState>.Empty,
-            null,
             0,
             now,
             request.LookId == Guid.Empty ? null : request.LookId);
@@ -238,13 +233,6 @@ public sealed class CharacterService : ICharacterService
                 CharacterErrors.NotOwnedError("The character does not belong to the authenticated account."));
         }
 
-        var party = await _parties.GetPartyAsync(characterId, cancellationToken).ConfigureAwait(false);
-        if (party.IsFailure)
-        {
-            return Result<CharacterSpawnRequest>.Fail(
-                CharacterErrors.PersistenceFailedError(party.Error));
-        }
-
         if (_moderation is not null)
         {
             var account = await scope.Accounts.GetAsync(accountId, cancellationToken).ConfigureAwait(false);
@@ -254,15 +242,10 @@ public sealed class CharacterService : ICharacterService
                 account.IsSuccess && (account.Value.Status & AccountStatusPolicy.Muted) != 0);
         }
 
-        if (party.Value is not null)
-        {
-            record = record.WithParty(party.Value);
-        }
-
         // A character's durable identity is also its stable world entity key: a reconnect and every party
         // member use the same key, so the world-scoped party aggregate and the character binding agree
         // across sessions instead of minting a fresh key per login.
-        return CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel, party.Value);
+        return CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel);
     }
 
     /// <inheritdoc />

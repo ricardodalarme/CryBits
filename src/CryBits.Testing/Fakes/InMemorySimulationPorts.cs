@@ -1,43 +1,7 @@
-using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Server.Snapshots;
 
 namespace CryBits.Testing.Fakes;
-
-/// <summary>
-/// An in-memory party durability port for isolated harness runs.
-/// </summary>
-/// <remarks>
-/// The store copies every accepted write and never performs I/O, exactly like the bounded outbox a server
-/// implements. A test can assert on <see cref="Writes"/> or refuse writes through <see cref="Accept"/> to
-/// exercise the registry's rejection accounting.
-/// </remarks>
-public sealed class InMemoryPartyStore : IPartyStore
-{
-    private readonly List<PartyMembershipWrite> _writes = [];
-
-    /// <summary>Gets or sets a value indicating whether the store accepts writes.</summary>
-    public bool Accept { get; set; } = true;
-
-    /// <summary>Gets the accepted writes, in queue order.</summary>
-    public IReadOnlyList<PartyMembershipWrite> Writes => _writes;
-
-    /// <summary>Gets the number of refused writes.</summary>
-    public int RejectedCount { get; private set; }
-
-    /// <inheritdoc />
-    public bool TryQueue(in PartyMembershipWrite write)
-    {
-        if (!Accept)
-        {
-            RejectedCount++;
-            return false;
-        }
-
-        _writes.Add(write);
-        return true;
-    }
-}
 
 /// <summary>
 /// An in-memory trade journal for isolated harness runs.

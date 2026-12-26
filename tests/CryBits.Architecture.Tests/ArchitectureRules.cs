@@ -82,7 +82,6 @@ public sealed class ArchitectureRules
         "Tick/PartyReplication.cs",
         "Tick/Replicator.cs",
         "Tick/TickLoop.cs",
-        "Variables/WorldVariablePersistenceService.cs",
     ];
 
     [Fact]

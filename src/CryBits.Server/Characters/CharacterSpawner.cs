@@ -230,12 +230,7 @@ public sealed class CharacterSpawner : ICharacterSpawner
             zone.Spatial.Add(handle, position, collidable: false);
             indexed = true;
 
-            Result party = RestoreParty(spawn, tick);
-            if (party.IsFailure)
-            {
-                Rollback(zone, handle, indexed);
-                return Result<EntityHandle>.Fail(party.Error);
-            }
+            _ = _parties?.SetOnline(spawn.Key);
 
             return Result<EntityHandle>.Ok(handle);
         }
@@ -544,87 +539,5 @@ public sealed class CharacterSpawner : ICharacterSpawner
         {
             _ = zone.World.Destroy(handle);
         }
-    }
-
-    private Result RestoreParty(CharacterSpawnRequest spawn, Tick tick)
-    {
-        PartyRecord? party = spawn.Party;
-        if (party is null)
-        {
-            return Result.Ok();
-        }
-
-        if (_parties is null)
-        {
-            return Result.Fail(
-                CharacterErrors.PartyRestoreFailedError(
-                    "No world party registry is composed to restore the durable membership."));
-        }
-
-        var projected = new PartyId(ProjectPartyId(party.Id));
-        if (_parties.TryGetPartyId(spawn.Key, out PartyId existing))
-        {
-            return existing.Equals(projected)
-                ? Result.Ok()
-                : Result.Fail(
-                    CharacterErrors.PartyRestoreFailedError(
-                        "The character already belongs to a different party in the world registry."));
-        }
-
-        var leader = new EntityKey(party.LeaderCharacterId);
-        Span<EntityKey> members = stackalloc EntityKey[PartyRegistry.MaxMembers];
-        var count = 0;
-
-        foreach (var memberId in party.MemberCharacterIds)
-        {
-            if (count < members.Length)
-            {
-                members[count++] = new EntityKey(memberId);
-            }
-        }
-
-        if (!_parties.Restore(projected, leader, members[..count]))
-        {
-            return Result.Fail(
-                CharacterErrors.PartyRestoreFailedError(
-                    "The world party registry refused the restored roster."));
-        }
-
-        for (var index = 0; index < count; index++)
-        {
-            if (!members[index].Equals(spawn.Key))
-            {
-                _ = _parties.SetOffline(members[index], tick);
-            }
-        }
-
-        _ = _parties.SetOnline(spawn.Key);
-        return Result.Ok();
-    }
-
-    /// <summary>Projects a durable party GUID onto a safe, deterministic 63-bit simulation identity.</summary>
-    /// <param name="partyId">The durable party identity.</param>
-    /// <returns>A non-zero projection stable across processes and restarts.</returns>
-    /// <remarks>
-    /// The projection deliberately clears the top bit so the simulation registry's monotonic allocation
-    /// counter cannot approach <see cref="ulong.MaxValue"/> because of a restored identity.
-    /// </remarks>
-    private static ulong ProjectPartyId(Guid partyId)
-    {
-        const ulong offsetBasis = 14695981039346656037UL;
-        const ulong prime = 1099511628211UL;
-        const ulong safeMask = 0x7FFF_FFFF_FFFF_FFFFUL;
-
-        Span<byte> bytes = stackalloc byte[16];
-        _ = partyId.TryWriteBytes(bytes);
-
-        var hash = offsetBasis;
-        for (var index = 0; index < bytes.Length; index++)
-        {
-            hash = (hash ^ bytes[index]) * prime;
-        }
-
-        hash &= safeMask;
-        return hash == 0 ? 1UL : hash;
     }
 }

@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.State;
 
 namespace CryBits.Server.Ticking;
 
@@ -53,6 +54,20 @@ public static class ZoneStateHash
             combined.Append(Compute(zones[i].Zone));
         }
 
+        return combined.Value;
+    }
+
+    /// <summary>Computes the hash of every supplied zone and of the state that belongs to no entity.</summary>
+    /// <param name="zones">The zones, in deterministic execution order.</param>
+    /// <param name="states">The captured states of the world.</param>
+    /// <returns>The combined fingerprint.</returns>
+    public static ulong Compute(IReadOnlyList<ZoneTickPlan> zones, SavedStates states)
+    {
+        ArgumentNullException.ThrowIfNull(states);
+
+        var combined = new StateHasher();
+        combined.Append(Compute(zones));
+        states.AppendTo(ref combined);
         return combined.Value;
     }
 

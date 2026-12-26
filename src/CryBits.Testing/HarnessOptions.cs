@@ -55,9 +55,6 @@ public sealed record HarnessOptions
     /// <summary>Gets the lifetime of a ground stack in ticks, or zero when stacks never expire.</summary>
     public int GroundItemDespawnTicks { get; init; } = GroundItemSystem.DefaultDespawnTicks;
 
-    /// <summary>Gets the party durability port, or <see langword="null"/> for the in-memory fake.</summary>
-    public IPartyStore? PartyStore { get; init; }
-
     /// <summary>Gets the trade journal port, or <see langword="null"/> for the in-memory fake.</summary>
     public ITradeJournal? TradeJournal { get; init; }
 

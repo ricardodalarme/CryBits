@@ -227,43 +227,6 @@ internal sealed class FakeCharacterRepository : ICharacterRepository
         ObservedTickThread |= Thread.CurrentThread.Name == "simulation-tick";
 }
 
-internal sealed class FakePartyRepository : IPartyRepository
-{
-    public PartyRecord? Party { get; set; }
-
-    public List<Guid> Removed { get; } = [];
-
-    public Task<Result<PartyRecord>> GetByCharacterAsync(
-        Guid characterId,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(
-            Party is not null && Party.IsMember(characterId)
-                ? Result<PartyRecord>.Ok(Party)
-                : Result<PartyRecord>.Fail(PersistenceErrors.NotFoundError("missing")));
-
-    public Task<Result<PartyRecord>> CreateAsync(PartyRecord party, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result<PartyRecord>.Ok(party));
-
-    public Task<Result<PartyRecord>> AddMemberAsync(
-        Guid partyId,
-        Guid characterId,
-        long expectedVersion,
-        CancellationToken cancellationToken = default) =>
-        throw new NotSupportedException();
-
-    public Task<Result<PartyRecord>> RemoveMemberAsync(
-        Guid partyId,
-        Guid characterId,
-        CancellationToken cancellationToken = default)
-    {
-        Removed.Add(characterId);
-        return Task.FromResult(Result<PartyRecord>.Ok(Party!));
-    }
-
-    public Task<Result> DeleteAsync(Guid partyId, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result.Ok());
-}
-
 internal sealed class NoopUnitOfWork : IUnitOfWork
 {
     public Task<Result<ITransaction>> BeginTransactionAsync(CancellationToken cancellationToken = default) =>
@@ -278,13 +241,11 @@ internal sealed class FakePersistenceScope : IPersistenceScope
     public FakePersistenceScope(
         IAccountRepository accounts,
         ICharacterRepository characters,
-        IPartyRepository parties,
         IBanRepository bans,
         IAdminAuditRepository adminAudit)
     {
         Accounts = accounts;
         Characters = characters;
-        Parties = parties;
         Bans = bans;
         AdminAudit = adminAudit;
     }
@@ -292,8 +253,6 @@ internal sealed class FakePersistenceScope : IPersistenceScope
     public IAccountRepository Accounts { get; }
 
     public ICharacterRepository Characters { get; }
-
-    public IPartyRepository Parties { get; }
 
     public IBanRepository Bans { get; }
 
@@ -328,13 +287,11 @@ internal sealed class FakePersistenceStoreFactory : IPersistenceStoreFactory
     public FakePersistenceStoreFactory(
         IAccountRepository accounts,
         ICharacterRepository characters,
-        IPartyRepository parties,
         IBanRepository? bans = null,
         IAdminAuditRepository? adminAudit = null)
     {
         Accounts = accounts;
         Characters = characters;
-        Parties = parties;
         Bans = bans ?? new FakeBanRepository();
         AdminAudit = adminAudit ?? new FakeAdminAuditRepository();
         if (accounts is FakeAccountRepository fakeAccounts)
@@ -347,14 +304,12 @@ internal sealed class FakePersistenceStoreFactory : IPersistenceStoreFactory
 
     public ICharacterRepository Characters { get; }
 
-    public IPartyRepository Parties { get; }
-
     public IBanRepository Bans { get; }
 
     public IAdminAuditRepository AdminAudit { get; }
 
     public Task<IPersistenceScope> OpenScopeAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IPersistenceScope>(new FakePersistenceScope(Accounts, Characters, Parties, Bans, AdminAudit));
+        Task.FromResult<IPersistenceScope>(new FakePersistenceScope(Accounts, Characters, Bans, AdminAudit));
 }
 
 internal sealed class FakeBanRepository : IBanRepository
@@ -468,7 +423,6 @@ internal static class TestData
             ImmutableArray.Create(new EquipmentSlotState(EquipmentSlot.Weapon, new ContentId<ItemDefinition>(Guid.CreateVersion7()))),
             ImmutableArray.Create(new HotbarSlotState(0, new ContentId<ItemDefinition>(Guid.CreateVersion7()))),
             ImmutableArray<QuestSlotState>.Empty,
-            null,
             42,
             now);
 
@@ -518,12 +472,6 @@ internal static class TestData
             passwordResetTokenHash,
             passwordResetTokenScheme,
             passwordResetTokenExpiresAt);
-    }
-
-    public static PartyRecord Party(Guid leader, params Guid[] members)
-    {
-        var all = new[] { leader }.Concat(members).Distinct().ToArray();
-        return new PartyRecord(Guid.CreateVersion7(), leader, DateTimeOffset.UnixEpoch, [.. all], 1);
     }
 }
 

@@ -92,7 +92,6 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// snapshot would silently skip a required save.
     /// </param>
     /// <param name="worldSeed">The constant world seed of every zone.</param>
-    /// <param name="partyStore">The party durability port, or <see langword="null"/> for none.</param>
     /// <param name="tradeJournal">The trade durability port, or <see langword="null"/> for a bounded in-memory one.</param>
     /// <param name="itemCustody">
     /// The dropped-item custody port the ground-item system uses to hold stacks durably and pair pickups.
@@ -107,8 +106,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// </param>
     /// <param name="loggerFactory">The logger factory, or <see langword="null"/> for none.</param>
     /// <param name="partyRegistry">
-    /// The shared world-scoped party registry, or <see langword="null"/> to create one over
-    /// <paramref name="partyStore"/>. The composition root supplies the shared instance so the presence sink,
+    /// The shared world-scoped party registry, or <see langword="null"/> to create one. The composition root supplies the shared instance so the presence sink,
     /// spawn producer, and every zone party system use one registry.
     /// </param>
     /// <param name="effectHandlers">
@@ -139,7 +137,6 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         IEnumerable<ZoneId> zones,
         ICharacterSnapshotSink snapshotSink,
         ulong worldSeed = DefaultWorldSeed,
-        IPartyStore? partyStore = null,
         ITradeJournal? tradeJournal = null,
         IItemCustodyJournal? itemCustody = null,
         int groundItemDespawnTicks = GroundItemSystem.DefaultDespawnTicks,
@@ -204,7 +201,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
                 "The production zone layout has no item custody port; dropped ground stacks are not held durably and a pickup between two characters is not paired.");
         }
 
-        var parties = partyRegistry ?? new PartyRegistry(PartyRules.Default, partyStore);
+        var parties = partyRegistry ?? new PartyRegistry(PartyRules.Default);
         var world = variables ?? new VariableStore();
         var definitions = new ServerZoneDefinition[ids.Count];
         var trades = new TradeRegistry[ids.Count];
@@ -390,7 +387,6 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// <summary>Builds the layout from the server configuration.</summary>
     /// <param name="options">The server options.</param>
     /// <param name="snapshotSink">The character snapshot sink.</param>
-    /// <param name="partyStore">The party durability port, or <see langword="null"/> for none.</param>
     /// <param name="tradeJournal">The trade durability port, or <see langword="null"/> for a bounded in-memory one.</param>
     /// <param name="loggerFactory">The logger factory, or <see langword="null"/> for none.</param>
     /// <param name="partyRegistry">The shared world-scoped party registry, or <see langword="null"/> for a fresh one.</param>
@@ -418,7 +414,6 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     public static ProductionServerZoneLayout Create(
         ServerOptions options,
         ICharacterSnapshotSink snapshotSink,
-        IPartyStore? partyStore = null,
         ITradeJournal? tradeJournal = null,
         ILoggerFactory? loggerFactory = null,
         PartyRegistry? partyRegistry = null,
@@ -474,7 +469,6 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
             zones,
             snapshotSink,
             options.ZoneWorldSeed,
-            partyStore,
             tradeJournal,
             itemCustody: itemCustody,
             loggerFactory: loggerFactory,

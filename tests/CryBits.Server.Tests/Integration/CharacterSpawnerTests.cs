@@ -40,7 +40,6 @@ public sealed class CharacterSpawnerTests
     private static readonly MapId OtherMap = new(Guid.Parse("d1000000-0000-4000-8000-000000000002"));
     private static readonly ContentId<ClassDefinition> MissingClass = new(Guid.Parse("d1000000-0000-4000-8000-000000000003"));
 
-    private static readonly Guid PartyId = Guid.Parse("d1000000-0000-4000-8000-000000000004");
     private static readonly Guid LeaderId = Guid.Parse("d1000000-0000-4000-8000-000000000005");
     private static readonly Guid MemberId = Guid.Parse("d1000000-0000-4000-8000-000000000006");
 
@@ -295,75 +294,27 @@ public sealed class CharacterSpawnerTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public void Party_restore_is_deterministic_and_marks_non_entering_members_offline(bool leaderEntersFirst)
+    public void Entering_brings_a_restored_member_online_and_leaves_the_others_offline(bool leaderEnters)
     {
         var content = OnlineServerHarness.BuildContent();
-        var party = new PartyRecord(
-            PartyId,
-            LeaderId,
-            DateTimeOffset.UnixEpoch,
-            ImmutableArray.Create(LeaderId, MemberId),
-            Version: 1);
-        var leaderRecord = TestData.Character("Alice", characterId: LeaderId).WithParty(party);
-        var memberRecord = TestData.Character("Bob", characterId: MemberId).WithParty(party);
-        var tick = new Tick(10);
-
+        var saved = new PartyRegistry(PartyRules.Default);
+        EntityKey[] members = [new EntityKey(LeaderId), new EntityKey(MemberId)];
+        Assert.True(saved.Restore(new PartyId(1), members[0], members));
         var registry = new PartyRegistry(PartyRules.Default);
-        var spawner = new CharacterSpawner(registry);
-        ZoneState firstZone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
-        CharacterRecord first = leaderEntersFirst ? leaderRecord : memberRecord;
-        var firstSpawn = spawner.Spawn(firstZone, content, SpawnRequest(first, party), tick);
-        Assert.True(firstSpawn.IsSuccess, firstSpawn.IsFailure ? firstSpawn.Error.Code : string.Empty);
+        Assert.True(registry.TryRead(saved.Write()));
 
-        Assert.True(registry.TryGetParty(new EntityKey(first.Id), out PartyView view));
-        Assert.True(view.Exists);
-        Assert.Equal(0UL, view.Id.Value & 0x8000_0000_0000_0000UL);
-        Assert.NotEqual(0UL, view.Id.Value);
-        Assert.Equal(new EntityKey(LeaderId), view.Leader);
-        Assert.Equal(2, view.MemberCount);
+        var spawner = new CharacterSpawner(registry);
+        ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
+        CharacterRecord entering = leaderEnters
+            ? TestData.Character("Alice", characterId: LeaderId)
+            : TestData.Character("Bob", characterId: MemberId);
+        var tick = new Tick(10);
+        var spawn = spawner.Spawn(zone, content, SpawnRequest(entering), tick);
+        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
 
         var afterLeaderGrace = new Tick(tick.Value + PartyRules.Default.LeaderOfflineGraceTicks + 1);
-        if (leaderEntersFirst)
-        {
-            Assert.Equal(0, registry.Advance(afterLeaderGrace));
-            Assert.True(registry.TryGetParty(new EntityKey(LeaderId), out _));
-        }
-        else
-        {
-            Assert.Equal(1, registry.Advance(afterLeaderGrace));
-            Assert.False(registry.TryGetParty(new EntityKey(MemberId), out _));
-        }
-
-        // A fresh registry restored in the opposite order produces the same party identity.
-        var restarted = new PartyRegistry(PartyRules.Default);
-        var restartedSpawner = new CharacterSpawner(restarted);
-        ZoneState secondZone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
-        CharacterRecord other = leaderEntersFirst ? memberRecord : leaderRecord;
-        Assert.True(restartedSpawner.Spawn(secondZone, content, SpawnRequest(other, party), tick).IsSuccess);
-        Assert.True(restarted.TryGetParty(new EntityKey(other.Id), out PartyView restartedView));
-        Assert.Equal(view.Id, restartedView.Id);
-    }
-
-    [Fact]
-    public void Party_restore_failure_refuses_the_spawn_and_leaves_no_entity()
-    {
-        var content = OnlineServerHarness.BuildContent();
-        var party = new PartyRecord(
-            PartyId,
-            LeaderId,
-            DateTimeOffset.UnixEpoch,
-            ImmutableArray.Create(LeaderId, MemberId),
-            Version: 1);
-        var record = TestData.Character("Alice", characterId: LeaderId).WithParty(party);
-        ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
-        var spawner = new CharacterSpawner(parties: null);
-
-        var result = spawner.Spawn(zone, content, SpawnRequest(record, party), new Tick(10));
-
-        Assert.True(result.IsFailure);
-        Assert.Equal(CharacterErrors.PartyRestoreFailed, result.Error.Code);
-        Assert.Equal(0, zone.World.Entities.AliveCount);
-        Assert.Equal(0, zone.Spatial.Count);
+        Assert.Equal(leaderEnters ? 0 : 1, registry.Advance(afterLeaderGrace));
+        Assert.Equal(leaderEnters, registry.TryGetParty(members[0], out _));
     }
 
     private static CharacterRecord ClassStartRecord(string name, Guid characterId)
@@ -382,9 +333,9 @@ public sealed class CharacterSpawnerTests
         };
     }
 
-    private static CharacterSpawnRequest SpawnRequest(CharacterRecord record, PartyRecord? party = null)
+    private static CharacterSpawnRequest SpawnRequest(CharacterRecord record)
     {
-        var spawn = CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel: 0, party);
+        var spawn = CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel: 0);
         Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
         return spawn.Value;
     }

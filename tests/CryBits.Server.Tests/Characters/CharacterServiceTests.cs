@@ -10,24 +10,6 @@ using CryBits.Server.Sessions;
 
 namespace CryBits.Server.Tests.Characters;
 
-internal sealed class FakePartyMembershipService : IPartyService
-{
-    public PartyRecord? Party { get; set; }
-
-    public List<Guid> Left { get; } = [];
-
-    public Task<Result<PartyRecord?>> GetPartyAsync(
-        Guid characterId,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult(Result<PartyRecord?>.Ok(Party));
-
-    public Task<Result> LeaveAsync(Guid characterId, CancellationToken cancellationToken = default)
-    {
-        Left.Add(characterId);
-        return Task.FromResult(Result.Ok());
-    }
-}
-
 /// <summary>Verifies the single character mapper.</summary>
 public sealed class CharacterStateMapperTests
 {
@@ -108,7 +90,7 @@ public sealed class CharacterServiceTests
     {
         var repository = new FakeCharacterRepository();
         repository.Characters[TestData.CharacterId] = TestData.Character();
-        var service = Service(repository, new FakePartyMembershipService());
+        var service = Service(repository);
 
         var result = await service.ListAsync(TestData.AccountId, TestContext.Current.CancellationToken);
 
@@ -123,7 +105,7 @@ public sealed class CharacterServiceTests
     public async Task Creates_a_character_with_a_normalized_name_and_version_zero()
     {
         var repository = new FakeCharacterRepository();
-        var service = Service(repository, new FakePartyMembershipService());
+        var service = Service(repository);
         var request = new CreateCharacterRequest(
             "  Bob  ",
             TestData.ClassId,
@@ -147,7 +129,7 @@ public sealed class CharacterServiceTests
     public async Task Creates_a_character_with_the_chosen_look()
     {
         var repository = new FakeCharacterRepository();
-        var service = Service(repository, new FakePartyMembershipService());
+        var service = Service(repository);
         var lookId = Guid.Parse("c1000000-0000-4000-8000-000000000001");
         var request = new CreateCharacterRequest(
             "Bob",
@@ -169,7 +151,7 @@ public sealed class CharacterServiceTests
     [Fact]
     public async Task Rejects_an_empty_character_name()
     {
-        var service = Service(new FakeCharacterRepository(), new FakePartyMembershipService());
+        var service = Service(new FakeCharacterRepository());
         var request = new CreateCharacterRequest(
             "   ",
             TestData.ClassId,
@@ -191,7 +173,7 @@ public sealed class CharacterServiceTests
     {
         var repository = new FakeCharacterRepository();
         repository.Characters[TestData.CharacterId] = TestData.Character("Alice");
-        var service = Service(repository, new FakePartyMembershipService());
+        var service = Service(repository);
         var request = new CreateCharacterRequest(
             "alice",
             TestData.ClassId,
@@ -209,29 +191,12 @@ public sealed class CharacterServiceTests
     }
 
     [Fact]
-    public async Task Selects_and_restores_party_membership()
-    {
-        var repository = new FakeCharacterRepository();
-        var record = TestData.Character();
-        repository.Characters[record.Id] = record;
-        var party = TestData.Party(record.Id);
-        var parties = new FakePartyMembershipService { Party = party };
-        var service = Service(repository, parties);
-
-        var result = await service.SelectAsync(record.AccountId, record.Id, accessLevel: 1, TestContext.Current.CancellationToken);
-
-        Assert.True(result.IsSuccess);
-        Assert.Equal(party.Id, result.Value.State.PartyId);
-        Assert.Equal(record.Id, result.Value.Record.Id);
-    }
-
-    [Fact]
     public async Task Rejects_a_character_owned_by_another_account()
     {
         var repository = new FakeCharacterRepository();
         var record = TestData.Character();
         repository.Characters[record.Id] = record;
-        var service = Service(repository, new FakePartyMembershipService());
+        var service = Service(repository);
 
         var result = await service.SelectAsync(Guid.CreateVersion7(), record.Id, 0, TestContext.Current.CancellationToken);
 
@@ -242,7 +207,7 @@ public sealed class CharacterServiceTests
     [Fact]
     public async Task Missing_character_fails_loudly()
     {
-        var service = Service(new FakeCharacterRepository(), new FakePartyMembershipService());
+        var service = Service(new FakeCharacterRepository());
 
         var result = await service.SelectAsync(TestData.AccountId, TestData.CharacterId, 0, TestContext.Current.CancellationToken);
 
@@ -255,7 +220,7 @@ public sealed class CharacterServiceTests
     {
         var repository = new FakeCharacterRepository();
         repository.Characters[TestData.CharacterId] = TestData.Character();
-        var service = Service(repository, new FakePartyMembershipService());
+        var service = Service(repository);
         var spawn = (await service.SelectAsync(TestData.AccountId, TestData.CharacterId, 0, TestContext.Current.CancellationToken)).Value;
         var snapshot = CharacterStateMapper.ToSnapshot(spawn);
 
@@ -271,7 +236,7 @@ public sealed class CharacterServiceTests
     {
         var repository = new FakeCharacterRepository();
         repository.Characters[TestData.CharacterId] = TestData.Character();
-        var service = Service(repository, new FakePartyMembershipService());
+        var service = Service(repository);
 
         await service.SelectAsync(TestData.AccountId, TestData.CharacterId, 0, TestContext.Current.CancellationToken);
 
@@ -281,7 +246,7 @@ public sealed class CharacterServiceTests
     [Fact]
     public async Task Parallel_creates_stop_at_the_character_cap()
     {
-        var service = Service(new FakeCharacterRepository(), new FakePartyMembershipService());
+        var service = Service(new FakeCharacterRepository());
         var request = new CreateCharacterRequest(
             "Hero", TestData.ClassId, TestData.Zone, new MapId(Guid.CreateVersion7()),
             default, default, default, new ContentRevision(Guid.CreateVersion7()));
@@ -298,24 +263,20 @@ public sealed class CharacterServiceTests
     }
 
     private static CharacterService Service(
-        ICharacterRepository repository,
-        IPartyService parties) =>
+        ICharacterRepository repository) =>
         new(
-            new FakePersistenceStoreFactory(new FakeAccountRepository(), repository, new FakePartyRepository()),
-            parties);
+            new FakePersistenceStoreFactory(new FakeAccountRepository(), repository));
 }
 
-/// <summary>Verifies the drain-time party leave.</summary>
+/// <summary>Verifies the drain-time character save.</summary>
 public sealed class SessionDrainerTests
 {
     [Fact]
-    public async Task Drain_saves_the_character_and_leaves_the_party()
+    public async Task Drain_saves_the_character()
     {
         var characters = new FakeCharacterSessionPersistence();
-        var parties = new FakePartyMembershipService();
         var drainer = new SessionDrainer(
             characters,
-            parties,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<SessionDrainer>.Instance);
         var actor = TestActorFactory.Create();
         var spawn = CharacterStateMapper.ToSpawn(TestData.Character(), EntityKey.New(), 0).Value;
@@ -327,10 +288,8 @@ public sealed class SessionDrainerTests
             actor.Observer);
 
         await drainer.EnqueueCharacterSnapshotAsync(context, TestContext.Current.CancellationToken);
-        await drainer.LeavePartyAsync(context, TestContext.Current.CancellationToken);
 
         Assert.NotNull(characters.Flushed);
-        Assert.Equal([TestData.CharacterId], parties.Left);
     }
 }
 

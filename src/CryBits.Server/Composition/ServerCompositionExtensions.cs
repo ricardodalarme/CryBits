@@ -1,3 +1,4 @@
+using CryBits.Simulation.State;
 using CryBits.Gameplay.Server.GroundItems;
 using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Party;
@@ -169,7 +170,6 @@ public static class ServerCompositionExtensions
             provider.GetRequiredService<IOptions<ServerOptions>>().Value,
             provider.GetService<Microsoft.Extensions.Logging.ILogger<BackupScheduler>>(),
             provider.GetRequiredService<TimeProvider>()));
-        services.TryAddSingleton<IPartyService, PartyService>();
         services.TryAddSingleton(provider =>
         {
             var persistence = provider.GetRequiredService<TickCharacterPersistence>();
@@ -318,8 +318,8 @@ public static class ServerCompositionExtensions
             provider.GetRequiredService<InterestManager>(),
             modules: provider.GetRequiredService<ModuleCommandDecoder>()));
 
-        // The durability ports the gameplay layout needs. Nothing drains them yet: the outbox and party
-        // repository wiring is the persistence worker's job, and the tick must never block on storage. They
+        // The durability ports the gameplay layout needs. Nothing drains them yet: the outbox
+        // wiring is the persistence worker's job, and the tick must never block on storage. They
         // are registered as singletons so a drain step can be attached without re-composing the layout.
         services.TryAddSingleton<ITradeJournal>(provider => provider.GetRequiredService<TickCharacterPersistence>().Trades);
         services.TryAddSingleton<IItemCustodyJournal>(provider => provider.GetRequiredService<TickCharacterPersistence>().Ledger);
@@ -331,14 +331,10 @@ public static class ServerCompositionExtensions
             provider.GetRequiredService<TimeProvider>(),
             provider.GetService<Microsoft.Extensions.Logging.ILogger<ItemHistoryWriter>>()));
         services.AddHostedService(provider => provider.GetRequiredService<ItemHistoryWriter>());
-        services.TryAddSingleton(static _ => new BoundedPartyStore());
-        services.TryAddSingleton<IPartyStore>(provider => provider.GetRequiredService<BoundedPartyStore>());
-
         // One explicit world-scoped party registry is shared by the zones, the presence sink, and the spawn
         // producer. It is a service seam rather than a cast on the zone layout, so an alternate layout never
         // silently borrows or drops the production registry.
-        services.TryAddSingleton(provider =>
-            new PartyRegistry(PartyRules.Default, provider.GetRequiredService<IPartyStore>()));
+        services.TryAddSingleton(static _ => new PartyRegistry(PartyRules.Default));
 
         // The production gameplay layout: the full component registry, the merged W4 system graph, and one
         // factory per configured zone. It replaces the empty layout, which stays available for a host or a
@@ -348,11 +344,15 @@ public static class ServerCompositionExtensions
         // when it changes zones.
         services.TryAddSingleton(static _ => new VariableStore());
 
+        // The state that belongs to no entity: saved, hashed and replayed through one contract.
+        services.AddSingleton<ISavedState>(static provider => provider.GetRequiredService<PartyRegistry>());
+        services.AddSingleton<ISavedState>(static provider => provider.GetRequiredService<VariableStore>());
+        services.TryAddSingleton(static provider => new SavedStates(provider.GetServices<ISavedState>()));
+
         services.TryAddSingleton(provider =>
             ProductionServerZoneLayout.Create(
                 provider.GetRequiredService<IOptions<ServerOptions>>().Value,
                 provider.GetRequiredService<ICharacterSnapshotSink>(),
-                provider.GetRequiredService<IPartyStore>(),
                 provider.GetRequiredService<ITradeJournal>(),
                 provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>(),
                 provider.GetRequiredService<PartyRegistry>(),
@@ -420,7 +420,8 @@ public static class ServerCompositionExtensions
                 parties: provider.GetRequiredService<PartyRegistry>(),
                 adminTeleports: provider.GetRequiredService<AdminTeleportQueue>(),
                 claims: provider.GetRequiredService<CharacterClaims>(),
-                variables: provider.GetRequiredService<VariableStore>());
+                variables: provider.GetRequiredService<VariableStore>(),
+                states: provider.GetRequiredService<SavedStates>());
         });
         services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<TickLoop>());
         services.TryAddSingleton<ITickControl>(provider => provider.GetRequiredService<TickLoop>());
@@ -430,13 +431,11 @@ public static class ServerCompositionExtensions
         // collection, and a duplicate would report every faulted tick twice.
         services.TryAddSingleton<ITickHealth>(provider => provider.GetRequiredService<TickLoop>());
 
-        services.TryAddSingleton(provider =>
-            new CryBits.Server.Variables.WorldVariablePersistenceService(
-                provider.GetRequiredService<VariableStore>(),
-                provider.GetRequiredService<IPersistenceStoreFactory>(),
-                provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CryBits.Server.Variables.WorldVariablePersistenceService>>()));
-        services.AddHostedService(provider =>
-            provider.GetRequiredService<CryBits.Server.Variables.WorldVariablePersistenceService>());
+        services.TryAddSingleton(static provider => new SavedStateService(
+            provider.GetRequiredService<SavedStates>(),
+            provider.GetRequiredService<IPersistenceStoreFactory>(),
+            provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SavedStateService>>()));
+        services.AddHostedService(static provider => provider.GetRequiredService<SavedStateService>());
 
         services.TryAddSingleton<ServerRuntime>();
         services.AddHostedService(provider => provider.GetRequiredService<ServerRuntime>());

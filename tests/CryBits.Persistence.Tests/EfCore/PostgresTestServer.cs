@@ -133,8 +133,6 @@ internal sealed class PostgresTestDatabase : ProviderTestDatabase, IAsyncDisposa
             DELETE FROM outbox_messages;
             DELETE FROM admin_audit;
             DELETE FROM bans;
-            DELETE FROM party_members;
-            DELETE FROM parties;
             DELETE FROM characters;
             DELETE FROM content_revisions WHERE "ParentId" IS NOT NULL;
             DELETE FROM content_revisions;

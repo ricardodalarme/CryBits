@@ -17,7 +17,7 @@ public sealed class CharacterStateJsonTests
     [Fact]
     public void RoundTrip_PreservesEveryFieldIncludingSlots()
     {
-        var state = ProviderTestData.RichState(partyId: TestData.PartyId);
+        var state = ProviderTestData.RichState();
 
         var json = CharacterStateJson.Serialize(state);
         var decoded = CharacterStateJson.TryDeserialize(json);

@@ -11,7 +11,7 @@ public sealed class CharacterRepositoryTests
     public async Task State_round_trips_through_the_repository()
     {
         var repository = new InMemoryCharacterRepository();
-        var state = TestData.State(partyId: TestData.PartyId);
+        var state = TestData.State();
         var character = TestData.Character(state);
 
         var created = await repository.CreateAsync(character, TestContext.Current.CancellationToken);
@@ -34,7 +34,6 @@ public sealed class CharacterRepositoryTests
         Assert.Equal(state.Facing, stored.State.Facing);
         Assert.Equal(state.Vitals, stored.State.Vitals);
         Assert.Equal(state.AllocatedStats, stored.State.AllocatedStats);
-        Assert.Equal(state.PartyId, stored.State.PartyId);
         Assert.Equal(state.PlayedTicks, stored.State.PlayedTicks);
         Assert.Equal<InventorySlotState>(state.Inventory, stored.State.Inventory);
         Assert.Equal<EquipmentSlotState>(state.Equipment, stored.State.Equipment);

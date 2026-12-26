@@ -92,12 +92,6 @@ internal sealed class RecordingDrainSteps : ISessionDrainSteps
         Record("release");
         return ValueTask.CompletedTask;
     }
-
-    public ValueTask LeavePartyAsync(SessionDrainContext context, CancellationToken cancellationToken = default)
-    {
-        Record("party");
-        return ValueTask.CompletedTask;
-    }
 }
 
 internal sealed class BlockingDrainSteps : ISessionDrainSteps
@@ -126,9 +120,6 @@ internal sealed class BlockingDrainSteps : ISessionDrainSteps
     }
 
     public ValueTask ReleaseAliasesAsync(SessionDrainContext context, CancellationToken cancellationToken = default) =>
-        ValueTask.CompletedTask;
-
-    public ValueTask LeavePartyAsync(SessionDrainContext context, CancellationToken cancellationToken = default) =>
         ValueTask.CompletedTask;
 }
 

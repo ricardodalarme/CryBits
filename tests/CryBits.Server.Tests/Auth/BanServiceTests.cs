@@ -42,8 +42,7 @@ public sealed class BanServiceTests
         var accounts = new FakeAccountRepository();
         var store = new FakePersistenceStoreFactory(
             accounts,
-            new FakeCharacterRepository(),
-            new FakePartyRepository());
+            new FakeCharacterRepository());
         var bans = new BanService(store);
         var banned = await bans.BanAsync(
             BanKind.Address,
@@ -86,7 +85,6 @@ public sealed class BanServiceTests
                 new CryBits.Server.Tests.FakePersistenceScope(
                     new FakeAccountRepository(),
                     new FakeCharacterRepository(),
-                    new FakePartyRepository(),
                     new FailingBanRepository(),
                     new FakeAdminAuditRepository()));
     }

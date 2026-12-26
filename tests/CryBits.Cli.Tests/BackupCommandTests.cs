@@ -159,7 +159,6 @@ public sealed class BackupCommandTests
             ImmutableArray<EquipmentSlotState>.Empty,
             ImmutableArray<HotbarSlotState>.Empty,
             ImmutableArray<QuestSlotState>.Empty,
-            null,
             42,
             now);
         var account = new AccountRecord(

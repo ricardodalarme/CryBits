@@ -18,9 +18,6 @@ public interface IPersistenceScope : IAsyncDisposable
     /// <summary>The character repository.</summary>
     ICharacterRepository Characters { get; }
 
-    /// <summary>The party repository.</summary>
-    IPartyRepository Parties { get; }
-
     /// <summary>The ban repository.</summary>
     IBanRepository Bans { get; }
 

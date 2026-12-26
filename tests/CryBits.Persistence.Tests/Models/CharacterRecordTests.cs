@@ -131,20 +131,6 @@ public sealed class CharacterRecordTests
         Assert.Equal(0, updated.Version);
     }
 
-    /// <summary>The party reference is reconciled from the authoritative membership record.</summary>
-    [Fact]
-    public void Party_reference_is_reconciled_from_the_party_record()
-    {
-        var character = TestData.Character();
-        var party = TestData.Party(members: [TestData.CharacterId]);
-
-        Assert.False(character.IsPartyConsistentWith(party));
-        Assert.True(character.WithParty(party).IsPartyConsistentWith(party));
-        Assert.Equal(TestData.PartyId, character.WithParty(party).State.PartyId);
-        Assert.True(character.WithParty(party).WithParty(null).IsPartyConsistentWith(null));
-        Assert.Equal(0, character.WithParty(party).Version);
-    }
-
     /// <summary>A null last-seen argument keeps the document timestamp on both copies.</summary>
     [Fact]
     public void With_state_null_last_seen_mirrors_the_document_value()
@@ -156,19 +142,6 @@ public sealed class CharacterRecordTests
 
         Assert.Equal(TestData.Updated, updated.LastSeenAt);
         Assert.Equal(TestData.Updated, updated.State.LastSeenAt);
-    }
-
-    /// <summary>Party reconciliation rejects a party the character is not a member of.</summary>
-    [Fact]
-    public void With_party_rejects_a_party_the_character_is_not_in()
-    {
-        var other = Guid.Parse("dddddddd-dddd-dddd-dddd-dddddddddddd");
-        var party = TestData.Party(leader: other, members: [other]);
-        var state = TestData.State() with { PartyId = party.Id };
-        var character = TestData.Character(state);
-
-        Assert.False(character.IsPartyConsistentWith(party));
-        Assert.Throws<ArgumentException>(() => character.WithParty(party));
     }
 
     /// <summary>The row may not claim a schema version that differs from its document.</summary>

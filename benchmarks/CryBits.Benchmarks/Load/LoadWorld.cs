@@ -242,12 +242,10 @@ internal sealed class LoadWorld : IAsyncDisposable
         var readiness = new ContentReadinessState();
         var snapshots = new SnapshotService();
         var world = new WorldRuntime(readiness, snapshots);
-        var partyStore = new BoundedPartyStore(Math.Max(4096, scenario.Players * 4));
-        var parties = new PartyRegistry(PartyRules.Default, partyStore);
+        var parties = new PartyRegistry(PartyRules.Default);
         var layout = ProductionServerZoneLayout.Create(
             options,
             persistence,
-            partyStore: partyStore,
             tradeJournal: persistence.Trades,
             partyRegistry: parties,
             content: content,

@@ -54,8 +54,6 @@ public sealed class EfPersistenceStoreFactory : IPersistenceStoreFactory
 
         public CryBits.Persistence.Repositories.ICharacterRepository Characters => _store.Characters;
 
-        public CryBits.Persistence.Repositories.IPartyRepository Parties => _store.Parties;
-
         public CryBits.Persistence.Repositories.IBanRepository Bans => _store.Bans;
 
         public CryBits.Persistence.Repositories.IAdminAuditRepository AdminAudit => _store.AdminAudit;

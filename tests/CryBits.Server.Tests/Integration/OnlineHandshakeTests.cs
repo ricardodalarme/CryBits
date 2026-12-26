@@ -48,8 +48,8 @@ public sealed class OnlineHandshakeTests
     [Fact]
     public async Task Full_online_handshake_reaches_active_and_spawns_the_character()
     {
-        PartyRecord party = TestData.Party(TestData.CharacterId, OtherCharacterId);
-        await using var harness = new OnlineServerHarness(party: party);
+        await using var harness = new OnlineServerHarness();
+        harness.SeedParty(harness.Character.Id, OtherCharacterId);
 
         SessionActor actor = await harness.CompleteHandshakeAsync(TestContext.Current.CancellationToken);
 
@@ -518,8 +518,8 @@ public sealed class OnlineHandshakeTests
     [Fact]
     public async Task Zone_ready_does_not_mutate_world_spatial_or_party_state_before_a_tick()
     {
-        PartyRecord party = TestData.Party(TestData.CharacterId, OtherCharacterId);
-        await using var harness = new OnlineServerHarness(party: party);
+        await using var harness = new OnlineServerHarness();
+        harness.SeedParty(harness.Character.Id, OtherCharacterId);
         OnlineServerHarness.OnlineClient client = await harness.ConnectClientAsync(
             TestContext.Current.CancellationToken);
         await harness.CompleteHandshakeOnAsync(
@@ -532,7 +532,6 @@ public sealed class OnlineHandshakeTests
 
         Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
         Assert.Equal(0, harness.Zone.Spatial.Count);
-        Assert.Equal(0, harness.Parties.ActivePartyCount);
         Assert.Equal(0, harness.Persistence.Roster.BoundCharacterCount);
         Assert.Equal(EntityHandle.None, client.Actor.SpawnHandle);
         Assert.Equal(1, harness.SpawnRequests.Count);
@@ -544,9 +543,12 @@ public sealed class OnlineHandshakeTests
 
         Assert.True(harness.Zone.World.Entities.IsAlive(client.Actor.SpawnHandle));
         Assert.Equal(1, harness.Zone.Spatial.Count);
-        Assert.Equal(1, harness.Parties.ActivePartyCount);
         Assert.Equal(1, harness.Persistence.Roster.BoundCharacterCount);
         Assert.Equal(0, harness.SpawnRequests.Count);
+
+        // Entering brought the restored leader online, so the leader grace no longer runs.
+        harness.Parties.Advance(new(PartyRules.DefaultLeaderOfflineGraceTicks * 10));
+        Assert.Equal(1, harness.Parties.ActivePartyCount);
     }
 
     [Fact]

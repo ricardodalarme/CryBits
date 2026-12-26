@@ -16,8 +16,7 @@ public sealed class AdminServiceTests
         var ct = TestContext.Current.CancellationToken;
         var accounts = new FakeAccountRepository();
         var characters = new FakeCharacterRepository();
-        var parties = new FakePartyRepository();
-        var store = new FakePersistenceStoreFactory(accounts, characters, parties);
+        var store = new FakePersistenceStoreFactory(accounts, characters);
         var hasher = new Argon2IdPasswordHasher(Fast);
         var account = TestData.Account("alice", await hasher.HashAsync("password-1", ct), hasher.Scheme) with
         {
@@ -56,8 +55,7 @@ public sealed class AdminServiceTests
         var accounts = new FakeAccountRepository();
         var store = new FakePersistenceStoreFactory(
             accounts,
-            new FakeCharacterRepository(),
-            new FakePartyRepository());
+            new FakeCharacterRepository());
         var hasher = new Argon2IdPasswordHasher(Fast);
         var recovery = new AccountRecoveryService(store, hasher, new RecordingSessionTerminator());
         var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime(), recovery);
@@ -83,8 +81,7 @@ public sealed class AdminServiceTests
         var accounts = new FakeAccountRepository();
         var store = new FakePersistenceStoreFactory(
             accounts,
-            new FakeCharacterRepository(),
-            new FakePartyRepository());
+            new FakeCharacterRepository());
         var hasher = new Argon2IdPasswordHasher(Fast);
         var account = TestData.Account("alice", await hasher.HashAsync("password-1", ct), hasher.Scheme) with
         {

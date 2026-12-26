@@ -560,9 +560,8 @@ public sealed class AccountRecoveryServiceTests
         var accounts = new FakeAccountRepository();
         var characters = new FakeCharacterRepository();
         accounts.Characters = characters;
-        var parties = new FakePartyRepository();
         var repository = wrapAccounts is null ? accounts : wrapAccounts(accounts);
-        var store = new FakePersistenceStoreFactory(repository, characters, parties);
+        var store = new FakePersistenceStoreFactory(repository, characters);
         var actualHasher = hasher ?? new Argon2IdPasswordHasher(Fast);
         var clock = new FakeTimeProvider(Start);
         var sessions = new RecordingSessionTerminator();

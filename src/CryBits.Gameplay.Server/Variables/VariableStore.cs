@@ -7,6 +7,7 @@ using CryBits.Content.Formulas;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
+using CryBits.Simulation.State;
 
 namespace CryBits.Gameplay.Server.Variables;
 
@@ -68,8 +69,19 @@ public readonly record struct VariableChange(
 /// concurrent players changing the same world variable never lose an update.
 /// </para>
 /// </remarks>
-public sealed class VariableStore
+public sealed class VariableStore : ISavedState
 {
+    /// <summary>The key the world-scoped variables are saved under.</summary>
+    public const string SavedKey = "world";
+
+    string ISavedState.Key => SavedKey;
+
+    long ISavedState.Revision => WorldRevision;
+
+    string ISavedState.Write() => ExportWorldJson();
+
+    bool ISavedState.TryRead(string data) => TryImportWorldJson(data);
+
     /// <summary>The <see cref="ModuleSaveSection.Name"/> used to persist character variables.</summary>
     public const string CharacterSectionName = "rpg.variables";
 
@@ -452,6 +464,8 @@ public sealed class VariableStore
 
                 _world[key] = value;
             }
+
+            _worldRevision++;
         }
 
         return true;

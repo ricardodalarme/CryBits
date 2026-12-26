@@ -47,7 +47,6 @@ namespace CryBits.Persistence.Models;
 /// <param name="Equipment">The equipped or explicitly empty equipment slots.</param>
 /// <param name="Hotbar">The bound or unbound hotbar keys.</param>
 /// <param name="Quests">The accepted and finished quest entries, with their objective defeat counts.</param>
-/// <param name="PartyId">The durable party of the character, or <see langword="null"/> when none.</param>
 /// <param name="PlayedTicks">The total played time in authoritative ticks.</param>
 /// <param name="LastSeenAt">The authoritative timestamp of the last save.</param>
 /// <param name="LookId">The chosen look definition identity, or <see langword="null"/> for the class fallback sprite.</param>
@@ -87,7 +86,6 @@ public sealed record CharacterState(
     ImmutableArray<EquipmentSlotState> Equipment,
     ImmutableArray<HotbarSlotState> Hotbar,
     ImmutableArray<QuestSlotState> Quests,
-    Guid? PartyId,
     long PlayedTicks,
     DateTimeOffset LastSeenAt,
     Guid? LookId = null,
@@ -116,7 +114,6 @@ public sealed record CharacterState(
     private readonly ImmutableArray<EquipmentSlotState> _equipment = NormalizeEquipment(Equipment);
     private readonly ImmutableArray<HotbarSlotState> _hotbar = NormalizeHotbar(Hotbar);
     private readonly ImmutableArray<QuestSlotState> _quests = NormalizeQuests(Quests);
-    private readonly Guid? _partyId = ModelValidation.OptionalId(PartyId, nameof(PartyId));
     private readonly Guid? _lookId = ModelValidation.OptionalId(LookId, nameof(LookId));
     private readonly ImmutableArray<ModuleSaveSection> _sections = NormalizeSections(Sections);
     private readonly ImmutableArray<StatValueState> _stats = NormalizeStats(Stats);
@@ -241,14 +238,6 @@ public sealed record CharacterState(
         init => _quests = NormalizeQuests(value);
     }
 
-    /// <summary>The durable party of the character, or <see langword="null"/> when none.</summary>
-    /// <exception cref="ArgumentException">The value is <see cref="Guid.Empty"/>.</exception>
-    public Guid? PartyId
-    {
-        get => _partyId;
-        init => _partyId = ModelValidation.OptionalId(value, nameof(PartyId));
-    }
-
     /// <summary>The chosen look definition identity, or <see langword="null"/> for the class fallback sprite.</summary>
     /// <exception cref="ArgumentException">The value is <see cref="Guid.Empty"/>.</exception>
     public Guid? LookId
@@ -337,7 +326,6 @@ public sealed record CharacterState(
         && Equipment.SequenceEqual(other.Equipment)
         && Hotbar.SequenceEqual(other.Hotbar)
         && Quests.SequenceEqual(other.Quests)
-        && PartyId == other.PartyId
         && PlayedTicks == other.PlayedTicks
         && LastSeenAt == other.LastSeenAt
         && LookId == other.LookId

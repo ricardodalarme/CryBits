@@ -115,7 +115,6 @@ public sealed record BackupRequest
 /// <param name="Manifest">The manifest read from the package.</param>
 /// <param name="Accounts">The number of account rows in a checked SQLite backup.</param>
 /// <param name="Characters">The number of character rows in a checked SQLite backup.</param>
-/// <param name="Parties">The number of party rows in a checked SQLite backup.</param>
 /// <param name="DatabaseChecked">Whether the database dump was opened and read.</param>
 /// <param name="Summary">A one-line human-readable summary.</param>
 public sealed record BackupVerification(
@@ -125,7 +124,6 @@ public sealed record BackupVerification(
     BackupManifest Manifest,
     int Accounts,
     int Characters,
-    int Parties,
     bool DatabaseChecked,
     string Summary);
 

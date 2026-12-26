@@ -205,7 +205,6 @@ public sealed class HistoryCommandTests
             ImmutableArray<EquipmentSlotState>.Empty,
             ImmutableArray<HotbarSlotState>.Empty,
             ImmutableArray<QuestSlotState>.Empty,
-            null,
             42,
             now);
         var account = new AccountRecord(AccountId, "ALICE", "Alice", "hash", "argon2id", 1, 1, 0, now, now);

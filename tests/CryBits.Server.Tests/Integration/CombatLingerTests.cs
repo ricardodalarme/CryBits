@@ -132,7 +132,7 @@ public sealed class CombatLingerTests
     {
         await using var harness = new OnlineServerHarness();
         CancellationToken ct = TestContext.Current.CancellationToken;
-        harness.PartyRepository.Party = TestData.Party(harness.Character.Id, Guid.CreateVersion7());
+        harness.SeedParty(harness.Character.Id, Guid.CreateVersion7());
         var (handle, _) = await DisconnectInCombatAsync(harness, ct);
         var key = harness.Zone.World.Entities.Key(handle);
         using (var write = harness.Zone.World.Write<AttackState>(handle))

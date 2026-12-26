@@ -15,7 +15,7 @@ partial class SqliteCryBitsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261223190536_AddWorldVariables";
+    public override string LastMigrationId => "20261226173046_DropPartyTables";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -459,54 +459,6 @@ partial class SqliteCryBitsDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
-        modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.PartyEntity", b =>
-            {
-                b.Property<Guid>("Id")
-                    .HasColumnType("TEXT");
-
-                b.Property<long>("CreatedAt")
-                    .HasColumnType("INTEGER");
-
-                b.Property<Guid>("LeaderCharacterId")
-                    .HasColumnType("TEXT");
-
-                b.Property<long>("Version")
-                    .IsConcurrencyToken()
-                    .HasColumnType("INTEGER");
-
-                b.HasKey("Id")
-                    .HasName("pk_parties");
-
-                b.HasIndex("LeaderCharacterId")
-                    .HasDatabaseName("ix_parties_leader_character_id");
-
-                b.ToTable("parties", t =>
-                    {
-                        t.HasCheckConstraint("ck_parties_version", "\"Version\" >= 0");
-                    });
-            });
-
-        modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.PartyMemberEntity", b =>
-            {
-                b.Property<Guid>("PartyId")
-                    .HasColumnType("TEXT");
-
-                b.Property<Guid>("CharacterId")
-                    .HasColumnType("TEXT");
-
-                b.HasKey("PartyId", "CharacterId")
-                    .HasName("pk_party_members");
-
-                b.HasIndex("CharacterId")
-                    .IsUnique()
-                    .HasDatabaseName("ux_party_members_character_id");
-
-                b.HasIndex("PartyId")
-                    .HasDatabaseName("ix_party_members_party_id");
-
-                b.ToTable("party_members");
-            });
-
         modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.WorldVariableStateEntity", b =>
             {
                 b.Property<string>("ScopeKey")
@@ -553,44 +505,6 @@ partial class SqliteCryBitsDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_content_revisions_parent");
 
                 b.Navigation("Parent");
-            });
-
-        modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.PartyEntity", b =>
-            {
-                b.HasOne("CryBits.Persistence.EntityFrameworkCore.Entities.CharacterEntity", "LeaderCharacter")
-                    .WithMany()
-                    .HasForeignKey("LeaderCharacterId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
-                    .HasConstraintName("fk_parties_leader_character");
-
-                b.Navigation("LeaderCharacter");
-            });
-
-        modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.PartyMemberEntity", b =>
-            {
-                b.HasOne("CryBits.Persistence.EntityFrameworkCore.Entities.CharacterEntity", "Character")
-                    .WithMany()
-                    .HasForeignKey("CharacterId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
-                    .HasConstraintName("fk_party_members_characters");
-
-                b.HasOne("CryBits.Persistence.EntityFrameworkCore.Entities.PartyEntity", "Party")
-                    .WithMany("Members")
-                    .HasForeignKey("PartyId")
-                    .OnDelete(DeleteBehavior.Cascade)
-                    .IsRequired()
-                    .HasConstraintName("fk_party_members_parties");
-
-                b.Navigation("Character");
-
-                b.Navigation("Party");
-            });
-
-        modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.PartyEntity", b =>
-            {
-                b.Navigation("Members");
             });
 #pragma warning restore 612, 618
     }

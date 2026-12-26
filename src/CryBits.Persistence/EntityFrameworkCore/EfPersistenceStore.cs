@@ -42,7 +42,6 @@ public sealed class EfPersistenceStore : IAsyncDisposable
         var clock = timeProvider ?? TimeProvider.System;
         Accounts = new EfAccountRepository(context);
         Characters = new EfCharacterRepository(context);
-        Parties = new EfPartyRepository(context);
         Bans = new EfBanRepository(context);
         AdminAudit = new EfAdminAuditRepository(context);
         ContentRevisions = new EfContentRevisionRepository(context);
@@ -57,9 +56,6 @@ public sealed class EfPersistenceStore : IAsyncDisposable
 
     /// <summary>The character repository of this scope.</summary>
     public ICharacterRepository Characters { get; }
-
-    /// <summary>The party repository of this scope.</summary>
-    public IPartyRepository Parties { get; }
 
     /// <summary>The ban repository of this scope.</summary>
     public IBanRepository Bans { get; }

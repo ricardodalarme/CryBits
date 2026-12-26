@@ -131,6 +131,8 @@ public static class Replayer
             provider.GetRequiredService<UtcGameDay>().Hold(first.Day);
         }
 
+        provider.GetRequiredService<TickLoop>().RestoreRecordedStates(recording.Events);
+
         ServerRuntime runtime = provider.GetRequiredService<ServerRuntime>();
         await runtime.StartAsync(cancellationToken).ConfigureAwait(false);
         await using var seen = new PlaySession(repository);
@@ -175,7 +177,7 @@ public static class Replayer
             foreach (IGrouping<long, RecordingEvent> tick in recording.Events.GroupBy(static e => e.Tick))
             {
                 long before = tick.Key - 1 - _host.LastTick.Value;
-                if (before < 0 && tick.Any(static e => e is not (RecordedHash or RecordedDay)))
+                if (before < 0 && tick.Any(static e => e is not (RecordedHash or RecordedDay or RecordedState)))
                 {
                     throw new InvalidOperationException(
                         $"The replay server was already past tick {tick.Key} before it could be paused.");
@@ -213,7 +215,7 @@ public static class Replayer
                 if (tick.OfType<RecordedHash>().LastOrDefault() is { } hash && _host.LastTick.Value == hash.Tick)
                 {
                     compared++;
-                    if (diverged is null && ZoneStateHash.Compute(_host.Directory.Zones) != hash.Value)
+                    if (diverged is null && _host.RecordedStateHash() != hash.Value)
                     {
                         diverged = hash.Tick;
                     }
@@ -315,7 +317,7 @@ public static class Replayer
                 NameRules.Normalize(join.Name),
                 join.Name,
                 state.ClassId,
-                state with { PartyId = null },
+                state,
                 state.SchemaVersion,
                 new ContentRevision(recording.Revision),
                 Version: 0,

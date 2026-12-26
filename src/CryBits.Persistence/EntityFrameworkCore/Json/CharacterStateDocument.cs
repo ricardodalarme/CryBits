@@ -27,7 +27,6 @@ namespace CryBits.Persistence.EntityFrameworkCore.Json;
 /// <param name="Equipment">The equipment slots.</param>
 /// <param name="Hotbar">The hotbar bindings.</param>
 /// <param name="Quests">The accepted and finished quest slots.</param>
-/// <param name="PartyId">The durable party, or <see langword="null"/>.</param>
 /// <param name="PlayedTicks">The total played time in authoritative ticks.</param>
 /// <param name="LastSeenAt">The authoritative last-seen timestamp.</param>
 /// <param name="LookId">The chosen look identity, or <see langword="null"/> for the class fallback sprite.</param>
@@ -56,7 +55,6 @@ internal sealed record CharacterStateDocument(
     EquipmentSlotDocument[] Equipment,
     HotbarSlotDocument[] Hotbar,
     QuestSlotDocument[] Quests,
-    Guid? PartyId,
     long PlayedTicks,
     DateTimeOffset LastSeenAt,
     Guid? LookId,

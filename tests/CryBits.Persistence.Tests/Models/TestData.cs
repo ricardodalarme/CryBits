@@ -34,9 +34,6 @@ internal static class TestData
     /// <summary>A third character identity.</summary>
     public static readonly Guid ThirdCharacterId = Guid.Parse("55555555-5555-5555-5555-555555555555");
 
-    /// <summary>The party identity.</summary>
-    public static readonly Guid PartyId = Guid.Parse("66666666-6666-6666-6666-666666666666");
-
     /// <summary>The class identity.</summary>
     public static readonly ContentId<ClassDefinition> ClassId =
         new(Guid.Parse("77777777-7777-7777-7777-777777777777"));
@@ -104,7 +101,6 @@ internal static class TestData
 
     /// <summary>Creates a valid durable character document.</summary>
     /// <param name="schemaVersion">The document schema version.</param>
-    /// <param name="partyId">The durable party, or <see langword="null"/>.</param>
     /// <param name="level">The character level.</param>
     /// <param name="inventory">The inventory slots, or <see langword="default"/> for the fixture set.</param>
     /// <param name="equipment">The equipment slots, or <see langword="default"/> for the fixture set.</param>
@@ -116,7 +112,6 @@ internal static class TestData
     /// <returns>The character state.</returns>
     public static CharacterState State(
         int schemaVersion = CharacterState.CurrentSchemaVersion,
-        Guid? partyId = null,
         int level = 5,
         ImmutableArray<InventorySlotState> inventory = default,
         ImmutableArray<EquipmentSlotState> equipment = default,
@@ -143,7 +138,6 @@ internal static class TestData
             equipment.IsDefault ? [new EquipmentSlotState(EquipmentSlot.Weapon, ItemId)] : equipment,
             hotbar.IsDefault ? [new HotbarSlotState(1, ItemId)] : hotbar,
             quests.IsDefault ? [] : quests,
-            partyId,
             900,
             Created,
             lookId,
@@ -181,27 +175,6 @@ internal static class TestData
             Created,
             updatedAt ?? Created,
             null);
-    }
-
-    /// <summary>Creates a valid party.</summary>
-    /// <param name="id">The party identity.</param>
-    /// <param name="leader">The leader identity, or <see langword="null"/> for the fixture leader.</param>
-    /// <param name="members">The members, or <see langword="default"/> for the leader alone.</param>
-    /// <param name="version">The optimistic version.</param>
-    /// <returns>The party record.</returns>
-    public static PartyRecord Party(
-        Guid? id = null,
-        Guid? leader = null,
-        ImmutableArray<Guid> members = default,
-        long version = 0)
-    {
-        var leaderId = leader ?? CharacterId;
-        return new PartyRecord(
-            id ?? PartyId,
-            leaderId,
-            Created,
-            members.IsDefault ? [leaderId] : members,
-            version);
     }
 
     /// <summary>Creates a valid content revision.</summary>

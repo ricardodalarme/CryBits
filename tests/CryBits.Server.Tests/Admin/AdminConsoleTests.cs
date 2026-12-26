@@ -43,8 +43,7 @@ public sealed class AdminConsoleTests
     {
         var store = (FakePersistenceStoreFactory)new FakePersistenceStoreFactory(
             new FakeAccountRepository(),
-            new FakeCharacterRepository(),
-            new FakePartyRepository());
+            new FakeCharacterRepository());
         var admin = new AdminService(
             new FakeSessionManager(),
             new RecordingWorldRuntime(),

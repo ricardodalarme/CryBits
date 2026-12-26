@@ -34,7 +34,6 @@ internal static class CryBitsModel
         var types = new ColumnTypes(provider);
         ConfigureAccounts(modelBuilder, types);
         ConfigureCharacters(modelBuilder, types);
-        ConfigureParties(modelBuilder);
         ConfigureBans(modelBuilder, types);
         ConfigureAdminAudit(modelBuilder, types);
         ConfigureContentRevisions(modelBuilder, types);
@@ -112,49 +111,6 @@ internal static class CryBitsModel
             .HasConstraintName("fk_characters_accounts")
             .OnDelete(DeleteBehavior.Cascade);
     }
-
-    private static void ConfigureParties(ModelBuilder modelBuilder)
-    {
-        var party = modelBuilder.Entity<PartyEntity>();
-        party.ToTable("parties", table =>
-        {
-            table.HasCheckConstraint("ck_parties_version", "\"Version\" >= 0");
-        });
-
-        party.HasKey(value => value.Id).HasName("pk_parties");
-        party.Property(value => value.Id).ValueGeneratedNever();
-        party.Property(value => value.Version).IsConcurrencyToken();
-        party.HasOne(value => value.LeaderCharacter)
-            .WithMany()
-            .HasForeignKey(value => value.LeaderCharacterId)
-            .HasConstraintName("fk_parties_leader_character")
-            .OnDelete(DeleteBehavior.Restrict);
-        party.HasIndex(value => value.LeaderCharacterId)
-            .HasDatabaseName("ix_parties_leader_character_id");
-
-        var member = modelBuilder.Entity<PartyMemberEntity>();
-        member.ToTable("party_members");
-        member.HasKey(value => new { value.PartyId, value.CharacterId }).HasName("pk_party_members");
-        member.Property(value => value.PartyId).ValueGeneratedNever();
-        member.Property(value => value.CharacterId).ValueGeneratedNever();
-        member.HasOne(value => value.Party)
-            .WithMany(value => value.Members)
-            .HasForeignKey(value => value.PartyId)
-            .HasConstraintName("fk_party_members_parties")
-            .OnDelete(DeleteBehavior.Cascade);
-        member.HasOne(value => value.Character)
-            .WithMany()
-            .HasForeignKey(value => value.CharacterId)
-            .HasConstraintName("fk_party_members_characters")
-            .OnDelete(DeleteBehavior.Restrict);
-
-        member.HasIndex(value => value.CharacterId)
-            .IsUnique()
-            .HasDatabaseName("ux_party_members_character_id");
-        member.HasIndex(value => value.PartyId)
-            .HasDatabaseName("ix_party_members_party_id");
-    }
-
 
     private static void ConfigureBans(ModelBuilder modelBuilder, ColumnTypes types)
     {

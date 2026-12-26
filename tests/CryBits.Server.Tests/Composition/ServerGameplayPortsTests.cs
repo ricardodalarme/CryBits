@@ -1,5 +1,4 @@
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
@@ -8,8 +7,7 @@ using CryBits.Server.Composition;
 namespace CryBits.Server.Tests.Composition;
 
 /// <summary>
-/// Covers the composed durability ports: a bounded trade journal refuses a commit instead of dropping it, and a
-/// bounded party store does the same for membership writes.
+/// Covers the composed durability ports: a bounded trade journal refuses a commit instead of dropping it,.
 /// </summary>
 public sealed class ServerGameplayPortsTests
 {
@@ -37,21 +35,6 @@ public sealed class ServerGameplayPortsTests
         Assert.Equal(2, drained.Length);
         Assert.Equal(0, journal.PendingCount);
         Assert.Equal([1L, 2L], drained.Select(entry => entry.Tick.Value));
-    }
-
-    /// <summary>A full party store refuses the write and counts it.</summary>
-    [Fact]
-    public void A_full_party_store_refuses_the_write_and_counts_it()
-    {
-        var store = new BoundedPartyStore(capacity: 1);
-
-        Assert.True(store.TryQueue(new PartyMembershipWrite(PartyId.Empty, First, First, IsMember: false, Tick.Zero)));
-        Assert.False(store.TryQueue(new PartyMembershipWrite(PartyId.Empty, First, Second, IsMember: false, Tick.Zero)));
-
-        Assert.Equal(1, store.PendingCount);
-        Assert.Equal(1, store.AcceptedCount);
-        Assert.Equal(1, store.DroppedCount);
-        Assert.Single(store.Drain());
     }
 
     /// <summary>Creates one journal entry for a fake commit.</summary>

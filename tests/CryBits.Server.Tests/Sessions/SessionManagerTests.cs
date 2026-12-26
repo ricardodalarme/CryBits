@@ -119,7 +119,7 @@ public sealed class SessionManagerTests
             Assert.Equal(SessionState.Closed, actor.State);
             Assert.Equal(SessionCloseReason.TransportClosed, actor.CloseReason);
             Assert.True(actor.HasDisconnected);
-            Assert.Equal(["stop", "enqueue", "release", "party"], drain.Steps);
+            Assert.Equal(["stop", "enqueue", "release"], drain.Steps);
             Assert.False(manager.TryGet(actor.Id, out _));
             Assert.False(manager.TryGetFrames(actor.Id, out _));
         }
@@ -184,7 +184,7 @@ public sealed class SessionManagerTests
 
             await Wait.UntilAsync(() => manager.Count == 0, "the expired session to close");
             Assert.Equal(SessionCloseReason.Timeout, factory.Created[0].CloseReason);
-            Assert.Equal(["stop", "enqueue", "release", "party"], drain.Steps);
+            Assert.Equal(["stop", "enqueue", "release"], drain.Steps);
         }
         finally
         {
@@ -309,7 +309,7 @@ public sealed class SessionManagerTests
 
             Assert.True(actor.IsFaulted);
             Assert.Equal(1, manager.FaultedSessions);
-            Assert.Equal(["stop", "enqueue", "release", "party"], drain.Steps);
+            Assert.Equal(["stop", "enqueue", "release"], drain.Steps);
         }
         finally
         {

@@ -195,7 +195,6 @@ CryBits.Server: Composition -> Recording
 CryBits.Server: Composition -> Replication
 CryBits.Server: Composition -> Sessions
 CryBits.Server: Composition -> Ticking
-CryBits.Server: Composition -> Variables
 CryBits.Server: Composition -> World
 CryBits.Server: History -> Persistence
 CryBits.Server: Ingress -> Characters
@@ -236,5 +235,4 @@ CryBits.Server: Ticking -> Recording
 CryBits.Server: Ticking -> Replication
 CryBits.Server: Ticking -> Sessions
 CryBits.Server: Ticking -> World
-CryBits.Server: Variables -> Persistence
 CryBits.Server: World -> Characters

@@ -76,10 +76,8 @@ public sealed class HandshakeCompositionTests
 
         var account = TestData.Account(username: "alice", passwordHash: "unused");
         var record = TestData.Character("Alice", accountId: account.Id) with { Version = 0 };
-        var party = TestData.Party(record.Id, Guid.Parse("c4000000-0000-4000-8000-000000000001"));
-        record = record.WithParty(party);
         var authentication = new FixedAuthenticationService(account);
-        var characters = new FixedCharacterService(record, party);
+        var characters = new FixedCharacterService(record);
         services.RemoveAll<IAuthenticationService>();
         services.AddSingleton<IAuthenticationService>(authentication);
         services.RemoveAll<ICharacterService>();
@@ -88,6 +86,8 @@ public sealed class HandshakeCompositionTests
         services.AddSingleton<CryBits.Server.Admin.IBanService>(new NoBans());
 
         await using ServiceProvider provider = services.BuildServiceProvider();
+        EntityKey[] members = [new EntityKey(record.Id), new EntityKey(Guid.Parse("c4000000-0000-4000-8000-000000000001"))];
+        Assert.True(provider.GetRequiredService<PartyRegistry>().Restore(new PartyId(1), members[0], members));
         var content = OnlineServerHarness.BuildContent();
         var readiness = provider.GetRequiredService<ContentReadinessState>();
         readiness.Publish(content);
@@ -227,12 +227,10 @@ public sealed class HandshakeCompositionTests
     private sealed class FixedCharacterService : ICharacterService
     {
         private readonly CharacterRecord _record;
-        private readonly PartyRecord? _party;
 
-        public FixedCharacterService(CharacterRecord record, PartyRecord? party = null)
+        public FixedCharacterService(CharacterRecord record)
         {
             _record = record;
-            _party = party;
         }
 
         public Task<Result<ImmutableArray<CharacterListEntry>>> ListAsync(
@@ -261,7 +259,7 @@ public sealed class HandshakeCompositionTests
             byte accessLevel,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(
-                CharacterStateMapper.ToSpawn(_record, new EntityKey(_record.Id), accessLevel, _party));
+                CharacterStateMapper.ToSpawn(_record, new EntityKey(_record.Id), accessLevel));
 
         public Task<Result<CharacterRecord>> SaveAsync(
             CryBits.Server.Characters.SessionCharacter snapshot,

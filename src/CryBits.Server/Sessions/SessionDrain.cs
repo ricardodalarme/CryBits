@@ -190,10 +190,6 @@ internal sealed class SessionDrain : IDisposable
                     "release aliases",
                     () => _drainSteps.ReleaseAliasesAsync(context, deadline.Token))
                 .ConfigureAwait(false);
-            await RunDrainStepAsync(
-                    "leave party",
-                    () => _drainSteps.LeavePartyAsync(context, deadline.Token))
-                .ConfigureAwait(false);
         }
         finally
         {

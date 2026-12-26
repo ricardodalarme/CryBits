@@ -55,7 +55,7 @@ internal sealed class DomainZone
         Spatial = new ZoneSpatialIndex();
         Boundary = new BuffersPhaseBoundary(World);
         Random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
-        Party = new PartyRegistry(PartyRules.Default, new RecordingPartyStore());
+        Party = new PartyRegistry(PartyRules.Default);
         JournalPort = new RecordingTradeJournal();
         Trade = new TradeRegistry(TradeRules.Default, CoreSystemTestKit.Zone, JournalPort);
         TradeSystem = new TradeSystem(Trade, History);

@@ -78,12 +78,11 @@ public sealed class CharacterSnapshotProjectorTests
     }
 
     [Fact]
-    public void ProjectionPreservesTheDurablePartyAndPlayedTicks()
+    public void ProjectionPreservesPlayedTicks()
     {
         var baseline = PersistenceTestKit.Record();
-        var partyId = Guid.CreateVersion7();
         baseline = baseline.WithState(
-            baseline.State with { PartyId = partyId, PlayedTicks = 900 },
+            baseline.State with { PlayedTicks = 900 },
             baseline.ContentRevision,
             baseline.UpdatedAt,
             baseline.LastSeenAt);
@@ -94,7 +93,6 @@ public sealed class CharacterSnapshotProjectorTests
             CharacterSnapshotProjector.TryProject(baseline, in snapshot, Written, out var record, out var error),
             error);
 
-        Assert.Equal(partyId, record.State.PartyId);
         Assert.Equal(900, record.State.PlayedTicks);
     }
 

@@ -140,7 +140,7 @@ public sealed class SessionActorTests
 
         Assert.Equal(SessionState.Closed, actor.State);
         Assert.Equal(SessionCloseReason.Timeout, actor.CloseReason);
-        Assert.Equal(["stop", "enqueue", "release", "party"], drain.Steps);
+        Assert.Equal(["stop", "enqueue", "release"], drain.Steps);
     }
 
     [Fact]
@@ -240,7 +240,7 @@ public sealed class SessionActorTests
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(SessionCloseReason.ClientRequest, transport.Closes.Single());
-        Assert.Equal(["stop", "enqueue", "release", "party", "transport"], order);
+        Assert.Equal(["stop", "enqueue", "release", "transport"], order);
     }
 
     [Fact]
@@ -258,7 +258,7 @@ public sealed class SessionActorTests
         actor.TryEnqueue(new SessionMessage.Disconnect(SessionCloseReason.ClientRequest));
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(["stop", "enqueue", "release", "party"], drain.Steps);
+        Assert.Equal(["stop", "enqueue", "release"], drain.Steps);
     }
 
     [Fact]
@@ -391,7 +391,7 @@ public sealed class SessionActorTests
 
         Assert.Equal(SessionState.Closed, actor.State);
         Assert.Empty(commands.Commands);
-        Assert.Equal(["stop", "enqueue", "release", "party"], drain.Steps);
+        Assert.Equal(["stop", "enqueue", "release"], drain.Steps);
     }
 
     [Fact]
@@ -571,7 +571,7 @@ public sealed class SessionActorTests
 
         Assert.Equal(SessionState.Closed, actor.State);
         Assert.Equal(SessionCloseReason.InternalError, actor.CloseReason);
-        Assert.Equal(["stop", "enqueue", "release", "party"], drain.Steps);
+        Assert.Equal(["stop", "enqueue", "release"], drain.Steps);
         Assert.NotNull(drain.Enqueued);
         Assert.Single(transport.Closes);
         Assert.True(actor.HasDisconnected);
@@ -590,7 +590,7 @@ public sealed class SessionActorTests
         var second = actor.DrainAsync(SessionCloseReason.ServerShutdown, TestContext.Current.CancellationToken).AsTask();
         await Task.WhenAll(first, second).WaitAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(["stop", "enqueue", "release", "party"], drain.Steps);
+        Assert.Equal(["stop", "enqueue", "release"], drain.Steps);
         Assert.Single(transport.Closes);
         Assert.Equal(1, disconnects);
         Assert.Equal(SessionState.Closed, actor.State);

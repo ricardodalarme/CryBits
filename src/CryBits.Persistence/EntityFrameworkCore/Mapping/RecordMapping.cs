@@ -147,19 +147,6 @@ internal static class RecordMapping
         }
     }
 
-    /// <summary>Maps a party row and its membership to the durable record.</summary>
-    /// <param name="entity">The party header.</param>
-    /// <param name="memberCharacterIds">The member identities, in any order.</param>
-    /// <returns>The party record.</returns>
-    public static PartyRecord ToRecord(PartyEntity entity, IEnumerable<Guid> memberCharacterIds)
-    {
-        ArgumentNullException.ThrowIfNull(entity);
-        ArgumentNullException.ThrowIfNull(memberCharacterIds);
-
-        var members = memberCharacterIds.OrderBy(member => member).ToArray();
-        return new PartyRecord(entity.Id, entity.LeaderCharacterId, entity.CreatedAt, [.. members], entity.Version);
-    }
-
     /// <summary>Maps a content revision row to the durable record.</summary>
     /// <param name="entity">The stored row.</param>
     /// <returns>The revision record, or <c>persistence.invalid_state</c> when the row is corrupt.</returns>

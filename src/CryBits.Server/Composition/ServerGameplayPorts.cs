@@ -1,4 +1,3 @@
-using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Trade;
 
 namespace CryBits.Server.Composition;
@@ -84,67 +83,4 @@ public sealed class BoundedTradeJournal : ITradeJournal
 
     /// <summary>Drops every pending entry.</summary>
     public void Clear() => _entries.Clear();
-}
-
-/// <summary>
-/// The bounded in-memory party store the composed server uses until the durable outbox is wired.
-/// </summary>
-/// <remarks>
-/// <see cref="PartyRegistry"/> accepts a store so membership changes reach durable storage. The composed
-/// server has no outbox driver yet, so the store buffers the writes in a bounded queue exactly like
-/// <see cref="BoundedTradeJournal"/> and counts what it refused. Nothing in the tick blocks on it.
-/// </remarks>
-public sealed class BoundedPartyStore : IPartyStore
-{
-    /// <summary>The default capacity of the store queue.</summary>
-    public const int DefaultCapacity = 1024;
-
-    private readonly Queue<PartyMembershipWrite> _writes;
-    private readonly int _capacity;
-
-    /// <summary>Creates the store.</summary>
-    /// <param name="capacity">The bounded capacity, or <see cref="DefaultCapacity"/>.</param>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="capacity"/> is not positive.</exception>
-    public BoundedPartyStore(int capacity = DefaultCapacity)
-    {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(capacity);
-
-        _capacity = capacity;
-        _writes = new Queue<PartyMembershipWrite>(capacity);
-    }
-
-    /// <summary>The number of writes the store accepted since the process started.</summary>
-    public long AcceptedCount { get; private set; }
-
-    /// <summary>The number of writes the capacity refused since the process started.</summary>
-    public long DroppedCount { get; private set; }
-
-    /// <summary>The number of writes waiting for a drain.</summary>
-    public int PendingCount => _writes.Count;
-
-    /// <inheritdoc />
-    public bool TryQueue(in PartyMembershipWrite write)
-    {
-        if (_writes.Count >= _capacity)
-        {
-            DroppedCount++;
-            return false;
-        }
-
-        _writes.Enqueue(write);
-        AcceptedCount++;
-        return true;
-    }
-
-    /// <summary>Copies the pending writes in mutation order.</summary>
-    /// <returns>The pending writes.</returns>
-    public PartyMembershipWrite[] Drain()
-    {
-        var drained = _writes.ToArray();
-        _writes.Clear();
-        return drained;
-    }
-
-    /// <summary>Drops every pending write.</summary>
-    public void Clear() => _writes.Clear();
 }

@@ -1,5 +1,9 @@
 using CryBits.Gameplay.Shared.Party;
+using System.Buffers;
+using System.Text;
+using System.Text.Json;
 using CryBits.Core.Ids;
+using CryBits.Simulation.State;
 using CryBits.Core.Time;
 
 namespace CryBits.Gameplay.Server.Party;
@@ -30,12 +34,12 @@ namespace CryBits.Gameplay.Server.Party;
 /// <item><description>A party whose leader has been offline beyond <see cref="PartyRules.LeaderOfflineGraceTicks"/> is dissolved at a maintenance tick.</description></item>
 /// </list>
 /// <para>
-/// The registry records a <see cref="PartyChangeFact"/> per membership change and a
-/// <see cref="PartyMembershipWrite"/> per durable change. Both are drained by the coordinator, never by a
-/// zone system: see <see cref="PendingChanges"/> and <see cref="IPartyStore"/>.
+/// The registry records a <see cref="PartyChangeFact"/> per membership change, drained by the coordinator,
+/// never by a zone system: see <see cref="PendingChanges"/>. It is saved as <see cref="ISavedState"/>:
+/// parties and their members survive a restart, invites do not.
 /// </para>
 /// </remarks>
-public sealed class PartyRegistry : IPartyQuery
+public sealed class PartyRegistry : IPartyQuery, ISavedState
 {
     /// <summary>The hard bound on party size, matching the inline roster storage.</summary>
     public const int MaxMembers = 8;
@@ -55,31 +59,30 @@ public sealed class PartyRegistry : IPartyQuery
     /// </remarks>
     public const int ChangeCapacity = 1024;
 
+    /// <summary>The key the parties are saved under.</summary>
+    public const string SavedKey = "rpg.parties";
+
     /// <summary>The default seed of the party identity counter.</summary>
     public const ulong DefaultIdSeed = 1;
 
     private readonly PartyRules _rules;
-    private readonly IPartyStore? _store;
     private readonly PartyRecord[] _parties = new PartyRecord[PartyCapacity];
     private readonly InviteRecord[] _invites = new InviteRecord[InviteCapacity];
     private readonly PartyChangeFact[] _changes = new PartyChangeFact[ChangeCapacity];
     private int _changeCount;
     private int _droppedChangeCount;
-    private int _storeRejectedCount;
     private int _revision;
     private ulong _nextPartyId;
 
     /// <summary>Initializes an empty registry.</summary>
     /// <param name="rules">The party tunables.</param>
-    /// <param name="store">The durability port, or <see langword="null"/> for an in-memory host.</param>
     /// <param name="idSeed">
     /// The first party identity value. The coordinator passes a value derived from the world seed so a
     /// replay allocates the same identities; zero starts at <see cref="DefaultIdSeed"/>.
     /// </param>
-    public PartyRegistry(PartyRules rules, IPartyStore? store = null, ulong idSeed = DefaultIdSeed)
+    public PartyRegistry(PartyRules rules, ulong idSeed = DefaultIdSeed)
     {
         _rules = rules;
-        _store = store;
         _nextPartyId = idSeed == 0 ? DefaultIdSeed : idSeed;
     }
 
@@ -142,9 +145,6 @@ public sealed class PartyRegistry : IPartyQuery
     /// alarm on this counter.
     /// </remarks>
     public int DroppedChangeCount => _droppedChangeCount;
-
-    /// <summary>Gets the number of durable writes the configured store refused to queue.</summary>
-    public int StoreRejectedCount => _storeRejectedCount;
 
     /// <summary>Gets a counter that changes whenever the registry records a membership change.</summary>
     /// <remarks>
@@ -369,7 +369,6 @@ public sealed class PartyRegistry : IPartyQuery
             _parties[partyIndex].Members[0] = new MemberState { Key = leader };
             _parties[partyIndex].MemberCount = 1;
 
-            Write(partyId, leader, leader, isMember: true, tick);
             Record(new PartyChangeFact(leader, partyId, leader, PartyChangeKind.Joined, tick));
         }
 
@@ -379,7 +378,6 @@ public sealed class PartyRegistry : IPartyQuery
         _parties[partyIndex] = record;
 
         _invites[inviteIndex] = default;
-        Write(partyId, record.Leader, member, isMember: true, tick);
         Record(new PartyChangeFact(member, partyId, record.Leader, PartyChangeKind.Joined, tick));
         failure = PartyFailure.None;
         return true;
@@ -543,7 +541,6 @@ public sealed class PartyRegistry : IPartyQuery
         }
 
         _parties[index].Leader = member;
-        Write(party.Id, member, member, isMember: true, tick);
         Record(new PartyChangeFact(member, party.Id, member, PartyChangeKind.LeaderChanged, tick));
         failure = PartyFailure.None;
         return true;
@@ -604,6 +601,95 @@ public sealed class PartyRegistry : IPartyQuery
         return expired + DissolveAbandonedLeaders(tick);
     }
 
+    string ISavedState.Key => SavedKey;
+
+    long ISavedState.Revision => _revision;
+
+    /// <inheritdoc />
+    public string Write()
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+        using (var json = new Utf8JsonWriter(buffer))
+        {
+            json.WriteStartObject();
+            json.WriteNumber("next", _nextPartyId);
+            json.WriteStartArray("parties");
+            for (var index = 0; index < PartyCapacity; index++)
+            {
+                var record = _parties[index];
+                if (!record.Active)
+                {
+                    continue;
+                }
+
+                json.WriteStartObject();
+                json.WriteNumber("id", record.Id.Value);
+                json.WriteString("leader", record.Leader.Value);
+                json.WriteStartArray("members");
+                for (var slot = 0; slot < record.MemberCount; slot++)
+                {
+                    json.WriteStringValue(record.Members[slot].Key.Value);
+                }
+
+                json.WriteEndArray();
+                json.WriteEndObject();
+            }
+
+            json.WriteEndArray();
+            json.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Every member starts offline at tick zero: nobody is connected after a restart, and a party whose leader
+    /// stays away past <see cref="PartyRules.LeaderOfflineGraceTicks"/> dissolves as after a disconnect.
+    /// </remarks>
+    public bool TryRead(string data)
+    {
+        ArgumentNullException.ThrowIfNull(data);
+
+        ulong next;
+        var read = new List<(ulong Id, EntityKey Leader, EntityKey[] Members)>();
+        try
+        {
+            using var document = JsonDocument.Parse(data);
+            next = document.RootElement.GetProperty("next").GetUInt64();
+            foreach (var party in document.RootElement.GetProperty("parties").EnumerateArray())
+            {
+                read.Add((
+                    party.GetProperty("id").GetUInt64(),
+                    new EntityKey(party.GetProperty("leader").GetGuid()),
+                    [.. party.GetProperty("members").EnumerateArray().Select(member => new EntityKey(member.GetGuid()))]));
+            }
+        }
+        catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        {
+            return false;
+        }
+
+        Clear();
+        var whole = true;
+        foreach (var (id, leader, members) in read)
+        {
+            if (!Restore(new PartyId(id), leader, members))
+            {
+                whole = false;
+                continue;
+            }
+
+            foreach (var member in members)
+            {
+                _ = SetOffline(member, Tick.Zero);
+            }
+        }
+
+        _nextPartyId = Math.Max(_nextPartyId, next);
+        return whole;
+    }
+
     /// <summary>Removes every membership, invite, fact, and pending state from the registry.</summary>
     /// <remarks>
     /// <para>
@@ -621,32 +707,16 @@ public sealed class PartyRegistry : IPartyQuery
         Array.Clear(_invites);
         _changeCount = 0;
         _droppedChangeCount = 0;
-        _storeRejectedCount = 0;
         _revision++;
     }
 
-    /// <summary>Rebuilds one party from the durable roster at login.</summary>
+    /// <summary>Puts one saved party back, recording no change fact.</summary>
     /// <param name="party">The party identity. Must be non-empty and not already active.</param>
     /// <param name="leader">The durable identity of the leader.</param>
     /// <param name="members">
-    /// The other members in durable order. The leader may also appear; empty, duplicate, and leader entries
-    /// are ignored.
+    /// The members in order. The leader may also appear; empty, duplicate, and leader entries are ignored.
     /// </param>
     /// <returns><see langword="true"/> when the party was restored.</returns>
-    /// <remarks>
-    /// <para>
-    /// The server calls this after it loads the durable <c>parties</c>/<c>party_members</c> rows, before the
-    /// zone accepts commands. Restoring writes no change fact and queues no store write: the roster is
-    /// already durable, and a login is not a membership transition.
-    /// </para>
-    /// <para>
-    /// The durable model identifies a party with a <see cref="Guid"/> while this aggregate uses a
-    /// <see langword="ulong"/> <see cref="PartyId"/>. The Guid-to-ulong mapping is an explicit W7-H
-    /// decision; a host must derive it deterministically from the durable identity, never randomly, and the
-    /// restored value must stay stable across restarts. Until that mapping lands, this method lets a host
-    /// reconstruct the in-memory aggregate from any stable projection of the durable id.
-    /// </para>
-    /// </remarks>
     public bool Restore(PartyId party, EntityKey leader, ReadOnlySpan<EntityKey> members)
     {
         if (party.IsEmpty || leader.IsEmpty || members.Length > MaxMembers)
@@ -928,7 +998,6 @@ public sealed class PartyRegistry : IPartyQuery
         record.MemberCount--;
         _parties[index] = record;
 
-        Write(record.Id, record.Leader, member, isMember: false, tick);
         Record(new PartyChangeFact(member, record.Id, record.Leader, kind, tick));
 
         if (record.MemberCount == 0)
@@ -950,7 +1019,6 @@ public sealed class PartyRegistry : IPartyQuery
 
         var newLeader = record.Members[0].Key;
         _parties[index].Leader = newLeader;
-        Write(record.Id, newLeader, newLeader, isMember: true, tick);
         Record(new PartyChangeFact(newLeader, record.Id, newLeader, PartyChangeKind.LeaderChanged, tick));
     }
 
@@ -962,7 +1030,6 @@ public sealed class PartyRegistry : IPartyQuery
         for (var slot = 0; slot < record.MemberCount; slot++)
         {
             var member = record.Members[slot].Key;
-            Write(record.Id, record.Leader, member, isMember: false, tick);
             Record(new PartyChangeFact(member, record.Id, record.Leader, PartyChangeKind.Disbanded, tick));
         }
 
@@ -1038,15 +1105,6 @@ public sealed class PartyRegistry : IPartyQuery
         _changes[_changeCount] = change;
         _changeCount++;
         _revision++;
-    }
-
-    /// <summary>Queues one durable write when the host configured a store.</summary>
-    private void Write(PartyId party, EntityKey leader, EntityKey member, bool isMember, Tick tick)
-    {
-        if (_store is not null && !_store.TryQueue(new PartyMembershipWrite(party, leader, member, isMember, tick)))
-        {
-            _storeRejectedCount++;
-        }
     }
 
     /// <summary>Computes an invite deadline from a tick and a positive tick lifetime.</summary>

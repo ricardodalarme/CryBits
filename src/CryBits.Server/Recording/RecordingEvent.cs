@@ -13,6 +13,7 @@ namespace CryBits.Server.Recording;
 [JsonDerivedType(typeof(RecordedLeave), "leave")]
 [JsonDerivedType(typeof(RecordedHash), "hash")]
 [JsonDerivedType(typeof(RecordedDay), "day")]
+[JsonDerivedType(typeof(RecordedState), "state")]
 public abstract record RecordingEvent(long Tick)
 {
     /// <summary>How events are written and read.</summary>
@@ -52,3 +53,9 @@ public sealed record RecordedDay(long Tick, int Day) : RecordingEvent(Tick);
 /// <param name="Tick">The tick.</param>
 /// <param name="Value">The state hash.</param>
 public sealed record RecordedHash(long Tick, ulong Value) : RecordingEvent(Tick);
+
+/// <summary>State that belongs to no entity, as the run started with it.</summary>
+/// <param name="Tick">The first tick of the recording.</param>
+/// <param name="Key">The name the state is saved under.</param>
+/// <param name="Data">The saved text.</param>
+public sealed record RecordedState(long Tick, string Key, string Data) : RecordingEvent(Tick);

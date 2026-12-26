@@ -104,7 +104,7 @@ public sealed class CharacterSnapshotSystemTests
         var content = DomainTestKit.Content();
         var world = DomainTestKit.NewWorld(content);
         var sink = new RecordingSnapshotSink();
-        var party = DomainTestKit.NewPartyRegistry().Registry;
+        var party = DomainTestKit.NewPartyRegistry();
         var player = DomainTestKit.AddPlayer(world, 1);
 
         Assert.True(party.TryInvite(DomainTestKit.At(0), DomainTestKit.Key(1), DomainTestKit.Key(2), out _));
@@ -533,7 +533,7 @@ public sealed class CharacterSnapshotSystemTests
 
         var system = new CharacterSnapshotSystem(
             new RecordingSnapshotSink(),
-            DomainTestKit.NewPartyRegistry().Registry,
+            DomainTestKit.NewPartyRegistry(),
             options);
 
         Assert.True(system.Options.RequirePartyQuery);

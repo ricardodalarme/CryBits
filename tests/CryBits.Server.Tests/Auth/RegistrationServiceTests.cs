@@ -33,7 +33,7 @@ public sealed class RegistrationServiceTests
             RecoveryCodes.Normalize(result.RecoveryCode!),
             ct)).Succeeded);
         var auth = new AuthenticationService(
-            new FakePersistenceStoreFactory(accounts, new FakeCharacterRepository(), new FakePartyRepository()),
+            new FakePersistenceStoreFactory(accounts, new FakeCharacterRepository()),
             hasher);
         Assert.True((await auth.AuthenticateAsync("hero_1", "password-1", cancellationToken: ct)).IsSuccess);
     }
@@ -193,7 +193,7 @@ public sealed class RegistrationServiceTests
         var ct = TestContext.Current.CancellationToken;
         var hasher = new CountingPasswordHasher();
         var accounts = new FakeAccountRepository();
-        var store = new FakePersistenceStoreFactory(accounts, new FakeCharacterRepository(), new FakePartyRepository());
+        var store = new FakePersistenceStoreFactory(accounts, new FakeCharacterRepository());
         var service = new RegistrationService(store, hasher);
 
         Assert.Equal(
@@ -302,7 +302,7 @@ public sealed class RegistrationServiceTests
         var accounts = new FakeAccountRepository();
         var hasher = new Argon2IdPasswordHasher(Fast);
         var service = new RegistrationService(
-            new FakePersistenceStoreFactory(accounts, new FakeCharacterRepository(), new FakePartyRepository()),
+            new FakePersistenceStoreFactory(accounts, new FakeCharacterRepository()),
             hasher,
             open,
             timeProvider,

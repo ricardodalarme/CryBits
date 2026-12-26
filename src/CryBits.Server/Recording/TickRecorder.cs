@@ -6,6 +6,7 @@ using CryBits.Persistence.EntityFrameworkCore.Json;
 using CryBits.Persistence.Models;
 using CryBits.Server.Sessions;
 using CryBits.Server.Ticking;
+using CryBits.Simulation.State;
 
 namespace CryBits.Server.Recording;
 
@@ -22,6 +23,7 @@ public sealed class TickRecorder : IDisposable
     private readonly HashSet<Guid> _joined = [];
     private long _tick;
     private bool _eventful;
+    private bool _started;
 
     /// <summary>Starts a new file.</summary>
     /// <param name="path">The file to write.</param>
@@ -32,10 +34,20 @@ public sealed class TickRecorder : IDisposable
     /// <param name="source">The real queue.</param>
     public ISessionCommandSource Record(ISessionCommandSource source) => new Source(this, source);
 
-    internal void BeginTick(Tick tick)
+    internal void BeginTick(Tick tick, SavedStates states)
     {
         _tick = tick.Value;
         _eventful = false;
+
+        // A replay starts from the state this run started with.
+        if (!_started)
+        {
+            _started = true;
+            foreach (var state in states.Values)
+            {
+                Write(new RecordedState(_tick, state.Key, state.Data));
+            }
+        }
     }
 
     internal void Day(int day) => Write(new RecordedDay(_tick, day));
@@ -60,11 +72,11 @@ public sealed class TickRecorder : IDisposable
         }
     }
 
-    internal void EndTick(IReadOnlyList<ZoneTickPlan> zones)
+    internal void EndTick(IReadOnlyList<ZoneTickPlan> zones, SavedStates states)
     {
         if (_eventful || _tick % HashEveryTicks == 0)
         {
-            Write(new RecordedHash(_tick, ZoneStateHash.Compute(zones)));
+            Write(new RecordedHash(_tick, ZoneStateHash.Compute(zones, states)));
         }
     }
 
@@ -73,7 +85,7 @@ public sealed class TickRecorder : IDisposable
 
     private void Write(RecordingEvent happened)
     {
-        _eventful |= happened is not RecordedHash;
+        _eventful |= happened is not (RecordedHash or RecordedState);
         _output.WriteLine(JsonSerializer.Serialize(happened, RecordingEvent.Json));
     }
 

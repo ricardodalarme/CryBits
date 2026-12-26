@@ -237,7 +237,7 @@ public sealed class AdminCommandsTests
         Assert.True(AccountStatusPolicy.IsActive(harness.Accounts.Accounts[harness.Account.Id].Status));
 
         var restarted = new ModerationCache();
-        var characters = new CharacterService(harness.StoreFactory, harness.PartyService, moderation: restarted);
+        var characters = new CharacterService(harness.StoreFactory, moderation: restarted);
         Assert.True((await characters.SelectAsync(harness.Account.Id, second.Id, 0, ct)).IsSuccess);
         Assert.True(restarted.IsSilenced(new EntityKey(second.Id)));
     }
@@ -700,7 +700,6 @@ public sealed class AdminCommandsTests
         var store = new FakePersistenceStoreFactory(
             new FakeAccountRepository(),
             new FakeCharacterRepository(),
-            new FakePartyRepository(),
             adminAudit: audits);
         var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime(), store: store);
         var requesterAccount = Guid.Parse("aaaaaaaa-0000-4000-8000-000000000001");
@@ -737,7 +736,6 @@ public sealed class AdminCommandsTests
         var store = new FakePersistenceStoreFactory(
             new FakeAccountRepository(),
             new FakeCharacterRepository(),
-            new FakePartyRepository(),
             adminAudit: audits);
         var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime(), store: store);
 
@@ -756,7 +754,6 @@ public sealed class AdminCommandsTests
         var store = new FakePersistenceStoreFactory(
             new FakeAccountRepository(),
             new FakeCharacterRepository(),
-            new FakePartyRepository(),
             adminAudit: new FailingAdminAuditRepository());
         var admin = new AdminService(new FakeSessionManager(), new RecordingWorldRuntime(), store: store);
 

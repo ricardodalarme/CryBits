@@ -67,7 +67,6 @@ public sealed class HarnessWorld
     private readonly PartyRegistry _partyRegistry;
     private readonly TradeRegistry _tradeRegistry;
     private readonly ICharacterSnapshotSink _snapshotSink;
-    private readonly IPartyStore _partyStore;
 
     private ImmutableArray<ScenarioAction> _actions = ImmutableArray<ScenarioAction>.Empty;
     private int _actionIndex;
@@ -94,8 +93,7 @@ public sealed class HarnessWorld
         State = new ZoneState(options.Zone, world, options.Content, Spatial, options.WorldSeed);
         Clock = new HarnessClock(options.StartTick, options.Rate);
 
-        _partyStore = options.PartyStore ?? new InMemoryPartyStore();
-        _partyRegistry = new PartyRegistry(PartyRules.Default, _partyStore, options.PartyIdSeed);
+        _partyRegistry = new PartyRegistry(PartyRules.Default, options.PartyIdSeed);
         TradeJournal = options.TradeJournal ?? new InMemoryTradeJournal();
         _tradeRegistry = new TradeRegistry(TradeRules.Default, options.Zone, TradeJournal, options.TradeIdSeed);
         _snapshotSink = options.SnapshotSink ?? new RecordingCharacterSnapshotSink();
@@ -143,9 +141,6 @@ public sealed class HarnessWorld
 
     /// <summary>Gets the world coordinator's trade registry.</summary>
     public TradeRegistry Trade => _tradeRegistry;
-
-    /// <summary>Gets the party durability port the registry writes through.</summary>
-    public IPartyStore PartyStore => _partyStore;
 
     /// <summary>Gets the trade journal port the registry writes through.</summary>
     public ITradeJournal TradeJournal { get; }

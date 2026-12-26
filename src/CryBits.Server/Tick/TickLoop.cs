@@ -1,3 +1,4 @@
+using CryBits.Simulation.State;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Registration;
@@ -86,6 +87,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     private readonly ServerOptions _options;
     private readonly ILogger _logger;
     private readonly TickRecorder? _recorder;
+    private readonly SavedStates _states;
     private readonly UtcGameDay? _gameDay;
     private readonly ServerTickPipeline _pipeline;
     private readonly ServerTickDriver _driver;
@@ -160,6 +162,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     /// Records the simulation's inputs on a development server, or <see langword="null"/> to record nothing.
     /// </param>
     /// <param name="variables">The character variables, read for the places players died.</param>
+    /// <param name="states">The state that belongs to no entity, captured after every tick.</param>
     /// <param name="claims">
     /// The characters held by sessions, so a lingering one stays while a login loads it, or
     /// <see langword="null"/> when no session claims characters.
@@ -195,7 +198,8 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         TickRecorder? recorder = null,
         UtcGameDay? gameDay = null,
         CharacterClaims? claims = null,
-        VariableStore? variables = null)
+        VariableStore? variables = null,
+        SavedStates? states = null)
     {
         _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
         _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
@@ -224,6 +228,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         _content = content;
         _interest = interest;
         _recorder = recorder;
+        _states = states ?? new SavedStates([]);
         _gameDay = gameDay;
         Func<Tick> lastTick = () => LastTick;
 
@@ -320,6 +325,25 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
 
     /// <summary>The interest manager the tick and the command decoder share.</summary>
     public InterestManager Interest => _interest;
+
+    /// <summary>The hash a recording holds for the current zones and saved states.</summary>
+    /// <returns>The hash.</returns>
+    public ulong RecordedStateHash() => ZoneStateHash.Compute(Directory.Zones, _states);
+
+    /// <summary>Reads the saved states a recording started with. Call before the server starts.</summary>
+    /// <param name="events">The events of the recording.</param>
+    /// <exception cref="InvalidOperationException">A recorded state cannot be read.</exception>
+    public void RestoreRecordedStates(IEnumerable<RecordingEvent> events)
+    {
+        ArgumentNullException.ThrowIfNull(events);
+        foreach (RecordedState state in events.OfType<RecordedState>())
+        {
+            if (!_states.TryRead(state.Key, state.Data))
+            {
+                throw new InvalidOperationException($"The recorded state {state.Key} cannot be read.");
+            }
+        }
+    }
 
     /// <summary>The zones the server runs.</summary>
     public ZoneDirectory Directory { get; }
@@ -449,7 +473,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     /// <inheritdoc />
     public TickResult Execute(Tick tick)
     {
-        _recorder?.BeginTick(tick);
+        _recorder?.BeginTick(tick, _states);
         // The one place the clock is read for the simulation, so the recording has every day it saw.
         if (_gameDay?.Sample() == true)
         {
@@ -483,7 +507,9 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
 
         _metrics.CommandsAccepted(result.CommandsAccepted);
         _metrics.CommandsRejected(result.CommandsRejected);
-        _recorder?.EndTick(Directory.Zones);
+        // Captured here, on the tick thread, for the save loop and the recording.
+        _states.Capture();
+        _recorder?.EndTick(Directory.Zones, _states);
 
         return result;
     }

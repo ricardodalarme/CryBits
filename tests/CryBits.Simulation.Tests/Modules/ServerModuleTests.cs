@@ -641,7 +641,7 @@ public sealed class ServerModuleTests
         World world = server.CreateWorld();
         var services = new ZoneServiceProvider(
             new TradeRegistry(TradeRules.Default, TestMapCatalog.ZoneId, new InMemoryTradeJournal()),
-            new PartyRegistry(PartyRules.Default, new InMemoryPartyStore()),
+            new PartyRegistry(PartyRules.Default),
             new RecordingCharacterSnapshotSink(),
             server.EffectHandlers);
 

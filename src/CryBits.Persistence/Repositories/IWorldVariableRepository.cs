@@ -3,7 +3,7 @@ using CryBits.Persistence.Models;
 namespace CryBits.Persistence.Repositories;
 
 /// <summary>
-/// Persists world-scope game variables across server restarts.
+/// Persists saved state that belongs to no entity, one row per key: world variables and parties.
 /// </summary>
 public interface IWorldVariableRepository
 {

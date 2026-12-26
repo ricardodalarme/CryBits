@@ -479,7 +479,7 @@ public sealed class ItemLedger : IItemCustodyJournal
             }
 
             record = PendingReturns.With(record, kept);
-            var rebuilt = Characters.CharacterStateMapper.ToSpawn(record, spawn.Key, spawn.AccessLevel, spawn.Party);
+            var rebuilt = Characters.CharacterStateMapper.ToSpawn(record, spawn.Key, spawn.AccessLevel);
             if (rebuilt.IsFailure)
             {
                 _logger.LogError(

@@ -223,7 +223,6 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         ICharacterService? characters = null,
         IAuthenticationService? authentication = null,
         SessionTimeoutOptions? timeouts = null,
-        PartyRecord? party = null,
         bool startSessionManager = true,
         Func<PartyRegistry, ICharacterSpawner>? spawnerFactory = null,
         ContentSnapshot? contentSnapshot = null,
@@ -261,8 +260,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
 
         Accounts = new FakeAccountRepository();
         CharactersRepository = new FakeCharacterRepository();
-        PartyRepository = new FakePartyRepository { Party = party };
-        StoreFactory = new FakePersistenceStoreFactory(Accounts, CharactersRepository, PartyRepository);
+        StoreFactory = new FakePersistenceStoreFactory(Accounts, CharactersRepository);
 
         var hasher = new Argon2IdPasswordHasher(
             new Argon2Parameters(MemorySizeKb: 8, Iterations: 1, Parallelism: 1));
@@ -276,13 +274,12 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
 
         Bans = withBans ? new BanService(StoreFactory) : null;
         RemoteAddress = remoteAddress;
-        PartyService = new PartyService(StoreFactory);
         Authentication = authentication ?? new AuthenticationService(StoreFactory, hasher, bans: Bans);
         Claims = new CharacterClaims(
             id => Persistence!.HasPendingSave(id),
             TimeSpan.FromSeconds(1),
             id => Persistence!.Roster.IsLingering(id));
-        Characters = characters ?? new CharacterService(StoreFactory, PartyService, claims: Claims, moderation: Moderation);
+        Characters = characters ?? new CharacterService(StoreFactory, claims: Claims, moderation: Moderation);
         Spawner = spawnerFactory?.Invoke(Parties) ?? new CharacterSpawner(Parties);
         Worker = new RepositoryWriteWorker(CharactersRepository);
         Persistence = new TickCharacterPersistence(
@@ -322,7 +319,6 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
 
         _drainer = new SessionDrainer(
             new TickCharacterSessionPersistence(Persistence),
-            PartyService,
             NullLogger<SessionDrainer>.Instance,
             Metrics);
 
@@ -442,8 +438,6 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
 
     public FakeCharacterRepository CharactersRepository { get; }
 
-    public FakePartyRepository PartyRepository { get; }
-
     public FakePersistenceStoreFactory StoreFactory { get; }
 
     public AccountRecord Account { get; }
@@ -475,7 +469,16 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
 
     public CharacterRecord Character { get; }
 
-    public PartyService PartyService { get; }
+    /// <summary>Restores a party the way a server start does: every member offline.</summary>
+    public void SeedParty(Guid leader, Guid other)
+    {
+        EntityKey[] members = [new EntityKey(leader), new EntityKey(other)];
+        Assert.True(Parties.Restore(new PartyId(1), members[0], members));
+        foreach (EntityKey member in members)
+        {
+            _ = Parties.SetOffline(member, default);
+        }
+    }
 
     public CharacterClaims Claims { get; }
 

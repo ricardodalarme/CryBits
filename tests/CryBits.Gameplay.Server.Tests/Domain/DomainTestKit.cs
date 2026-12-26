@@ -57,19 +57,13 @@ internal static class DomainTestKit
     internal static InventoryState Inventory(params (ContentId<ItemDefinition> Item, int Amount)[] stacks) =>
         InventoryTestKit.Inventory(stacks);
 
-    /// <summary>Creates a party registry with a recording store.</summary>
+    /// <summary>Creates a party registry.</summary>
     /// <param name="rules">The party rules, or <see langword="null"/> for the defaults.</param>
-    /// <param name="store">The recording store, or <see langword="null"/> for a new one.</param>
     /// <param name="idSeed">The first party identity value.</param>
-    /// <returns>The registry and its store.</returns>
-    internal static (PartyRegistry Registry, RecordingPartyStore Store) NewPartyRegistry(
+    /// <returns>The registry.</returns>
+    internal static PartyRegistry NewPartyRegistry(
         PartyRules? rules = null,
-        RecordingPartyStore? store = null,
-        ulong idSeed = PartyRegistry.DefaultIdSeed)
-    {
-        var recording = store ?? new RecordingPartyStore();
-        return (new PartyRegistry(rules ?? PartyRules.Default, recording, idSeed), recording);
-    }
+        ulong idSeed = PartyRegistry.DefaultIdSeed) => new(rules ?? PartyRules.Default, idSeed);
 
     /// <summary>Creates a trade registry with a recording journal.</summary>
     /// <param name="rules">The trade rules, or <see langword="null"/> for the defaults.</param>
@@ -146,32 +140,6 @@ internal static class DomainTestKit
         world.Add(handle, default(QuestLog));
         world.Add(handle, default(ZoneTransfer));
         return handle;
-    }
-}
-
-/// <summary>A party store that records every durable write and can refuse them.</summary>
-internal sealed class RecordingPartyStore : IPartyStore
-{
-    /// <summary>Gets or sets a value indicating whether the store accepts writes.</summary>
-    internal bool Accept { get; set; } = true;
-
-    /// <summary>Gets the accepted writes, in queue order.</summary>
-    internal List<PartyMembershipWrite> Writes { get; } = [];
-
-    /// <summary>Gets the number of refused writes.</summary>
-    internal int Rejected { get; private set; }
-
-    /// <inheritdoc />
-    public bool TryQueue(in PartyMembershipWrite write)
-    {
-        if (!Accept)
-        {
-            Rejected++;
-            return false;
-        }
-
-        Writes.Add(write);
-        return true;
     }
 }
 

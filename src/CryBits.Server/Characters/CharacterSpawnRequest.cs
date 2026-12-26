@@ -15,13 +15,11 @@ namespace CryBits.Server.Characters;
 /// <param name="Key">The stable entity key assigned to the spawned entity.</param>
 /// <param name="AccessLevel">The account access level copied into the player profile.</param>
 /// <param name="Components">The validated simulation components.</param>
-/// <param name="Party">The authoritative durable party, or <see langword="null"/> when the character has none.</param>
 public sealed record CharacterSpawnRequest(
     CharacterRecord Record,
     EntityKey Key,
     byte AccessLevel,
-    PlayerSpawnComponents Components,
-    PartyRecord? Party = null)
+    PlayerSpawnComponents Components)
 {
     /// <summary>The character identity.</summary>
     public Guid CharacterId => Record.Id;

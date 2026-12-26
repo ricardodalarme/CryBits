@@ -182,7 +182,6 @@ public sealed class ServerBackupService
                         manifest.Value,
                         0,
                         0,
-                        0,
                         false,
                         "existing backup")));
 

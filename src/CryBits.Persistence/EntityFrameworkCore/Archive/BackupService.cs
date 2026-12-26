@@ -1191,7 +1191,6 @@ public sealed class BackupService
                     manifest,
                     0,
                     0,
-                    0,
                     false,
                     $"postgres: {manifest.Files.Length} file(s) verified; schema {manifest.DatabaseSchema}; restore with the PostgreSQL tools or a target database"));
         }
@@ -1234,9 +1233,6 @@ public sealed class BackupService
             }
 
             var accounts = await context.Accounts.AsNoTracking().CountAsync(cancellationToken).ConfigureAwait(false);
-            var parties = tables.Contains("parties", StringComparer.Ordinal)
-                ? await context.Parties.AsNoTracking().CountAsync(cancellationToken).ConfigureAwait(false)
-                : 0;
             return Result<BackupVerification>.Ok(
                 new BackupVerification(
                     backupPath,
@@ -1245,9 +1241,8 @@ public sealed class BackupService
                     manifest,
                     accounts,
                     characters.Value.Length,
-                    parties,
                     true,
-                    $"sqlite: {manifest.Files.Length} file(s), accounts={accounts}, characters={characters.Value.Length}, parties={parties}, schema {manifest.DatabaseSchema}"));
+                    $"sqlite: {manifest.Files.Length} file(s), accounts={accounts}, characters={characters.Value.Length}, schema {manifest.DatabaseSchema}"));
         }
         catch (Exception exception) when (exception is DbException or DbUpdateException or InvalidDataException or IOException)
         {

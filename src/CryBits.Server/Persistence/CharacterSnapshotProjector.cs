@@ -187,7 +187,6 @@ public static class CharacterSnapshotProjector
                 ProjectEquipment(snapshot.Equipment),
                 ProjectHotbar(in snapshot),
                 ProjectQuests(snapshot.Quests),
-                baseline.State.PartyId,
                 playedTicks ?? baseline.State.PlayedTicks,
                 updatedAt,
                 // An event may have changed the look; a character without one keeps what was saved.

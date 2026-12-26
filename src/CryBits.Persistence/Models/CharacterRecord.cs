@@ -23,8 +23,6 @@ namespace CryBits.Persistence.Models;
 /// <para>
 /// <see cref="LastSeenAt"/> is authoritative on the row. <see cref="WithState"/> mirrors a supplied
 /// timestamp into the document; a provider must write both values in the same update.
-/// <see cref="PartyRecord"/> is authoritative for membership, so the state <see cref="CharacterState.PartyId"/>
-/// is reconciled through <see cref="WithParty"/> in the same unit of work that changes membership.
 /// </para>
 /// <para>
 /// The record owns no version transition: <see cref="WithState"/> replaces the document but leaves
@@ -266,34 +264,5 @@ public sealed record CharacterRecord(
             UpdatedAt = updatedAt,
             LastSeenAt = effectiveLastSeenAt,
         };
-    }
-
-    /// <summary>Returns <see langword="true"/> when the state references the given party, if any.</summary>
-    /// <param name="party">The authoritative party, or <see langword="null"/> when the character has none.</param>
-    /// <returns><see langword="true"/> when <see cref="CharacterState.PartyId"/> agrees with the party.</returns>
-    /// <remarks>Membership itself is authoritative on <see cref="PartyRecord"/>, never on the document.</remarks>
-    public bool IsPartyConsistentWith(PartyRecord? party) =>
-        State.PartyId == party?.Id && (party is null || party.IsMember(Id));
-
-    /// <summary>Reconciles the document party reference with the authoritative party record.</summary>
-    /// <param name="party">The authoritative party, or <see langword="null"/> when the character has none.</param>
-    /// <returns>The same record when it already agrees, otherwise a record with the reconciled document.</returns>
-    /// <remarks>
-    /// The version is unchanged: reconciliation is part of the membership unit of work that the
-    /// repository persists, not a separate optimistic update.
-    /// </remarks>
-    public CharacterRecord WithParty(PartyRecord? party)
-    {
-        if (party is not null && !party.IsMember(Id))
-        {
-            throw new ArgumentException(
-                "The character must be a member of the party it references.",
-                nameof(party));
-        }
-
-        var partyId = party?.Id;
-        return State.PartyId == partyId
-            ? this
-            : this with { State = State with { PartyId = partyId } };
     }
 }

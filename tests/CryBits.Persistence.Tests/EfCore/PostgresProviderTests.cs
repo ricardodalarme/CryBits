@@ -241,7 +241,7 @@ public sealed class PostgresProviderTests
     }
 
     [Fact]
-    public async Task Account_DeleteRemovesItsCharactersAndPartyRows()
+    public async Task Account_DeleteRemovesItsCharacters()
     {
         await using var database = await PostgresTestDatabase.CreateAsync();
         var accountId = Guid.Parse("aaaaaaaa-0000-0000-0000-000000000001");
@@ -251,10 +251,6 @@ public sealed class PostgresProviderTests
 
         await using (var store = database.CreateStore())
         {
-            var party = TestData.Party(leader: leaderId, members: [leaderId, memberId]);
-            var created = await store.Parties.CreateAsync(party);
-            Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
-
             var deleted = await store.Accounts.DeleteAsync(accountId, expectedVersion: 0);
             Assert.True(deleted.IsSuccess, deleted.IsFailure ? deleted.Error.Message : null);
         }
@@ -263,7 +259,6 @@ public sealed class PostgresProviderTests
         Assert.Equal(PersistenceErrors.NotFound, (await verify.Accounts.GetAsync(accountId)).Error.Code);
         Assert.Equal(PersistenceErrors.NotFound, (await verify.Characters.GetAsync(leaderId)).Error.Code);
         Assert.Equal(PersistenceErrors.NotFound, (await verify.Characters.GetAsync(memberId)).Error.Code);
-        Assert.Equal(PersistenceErrors.NotFound, (await verify.Parties.GetByCharacterAsync(leaderId)).Error.Code);
     }
 
     [Fact]
@@ -323,30 +318,6 @@ public sealed class PostgresProviderTests
         var reloaded = await first.Characters.GetAsync(character.Id);
         Assert.Equal(6, reloaded.Value.State.Level);
         Assert.Equal(1, reloaded.Value.Version);
-    }
-
-    [Fact]
-    public async Task Party_EnforcesOnePartyPerCharacter()
-    {
-        await using var database = await PostgresTestDatabase.CreateAsync();
-        await database.SeedTwoCharactersAsync(TestData.CharacterId, TestData.OtherCharacterId);
-
-        await using var store = database.CreateStore();
-        Assert.True((await store.Parties.CreateAsync(TestData.Party())).IsSuccess);
-
-        var other = TestData.Party(
-            id: Guid.Parse("66666666-0000-0000-0000-0000000000bb"),
-            leader: TestData.OtherCharacterId,
-            members: [TestData.CharacterId, TestData.OtherCharacterId]);
-        var duplicate = await store.Parties.CreateAsync(other);
-
-        Assert.Equal(PersistenceErrors.Duplicate, duplicate.Error.Code);
-        var member = await store.Parties.AddMemberAsync(
-            TestData.PartyId,
-            TestData.OtherCharacterId,
-            expectedVersion: 0);
-        Assert.True(member.IsSuccess);
-        Assert.Equal(1, member.Value.Version);
     }
 
     [Fact]

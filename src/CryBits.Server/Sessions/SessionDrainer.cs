@@ -29,7 +29,7 @@ public sealed record SessionDrainContext(
 /// </summary>
 /// <remarks>
 /// The actor calls the steps in declaration order: stop commands, flush the character snapshot, release
-/// aliases and reservations, leave the party. Transport close and the terminal transition
+/// aliases and reservations. Transport close and the terminal transition
 /// happen after the steps, so a command cannot arrive between the flush and the close.
 /// </remarks>
 public interface ISessionDrainSteps
@@ -59,44 +59,33 @@ public interface ISessionDrainSteps
     /// composition that drains the session also unregisters the observer, which retires them.
     /// </remarks>
     ValueTask ReleaseAliasesAsync(SessionDrainContext context, CancellationToken cancellationToken = default);
-
-    /// <summary>Removes the character from its party.</summary>
-    /// <param name="context">The drain facts.</param>
-    /// <param name="cancellationToken">Cancels the step.</param>
-    /// <returns>A task that completes when membership is updated.</returns>
-    ValueTask LeavePartyAsync(SessionDrainContext context, CancellationToken cancellationToken = default);
-
 }
 
 /// <summary>
-/// The production drain sequence over the character and party services.
+/// The production drain sequence over the character service.
 /// </summary>
 /// <remarks>
 /// The job is enqueue-only: the actor's drain hands the snapshot to the persistence worker and never
-/// awaits a database write. A failed enqueue is logged and counted; the alias must still be released and
-/// a party must still be left when storage is degraded.
+/// awaits a database write. A failed enqueue is logged and counted; the alias must still be released when
+/// storage is degraded. A character keeps its party: it is marked offline by the tick that removes it.
 /// </remarks>
 public sealed class SessionDrainer : ISessionDrainSteps
 {
     private readonly ICharacterSessionPersistence _characters;
-    private readonly IPartyService _parties;
     private readonly CryBits.Server.Observability.ServerMetrics? _metrics;
     private readonly Microsoft.Extensions.Logging.ILogger<SessionDrainer> _logger;
 
     /// <summary>Creates the drainer.</summary>
     /// <param name="characters">The character snapshot sink.</param>
-    /// <param name="parties">The party service.</param>
     /// <param name="logger">The logger.</param>
     /// <param name="metrics">The metrics recorder, or <see langword="null"/> when none is configured.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public SessionDrainer(
         ICharacterSessionPersistence characters,
-        IPartyService parties,
         Microsoft.Extensions.Logging.ILogger<SessionDrainer> logger,
         CryBits.Server.Observability.ServerMetrics? metrics = null)
     {
         _characters = characters ?? throw new ArgumentNullException(nameof(characters));
-        _parties = parties ?? throw new ArgumentNullException(nameof(parties));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _metrics = metrics;
     }
@@ -137,28 +126,5 @@ public sealed class SessionDrainer : ISessionDrainSteps
         ArgumentNullException.ThrowIfNull(context);
         context.Observer.Release();
         return ValueTask.CompletedTask;
-    }
-
-    /// <inheritdoc />
-    public async ValueTask LeavePartyAsync(
-        SessionDrainContext context,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-
-        if (context.CharacterId == Guid.Empty)
-        {
-            return;
-        }
-
-        var result = await _parties.LeaveAsync(context.CharacterId, cancellationToken).ConfigureAwait(false);
-        if (result.IsFailure)
-        {
-            _metrics?.PersistenceFailure();
-            _logger.LogError(
-                "Leaving the party for character {CharacterId} during drain failed with {ErrorCode}.",
-                context.CharacterId,
-                result.Error.Code);
-        }
     }
 }

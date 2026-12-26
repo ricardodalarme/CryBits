@@ -224,16 +224,6 @@ public sealed class EfAccountRepository : IAccountRepository
 
             if (characterIds.Count > 0)
             {
-                // Membership and leadership reference characters with restricted deletes, so they must go
-                // before the character rows and their owning account.
-                await _context.PartyMembers
-                    .Where(member => characterIds.Contains(member.CharacterId))
-                    .ExecuteDeleteAsync(cancellationToken)
-                    .ConfigureAwait(false);
-                await _context.Parties
-                    .Where(party => characterIds.Contains(party.LeaderCharacterId))
-                    .ExecuteDeleteAsync(cancellationToken)
-                    .ConfigureAwait(false);
                 await _context.Characters
                     .Where(character => character.AccountId == accountId)
                     .ExecuteDeleteAsync(cancellationToken)

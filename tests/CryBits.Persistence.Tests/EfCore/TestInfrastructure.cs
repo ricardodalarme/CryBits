@@ -78,7 +78,7 @@ internal abstract class ProviderTestDatabase
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
     }
 
-    /// <summary>Seeds two characters and their account for party tests.</summary>
+    /// <summary>Seeds two characters and their account of one account.</summary>
     /// <param name="leaderId">The leader identity.</param>
     /// <param name="memberId">The member identity.</param>
     /// <returns>A task that completes when the rows are stored.</returns>
@@ -240,11 +240,9 @@ internal static class ProviderTestData
     }
 
     /// <summary>Creates a character state with a full inventory, equipment set, and hotbar.</summary>
-    /// <param name="partyId">The durable party, or <see langword="null"/>.</param>
     /// <returns>The character state.</returns>
-    public static CharacterState RichState(Guid? partyId = null) =>
+    public static CharacterState RichState() =>
         TestData.State(
-            partyId: partyId,
             inventory:
             [
                 new InventorySlotState(0, TestData.ItemId, 5),

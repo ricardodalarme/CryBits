@@ -30,7 +30,6 @@ public sealed class CharacterStateTests
         Assert.Equal(new StatBlock(1, 2, 3, 4, 5), state.AllocatedStats);
         Assert.Equal(new Vitals(80, 40, 100, 50), state.Vitals);
         Assert.Equal(900, state.PlayedTicks);
-        Assert.Null(state.PartyId);
         Assert.Single(state.Inventory);
         Assert.Single(state.Equipment);
         Assert.Single(state.Hotbar);
@@ -192,20 +191,6 @@ public sealed class CharacterStateTests
             ]));
     }
 
-    /// <summary>An absent party is null; an empty party identity is rejected.</summary>
-    [Fact]
-    public void Party_reference_is_optional_but_never_empty()
-    {
-        Assert.Null(TestData.State().PartyId);
-
-        var partyId = Guid.Parse("cccccccc-cccc-cccc-cccc-cccccccccccc");
-        var withParty = TestData.State(partyId: partyId);
-        Assert.Equal(partyId, withParty.PartyId);
-
-        Assert.Throws<ArgumentException>(() => TestData.State(partyId: Guid.Empty));
-        Assert.Throws<ArgumentException>(() => withParty with { PartyId = Guid.Empty });
-    }
-
     /// <summary>The class and display name are required document data.</summary>
     [Fact]
     public void Class_and_display_name_are_required()
@@ -248,7 +233,6 @@ public sealed class CharacterStateTests
         Assert.Throws<ArgumentOutOfRangeException>(() => state with { Vitals = new Vitals(80, 51, 100, 50) });
         Assert.Throws<ArgumentOutOfRangeException>(() => state with { Vitals = new Vitals(-1, 40, 100, 50) });
         Assert.Throws<ArgumentOutOfRangeException>(() => state with { Vitals = new Vitals(80, 40, -1, 50) });
-        Assert.Throws<ArgumentException>(() => state with { PartyId = Guid.Empty });
     }
 
     /// <summary>Record equality is reference-based for the arrays; ContentEquals is structural.</summary>

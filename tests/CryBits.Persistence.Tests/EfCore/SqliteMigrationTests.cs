@@ -27,8 +27,8 @@ public sealed class SqliteMigrationTests
         var tables = await TableNamesAsync(context);
         Assert.Contains("accounts", tables);
         Assert.Contains("characters", tables);
-        Assert.Contains("parties", tables);
-        Assert.Contains("party_members", tables);
+        Assert.DoesNotContain("parties", tables);
+        Assert.DoesNotContain("party_members", tables);
         Assert.Contains("content_revisions", tables);
         Assert.Contains("outbox_messages", tables);
         Assert.Contains("bans", tables);
@@ -193,7 +193,6 @@ public sealed class SqliteMigrationTests
 
         Assert.Contains("ux_accounts_username_normalized", indexes);
         Assert.Contains("ux_characters_name_normalized", indexes);
-        Assert.Contains("ux_party_members_character_id", indexes);
         Assert.Contains("ux_content_revisions_live", indexes);
         Assert.Contains("ix_outbox_messages_pending", indexes);
         Assert.Contains("ux_bans_kind_target", indexes);

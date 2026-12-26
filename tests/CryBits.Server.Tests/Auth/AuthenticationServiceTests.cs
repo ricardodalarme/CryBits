@@ -75,7 +75,7 @@ public sealed class AuthenticationServiceTests
     {
         var accounts = new FakeAccountRepository();
         var service = new AuthenticationService(
-            new FakePersistenceStoreFactory(accounts, new FakeCharacterRepository(), new FakePartyRepository()),
+            new FakePersistenceStoreFactory(accounts, new FakeCharacterRepository()),
             new Argon2IdPasswordHasher(Fast));
 
         var result = await service.AuthenticateAsync("", "", cancellationToken: TestContext.Current.CancellationToken);
@@ -93,7 +93,7 @@ public sealed class AuthenticationServiceTests
         var repository = new FakeAccountRepository();
         repository.Accounts[account.Id] = account;
         var service = new AuthenticationService(
-            new FakePersistenceStoreFactory(repository, new FakeCharacterRepository(), new FakePartyRepository()),
+            new FakePersistenceStoreFactory(repository, new FakeCharacterRepository()),
             newHasher);
 
         var result = await service.AuthenticateAsync("alice", "secret", cancellationToken: TestContext.Current.CancellationToken);
@@ -114,7 +114,7 @@ public sealed class AuthenticationServiceTests
         var repository = new FakeAccountRepository();
         repository.Accounts[account.Id] = account;
         var service = new AuthenticationService(
-            new FakePersistenceStoreFactory(repository, new FakeCharacterRepository(), new FakePartyRepository()),
+            new FakePersistenceStoreFactory(repository, new FakeCharacterRepository()),
             hasher);
 
         await service.AuthenticateAsync("alice", "secret", cancellationToken: TestContext.Current.CancellationToken);
@@ -164,7 +164,7 @@ public sealed class AuthenticationServiceTests
         var repository = new FakeAccountRepository();
         repository.Accounts[account.Id] = account;
         return new AuthenticationService(
-            new FakePersistenceStoreFactory(repository, new FakeCharacterRepository(), new FakePartyRepository()),
+            new FakePersistenceStoreFactory(repository, new FakeCharacterRepository()),
             hasher);
     }
 }
