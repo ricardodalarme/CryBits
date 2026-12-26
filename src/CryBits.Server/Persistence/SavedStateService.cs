@@ -18,6 +18,7 @@ public sealed class SavedStateService : IHostedService, IAsyncDisposable
     private readonly SavedStates _states;
     private readonly IPersistenceStoreFactory _stores;
     private readonly ILogger<SavedStateService> _logger;
+    private volatile bool _failing;
     private readonly TimeSpan _flushInterval;
     private readonly TimeProvider _clock;
     private readonly Dictionary<string, long> _persisted = new(StringComparer.Ordinal);
@@ -44,6 +45,9 @@ public sealed class SavedStateService : IHostedService, IAsyncDisposable
         _flushInterval = flushInterval ?? DefaultFlushInterval;
         _clock = clock ?? TimeProvider.System;
     }
+
+    /// <summary>Whether the last periodic save of the world's state failed.</summary>
+    public bool IsFailing => _failing;
 
     /// <inheritdoc />
     public async Task StartAsync(CancellationToken cancellationToken)
@@ -142,6 +146,7 @@ public sealed class SavedStateService : IHostedService, IAsyncDisposable
                 try
                 {
                     await FlushAsync(cancellationToken).ConfigureAwait(false);
+                    _failing = false;
                 }
                 catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
                 {
@@ -149,6 +154,7 @@ public sealed class SavedStateService : IHostedService, IAsyncDisposable
                 }
                 catch (Exception ex)
                 {
+                    _failing = true;
                     _logger.LogWarning(ex, "Failed to save the world's state; will retry on next interval.");
                 }
             }

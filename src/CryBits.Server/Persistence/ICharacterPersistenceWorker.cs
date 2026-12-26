@@ -15,6 +15,9 @@ public interface ICharacterPersistenceWorker
     /// <summary>The number of snapshots that could not be written since the worker started.</summary>
     int FailedCount { get; }
 
+    /// <summary>The saves that are failing now; zero once each was stored.</summary>
+    int FailingCount => 0;
+
     /// <summary>Runs the worker until the token is cancelled.</summary>
     /// <param name="cancellationToken">Stops the worker.</param>
     /// <returns>A task that completes when the loop exits.</returns>

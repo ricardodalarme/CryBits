@@ -60,6 +60,13 @@ public static class ServerHealthPolicy
                 "The server is running but one or more authoritative ticks faulted.");
         }
 
+        if (status.FailingSaves > 0)
+        {
+            return (
+                ServerHealth.Degraded,
+                "The server is running but the database refuses saves; they are kept and retried.");
+        }
+
         if (!string.IsNullOrEmpty(status.LastBackupProblem))
         {
             return (

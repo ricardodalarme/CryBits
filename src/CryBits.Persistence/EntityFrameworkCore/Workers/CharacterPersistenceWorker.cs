@@ -128,6 +128,18 @@ public sealed class CharacterPersistenceWorker
         }
     }
 
+    /// <summary>The character and joint saves whose last write failed and that are waiting to be retried.</summary>
+    public int FailingCount
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _retries.Count + _groups.Count(static group => group.Attempts > 0);
+            }
+        }
+    }
+
     /// <summary>Whether a snapshot of the character is accepted and not yet stored.</summary>
     /// <param name="characterId">The character identity.</param>
     /// <returns><see langword="true"/> while a write is waiting or running.</returns>

@@ -181,11 +181,13 @@ public sealed class CharacterPersistenceWorkerTests
         Assert.False(outage.IsComplete);
         Assert.True(outage.Failed > 1);
         Assert.True(worker.HasPending(character.Id));
+        Assert.Equal(1, worker.FailingCount);
 
         gateway.FailSaves = 0;
         var flush = await worker.FlushAsync(WaitLimit);
 
         Assert.True(flush.IsComplete);
+        Assert.Equal(0, worker.FailingCount);
         Assert.Equal(1, gateway.Stored(character.Id).Version);
         Assert.False(worker.HasPending(character.Id));
     }

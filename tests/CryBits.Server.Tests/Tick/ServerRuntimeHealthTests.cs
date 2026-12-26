@@ -50,6 +50,15 @@ public sealed class ServerRuntimeHealthTests
     }
 
     [Fact]
+    public void SavesThatKeepFailingDegradeTheVerdict()
+    {
+        var verdict = ServerHealthPolicy.Evaluate(Status(tickFaults: 0, decoderBound: true) with { FailingSaves = 2 });
+
+        Assert.Equal(ServerHealth.Degraded, verdict.Status);
+        Assert.Contains("database", verdict.Description, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void MetricsTextExposesTickFaultsAndCommandReadiness()
     {
         var text = ServerMetricsText.Render(Status(tickFaults: 2, decoderBound: false));

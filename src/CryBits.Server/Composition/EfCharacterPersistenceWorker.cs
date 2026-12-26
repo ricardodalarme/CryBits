@@ -71,6 +71,9 @@ public sealed class EfCharacterPersistenceWorker : ICharacterPersistenceWorker
     public int FailedCount => _worker.FailedCount;
 
     /// <inheritdoc />
+    public int FailingCount => _worker.FailingCount;
+
+    /// <inheritdoc />
     public Task RunAsync(CancellationToken cancellationToken) => _worker.RunAsync(cancellationToken);
 
     /// <inheritdoc />

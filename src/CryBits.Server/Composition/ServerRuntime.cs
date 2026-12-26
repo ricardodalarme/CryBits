@@ -42,6 +42,9 @@ public sealed record ServerRuntimeStatus(
     int FaultedSessions,
     bool Accepting)
 {
+    /// <summary>The saves that are failing now and will be retried.</summary>
+    public int FailingSaves { get; init; }
+
     /// <summary>The number of authoritative ticks that faulted since startup.</summary>
     /// <remarks>
     /// A faulted tick is recovered by discarding and rebuilding the faulted zone (ADR-069), not a dead
@@ -171,6 +174,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     private readonly ServerTelemetry? _telemetry;
     private readonly IBackupStatusSource? _backups;
     private readonly IServerLoginEndpoint? _loginEndpoint;
+    private readonly SavedStateService? _savedStates;
     private bool _commandDecoderBound;
 
     private ITransportListener? _listener;
@@ -225,6 +229,9 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     /// <param name="loginEndpoint">
     /// The TLS login listener, or <see langword="null"/> when the host runs no login endpoint.
     /// </param>
+    /// <param name="savedStates">
+    /// The saver of the world's state, or <see langword="null"/> when the host saves none.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public ServerRuntime(
         IServerTransportFactory transportFactory,
@@ -244,7 +251,8 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         TickMetrics? tickMetrics = null,
         ServerTelemetry? telemetry = null,
         IBackupStatusSource? backups = null,
-        IServerLoginEndpoint? loginEndpoint = null)
+        IServerLoginEndpoint? loginEndpoint = null,
+        SavedStateService? savedStates = null)
     {
         _transportFactory = transportFactory ?? throw new ArgumentNullException(nameof(transportFactory));
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
@@ -264,6 +272,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _telemetry = telemetry;
         _backups = backups;
         _loginEndpoint = loginEndpoint;
+        _savedStates = savedStates;
 
         // The unbound decoder is a placeholder, not a decoder: every command frame it sees is rejected.
         _commandDecoderBound = _commandDecoders.Any(static decoder => decoder is not UnboundCommandMessageDecoder);
@@ -318,6 +327,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
                 _started && !_stopping && !_sessions.HasFaulted)
             {
                 TickFaults = tickFaults,
+                FailingSaves = _persistence.FailingCount + (_savedStates?.IsFailing == true ? 1 : 0),
                 CommandDecoderBound = _commandDecoderBound,
                 ContentRevision = _world.ContentRevision,
                 CommandsAccepted = _metrics.CommandsAcceptedCount,
