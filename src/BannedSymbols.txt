@@ -3,4 +3,8 @@ P:System.DateTime.Now;Authoritative code is replayed. Use Tick.
 P:System.DateTime.UtcNow;Authoritative code is replayed. Use Tick.
 P:System.DateTimeOffset.Now;Authoritative code is replayed. Use Tick.
 P:System.DateTimeOffset.UtcNow;Authoritative code is replayed. Use Tick.
+P:System.Environment.TickCount;Authoritative code is replayed. Use Tick.
+P:System.Environment.TickCount64;Authoritative code is replayed. Use Tick.
+T:System.Diagnostics.Stopwatch;Authoritative code is replayed. Use Tick.
+P:System.TimeProvider.System;Authoritative code is replayed. Use Tick.
 M:System.Guid.NewGuid;Authoritative code is replayed. Derive entity keys inside a tick.
