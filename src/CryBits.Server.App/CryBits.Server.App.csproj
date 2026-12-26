@@ -4,6 +4,7 @@
     <OutputType>Exe</OutputType>
     <RootNamespace>CryBits.Server.App</RootNamespace>
     <AssemblyName>CryBits.Server.App</AssemblyName>
+    <ApplicationIcon>Assets/crybits-server.ico</ApplicationIcon>
     <!-- The web SDK would start `dotnet run` in this folder, so relative paths such as
          the game folder argument must be resolved from where the command was typed. -->
     <RunWorkingDirectory>$(MSBuildStartupDirectory)</RunWorkingDirectory>

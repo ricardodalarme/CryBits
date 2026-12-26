@@ -28,6 +28,11 @@ public sealed class App : Application
             var services = EditorComposition.Build();
             desktop.MainWindow = services.GetRequiredService<ShellWindow>();
             desktop.Exit += (_, _) => services.Dispose();
+
+            if (OperatingSystem.IsMacOS())
+            {
+                MacDockIcon.Apply();
+            }
         }
 
         base.OnFrameworkInitializationCompleted();
