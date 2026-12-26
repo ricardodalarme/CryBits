@@ -113,7 +113,7 @@ internal static class MapFile
         where T : notnull
     {
         using var element = JsonDocument.Parse(node?.ToJsonString() ?? "null");
-        if (DefinitionJson.ReadValue(element.RootElement, typeof(T), source, Definitions.EffectRegistry.BuiltIn, diagnostics) is T read)
+        if (DefinitionJson.ReadValue(element.RootElement, typeof(T), source, Definitions.ContentVocabulary.BuiltIn, diagnostics) is T read)
         {
             value = read;
             return true;

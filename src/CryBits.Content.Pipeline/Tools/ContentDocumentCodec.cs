@@ -23,7 +23,7 @@ internal static class ContentDocumentCodec
     internal static object ParseDefinition(
         ContentType kind,
         JsonObject fields,
-        EffectRegistry effects,
+        ContentVocabulary effects,
         string source)
     {
         ArgumentNullException.ThrowIfNull(fields);
@@ -43,7 +43,7 @@ internal static class ContentDocumentCodec
             : Invalid(diagnostics);
     }
 
-    internal static JsonObject WriteDefinition(object definition, EffectRegistry effects)
+    internal static JsonObject WriteDefinition(object definition, ContentVocabulary effects)
     {
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(effects);
@@ -51,7 +51,7 @@ internal static class ContentDocumentCodec
     }
 
     // The reader refuses unknown names too, but a patch that removes a field never reaches it.
-    private static void RequireKnownNames(ContentType list, JsonObject fields, EffectRegistry? effects = null)
+    private static void RequireKnownNames(ContentType list, JsonObject fields, ContentVocabulary? effects = null)
     {
         var known = FieldNames(list, effects);
         foreach (var pair in fields)
@@ -66,7 +66,7 @@ internal static class ContentDocumentCodec
         }
     }
 
-    private static string[] FieldNames(ContentType list, EffectRegistry? effects = null) =>
+    private static string[] FieldNames(ContentType list, ContentVocabulary? effects = null) =>
         [.. ContentJson.Options(effects).GetTypeInfo(list.RecordType).Properties.Select(static property => property.Name)];
 
     internal static GameRules ParseRules(JsonObject fields, string source)

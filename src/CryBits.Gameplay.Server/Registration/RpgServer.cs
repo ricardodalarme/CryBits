@@ -244,7 +244,8 @@ public sealed class RpgServer : IServerModule
                     Require<TradeRegistry>(services),
                     Optional<IItemHistoryJournal>(services),
                     Optional<IGameDay>(services),
-                    Optional<ZoneCopy>(services))),
+                    Optional<ZoneCopy>(services),
+                    s.Registry<EventCommandRegistrations>().Handlers)),
             static s => s.AddSystem(
                 services => new EventTriggerSystem(Optional<VariableStore>(services))),
             static s => s.AddSystem(

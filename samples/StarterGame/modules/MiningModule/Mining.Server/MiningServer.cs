@@ -1,4 +1,6 @@
 using CryBits.Gameplay.Server.Effects;
+using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Events;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Contracts.Common;
@@ -296,6 +298,36 @@ public sealed class MiningSystem(MiningOptions options) : ISystem
     }
 }
 
+/// <summary>Decides <see cref="MiningLevelCondition"/>.</summary>
+public sealed class MiningLevelHandler : IConditionHandler<MiningLevelCondition>
+{
+    /// <inheritdoc />
+    public bool Evaluate(in ConditionContext context, MiningLevelCondition condition) =>
+        context.World.Has<MiningSkill>(context.Actor)
+        && context.World.Read<MiningSkill>(context.Actor).Level >= condition.Level;
+}
+
+/// <summary>Runs <see cref="TrainMiningCommand"/>.</summary>
+public sealed class TrainMiningHandler(MiningOptions options) : IEventCommandHandler<TrainMiningCommand>
+{
+    /// <inheritdoc />
+    public void Run(in SystemContext context, EntityHandle actor, TrainMiningCommand command)
+    {
+        if (!context.World.Has<MiningSkill>(actor))
+        {
+            return;
+        }
+
+        using var skill = context.World.Write<MiningSkill>(actor);
+        var experience = skill.Value.Experience + Math.Max(0, command.Experience);
+        skill.Value = skill.Value with
+        {
+            Level = skill.Value.Level + (experience / options.ExperiencePerLevel),
+            Experience = experience % options.ExperiencePerLevel,
+        };
+    }
+}
+
 public sealed class MiningServer(MiningOptions options) : IServerModule
 {
     public MiningServer()
@@ -307,6 +339,8 @@ public sealed class MiningServer(MiningOptions options) : IServerModule
         .AddSystem(() => new MiningSystem(options))
         .AddSystem<OreNodeSpawnSystem>()
         .AddSystem<StarterHammerSystem>()
+        .AddConditionHandler(new MiningLevelHandler())
+        .AddEventCommandHandler(new TrainMiningHandler(options), typeof(MiningSkill))
         .AddEffectHandler(
             new KnockbackHandler(),
             reads: [typeof(Position)],

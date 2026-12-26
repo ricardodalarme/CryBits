@@ -219,11 +219,11 @@ public sealed class ContentBuildService
     /// </summary>
     private static bool TryLoadModules(
         string? modulesDirectory,
-        out EffectRegistry effects,
+        out ContentVocabulary effects,
         out IReadOnlyList<Type> definitionTypes,
         out Diagnostic failure)
     {
-        effects = EffectRegistry.BuiltIn;
+        effects = ContentVocabulary.BuiltIn;
         definitionTypes = [];
         failure = default;
         if (modulesDirectory is null)
@@ -234,7 +234,7 @@ public sealed class ContentBuildService
         try
         {
             var model = ModuleFolder.LoadSharedFrom(modulesDirectory, new RpgShared());
-            effects = model?.Effects ?? EffectRegistry.BuiltIn;
+            effects = model?.Effects ?? ContentVocabulary.BuiltIn;
             definitionTypes = model?.Definitions.Types ?? [];
             return true;
         }

@@ -76,13 +76,13 @@ internal static class AuthoringLoader
         string authoringRoot,
         string assetRoot,
         CompileDiagnosticBag diagnostics,
-        EffectRegistry? effects = null,
+        ContentVocabulary? effects = null,
         IReadOnlyList<string>? overlays = null)
     {
         ArgumentNullException.ThrowIfNull(authoringRoot);
         ArgumentNullException.ThrowIfNull(assetRoot);
         ArgumentNullException.ThrowIfNull(diagnostics);
-        var registry = effects ?? EffectRegistry.BuiltIn;
+        var registry = effects ?? ContentVocabulary.BuiltIn;
 
         if (!Directory.Exists(authoringRoot))
         {

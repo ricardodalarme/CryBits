@@ -108,7 +108,7 @@ public interface IConditionHandler<in TCondition>
 }
 
 /// <summary>
-/// Open, immutable registry of simulation condition handlers, matching <see cref="ConditionRegistry"/>.
+/// Open, immutable registry of simulation condition handlers, matching <see cref="ContentVocabulary"/>.
 /// </summary>
 public sealed class ConditionHandlerRegistry
 {
@@ -365,7 +365,7 @@ public static class ConditionEvaluator
             return ConditionResult.Ok;
         }
 
-        var registry = handlers ?? ConditionHandlerRegistry.BuiltIn;
+        var registry = handlers ?? context.World.Shared<ConditionHandlerRegistry>() ?? ConditionHandlerRegistry.BuiltIn;
         for (var i = 0; i < conditions.Length; i++)
         {
             var result = Evaluate(in context, conditions[i], registry, depth: 0);
@@ -383,7 +383,7 @@ public static class ConditionEvaluator
         in ConditionContext context,
         Condition condition,
         ConditionHandlerRegistry? handlers = null) =>
-        Evaluate(in context, condition, handlers ?? ConditionHandlerRegistry.BuiltIn, depth: 0);
+        Evaluate(in context, condition, handlers ?? context.World.Shared<ConditionHandlerRegistry>() ?? ConditionHandlerRegistry.BuiltIn, depth: 0);
 
     // Descriptions carry content ids; players read the names instead.
     private static string? WithNames(ContentSnapshot content, Condition condition, string? reason)

@@ -184,7 +184,7 @@ public static class ContentSchema
                 if (typeof(Effect).IsAssignableFrom(element))
                 {
                     return "array of effect objects with 'type' and kind fields; built-in types: " +
-                        string.Join(", ", EffectRegistry.BuiltIn.Names);
+                        string.Join(", ", ContentVocabulary.BuiltIn.Names);
                 }
 
                 return FormattableString.Invariant($"array of {DescribeProperty(element, depth + 1)}");

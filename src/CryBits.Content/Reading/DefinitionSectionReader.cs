@@ -9,7 +9,7 @@ internal static class DefinitionSectionReader
 {
     private const uint DefinitionsMagic = 0x46454443; // "CDEF"
 
-    internal static DefinitionSet Read(ReadOnlySpan<byte> payload, EffectRegistry? effects = null)
+    internal static DefinitionSet Read(ReadOnlySpan<byte> payload, ContentVocabulary? effects = null)
     {
         var reader = new SectionPayloadReader(payload);
         reader.ReadHeader(DefinitionsMagic, "definitions", 9);

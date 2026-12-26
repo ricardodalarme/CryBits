@@ -1,3 +1,10 @@
+using System.Text.Json;
+using CryBits.Simulation.Modules;
+using CryBits.Content.Serialization;
+using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Shared.Registration;
+using Mining.Server;
+using Mining.Shared;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Gameplay.Shared.Ai;
@@ -458,11 +465,46 @@ public sealed class EventSceneTests
                     .Add(new("event.logs"), "{var.logs} logs."))),
         "en");
 
+    [Fact]
+    public void A_game_adds_its_own_condition_and_event_command()
+    {
+        var model = new GameBuilder().Add<RpgShared>().Add<MiningShared>().AddServer<MiningServer>().Build();
+        var written = new EventPage
+        {
+            Conditions = [new MiningLevelCondition(2)],
+            Commands = [new TrainMiningCommand(250)],
+        };
+        var options = ContentJson.Options(model.Effects);
+        var read = JsonSerializer.Deserialize<EventPage>(JsonSerializer.Serialize(written, options), options)!;
+        Assert.Equal(written.Conditions[0], Assert.Single(read.Conditions));
+        var command = Assert.Single(read.Commands);
+        Assert.Equal(written.Commands[0], command);
+
+        var game = new Game(holds: false, model.Server().EventCommandHandlers, command);
+        game.World.World.Components.Register<MiningSkill>(model.Components.NumberOf<MiningSkill>());
+        game.World.World.Share(model.Server().ConditionHandlers);
+        var player = game.Join(1);
+        game.World.World.Add(player, new MiningSkill(1, 0));
+        var context = new ConditionContext(game.World.World, game.World.Content, player);
+        Assert.False(ConditionEvaluator.EvaluateAll(in context, read.Conditions).Passed);
+
+        game.Use(player);
+        game.Run(2);
+
+        Assert.Equal(3, game.World.World.Read<MiningSkill>(player).Level);
+        Assert.True(ConditionEvaluator.EvaluateAll(in context, read.Conditions).Passed);
+    }
+
     private sealed class Game
     {
         private long _tick;
 
         public Game(bool holds, params EventCommand[] commands)
+            : this(holds, null, commands)
+        {
+        }
+
+        public Game(bool holds, EventCommandHandlers? handlers, params EventCommand[] commands)
         {
             var content = DialogueQuestTestKit.NewContent();
             var map = content.Maps.Items.Single(one => one.Definition.Id == CoreSystemTestKit.Map);
@@ -505,7 +547,7 @@ public sealed class EventSceneTests
                 ]),
                 content.Assets,
                 content.Rules,
-                Words));
+                Words), commands: handlers);
         }
 
         public DialogueQuestZone World { get; }

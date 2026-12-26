@@ -36,7 +36,7 @@ internal static class ContentSectionWriters
     private const uint MetadataMagic = 0x54454D43; // "CMET"
 
     /// <summary>Writes the definitions section: a header, then the records as JSON.</summary>
-    internal static byte[] WriteDefinitions(DefinitionSet definitions, EffectRegistry? effects = null)
+    internal static byte[] WriteDefinitions(DefinitionSet definitions, ContentVocabulary? effects = null)
     {
         ArgumentNullException.ThrowIfNull(definitions);
 

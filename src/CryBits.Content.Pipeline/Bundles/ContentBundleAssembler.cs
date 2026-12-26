@@ -48,7 +48,7 @@ internal static class ContentBundleAssembler
         ContentHash schemaHash,
         int errorCount,
         int warningCount,
-        EffectRegistry? effects = null)
+        ContentVocabulary? effects = null)
     {
         ArgumentNullException.ThrowIfNull(compilation);
         ArgumentNullException.ThrowIfNull(assets);
@@ -98,7 +98,7 @@ internal static class ContentBundleAssembler
                 2,
                 ContentSectionWriters.WriteDefinitions(
                     snapshot.Definitions,
-                    effects ?? EffectRegistry.BuiltIn),
+                    effects ?? ContentVocabulary.BuiltIn),
                 false),
             new ContentSection(
                 ContentSectionId.Maps,

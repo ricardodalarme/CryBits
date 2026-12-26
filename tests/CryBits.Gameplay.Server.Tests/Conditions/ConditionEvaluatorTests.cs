@@ -110,8 +110,8 @@ public sealed class ConditionEvaluatorTests
     [Fact]
     public void Module_can_register_custom_condition_and_handler()
     {
-        var contentRegistry = ConditionRegistry.BuiltIn.Register<CustomFlagCondition>("mygame.custom_flag");
-        Assert.True(contentRegistry.Contains("mygame.custom_flag"));
+        var contentRegistry = ContentVocabulary.BuiltIn.Register<CustomFlagCondition>("mygame.custom_flag");
+        Assert.True(contentRegistry.TryGetName(typeof(CustomFlagCondition), out _));
 
         var handlers = ConditionHandlerRegistry.BuiltIn.Register(new CustomFlagHandler());
         var zone = InventoryTestKit.NewZone(InventoryTestKit.NewContent());

@@ -12,7 +12,7 @@ public static class DefinitionSetJson
     /// <param name="output">Where the JSON goes.</param>
     /// <param name="set">The definitions.</param>
     /// <param name="effects">The effects the definitions may name; the built-in ones when omitted.</param>
-    public static void Write(IBufferWriter<byte> output, DefinitionSet set, EffectRegistry? effects)
+    public static void Write(IBufferWriter<byte> output, DefinitionSet set, ContentVocabulary? effects)
     {
         JsonSerializerOptions options = ContentJson.Options(effects);
         using var writer = new Utf8JsonWriter(output, new JsonWriterOptions { Encoder = options.Encoder });
@@ -30,7 +30,7 @@ public static class DefinitionSetJson
     /// <param name="json">The JSON.</param>
     /// <param name="effects">The effects the definitions may name; the built-in ones when omitted.</param>
     /// <exception cref="JsonException">The text is not the definitions.</exception>
-    public static DefinitionSet Read(ReadOnlySpan<byte> json, EffectRegistry? effects)
+    public static DefinitionSet Read(ReadOnlySpan<byte> json, ContentVocabulary? effects)
     {
         JsonSerializerOptions options = ContentJson.Options(effects);
         var reader = new Utf8JsonReader(json);

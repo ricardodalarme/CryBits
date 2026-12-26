@@ -137,7 +137,7 @@ internal sealed class CompilerTestWorkspace : IDisposable
     public ContentCompileResult Compile(
         bool strict = true,
         string? outputPath = null,
-        EffectRegistry? effects = null) =>
+        ContentVocabulary? effects = null) =>
         ContentCompiler.Compile(
             new ContentCompileRequest(
                 AuthoringRoot,
@@ -154,7 +154,7 @@ internal sealed class CompilerTestWorkspace : IDisposable
     /// <returns>The bundle bytes and the compile result.</returns>
     public (byte[] Bytes, ContentCompileResult Result) CompileToBytes(
         bool strict = true,
-        EffectRegistry? effects = null)
+        ContentVocabulary? effects = null)
     {
         var output = Path.Combine(_root, "out", "content.cbz");
         var result = Compile(strict, output, effects);

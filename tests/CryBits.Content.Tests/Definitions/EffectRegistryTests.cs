@@ -38,12 +38,12 @@ public sealed class EffectRegistryTests
                 EffectTypes.TakeItem,
                 EffectTypes.Warp,
             ],
-            EffectRegistry.BuiltIn.Names);
-        Assert.Equal(20, EffectRegistry.BuiltIn.Count);
+            ContentVocabulary.BuiltIn.Names);
+        Assert.Equal(20, ContentVocabulary.BuiltIn.Count);
 
-        Assert.True(EffectRegistry.BuiltIn.TryGetType(EffectTypes.Damage, out var damageType));
+        Assert.True(ContentVocabulary.BuiltIn.TryGetType(EffectTypes.Damage, out var damageType));
         Assert.Equal(typeof(DamageEffect), damageType);
-        Assert.True(EffectRegistry.BuiltIn.TryGetName(typeof(HealEffect), out var healName));
+        Assert.True(ContentVocabulary.BuiltIn.TryGetName(typeof(HealEffect), out var healName));
         Assert.Equal(EffectTypes.Heal, healName);
     }
 
@@ -67,9 +67,9 @@ public sealed class EffectRegistryTests
 
         foreach (var effect in effects)
         {
-            Assert.True(EffectRegistry.BuiltIn.TryGetName(effect.GetType(), out var name));
+            Assert.True(ContentVocabulary.BuiltIn.TryGetName(effect.GetType(), out var name));
             Assert.Equal(effect.Type, name);
-            Assert.True(EffectRegistry.BuiltIn.TryGetType(effect.Type, out var type));
+            Assert.True(ContentVocabulary.BuiltIn.TryGetType(effect.Type, out var type));
             Assert.Equal(effect.GetType(), type);
         }
     }
@@ -78,11 +78,11 @@ public sealed class EffectRegistryTests
     [Fact]
     public void Custom_registration_extends_a_copy_and_resolves_both_ways()
     {
-        var extended = EffectRegistry.BuiltIn.Register<TestEffect>("mygame.test");
+        var extended = ContentVocabulary.BuiltIn.Register<TestEffect>("mygame.test");
 
-        Assert.False(EffectRegistry.BuiltIn.Contains("mygame.test"));
+        Assert.False(ContentVocabulary.BuiltIn.Contains("mygame.test"));
         Assert.True(extended.Contains("mygame.test"));
-        Assert.Equal(EffectRegistry.BuiltIn.Count + 1, extended.Count);
+        Assert.Equal(ContentVocabulary.BuiltIn.Count + 1, extended.Count);
         Assert.True(extended.TryGetType("mygame.test", out var type));
         Assert.Equal(typeof(TestEffect), type);
         Assert.True(extended.TryGetName(typeof(TestEffect), out var name));
@@ -95,9 +95,9 @@ public sealed class EffectRegistryTests
     [Fact]
     public void Unknown_effect_name_and_type_are_not_resolved()
     {
-        Assert.False(EffectRegistry.BuiltIn.Contains("mygame.unknown"));
-        Assert.False(EffectRegistry.BuiltIn.TryGetType("mygame.unknown", out _));
-        Assert.False(EffectRegistry.BuiltIn.TryGetName(typeof(TestEffect), out _));
+        Assert.False(ContentVocabulary.BuiltIn.Contains("mygame.unknown"));
+        Assert.False(ContentVocabulary.BuiltIn.TryGetType("mygame.unknown", out _));
+        Assert.False(ContentVocabulary.BuiltIn.TryGetName(typeof(TestEffect), out _));
     }
 
     /// <summary>A discriminator that does not fit FixedString64 is refused instead of truncated in events.</summary>
@@ -106,11 +106,11 @@ public sealed class EffectRegistryTests
     {
         var tooLong = new string('a', FixedString64.Capacity + 1);
 
-        var error = Assert.Throws<ArgumentException>(() => EffectRegistry.BuiltIn.Register<TestEffect>(tooLong));
+        var error = Assert.Throws<ArgumentException>(() => ContentVocabulary.BuiltIn.Register<TestEffect>(tooLong));
         Assert.Contains("64", error.Message, StringComparison.Ordinal);
 
         var fits = new string('a', FixedString64.Capacity);
-        var extended = EffectRegistry.BuiltIn.Register<TestEffect>(fits);
+        var extended = ContentVocabulary.BuiltIn.Register<TestEffect>(fits);
         Assert.True(extended.Contains(fits));
     }
 
@@ -118,13 +118,13 @@ public sealed class EffectRegistryTests
     [Fact]
     public void Invalid_registrations_are_refused()
     {
-        Assert.Throws<ArgumentException>(() => EffectRegistry.BuiltIn.Register<TestEffect>(EffectTypes.Damage));
-        Assert.Throws<ArgumentException>(() => EffectRegistry.BuiltIn.Register<DamageEffect>("mygame.other"));
-        Assert.Throws<ArgumentException>(() => EffectRegistry.BuiltIn.Register<TestEffect>("MyGame Bad"));
-        Assert.Throws<ArgumentException>(() => EffectRegistry.BuiltIn.Register<TestEffect>(""));
-        Assert.Throws<ArgumentException>(() => EffectRegistry.BuiltIn.Register("mygame.not-an-effect", typeof(string)));
-        Assert.Throws<ArgumentNullException>(() => EffectRegistry.BuiltIn.Register(null!, typeof(TestEffect)));
-        Assert.Throws<ArgumentNullException>(() => EffectRegistry.BuiltIn.Register("mygame.test", null!));
+        Assert.Throws<ArgumentException>(() => ContentVocabulary.BuiltIn.Register<TestEffect>(EffectTypes.Damage));
+        Assert.Throws<ArgumentException>(() => ContentVocabulary.BuiltIn.Register<DamageEffect>("mygame.other"));
+        Assert.Throws<ArgumentException>(() => ContentVocabulary.BuiltIn.Register<TestEffect>("MyGame Bad"));
+        Assert.Throws<ArgumentException>(() => ContentVocabulary.BuiltIn.Register<TestEffect>(""));
+        Assert.Throws<ArgumentException>(() => ContentVocabulary.BuiltIn.Register("mygame.not-an-effect", typeof(string)));
+        Assert.Throws<ArgumentNullException>(() => ContentVocabulary.BuiltIn.Register(null!, typeof(TestEffect)));
+        Assert.Throws<ArgumentNullException>(() => ContentVocabulary.BuiltIn.Register("mygame.test", null!));
     }
 
     private sealed record TestEffect : Effect

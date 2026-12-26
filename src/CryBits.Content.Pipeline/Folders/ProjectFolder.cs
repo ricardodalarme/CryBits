@@ -45,7 +45,7 @@ public sealed class ProjectFolder
     };
 
     private Dictionary<string, ContentHash> _seen;
-    private readonly EffectRegistry _effects;
+    private readonly ContentVocabulary _effects;
 
     // Which file each module definition was read from. Saving never guesses again.
     private readonly Dictionary<(Type Type, Guid Id), string> _moduleFiles;
@@ -54,7 +54,7 @@ public sealed class ProjectFolder
         string path,
         ContentSnapshot snapshot,
         Dictionary<string, ContentHash> seen,
-        EffectRegistry effects,
+        ContentVocabulary effects,
         Dictionary<(Type Type, Guid Id), string> moduleFiles)
     {
         _moduleFiles = moduleFiles;
@@ -71,7 +71,7 @@ public sealed class ProjectFolder
     public ContentSnapshot Snapshot { get; private set; }
 
     /// <summary>The effect registry used to compile, read, validate, and write this project.</summary>
-    public EffectRegistry Effects => _effects;
+    public ContentVocabulary Effects => _effects;
 
     /// <summary>Opens a project folder.</summary>
     /// <param name="path">The project folder path.</param>
@@ -82,7 +82,7 @@ public sealed class ProjectFolder
     /// <param name="path">The project folder path.</param>
     /// <param name="effects">The effect registry that recognizes custom effects, or <see langword="null"/> for built-ins.</param>
     /// <exception cref="ProjectFolderException">The folder has problems that stop it from loading.</exception>
-    public static ProjectFolder Open(string path, EffectRegistry? effects) =>
+    public static ProjectFolder Open(string path, ContentVocabulary? effects) =>
         Open(path, effects, null);
 
     /// <summary>Opens a project folder with an effect registry and the definition types its modules add.</summary>
@@ -94,11 +94,11 @@ public sealed class ProjectFolder
     /// <exception cref="ProjectFolderException">The folder has problems that stop it from loading.</exception>
     public static ProjectFolder Open(
         string path,
-        EffectRegistry? effects,
+        ContentVocabulary? effects,
         IReadOnlyList<Type>? moduleDefinitionTypes)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var registry = effects ?? EffectRegistry.BuiltIn;
+        var registry = effects ?? ContentVocabulary.BuiltIn;
         var root = System.IO.Path.GetFullPath(path);
         if (!File.Exists(System.IO.Path.Combine(root, "rules.json")))
         {
@@ -162,7 +162,7 @@ public sealed class ProjectFolder
     /// <param name="path">The project folder path.</param>
     /// <param name="effects">The effect registry that recognizes custom effects, or <see langword="null"/> for built-ins.</param>
     /// <exception cref="ProjectFolderException">The folder already has files in it.</exception>
-    public static ProjectFolder CreateEmpty(string path, EffectRegistry? effects)
+    public static ProjectFolder CreateEmpty(string path, ContentVocabulary? effects)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var root = System.IO.Path.GetFullPath(path);
@@ -184,7 +184,7 @@ public sealed class ProjectFolder
     /// <param name="path">The project folder path.</param>
     /// <param name="effects">The effect registry that recognizes custom effects, or <see langword="null"/> for built-ins.</param>
     /// <exception cref="ProjectFolderException">The folder already has files in it.</exception>
-    public static ProjectFolder Create(string path, EffectRegistry? effects)
+    public static ProjectFolder Create(string path, ContentVocabulary? effects)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var root = System.IO.Path.GetFullPath(path);

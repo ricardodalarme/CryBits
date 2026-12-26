@@ -22,7 +22,7 @@ public sealed class GameModel
         ImmutableArray<(string, ushort, Action<IComponentVisitor, string, ushort>)> visitors,
         Dictionary<Type, Action<DefinitionLoad, string>> loaders,
         Dictionary<Type, Action<IContractVisitor, string, ushort>> contracts,
-        EffectRegistry effects,
+        ContentVocabulary effects,
         ImmutableArray<ushort> saved,
         ImmutableArray<ushort> owned,
         ImmutableArray<ushort> shown)
@@ -45,7 +45,7 @@ public sealed class GameModel
             .. Describe(
                 SavedComponents, OwnerComponents, PublicComponents,
                 ("component", components), ("command", commands), ("event", events), ("definition", definitions)),
-            .. effects.Names.Where(name => !EffectRegistry.BuiltIn.Contains(name)).Select((name, number) => $"effect {number} {name}"),
+            .. effects.Added(),
         ];
         ContractHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join('\n', Contract))));
     }
@@ -98,7 +98,7 @@ public sealed class GameModel
     public NameTable Definitions { get; }
 
     /// <summary>Every effect kind of the game: the engine's and the modules'.</summary>
-    public EffectRegistry Effects { get; }
+    public ContentVocabulary Effects { get; }
 
     /// <summary>One line for each registration: kind, number, name, flags and every field. Same in equal builds.</summary>
     public ImmutableArray<string> Contract { get; }

@@ -81,7 +81,7 @@ namespace CryBits.Gameplay.Server.Events;
     RunsAfter = ["rpg.map_area", "rpg.dialogue", "rpg.combat", "rpg.custom_vitals", "rpg.level_rewards"],
     RunsBefore = ["rpg.effects"],
     Cadence = 1)]
-public sealed partial class EventSystem : ISystem
+public sealed partial class EventSystem : IDescribedSystem
 {
     /// <summary>How close to an event a player must be to use it, in world units.</summary>
     public const int InteractionRange = WorldUnits.PerTile + (WorldUnits.PerTile / 2);
@@ -132,6 +132,7 @@ public sealed partial class EventSystem : ISystem
     /// <param name="history">The item history port, or <see langword="null"/> when history is off.</param>
     /// <param name="day">Optional game day provider for daily event conditions.</param>
     /// <param name="copy">The map this zone is a private or party copy of, or <see langword="null"/> for a shared zone.</param>
+    /// <param name="commands">The handlers of the game's own event commands.</param>
     public EventSystem(
         VariableStore? variables = null,
         IPartyQuery? parties = null,
@@ -139,8 +140,10 @@ public sealed partial class EventSystem : ISystem
         IInventoryReservationQuery? reservations = null,
         IItemHistoryJournal? history = null,
         IGameDay? day = null,
-        CryBits.Simulation.Zones.ZoneCopy? copy = null)
+        CryBits.Simulation.Zones.ZoneCopy? copy = null,
+        EventCommandHandlers? commands = null)
     {
+        _commands = commands ?? new EventCommandHandlers();
         _reservations = reservations;
         _history = history;
         _day = day;
@@ -149,6 +152,17 @@ public sealed partial class EventSystem : ISystem
         _variables = variables ?? new VariableStore();
         _parties = parties;
     }
+
+    private readonly EventCommandHandlers _commands;
+
+    /// <inheritdoc />
+    public SystemDescriptor CreateDescriptor(
+        bool enforceWrites = false,
+        string? name = null,
+        string? stage = null,
+        IReadOnlyList<string>? afterNames = null) =>
+        SystemDescriptor.FromInstance(this, name, stage, enforceWrites, afterNames)
+            .WithAdditionalAccess(alsoWrites: _commands.Writes);
 
     /// <inheritdoc />
     public void Execute(in SystemContext context)
@@ -1442,6 +1456,9 @@ public sealed partial class EventSystem : ISystem
                     Pause(context, actor, session, run, page.HoldsPlayer, views);
                     Apply(context, actor, key, session, run, effects, context.World.Read<EventViews>(actor));
                     return;
+                case { } added when _commands.TryRun(in context, actor, added):
+                    run = run with { Step = run.Step + 1 };
+                    break;
                 default:
                     End(key, session);
                     return;

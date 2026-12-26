@@ -22,7 +22,7 @@ public sealed class GameBuilder
     private readonly Dictionary<Type, GamePartBuilder> _parts = [];
     private readonly Dictionary<Type, Action<DefinitionLoad, string>> _loaders = [];
     private readonly Dictionary<Type, Action<IContractVisitor, string, ushort>> _contracts = [];
-    private EffectRegistry _effects = EffectRegistry.BuiltIn;
+    private ContentVocabulary _vocabulary = ContentVocabulary.BuiltIn;
     private bool _built;
 
     /// <summary>The module being configured, or <see langword="null"/> when the program registers directly.</summary>
@@ -114,13 +114,33 @@ public sealed class GameBuilder
     /// <c>init</c> properties, in camel case, and anything else is not kept.
     /// </remarks>
     public GameBuilder AddEffect<TEffect>(string name)
-        where TEffect : Effect
+        where TEffect : Effect => AddKind<TEffect>("effect", name);
+
+    /// <summary>
+    /// Adds a condition kind that content files can name. Register it in the shared part; the server part adds
+    /// the handler with <c>AddConditionHandler</c>.
+    /// </summary>
+    /// <typeparam name="TCondition">The condition record type.</typeparam>
+    /// <param name="name">The <c>type</c> content files write, such as <c>mygame.skill</c>.</param>
+    public GameBuilder AddCondition<TCondition>(string name)
+        where TCondition : Condition => AddKind<TCondition>("condition", name);
+
+    /// <summary>
+    /// Adds an event command that event pages can name. Register it in the shared part; the server part adds
+    /// the handler with <c>AddEventCommandHandler</c>.
+    /// </summary>
+    /// <typeparam name="TCommand">The command record type.</typeparam>
+    /// <param name="name">The <c>do</c> content files write, such as <c>mygame.train</c>.</param>
+    public GameBuilder AddEventCommand<TCommand>(string name)
+        where TCommand : EventCommand => AddKind<TCommand>("event command", name);
+
+    private GameBuilder AddKind<T>(string word, string name)
     {
         ThrowIfBuilt();
-        ModuleNames.Check("effect", name, CurrentModule);
+        ModuleNames.Check(word, name, CurrentModule);
         try
         {
-            _effects = _effects.Register<TEffect>(name);
+            _vocabulary = _vocabulary.Register<T>(name);
         }
         catch (ArgumentException exception)
         {
@@ -189,7 +209,7 @@ public sealed class GameBuilder
             [.. components.Select(c => (c.Name, c.Number, _visitors[c.Type]))],
             _loaders,
             _contracts,
-            _effects,
+            _vocabulary,
             [.. components.Where(c => c.Type.GetCustomAttribute<ComponentAttribute>() is { Saved: true }).Select(c => c.Number)],
             [.. components.Where(c => c.Type.GetCustomAttribute<ComponentAttribute>() is { SeenBy: Audience.Owner }).Select(c => c.Number)],
             [.. components.Where(c => c.Type.GetCustomAttribute<ComponentAttribute>() is { SeenBy: Audience.Everyone }).Select(c => c.Number)]);

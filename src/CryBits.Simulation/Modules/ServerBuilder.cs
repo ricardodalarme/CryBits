@@ -186,11 +186,13 @@ public sealed class ServerBuilder : GamePartBuilder
         }
 
         // The engine's own effects are handled by the built-in feature, which a test world may leave out.
-        foreach (var name in model.Effects.Names.Where(n => !EffectRegistry.BuiltIn.Contains(n)))
+        foreach (var (kind, name, type) in model.Effects.Of<Effect>().Select(e => ("effect", e.Name, e.Type))
+            .Concat(model.Effects.Of<Condition>().Select(e => ("condition", e.Name, e.Type)))
+            .Concat(model.Effects.Of<EventCommand>().Select(e => ("event command", e.Name, e.Type))))
         {
-            if (model.Effects.TryGetType(name, out var type) && !_registries.Values.Any(r => r.Handles(type)))
+            if (!ContentVocabulary.BuiltIn.TryGetName(type, out _) && !_registries.Values.Any(r => r.Handles(type)))
             {
-                model.Warn($"No server module adds a handler for the effect '{name}', so using it does nothing.");
+                model.Warn($"No server module adds a handler for the {kind} '{name}', so using it does nothing.");
             }
         }
 

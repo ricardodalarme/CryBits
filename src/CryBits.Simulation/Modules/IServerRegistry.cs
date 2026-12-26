@@ -1,4 +1,5 @@
 using CryBits.Contracts.Modules;
+using CryBits.Simulation.Ecs;
 
 namespace CryBits.Simulation.Modules;
 
@@ -13,7 +14,13 @@ public interface IServerRegistry
     /// <exception cref="ModuleException">A registration is wrong.</exception>
     void Complete(GameModel game);
 
-    /// <summary>Whether something here applies the effect.</summary>
-    /// <param name="effectType">The effect record type.</param>
-    bool Handles(Type effectType);
+    /// <summary>Whether something here handles the effect, condition or event command.</summary>
+    /// <param name="type">The record type.</param>
+    bool Handles(Type type);
+
+    /// <summary>Shares with a new world what systems look up there.</summary>
+    /// <param name="world">The world of one zone.</param>
+    void Attach(World world)
+    {
+    }
 }

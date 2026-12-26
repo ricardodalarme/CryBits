@@ -59,6 +59,10 @@ public sealed class ServerModel
     {
         ArgumentNullException.ThrowIfNull(world);
         Game.VisitComponents(new Registrar(world.Components, Game.SavedComponents));
+        foreach (var registry in _registries.Values)
+        {
+            registry.Attach(world);
+        }
     }
 
     /// <summary>

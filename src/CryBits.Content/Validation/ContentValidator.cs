@@ -25,7 +25,7 @@ public static class ContentValidator
     /// <param name="snapshot">The snapshot to validate.</param>
     /// <param name="effects">
     /// The effect registry that recognizes custom effect discriminators, or <see langword="null"/> for
-    /// <see cref="EffectRegistry.BuiltIn"/>.
+    /// <see cref="ContentVocabulary.BuiltIn"/>.
     /// </param>
     /// <returns>A report holding every diagnostic found, in deterministic order.</returns>
     /// <exception cref="ArgumentNullException">
@@ -36,7 +36,7 @@ public static class ContentValidator
     /// The snapshot is not modified. Validation reads the same catalog instances the caller passed in
     /// and allocates only the report and its working set.
     /// </remarks>
-    public static ValidationReport Validate(ContentSnapshot snapshot, EffectRegistry? effects = null)
+    public static ValidationReport Validate(ContentSnapshot snapshot, ContentVocabulary? effects = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 

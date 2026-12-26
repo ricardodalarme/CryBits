@@ -12,11 +12,11 @@ public static class EditorProjects
     /// <param name="path">The folder.</param>
     /// <param name="effects">The effects content may name; those of the game's modules when omitted.</param>
     /// <exception cref="ProjectFolderException">The folder or one of its modules cannot be read.</exception>
-    public static ProjectFolder Open(string path, EffectRegistry? effects = null)
+    public static ProjectFolder Open(string path, ContentVocabulary? effects = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         var root = Path.GetFullPath(path);
-        EffectRegistry registry;
+        ContentVocabulary registry;
         IReadOnlyList<Type> definitionTypes;
         try
         {

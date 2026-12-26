@@ -32,7 +32,7 @@ public sealed class EditorCustomEffectTests : IDisposable
         document["items"]![0]!.AsObject()["effects"] = JsonNode.Parse(
             """[ { "type": "mygame.custom", "power": 5 } ]""");
         File.WriteAllText(path, document.ToJsonString());
-        var registry = EffectRegistry.BuiltIn.Register<EditorCustomEffect>("mygame.custom");
+        var registry = ContentVocabulary.BuiltIn.Register<EditorCustomEffect>("mygame.custom");
 
         Assert.Throws<ProjectFolderException>(() => EditorProjects.Open(_game));
         var folder = EditorProjects.Open(_game, registry);

@@ -25,49 +25,17 @@ namespace CryBits.Content.Serialization;
 /// </remarks>
 public static class ContentJson
 {
-    private static readonly ConcurrentDictionary<(EffectRegistry, ConditionRegistry), JsonSerializerOptions> Cache = new();
+    private static readonly ConcurrentDictionary<ContentVocabulary, JsonSerializerOptions> Cache = new();
 
-    /// <summary>The options for content that uses the given effects and conditions.</summary>
-    /// <param name="effects">The effects content may name; the built-in ones when omitted.</param>
-    /// <param name="conditions">The conditions content may name; the built-in ones when omitted.</param>
-    public static JsonSerializerOptions Options(
-        EffectRegistry? effects = null,
-        ConditionRegistry? conditions = null) =>
-        Cache.GetOrAdd(
-            (effects ?? EffectRegistry.BuiltIn, conditions ?? ConditionRegistry.BuiltIn),
-            static key => Create(key.Item1, key.Item2));
+    /// <summary>The options for content that uses the given vocabulary.</summary>
+    /// <param name="vocabulary">The kinds content may name; the built-in ones when omitted.</param>
+    public static JsonSerializerOptions Options(ContentVocabulary? vocabulary = null) =>
+        Cache.GetOrAdd(vocabulary ?? ContentVocabulary.BuiltIn, static key => Create(key));
 
-    private static readonly (string Name, Type Type)[] EventCommands =
-    [
-        ("effects", typeof(EffectsCommand)),
-        ("say", typeof(SayCommand)),
-        ("choices", typeof(ChoicesCommand)),
-        ("if", typeof(IfCommand)),
-        ("wait", typeof(WaitCommand)),
-        ("end", typeof(EndCommand)),
-        ("repeat", typeof(RepeatCommand)),
-        ("call", typeof(CallCommand)),
-        ("break", typeof(BreakCommand)),
-        ("notice", typeof(NoticeCommand)),
-        ("sound", typeof(SoundCommand)),
-        ("music", typeof(MusicCommand)),
-        ("shop", typeof(ShopCommand)),
-        ("walk", typeof(WalkCommand)),
-        ("face", typeof(FaceCommand)),
-        ("spawn", typeof(SpawnNpcCommand)),
-        ("despawn", typeof(RemoveNpcCommand)),
-        ("hide", typeof(HideNpcCommand)),
-        ("look", typeof(LookCommand)),
-        ("title", typeof(TitleCommand)),
-        ("nameColor", typeof(NameColorCommand)),
-        ("quest", typeof(QuestCommand)),
-        ("visual", typeof(VisualCommand)),
-    ];
-
-    private static JsonSerializerOptions Create(EffectRegistry effects, ConditionRegistry conditions)
+    private static JsonSerializerOptions Create(ContentVocabulary vocabulary)
     {
         var resolver = new DefaultJsonTypeInfoResolver();
-        resolver.Modifiers.Add(type => Shape(type, effects, conditions));
+        resolver.Modifiers.Add(type => Shape(type, vocabulary));
         var options = new JsonSerializerOptions
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
@@ -92,23 +60,20 @@ public static class ContentJson
         return options;
     }
 
-    private static void Shape(JsonTypeInfo type, EffectRegistry effects, ConditionRegistry conditions)
+    private static void Shape(JsonTypeInfo type, ContentVocabulary vocabulary)
     {
         if (type.Type == typeof(Effect))
         {
-            Polymorphic(type, "type", effects.Names.Select(name =>
-                effects.TryGetType(name, out Type? found) ? (name, found) : throw new InvalidOperationException(name)));
+            Polymorphic(type, "type", vocabulary.Of<Effect>());
         }
         else if (type.Type == typeof(Condition))
         {
-            Polymorphic(type, "type", conditions.Names.Select(name =>
-                conditions.TryGetType(name, out Type? found) ? (name, found) : throw new InvalidOperationException(name)));
+            Polymorphic(type, "type", vocabulary.Of<Condition>());
         }
         else if (type.Type == typeof(EventCommand))
         {
-            Polymorphic(type, "do", EventCommands);
+            Polymorphic(type, "do", vocabulary.Of<EventCommand>());
         }
-
 
         if (type.Kind == JsonTypeInfoKind.Object)
         {

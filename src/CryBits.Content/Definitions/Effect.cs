@@ -30,7 +30,7 @@ public enum EffectTarget
 /// <remarks>
 /// <para>
 /// Effects are an open set. Modules add kinds by deriving a record from this type and registering its
-/// JSON discriminator with <see cref="EffectRegistry"/>, so no <c>switch</c> over a closed enum owns
+/// JSON discriminator with <see cref="ContentVocabulary"/>, so no <c>switch</c> over a closed enum owns
 /// the vocabulary (ADR-067). Each concrete record exposes its discriminator through <see cref="Type"/>.
 /// </para>
 /// <para>

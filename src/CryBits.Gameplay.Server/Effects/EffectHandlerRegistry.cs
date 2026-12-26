@@ -24,7 +24,7 @@ internal abstract class EffectHandler
 /// </para>
 /// <para>
 /// The registry is keyed by the effect record type, because the content bundle already carries the
-/// typed effect record; the JSON discriminator is owned by <see cref="EffectRegistry"/>.
+/// typed effect record; the JSON discriminator is owned by <see cref="ContentVocabulary"/>.
 /// </para>
 /// </remarks>
 public sealed class EffectHandlerRegistry

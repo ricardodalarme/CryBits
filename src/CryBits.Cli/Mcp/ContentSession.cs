@@ -119,12 +119,12 @@ public sealed class ContentSession
     /// The effect kinds the project's <c>modules/*.dll</c> register. The assemblies run with full trust, so
     /// none that a link leads outside the project is loaded.
     /// </summary>
-    private static EffectRegistry LoadEffects(string root)
+    private static ContentVocabulary LoadEffects(string root)
     {
         var folder = ContentPaths.ResolveInsideProject(root, ModuleFolder.Name);
         if (!Directory.Exists(folder))
         {
-            return EffectRegistry.BuiltIn;
+            return ContentVocabulary.BuiltIn;
         }
 
         foreach (var file in Directory.EnumerateFiles(folder, "*.dll"))

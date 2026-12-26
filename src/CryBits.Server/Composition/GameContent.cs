@@ -16,14 +16,14 @@ public static class GameContent
     /// <param name="path">A bundle file, or a folder that holds one <c>*.cbz</c> bundle.</param>
     /// <param name="effects">
     /// The effect registry that recognizes custom effects, or <see langword="null"/> for
-    /// <see cref="EffectRegistry.BuiltIn"/>.
+    /// <see cref="ContentVocabulary.BuiltIn"/>.
     /// </param>
     /// <returns>The validated snapshot.</returns>
     /// <exception cref="InvalidOperationException">The bundle is missing or broken; the message names it.</exception>
-    public static ContentSnapshot Load(string path, EffectRegistry? effects = null)
+    public static ContentSnapshot Load(string path, ContentVocabulary? effects = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        var registry = effects ?? EffectRegistry.BuiltIn;
+        var registry = effects ?? ContentVocabulary.BuiltIn;
 
         var file = Locate(Path.GetFullPath(path));
         var schema = ContentSchemaIdentity.Compute(ContentSchemaVersion.Current);

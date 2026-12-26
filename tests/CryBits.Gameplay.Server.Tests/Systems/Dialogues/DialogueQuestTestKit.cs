@@ -503,10 +503,12 @@ internal sealed class DialogueQuestZone
     /// <param name="content">The pinned content snapshot.</param>
     /// <param name="reservations">The trade reservation stub, or <see langword="null"/>.</param>
     /// <param name="day">The optional game day provider.</param>
+    /// <param name="commands">The handlers of a game's event commands.</param>
     internal DialogueQuestZone(
         ContentSnapshot content,
         IInventoryReservationQuery? reservations = null,
-        IGameDay? day = null)
+        IGameDay? day = null,
+        CryBits.Gameplay.Server.Events.EventCommandHandlers? commands = null)
     {
         Content = content;
         World = NewWorld();
@@ -531,7 +533,7 @@ internal sealed class DialogueQuestZone
             new EquipmentSystem(reservations),
             new ShopSystem(reservations, stage: stage),
             new MapAreaSystem(Variables, Parties),
-            new CryBits.Gameplay.Server.Events.EventSystem(Variables, Parties, stage, day: day),
+            new CryBits.Gameplay.Server.Events.EventSystem(Variables, Parties, stage, day: day, commands: commands),
             new DialogueSystem(reservations, variables: Variables, parties: Parties),
             new EffectSystem(reservations, variables: Variables, parties: Parties, day: day),
             new CryBits.Gameplay.Server.Events.EventTriggerSystem(Variables),

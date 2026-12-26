@@ -27,7 +27,7 @@ public static class SourceCompiler
         string authoringRoot,
         string assetRoot,
         string outputPath,
-        EffectRegistry? effects = null)
+        ContentVocabulary? effects = null)
     {
         var result = ContentCompiler.Compile(new ContentCompileRequest(
             authoringRoot,

@@ -38,6 +38,17 @@ public sealed class World
         Changes = new ChangeSet();
     }
 
+    private readonly Dictionary<Type, object> _shared = [];
+
+    /// <summary>Gives the world a value every system of its zone can read, such as a game's handlers.</summary>
+    /// <param name="value">The value, one per type. It is not saved or replicated.</param>
+    public void Share<T>(T value)
+        where T : class => _shared[typeof(T)] = value;
+
+    /// <summary>The value shared for <typeparamref name="T"/>, or <see langword="null"/>.</summary>
+    public T? Shared<T>()
+        where T : class => _shared.TryGetValue(typeof(T), out var value) ? (T)value : null;
+
     /// <summary>Set by the scheduler while a system with enforced writes runs.</summary>
     internal WriteGuard? Guard { get; set; }
 

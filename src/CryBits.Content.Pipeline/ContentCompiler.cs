@@ -38,7 +38,7 @@ namespace CryBits.Content.Pipeline;
 /// </param>
 /// <param name="Effects">
 /// The effect registry that recognizes authored discriminators and serializes custom effects, or
-/// <see langword="null"/> for <see cref="EffectRegistry.BuiltIn"/>.
+/// <see langword="null"/> for <see cref="ContentVocabulary.BuiltIn"/>.
 /// </param>
 /// <param name="Overlays">
 /// Folders whose <c>definitions/*.json</c> and <c>localization/*.json</c> documents are compiled together with
@@ -56,7 +56,7 @@ public sealed record ContentCompileRequest(
     ContentSchemaVersion SchemaVersion,
     bool Strict = true,
     string? OutputPath = null,
-    EffectRegistry? Effects = null,
+    ContentVocabulary? Effects = null,
     IReadOnlyList<string>? Overlays = null,
     IReadOnlyList<Type>? ModuleDefinitionTypes = null);
 
@@ -121,7 +121,7 @@ public static class ContentCompiler
                 request.AuthoringRoot,
                 request.AssetRoot,
                 diagnostics,
-                request.Effects ?? EffectRegistry.BuiltIn,
+                request.Effects ?? ContentVocabulary.BuiltIn,
                 request.Overlays);
             if (authoring is null)
             {
@@ -164,7 +164,7 @@ public static class ContentCompiler
             };
         }
 
-        var report = ContentValidator.Validate(compilation.Snapshot, request.Effects ?? EffectRegistry.BuiltIn);
+        var report = ContentValidator.Validate(compilation.Snapshot, request.Effects ?? ContentVocabulary.BuiltIn);
         diagnostics.AddRange(report.Diagnostics);
 
         if (IsBlocked(request.Strict, diagnostics))
@@ -188,7 +188,7 @@ public static class ContentCompiler
                 schemaHash,
                 errorCount,
                 warningCount,
-                request.Effects ?? EffectRegistry.BuiltIn);
+                request.Effects ?? ContentVocabulary.BuiltIn);
         }
         catch (BundleSectionTooLargeException exception)
         {

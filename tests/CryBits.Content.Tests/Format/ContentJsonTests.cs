@@ -64,7 +64,7 @@ public sealed class ContentJsonTests
     [Fact]
     public void AValueThatMayBeNullMayBeLeftOut()
     {
-        JsonSerializerOptions options = ContentJson.Options(EffectRegistry.BuiltIn.Register<ShoutEffect>("test.shout"));
+        JsonSerializerOptions options = ContentJson.Options(ContentVocabulary.BuiltIn.Register<ShoutEffect>("test.shout"));
 
         string json = JsonSerializer.Serialize<Effect>(new ShoutEffect(null), options);
 

@@ -28,7 +28,7 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
 {
     private readonly Lock _gate = new();
     private readonly IContentStore? _store;
-    private readonly EffectRegistry _effects;
+    private readonly ContentVocabulary _effects;
     private readonly Dictionary<DocumentPath, object?> _overlay = [];
     private readonly List<Change> _done = [];
     private readonly List<Change> _undone = [];
@@ -50,12 +50,12 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
     /// <param name="content">The content to edit.</param>
     /// <param name="store">Where saving writes; a session without one cannot save.</param>
     /// <param name="effects">The effects content may name; the built-in ones when omitted.</param>
-    public ProjectSession(ContentSnapshot content, IContentStore? store = null, EffectRegistry? effects = null)
+    public ProjectSession(ContentSnapshot content, IContentStore? store = null, ContentVocabulary? effects = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         _base = content;
         _store = store;
-        _effects = effects ?? EffectRegistry.BuiltIn;
+        _effects = effects ?? ContentVocabulary.BuiltIn;
         _draftRevision = content.Revision.IsEmpty ? ContentRevision.New() : content.Revision;
     }
 

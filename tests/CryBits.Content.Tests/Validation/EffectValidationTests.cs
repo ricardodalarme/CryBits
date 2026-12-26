@@ -144,7 +144,7 @@ public sealed class EffectValidationTests
     [Fact]
     public void Registered_custom_effect_passes_validation()
     {
-        var registry = EffectRegistry.BuiltIn.Register<CustomEffect>("mygame.custom");
+        var registry = ContentVocabulary.BuiltIn.Register<CustomEffect>("mygame.custom");
         var item = ValidationTestData.CreateItem() with { Effects = [new CustomEffect(2)] };
 
         var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(items: [item]), registry);

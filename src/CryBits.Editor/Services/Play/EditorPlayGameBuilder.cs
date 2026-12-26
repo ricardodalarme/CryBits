@@ -78,7 +78,7 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
         }
 
         ct.ThrowIfCancellationRequested();
-        EffectRegistry effects;
+        ContentVocabulary effects;
         IReadOnlyList<Type> definitionTypes;
         try
         {

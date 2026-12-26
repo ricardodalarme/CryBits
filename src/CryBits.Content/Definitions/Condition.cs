@@ -92,7 +92,7 @@ public static class ConditionLimits
 /// </summary>
 /// <remarks>
 /// Conditions are an open set: modules derive from <see cref="Condition"/> and register their JSON
-/// discriminator with <see cref="ConditionRegistry"/>, so a new condition kind works everywhere at once.
+/// discriminator with <see cref="ContentVocabulary"/>, so a new condition kind works everywhere at once.
 /// </remarks>
 public abstract record Condition
 {

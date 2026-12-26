@@ -124,7 +124,7 @@ public static class ModuleFolder
     /// <param name="gameFolder">The folder that holds <c>modules</c>.</param>
     /// <param name="builtIn">The shared part of the built-in gameplay, which game modules build on.</param>
     /// <exception cref="ModuleException">A module file or registration is wrong.</exception>
-    public static EffectRegistry LoadEffects(string gameFolder, IGameModule builtIn)
+    public static ContentVocabulary LoadEffects(string gameFolder, IGameModule builtIn)
     {
         ArgumentException.ThrowIfNullOrEmpty(gameFolder);
         return LoadEffectsFrom(Path.Combine(gameFolder, Name), builtIn);
@@ -136,8 +136,8 @@ public static class ModuleFolder
     /// <param name="modulesFolder">The folder of module DLLs.</param>
     /// <param name="builtIn">The shared part of the built-in gameplay, which game modules build on.</param>
     /// <exception cref="ModuleException">A module file or registration is wrong.</exception>
-    public static EffectRegistry LoadEffectsFrom(string modulesFolder, IGameModule builtIn) =>
-        LoadSharedFrom(modulesFolder, builtIn)?.Effects ?? EffectRegistry.BuiltIn;
+    public static ContentVocabulary LoadEffectsFrom(string modulesFolder, IGameModule builtIn) =>
+        LoadSharedFrom(modulesFolder, builtIn)?.Effects ?? ContentVocabulary.BuiltIn;
 
     /// <summary>
     /// The content definition types the game's modules register, in number order.

@@ -70,5 +70,7 @@ public sealed class MiningShared : IGameModule
         .AddComponent<OreNode>()
         .AddCommand<Mine>()
         .AddEvent<Mined>()
+        .AddCondition<MiningLevelCondition>("mygame.mining_level")
+        .AddEventCommand<TrainMiningCommand>("mygame.train_mining")
         .AddEffect<KnockbackEffect>(MiningEffects.KnockbackType);
 }

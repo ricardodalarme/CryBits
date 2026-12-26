@@ -1128,7 +1128,8 @@ public sealed partial class EventEditorForm : ViewModelBase
             ShopCommand shop => "Open shop " + (_shops.IndexOf(shop.Shop) is var found && found >= 0 ? ShopChoices[found] : "(missing)"),
             WalkCommand walk => FormattableString.Invariant($"Walk {Cast(walk.Npc)} {walk.Tiles} tiles {walk.Direction}"),
             FaceCommand face => $"Turn {Cast(face.Npc)} " + (face.Direction == Direction.None ? "towards the other" : face.Direction.ToString()),
-            _ => "End",
+            EndCommand => "End",
+            var added => added.ToString()!,
         };
     }
 

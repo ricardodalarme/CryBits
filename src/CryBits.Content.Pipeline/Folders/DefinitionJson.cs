@@ -18,7 +18,7 @@ internal static partial class DefinitionJson
     internal static void Read(
         string path,
         string relativePath,
-        EffectRegistry effects,
+        ContentVocabulary effects,
         CompileDiagnosticBag diagnostics,
         IReadOnlyDictionary<ContentType, List<object>> into)
     {
@@ -77,7 +77,7 @@ internal static partial class DefinitionJson
         JsonElement entry,
         ContentType list,
         string source,
-        EffectRegistry effects,
+        ContentVocabulary effects,
         CompileDiagnosticBag diagnostics)
     {
         var definition = ReadValue(entry, list.RecordType, source, effects, diagnostics);
@@ -95,7 +95,7 @@ internal static partial class DefinitionJson
         JsonElement entry,
         Type type,
         string source,
-        EffectRegistry effects,
+        ContentVocabulary effects,
         CompileDiagnosticBag diagnostics)
     {
         var options = ContentJson.Options(effects);
@@ -150,7 +150,7 @@ internal static partial class DefinitionJson
     }
 
     /// <summary>Every definition of a set as it is written, by list and identity.</summary>
-    internal static Dictionary<(string List, Guid Id), JsonObject> All(DefinitionSet set, EffectRegistry effects)
+    internal static Dictionary<(string List, Guid Id), JsonObject> All(DefinitionSet set, ContentVocabulary effects)
     {
         var all = new Dictionary<(string, Guid), JsonObject>();
         foreach (var list in ContentType.BuiltIn)
@@ -165,14 +165,14 @@ internal static partial class DefinitionJson
     }
 
     /// <summary>One definition as it is written in a file.</summary>
-    internal static JsonObject WriteOne(object definition, EffectRegistry effects) =>
+    internal static JsonObject WriteOne(object definition, ContentVocabulary effects) =>
         (JsonObject)JsonSerializer.SerializeToNode(definition, definition.GetType(), ContentJson.Options(effects))!;
 
     // The serializer names .NET types; a game maker knows fields.
     private static (string Code, string Message) Explain(
         Exception exception,
         JsonSerializerOptions options,
-        EffectRegistry effects)
+        ContentVocabulary effects)
     {
         var message = exception.Message;
         var path = PathOf(exception);
@@ -241,7 +241,7 @@ internal static partial class DefinitionJson
         return baseType is null ? string.Empty : " Use one of: " + Kinds(baseType.FullName!, options).Names + ".";
     }
 
-    private static string FieldsOf(string typeName, JsonSerializerOptions options, EffectRegistry effects)
+    private static string FieldsOf(string typeName, JsonSerializerOptions options, ContentVocabulary effects)
     {
         var type = typeof(Effect).Assembly.GetType(typeName)
             ?? effects.Names.Select(name => effects.TryGetType(name, out var found) ? found : null)

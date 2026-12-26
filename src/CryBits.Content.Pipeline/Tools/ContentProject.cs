@@ -34,10 +34,10 @@ public sealed partial class ContentProject
 {
     private readonly ProjectFolder _folder;
     private readonly ProjectFolderStore _store;
-    private readonly EffectRegistry _effects;
+    private readonly ContentVocabulary _effects;
     private readonly ProjectSession _session;
 
-    private ContentProject(ProjectFolder folder, EffectRegistry effects)
+    private ContentProject(ProjectFolder folder, ContentVocabulary effects)
     {
         _folder = folder;
         _effects = effects;
@@ -73,9 +73,9 @@ public sealed partial class ContentProject
     /// </param>
     /// <returns>A session over the opened project.</returns>
     /// <exception cref="ProjectFolderException">The folder cannot be opened as a valid project.</exception>
-    public static ContentProject Open(string path, EffectRegistry? effects = null)
+    public static ContentProject Open(string path, ContentVocabulary? effects = null)
     {
-        var registry = effects ?? EffectRegistry.BuiltIn;
+        var registry = effects ?? ContentVocabulary.BuiltIn;
         return new ContentProject(ProjectFolder.Open(path, registry), registry);
     }
 
@@ -90,9 +90,9 @@ public sealed partial class ContentProject
     public static ContentProject Create(
         string path,
         ContentProjectTemplate template,
-        EffectRegistry? effects = null)
+        ContentVocabulary? effects = null)
     {
-        var registry = effects ?? EffectRegistry.BuiltIn;
+        var registry = effects ?? ContentVocabulary.BuiltIn;
         var folder = template switch
         {
             ContentProjectTemplate.Empty => ProjectFolder.CreateEmpty(path, registry),

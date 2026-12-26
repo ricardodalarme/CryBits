@@ -53,14 +53,14 @@ public static class ContentBundleSnapshotReader
     /// </param>
     /// <param name="effects">
     /// The effect registry the bundle was compiled against, or <see langword="null"/> for
-    /// <see cref="EffectRegistry.BuiltIn"/>.
+    /// <see cref="ContentVocabulary.BuiltIn"/>.
     /// </param>
     /// <returns>The decoded snapshot, or the first structured failure.</returns>
     public static ContentSnapshotReadResult Read(
         ReadOnlySpan<byte> bundle,
         ContentHash expectedSchemaHash,
         ContentRevision expectedRevision = default,
-        EffectRegistry? effects = null)
+        ContentVocabulary? effects = null)
     {
         var bundleHash = ContentHash.From(bundle);
 
@@ -135,7 +135,7 @@ public static class ContentBundleSnapshotReader
             current = ContentSectionId.Definitions;
             var definitions = DefinitionSectionReader.Read(
                 Payload(sections, current),
-                effects ?? EffectRegistry.BuiltIn);
+                effects ?? ContentVocabulary.BuiltIn);
 
             if (sections.ContainsKey(ContentSectionId.ModuleDefinitions))
             {
