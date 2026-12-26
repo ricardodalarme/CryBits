@@ -5,6 +5,7 @@ using CryBits.Content.Rules;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Movement;
 
 namespace CryBits.Client.Tests.Prediction;
 
@@ -187,6 +188,28 @@ public sealed class PredictionQueueTests
         Assert.Equal(0u, queue.LastAckedSequence);
         Assert.Null(queue.Correction);
         Assert.Equal(reset, queue.Position);
+    }
+
+    [Fact]
+    public void Predict_WalksAtTheSpeedTheStatusesGive()
+    {
+        var queue = new PredictionQueue(
+            Actor, Start, new OpenFloor(), Rules, modifiers: () => new WalkModifiers(-50, false, false));
+
+        queue.Predict(PendingCommand.Move(1, Heading.Right, MovementMode.Walk));
+
+        Assert.Equal(new WorldPosition(544, 512), queue.Position.World);
+    }
+
+    [Fact]
+    public void Predict_StaysPutWhileAStatusHoldsTheCharacter()
+    {
+        var queue = new PredictionQueue(
+            Actor, Start, new OpenFloor(), Rules, modifiers: () => new WalkModifiers(0, true, false));
+
+        queue.Predict(PendingCommand.Move(1, Heading.Right, MovementMode.Walk));
+
+        Assert.Equal(Start, queue.Position);
     }
 
     private sealed class OpenFloor : IWallGrid

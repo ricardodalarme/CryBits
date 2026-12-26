@@ -10,6 +10,7 @@ using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Movement;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
@@ -83,52 +84,15 @@ public static class StatusRules
         return false;
     }
 
-    /// <summary>
-    /// Computes the net movement speed percentage modifier from all active statuses on <paramref name="entity"/>.
-    /// </summary>
-    public static int MoveSpeedPercentBonus(ContentSnapshot content, World world, EntityHandle entity)
-    {
-        if (!HasComponent(world, entity))
-        {
-            return 0;
-        }
-
-        long sum = 0;
-        var slots = world.Read<ActiveStatuses>(entity).Slots;
-        for (var i = 0; i < slots.Length; i++)
-        {
-            if (slots[i].IsEmpty)
-            {
-                continue;
-            }
-
-            if (content.Definitions.Statuses.TryGet(slots[i].StatusId, out var def)
-                && def.MoveSpeedPercent != 0)
-            {
-                sum += (long)def.MoveSpeedPercent * slots[i].Stacks;
-            }
-        }
-
-        return (int)Math.Clamp(sum, -95, 300);
-    }
+    /// <summary>What the active statuses on <paramref name="entity"/> change about how it walks.</summary>
+    public static WalkModifiers WalkModifiers(ContentSnapshot content, World world, EntityHandle entity) =>
+        HasComponent(world, entity)
+            ? WalkStep.Modifiers(content, world.Read<ActiveStatuses>(entity).Slots)
+            : default;
 
     /// <summary>Applies movement speed modifiers from active statuses to a base speed in units per tick.</summary>
-    public static int ScaleMoveSpeed(ContentSnapshot content, World world, EntityHandle entity, int baseSpeed)
-    {
-        if (baseSpeed <= 0)
-        {
-            return 0;
-        }
-
-        var bonus = MoveSpeedPercentBonus(content, world, entity);
-        if (bonus == 0)
-        {
-            return baseSpeed;
-        }
-
-        var scaled = (long)baseSpeed * (100 + bonus) / 100;
-        return (int)Math.Clamp(scaled, 1, int.MaxValue);
-    }
+    public static int ScaleMoveSpeed(ContentSnapshot content, World world, EntityHandle entity, int baseSpeed) =>
+        WalkStep.Speed(baseSpeed, WalkModifiers(content, world, entity));
 
     /// <summary>Returns whether <paramref name="entity"/> has an active status matching key or category and stack count.</summary>
     public static bool HasStatus(

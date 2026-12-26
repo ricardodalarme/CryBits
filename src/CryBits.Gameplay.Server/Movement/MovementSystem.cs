@@ -1,24 +1,25 @@
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Maps;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Statuses;
-using CryBits.Gameplay.Server.Party;
 using CryBits.Content.Catalogs;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
-using CryBits.Gameplay.Shared.Events;
-using CryBits.Gameplay.Server.Conditions;
-using CryBits.Simulation.Ecs;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
-using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Variables;
-using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Gameplay.Server.Conditions;
 using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Statuses;
+using CryBits.Gameplay.Server.Variables;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.Maps;
+using CryBits.Gameplay.Shared.Movement;
+using CryBits.Gameplay.Shared.Statuses;
+using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Movement;
 
@@ -317,18 +318,8 @@ public sealed class MovementSystem : ISystem
             walls = _eventWalls.Set(new MapWalls(_collision!, position.Map), context.Content, world.Read<EventViews>(handle));
         }
 
-        var result = FreeMovementKernel.Move(
-            walls,
-            position.World,
-            CharacterBody.Box,
-            heading,
-            speed,
-            CharacterBody.CornerNudge);
-
-        var facing = StatusRules.HasRestriction(context.Content, world, handle, CryBits.Content.Definitions.StatusRestriction.CannotTurn)
-            ? Direction.None
-            : heading.Facing;
-        var next = position with { World = result.Position, Facing = facing == Direction.None ? position.Facing : facing };
+        var next = WalkStep.Move(
+            walls, position, heading, speed, StatusRules.WalkModifiers(context.Content, world, handle));
         if (next == position)
         {
             return false;

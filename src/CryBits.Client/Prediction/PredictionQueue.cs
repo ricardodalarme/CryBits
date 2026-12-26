@@ -1,4 +1,5 @@
 using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.Movement;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
 using CryBits.Client.Commands;
@@ -28,6 +29,7 @@ public sealed class PredictionQueue
     private readonly EntityHandle _actor;
     private readonly IWallGrid _walls;
     private readonly MovementRules _rules;
+    private readonly Func<WalkModifiers>? _modifiers;
     private readonly List<PendingCommand> _unacked = [];
     private readonly int _correctionThresholdUnits;
     private readonly int _correctionDurationMilliseconds;
@@ -44,13 +46,15 @@ public sealed class PredictionQueue
     /// <param name="rules">The movement speeds.</param>
     /// <param name="correctionThresholdUnits">The smallest error that is smoothed.</param>
     /// <param name="correctionDurationMilliseconds">How long smoothing takes.</param>
+    /// <param name="modifiers">What the character's statuses change about walking right now.</param>
     public PredictionQueue(
         EntityHandle actor,
         in Position start,
         IWallGrid walls,
         in MovementRules rules,
         int correctionThresholdUnits = DefaultCorrectionThresholdUnits,
-        int correctionDurationMilliseconds = DefaultCorrectionDurationMilliseconds)
+        int correctionDurationMilliseconds = DefaultCorrectionDurationMilliseconds,
+        Func<WalkModifiers>? modifiers = null)
     {
         ArgumentNullException.ThrowIfNull(walls);
         ArgumentOutOfRangeException.ThrowIfNegative(correctionThresholdUnits);
@@ -64,6 +68,7 @@ public sealed class PredictionQueue
         _actor = actor;
         _walls = walls;
         _rules = rules;
+        _modifiers = modifiers;
         _correctionThresholdUnits = correctionThresholdUnits;
         _correctionDurationMilliseconds = correctionDurationMilliseconds;
         _authoritative = start;
@@ -243,21 +248,18 @@ public sealed class PredictionQueue
 
     private Position Apply(in Position origin, in PendingCommand command)
     {
-        var heading = new Heading(command.Heading);
-        if (command.Heading == 0 || _walls is EventWalls { Held: true })
+        var modifiers = _modifiers?.Invoke() ?? default;
+        if (command.Heading == 0 || modifiers.CannotMove || _walls is EventWalls { Held: true })
         {
             return origin;
         }
 
-        var speed = command.Mode == MovementMode.Run ? _rules.RunUnitsPerTick : _rules.WalkUnitsPerTick;
-        var result = FreeMovementKernel.Move(
+        return WalkStep.Move(
             _walls,
-            origin.World,
-            CharacterBody.Box,
-            heading,
-            speed,
-            CharacterBody.CornerNudge);
-        return origin with { World = result.Position, Facing = heading.Facing };
+            origin,
+            new Heading(command.Heading),
+            WalkStep.Speed(_rules, command.Mode, modifiers),
+            modifiers);
     }
 
     private static bool IsNewer(uint candidate, uint reference) => unchecked((int)(candidate - reference)) > 0;

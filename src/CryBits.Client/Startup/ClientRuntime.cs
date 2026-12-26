@@ -1,13 +1,14 @@
-using CryBits.Gameplay.Shared.Events;
-using CryBits.Contracts.Common;
-using CryBits.Contracts.Movement;
 using CryBits.Client.Events;
 using CryBits.Client.Prediction;
 using CryBits.Client.Replication;
 using CryBits.Content.Catalogs;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.Movement;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
 
@@ -264,9 +265,15 @@ public sealed class ClientRuntime : IReplicaChangeSink
         var actor = new EntityHandle(local.WireId.Value, 1);
         _walls = new MapWalls(new MapCatalogCollision(content.Maps), start.Map);
         _eventWalls.Reset(_walls, held: false);
-        _prediction = new PredictionQueue(actor, start, _eventWalls, content.Rules.Movement);
+        _prediction = new PredictionQueue(
+            actor, start, _eventWalls, content.Rules.Movement, modifiers: LocalWalkModifiers);
         _predictionRevision = content.Revision;
     }
+
+    private WalkModifiers LocalWalkModifiers() =>
+        _content is not null && Synchronizer.World.TryGet(Synchronizer.LocalPlayerKey, out ReplicaEntity? local)
+            ? WalkStep.Modifiers(_content(), local.ActiveStatuses.AsSpan())
+            : default;
 
     /// <inheritdoc />
     void IReplicaChangeSink.OnReplicaReset()
