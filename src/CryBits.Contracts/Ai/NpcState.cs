@@ -9,8 +9,7 @@ namespace CryBits.Contracts.Ai;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The component holds a process-local <see cref="EntityHandle"/>, so it is server-only and never
-/// replicated. <see cref="EntityHandle.None"/> is the explicit "no target" sentinel: construct the
+/// Clients receive only <see cref="Definition"/>: the target handle and spawn timers stay on the server. <see cref="EntityHandle.None"/> is the explicit "no target" sentinel: construct the
 /// component with it instead of relying on <c>default</c>.
 /// </para>
 /// <para>
@@ -28,8 +27,11 @@ public readonly record struct NpcState(
     ContentId<NpcDefinition> Definition,
     EntityHandle Target,
     int SpawnIndex,
-    long RespawnTick)
+    long RespawnTick) : IClientForm<NpcState>
 {
+    /// <summary>Clients learn only which NPC it is.</summary>
+    public static NpcState ForClients(NpcState value) => new(value.Definition, EntityHandle.None, -1, 0);
+
     /// <summary>Gets a value indicating whether this NPC currently has a target.</summary>
     /// <remarks>
     /// This is the only correct "has a target" test: <c>default(EntityHandle)</c> is a valid handle, so a

@@ -19,8 +19,8 @@ namespace CryBits.Contracts.GroundItems;
 /// despawns the entity on that tick.
 /// </para>
 /// <para>
-/// The component is replicated but not persistent: a client renders the stack from the spawn record, and a
-/// server restart does not restore a transient ground item.
+/// Clients receive <see cref="Item"/> and <see cref="Amount"/> only. A server restart does not restore a
+/// transient ground item.
 /// </para>
 /// </remarks>
 /// <param name="Item">The item definition held by the stack.</param>
@@ -34,8 +34,11 @@ public readonly record struct GroundItem(
     int Amount,
     long DespawnTick,
     EntityKey Owner = default,
-    long OwnedUntilTick = 0)
+    long OwnedUntilTick = 0) : IClientForm<GroundItem>
 {
+    /// <summary>Clients learn only what lies there; expiry and ownership stay on the server.</summary>
+    public static GroundItem ForClients(GroundItem value) => new(value.Item, value.Amount, 0);
+
     /// <summary>Gets a value indicating whether this stack has expired at a tick.</summary>
     /// <param name="tick">The tick to test against.</param>
     /// <returns>

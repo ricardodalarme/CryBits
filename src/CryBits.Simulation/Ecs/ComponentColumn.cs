@@ -25,6 +25,10 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
 {
     private const int MinimumCapacity = 4;
 
+    // Found once per type; null when clients see the whole value.
+    private static readonly Func<T, T>? ForClients = typeof(T)
+        .GetMethod(nameof(IClientForm<>.ForClients), [typeof(T)])?.CreateDelegate<Func<T, T>>();
+
     private readonly ushort _id;
     private int[] _sparse;
     private EntityHandle[] _owners;
@@ -59,8 +63,17 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
     /// <inheritdoc />
     public bool EveryPlayer { get; }
 
-    void IComponentColumn.WriteBytes(EntityHandle handle, IBufferWriter<byte> writer) =>
-        writer.Write(ComponentBytes.Of(in Read(handle)));
+    void IComponentColumn.WriteBytes(EntityHandle handle, IBufferWriter<byte> writer)
+    {
+        if (ForClients is null)
+        {
+            writer.Write(ComponentBytes.Of(in Read(handle)));
+            return;
+        }
+
+        var seen = ForClients(Read(handle));
+        writer.Write(ComponentBytes.Of(in seen));
+    }
 
     void IComponentColumn.AddDefault(World world, EntityHandle handle) => world.Add(handle, default(T));
 

@@ -67,3 +67,14 @@ public sealed class DefinitionAttribute(string name) : Attribute
     /// <summary>The <c>module.thing</c> name.</summary>
     public string Name => name;
 }
+
+/// <summary>
+/// A component that clients see only in part. Clients receive <see cref="ForClients"/> of the value, so fields
+/// the server keeps to itself must be cleared there.
+/// </summary>
+public interface IClientForm<TSelf>
+    where TSelf : unmanaged, IClientForm<TSelf>
+{
+    /// <summary>Returns the value without what clients must not learn.</summary>
+    static abstract TSelf ForClients(TSelf value);
+}
