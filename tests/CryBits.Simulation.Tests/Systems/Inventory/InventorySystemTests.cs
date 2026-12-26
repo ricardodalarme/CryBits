@@ -216,6 +216,24 @@ public sealed class InventorySystemTests
     }
 
     /// <summary>Builds a zone with the standard fixture content.</summary>
+
+    /// <summary>A game's bag size limits where a stack can be moved.</summary>
+    [Fact]
+    public void Moving_past_the_end_of_the_bag_is_rejected()
+    {
+        var zone = Zone();
+        var player = zone.AddPlayer(
+            1,
+            new TilePosition(1, 1),
+            inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
+
+        zone.AddCommand(new MoveItemCommand(player, 1, 0, 30, 1));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        AssertRejected(zone, CommandRejectionReason.InvalidState);
+        Assert.Equal(1, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
+    }
+
     private static InventoryZone Zone(StubReservations? reservations = null) =>
         InventoryTestKit.NewZone(InventoryTestKit.NewContent(), reservations);
 

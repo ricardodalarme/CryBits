@@ -39,8 +39,15 @@ internal static class QuestHandIn
 
         if (nextLog is { } log)
         {
-            using var write = world.Write<QuestLog>(actor);
-            write.Value = log;
+            if (world.Has<QuestLog>(actor))
+            {
+                using var write = world.Write<QuestLog>(actor);
+                write.Value = log;
+            }
+            else
+            {
+                world.Add(actor, log);
+            }
         }
 
         if (experience > 0)
@@ -63,13 +70,12 @@ internal static class QuestHandIn
         nextLog = default;
         reason = CommandRejectionReason.InvalidState;
 
-        if (QuestRules.State(world, context.Content, actor, quest, variables, parties, context.Tick, day) != QuestState.Available
-            || !world.Has<QuestLog>(actor))
+        if (QuestRules.State(world, context.Content, actor, quest, variables, parties, context.Tick, day) != QuestState.Available)
         {
             return false;
         }
 
-        var log = world.Read<QuestLog>(actor);
+        var log = world.Has<QuestLog>(actor) ? world.Read<QuestLog>(actor) : default;
         var slot = log.IndexOf(default);
         if (slot < 0 || slot >= context.Content.Rules.Sizes.QuestSlots)
         {

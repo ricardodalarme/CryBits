@@ -210,6 +210,20 @@ public sealed class DialogueSystemTests
         Assert.Equal(DialogueQuestTestKit.ActiveGreetingNode, zone.World.Read<DialogueSession>(player).Node);
     }
 
+    [Fact]
+    public void The_first_accepted_quest_adds_the_log()
+    {
+        var zone = new DialogueQuestZone(DialogueQuestTestKit.NewContent());
+        var player = zone.AddPlayer(1, new TilePosition(1, 1));
+        var speaker = zone.AddNpc(2, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
+
+        zone.World.Remove<QuestLog>(player);
+        Interact(zone, player, speaker, tick: 1);
+        Choose(zone, player, DialogueQuestTestKit.GreetNode, DialogueQuestTestKit.AcceptKillChoice, tick: 2);
+
+        Assert.True(zone.World.Read<QuestLog>(player).IndexOf(DialogueQuestTestKit.KillQuest) >= 0);
+    }
+
     /// <summary>Choices with a stale node, an unknown index, or an unsatisfied condition are rejected.</summary>
     [Fact]
     public void Choices_validate_node_index_and_conditions()

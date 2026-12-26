@@ -27,12 +27,12 @@ public static class QuestRules
         TickContext? tick = null,
         IGameDay? day = null)
     {
-        if (!world.Has<QuestLog>(actor) || !content.Definitions.Get<QuestDefinition>().TryGet(id, out var quest))
+        if (!content.Definitions.Get<QuestDefinition>().TryGet(id, out var quest))
         {
             return QuestState.Locked;
         }
 
-        var log = world.Read<QuestLog>(actor);
+        var log = world.Has<QuestLog>(actor) ? world.Read<QuestLog>(actor) : default;
         var slot = log.IndexOf(id);
         if (slot >= 0)
         {

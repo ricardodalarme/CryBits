@@ -190,7 +190,8 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 & zone.World.Add(handle, default(ShopSession))
                 & zone.World.Add(handle, default(ZoneTransfer))
                 & zone.World.Add(handle, default(DialogueSession))
-                & zone.World.Add(handle, components.QuestLog)
+                // A character with no quests carries no log; the first quest adds it.
+                & (components.QuestLog == default || zone.World.Add(handle, components.QuestLog))
                 & zone.World.Add(handle, new AttackState(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks))
                 & zone.World.Add(handle, BuildCustomVitals(content, spawn))
                 & zone.World.Add(handle, new MapAreaContact(0))
