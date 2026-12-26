@@ -17,7 +17,6 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Variables;
-using EquipmentSystemType = CryBits.Simulation.Systems.Equipment.EquipmentSystem;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Systems.Shops;
@@ -61,6 +60,7 @@ namespace CryBits.Simulation.Systems.Shops;
 /// </para>
 /// </remarks>
 [System(
+    Name = "rpg.shops",
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(ShopSession),
@@ -71,7 +71,7 @@ namespace CryBits.Simulation.Systems.Shops;
         typeof(VitalsComponent),
     ],
     Writes = [typeof(InventoryState), typeof(ShopSession)],
-    After = [typeof(EquipmentSystemType)],
+    RunsAfter = ["rpg.equipment"],
     Cadence = 1)]
 public sealed class ShopSystem : ISystem
 {

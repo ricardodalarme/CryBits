@@ -3,8 +3,6 @@ using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
-using HotbarSystemType = CryBits.Simulation.Systems.Hotbar.HotbarSystem;
-using InventorySystemType = CryBits.Simulation.Systems.Inventory.InventorySystem;
 using MovementComponent = CryBits.Contracts.Components.Movement;
 using CombatComponent = CryBits.Contracts.Components.Combat;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
@@ -21,6 +19,7 @@ namespace CryBits.Simulation.Systems.Vitals;
 /// value down. Everything is a pure function of the tick number, so a replay produces the same pools.
 /// </remarks>
 [System(
+    Name = "rpg.custom_vitals",
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(CustomVitals),
@@ -32,7 +31,7 @@ namespace CryBits.Simulation.Systems.Vitals;
     Writes = [typeof(CustomVitals), typeof(VitalsComponent)],
     After = [typeof(VitalsRegenSystem)],
     RunsAfter = ["rpg.movement", "rpg.combat"],
-    Before = [typeof(HotbarSystemType), typeof(InventorySystemType)],
+    RunsBefore = ["rpg.hotbar", "rpg.inventory"],
     Cadence = 1)]
 public sealed class CustomVitalsSystem : ISystem
 {

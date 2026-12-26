@@ -69,7 +69,7 @@ namespace CryBits.Simulation.Systems.Events;
         typeof(EventViews), typeof(Position), typeof(ShopSession), typeof(HiddenNpcs), typeof(QuestLog),
         typeof(InventoryState), typeof(Appearance), typeof(NameStyle), typeof(TextValues),
     ],
-    After = [typeof(MapAreaSystem), typeof(DialogueSystem), typeof(CombatSystem), typeof(CustomVitalsSystem), typeof(LevelRewardSystem)],
+    RunsAfter = ["rpg.map_area", "rpg.dialogue", "rpg.combat", "rpg.custom_vitals", "rpg.level_rewards"],
     Before = [typeof(EffectSystem)],
     Cadence = 1)]
 public sealed partial class EventSystem : ISystem

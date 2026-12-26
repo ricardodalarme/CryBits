@@ -13,7 +13,6 @@ using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Variables;
 using MapAreaContact = CryBits.Contracts.Components.MapAreaContact;
 using MovementSystemType = CryBits.Simulation.Systems.Movement.MovementSystem;
-using CombatSystemType = CryBits.Simulation.Systems.Combat.CombatSystem;
 
 namespace CryBits.Simulation.Systems.Movement;
 
@@ -28,11 +27,12 @@ namespace CryBits.Simulation.Systems.Movement;
 /// <see cref="MapAreaEnteredEvent"/> for the event system.
 /// </remarks>
 [System(
+    Name = "rpg.map_area",
     Phase = SystemPhase.Simulation,
     Reads = [typeof(Position), typeof(MapAreaContact), typeof(PlayerProfile)],
     Writes = [typeof(Position), typeof(ZoneTransfer), typeof(MapAreaContact)],
     After = [typeof(MovementSystemType)],
-    Before = [typeof(CombatSystemType)],
+    RunsBefore = ["rpg.combat"],
     Cadence = 1)]
 public sealed class MapAreaSystem : ISystem
 {

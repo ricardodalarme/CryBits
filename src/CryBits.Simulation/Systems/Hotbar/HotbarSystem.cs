@@ -5,7 +5,6 @@ using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using InventorySystemType = CryBits.Simulation.Systems.Inventory.InventorySystem;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
 namespace CryBits.Simulation.Systems.Hotbar;
@@ -46,6 +45,7 @@ namespace CryBits.Simulation.Systems.Hotbar;
 /// </para>
 /// </remarks>
 [System(
+    Name = "rpg.hotbar",
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(HotbarState),
@@ -54,8 +54,8 @@ namespace CryBits.Simulation.Systems.Hotbar;
         typeof(VitalsComponent),
     ],
     Writes = [typeof(HotbarState)],
-    After = [typeof(Vitals.VitalsRegenSystem)],
-    Before = [typeof(InventorySystemType)],
+    RunsAfter = ["rpg.vitals_regen"],
+    RunsBefore = ["rpg.inventory"],
     Cadence = 1)]
 public sealed class HotbarSystem : ISystem
 {

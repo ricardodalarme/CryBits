@@ -63,7 +63,7 @@ namespace CryBits.Simulation.Systems.Combat;
         typeof(Casting),
     ],
     Writes = [typeof(VitalsComponent), typeof(CombatComponent), typeof(Position), typeof(ActiveStatuses), typeof(Casting)],
-    After = [typeof(Movement.MovementSystem)],
+    RunsAfter = ["rpg.movement"],
     Cadence = 1)]
 public sealed class CombatSystem : ISystem
 {

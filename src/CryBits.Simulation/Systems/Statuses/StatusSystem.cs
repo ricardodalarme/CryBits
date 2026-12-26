@@ -21,6 +21,7 @@ namespace CryBits.Simulation.Systems.Statuses;
 /// expires timed statuses, fires periodic damage/healing pulses, and cleans up expired DR windows.
 /// </summary>
 [System(
+    Name = "rpg.statuses",
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(NpcMind),

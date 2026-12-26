@@ -32,6 +32,7 @@ namespace CryBits.Simulation.Systems.Progression;
 /// </para>
 /// </remarks>
 [System(
+    Name = "rpg.progression",
     Phase = SystemPhase.PostSimulation,
     Reads = [
         typeof(ProgressionComponent),

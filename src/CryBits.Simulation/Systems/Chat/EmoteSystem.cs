@@ -18,11 +18,8 @@ namespace CryBits.Simulation.Systems.Chat;
         typeof(PlayerProfile), typeof(Appearance),
     ],
     Writes = [typeof(Emote)],
-    After = [
-        typeof(ChatSystem),
-        typeof(CryBits.Simulation.Systems.Movement.MovementSystem),
-        typeof(CryBits.Simulation.Systems.Combat.CombatSystem),
-    ],
+    After = [typeof(ChatSystem)],
+    RunsAfter = ["rpg.movement", "rpg.combat"],
     Cadence = 1)]
 public sealed class EmoteSystem : ISystem
 {

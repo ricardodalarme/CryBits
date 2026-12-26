@@ -93,7 +93,7 @@ public sealed partial class FeatureLayerTests
             .Select(file => (
                 Feature: Path.GetRelativePath(systems, file).Split(Path.DirectorySeparatorChar)[0],
                 Name: Path.GetFileName(file),
-                Code: CommentsAndStrings().Replace(File.ReadAllText(file), string.Empty)))
+                Code: Qualifier().Replace(CommentsAndStrings().Replace(File.ReadAllText(file), string.Empty), string.Empty)))
             .ToArray();
 
         var unknown = files.Select(file => file.Feature).Where(feature => !Layers.ContainsKey(feature)).Distinct().ToArray();
@@ -120,6 +120,10 @@ public sealed partial class FeatureLayerTests
 
         return links;
     }
+
+    // "Movement.MovementSystem" and its full name are the type itself, not a member of something.
+    [GeneratedRegex(@"(?:CryBits\.Simulation\.Systems\.|(?<![\w.]))(?:Ai|Chat|Combat|Common|Death|Dialogues|Equipment|Events|GroundItems|Hotbar|Inventory|Maps|Movement|Progression|Quests|Shops|Spawning|Spells|Statuses|Vitals)\.(?=[A-Z])")]
+    private static partial Regex Qualifier();
 
     [GeneratedRegex("""//[^\n]*|"(\\.|[^"\\\n])*" """, RegexOptions.IgnorePatternWhitespace)]
     private static partial Regex CommentsAndStrings();

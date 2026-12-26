@@ -64,15 +64,10 @@ namespace CryBits.Simulation.Systems.Chat;
 /// </para>
 /// </remarks>
 [System(
+    Name = "rpg.chat",
     Phase = SystemPhase.Simulation,
     Reads = [typeof(PlayerProfile), typeof(Position), typeof(VitalsComponent), typeof(Appearance)],
-    After = [
-        typeof(CryBits.Simulation.Systems.Movement.MovementSystem),
-        typeof(CryBits.Simulation.Systems.Combat.CombatSystem),
-        typeof(CryBits.Simulation.Systems.Vitals.VitalsRegenSystem),
-        typeof(CryBits.Simulation.Systems.Inventory.InventorySystem),
-        typeof(CryBits.Simulation.Systems.Equipment.EquipmentSystem),
-    ],
+    RunsAfter = ["rpg.movement", "rpg.combat", "rpg.vitals_regen", "rpg.inventory", "rpg.equipment"],
     Cadence = 1)]
 public sealed class ChatSystem : ISystem
 {

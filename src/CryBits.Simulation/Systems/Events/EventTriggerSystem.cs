@@ -28,7 +28,8 @@ namespace CryBits.Simulation.Systems.Events;
         typeof(EventViews), typeof(VitalsComponent), typeof(ProgressionComponent), typeof(InventoryState),
         typeof(EquipmentState), typeof(QuestLog), typeof(NpcState),
     ],
-    After = [typeof(QuestSystem), typeof(TradeSystem)],
+    After = [typeof(TradeSystem)],
+    RunsAfter = ["rpg.quests"],
     Cadence = 1)]
 public sealed class EventTriggerSystem : ISystem
 {

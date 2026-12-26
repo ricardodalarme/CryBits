@@ -50,6 +50,7 @@ namespace CryBits.Simulation.Systems.Spawning;
 /// </para>
 /// </remarks>
 [System(
+    Name = "rpg.npc_respawn",
     Phase = SystemPhase.PostSimulation,
     Reads = [
         typeof(NpcState),
@@ -71,7 +72,7 @@ namespace CryBits.Simulation.Systems.Spawning;
         typeof(NpcMind),
         typeof(Spellbook),
     ],
-    After = [typeof(Death.DeathSystem)],
+    RunsAfter = ["rpg.death"],
     Cadence = 1)]
 public sealed class NpcRespawnSystem : ISystem
 {

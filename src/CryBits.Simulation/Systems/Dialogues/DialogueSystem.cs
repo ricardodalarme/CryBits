@@ -59,8 +59,8 @@ namespace CryBits.Simulation.Systems.Dialogues;
         typeof(InventoryState),
         typeof(ShopSession),
     ],
-    After = [typeof(ShopSystem)],
-    Before = [typeof(ChatSystem)],
+    RunsAfter = ["rpg.shops"],
+    RunsBefore = ["rpg.chat"],
     Cadence = 1)]
 public sealed class DialogueSystem : ISystem
 {

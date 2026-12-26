@@ -8,7 +8,6 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Inventory;
-using InventorySystemType = CryBits.Simulation.Systems.Inventory.InventorySystem;
 using CombatComponent = CryBits.Contracts.Components.Combat;
 using ProgressionComponent = CryBits.Contracts.Components.Progression;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
@@ -55,6 +54,7 @@ namespace CryBits.Simulation.Systems.Equipment;
 /// </para>
 /// </remarks>
 [System(
+    Name = "rpg.equipment",
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(InventoryState),
@@ -65,7 +65,7 @@ namespace CryBits.Simulation.Systems.Equipment;
         typeof(CombatComponent),
     ],
     Writes = [typeof(InventoryState), typeof(EquipmentState), typeof(VitalsComponent)],
-    After = [typeof(InventorySystemType)],
+    RunsAfter = ["rpg.inventory"],
     Cadence = 1)]
 public sealed class EquipmentSystem : ISystem
 {

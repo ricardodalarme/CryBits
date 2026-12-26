@@ -48,7 +48,7 @@ namespace CryBits.Simulation.Systems.Ai;
     ],
     Writes = [typeof(NpcState), typeof(PathFollow), typeof(NpcMind), typeof(VitalsComponent)],
     After = [typeof(AggroSystem)],
-    Before = [typeof(CryBits.Simulation.Systems.Movement.MovementSystem)],
+    RunsBefore = ["rpg.movement"],
     Cadence = 1)]
 public sealed class NpcBrainSystem : ISystem
 {

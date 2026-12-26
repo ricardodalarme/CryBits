@@ -14,6 +14,7 @@ namespace CryBits.Simulation.Systems.Progression;
 /// next one. A reward whose items do not fit stays owed and is tried again every tick.
 /// </remarks>
 [System(
+    Name = "rpg.level_rewards",
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(PlayerProfile),
@@ -22,8 +23,7 @@ namespace CryBits.Simulation.Systems.Progression;
         typeof(PendingLevelReward),
     ],
     Writes = [typeof(ProgressionComponent), typeof(InventoryState), typeof(PendingLevelReward)],
-    After = [typeof(InventorySystem)],
-    RunsAfter = ["rpg.dialogue"],
+    RunsAfter = ["rpg.dialogue", "rpg.inventory"],
     Before = [typeof(EffectSystem)],
     Cadence = 1)]
 public sealed class LevelRewardSystem : ISystem
