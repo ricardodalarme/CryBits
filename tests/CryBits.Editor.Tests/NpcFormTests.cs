@@ -1,6 +1,7 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Services;
@@ -17,7 +18,7 @@ public sealed class NpcFormTests : IDisposable
     [Fact]
     public void Rules_attack_and_variation_survive_saving_and_reopening()
     {
-        var npcs = ProjectFolder.Open(_game).Snapshot.Definitions.Npcs.Items.ToArray();
+        var npcs = EditorProjects.Open(_game).Snapshot.Definitions.Npcs.Items.ToArray();
         var id = npcs[0].Id;
         var rare = npcs[1].Id;
 
@@ -60,13 +61,13 @@ public sealed class NpcFormTests : IDisposable
 
     private NpcDefinition Edit(ContentId<NpcDefinition> id, Action<DefinitionForm> change)
     {
-        var folder = ProjectFolder.Open(_game);
-        using var session = new EditorWorkspaceSession(folder.Snapshot, new FakeContentStore { BaseSnapshot = folder.Snapshot });
+        var folder = EditorProjects.Open(_game);
+        using var session = new ProjectSession(folder.Snapshot, new FakeContentStore { BaseSnapshot = folder.Snapshot });
         var form = new DefinitionForm(typeof(NpcDefinition), DefinitionFormRegistry.Default, session);
         form.LoadExisting(folder.Snapshot.Definitions.Npcs.Get(id));
         change(form);
         Assert.True(session.TryGetDraftSnapshot(out var draft));
         folder.Save(draft!);
-        return ProjectFolder.Open(_game).Snapshot.Definitions.Npcs.Get(id);
+        return EditorProjects.Open(_game).Snapshot.Definitions.Npcs.Get(id);
     }
 }

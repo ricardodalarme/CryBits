@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using Avalonia.Media.Imaging;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
@@ -8,7 +9,7 @@ using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Text;
 using CryBits.Editor.Rendering;
@@ -64,7 +65,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     private readonly ObservableCollection<string> _usageKinds = [];
     private readonly ObservableCollection<AssetChoice> _assets = [];
 
-    private IEditorWorkspaceSession? _session;
+    private IProjectSession? _session;
     private ContentSnapshot? _draft;
     private AssetUsageIndex _usageIndex = AssetUsageIndex.Build(ContentSnapshot.Empty);
     private TilesetListEntry? _selectedTileset;
@@ -275,7 +276,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     /// <summary>Attaches a workspace session and reloads the draft.</summary>
     /// <param name="session">The session to edit through.</param>
     /// <exception cref="ArgumentNullException"><paramref name="session"/> is <see langword="null"/>.</exception>
-    public void AttachSession(IEditorWorkspaceSession session)
+    public void AttachSession(IProjectSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
         ObjectDisposedException.ThrowIf(_disposed, this);

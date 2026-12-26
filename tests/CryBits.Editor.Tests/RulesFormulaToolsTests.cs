@@ -1,6 +1,6 @@
 using Avalonia.Headless;
 using CryBits.Editor.Composition;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Rules;
 using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
@@ -72,7 +72,7 @@ public sealed class RulesFormulaToolsTests : IDisposable
         Assert.False(shell.UndoCommand.CanExecute(null));
 
         // Valid formula updates test box, level curve, stages, and saves.
-        var starter = ProjectFolder.Open(_game).Snapshot;
+        var starter = EditorProjects.Open(_game).Snapshot;
         var beforeLast = rules.CurvePoints.Count > 0 ? rules.CurvePoints[^1].Value : 0;
 
         rules.TestLevel = 5;
@@ -97,7 +97,7 @@ public sealed class RulesFormulaToolsTests : IDisposable
         await shell.SaveAsync(ct);
         Assert.Equal("Saved.", shell.StatusMessage);
 
-        var reopened = ProjectFolder.Open(_game).Snapshot;
+        var reopened = EditorProjects.Open(_game).Snapshot;
         Assert.Equal("base + level * 4 + party.size * 2", reopened.Rules.Combat.DamageFormula);
         window.Close();
     });

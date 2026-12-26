@@ -3,7 +3,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Workspace.Documents;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Tilesets;
@@ -85,7 +85,7 @@ public sealed class ProjectFolderTests : IDisposable
         await shell.SaveAsync(ct);
         Assert.Equal("Saved.", shell.StatusMessage);
         Assert.Contains("\"price\": 40", File.ReadAllText(PotionFile));
-        var assets = ProjectFolder.Open(Game).Snapshot.Assets.Items;
+        var assets = EditorProjects.Open(Game).Snapshot.Assets.Items;
         Assert.Equal(2, assets.Count(asset => asset.Frames.Length == 12));
         Assert.Single(assets, asset => asset.Kind == AssetKind.Sound);
     });
@@ -167,12 +167,12 @@ public sealed class ProjectFolderTests : IDisposable
         var second = Path.Combine(Game, "localization", "more.json");
         File.WriteAllText(second, "{\n  \"locale\": \"en\",\n  \"entries\": { \"a\": \"A\", \"b\": \"B\" }\n}\n");
         var untouched = File.ReadAllText(first);
-        var folder = ProjectFolder.Open(Game);
+        var folder = EditorProjects.Open(Game);
 
         folder.Save(With(folder.Snapshot, "en", ("a", "changed"), ("b", null)));
 
         Assert.Equal(untouched, File.ReadAllText(first));
-        var reopened = ProjectFolder.Open(Game).Snapshot.Localization;
+        var reopened = EditorProjects.Open(Game).Snapshot.Localization;
         Assert.Equal("changed", reopened.Get(new LocalizationKey("a")));
         Assert.False(reopened.TryGet(new LocalizationKey("b"), out _));
     });
@@ -185,12 +185,12 @@ public sealed class ProjectFolderTests : IDisposable
         var taken = Path.Combine(Game, "localization", "fr.json");
         var german = "{ \"locale\": \"de\", \"entries\": { \"a\": \"A\" } }";
         File.WriteAllText(taken, german);
-        var folder = ProjectFolder.Open(Game);
+        var folder = EditorProjects.Open(Game);
 
         folder.Save(With(folder.Snapshot, "fr", ("a", "Ah")));
 
         Assert.Equal(german, File.ReadAllText(taken));
-        Assert.Equal("Ah", ProjectFolder.Open(Game).Snapshot.Localization.Get(new LocalizationKey("a"), "fr"));
+        Assert.Equal("Ah", EditorProjects.Open(Game).Snapshot.Localization.Get(new LocalizationKey("a"), "fr"));
     });
 
     private static ContentSnapshot With(ContentSnapshot snapshot, string locale, params (string Key, string? Text)[] changes)

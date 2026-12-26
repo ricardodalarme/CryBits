@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline.Folders;
@@ -44,7 +45,7 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
     private readonly EditorAssetImageSource _images;
     private readonly ObservableCollection<SheetEntry> _sheets = [];
     private readonly ObservableCollection<string> _clips = [];
-    private IEditorWorkspaceSession? _session;
+    private IProjectSession? _session;
     private AssetCatalog _assets = AssetCatalog.Empty;
     private int _tileSize = 32;
     private SheetEntry? _selected;
@@ -287,7 +288,7 @@ public sealed partial class AnimationsViewModel : EditorModuleViewModel
     }
 
     /// <summary>Follows a newly opened game.</summary>
-    public void AttachSession(IEditorWorkspaceSession session)
+    public void AttachSession(IProjectSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
         DetachSession();

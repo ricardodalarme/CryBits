@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Tests;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Workspace;
@@ -15,7 +16,7 @@ public sealed class WorkspaceLocalizationTests
         var key = new LocalizationKey("item.only");
         var snapshot = WorkspaceTestData.SnapshotWithLocalization(
             WorkspaceTestData.LocalizationSet("en", ("en", key, "Text")));
-        var workspace = ContentWorkspace.Open(snapshot);
+        var workspace = new ProjectSession(snapshot);
 
         workspace.Apply(new SetLocalizationEdit("en", key, Value: null));
 
@@ -35,7 +36,7 @@ public sealed class WorkspaceLocalizationTests
                 "en",
                 ("en", key, "Text"),
                 ("pt-BR", key, "Texto")));
-        var workspace = ContentWorkspace.Open(snapshot);
+        var workspace = new ProjectSession(snapshot);
 
         workspace.Apply(new SetLocalizationEdit("pt-BR", key, Value: null));
 
@@ -54,7 +55,7 @@ public sealed class WorkspaceLocalizationTests
                 "en",
                 ("en", key, "Text"),
                 ("pt-BR", key, "Texto")));
-        var workspace = ContentWorkspace.Open(snapshot);
+        var workspace = new ProjectSession(snapshot);
 
         workspace.Apply(new SetLocalizationEdit("en", key, Value: null));
 

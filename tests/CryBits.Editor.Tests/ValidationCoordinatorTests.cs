@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Validation;
 using CryBits.Editor.Services;
 using Xunit;
@@ -132,7 +133,7 @@ public sealed class ValidationCoordinatorTests
     private static async Task<WorkspaceValidationResult> ValidationResultAsync()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
+        using var session = new ProjectSession(EditorTestData.EmptyBase(), gateway);
         return await session.ValidateAsync(TestContext.Current.CancellationToken);
     }
 }

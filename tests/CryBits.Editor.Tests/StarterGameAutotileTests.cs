@@ -1,8 +1,9 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
 using CryBits.Core.Math;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Tilesets;
 using CryBits.Editor.Rendering;
@@ -23,7 +24,7 @@ public sealed class StarterGameAutotileTests : IDisposable
     [Fact]
     public void Starter_game_water_tileset_carries_a_sixteen_tile_autotile()
     {
-        var folder = ProjectFolder.Open(_game);
+        var folder = EditorProjects.Open(_game);
 
         var water = folder.Snapshot.Definitions.Tilesets.Items.Single(
             static tileset => tileset.Name.Value == "tileset.water.name");
@@ -37,9 +38,9 @@ public sealed class StarterGameAutotileTests : IDisposable
     [Fact]
     public void Painting_water_in_the_starter_game_resolves_edges_and_saves()
     {
-        var folder = ProjectFolder.Open(_game);
+        var folder = EditorProjects.Open(_game);
         var store = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(folder.Snapshot, store);
+        using var session = new ProjectSession(folder.Snapshot, store);
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
         module.Explorer.SelectedIndex = module.Explorer.Choices.ToList().IndexOf("Clearing village");
@@ -96,7 +97,7 @@ public sealed class StarterGameAutotileTests : IDisposable
 
         // Saving writes the map and the tileset rule, and reopening keeps both.
         folder.Save(draft);
-        var reopened = ProjectFolder.Open(_game);
+        var reopened = EditorProjects.Open(_game);
         var reopenedWater = reopened.Snapshot.Definitions.Tilesets.Items.Single(
             static tileset => tileset.Name.Value == "tileset.water.name");
         Assert.Equal(AutotileLayout.Sixteen, Assert.Single(reopenedWater.Autotiles).Layout);
@@ -108,8 +109,8 @@ public sealed class StarterGameAutotileTests : IDisposable
     [Fact]
     public void Tileset_editor_lists_the_water_autotile()
     {
-        var folder = ProjectFolder.Open(_game);
-        using var session = new EditorWorkspaceSession(folder.Snapshot, new FakeContentStore());
+        var folder = EditorProjects.Open(_game);
+        using var session = new ProjectSession(folder.Snapshot, new FakeContentStore());
         using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
         module.AttachSession(session);
 

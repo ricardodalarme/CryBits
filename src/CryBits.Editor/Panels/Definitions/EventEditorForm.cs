@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Text.RegularExpressions;
@@ -33,7 +34,7 @@ public sealed partial class EventEditorForm : ViewModelBase
 
     private readonly DefinitionForm _rules = new(typeof(ItemDefinition));
     private readonly Func<AssetId, string?>? _assetName;
-    private IEditorWorkspaceSession? _session;
+    private IProjectSession? _session;
     private ContentSnapshot? _draft;
     private EventDefinition? _event;
     private bool _isNew;
@@ -583,7 +584,7 @@ public sealed partial class EventEditorForm : ViewModelBase
     public RelayCommand AddChoiceCommand { get; }
 
     /// <summary>Attaches or detaches a workspace session.</summary>
-    public void AttachSession(IEditorWorkspaceSession? session)
+    public void AttachSession(IProjectSession? session)
     {
         _session = session;
         if (session is not null && session.TryGetDraftSnapshot(out var snapshot))

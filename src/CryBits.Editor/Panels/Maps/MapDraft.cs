@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
@@ -33,7 +34,7 @@ public sealed class MapDraft
     /// <summary>What to call a file in the pickers.</summary>
     public Func<AssetId, string?>? AssetName { get; set; }
 
-    internal IEditorWorkspaceSession? Session { get; private set; }
+    internal IProjectSession? Session { get; private set; }
 
     internal ImmutableArray<MapContent> Maps { get; private set; } = [];
 
@@ -121,7 +122,7 @@ public sealed class MapDraft
 
     internal int IndexOfMap(MapId id) => MapIds.IndexOf(id);
 
-    internal void Attach(IEditorWorkspaceSession session)
+    internal void Attach(IProjectSession session)
     {
         if (!ReferenceEquals(Session, session))
         {

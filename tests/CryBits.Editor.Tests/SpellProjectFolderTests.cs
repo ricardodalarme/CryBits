@@ -1,5 +1,6 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Definitions;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions.Forms;
@@ -18,7 +19,7 @@ public sealed class SpellProjectFolderTests : IDisposable
     public async Task A_spell_is_created_changed_and_removed_across_reopening()
     {
         var id = new ContentId<SpellDefinition>(Guid.Parse("e2201000-0000-4000-8000-0000000000fe"));
-        var statuses = ProjectFolder.Open(_game).Snapshot.Definitions.Statuses.Items.Count;
+        var statuses = EditorProjects.Open(_game).Snapshot.Definitions.Statuses.Items.Count;
 
         await Save(spells => new AddDefinitionEdit<SpellDefinition>(spells[0] with { Id = id, Key = "ice_shard" }));
         var created = Assert.Single(Spells(), spell => spell.Id == id);
@@ -33,14 +34,14 @@ public sealed class SpellProjectFolderTests : IDisposable
         await Save(_ => new RemoveDefinitionEdit<SpellDefinition>(id));
         await Save(_ => new RemoveDefinitionEdit<SpellDefinition>(dash.Id));
         Assert.DoesNotContain(Spells(), spell => spell.Id == id || spell.Id == dash.Id);
-        Assert.Equal(statuses, ProjectFolder.Open(_game).Snapshot.Definitions.Statuses.Items.Count);
+        Assert.Equal(statuses, EditorProjects.Open(_game).Snapshot.Definitions.Statuses.Items.Count);
     }
 
     [Fact]
     public void A_spell_without_a_projectile_or_a_sound_is_complete()
     {
-        var folder = ProjectFolder.Open(_game);
-        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        var folder = EditorProjects.Open(_game);
+        using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         var mend = Spells().Single(static spell => spell.Key == "mend") with { CastSound = AssetId.Empty };
         var form = new DefinitionForm(typeof(SpellDefinition), DefinitionFormRegistry.Default, session);
 
@@ -50,14 +51,14 @@ public sealed class SpellProjectFolderTests : IDisposable
     }
 
     private IReadOnlyList<SpellDefinition> Spells() =>
-        [.. ProjectFolder.Open(_game).Snapshot.Definitions.Spells.Items];
+        [.. EditorProjects.Open(_game).Snapshot.Definitions.Spells.Items];
 
     private async Task Save(Func<IReadOnlyList<SpellDefinition>, WorkspaceEdit> edit)
     {
-        var folder = ProjectFolder.Open(_game);
-        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        var folder = EditorProjects.Open(_game);
+        using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         session.Apply(edit(Spells()));
         var saved = await session.SaveAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(EditorSaveOutcome.Saved, saved.Outcome);
+        Assert.Equal(SaveOutcome.Saved, saved.Outcome);
     }
 }

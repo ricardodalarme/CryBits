@@ -1,9 +1,10 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
@@ -80,7 +81,7 @@ public sealed class ModuleDefinitionEditorTests
                 },
             ]));
         var snapshot = baseSnapshot.WithDefinitions(ores);
-        using var session = new EditorWorkspaceSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
+        using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
 
@@ -141,7 +142,7 @@ public sealed class ModuleDefinitionEditorTests
                 },
             ]));
         var snapshot = baseSnapshot.WithDefinitions(ores);
-        using var session = new EditorWorkspaceSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
+        using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
         var view = new DefinitionModuleView { DataContext = module };
@@ -197,7 +198,7 @@ public sealed class ModuleDefinitionEditorTests
                 },
             ]));
         var snapshot = baseSnapshot.WithDefinitions(ores);
-        using var session = new EditorWorkspaceSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
+        using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
         module.SelectedKind = module.Kinds.Single(candidate => candidate.RecordType == typeof(OreDefinition));
@@ -219,14 +220,14 @@ public sealed class ModuleDefinitionEditorTests
         var game = StarterGameCopy.CreateWithMiningModule();
         try
         {
-            var folder = ProjectFolder.Open(game);
+            var folder = EditorProjects.Open(game);
             var ores = folder.Snapshot.Definitions.Get<OreDefinition>();
             Assert.Equal(2, ores.Count);
             Assert.Equal(25, ores.Get(CopperId).Experience);
             Assert.Equal(250, ores.Get(IronId).Experience);
 
             var store = new ProjectFolderStore(folder);
-            using var session = new EditorWorkspaceSession(folder.Snapshot, store, folder.Effects);
+            using var session = new ProjectSession(folder.Snapshot, store, folder.Effects);
             using var module = new DefinitionEditorViewModel();
             module.AttachSession(session);
             module.SelectedKind = module.Kinds.Single(candidate => candidate.RecordType == typeof(OreDefinition));
@@ -245,14 +246,14 @@ public sealed class ModuleDefinitionEditorTests
             session.Redo();
 
             var result = await session.SaveAsync(TestContext.Current.CancellationToken);
-            Assert.Equal(EditorSaveOutcome.Saved, result.Outcome);
+            Assert.Equal(SaveOutcome.Saved, result.Outcome);
 
             var copperPath = Path.Combine(game, "definitions", "mygame.ore", "copper.json");
             var ironPath = Path.Combine(game, "definitions", "mygame.ore", "iron.json");
             Assert.Contains("\"experience\": 42", File.ReadAllText(copperPath), StringComparison.Ordinal);
             Assert.Contains("\"experience\": 250", File.ReadAllText(ironPath), StringComparison.Ordinal);
 
-            var reopened = ProjectFolder.Open(game).Snapshot.Definitions;
+            var reopened = EditorProjects.Open(game).Snapshot.Definitions;
             Assert.Equal(42, reopened.Get<OreDefinition>().Get(CopperId).Experience);
             Assert.Equal(250, reopened.Get<OreDefinition>().Get(IronId).Experience);
         }

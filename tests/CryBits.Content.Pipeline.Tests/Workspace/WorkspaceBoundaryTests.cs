@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Tests;
 using CryBits.Content.Tests.Validation;
 using CryBits.Content.Pipeline.Workspace;
@@ -14,7 +15,7 @@ public sealed class WorkspaceBoundaryTests
     [Fact]
     public void Assembly_has_no_forbidden_references()
     {
-        var references = typeof(ContentWorkspace).Assembly
+        var references = typeof(ProjectSession).Assembly
             .GetReferencedAssemblies()
             .Select(static reference => reference.Name ?? string.Empty)
             .ToArray();
@@ -55,7 +56,7 @@ public sealed class WorkspaceBoundaryTests
     public void Base_catalogs_are_immutable_across_edits()
     {
         var baseSnapshot = WorkspaceTestData.Snapshot();
-        var workspace = ContentWorkspace.Open(baseSnapshot);
+        var workspace = new ProjectSession(baseSnapshot);
         var item = baseSnapshot.Definitions.Items.Get(ValidationTestData.ItemId);
 
         workspace.Apply(

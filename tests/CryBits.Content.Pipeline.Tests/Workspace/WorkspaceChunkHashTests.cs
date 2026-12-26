@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Tests;
 using CryBits.Content.Maps;
 using CryBits.Content.Definitions;
@@ -47,7 +48,7 @@ public sealed class WorkspaceChunkHashTests
     public void Implicit_chunk_uses_the_map_revision()
     {
         var snapshot = WorkspaceTestData.SnapshotWithMapRevision(7);
-        var workspace = ContentWorkspace.Open(snapshot);
+        var workspace = new ProjectSession(snapshot);
         var coord = new ChunkCoord(1, 0);
 
         workspace.Apply(
@@ -78,7 +79,7 @@ public sealed class WorkspaceChunkHashTests
     public void Edited_chunk_uses_the_map_revision()
     {
         var snapshot = WorkspaceTestData.SnapshotWithMapRevision(9);
-        var workspace = ContentWorkspace.Open(snapshot);
+        var workspace = new ProjectSession(snapshot);
 
         workspace.Apply(
             new SetTileEdit(

@@ -1,9 +1,10 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Content.Validation;
 using CryBits.Core.Math;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Services;
@@ -224,7 +225,7 @@ public sealed class EventEditorTests : IDisposable
     {
         var images = new EditorAssetImageSource();
         images.Open(_game);
-        var folder = ProjectFolder.Open(_game);
+        var folder = EditorProjects.Open(_game);
 
         var heard = folder.Snapshot.Assets.Items
             .Where(static asset => asset.Kind is AssetKind.Sound or AssetKind.Music)
@@ -237,8 +238,8 @@ public sealed class EventEditorTests : IDisposable
     [Fact]
     public void An_emptied_repeat_is_refused_and_can_be_filled_again()
     {
-        var folder = ProjectFolder.Open(_game);
-        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        var folder = EditorProjects.Open(_game);
+        using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         using var module = Module(session);
         module.StartNew();
         var form = module.EventForm;
@@ -259,7 +260,7 @@ public sealed class EventEditorTests : IDisposable
         Assert.Same(header, form.Lines[1]);
     }
 
-    private static IEnumerable<string> Problems(EditorWorkspaceSession session) =>
+    private static IEnumerable<string> Problems(ProjectSession session) =>
         session.TryGetDraftSnapshot(out var draft)
             ? ContentValidator.Validate(draft).Diagnostics.Select(static diagnostic => diagnostic.Message)
             : [];
@@ -267,8 +268,8 @@ public sealed class EventEditorTests : IDisposable
     [Fact]
     public async Task Looking_at_events_changes_nothing()
     {
-        var folder = ProjectFolder.Open(_game);
-        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        var folder = EditorProjects.Open(_game);
+        using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         using var module = Module(session);
 
         foreach (var entry in module.Definitions.ToList())
@@ -311,7 +312,7 @@ public sealed class EventEditorTests : IDisposable
         form.AddLineCommand.Execute(null);
     }
 
-    private static DefinitionEditorViewModel Module(EditorWorkspaceSession session)
+    private static DefinitionEditorViewModel Module(ProjectSession session)
     {
         var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
@@ -324,19 +325,19 @@ public sealed class EventEditorTests : IDisposable
 
     private async Task Edit(Action<DefinitionEditorViewModel> act)
     {
-        var folder = ProjectFolder.Open(_game);
-        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        var folder = EditorProjects.Open(_game);
+        using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         using var module = Module(session);
         act(module);
         var saved = await session.SaveAsync(TestContext.Current.CancellationToken);
         Assert.True(
-            saved.Outcome == EditorSaveOutcome.Saved,
+            saved.Outcome == SaveOutcome.Saved,
             string.Join("; ", ContentValidator.Validate(session.TryGetDraftSnapshot(out var draft) ? draft : folder.Snapshot)
                 .Diagnostics.Select(static d => d.Message)));
     }
 
-    private IReadOnlyList<EventDefinition> Events() => [.. ProjectFolder.Open(_game).Snapshot.Definitions.Events.Items];
+    private IReadOnlyList<EventDefinition> Events() => [.. EditorProjects.Open(_game).Snapshot.Definitions.Events.Items];
 
     private string Text(Content.Localization.LocalizationKey key) =>
-        ProjectFolder.Open(_game).Snapshot.Localization.TryGet(key, out var value) ? value : key.Value;
+        EditorProjects.Open(_game).Snapshot.Localization.TryGet(key, out var value) ? value : key.Value;
 }

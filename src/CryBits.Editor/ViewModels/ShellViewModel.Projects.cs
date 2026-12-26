@@ -1,5 +1,6 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Core.Ids;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Tilesets;
 using CryBits.Editor.Services;
 
@@ -45,7 +46,7 @@ public sealed partial class ShellViewModel
 
     /// <summary>Opens a project folder.</summary>
     public Task OpenProjectAsync(string path, CancellationToken ct = default) =>
-        LoadProjectAsync(path, ProjectFolder.Open, ct);
+        LoadProjectAsync(path, static found => EditorProjects.Open(found), ct);
 
     /// <summary>Writes a starter game into an empty folder and opens it.</summary>
     public Task NewProjectAsync(string path, CancellationToken ct = default) =>
@@ -73,7 +74,7 @@ public sealed partial class ShellViewModel
         try
         {
             var result = await session.SaveAsync(ct).ConfigureAwait(true);
-            if (result.Outcome == EditorSaveOutcome.Conflict &&
+            if (result.Outcome == SaveOutcome.Conflict &&
                 folder.ChangedFiles.Count > 0 &&
                 await _dialogs
                     .ConfirmAsync(
@@ -89,18 +90,18 @@ public sealed partial class ShellViewModel
             RefreshFromSession();
             switch (result.Outcome)
             {
-                case EditorSaveOutcome.Saved:
+                case SaveOutcome.Saved:
                     ApplyDiagnostics(result.Diagnostics);
                     StatusMessage = "Saved.";
                     break;
-                case EditorSaveOutcome.NothingToSave:
+                case SaveOutcome.NothingToSave:
                     StatusMessage = "Nothing to save.";
                     break;
-                case EditorSaveOutcome.ValidationBlocked:
+                case SaveOutcome.ValidationBlocked:
                     ApplyDiagnostics(result.Diagnostics);
                     StatusMessage = "Not saved: fix the errors listed under Validation.";
                     break;
-                case EditorSaveOutcome.Conflict:
+                case SaveOutcome.Conflict:
                     StatusMessage = $"Not saved. {result.Message}";
                     break;
                 default:
@@ -143,7 +144,7 @@ public sealed partial class ShellViewModel
 
             IsBusy = true;
             var folder = new ProjectFolderStore(
-                await Task.Run(() => ProjectFolder.Open(store.Folder.Path, store.Folder.Effects), ct).ConfigureAwait(true));
+                await Task.Run(() => EditorProjects.Open(store.Folder.Path, store.Folder.Effects), ct).ConfigureAwait(true));
             // The author stays on the document they were looking at.
             var kind = _definitionModule.SelectedKind;
             var definition = _definitionModule.SelectedDefinition?.Id;
@@ -151,7 +152,7 @@ public sealed partial class ShellViewModel
 
             _folder = folder;
             _images.Open(folder.Folder.Path);
-            Attach(new EditorWorkspaceSession(folder.Folder.Snapshot, folder, folder.Folder.Effects));
+            Attach(new ProjectSession(folder.Folder.Snapshot, folder, folder.Folder.Effects));
             _definitionModule.SelectedKind = kind;
             _definitionModule.SelectedDefinition =
                 _definitionModule.Definitions.FirstOrDefault(entry => entry.Id == definition)
@@ -362,7 +363,7 @@ public sealed partial class ShellViewModel
             var folder = new ProjectFolderStore(await Task.Run(() => load(path), ct).ConfigureAwait(true));
             _folder = folder;
             _images.Open(folder.Folder.Path);
-            Attach(new EditorWorkspaceSession(folder.Folder.Snapshot, folder, folder.Folder.Effects));
+            Attach(new ProjectSession(folder.Folder.Snapshot, folder, folder.Folder.Effects));
             WorkspaceTitle = folder.Folder.Path;
             RecentProjects = Services.RecentProjects.Add(_options.RecentProjectsFile, RecentProjects, folder.Folder.Path);
             StatusMessage = "Project opened.";

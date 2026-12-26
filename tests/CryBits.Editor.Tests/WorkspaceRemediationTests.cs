@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Workspace;
 using CryBits.Content.Pipeline.Workspace.Diffs;
@@ -17,7 +18,7 @@ public sealed class WorkspaceRemediationTests
     public async Task MapFixture_IsValidationClean()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(EditorTestData.MapBase(), gateway);
+        using var session = new ProjectSession(EditorTestData.MapBase(), gateway);
 
         var result = await session.ValidateAsync(TestContext.Current.CancellationToken);
 
@@ -28,7 +29,7 @@ public sealed class WorkspaceRemediationTests
     public void SameEditTwice_IsNotLogged()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
+        using var session = new ProjectSession(EditorTestData.EmptyBase(), gateway);
 
         session.Apply(EditorTestData.LocalizationEdit());
         session.Apply(EditorTestData.LocalizationEdit());
@@ -51,7 +52,7 @@ public sealed class WorkspaceRemediationTests
     public async Task SameEditTwice_PublishesOneCommand()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
+        using var session = new ProjectSession(EditorTestData.EmptyBase(), gateway);
 
         session.Apply(EditorTestData.LocalizationEdit());
         session.Apply(EditorTestData.LocalizationEdit());
@@ -59,7 +60,7 @@ public sealed class WorkspaceRemediationTests
         var edits = session.Edits;
         var result = await session.SaveAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(EditorSaveOutcome.Saved, result.Outcome);
+        Assert.Equal(SaveOutcome.Saved, result.Outcome);
         Assert.Single(edits);
     }
 
@@ -67,7 +68,7 @@ public sealed class WorkspaceRemediationTests
     public async Task NoOpEditOnCleanWorkspace_IsNotLoggedOrPublished()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(EditorTestData.LocalizationBase(), gateway);
+        using var session = new ProjectSession(EditorTestData.LocalizationBase(), gateway);
 
         session.Apply(EditorTestData.LocalizationEdit());
         session.Apply(EditorTestData.LocalizationEdit());
@@ -79,7 +80,7 @@ public sealed class WorkspaceRemediationTests
         var edits = session.Edits;
         var result = await session.SaveAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(EditorSaveOutcome.NothingToSave, result.Outcome);
+        Assert.Equal(SaveOutcome.NothingToSave, result.Outcome);
         Assert.Empty(edits);
     }
 
@@ -87,7 +88,7 @@ public sealed class WorkspaceRemediationTests
     public async Task NoOpEditOnDirtyWorkspace_DoesNotGrowTheLog()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
+        using var session = new ProjectSession(EditorTestData.EmptyBase(), gateway);
         var edit = EditorTestData.LocalizationEdit();
         session.Apply(edit);
 
@@ -98,14 +99,14 @@ public sealed class WorkspaceRemediationTests
         Assert.False(session.HasChanges);
 
         var result = await session.SaveAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(EditorSaveOutcome.NothingToSave, result.Outcome);
+        Assert.Equal(SaveOutcome.NothingToSave, result.Outcome);
     }
 
     [Fact]
     public async Task FiveTileStroke_KeepsEveryEditAndReplaysTheDraft()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(EditorTestData.MapBase(), gateway);
+        using var session = new ProjectSession(EditorTestData.MapBase(), gateway);
         var stroke = Stroke(5);
 
         ApplyStroke(session, stroke.Length);
@@ -131,7 +132,7 @@ public sealed class WorkspaceRemediationTests
         var result = await session.SaveAsync(TestContext.Current.CancellationToken);
 
         Assert.True(
-            result.Outcome == EditorSaveOutcome.Saved,
+            result.Outcome == SaveOutcome.Saved,
             string.Join(Environment.NewLine, result.Diagnostics.Select(static diagnostic => diagnostic.Message)));
 
         // The published log replays the whole stroke; it is not truncated to the newest tile.
@@ -145,7 +146,7 @@ public sealed class WorkspaceRemediationTests
     public void UndoAfterALaterEdit_KeepsTheStrokeVisible()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(EditorTestData.MapBase(), gateway);
+        using var session = new ProjectSession(EditorTestData.MapBase(), gateway);
         var stroke = Stroke(5);
         ApplyStroke(session, stroke.Length);
 
@@ -160,7 +161,7 @@ public sealed class WorkspaceRemediationTests
     public async Task PublishAfterUndoRedo_ReplaysEveryStrokeTile()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(EditorTestData.MapBase(), gateway);
+        using var session = new ProjectSession(EditorTestData.MapBase(), gateway);
         var stroke = Stroke(5);
 
         ApplyStroke(session, stroke.Length);
@@ -171,7 +172,7 @@ public sealed class WorkspaceRemediationTests
         var edits = session.Edits;
         var result = await session.SaveAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(EditorSaveOutcome.Saved, result.Outcome);
+        Assert.Equal(SaveOutcome.Saved, result.Outcome);
         Assert.Equal(stroke.Length, edits.Count);
         Assert.Equal(diff.Changes, Replay(edits).Changes);
     }
@@ -180,7 +181,7 @@ public sealed class WorkspaceRemediationTests
     public void NoOpStrokeTile_IsNotLoggedButKeepsTheGroupOpen()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(EditorTestData.MapBase(), gateway);
+        using var session = new ProjectSession(EditorTestData.MapBase(), gateway);
 
         session.Apply(EditorTestData.TileEdit(0));
         session.Apply(EditorTestData.TileEdit(1), coalesceWithPrevious: true);
@@ -199,7 +200,7 @@ public sealed class WorkspaceRemediationTests
     public void NewEditAfterUndo_ClearsRedo()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
+        using var session = new ProjectSession(EditorTestData.EmptyBase(), gateway);
 
         session.Apply(EditorTestData.LocalizationEdit());
         session.Undo();
@@ -213,30 +214,34 @@ public sealed class WorkspaceRemediationTests
     }
 
     [Fact]
-    public async Task Publish_RebasesTheSessionAndRefusesASecondPublish()
+    public async Task Save_RebasesTheSessionAndKeepsTheHistory()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
+        using var session = new ProjectSession(EditorTestData.EmptyBase(), gateway);
         session.Apply(EditorTestData.LocalizationEdit());
 
         var first = await session.SaveAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(EditorSaveOutcome.Saved, first.Outcome);
+        Assert.Equal(SaveOutcome.Saved, first.Outcome);
         Assert.Equal(session.BaseRevision, session.DraftRevision);
         Assert.False(session.HasChanges);
-        Assert.False(session.CanUndo);
+        Assert.True(session.CanUndo);
 
         var second = await session.SaveAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(EditorSaveOutcome.NothingToSave, second.Outcome);
+        Assert.Equal(SaveOutcome.NothingToSave, second.Outcome);
         Assert.Single(gateway.Saved);
+
+        session.Undo();
+
+        Assert.True(session.HasChanges);
     }
 
     [Fact]
     public void DraftRevision_IsNeverEmptyForAnEmptyBase()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
+        using var session = new ProjectSession(EditorTestData.EmptyBase(), gateway);
 
         Assert.NotEqual(CryBits.Core.Ids.ContentRevision.Empty, session.DraftRevision);
     }
@@ -245,7 +250,7 @@ public sealed class WorkspaceRemediationTests
     public async Task ValidationCancellation_ReleasesTheWorkspaceForFurtherEdits()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
+        using var session = new ProjectSession(EditorTestData.EmptyBase(), gateway);
         session.Apply(EditorTestData.LocalizationEdit());
         using var cts = new CancellationTokenSource();
         cts.Cancel();
@@ -264,7 +269,7 @@ public sealed class WorkspaceRemediationTests
         {
             SaveGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
         };
-        var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
+        var session = new ProjectSession(EditorTestData.EmptyBase(), gateway);
         session.Apply(EditorTestData.LocalizationEdit());
         using var cts = new CancellationTokenSource();
 
@@ -285,7 +290,7 @@ public sealed class WorkspaceRemediationTests
         {
             SaveGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
         };
-        var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
+        var session = new ProjectSession(EditorTestData.EmptyBase(), gateway);
         session.Apply(EditorTestData.LocalizationEdit());
 
         var publish = session.SaveAsync(TestContext.Current.CancellationToken);
@@ -293,14 +298,14 @@ public sealed class WorkspaceRemediationTests
         gateway.SaveGate.TrySetResult();
 
         var result = await publish;
-        Assert.Equal(EditorSaveOutcome.Saved, result.Outcome);
+        Assert.Equal(SaveOutcome.Saved, result.Outcome);
     }
 
     [Fact]
     public async Task PublishAfterUndoRedo_UsesTheReappliedEdit()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
+        using var session = new ProjectSession(EditorTestData.EmptyBase(), gateway);
         session.Apply(EditorTestData.LocalizationEdit());
 
         session.Undo();
@@ -311,7 +316,7 @@ public sealed class WorkspaceRemediationTests
         var edits = session.Edits;
         var result = await session.SaveAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(EditorSaveOutcome.Saved, result.Outcome);
+        Assert.Equal(SaveOutcome.Saved, result.Outcome);
         var edit = Assert.IsType<SetLocalizationEdit>(Assert.Single(edits));
         Assert.Equal(EditorTestData.Key, edit.Key);
     }
@@ -320,7 +325,7 @@ public sealed class WorkspaceRemediationTests
     public async Task DisposeDuringValidation_IsSafe()
     {
         var gateway = new FakeContentStore();
-        var session = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
+        var session = new ProjectSession(EditorTestData.EmptyBase(), gateway);
         session.Apply(EditorTestData.LocalizationEdit());
 
         var validation = session.ValidateAsync(TestContext.Current.CancellationToken);
@@ -334,7 +339,7 @@ public sealed class WorkspaceRemediationTests
     public async Task MapTileEdit_FlowsThroughApplyUndoRedoAndPublish()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(EditorTestData.MapBase(), gateway);
+        using var session = new ProjectSession(EditorTestData.MapBase(), gateway);
 
         session.Apply(EditorTestData.TileEdit(7));
         session.Undo();
@@ -345,7 +350,7 @@ public sealed class WorkspaceRemediationTests
         var result = await session.SaveAsync(TestContext.Current.CancellationToken);
 
         Assert.True(
-            result.Outcome == EditorSaveOutcome.Saved,
+            result.Outcome == SaveOutcome.Saved,
             string.Join(Environment.NewLine, result.Diagnostics.Select(static diagnostic => diagnostic.Message)));
         var edit = Assert.IsType<SetTileEdit>(Assert.Single(edits));
         Assert.Equal(7, edit.LocalIndex);
@@ -358,7 +363,7 @@ public sealed class WorkspaceRemediationTests
         {
             SaveGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
         };
-        using var session = new EditorWorkspaceSession(EditorTestData.LocalizationBase(), gateway);
+        using var session = new ProjectSession(EditorTestData.LocalizationBase(), gateway);
         var ct = TestContext.Current.CancellationToken;
         session.Apply(new SetLocalizationEdit("en", EditorTestData.Key, "Sabre"));
 
@@ -369,19 +374,19 @@ public sealed class WorkspaceRemediationTests
             .SaveAsync(ct)
             .WaitAsync(TimeSpan.FromSeconds(5), ct);
 
-        Assert.Equal(EditorSaveOutcome.Busy, second.Outcome);
+        Assert.Equal(SaveOutcome.Busy, second.Outcome);
         Assert.Equal(1, gateway.SaveCalls);
         Assert.Empty(gateway.Saved);
 
         gateway.SaveGate.TrySetResult();
         var firstResult = await first;
 
-        Assert.Equal(EditorSaveOutcome.Saved, firstResult.Outcome);
+        Assert.Equal(SaveOutcome.Saved, firstResult.Outcome);
         Assert.Single(gateway.Saved);
 
         var third = await session.SaveAsync(ct);
 
-        Assert.Equal(EditorSaveOutcome.NothingToSave, third.Outcome);
+        Assert.Equal(SaveOutcome.NothingToSave, third.Outcome);
         Assert.Single(gateway.Saved);
     }
 
@@ -389,7 +394,7 @@ public sealed class WorkspaceRemediationTests
     public async Task EditWhileValidationIsRunning_IsNotBlockedByTheGate()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(EditorTestData.MapBase(), gateway);
+        using var session = new ProjectSession(EditorTestData.MapBase(), gateway);
         var ct = TestContext.Current.CancellationToken;
         var stroke = Stroke(16);
 
@@ -412,7 +417,7 @@ public sealed class WorkspaceRemediationTests
     private static WorkspaceEdit[] Stroke(int count) =>
         [.. Enumerable.Range(0, count).Select(EditorTestData.TileEdit)];
 
-    private static void ApplyStroke(EditorWorkspaceSession session, int count)
+    private static void ApplyStroke(ProjectSession session, int count)
     {
         for (var index = 0; index < count; index++)
         {
@@ -422,7 +427,7 @@ public sealed class WorkspaceRemediationTests
 
     private static WorkspaceDiff Replay(IEnumerable<WorkspaceEdit> edits)
     {
-        var workspace = ContentWorkspace.Open(EditorTestData.MapBase());
+        var workspace = new ProjectSession(EditorTestData.MapBase());
         foreach (var edit in edits)
         {
             workspace.Apply(edit);
@@ -431,6 +436,6 @@ public sealed class WorkspaceRemediationTests
         return workspace.Diff();
     }
 
-    private static void AssertReplaysTheDraft(EditorWorkspaceSession session, IEnumerable<WorkspaceEdit> edits) =>
+    private static void AssertReplaysTheDraft(ProjectSession session, IEnumerable<WorkspaceEdit> edits) =>
         Assert.Equal(session.Diff().Changes, Replay(edits).Changes);
 }

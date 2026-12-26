@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
@@ -25,7 +26,7 @@ namespace CryBits.Editor.Panels.Definitions;
 public sealed class DialogueEditorForm : ViewModelBase
 {
     private readonly ObservableCollection<DialogueNodeRow> _nodes = [];
-    private IEditorWorkspaceSession? _session;
+    private IProjectSession? _session;
     private ContentSnapshot? _draft;
     private LocalizationSet _localization = LocalizationSet.Empty;
     private DialogueDefinition? _baseRecord;
@@ -88,7 +89,7 @@ public sealed class DialogueEditorForm : ViewModelBase
     public RelayCommand AddNodeCommand { get; }
 
     /// <summary>Attaches or detaches a workspace session.</summary>
-    public void AttachSession(IEditorWorkspaceSession? session)
+    public void AttachSession(IProjectSession? session)
     {
         if (ReferenceEquals(_session, session))
         {

@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
@@ -99,16 +100,16 @@ public sealed class MapPanelTests
         Assert.False(module.Spot.HasWarpSelection);
     }
 
-    private static EditorWorkspaceSession Session() => new(MapTestData.TwoMapBase(), new FakeContentStore());
+    private static ProjectSession Session() => new(MapTestData.TwoMapBase(), new FakeContentStore());
 
-    private static MapEditorViewModel Module(EditorWorkspaceSession session)
+    private static MapEditorViewModel Module(ProjectSession session)
     {
         var module = new MapEditorViewModel();
         module.AttachSession(session);
         return module;
     }
 
-    private static MapContent Map(EditorWorkspaceSession session)
+    private static MapContent Map(ProjectSession session)
     {
         Assert.True(session.TryGetDraftSnapshot(out var snapshot));
         return snapshot.Maps.Get(EditorTestData.MapId);

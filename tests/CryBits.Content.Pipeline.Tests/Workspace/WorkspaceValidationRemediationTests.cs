@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Tests;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
@@ -14,40 +15,16 @@ namespace CryBits.Content.Pipeline.Tests.Workspace;
 /// <summary>Verifies non-throwing validation and improved diagnostic navigation.</summary>
 public sealed class WorkspaceValidationRemediationTests
 {
-    /// <summary>Validation reports a stable revision-required diagnostic instead of throwing.</summary>
+    /// <summary>Content with no revision of its own is edited and checked like any other.</summary>
     [Fact]
-    public void Missing_revision_returns_a_diagnostic()
+    public void Content_without_a_revision_is_checked_normally()
     {
-        var key = new LocalizationKey("item.workspace.name");
-        var workspace = ContentWorkspace.Open(ContentSnapshot.Empty);
-        workspace.Apply(new SetLocalizationEdit("en", key, "First"));
+        var workspace = new ProjectSession(ContentSnapshot.Empty);
+        workspace.Apply(new SetLocalizationEdit("en", new LocalizationKey("item.workspace.name"), "First"));
 
         var result = workspace.Validate(TestContext.Current.CancellationToken);
 
-        Assert.True(result.RevisionRequired);
-        Assert.True(result.HasErrors);
-        Assert.False(result.IsValid);
-        Assert.Null(result.Report);
-        Assert.Contains(
-            result.Diagnostics,
-            diagnostic => diagnostic.Code == WorkspaceValidationCodes.RevisionRequired);
-    }
-
-    /// <summary>Validation under an explicit draft revision runs normally.</summary>
-    [Fact]
-    public void Validation_under_a_revision_runs_normally()
-    {
-        var key = new LocalizationKey("item.workspace.name");
-        var workspace = ContentWorkspace.Open(ContentSnapshot.Empty);
-        workspace.Apply(new SetLocalizationEdit("en", key, "First"));
-
-        var result = workspace.Validate(
-            WorkspaceTestData.CandidateRevision,
-            TestContext.Current.CancellationToken);
-
-        Assert.False(result.RevisionRequired);
         Assert.True(result.IsValid);
-        Assert.NotNull(result.Report);
         Assert.Equal(result.Report.ErrorCount, result.ErrorCount);
     }
 
@@ -84,7 +61,7 @@ public sealed class WorkspaceValidationRemediationTests
     }
 
     private static void AssertNavigation(
-        ContentWorkspace workspace,
+        ProjectSession workspace,
         string source,
         DocumentPath expected)
     {

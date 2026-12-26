@@ -1,6 +1,7 @@
+using CryBits.Content.Pipeline.Session;
 using Avalonia.Media.Imaging;
 using CryBits.Core.Ids;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Rendering;
 using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
@@ -106,7 +107,7 @@ public sealed class AssetsViewModel : EditorModuleViewModel
     public Task ImportAsync(string file) => _import(file, Use);
 
     /// <summary>Lists the files of the opened folder.</summary>
-    public void Show(ProjectFolder? folder, IEditorWorkspaceSession session)
+    public void Show(ProjectFolder? folder, IProjectSession session)
     {
         Selected = null;
         _rows.Clear();

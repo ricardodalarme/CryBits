@@ -2,7 +2,7 @@ using CryBits.Content.Catalogs;
 using Avalonia.Headless;
 using CryBits.Content.Definitions;
 using CryBits.Editor.Composition;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Rules;
 using CryBits.Editor.Services;
@@ -61,7 +61,7 @@ public sealed class VariablesScreenTests : IDisposable
         await shell.SaveAsync(ct);
         Assert.Equal("Saved.", shell.StatusMessage);
 
-        var reopened = ProjectFolder.Open(_game).Snapshot;
+        var reopened = EditorProjects.Open(_game).Snapshot;
         var variable = Assert.Single(reopened.Definitions.Variables.Items, v => v.Key == "guild_banner");
         Assert.Equal(VariableScope.World, variable.Scope);
         Assert.Equal(VariableType.Number, variable.Kind);

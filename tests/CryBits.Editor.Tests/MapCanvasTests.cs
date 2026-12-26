@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using CryBits.Content.Maps;
@@ -50,7 +51,7 @@ public sealed class MapCanvasTests
     public void Scene_MissesOnASameRevisionEditAndKeepsOneEntryPerChunk()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(MapTestData.ChunkedBase(), gateway);
+        using var session = new ProjectSession(MapTestData.ChunkedBase(), gateway);
         var scene = new MapCanvasSceneBuilder(MapTestData.Assets());
 
         MapCanvasFrame before = scene.Build(CurrentMap(session), session.BaseRevision, Camera());
@@ -126,7 +127,7 @@ public sealed class MapCanvasTests
     public void BuildFrame_RebuildsOncePerViewportChange()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(MapTestData.PaintableBase(), gateway);
+        using var session = new ProjectSession(MapTestData.PaintableBase(), gateway);
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
         var invalidations = 0;
@@ -284,7 +285,7 @@ public sealed class MapCanvasTests
         public void RaiseInvalidated() => FrameInvalidated?.Invoke(this, EventArgs.Empty);
     }
 
-    private static MapContent CurrentMap(IEditorWorkspaceSession session)
+    private static MapContent CurrentMap(IProjectSession session)
     {
         Assert.True(session.TryGetDraftSnapshot(out var snapshot));
         Assert.True(snapshot.Maps.TryGet(EditorTestData.MapId, out MapContent? map));

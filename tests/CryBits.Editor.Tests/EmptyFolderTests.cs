@@ -5,7 +5,7 @@ using Avalonia.VisualTree;
 using CryBits.Content.Definitions;
 using CryBits.Core.Math;
 using CryBits.Editor.Composition;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Properties;
@@ -131,7 +131,7 @@ public sealed class EmptyFolderTests : IDisposable
         await shell.SaveAsync(ct);
         Assert.True(shell.StatusMessage == "Saved.", $"{shell.StatusMessage} {string.Join(" | ", shell.Diagnostics.Select(static item => item.Message))}");
 
-        var saved = ProjectFolder.Open(_game).Snapshot;
+        var saved = EditorProjects.Open(_game).Snapshot;
         var map = Assert.Single(saved.Maps.Items);
         Assert.Equal(40, map.Definition.Environment.Darkness);
         Assert.Single(map.Definition.Npcs);
@@ -148,7 +148,7 @@ public sealed class EmptyFolderTests : IDisposable
         Assert.Contains("referenced", shell.StatusMessage, StringComparison.Ordinal);
         await shell.RemoveAssetAsync(assets.Rows.Single(static row => row.Path == "icons/gold.png").Id);
         Assert.False(File.Exists(Path.Combine(_game, "assets/icons/gold.png")));
-        ProjectFolder.Open(_game);
+        EditorProjects.Open(_game);
 
         maps.ActiveTool = MapToolKind.Paint;
         Screenshot(window, shell, "maps");

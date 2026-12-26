@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Tests;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
@@ -65,7 +66,7 @@ public sealed class WorkspaceEditingTests
     public void Revert_all_returns_the_base_snapshot()
     {
         var baseSnapshot = WorkspaceTestData.Snapshot();
-        var workspace = ContentWorkspace.Open(baseSnapshot);
+        var workspace = new ProjectSession(baseSnapshot);
         workspace.Apply(new SetRuleEdit(WorkspaceTestData.Rules(1500)));
         workspace.Apply(
             new SetLocalizationEdit(

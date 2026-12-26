@@ -1,9 +1,10 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Core.Ids;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Services;
 using Xunit;
 
@@ -22,8 +23,8 @@ public sealed class EditorNewEffectRowTests : IDisposable
     [Fact]
     public async Task A_new_effect_row_validates_as_it_is()
     {
-        var folder = ProjectFolder.Open(_game);
-        using var editing = new EditorWorkspaceSession(
+        var folder = EditorProjects.Open(_game);
+        using var editing = new ProjectSession(
             folder.Snapshot,
             new FakeContentStore { BaseSnapshot = folder.Snapshot });
         using var module = new DefinitionEditorViewModel();

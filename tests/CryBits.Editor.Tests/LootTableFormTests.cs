@@ -1,6 +1,7 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Services;
@@ -50,12 +51,12 @@ public sealed class LootTableFormTests : IDisposable
     }
 
     private IReadOnlyList<LootTableDefinition> Tables() =>
-        [.. ProjectFolder.Open(_game).Snapshot.Definitions.LootTables.Items];
+        [.. EditorProjects.Open(_game).Snapshot.Definitions.LootTables.Items];
 
     private LootTableDefinition Edit(ContentId<LootTableDefinition> id, Action<DefinitionForm, List<object?[]>> change)
     {
-        var folder = ProjectFolder.Open(_game);
-        using var session = new EditorWorkspaceSession(folder.Snapshot, new FakeContentStore { BaseSnapshot = folder.Snapshot });
+        var folder = EditorProjects.Open(_game);
+        using var session = new ProjectSession(folder.Snapshot, new FakeContentStore { BaseSnapshot = folder.Snapshot });
         var form = new DefinitionForm(typeof(LootTableDefinition), DefinitionFormRegistry.Default, session);
         form.LoadExisting(Tables().Single(table => table.Id == id));
         var field = form.Field("Entries");

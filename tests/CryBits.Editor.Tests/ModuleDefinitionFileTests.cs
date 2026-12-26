@@ -1,10 +1,11 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Validation;
 using CryBits.Core.Ids;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Services;
 using Mining.Shared;
 using Xunit;
@@ -27,7 +28,7 @@ public sealed class ModuleDefinitionFileTests : IDisposable
     public void Editing_a_hand_written_module_file_updates_that_file()
     {
         var file = HandWriteCopper();
-        var folder = ProjectFolder.Open(_game);
+        var folder = EditorProjects.Open(_game);
         var files = Directory.GetFiles(Ores).Length;
 
         folder.Save(WithOres(folder.Snapshot, ores => ores.Select(ore =>
@@ -39,26 +40,26 @@ public sealed class ModuleDefinitionFileTests : IDisposable
         var text = File.ReadAllText(file);
         Assert.Contains("\"Experience\": 41,", text, StringComparison.Ordinal);
         Assert.DoesNotContain("\"experience\"", text, StringComparison.Ordinal);
-        Assert.Equal(41, ProjectFolder.Open(_game).Snapshot.Definitions.Get<OreDefinition>().Get(CopperId).Experience);
+        Assert.Equal(41, EditorProjects.Open(_game).Snapshot.Definitions.Get<OreDefinition>().Get(CopperId).Experience);
     }
 
     [Fact]
     public void Removing_a_hand_written_module_definition_deletes_its_file()
     {
         var file = HandWriteCopper();
-        var folder = ProjectFolder.Open(_game);
+        var folder = EditorProjects.Open(_game);
 
         folder.Save(WithOres(folder.Snapshot, ores => ores.Where(ore => ore.Id != CopperId)));
 
         Assert.False(File.Exists(file));
-        Assert.False(ProjectFolder.Open(_game).Snapshot.Definitions.Get<OreDefinition>().TryGet(CopperId, out _));
+        Assert.False(EditorProjects.Open(_game).Snapshot.Definitions.Get<OreDefinition>().TryGet(CopperId, out _));
     }
 
     [Fact]
     public void A_module_file_renamed_outside_is_edited_where_it_is_now()
     {
         var file = HandWriteCopper();
-        var folder = ProjectFolder.Open(_game);
+        var folder = EditorProjects.Open(_game);
         var renamed = Path.Combine(Ores, "renamed.json");
         File.Move(file, renamed);
         var files = Directory.GetFiles(Ores).Length;
@@ -76,7 +77,7 @@ public sealed class ModuleDefinitionFileTests : IDisposable
     public void A_module_file_deleted_outside_is_written_again_only_when_the_maker_agrees()
     {
         var file = HandWriteCopper();
-        var folder = ProjectFolder.Open(_game);
+        var folder = EditorProjects.Open(_game);
         File.Delete(file);
         var edited = WithOres(folder.Snapshot, ores => ores.Select(ore =>
             ore.Id == CopperId ? ore with { Experience = 40 } : ore));
@@ -84,25 +85,25 @@ public sealed class ModuleDefinitionFileTests : IDisposable
         Assert.Throws<ProjectFolderChangedException>(() => folder.Save(edited));
         folder.Save(edited, overwriteExternalChanges: true);
 
-        Assert.Equal(40, ProjectFolder.Open(_game).Snapshot.Definitions.Get<OreDefinition>().Get(CopperId).Experience);
+        Assert.Equal(40, EditorProjects.Open(_game).Snapshot.Definitions.Get<OreDefinition>().Get(CopperId).Experience);
     }
 
     [Fact]
     public void Removing_a_definition_whose_file_is_already_deleted_saves()
     {
         var file = HandWriteCopper();
-        var folder = ProjectFolder.Open(_game);
+        var folder = EditorProjects.Open(_game);
         File.Delete(file);
 
         folder.Save(WithOres(folder.Snapshot, ores => ores.Where(ore => ore.Id != CopperId)));
 
-        Assert.False(ProjectFolder.Open(_game).Snapshot.Definitions.Get<OreDefinition>().TryGet(CopperId, out _));
+        Assert.False(EditorProjects.Open(_game).Snapshot.Definitions.Get<OreDefinition>().TryGet(CopperId, out _));
     }
 
     [Fact]
     public void An_id_inside_a_module_definition_that_does_not_exist_is_an_error()
     {
-        var folder = ProjectFolder.Open(_game);
+        var folder = EditorProjects.Open(_game);
         Assert.DoesNotContain(
             ContentValidator.Validate(folder.Snapshot, folder.Effects).Diagnostics,
             static d => d.Code == ValidationCodes.MissingModuleReference);
@@ -120,9 +121,9 @@ public sealed class ModuleDefinitionFileTests : IDisposable
     [Fact]
     public async Task Saving_an_edit_to_something_else_keeps_the_module_definitions()
     {
-        var folder = ProjectFolder.Open(_game);
+        var folder = EditorProjects.Open(_game);
         var files = Directory.GetFiles(Ores).Length;
-        using var session = new EditorWorkspaceSession(
+        using var session = new ProjectSession(
             folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         var item = folder.Snapshot.Definitions.Items.Items[0];
 
@@ -131,7 +132,7 @@ public sealed class ModuleDefinitionFileTests : IDisposable
         Assert.NotNull(draft.Definitions.Find(typeof(OreDefinition)));
         var saved = await session.SaveAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(EditorSaveOutcome.Saved, saved.Outcome);
+        Assert.Equal(SaveOutcome.Saved, saved.Outcome);
         Assert.Equal(files, Directory.GetFiles(Ores).Length);
     }
 
@@ -141,7 +142,7 @@ public sealed class ModuleDefinitionFileTests : IDisposable
         var file = HandWriteCopper();
         File.WriteAllText(file, File.ReadAllText(file).Replace("25,", "0,", StringComparison.Ordinal));
 
-        var folder = ProjectFolder.Open(_game);
+        var folder = EditorProjects.Open(_game);
 
         var problem = Assert.Single(
             ContentValidator.Validate(folder.Snapshot, folder.Effects).Diagnostics,
@@ -156,7 +157,7 @@ public sealed class ModuleDefinitionFileTests : IDisposable
         var file = HandWriteCopper();
         File.WriteAllText(file, File.ReadAllText(file).Replace("ore.copper.name", "", StringComparison.Ordinal));
 
-        var folder = ProjectFolder.Open(_game);
+        var folder = EditorProjects.Open(_game);
 
         var problem = Assert.Single(
             ContentValidator.Validate(folder.Snapshot, folder.Effects).Diagnostics,

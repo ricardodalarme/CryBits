@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -82,7 +83,7 @@ public sealed class EditorLayoutTests
         AvaloniaTestHost.Run(() =>
         {
             var baseSnapshot = MapTestData.PaintableBase();
-            using var session = new EditorWorkspaceSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
+            using var session = new ProjectSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
             using var module = new MapEditorViewModel();
             module.AttachSession(session);
             var view = new MapModuleView { DataContext = module };
@@ -165,7 +166,7 @@ public sealed class EditorLayoutTests
     public Task MapPicker_StillShowsTheMapAfterPickingOrRenamingOne() => AvaloniaTestHost.Run(() =>
     {
         var baseSnapshot = MapTestData.TwoMapBase();
-        using var session = new EditorWorkspaceSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
+        using var session = new ProjectSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
         var view = new MapModuleView { DataContext = module };
@@ -191,7 +192,7 @@ public sealed class EditorLayoutTests
     public Task ToolButtons_ChooseTheActiveToolAndKeepTheClickedToggleChecked() => AvaloniaTestHost.Run(() =>
     {
         var baseSnapshot = MapTestData.PaintableBase();
-        using var session = new EditorWorkspaceSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
+        using var session = new ProjectSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
         var view = new MapModuleView { DataContext = module };
@@ -227,7 +228,7 @@ public sealed class EditorLayoutTests
     public void MapExplorer_FiltersSelectsAndCreatesAndDeletesMaps()
     {
         var baseSnapshot = MapTestData.TwoMapBase();
-        using var session = new EditorWorkspaceSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
+        using var session = new ProjectSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
 

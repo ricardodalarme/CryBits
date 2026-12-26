@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Definitions;
 using CryBits.Content.Catalogs;
 using Avalonia.Controls;
@@ -303,6 +304,6 @@ public sealed class ShellHeadlessTests
         }
     }
 
-    private static EditorWorkspaceSession Session(CryBits.Content.Catalogs.ContentSnapshot snapshot) =>
+    private static ProjectSession Session(CryBits.Content.Catalogs.ContentSnapshot snapshot) =>
         new(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
 }

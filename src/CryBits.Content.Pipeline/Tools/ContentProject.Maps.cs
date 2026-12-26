@@ -463,7 +463,7 @@ public sealed partial class ContentProject
         }
 
         return edits.Count == 0
-            ? new ContentEditResult(false, [], _workspace.Validate())
+            ? new ContentEditResult(false, [], ValidateContent())
             : ApplyEdits(edits);
     }
 

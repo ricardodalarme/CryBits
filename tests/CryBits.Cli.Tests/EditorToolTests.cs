@@ -113,7 +113,7 @@ public sealed class EditorToolTests
 
             var tools = new EditorTools(repository, registry);
             await AssertToolError(() => tools.Click("No such control", ct), "not found:");
-            await AssertToolError(() => tools.Click("Undo", ct), "disabled:");
+            await AssertToolError(() => tools.Click("Redo", ct), "disabled:");
             await AssertToolError(() => tools.Click("Play output", ct), "hidden:");
 
             await new EditorTools(repository, registry).Close(ct);

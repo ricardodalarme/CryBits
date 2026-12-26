@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Workspace.Documents;
@@ -49,7 +50,7 @@ public sealed record LocalizationEntryRow(
 /// <remarks>
 /// <para>
 /// Every add, update, and remove is a typed <see cref="SetLocalizationEdit"/> applied through
-/// <see cref="IEditorWorkspaceSession"/>, so undo/redo and the publish replay carry localization changes
+/// <see cref="IProjectSession"/>, so undo/redo and the publish replay carry localization changes
 /// alongside every other workspace document.
 /// </para>
 /// <para>
@@ -70,7 +71,7 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
 
     // Typed but unsaved text, with the stored value it was typed over (null when the locale had none).
     private readonly Dictionary<(string Locale, LocalizationKey Key), (string Text, string? Over)> _unsaved = [];
-    private IEditorWorkspaceSession? _session;
+    private IProjectSession? _session;
     private ContentSnapshot _draft = ContentSnapshot.Empty;
     private LocalizationSet _set = LocalizationSet.Empty;
     private string _selectedLocale = "en";
@@ -274,7 +275,7 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     /// <summary>Attaches a workspace session and loads the draft localization.</summary>
     /// <param name="session">The session to edit through.</param>
     /// <exception cref="ArgumentNullException"><paramref name="session"/> is <see langword="null"/>.</exception>
-    public void AttachSession(IEditorWorkspaceSession session)
+    public void AttachSession(IProjectSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
         ObjectDisposedException.ThrowIf(_disposed, this);

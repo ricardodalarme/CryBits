@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Contracts.Modules;
 using CryBits.Content.Catalogs;
@@ -8,7 +9,7 @@ using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 
 namespace CryBits.Editor.Services.Play;
 
@@ -117,7 +118,7 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
         try
         {
             CopyDirectory(request.ProjectFolder, preparedRoot);
-            ProjectFolder folder = ProjectFolder.Open(preparedRoot, ModuleFolder.LoadEffects(request.ProjectFolder, new RpgShared()));
+            ProjectFolder folder = EditorProjects.Open(preparedRoot, ModuleFolder.LoadEffects(request.ProjectFolder, new RpgShared()));
             if (!folder.Snapshot.Maps.TryGet(startMap, out MapContent? map))
             {
                 string missing = FormattableString.Invariant(
@@ -126,7 +127,7 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
             }
 
             var store = new ProjectFolderStore(folder);
-            using var session = new EditorWorkspaceSession(folder.Snapshot, store, folder.Effects);
+            using var session = new ProjectSession(folder.Snapshot, store, folder.Effects);
             (TilePosition position, Direction facing) = ChooseStart(map);
             foreach (ClassDefinition definition in folder.Snapshot.Definitions.Classes.All)
             {
@@ -140,8 +141,8 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
                     }));
             }
 
-            EditorSaveResult saved = await session.SaveAsync(ct).ConfigureAwait(false);
-            if (saved.Outcome is not (EditorSaveOutcome.Saved or EditorSaveOutcome.NothingToSave))
+            SaveResult saved = await session.SaveAsync(ct).ConfigureAwait(false);
+            if (saved.Outcome is not (SaveOutcome.Saved or SaveOutcome.NothingToSave))
             {
                 return (false, null, saved.Message);
             }

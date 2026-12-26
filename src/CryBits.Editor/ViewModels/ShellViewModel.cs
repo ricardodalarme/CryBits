@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Workspace.Diffs;
@@ -24,7 +25,7 @@ namespace CryBits.Editor.ViewModels;
 
 /// <summary>The shell view model: the open game, its edits, diagnostics and saving.</summary>
 /// <remarks>
-/// The shell owns one <see cref="IEditorWorkspaceSession"/> at a time. Validation runs through
+/// The shell owns one <see cref="IProjectSession"/> at a time. Validation runs through
 /// <see cref="EditorValidationCoordinator"/>, so only the newest pass reaches the panel.
 /// </remarks>
 public sealed partial class ShellViewModel : ViewModelBase, IDisposable
@@ -44,7 +45,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     private readonly AnimationsViewModel _animationsModule;
     private readonly LocalizationEditorViewModel _localizationModule;
     private ImmutableArray<Diagnostic> _workspaceDiagnostics = [];
-    private IEditorWorkspaceSession? _session;
+    private IProjectSession? _session;
     private EditorModuleViewModel? _selectedModule;
     private DiagnosticItemViewModel? _selectedDiagnostic;
     private string _workspaceTitle = "No project open";
@@ -275,7 +276,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     /// <param name="session">The session; the shell disposes it.</param>
     /// <param name="title">What the title line says.</param>
     /// <param name="ct">The cancellation token.</param>
-    public async Task ShowAsync(IEditorWorkspaceSession session, string title, CancellationToken ct = default)
+    public async Task ShowAsync(IProjectSession session, string title, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(session);
         ObjectDisposedException.ThrowIf(_disposed, this);
@@ -286,7 +287,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         await ValidateAsync(ct).ConfigureAwait(true);
     }
 
-    private void Attach(IEditorWorkspaceSession session)
+    private void Attach(IProjectSession session)
     {
         _session?.Dispose();
         _session = session;
@@ -494,7 +495,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         RaiseCommandStates();
     }
 
-    private void ApplyValidationResult(IEditorWorkspaceSession session, WorkspaceValidationResult result)
+    private void ApplyValidationResult(IProjectSession session, WorkspaceValidationResult result)
     {
         if (!ReferenceEquals(_session, session))
         {

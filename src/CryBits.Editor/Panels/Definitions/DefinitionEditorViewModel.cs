@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
@@ -43,7 +44,7 @@ public sealed record DefinitionListEntry(ContentType Kind, Guid Id, string Label
 /// the whole form.
 /// </para>
 /// <para>
-/// Every mutation is staged through <see cref="IEditorWorkspaceSession"/> as a typed definition edit,
+/// Every mutation is staged through <see cref="IProjectSession"/> as a typed definition edit,
 /// together with any localization edit, so undo/redo and saving work the same everywhere. The module
 /// reports only form-completeness and editor warnings; content rules remain in <c>ContentValidator</c>.
 /// </para>
@@ -61,7 +62,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     private readonly Func<AssetId, string?>? _assetName;
     private readonly Func<AssetId, string?>? _assetThumbnail;
 
-    private IEditorWorkspaceSession? _session;
+    private IProjectSession? _session;
     private ContentSnapshot? _draft;
     private ContentType _kind = ContentType.Of<ItemDefinition>();
     private DefinitionListEntry? _selected;
@@ -342,7 +343,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     public string SourcePrefix => _kind.Name;
 
     /// <summary>Attaches a workspace session and loads the draft.</summary>
-    public void AttachSession(IEditorWorkspaceSession session)
+    public void AttachSession(IProjectSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
         ObjectDisposedException.ThrowIf(_disposed, this);

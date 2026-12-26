@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using System.Collections.Immutable;
 using Avalonia;
 using Avalonia.Automation;
@@ -11,7 +12,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
@@ -34,7 +35,7 @@ public sealed class DefinitionLookEditorTests
     {
         var snapshot = SnapshotWithLookAndAppearance();
         var classDefinition = snapshot.Definitions.Classes.Get(EditorTestData.ClassId);
-        using var session = new EditorWorkspaceSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
+        using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
         var form = new DefinitionForm(typeof(ClassDefinition), DefinitionFormRegistry.Default, session);
         form.LoadExisting(classDefinition);
 
@@ -116,7 +117,7 @@ public sealed class DefinitionLookEditorTests
     {
         var snapshot = SnapshotWithLookAndAppearance();
         var item = snapshot.Definitions.Items.Get(EditorTestData.ItemId);
-        using var session = new EditorWorkspaceSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
+        using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
         var form = new DefinitionForm(typeof(ItemDefinition), DefinitionFormRegistry.Default, session);
         form.LoadExisting(item);
 
@@ -168,9 +169,9 @@ public sealed class DefinitionLookEditorTests
         var game = StarterGameCopy.Create();
         try
         {
-            var folder = ProjectFolder.Open(game);
+            var folder = EditorProjects.Open(game);
             var paladin = folder.Snapshot.Definitions.Classes.Items.Single(static candidate => candidate.ParentClass is not null);
-            using var session = new EditorWorkspaceSession(folder.Snapshot, new FakeContentStore { BaseSnapshot = folder.Snapshot });
+            using var session = new ProjectSession(folder.Snapshot, new FakeContentStore { BaseSnapshot = folder.Snapshot });
             var form = new DefinitionForm(typeof(ClassDefinition), DefinitionFormRegistry.Default, session);
             form.LoadExisting(paladin);
 
@@ -180,7 +181,7 @@ public sealed class DefinitionLookEditorTests
 
             Assert.True(session.TryGetDraftSnapshot(out var draft));
             folder.Save(draft!);
-            var saved = ProjectFolder.Open(game).Snapshot.Definitions.Classes.Get(paladin.Id);
+            var saved = EditorProjects.Open(game).Snapshot.Definitions.Classes.Get(paladin.Id);
 
             Assert.Equal([100L, 250L, 900L], saved.ExperienceTable);
             Assert.Equal(2, saved.StatPointsPerLevel);
@@ -202,14 +203,14 @@ public sealed class DefinitionLookEditorTests
         var game = StarterGameCopy.Create();
         try
         {
-            var folder = ProjectFolder.Open(game);
+            var folder = EditorProjects.Open(game);
             var classDefinition = folder.Snapshot.Definitions.Classes.Items
                 .First(static candidate => candidate.Looks.Length > 0);
             var item = folder.Snapshot.Definitions.Items.Items
                 .First(static candidate => candidate.Appearance is not null);
             var expectedLook = classDefinition.Looks[0];
             var expectedAppearance = item.Appearance!;
-            using var session = new EditorWorkspaceSession(folder.Snapshot, new FakeContentStore { BaseSnapshot = folder.Snapshot });
+            using var session = new ProjectSession(folder.Snapshot, new FakeContentStore { BaseSnapshot = folder.Snapshot });
             var classForm = new DefinitionForm(typeof(ClassDefinition), DefinitionFormRegistry.Default, session);
             var itemForm = new DefinitionForm(typeof(ItemDefinition), DefinitionFormRegistry.Default, session);
             classForm.LoadExisting(classDefinition);
@@ -250,7 +251,7 @@ public sealed class DefinitionLookEditorTests
                     && File.ReadAllText(file).Contains("\"appearance\"", StringComparison.Ordinal));
             Assert.Contains("\"appearance\"", File.ReadAllText(itemFile), StringComparison.Ordinal);
 
-            var reopened = ProjectFolder.Open(game).Snapshot;
+            var reopened = EditorProjects.Open(game).Snapshot;
             var savedClass = reopened.Definitions.Classes.Get(classDefinition.Id);
             Assert.Equal(classDefinition.Looks.Length, savedClass.Looks.Length);
             Assert.Equal(expectedLook.Id, savedClass.Looks[0].Id);
@@ -273,7 +274,7 @@ public sealed class DefinitionLookEditorTests
     public Task ClassLookForm_AddsReordersAndPicksSheetsThroughThePropertyGrid() => AvaloniaTestHost.RunAsync(async () =>
     {
         var snapshot = SnapshotWithLookAndAppearance();
-        using var session = new EditorWorkspaceSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
+        using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
         using var module = new DefinitionEditorViewModel(assetName: static id => id.Value.ToString("N"));
         module.AttachSession(session);
         module.SelectedKind = ContentType.Of<ClassDefinition>();

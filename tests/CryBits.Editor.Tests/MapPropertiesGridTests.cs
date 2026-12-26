@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -9,7 +10,7 @@ using Avalonia.VisualTree;
 using CryBits.Content.Assets;
 using CryBits.Content.Maps;
 using CryBits.Editor.Composition;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Services;
@@ -57,7 +58,7 @@ public sealed class MapPropertiesGridTests : IDisposable
         Assert.True(dialogs.Errors.Count == 0, string.Join(" | ", dialogs.Errors.Select(static error => error.Title + ": " + error.Message)));
 
         var maps = (MapEditorViewModel)shell.Modules.Single(static module => module.Id == "maps");
-        var villageId = ProjectFolder.Open(_game).Snapshot.Maps.Items
+        var villageId = EditorProjects.Open(_game).Snapshot.Maps.Items
             .Single(static map => map.Definition.Name.Value == "map.village.name")
             .Definition.Id;
         maps.Draft.SelectMap(villageId);
@@ -113,7 +114,7 @@ public sealed class MapPropertiesGridTests : IDisposable
 
         await shell.SaveAsync(ct);
         Assert.Equal("Saved.", shell.StatusMessage);
-        var saved = ProjectFolder.Open(_game).Snapshot.Maps.Items.Single(map => map.Definition.Id == villageId);
+        var saved = EditorProjects.Open(_game).Snapshot.Maps.Items.Single(map => map.Definition.Id == villageId);
         Assert.True(saved.Definition.Environment.Indoors);
         Assert.Equal(40, saved.Definition.Environment.Darkness);
         Assert.Equal(musicId, saved.Definition.Environment.Music);
@@ -135,7 +136,7 @@ public sealed class MapPropertiesGridTests : IDisposable
         shell.Redo();
         AvaloniaTestHost.Pump();
         await shell.SaveAsync(ct);
-        var savedMinimap = ProjectFolder.Open(_game).Snapshot.Maps.Items
+        var savedMinimap = EditorProjects.Open(_game).Snapshot.Maps.Items
             .Single(map => map.Definition.Id == villageId).Definition.Minimap;
         Assert.False(savedMinimap.Enabled);
         Assert.Equal(pictureId, savedMinimap.Picture);
@@ -151,7 +152,7 @@ public sealed class MapPropertiesGridTests : IDisposable
     {
         var baseSnapshot = MapTestData.PaintableBase();
         var gateway = new FakeContentStore { BaseSnapshot = baseSnapshot };
-        using var session = new EditorWorkspaceSession(baseSnapshot, gateway);
+        using var session = new ProjectSession(baseSnapshot, gateway);
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
 
@@ -211,7 +212,7 @@ public sealed class MapPropertiesGridTests : IDisposable
         ]);
         var baseSnapshot = MapTestData.PaintableBase().WithAssets(assets);
         var gateway = new FakeContentStore { BaseSnapshot = baseSnapshot };
-        using var session = new EditorWorkspaceSession(baseSnapshot, gateway);
+        using var session = new ProjectSession(baseSnapshot, gateway);
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
         var view = new MapModuleView { DataContext = module };
@@ -315,7 +316,7 @@ public sealed class MapPropertiesGridTests : IDisposable
         descriptor.SetValue(adapter, value);
     }
 
-    private static string TextOf(EditorWorkspaceSession session, CryBits.Content.Localization.LocalizationKey key)
+    private static string TextOf(ProjectSession session, CryBits.Content.Localization.LocalizationKey key)
     {
         Assert.True(session.TryGetDraftSnapshot(out var snapshot));
         return snapshot.Localization.Get(key);

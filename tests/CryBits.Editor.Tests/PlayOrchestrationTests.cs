@@ -1,8 +1,9 @@
+using CryBits.Editor.Services;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Content.Reading;
 using CryBits.Core.Ids;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Services.Play;
 using Xunit;
 
@@ -20,7 +21,7 @@ public sealed class PlayOrchestrationTests
         await WithStarterGameAsync(async project =>
         {
             CancellationToken ct = TestContext.Current.CancellationToken;
-            ProjectFolder opened = ProjectFolder.Open(project);
+            ProjectFolder opened = EditorProjects.Open(project);
             MapId classStart = opened.Snapshot.Definitions.Classes.All[0].StartMap;
             MapContent[] maps = opened.Snapshot.Maps.All.ToArray();
             MapContent target = maps.First(map => map.Definition.Id != classStart);
@@ -74,7 +75,7 @@ public sealed class PlayOrchestrationTests
                 Assert.Equal(openMap, definition.StartMap);
             }
 
-            Assert.Equal(classStart, ProjectFolder.Open(project).Snapshot.Definitions.Classes.All[0].StartMap);
+            Assert.Equal(classStart, EditorProjects.Open(project).Snapshot.Definitions.Classes.All[0].StartMap);
         });
     }
 

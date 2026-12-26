@@ -1,6 +1,7 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Services;
 using Xunit;
@@ -16,7 +17,7 @@ public sealed class WeaponFormTests
         var game = StarterGameCopy.Create();
         try
         {
-            var sword = ProjectFolder.Open(game).Snapshot.Definitions.Items.Items.First(
+            var sword = EditorProjects.Open(game).Snapshot.Definitions.Items.Items.First(
                 static item => item.EquipSlot == EquipmentSlot.Weapon && item.Weapon is null);
 
             var made = Edit(game, sword.Id, static form =>
@@ -49,13 +50,13 @@ public sealed class WeaponFormTests
 
     private static ItemDefinition Edit(string game, ContentId<ItemDefinition> id, Action<DefinitionForm> change)
     {
-        var folder = ProjectFolder.Open(game);
-        using var session = new EditorWorkspaceSession(folder.Snapshot, new FakeContentStore { BaseSnapshot = folder.Snapshot });
+        var folder = EditorProjects.Open(game);
+        using var session = new ProjectSession(folder.Snapshot, new FakeContentStore { BaseSnapshot = folder.Snapshot });
         var form = new DefinitionForm(typeof(ItemDefinition), DefinitionFormRegistry.Default, session);
         form.LoadExisting(folder.Snapshot.Definitions.Items.Get(id));
         change(form);
         Assert.True(session.TryGetDraftSnapshot(out var draft));
         folder.Save(draft!);
-        return ProjectFolder.Open(game).Snapshot.Definitions.Items.Get(id);
+        return EditorProjects.Open(game).Snapshot.Definitions.Items.Get(id);
     }
 }

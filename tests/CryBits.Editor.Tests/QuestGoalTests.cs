@@ -1,6 +1,7 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
@@ -18,8 +19,8 @@ public sealed class QuestGoalTests : IDisposable
     [Fact]
     public async Task A_variable_goal_is_added_saved_and_reopened()
     {
-        var folder = ProjectFolder.Open(_game);
-        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        var folder = EditorProjects.Open(_game);
+        using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
         module.SelectedKind = ContentType.Of<QuestDefinition>();
@@ -46,9 +47,9 @@ public sealed class QuestGoalTests : IDisposable
         Assert.Equal(key, Assert.IsType<QuestDefinition>(form.Record).Objectives[^1].Label);
 
         var saved = await session.SaveAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(EditorSaveOutcome.Saved, saved.Outcome);
+        Assert.Equal(SaveOutcome.Saved, saved.Outcome);
 
-        var reopened = ProjectFolder.Open(_game);
+        var reopened = EditorProjects.Open(_game);
         var goal = reopened.Snapshot.Definitions.Get<QuestDefinition>().Items
             .Single(one => one.Id == quest.Id).Objectives[^1];
         Assert.Equal("bridge.planks", goal.Variable);

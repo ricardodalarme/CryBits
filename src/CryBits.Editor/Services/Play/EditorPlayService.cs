@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Folders;
 using System.ComponentModel;
 using System.Globalization;
 using System.Net;

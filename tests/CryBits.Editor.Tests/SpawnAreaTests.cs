@@ -1,6 +1,7 @@
+using CryBits.Editor.Services;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Tools;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 
 namespace CryBits.Editor.Tests;
 
@@ -14,7 +15,7 @@ public sealed class SpawnAreaTests : IDisposable
     [Fact]
     public void Radius_counts_and_other_kinds_survive_reopening()
     {
-        var before = ProjectFolder.Open(_game).Snapshot;
+        var before = EditorProjects.Open(_game).Snapshot;
         var map = before.Maps.Items.First(static map => map.Definition.Npcs.Length > 0).Definition;
         var npcs = before.Definitions.Npcs.Items.Take(2).Select(static npc => npc.Id).ToArray();
         var free = Free(map);
@@ -23,7 +24,7 @@ public sealed class SpawnAreaTests : IDisposable
             map.Id, npcs[0].Value, free.X, free.Y, 30, radius: 4, count: 3, nightCount: 6, nightX: free.X, nightY: free.Y,
             also: [$"{npcs[1].Value:D}:2"]);
 
-        var reopened = ProjectFolder.Open(_game).Snapshot.Maps.Get(map.Id).Definition.Npcs
+        var reopened = EditorProjects.Open(_game).Snapshot.Maps.Get(map.Id).Definition.Npcs
             .Single(npc => npc.Position == free);
         Assert.Equal((4, 3, (int?)6, 30), (reopened.Radius, reopened.Count, reopened.NightCount, reopened.RespawnSeconds));
         Assert.Equal(free, reopened.NightPosition);

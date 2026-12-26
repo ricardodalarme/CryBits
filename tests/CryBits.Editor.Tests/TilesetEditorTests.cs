@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
@@ -75,7 +76,7 @@ public sealed class TilesetEditorTests
             snapshot.Rules,
             snapshot.Localization);
         var gateway = new FakeContentStore { BaseSnapshot = withSound };
-        using var session = new EditorWorkspaceSession(withSound, gateway);
+        using var session = new ProjectSession(withSound, gateway);
         using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
         module.AttachSession(session);
 
@@ -143,7 +144,7 @@ public sealed class TilesetEditorTests
             snapshot.Localization);
 
         var gateway = new FakeContentStore { BaseSnapshot = broken };
-        using var session = new EditorWorkspaceSession(broken, gateway);
+        using var session = new ProjectSession(broken, gateway);
         using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
         module.AttachSession(session);
         module.SelectedTileset = module.Tilesets.Single(
@@ -184,7 +185,7 @@ public sealed class TilesetEditorTests
             snapshot.Localization);
 
         var gateway = new FakeContentStore { BaseSnapshot = broken };
-        using var session = new EditorWorkspaceSession(broken, gateway);
+        using var session = new ProjectSession(broken, gateway);
         using var module = new TilesetEditorViewModel(EditorAssetImageSource.Empty);
         module.AttachSession(session);
         module.SelectedTileset = module.Tilesets.Single(
@@ -199,11 +200,11 @@ public sealed class TilesetEditorTests
             diagnostic => diagnostic.Code == TilesetAtlasValidator.DuplicateTileIndex);
     }
 
-    private static EditorWorkspaceSession CreateSession(
+    private static ProjectSession CreateSession(
         out FakeContentStore gateway)
     {
         ContentSnapshot snapshot = EditorTestData.DefinitionBase();
         gateway = new FakeContentStore { BaseSnapshot = snapshot };
-        return new EditorWorkspaceSession(snapshot, gateway);
+        return new ProjectSession(snapshot, gateway);
     }
 }

@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Tests;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -20,7 +21,7 @@ public sealed class WorkspaceMaterializationTests
     public void Empty_draft_returns_the_base_snapshot()
     {
         var baseSnapshot = WorkspaceTestData.Snapshot();
-        var workspace = ContentWorkspace.Open(baseSnapshot);
+        var workspace = new ProjectSession(baseSnapshot);
 
         Assert.Same(baseSnapshot, workspace.BuildDraftSnapshot());
         Assert.Equal(baseSnapshot.Revision, workspace.DraftRevision);
@@ -31,7 +32,7 @@ public sealed class WorkspaceMaterializationTests
     public void Untouched_documents_share_base_instances()
     {
         var baseSnapshot = WorkspaceTestData.Snapshot();
-        var workspace = ContentWorkspace.Open(baseSnapshot);
+        var workspace = new ProjectSession(baseSnapshot);
 
         workspace.Apply(new SetRuleEdit(WorkspaceTestData.Rules(1500)));
         workspace.Apply(
@@ -61,7 +62,7 @@ public sealed class WorkspaceMaterializationTests
     public void Edited_definition_kind_rebuilds_one_catalog()
     {
         var baseSnapshot = WorkspaceTestData.Snapshot();
-        var workspace = ContentWorkspace.Open(baseSnapshot);
+        var workspace = new ProjectSession(baseSnapshot);
         var item = WorkspaceTestData.NewItem(ValidationTestData.ItemNameKey);
 
         workspace.Apply(new AddDefinitionEdit<ItemDefinition>(item));
@@ -81,7 +82,7 @@ public sealed class WorkspaceMaterializationTests
     public void Dialogue_and_quest_edits_rebuild_only_their_catalogs()
     {
         var baseSnapshot = WorkspaceTestData.Snapshot();
-        var workspace = ContentWorkspace.Open(baseSnapshot);
+        var workspace = new ProjectSession(baseSnapshot);
         var newDialogueId = new ContentId<DialogueDefinition>(
             Guid.Parse("44444444-0000-4000-8000-000000000044"));
         var dialogue = ValidationTestData.CreateDialogue() with { Id = newDialogueId };
@@ -116,7 +117,7 @@ public sealed class WorkspaceMaterializationTests
     public void Chunk_edit_rebuilds_one_map()
     {
         var baseSnapshot = WorkspaceTestData.Snapshot();
-        var workspace = ContentWorkspace.Open(baseSnapshot);
+        var workspace = new ProjectSession(baseSnapshot);
         var mapId = ValidationTestData.FirstMapId;
 
         workspace.Apply(
@@ -245,24 +246,6 @@ public sealed class WorkspaceMaterializationTests
         Assert.False(workspace.HasChanges);
     }
 
-    /// <summary>A base snapshot with changes requires a draft revision before materialization.</summary>
-    [Fact]
-    public void Empty_base_requires_an_assigned_draft_revision()
-    {
-        var key = new LocalizationKey("item.workspace.name");
-        var workspace = ContentWorkspace.Open(ContentSnapshot.Empty);
-        workspace.Apply(new SetLocalizationEdit("en", key, "Workspace"));
-
-        Assert.Throws<InvalidOperationException>(() => workspace.BuildDraftSnapshot());
-
-        workspace.AssignDraftRevision(WorkspaceTestData.CandidateRevision);
-
-        var draft = workspace.BuildDraftSnapshot();
-        Assert.Equal(WorkspaceTestData.CandidateRevision, draft.Revision);
-        Assert.Equal(ContentSchemaVersion.Current, draft.SchemaVersion);
-        Assert.Equal("Workspace", draft.Localization.Get(key));
-    }
-
     /// <summary>The base snapshot and its catalogs are never mutated by edits.</summary>
     [Fact]
     public void Base_snapshot_is_never_mutated()
@@ -272,7 +255,7 @@ public sealed class WorkspaceMaterializationTests
         var firstMap = baseSnapshot.Maps.Get(ValidationTestData.FirstMapId);
         var firstChunk = firstMap.GetChunk(WorkspaceTestData.ChunkCoord);
         var item = baseSnapshot.Definitions.Items.Get(ValidationTestData.ItemId);
-        var workspace = ContentWorkspace.Open(baseSnapshot);
+        var workspace = new ProjectSession(baseSnapshot);
 
         workspace.Apply(new AddDefinitionEdit<ItemDefinition>(
             WorkspaceTestData.NewItem(ValidationTestData.ItemNameKey)));

@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Catalogs;
 using Avalonia;
 using Avalonia.Automation;
@@ -13,7 +14,7 @@ using Avalonia.VisualTree;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Editor.Composition;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Services;
@@ -34,7 +35,7 @@ public sealed class DefinitionFormsTests
     public Task GeneratedForm_EditsThroughThePropertyGridWithUndoKeyboardAndValidation() => AvaloniaTestHost.RunAsync(async () =>
     {
         var baseSnapshot = EditorTestData.DefinitionBase();
-        using var session = new EditorWorkspaceSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
+        using var session = new ProjectSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
         using var module = new DefinitionEditorViewModel(
             assetName: id => id == EditorTestData.IconId ? "icon.png" : "tiles.png");
         module.AttachSession(session);
@@ -135,7 +136,7 @@ public sealed class DefinitionFormsTests
     public Task DialogueAndQuestEditors_ShowControlsAndCommitChanges() => AvaloniaTestHost.RunAsync(async () =>
     {
         var baseSnapshot = EditorTestData.DefinitionBase();
-        using var session = new EditorWorkspaceSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
+        using var session = new ProjectSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
         module.SelectedKind = ContentType.Of<DialogueDefinition>();
@@ -307,7 +308,7 @@ public sealed class DefinitionFormsTests
             await shell.SaveAsync(ct);
             Assert.Equal("Saved.", shell.StatusMessage);
 
-            var reopened = ProjectFolder.Open(game).Snapshot;
+            var reopened = EditorProjects.Open(game).Snapshot;
             Assert.Equal(
                 classStrength + 2,
                 reopened.Definitions.Classes.Get(new ContentId<ClassDefinition>(classEntry.Id)).BaseStats.Strength);

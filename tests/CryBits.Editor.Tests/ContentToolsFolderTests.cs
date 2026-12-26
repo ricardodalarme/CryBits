@@ -1,3 +1,4 @@
+using CryBits.Editor.Services;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
@@ -5,7 +6,7 @@ using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Tools;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using System.Text.Json.Nodes;
@@ -37,13 +38,13 @@ public sealed class ContentToolsFolderTests : IDisposable
 
         Assert.True(changed.Saved);
         Assert.False(changed.Validation.HasErrors);
-        var opened = ProjectFolder.Open(game);
+        var opened = EditorProjects.Open(game);
         Assert.Equal(40, opened.Snapshot.Definitions.Items.Get(new ContentId<ItemDefinition>(itemId)).Price);
 
         var undone = project.Undo();
 
         Assert.True(undone.Saved);
-        var reopened = ProjectFolder.Open(game);
+        var reopened = EditorProjects.Open(game);
         Assert.Equal(25, reopened.Snapshot.Definitions.Items.Get(new ContentId<ItemDefinition>(itemId)).Price);
     }
 
@@ -56,7 +57,7 @@ public sealed class ContentToolsFolderTests : IDisposable
         var created = project.CreateMap("Tool meadow", 12, 9);
 
         Assert.True(created.Result.Saved);
-        var opened = ProjectFolder.Open(game);
+        var opened = EditorProjects.Open(game);
         var map = Assert.Single(opened.Snapshot.Maps.Items);
         Assert.Equal(created.Id, map.Definition.Id);
         Assert.Equal(12, map.Definition.Bounds.Width);
@@ -71,7 +72,7 @@ public sealed class ContentToolsFolderTests : IDisposable
         var game = Path.Combine(_root, "editor-map");
         var project = ContentProject.Create(game, ContentProjectTemplate.Starter);
         // The editor adds the blank tile and imports a tileset image before a map can use them.
-        var folder = ProjectFolder.Open(game);
+        var folder = EditorProjects.Open(game);
         folder.EnsureBlankTile();
         var before = folder.Snapshot.Assets.Items.Select(static asset => asset.Id).ToHashSet();
         var image = Path.Combine(_root, "tiles.png");
@@ -119,7 +120,7 @@ public sealed class ContentToolsFolderTests : IDisposable
         var painted = project.PaintArea(mapId, 0, 0, 1, 1, MapTileLayer.Ground, tilesetId, tile: 0);
 
         Assert.True(painted.Saved, string.Join("; ", painted.Validation.Diagnostics));
-        var opened = ProjectFolder.Open(game);
+        var opened = EditorProjects.Open(game);
         var map = opened.Snapshot.Maps.Get(mapId);
         Assert.Equal(CryBits.Content.Pipeline.Folders.BlankTileAsset.Id, map.Definition.AssetPalette[0]);
         Assert.Equal(texture, map.Definition.AssetPalette[1]);

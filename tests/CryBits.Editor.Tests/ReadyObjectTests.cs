@@ -1,10 +1,11 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Validation;
 using CryBits.Core.Math;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Services;
 
@@ -39,7 +40,7 @@ public sealed class ReadyObjectTests : IDisposable
     [InlineData(ReadyObjectKind.HiddenPassage)]
     public async Task An_object_is_placed_saved_and_removed_without_leaving_text_keys_behind(ReadyObjectKind kind)
     {
-        var snapshot = ProjectFolder.Open(_game).Snapshot;
+        var snapshot = EditorProjects.Open(_game).Snapshot;
         var events = snapshot.Definitions.Events.Items.Count;
         var placed = snapshot.Maps.Items[0].Definition.Events.Length;
         var warnings = ContentValidator.Validate(snapshot).Diagnostics.Count;
@@ -81,7 +82,7 @@ public sealed class ReadyObjectTests : IDisposable
         await Save(content => ReadyObjects.Place(
             content, content.Maps.Items[0].Definition, tile, new ReadyObject(ReadyObjectKind.Sign)).Edits);
         var placement = Assert.Single(
-            ProjectFolder.Open(_game).Snapshot.Maps.Items[0].Definition.Events,
+            EditorProjects.Open(_game).Snapshot.Maps.Items[0].Definition.Events,
             placed => ReadyObjects.Covers(placed, tile));
         await Save(content =>
         {
@@ -106,8 +107,8 @@ public sealed class ReadyObjectTests : IDisposable
     [Fact]
     public async Task A_beginner_places_a_locked_chest_and_its_key_without_opening_a_command_list()
     {
-        var folder = ProjectFolder.Open(_game);
-        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        var folder = EditorProjects.Open(_game);
+        using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         using var editor = new MapEditorViewModel();
         editor.AttachSession(session);
 
@@ -125,9 +126,9 @@ public sealed class ReadyObjectTests : IDisposable
         Assert.True(editor.Objects.Place(new TilePosition(3, 2)), editor.Status);
 
         var saved = await session.SaveAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(EditorSaveOutcome.Saved, saved.Outcome);
+        Assert.Equal(SaveOutcome.Saved, saved.Outcome);
 
-        var reopened = ProjectFolder.Open(_game).Snapshot;
+        var reopened = EditorProjects.Open(_game).Snapshot;
         Assert.DoesNotContain(
             ContentValidator.Validate(reopened).Diagnostics,
             static d => d.Severity == CryBits.Core.Diagnostics.DiagnosticSeverity.Error);
@@ -148,8 +149,8 @@ public sealed class ReadyObjectTests : IDisposable
     [Fact]
     public void The_form_hides_every_field_that_a_kind_ignores()
     {
-        var folder = ProjectFolder.Open(_game);
-        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        var folder = EditorProjects.Open(_game);
+        using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         using var editor = new MapEditorViewModel();
         editor.AttachSession(session);
 
@@ -197,7 +198,7 @@ public sealed class ReadyObjectTests : IDisposable
     [Fact]
     public void A_chest_without_content_and_a_self_teleporter_are_refused()
     {
-        var content = ProjectFolder.Open(_game).Snapshot;
+        var content = EditorProjects.Open(_game).Snapshot;
         var map = content.Maps.Items[0].Definition;
 
         var (chestEdits, chestProblem) = ReadyObjects.Place(
@@ -221,7 +222,7 @@ public sealed class ReadyObjectTests : IDisposable
     [Fact]
     public void A_teleporter_to_a_tile_nobody_can_stand_on_is_refused()
     {
-        var content = ProjectFolder.Open(_game).Snapshot;
+        var content = EditorProjects.Open(_game).Snapshot;
         var map = content.Maps.Items[0].Definition;
         var places = Enumerable.Range(0, 100)
             .Select(index => ReadyObjects.Place(
@@ -241,8 +242,8 @@ public sealed class ReadyObjectTests : IDisposable
     [Fact]
     public void The_object_tool_places_one_per_click_and_removes_the_selected_one()
     {
-        var folder = ProjectFolder.Open(_game);
-        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        var folder = EditorProjects.Open(_game);
+        using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         using var editor = new MapEditorViewModel();
         editor.AttachSession(session);
         _ = editor.Canvas.BuildFrame(640, 480);
@@ -263,7 +264,7 @@ public sealed class ReadyObjectTests : IDisposable
     [Fact]
     public async Task A_shrine_on_a_copied_map_is_refused_and_a_called_event_is_kept_when_removed()
     {
-        var content = ProjectFolder.Open(_game).Snapshot;
+        var content = EditorProjects.Open(_game).Snapshot;
         var copiedMap = content.Maps.Items[0].Definition with
         {
             Copy = new CryBits.Content.Maps.MapCopyRule { Kind = CryBits.Content.Maps.MapCopies.Party },
@@ -283,7 +284,7 @@ public sealed class ReadyObjectTests : IDisposable
             snapshot, snapshot.Maps.Items[0].Definition, signTile, new ReadyObject(ReadyObjectKind.Sign)).Edits);
 
         var placedSign = Assert.Single(
-            ProjectFolder.Open(_game).Snapshot.Maps.Items[0].Definition.Events,
+            EditorProjects.Open(_game).Snapshot.Maps.Items[0].Definition.Events,
             placed => ReadyObjects.Covers(placed, signTile));
         await Save(_ =>
         [
@@ -304,8 +305,8 @@ public sealed class ReadyObjectTests : IDisposable
     [Fact]
     public void Changing_tools_cancels_picking_an_object_destination()
     {
-        var folder = ProjectFolder.Open(_game);
-        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        var folder = EditorProjects.Open(_game);
+        using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         using var editor = new MapEditorViewModel();
         editor.AttachSession(session);
         _ = editor.Canvas.BuildFrame(640, 480);
@@ -327,7 +328,7 @@ public sealed class ReadyObjectTests : IDisposable
     [Fact]
     public void A_hidden_passage_on_a_blocked_tile_is_refused()
     {
-        var content = ProjectFolder.Open(_game).Snapshot;
+        var content = EditorProjects.Open(_game).Snapshot;
         var mapContent = content.Maps.Items[0];
         var blockedTile = Enumerable.Range(0, 100)
             .Select(index => new TilePosition(index % 10, index / 10))
@@ -348,24 +349,24 @@ public sealed class ReadyObjectTests : IDisposable
         Assert.NotNull(problem);
     }
 
-    private int Events() => ProjectFolder.Open(_game).Snapshot.Definitions.Events.Items.Count;
+    private int Events() => EditorProjects.Open(_game).Snapshot.Definitions.Events.Items.Count;
 
-    private int Placed() => ProjectFolder.Open(_game).Snapshot.Maps.Items[0].Definition.Events.Length;
+    private int Placed() => EditorProjects.Open(_game).Snapshot.Maps.Items[0].Definition.Events.Length;
 
-    private int Problems() => ContentValidator.Validate(ProjectFolder.Open(_game).Snapshot).Diagnostics.Count;
+    private int Problems() => ContentValidator.Validate(EditorProjects.Open(_game).Snapshot).Diagnostics.Count;
 
     private int LocalizationEntryCount() =>
-        ProjectFolder.Open(_game).Snapshot.Localization.Locales.Values.Sum(static locale => locale.Entries.Count);
+        EditorProjects.Open(_game).Snapshot.Localization.Locales.Values.Sum(static locale => locale.Entries.Count);
 
     private async Task Save(
         Func<ContentSnapshot, IReadOnlyList<WorkspaceEdit>> edits)
     {
-        var folder = ProjectFolder.Open(_game);
-        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        var folder = EditorProjects.Open(_game);
+        using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         session.ApplyAll([.. edits(folder.Snapshot)], false);
         var saved = await session.SaveAsync(TestContext.Current.CancellationToken);
         Assert.True(
-            saved.Outcome == EditorSaveOutcome.Saved,
+            saved.Outcome == SaveOutcome.Saved,
             string.Join(
                 "; ",
                 ContentValidator.Validate(session.TryGetDraftSnapshot(out var draft) ? draft : folder.Snapshot)

@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Definitions;
 using CryBits.Content.Catalogs;
 using Avalonia;
@@ -52,7 +53,7 @@ public sealed partial class NoxThemeTests
     {
         var ct = TestContext.Current.CancellationToken;
         var baseSnapshot = EditorTestData.MapBase();
-        using var session = new EditorWorkspaceSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
+        using var session = new ProjectSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
         using var provider = EditorComposition.Build(EditorTestData.Options());
         var shell = provider.GetRequiredService<ShellViewModel>();
         var window = provider.GetRequiredService<ShellWindow>();
@@ -89,7 +90,7 @@ public sealed partial class NoxThemeTests
     {
         var ct = TestContext.Current.CancellationToken;
         var baseSnapshot = EditorTestData.DefinitionBase();
-        using var session = new EditorWorkspaceSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
+        using var session = new ProjectSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
         using var provider = EditorComposition.Build(EditorTestData.Options());
         var shell = provider.GetRequiredService<ShellViewModel>();
         var window = provider.GetRequiredService<ShellWindow>();
@@ -136,7 +137,7 @@ public sealed partial class NoxThemeTests
     public Task DefinitionModule_ShowsEveryKindAndFullPropertyLabels(int width, int height) => AvaloniaTestHost.Run(() =>
     {
         var baseSnapshot = EditorTestData.DefinitionBase();
-        using var session = new EditorWorkspaceSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
+        using var session = new ProjectSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
         module.SelectedKind = ContentType.Of<ItemDefinition>();

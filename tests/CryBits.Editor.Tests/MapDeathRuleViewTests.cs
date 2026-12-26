@@ -2,7 +2,7 @@ using Avalonia.Automation;
 using Avalonia.Controls;
 using Avalonia.VisualTree;
 using CryBits.Editor.Composition;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
@@ -36,7 +36,7 @@ public sealed class MapDeathRuleViewTests : IDisposable
         await shell.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
         AvaloniaTestHost.Pump();
         var maps = (MapEditorViewModel)shell.Modules.Single(static module => module.Id == "maps");
-        var all = ProjectFolder.Open(_game).Snapshot.Maps.Items;
+        var all = EditorProjects.Open(_game).Snapshot.Maps.Items;
         var cave = all.Single(static map => map.Definition.Name.Value == "map.cave.name").Definition;
         var village = all.Single(static map => map.Definition.Name.Value == "map.village.name").Definition;
 

@@ -1,6 +1,7 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Services;
 
@@ -16,8 +17,8 @@ public sealed class LockedChoiceTests : IDisposable
     [Fact]
     public async Task The_locked_reason_of_an_answer_is_saved_and_reopened()
     {
-        var folder = ProjectFolder.Open(_game);
-        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        var folder = EditorProjects.Open(_game);
+        using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
         module.SelectedKind = ContentType.Of<DialogueDefinition>();
@@ -28,9 +29,9 @@ public sealed class LockedChoiceTests : IDisposable
         module.DialogueForm.Nodes.First(static node => node.Choices.Count > 0).Choices[0].LockedText = "needs Strength 15";
         Assert.True(module.DialogueForm.Commit());
         var saved = await session.SaveAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(EditorSaveOutcome.Saved, saved.Outcome);
+        Assert.Equal(SaveOutcome.Saved, saved.Outcome);
 
-        var reopened = ProjectFolder.Open(_game);
+        var reopened = EditorProjects.Open(_game);
         var choice = Dialogue(reopened, id).Nodes.First(static node => node.Choices.Length > 0).Choices[0];
         Assert.True(reopened.Snapshot.Localization.TryGet(choice.LockedText, out var reason));
         Assert.Equal("needs Strength 15", reason);

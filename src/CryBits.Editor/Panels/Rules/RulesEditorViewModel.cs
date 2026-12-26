@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Content.Formulas;
@@ -15,7 +16,7 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
     private static readonly FormulaCompletion BaseCompletion =
         new("base", FormulaCompletionKind.Variable, "Base damage from the combat rules.");
 
-    private IEditorWorkspaceSession? _session;
+    private IProjectSession? _session;
     private GameRules _rules = GameRules.Default;
     private IReadOnlyList<VariableDefinition> _variables = [];
     private string _damageFormulaInput = string.Empty;
@@ -332,7 +333,7 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
     }
 
     /// <summary>Reads the rules of a workspace and edits them through it.</summary>
-    public void AttachSession(IEditorWorkspaceSession session)
+    public void AttachSession(IProjectSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (_session is not null)

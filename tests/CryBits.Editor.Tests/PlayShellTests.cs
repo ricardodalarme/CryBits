@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Editor.Panels.Maps;

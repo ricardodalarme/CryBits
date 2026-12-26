@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
@@ -6,7 +7,7 @@ using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Math;
 using CryBits.Editor.Composition;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Maps;
 using CryBits.Editor.Panels.Rules;
 using CryBits.Editor.Services;
@@ -31,7 +32,7 @@ public sealed class StarterGameEditingTests : IDisposable
     [InlineData("cave")]
     public void Undoing_a_painted_tile_and_saving_restores_the_map_file(string name)
     {
-        var folder = ProjectFolder.Open(_game);
+        var folder = EditorProjects.Open(_game);
         var map = folder.Snapshot.Maps.Items.Single(map => map.Definition.Name.Value == $"map.{name}.name");
         var before = Read();
         var chunk = new ChunkCoord(0, 0);
@@ -40,7 +41,7 @@ public sealed class StarterGameEditingTests : IDisposable
 
         folder.Save(Apply(folder.Snapshot, Paint(new MapTile(1, 32, 32, TileFlags.FlipX))));
         Assert.NotEqual(before[$"maps/{name}.json"], Read()[$"maps/{name}.json"]);
-        folder = ProjectFolder.Open(_game);
+        folder = EditorProjects.Open(_game);
         folder.Save(Apply(folder.Snapshot, Paint(original)));
 
         Assert.Equal(before, Read());
@@ -49,7 +50,7 @@ public sealed class StarterGameEditingTests : IDisposable
     [Fact]
     public void Painting_a_tile_and_a_rule_changes_only_those_lines()
     {
-        var folder = ProjectFolder.Open(_game);
+        var folder = EditorProjects.Open(_game);
         var village = folder.Snapshot.Maps.Items.Single(static map => map.Definition.Name.Value == "map.village.name");
         var before = Read();
         var rules = folder.Snapshot.Rules;
@@ -68,7 +69,7 @@ public sealed class StarterGameEditingTests : IDisposable
             after["maps/village.json"].Split('\n').Except(before["maps/village.json"].Split('\n')).Count(),
             1,
             4);
-        var reopened = ProjectFolder.Open(_game).Snapshot;
+        var reopened = EditorProjects.Open(_game).Snapshot;
         Assert.Equal(2000, reopened.Rules.Loot.GlobalChanceMultiplierPerMille);
         var chunk = reopened.Maps.Items.Single(map => map.Definition.Id == village.Definition.Id).GetChunk(new ChunkCoord(0, 0));
         Assert.Equal(64, chunk.Ground[5 * 32 + 5].SourceX);
@@ -118,7 +119,7 @@ public sealed class StarterGameEditingTests : IDisposable
 
         Assert.Equal("Saved.", shell.StatusMessage);
         Assert.Contains("\"baseDamage\": 12", File.ReadAllText(Path.Combine(_game, "rules.json")));
-        var saved = ProjectFolder.Open(_game).Snapshot;
+        var saved = EditorProjects.Open(_game).Snapshot;
         Assert.Contains(saved.Maps.Items, map =>
             map.GetChunk(new ChunkCoord(0, 0)).Ground[3 * 32 + 3] is { AssetIndex: 2, SourceX: 32 });
         window.Close();
@@ -135,8 +136,7 @@ public sealed class StarterGameEditingTests : IDisposable
 
     private static ContentSnapshot Apply(ContentSnapshot snapshot, params WorkspaceEdit[] edits)
     {
-        var workspace = ContentWorkspace.Open(snapshot);
-        workspace.AssignDraftRevision(CryBits.Core.Ids.ContentRevision.New());
+        var workspace = new ProjectSession(snapshot);
         foreach (var edit in edits)
         {
             workspace.Apply(edit);

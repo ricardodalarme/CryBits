@@ -37,7 +37,7 @@ public sealed class AnimationEditorTests : IDisposable
         await shell.ImportAssetAsync(Picture("xp.png", 128, 192), Content.Pipeline.Folders.AssetUse.Character);
 
         Assert.Empty(_dialogs.Errors);
-        var assets = ProjectFolder.Open(game).Snapshot.Assets.Items.Where(asset => asset.Kind == AssetKind.SpriteSheet).ToArray();
+        var assets = EditorProjects.Open(game).Snapshot.Assets.Items.Where(asset => asset.Kind == AssetKind.SpriteSheet).ToArray();
         Assert.Equal(2, assets.Length);
         Assert.All(assets, asset => Assert.True(asset.SpriteSheet!.TryGetAnimation("walk", out _)));
         Assert.All(assets, asset => Assert.NotEqual(0, asset.PivotY));
@@ -77,7 +77,7 @@ public sealed class AnimationEditorTests : IDisposable
 
         Assert.Equal("Saved.", shell.StatusMessage);
         Assert.NotEqual(written, File.ReadAllText(manifest));
-        var saved = ProjectFolder.Open(game).Snapshot.Assets.Get(cut.Id);
+        var saved = EditorProjects.Open(game).Snapshot.Assets.Get(cut.Id);
         Assert.Equal(cut.Frames, saved.Frames);
         Assert.Equal((cut.PivotX, cut.PivotY), (saved.PivotX, saved.PivotY));
         // The knight keeps its attack, which the cut does not make.
@@ -112,7 +112,7 @@ public sealed class AnimationEditorTests : IDisposable
         await shell.SaveAsync(ct);
         Assert.Equal("Saved.", shell.StatusMessage);
 
-        var saved = ProjectFolder.Open(game).Snapshot.Assets.Get(module.Shown!.Id);
+        var saved = EditorProjects.Open(game).Snapshot.Assets.Get(module.Shown!.Id);
         var clips = SheetPatterns.Read(saved).ToDictionary(clip => clip.Name);
         var sit = clips["sit"];
         Assert.False(sit.Loop);
@@ -185,7 +185,7 @@ public sealed class AnimationEditorTests : IDisposable
         Assert.All(module.Steps, step => Assert.True(step.Mirrored));
         await shell.SaveAsync(ct);
         Assert.Equal("Saved.", shell.StatusMessage);
-        var saved = ProjectFolder.Open(game).Snapshot.Assets.Get(module.Shown!.Id);
+        var saved = EditorProjects.Open(game).Snapshot.Assets.Get(module.Shown!.Id);
         Assert.All(SheetPatterns.Read(saved), clip =>
             Assert.Equal(clip.Directions[1].Select(frame => frame with { Mirrored = true }), clip.Directions[3]));
         Directory.Delete(game, recursive: true);
@@ -318,7 +318,7 @@ public sealed class AnimationEditorTests : IDisposable
         await shell.SaveAsync(ct);
         Assert.Equal("Saved.", shell.StatusMessage);
 
-        var saved = ProjectFolder.Open(game).Snapshot.Assets.Get(module.Shown!.Id);
+        var saved = EditorProjects.Open(game).Snapshot.Assets.Get(module.Shown!.Id);
         Assert.True(saved.SpriteSheet!.TryGetAnimation("attack", out var attack));
         Assert.Equal("walk", attack!.Next);
         Assert.Equal(
@@ -363,7 +363,7 @@ public sealed class AnimationEditorTests : IDisposable
         await shell.SaveAsync(ct);
         Assert.Equal("Saved.", shell.StatusMessage);
 
-        var saved = ProjectFolder.Open(game).Snapshot.Assets.Get(module.Shown!.Id).SpriteSheet!;
+        var saved = EditorProjects.Open(game).Snapshot.Assets.Get(module.Shown!.Id).SpriteSheet!;
         Assert.Equal((3, 5), saved.AnchorOn(picture, AnchorPoint.Hand));
         Assert.Equal((7, 1), saved.AnchorOn(picture, AnchorPoint.Head));
 
@@ -432,7 +432,7 @@ public sealed class AnimationEditorTests : IDisposable
 
         Assert.Equal("hero.png", module.SelectedSheet!.Name);
         Assert.Contains("walk left is right, mirrored.", module.Status, StringComparison.Ordinal);
-        var saved = ProjectFolder.Open(game).Snapshot.Assets.Get(module.SelectedSheet.Id);
+        var saved = EditorProjects.Open(game).Snapshot.Assets.Get(module.SelectedSheet.Id);
         var sheet = saved.SpriteSheet!;
         Assert.Equal(["idle", "walk", "attack", "wave"], sheet.Animations.Select(clip => clip.Name).OrderBy(name => name == "idle" ? 0 : name == "walk" ? 1 : name == "attack" ? 2 : 3));
         Assert.True(sheet.TryGetAnimation("walk", out var walk));

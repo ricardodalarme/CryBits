@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -35,7 +36,7 @@ public sealed class DefinitionForm : ViewModelBase
     private readonly Func<AssetId, string?>? _assetName;
     private readonly Func<AssetId, string?>? _assetThumbnail;
     private readonly DefinitionFormSchema _schema;
-    private IEditorWorkspaceSession? _session;
+    private IProjectSession? _session;
     private ContentSnapshot? _draft;
     private LocalizationSet _localization = LocalizationSet.Empty;
     private object? _record;
@@ -51,7 +52,7 @@ public sealed class DefinitionForm : ViewModelBase
     public DefinitionForm(
         Type definitionType,
         DefinitionFormRegistry? registry = null,
-        IEditorWorkspaceSession? session = null,
+        IProjectSession? session = null,
         Func<AssetId, string?>? assetName = null,
         Func<AssetId, string?>? assetThumbnail = null)
     {
@@ -68,7 +69,7 @@ public sealed class DefinitionForm : ViewModelBase
     public event EventHandler? EditStaged;
 
     /// <summary>Attaches or detaches the workspace session the form stages edits into.</summary>
-    public void AttachSession(IEditorWorkspaceSession? session)
+    public void AttachSession(IProjectSession? session)
     {
         if (ReferenceEquals(_session, session))
         {

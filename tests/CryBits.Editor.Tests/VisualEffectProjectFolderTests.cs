@@ -1,7 +1,8 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Services;
 
 namespace CryBits.Editor.Tests;
@@ -78,7 +79,7 @@ public sealed class VisualEffectProjectFolderTests : IDisposable
     public async Task The_effects_of_spells_weapons_and_statuses_come_back_from_the_folder()
     {
         ContentId<VisualEffectDefinition> effect = Effects()[0].Id;
-        var before = ProjectFolder.Open(_game).Snapshot.Definitions;
+        var before = EditorProjects.Open(_game).Snapshot.Definitions;
         var spell = before.Get<SpellDefinition>().Items[0] with
         {
             CastingVisual = effect,
@@ -97,7 +98,7 @@ public sealed class VisualEffectProjectFolderTests : IDisposable
         await Save(new UpdateDefinitionEdit<StatusDefinition>(status.Id, status));
         await Save(new UpdateDefinitionEdit<ItemDefinition>(sword.Id, sword));
 
-        var after = ProjectFolder.Open(_game).Snapshot.Definitions;
+        var after = EditorProjects.Open(_game).Snapshot.Definitions;
         var saved = after.Get<SpellDefinition>().Items.Single(value => value.Id == spell.Id);
         Assert.Equal(
             (effect, effect, effect, effect),
@@ -107,14 +108,14 @@ public sealed class VisualEffectProjectFolderTests : IDisposable
     }
 
     private IReadOnlyList<VisualEffectDefinition> Effects() =>
-        [.. ProjectFolder.Open(_game).Snapshot.Definitions.VisualEffects.Items];
+        [.. EditorProjects.Open(_game).Snapshot.Definitions.VisualEffects.Items];
 
     private async Task Save(WorkspaceEdit edit)
     {
-        var folder = ProjectFolder.Open(_game);
-        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        var folder = EditorProjects.Open(_game);
+        using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         session.Apply(edit);
         var saved = await session.SaveAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(EditorSaveOutcome.Saved, saved.Outcome);
+        Assert.Equal(SaveOutcome.Saved, saved.Outcome);
     }
 }

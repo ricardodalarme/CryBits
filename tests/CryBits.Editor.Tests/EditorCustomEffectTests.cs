@@ -1,8 +1,9 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Catalogs;
 using System.Text.Json.Nodes;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Services;
@@ -33,12 +34,12 @@ public sealed class EditorCustomEffectTests : IDisposable
         File.WriteAllText(path, document.ToJsonString());
         var registry = EffectRegistry.BuiltIn.Register<EditorCustomEffect>("mygame.custom");
 
-        Assert.Throws<ProjectFolderException>(() => ProjectFolder.Open(_game));
-        var folder = ProjectFolder.Open(_game, registry);
+        Assert.Throws<ProjectFolderException>(() => EditorProjects.Open(_game));
+        var folder = EditorProjects.Open(_game, registry);
         Assert.True(folder.Snapshot.Definitions.Items.TryGet(HealthPotion, out var item));
         Assert.Equal(new EditorCustomEffect(5), Assert.Single(item.Effects));
 
-        using var editing = new EditorWorkspaceSession(
+        using var editing = new ProjectSession(
             folder.Snapshot,
             new FakeContentStore { BaseSnapshot = folder.Snapshot },
             registry);
@@ -58,11 +59,11 @@ public sealed class EditorCustomEffectTests : IDisposable
         var saved = JsonNode.Parse(File.ReadAllText(path))!["items"]![0]!["effects"]![0]!;
         Assert.Equal("mygame.custom", saved["type"]!.GetValue<string>());
         Assert.Equal(5, saved["power"]!.GetValue<int>());
-        var reopened = ProjectFolder.Open(_game, registry);
+        var reopened = EditorProjects.Open(_game, registry);
         Assert.True(reopened.Snapshot.Definitions.Items.TryGet(HealthPotion, out var roundTripped));
         Assert.Equal(new EditorCustomEffect(5), Assert.Single(roundTripped.Effects));
 
-        using var session = new EditorWorkspaceSession(
+        using var session = new ProjectSession(
             reopened.Snapshot,
             new FakeContentStore { BaseSnapshot = reopened.Snapshot },
             registry);

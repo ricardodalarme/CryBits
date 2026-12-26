@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
@@ -89,7 +90,7 @@ public sealed class MapToolTests
     public void Erase_ClearsTheCellThroughTheEmptyPaletteSlot()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(MapTestData.EraseBase(), gateway);
+        using var session = new ProjectSession(MapTestData.EraseBase(), gateway);
         using var module = Module(session);
         var tile = new TilePosition(2, 2);
 
@@ -173,9 +174,9 @@ public sealed class MapToolTests
         module.Tiles.Paint(new TilePosition(2, 0), continueStroke: true);
 
         var edits = session.Edits;
-        EditorSaveResult result = await session.SaveAsync(TestContext.Current.CancellationToken);
+        SaveResult result = await session.SaveAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(EditorSaveOutcome.Saved, result.Outcome);
+        Assert.Equal(SaveOutcome.Saved, result.Outcome);
         SetTileEdit[] tiles = edits.OfType<SetTileEdit>().ToArray();
         Assert.Equal(3, tiles.Length);
         Assert.Equal([0, 1, 2], tiles.Select(static edit => edit.LocalIndex).Order().ToArray());
@@ -342,7 +343,7 @@ public sealed class MapToolTests
     public void SpawnAndWarpTools_StageTheInspectorValues()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(MapTestData.TwoMapBase(), gateway);
+        using var session = new ProjectSession(MapTestData.TwoMapBase(), gateway);
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
 
@@ -378,7 +379,7 @@ public sealed class MapToolTests
     public void WarpTool_DefaultsToAnotherMapInsteadOfItsOwnOrigin()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(MapTestData.TwoMapBase(), gateway);
+        using var session = new ProjectSession(MapTestData.TwoMapBase(), gateway);
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
         module.ActiveTool = MapToolKind.Warp;
@@ -485,7 +486,7 @@ public sealed class MapToolTests
             new FakeEditorDialogs(),
             EditorTestData.Options());
 
-        await shell.ShowAsync(new EditorWorkspaceSession(gateway.BaseSnapshot, gateway), "test", TestContext.Current.CancellationToken);
+        await shell.ShowAsync(new ProjectSession(gateway.BaseSnapshot, gateway), "test", TestContext.Current.CancellationToken);
 
         Assert.Contains(
             shell.Diagnostics,
@@ -568,7 +569,7 @@ public sealed class MapToolTests
     public void Diagnostics_ScanEveryDraftMapNotOnlyTheSelectedOne()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(MapTestData.TwoMapBase(), gateway);
+        using var session = new ProjectSession(MapTestData.TwoMapBase(), gateway);
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
 
@@ -595,9 +596,9 @@ public sealed class MapToolTests
         module.Canvas.FrameInvalidated += (_, _) => invalidations++;
         ContentRevision before = module.Draft.Revision;
 
-        EditorSaveResult result = await session.SaveAsync(TestContext.Current.CancellationToken);
+        SaveResult result = await session.SaveAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(EditorSaveOutcome.Saved, result.Outcome);
+        Assert.Equal(SaveOutcome.Saved, result.Outcome);
         Assert.NotEqual(before, module.Draft.Revision);
         Assert.Equal(session.DraftRevision, module.Draft.Revision);
         Assert.Equal(1, invalidations);
@@ -608,7 +609,7 @@ public sealed class MapToolTests
     public void DefinitionChangeAndMapSwitch_InvalidateTheCanvasCache()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(MapTestData.TwoMapBase(), gateway);
+        using var session = new ProjectSession(MapTestData.TwoMapBase(), gateway);
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
 
@@ -690,7 +691,7 @@ public sealed class MapToolTests
     public void Erase_UsesAnEmptyPaletteSlotAtAnyIndex()
     {
         var gateway = new FakeContentStore();
-        using var session = new EditorWorkspaceSession(
+        using var session = new ProjectSession(
             MapTestData.EraseBaseWithEmptyAtOne(),
             gateway);
         using var module = Module(session);
@@ -848,7 +849,7 @@ public sealed class MapToolTests
         Assert.False(Chunk(session).TryGetAttribute(TileGeometry.LocalIndex(tile), out _));
     }
 
-    private static async Task AssertNoInvalidAttributeAsync(EditorWorkspaceSession session)
+    private static async Task AssertNoInvalidAttributeAsync(ProjectSession session)
     {
         WorkspaceValidationResult result = await session.ValidateAsync(TestContext.Current.CancellationToken);
         Assert.DoesNotContain(
@@ -856,13 +857,13 @@ public sealed class MapToolTests
             diagnostic => diagnostic.Code == ValidationCodes.InvalidAttribute);
     }
 
-    private static EditorWorkspaceSession Session(out FakeContentStore gateway)
+    private static ProjectSession Session(out FakeContentStore gateway)
     {
         gateway = new FakeContentStore();
-        return new EditorWorkspaceSession(MapTestData.PaintableBase(), gateway);
+        return new ProjectSession(MapTestData.PaintableBase(), gateway);
     }
 
-    private static MapEditorViewModel Module(EditorWorkspaceSession session)
+    private static MapEditorViewModel Module(ProjectSession session)
     {
         var module = new MapEditorViewModel();
         module.AttachSession(session);
@@ -870,13 +871,13 @@ public sealed class MapToolTests
         return module;
     }
 
-    private static MapContent Map(EditorWorkspaceSession session)
+    private static MapContent Map(ProjectSession session)
     {
         Assert.True(session.TryGetDraftSnapshot(out var snapshot));
         return snapshot.Maps.Get(EditorTestData.MapId);
     }
 
-    private static MapChunk Chunk(EditorWorkspaceSession session)
+    private static MapChunk Chunk(ProjectSession session)
     {
         MapContent map = Map(session);
         Assert.True(map.TryGetChunk(MapTestData.FirstChunk, out MapChunk? chunk));

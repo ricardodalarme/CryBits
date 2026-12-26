@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -291,7 +292,7 @@ public sealed class AutotilePaintingTests
     }
 
     private static void AssertTile(
-        EditorWorkspaceSession session,
+        ProjectSession session,
         int x,
         int y,
         int sourceX,
@@ -302,7 +303,7 @@ public sealed class AutotilePaintingTests
         Assert.Equal((sourceX, sourceY), (tile.SourceX, tile.SourceY));
     }
 
-    private static MapTile Ground(EditorWorkspaceSession session, TilePosition position)
+    private static MapTile Ground(ProjectSession session, TilePosition position)
     {
         Assert.True(session.TryGetDraftSnapshot(out var snapshot));
         MapContent map = snapshot.Maps.Get(EditorTestData.MapId);
@@ -314,7 +315,7 @@ public sealed class AutotilePaintingTests
         return chunk.Ground[TileGeometry.LocalIndex(position)];
     }
 
-    private static MapEditorViewModel Module(EditorWorkspaceSession session)
+    private static MapEditorViewModel Module(ProjectSession session)
     {
         var module = new MapEditorViewModel();
         module.AttachSession(session);
@@ -333,14 +334,14 @@ public sealed class AutotilePaintingTests
         return module;
     }
 
-    private static EditorWorkspaceSession Session(
+    private static ProjectSession Session(
         out FakeContentStore gateway,
         AutotileLayout layout,
         int tileCount,
         bool includeSecondAutotile = false)
     {
         gateway = new FakeContentStore();
-        return new EditorWorkspaceSession(Base(layout, tileCount, includeSecondAutotile), gateway);
+        return new ProjectSession(Base(layout, tileCount, includeSecondAutotile), gateway);
     }
 
     private static ContentSnapshot Base(

@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Tests;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline;
@@ -8,7 +9,6 @@ using CryBits.Content.Rules;
 using CryBits.Content.Tests.Validation;
 using CryBits.Content.Pipeline.Workspace;
 using CryBits.Content.Pipeline.Workspace.Documents;
-using CryBits.Content.Pipeline.Workspace.Publishing;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -100,68 +100,10 @@ internal static class WorkspaceTestData
         return new LocalizationSet(builder.ToImmutable(), fallbackLocale);
     }
 
-    /// <summary>Builds a canonical signature of the documents a candidate draft carries.</summary>
-    /// <param name="draft">The draft to summarize.</param>
-    /// <returns>A stable hash over definitions, chunks, maps, rules, and localization.</returns>
-    public static ContentHash DocumentSignature(CandidateDraft draft)
-    {
-        var snapshot = draft.Snapshot;
-        var text = new System.Text.StringBuilder();
-        text.Append("rev:").Append(snapshot.Revision.Value.ToString());
-        text.Append("|schema:").Append(snapshot.SchemaVersion.Value);
-        text.Append("|items:").Append(snapshot.Definitions.Items.Count);
-        foreach (var item in snapshot.Definitions.Items.Items)
-        {
-            text.Append('|').Append(item.Id.Value.ToString("D")).Append(':').Append(item.Name.Value)
-                .Append(':').Append(item.MaxStack).Append(':').Append(item.Price);
-        }
-
-        text.Append("|npcs:").Append(snapshot.Definitions.Npcs.Count);
-        foreach (var npc in snapshot.Definitions.Npcs.Items)
-        {
-            text.Append('|').Append(npc.Id.Value.ToString("D")).Append(':').Append(npc.Name.Value);
-        }
-
-        foreach (var map in snapshot.Maps.Items)
-        {
-            text.Append("|map:").Append(map.Definition.Id.Value.ToString("D"))
-                .Append(':').Append(map.Definition.Revision)
-                .Append(':').Append(map.Definition.Spawns.Length)
-                .Append(':').Append(map.Definition.Npcs.Length)
-                .Append(':').Append(map.Definition.Warps.Length);
-            foreach (var entry in map.Definition.Chunks.All)
-            {
-                text.Append('|').Append(entry.Coord.X).Append(',').Append(entry.Coord.Y)
-                    .Append('=').Append(entry.Hash.ToHex());
-            }
-
-            foreach (var chunk in map.Chunks)
-            {
-                text.Append('|').Append(chunk.Value.Hash.ToHex());
-            }
-        }
-
-        foreach (var locale in snapshot.Localization.SortedLocales)
-        {
-            foreach (var entry in snapshot.Localization.Locales[locale].EntriesSortedByKey)
-            {
-                text.Append("|loc:").Append(locale).Append(':').Append(entry.Key.Value).Append('=').Append(entry.Value);
-            }
-        }
-
-        text.Append("|loot:").Append(snapshot.Rules.Loot.GlobalChanceMultiplierPerMille);
-        text.Append("|ui:").Append(draft.UiDocuments.Length);
-        foreach (var document in draft.UiDocuments)
-        {
-            text.Append('|').Append(document.Id.Value.ToString("D")).Append('=').Append(ContentHash.From(document.Payload.AsSpan()).ToHex());
-        }
-
-        return ContentHash.FromUtf8(text.ToString());
-    }
 
     /// <summary>Opens an empty workspace over the fixture snapshot.</summary>
     /// <returns>The workspace.</returns>
-    public static ContentWorkspace Open() => ContentWorkspace.Open(Snapshot());
+    public static ProjectSession Open() => new ProjectSession(Snapshot());
 
     /// <summary>Creates a non-empty tile value using a defined palette entry.</summary>
     /// <param name="SourceX">The horizontal source offset, which distinguishes tiles.</param>
@@ -197,45 +139,4 @@ internal static class WorkspaceTestData
     public static UiDocument UiDocument(string payload) =>
         new(UiDocumentId, [.. System.Text.Encoding.UTF8.GetBytes(payload)]);
 
-    /// <summary>A recording <see cref="ICandidateCompiler"/> that never touches a file.</summary>
-    internal sealed class RecordingCandidateCompiler : ICandidateCompiler
-    {
-        /// <summary>The number of compile calls.</summary>
-        public int Calls { get; private set; }
-
-        /// <summary>The draft supplied by the last call.</summary>
-        public CandidateDraft? Draft { get; private set; }
-
-        /// <summary>Every draft supplied, in call order.</summary>
-        public List<CandidateDraft> Drafts { get; } = [];
-
-        /// <summary>The revision supplied by the last call.</summary>
-        public ContentRevision Revision { get; private set; }
-
-        /// <inheritdoc />
-        public ContentCompileResult Compile(CandidateDraft draft, ContentRevision revision)
-        {
-            Calls++;
-            Draft = draft;
-            Drafts.Add(draft);
-            Revision = revision;
-
-            return new ContentCompileResult(
-                true,
-                revision,
-                Hash(draft.Snapshot, revision),
-                ContentSchemaIdentity.Compute(draft.Snapshot.SchemaVersion),
-                [],
-                null);
-        }
-
-        /// <summary>Computes a deterministic hash for one draft.</summary>
-        /// <param name="draft">The draft snapshot.</param>
-        /// <param name="revision">The candidate revision.</param>
-        /// <returns>The hash.</returns>
-        public static ContentHash Hash(ContentSnapshot draft, ContentRevision revision) =>
-            ContentHash.FromUtf8(
-                FormattableString.Invariant(
-                    $"{draft.Definitions.Items.Count}|{draft.Definitions.Npcs.Count}|{draft.Maps.Count}|{draft.Localization.SortedLocales.Length}|{revision.Value:D}"));
-    }
 }

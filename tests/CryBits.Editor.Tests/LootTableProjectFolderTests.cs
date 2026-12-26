@@ -1,9 +1,10 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Rules;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Services;
 
 namespace CryBits.Editor.Tests;
@@ -38,7 +39,7 @@ public sealed class LootTableProjectFolderTests : IDisposable
     [Fact]
     public void The_test_roll_shows_what_the_sample_slime_really_drops()
     {
-        var snapshot = ProjectFolder.Open(_game).Snapshot;
+        var snapshot = EditorProjects.Open(_game).Snapshot;
         var slime = snapshot.Definitions.Npcs.Items.Single(static npc => npc.Name.Value == "npc.slime.name");
 
         var tallies = LootTest.Run(10_000, 1, (ref DeterministicRandom random, ICollection<LootResult> results) =>
@@ -49,14 +50,14 @@ public sealed class LootTableProjectFolderTests : IDisposable
     }
 
     private IReadOnlyList<LootTableDefinition> Tables() =>
-        [.. ProjectFolder.Open(_game).Snapshot.Definitions.LootTables.Items];
+        [.. EditorProjects.Open(_game).Snapshot.Definitions.LootTables.Items];
 
     private async Task Save(WorkspaceEdit edit)
     {
-        var folder = ProjectFolder.Open(_game);
-        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
+        var folder = EditorProjects.Open(_game);
+        using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         session.Apply(edit);
         var saved = await session.SaveAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(EditorSaveOutcome.Saved, saved.Outcome);
+        Assert.Equal(SaveOutcome.Saved, saved.Outcome);
     }
 }

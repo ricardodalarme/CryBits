@@ -3,7 +3,8 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Authoring;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Pipeline.Folders;
-using CryBits.Content.Pipeline.Workspace;
+using CryBits.Content.Pipeline.Session;
+using CryBits.Content.Validation;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Pipeline.Workspace.Validation;
@@ -18,7 +19,7 @@ namespace CryBits.Content.Pipeline.Tools;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The project holds the same immutable base snapshot, <see cref="ContentWorkspace"/> edit overlay,
+/// The project holds the same immutable base snapshot, <see cref="ProjectSession"/> edit overlay,
 /// validation, and folder save the editor uses. Each tool operation is a group of workspace edits;
 /// groups are replayed from the base snapshot so undo removes a whole group (for example a map and its
 /// localized name) as one step.
@@ -32,18 +33,16 @@ namespace CryBits.Content.Pipeline.Tools;
 public sealed partial class ContentProject
 {
     private readonly ProjectFolder _folder;
+    private readonly ProjectFolderStore _store;
     private readonly EffectRegistry _effects;
-    private readonly ContentSnapshot _baseSnapshot;
-    private readonly List<IReadOnlyList<WorkspaceEdit>> _operations = [];
-    private ContentWorkspace _workspace;
-    private ContentSnapshot? _snapshot;
+    private readonly ProjectSession _session;
 
     private ContentProject(ProjectFolder folder, EffectRegistry effects)
     {
         _folder = folder;
         _effects = effects;
-        _baseSnapshot = folder.Snapshot;
-        _workspace = ContentWorkspace.Open(_baseSnapshot, _effects);
+        _store = new ProjectFolderStore(folder);
+        _session = new ProjectSession(folder.Snapshot, _store, effects);
     }
 
     /// <summary>The project folder this session writes to.</summary>
@@ -56,16 +55,16 @@ public sealed partial class ContentProject
     /// <exception cref="InvalidOperationException">
     /// The draft holds changes without a revision to materialize them under.
     /// </exception>
-    public ContentSnapshot Snapshot => _snapshot ??= _workspace.BuildDraftSnapshot();
+    public ContentSnapshot Snapshot => _session.BuildDraftSnapshot();
 
     /// <summary>The documents that differ from the opened snapshot, in stable path order.</summary>
-    public IReadOnlyList<DocumentPath> DirtyDocuments => _workspace.DirtyDocuments;
+    public IReadOnlyList<DocumentPath> DirtyDocuments => _session.DirtyDocuments;
 
     /// <summary>Whether the session has edits that can be undone.</summary>
-    public bool CanUndo => _operations.Count > 0;
+    public bool CanUndo => _session.CanUndo;
 
     /// <summary>The number of undo groups in the session.</summary>
-    public int UndoDepth => _operations.Count;
+    public int UndoDepth => _session.UndoDepth;
 
     /// <summary>Opens an existing project folder.</summary>
     /// <param name="path">The project folder path.</param>
@@ -103,15 +102,13 @@ public sealed partial class ContentProject
         return new ContentProject(folder, registry);
     }
 
-    /// <summary>Validates the current draft snapshot and the interface folder.</summary>
-    /// <returns>The validation result in canonical diagnostic order.</returns>
-    public WorkspaceValidationResult Validate() => WithInterfaceCheck(_workspace.Validate(), CancellationToken.None);
+    /// <summary>Checks the draft, the interface project included.</summary>
+    public WorkspaceValidationResult Validate() => _session.Validate();
 
-    /// <summary>Validates the current draft snapshot and the interface folder.</summary>
-    /// <param name="cancellationToken">Cancels the validation pass.</param>
-    /// <returns>The validation result in canonical diagnostic order.</returns>
+    /// <summary>Checks the draft, the interface project included.</summary>
+    /// <param name="cancellationToken">Cancels the check.</param>
     public WorkspaceValidationResult Validate(CancellationToken cancellationToken) =>
-        WithInterfaceCheck(_workspace.Validate(cancellationToken), cancellationToken);
+        _session.Validate(cancellationToken);
 
     /// <summary>Reads the asset manifest with the same lenient JSON rules the folder writer uses.</summary>
     /// <returns>The manifest entries in file order.</returns>
@@ -205,10 +202,8 @@ public sealed partial class ContentProject
             FormattableString.Invariant($"assets.json field '{field}' must be a string."));
     }
 
-    /// <summary>Applies one group of workspace edits, validates it, and saves when valid.</summary>
-    /// <param name="edits">The typed edits forming one undoable change.</param>
-    /// <returns>Whether the folder was saved and the validation diagnostics.</returns>
-    /// <exception cref="ContentToolException">The edits were rejected or the folder could not be saved.</exception>
+    /// <summary>Applies edits as one undo step and saves when the draft has no errors.</summary>
+    /// <param name="edits">The edits.</param>
     public ContentEditResult ApplyEdits(IReadOnlyList<WorkspaceEdit> edits)
     {
         ArgumentNullException.ThrowIfNull(edits);
@@ -217,43 +212,26 @@ public sealed partial class ContentProject
             throw new ContentToolException("content.edit.empty", "No workspace edits were supplied.");
         }
 
-        var before = _workspace.Diff();
+        var depth = _session.UndoDepth;
         try
         {
-            foreach (var edit in edits)
-            {
-                _workspace.Apply(edit);
-            }
+            _session.ApplyAll(edits);
         }
         catch (Exception exception) when (exception is ArgumentException or InvalidOperationException)
         {
-            Rebuild();
             throw new ContentToolException("content.edit.rejected", exception.Message, exception);
         }
 
-        _snapshot = null;
-        if (before.Changes.SequenceEqual(_workspace.Diff().Changes))
+        if (_session.UndoDepth == depth)
         {
-            return new ContentEditResult(false, [], _workspace.Validate());
+            return new ContentEditResult(false, [], ValidateContent());
         }
 
-        _operations.Add([.. edits]);
-        try
-        {
-            return Finish();
-        }
-        catch
-        {
-            _operations.RemoveAt(_operations.Count - 1);
-            Rebuild();
-            throw;
-        }
+        return Finish(rollback: _session.Undo);
     }
 
-    /// <summary>Undoes the most recent groups of edits.</summary>
-    /// <param name="steps">How many groups to undo, at least one.</param>
-    /// <returns>Whether the folder was saved and the validation diagnostics.</returns>
-    /// <exception cref="ContentToolException">There are fewer groups than requested or saving failed.</exception>
+    /// <summary>Takes back the last steps and saves the result.</summary>
+    /// <param name="steps">How many.</param>
     public ContentEditResult Undo(int steps = 1)
     {
         if (steps < 1)
@@ -263,119 +241,69 @@ public sealed partial class ContentProject
                 FormattableString.Invariant($"Undo steps must be at least 1, but it is {steps}."));
         }
 
-        if (steps > _operations.Count)
+        var depth = _session.UndoDepth;
+        if (steps > depth)
         {
             throw new ContentToolException(
                 "content.undo.empty",
                 FormattableString.Invariant(
-                    $"There {( _operations.Count == 1 ? "is" : "are")} only {_operations.Count} change group(s) to undo, but {steps} were requested."));
+                    $"There {(depth == 1 ? "is" : "are")} only {depth} change group(s) to undo, but {steps} were requested."));
         }
 
-        var removed = _operations.GetRange(_operations.Count - steps, steps);
-        _operations.RemoveRange(_operations.Count - steps, steps);
-        Rebuild();
-        if (_workspace.Validate().HasErrors)
+        Repeat(_session.Undo, steps);
+        if (ValidateContent().HasErrors)
         {
-            _operations.AddRange(removed);
-            Rebuild();
+            Repeat(_session.Redo, steps);
             throw new ContentToolException(
                 "content.undo.invalid-draft",
                 "The undo would leave a draft with validation errors, so nothing was changed. Fix the draft or use revert_all.");
         }
 
-        try
-        {
-            return Finish();
-        }
-        catch
-        {
-            _operations.AddRange(removed);
-            Rebuild();
-            throw;
-        }
+        return Finish(rollback: () => Repeat(_session.Redo, steps));
     }
 
-    /// <summary>Discards every staged edit and saves the opened snapshot back to the folder.</summary>
-    /// <returns>Whether the folder was saved and the validation diagnostics.</returns>
-    /// <exception cref="ContentToolException">The folder could not be saved.</exception>
+    /// <summary>Takes back every step since the project was opened and saves the result.</summary>
     public ContentEditResult RevertAll()
     {
-        if (_operations.Count == 0)
+        var steps = _session.UndoDepth;
+        if (steps == 0)
         {
-            return new ContentEditResult(false, [], _workspace.Validate());
+            return new ContentEditResult(false, [], ValidateContent());
         }
 
-        var removed = _operations.ToArray();
-        _operations.Clear();
-        Rebuild();
-        try
+        Repeat(_session.Undo, steps);
+        return Finish(rollback: () => Repeat(_session.Redo, steps));
+    }
+
+    private static void Repeat(Action step, int count)
+    {
+        for (var index = 0; index < count; index++)
         {
-            return Finish();
-        }
-        catch
-        {
-            _operations.AddRange(removed);
-            Rebuild();
-            throw;
+            step();
         }
     }
 
-    /// <summary>Discards staged edits without writing the folder.</summary>
-    /// <remarks>Used by tests and hosts that close a session without saving.</remarks>
-    public void DiscardChanges()
+    private WorkspaceValidationResult ValidateContent() =>
+        WorkspaceValidationResult.FromReport(ContentValidator.Validate(Snapshot, _effects));
+
+    // A draft with errors is kept unsaved; a save that fails takes the step back.
+    private ContentEditResult Finish(Action rollback)
     {
-        _operations.Clear();
-        Rebuild();
-    }
-
-    private WorkspaceValidationResult WithInterfaceCheck(
-        WorkspaceValidationResult result,
-        CancellationToken cancellationToken)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        var diagnostics = new CompileDiagnosticBag();
-        UiProjectLoader.Validate(Root, diagnostics);
-        return WorkspaceValidationResult.WithDiagnostics(result, diagnostics.ToImmutableSorted());
-    }
-
-    private ContentEditResult Finish()
-    {
-        var validation = _workspace.Validate();
-        if (validation.HasErrors)
+        var saved = _session.Save();
+        switch (saved.Outcome)
         {
-            return new ContentEditResult(false, [], validation);
+            case SaveOutcome.Saved:
+                return new ContentEditResult(true, _store.WrittenFiles, ValidateContent());
+            case SaveOutcome.NothingToSave:
+                return new ContentEditResult(true, [], ValidateContent());
+            case SaveOutcome.ValidationBlocked:
+                return new ContentEditResult(false, [], ValidateContent());
         }
 
-        try
-        {
-            var files = _folder.Save(Snapshot);
-            return new ContentEditResult(true, files, validation);
-        }
-        catch (ProjectFolderChangedException exception)
-        {
-            throw new ContentToolException(
-                "project.changed",
-                $"{exception.Message} Reopen the project before editing those files.",
-                exception);
-        }
-        catch (ProjectFolderException exception)
-        {
-            throw new ContentToolException("project.save-failed", exception.Message, exception);
-        }
-    }
-
-    private void Rebuild()
-    {
-        _workspace = ContentWorkspace.Open(_baseSnapshot, _effects);
-        foreach (var operation in _operations)
-        {
-            foreach (var edit in operation)
-            {
-                _workspace.Apply(edit);
-            }
-        }
-
-        _snapshot = null;
+        rollback();
+        throw saved.Outcome == SaveOutcome.Conflict
+            ? new ContentToolException("project.changed", $"{saved.Message} Reopen the project before editing those files.")
+            : new ContentToolException("project.save-failed", saved.Message);
     }
 }
 

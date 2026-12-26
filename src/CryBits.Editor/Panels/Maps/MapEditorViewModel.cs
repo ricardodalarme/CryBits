@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Documents;
@@ -17,7 +18,7 @@ namespace CryBits.Editor.Panels.Maps;
 /// </summary>
 /// <remarks>
 /// <para>
-/// Every tool stages a typed workspace edit through <see cref="IEditorWorkspaceSession"/>; the module
+/// Every tool stages a typed workspace edit through <see cref="IProjectSession"/>; the module
 /// never mutates a catalog or a map payload. Paint and erase pass through the session's stroke
 /// coalescing, so a drag is one undo unit even though every tile remains in the publish log.
 /// </para>
@@ -270,7 +271,7 @@ public sealed class MapEditorViewModel : EditorModuleViewModel, IDisposable
     /// <summary>Attaches a workspace session and reloads the draft.</summary>
     /// <param name="session">The session to read and edit through.</param>
     /// <exception cref="ArgumentNullException"><paramref name="session"/> is <see langword="null"/>.</exception>
-    public void AttachSession(IEditorWorkspaceSession session)
+    public void AttachSession(IProjectSession session)
     {
         ArgumentNullException.ThrowIfNull(session);
         ObjectDisposedException.ThrowIf(_disposed, this);

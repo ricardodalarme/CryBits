@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
@@ -7,7 +8,7 @@ using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Services;
@@ -36,9 +37,9 @@ public sealed class DialogueQuestEditorTests : IDisposable
     public async Task QuestAndDialogue_AreCreatedEditedUndoneSavedAndReopened()
     {
         var ct = TestContext.Current.CancellationToken;
-        var folder = ProjectFolder.Open(_game);
+        var folder = EditorProjects.Open(_game);
         var store = new ProjectFolderStore(folder);
-        using var session = new EditorWorkspaceSession(folder.Snapshot, store);
+        using var session = new ProjectSession(folder.Snapshot, store);
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
 
@@ -140,11 +141,11 @@ public sealed class DialogueQuestEditorTests : IDisposable
         Assert.Equal(new ContentId<DialogueDefinition>(dialogueId), npc.Conversation);
 
         var result = await session.SaveAsync(ct);
-        Assert.Equal(EditorSaveOutcome.Saved, result.Outcome);
+        Assert.Equal(SaveOutcome.Saved, result.Outcome);
         Assert.True(File.Exists(Path.Combine(_game, "definitions", FormattableString.Invariant($"dialogues-{dialogueId:N}.json"))));
         Assert.True(File.Exists(Path.Combine(_game, "definitions", FormattableString.Invariant($"quests-{questId:N}.json"))));
 
-        var reopened = ProjectFolder.Open(_game).Snapshot;
+        var reopened = EditorProjects.Open(_game).Snapshot;
         var savedQuest = reopened.Definitions.Get<QuestDefinition>().Get(new ContentId<QuestDefinition>(questId));
         Assert.Equal(50, savedQuest.Experience);
         Assert.Equal("Find the lost ring", reopened.Localization.Get(savedQuest.Name));
@@ -162,8 +163,8 @@ public sealed class DialogueQuestEditorTests : IDisposable
     [Fact]
     public async Task DialogueRules_AreEditedSavedAndKeptAcrossLaterEdits()
     {
-        var folder = ProjectFolder.Open(_game);
-        using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder));
+        var folder = EditorProjects.Open(_game);
+        using var session = new ProjectSession(folder.Snapshot, new ProjectFolderStore(folder));
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
         module.SelectedKind = ContentType.Of<DialogueDefinition>();
@@ -189,8 +190,8 @@ public sealed class DialogueQuestEditorTests : IDisposable
         form.Commit();
 
         var result = await session.SaveAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(EditorSaveOutcome.Saved, result.Outcome);
-        var saved = ProjectFolder.Open(_game).Snapshot.Definitions.Get<DialogueDefinition>()
+        Assert.Equal(SaveOutcome.Saved, result.Outcome);
+        var saved = EditorProjects.Open(_game).Snapshot.Definitions.Get<DialogueDefinition>()
             .Get(new ContentId<DialogueDefinition>(form.Id)).Nodes[0].Choices[0];
         Assert.Equal(new HasItemCondition(itemId, 2), Assert.Single(saved.Conditions));
         var effect = Assert.IsType<SetVariableEffect>(Assert.Single(saved.Effects));
@@ -238,7 +239,7 @@ public sealed class DialogueQuestEditorTests : IDisposable
                 },
             ]);
         var gateway = new FakeContentStore { BaseSnapshot = snapshot };
-        using var session = new EditorWorkspaceSession(snapshot, gateway);
+        using var session = new ProjectSession(snapshot, gateway);
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
         module.SelectedKind = ContentType.Of<DialogueDefinition>();
@@ -303,7 +304,7 @@ public sealed class DialogueQuestEditorTests : IDisposable
             ],
             questRequires: missingQuest);
         var gateway = new FakeContentStore { BaseSnapshot = snapshot };
-        using var session = new EditorWorkspaceSession(snapshot, gateway);
+        using var session = new ProjectSession(snapshot, gateway);
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
 
@@ -351,7 +352,7 @@ public sealed class DialogueQuestEditorTests : IDisposable
     private static readonly ContentId<DialogueDefinition> TestDialogueId =
         new(Guid.Parse("f1000000-0000-4000-8000-0000000000b1"));
 
-    private static EditorWorkspaceSession CreateSession(ContentSnapshot snapshot) =>
+    private static ProjectSession CreateSession(ContentSnapshot snapshot) =>
         new(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
 
     private static ContentSnapshot StorySnapshot(

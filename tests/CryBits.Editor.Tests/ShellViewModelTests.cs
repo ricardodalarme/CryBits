@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Definitions;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline.Workspace.Documents;
@@ -33,7 +34,7 @@ public sealed class ShellViewModelTests
     {
         var gateway = new FakeContentStore();
         using var shell = CreateShell(gateway);
-        await shell.ShowAsync(new EditorWorkspaceSession(gateway.BaseSnapshot, gateway), "test", TestContext.Current.CancellationToken);
+        await shell.ShowAsync(new ProjectSession(gateway.BaseSnapshot, gateway), "test", TestContext.Current.CancellationToken);
 
         shell.ApplyEdit(EditorTestData.LocalizationEdit());
 
@@ -64,7 +65,7 @@ public sealed class ShellViewModelTests
     public async Task SupersededValidation_DoesNotReachTheDiagnosticsPanel()
     {
         var gateway = new FakeContentStore();
-        using var invalidSession = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
+        using var invalidSession = new ProjectSession(EditorTestData.EmptyBase(), gateway);
         invalidSession.Apply(
             new CryBits.Content.Pipeline.Workspace.Editing.AddDefinitionEdit<CryBits.Content.Definitions.ItemDefinition>(
                 new CryBits.Content.Definitions.ItemDefinition
@@ -81,7 +82,7 @@ public sealed class ShellViewModelTests
         var invalid = await invalidSession.ValidateAsync(TestContext.Current.CancellationToken);
         Assert.NotEmpty(invalid.Diagnostics);
 
-        using var validInner = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
+        using var validInner = new ProjectSession(EditorTestData.EmptyBase(), gateway);
         var valid = await validInner.ValidateAsync(TestContext.Current.CancellationToken);
         Assert.Empty(valid.Diagnostics);
 
@@ -107,11 +108,11 @@ public sealed class ShellViewModelTests
     public async Task StaleValidationResult_IsNotAppliedAfterANewerRequestStarts()
     {
         var gateway = new FakeContentStore();
-        using var inner = new EditorWorkspaceSession(EditorTestData.MapBase(), gateway);
+        using var inner = new ProjectSession(EditorTestData.MapBase(), gateway);
         var current = await inner.ValidateAsync(TestContext.Current.CancellationToken);
         Assert.Empty(current.Diagnostics);
 
-        var staleInner = new EditorWorkspaceSession(EditorTestData.EmptyBase(), gateway);
+        var staleInner = new ProjectSession(EditorTestData.EmptyBase(), gateway);
         staleInner.Apply(
             new CryBits.Content.Pipeline.Workspace.Editing.AddDefinitionEdit<CryBits.Content.Definitions.ItemDefinition>(
                 new CryBits.Content.Definitions.ItemDefinition
@@ -184,7 +185,7 @@ public sealed class ShellViewModelTests
     {
         var gateway = new FakeContentStore();
         using var shell = CreateShell(gateway);
-        await shell.ShowAsync(new EditorWorkspaceSession(gateway.BaseSnapshot, gateway), "test", TestContext.Current.CancellationToken);
+        await shell.ShowAsync(new ProjectSession(gateway.BaseSnapshot, gateway), "test", TestContext.Current.CancellationToken);
         shell.ApplyEdit(EditorTestData.LocalizationEdit());
 
         await shell.ValidateAsync(TestContext.Current.CancellationToken).WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
@@ -195,7 +196,7 @@ public sealed class ShellViewModelTests
     {
         var gateway = new FakeContentStore();
         using var shell = CreateShell(gateway);
-        await shell.ShowAsync(new EditorWorkspaceSession(gateway.BaseSnapshot, gateway), "test", TestContext.Current.CancellationToken);
+        await shell.ShowAsync(new ProjectSession(gateway.BaseSnapshot, gateway), "test", TestContext.Current.CancellationToken);
         var path = DocumentPath.Localization("en", EditorTestData.Key);
         shell.SelectedDiagnostic = new DiagnosticItemViewModel(
             new CryBits.Core.Diagnostics.Diagnostic(
@@ -216,7 +217,7 @@ public sealed class ShellViewModelTests
     {
         var gateway = new FakeContentStore { BaseSnapshot = EditorTestData.DefinitionBase() };
         using var shell = CreateShell(gateway);
-        await shell.ShowAsync(new EditorWorkspaceSession(gateway.BaseSnapshot, gateway), "test", TestContext.Current.CancellationToken);
+        await shell.ShowAsync(new ProjectSession(gateway.BaseSnapshot, gateway), "test", TestContext.Current.CancellationToken);
 
         var definitionPath = DocumentPath.Definition(EditorTestData.NpcId);
         shell.SelectedDiagnostic = new DiagnosticItemViewModel(
@@ -255,7 +256,7 @@ public sealed class ShellViewModelTests
     {
         var gateway = new FakeContentStore();
         var shell = CreateShell(gateway);
-        await shell.ShowAsync(new EditorWorkspaceSession(gateway.BaseSnapshot, gateway), "test", TestContext.Current.CancellationToken);
+        await shell.ShowAsync(new ProjectSession(gateway.BaseSnapshot, gateway), "test", TestContext.Current.CancellationToken);
 
         shell.Dispose();
 

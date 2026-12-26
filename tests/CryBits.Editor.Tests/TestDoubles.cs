@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -281,13 +282,13 @@ internal sealed class FakeContentStore : IContentStore
     public int SaveCalls { get; private set; }
 
     /// <inheritdoc />
-    public async Task SaveAsync(ContentSnapshot draft, CancellationToken ct = default)
+    public void Save(ContentSnapshot draft)
     {
         SaveCalls++;
         SaveEntered.TrySetResult();
         if (SaveGate is not null)
         {
-            await SaveGate.Task.WaitAsync(ct).ConfigureAwait(false);
+            SaveGate.Task.Wait();
         }
 
         if (Conflict)
@@ -338,9 +339,9 @@ internal sealed class FakeEditorDialogs : IEditorDialogs
 }
 
 /// <summary>A session whose validation calls are sequenced for supersede tests.</summary>
-internal sealed class SequencedValidationSession : IEditorWorkspaceSession
+internal sealed class SequencedValidationSession : IProjectSession
 {
-    private readonly EditorWorkspaceSession _inner;
+    private readonly ProjectSession _inner;
     private readonly WorkspaceValidationResult _invalid;
     private readonly WorkspaceValidationResult _valid;
     private int _calls;
@@ -350,7 +351,7 @@ internal sealed class SequencedValidationSession : IEditorWorkspaceSession
     /// <param name="invalid">The result of the slow, superseded pass.</param>
     /// <param name="valid">The result of the newest pass.</param>
     public SequencedValidationSession(
-        EditorWorkspaceSession inner,
+        ProjectSession inner,
         WorkspaceValidationResult invalid,
         WorkspaceValidationResult valid)
     {
@@ -433,7 +434,7 @@ internal sealed class SequencedValidationSession : IEditorWorkspaceSession
         _inner.TryResolveDiagnostic(diagnostic, out path);
 
     /// <inheritdoc />
-    public Task<EditorSaveResult> SaveAsync(CancellationToken ct = default) =>
+    public Task<SaveResult> SaveAsync(CancellationToken ct = default) =>
         _inner.SaveAsync(ct);
 
     /// <inheritdoc />
@@ -452,9 +453,9 @@ internal sealed class SequencedValidationSession : IEditorWorkspaceSession
 /// by the test, so the stale pass finishes and its result is handed back to the caller before the newer
 /// request starts.
 /// </remarks>
-internal sealed class GatedValidationSession : IEditorWorkspaceSession
+internal sealed class GatedValidationSession : IProjectSession
 {
-    private readonly EditorWorkspaceSession _inner;
+    private readonly ProjectSession _inner;
     private readonly WorkspaceValidationResult _stale;
     private readonly WorkspaceValidationResult _current;
     private int _calls;
@@ -464,7 +465,7 @@ internal sealed class GatedValidationSession : IEditorWorkspaceSession
     /// <param name="stale">The result of the gated, superseded pass.</param>
     /// <param name="current">The result of the newest pass.</param>
     public GatedValidationSession(
-        EditorWorkspaceSession inner,
+        ProjectSession inner,
         WorkspaceValidationResult stale,
         WorkspaceValidationResult current)
     {
@@ -553,7 +554,7 @@ internal sealed class GatedValidationSession : IEditorWorkspaceSession
         _inner.TryResolveDiagnostic(diagnostic, out path);
 
     /// <inheritdoc />
-    public Task<EditorSaveResult> SaveAsync(CancellationToken ct = default) =>
+    public Task<SaveResult> SaveAsync(CancellationToken ct = default) =>
         _inner.SaveAsync(ct);
 
     /// <inheritdoc />

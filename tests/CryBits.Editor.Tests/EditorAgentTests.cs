@@ -58,7 +58,7 @@ public sealed class EditorAgentTests
 
             CancellationToken ct = TestContext.Current.CancellationToken;
             Assert.StartsWith("not found:", (await Assert.ThrowsAsync<InvalidOperationException>(() => agent.ClickAsync("Does not exist", ct))).Message, StringComparison.Ordinal);
-            Assert.StartsWith("disabled:", (await Assert.ThrowsAsync<InvalidOperationException>(() => agent.ClickAsync("Undo", ct))).Message, StringComparison.Ordinal);
+            Assert.StartsWith("disabled:", (await Assert.ThrowsAsync<InvalidOperationException>(() => agent.ClickAsync("Redo", ct))).Message, StringComparison.Ordinal);
             Assert.StartsWith("hidden:", (await Assert.ThrowsAsync<InvalidOperationException>(() => agent.ClickAsync("Play output", ct))).Message, StringComparison.Ordinal);
 
             window.Close();

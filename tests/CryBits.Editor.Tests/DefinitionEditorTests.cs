@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
@@ -83,7 +84,7 @@ public sealed class DefinitionEditorTests
                 definitions.Npcs,
                 definitions.Shops,
                 definitions.Tilesets));
-        using var session = new EditorWorkspaceSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
+        using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
         module.SelectedKind = ContentType.Of<ItemDefinition>();
@@ -180,7 +181,7 @@ public sealed class DefinitionEditorTests
             baseSnapshot.Rules,
             baseSnapshot.Localization);
         var gateway = new FakeContentStore { BaseSnapshot = snapshot };
-        using var session = new EditorWorkspaceSession(snapshot, gateway);
+        using var session = new ProjectSession(snapshot, gateway);
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
         module.SelectedKind = ContentType.Of<NpcDefinition>();
@@ -335,9 +336,9 @@ public sealed class DefinitionEditorTests
         module.Delete();
 
         var edits = session.Edits;
-        EditorSaveResult result = await session.SaveAsync(TestContext.Current.CancellationToken);
+        SaveResult result = await session.SaveAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(EditorSaveOutcome.Saved, result.Outcome);
+        Assert.Equal(SaveOutcome.Saved, result.Outcome);
         Assert.Contains(edits, static edit => edit is SetLocalizationEdit);
         Assert.Contains(edits, edit =>
             edit is AddDefinitionEdit<ItemDefinition> added
@@ -444,7 +445,7 @@ public sealed class DefinitionEditorTests
                 Stats = new DefinitionCatalog<StatDefinition>([luck, maxLuck]),
             };
         var snapshot = baseSnapshot.WithDefinitions(definitions);
-        using var session = new EditorWorkspaceSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
+        using var session = new ProjectSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
         module.SelectedKind = ContentType.Of<StatDefinition>();
@@ -666,10 +667,10 @@ public sealed class DefinitionEditorTests
         Assert.Equal("Name", narrowed.Form<ItemDefinition>().Fields[0].Name);
     }
 
-    private static EditorWorkspaceSession CreateSession(out FakeContentStore gateway)
+    private static ProjectSession CreateSession(out FakeContentStore gateway)
     {
         var snapshot = EditorTestData.DefinitionBase();
         gateway = new FakeContentStore { BaseSnapshot = snapshot };
-        return new EditorWorkspaceSession(snapshot, gateway);
+        return new ProjectSession(snapshot, gateway);
     }
 }

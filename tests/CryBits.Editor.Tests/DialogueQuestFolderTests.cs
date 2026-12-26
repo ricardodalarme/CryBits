@@ -1,7 +1,8 @@
+using CryBits.Editor.Services;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Editor.Folders;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Core.Ids;
 using Xunit;
 
@@ -29,7 +30,7 @@ public sealed class DialogueQuestFolderTests : IDisposable
     [Fact]
     public void Dialogue_quest_and_conversation_save_and_reopen()
     {
-        var folder = ProjectFolder.Open(_game);
+        var folder = EditorProjects.Open(_game);
         var snapshot = folder.Snapshot;
         var key = snapshot.Localization.Locales[snapshot.Localization.FallbackLocale]
             .EntriesSortedByKey[0].Key;
@@ -100,7 +101,7 @@ public sealed class DialogueQuestFolderTests : IDisposable
         Assert.Contains("\"description\"", dialogueJson, StringComparison.Ordinal);
         Assert.Contains("\"startsQuest\"", dialogueJson, StringComparison.Ordinal);
 
-        var reopened = ProjectFolder.Open(_game).Snapshot;
+        var reopened = EditorProjects.Open(_game).Snapshot;
         var savedDialogue = Assert.Single(
             reopened.Definitions.Get<DialogueDefinition>().Items,
             candidate => candidate.Id == DialogueId);
@@ -136,7 +137,7 @@ public sealed class DialogueQuestFolderTests : IDisposable
             ],
         };
         var updatedQuest = savedQuest with { Experience = 40 };
-        var savedFolder = ProjectFolder.Open(_game);
+        var savedFolder = EditorProjects.Open(_game);
         var updated = WithDefinitions(
             savedFolder.Snapshot,
             new DefinitionSet(
@@ -167,7 +168,7 @@ public sealed class DialogueQuestFolderTests : IDisposable
 
         Assert.Contains(dialogueFile, rewritten);
         Assert.Contains(questFile, rewritten);
-        var reloaded = ProjectFolder.Open(_game).Snapshot;
+        var reloaded = EditorProjects.Open(_game).Snapshot;
         var editedDialogue = Assert.Single(
             reloaded.Definitions.Get<DialogueDefinition>().Items,
             candidate => candidate.Id == DialogueId);
