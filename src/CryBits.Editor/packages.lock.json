@@ -259,8 +259,7 @@
       "crybits.content": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Core": "[1.0.0, )",
-          "ZstdSharp.Port": "[0.9.1, )"
+          "CryBits.Core": "[1.0.0, )"
         }
       },
       "crybits.content.pipeline": {
@@ -319,12 +318,6 @@
           "Microsoft.CodeAnalysis.Analyzers": "5.9.0",
           "Microsoft.CodeAnalysis.Common": "[5.12.0]"
         }
-      },
-      "ZstdSharp.Port": {
-        "type": "CentralTransitive",
-        "requested": "[0.9.1, )",
-        "resolved": "0.9.1",
-        "contentHash": "aPp8RlT857yr/2KcUs1VxeSGnsdyJVoUwxcQWl1EWlt540GJ7C8ufR+nRwUX/4M5DQScwL3FkcJxw0cE7UKrAg=="
       }
     }
   }

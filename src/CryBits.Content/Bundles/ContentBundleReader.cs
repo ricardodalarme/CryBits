@@ -6,7 +6,6 @@ using CryBits.Content.Serialization;
 using CryBits.Content.Versioning;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
-using ZstdSharp;
 
 namespace CryBits.Content.Bundles;
 
@@ -288,56 +287,53 @@ public static class ContentBundleReader
         }
 
         var sections = ImmutableArray.CreateBuilder<ContentSection>(count);
-        using (var decompressor = new Decompressor())
+        Span<byte> actualHash = stackalloc byte[ContentHash.Size];
+
+        for (var i = 0; i < count; i++)
         {
-            Span<byte> actualHash = stackalloc byte[ContentHash.Size];
+            var entry = entries[i];
+            var stored = data.Slice(entry.Offset, entry.CompressedLength);
+            byte[] payload;
 
-            for (var i = 0; i < count; i++)
+            if (entry.IsCompressed)
             {
-                var entry = entries[i];
-                var stored = data.Slice(entry.Offset, entry.CompressedLength);
-                byte[] payload;
-
-                if (entry.IsCompressed)
-                {
-                    payload = new byte[entry.UncompressedLength];
-                    if (!SectionCodec.TryDecompress(decompressor, stored, payload, out var written))
-                    {
-                        return Fail(
-                            ContentBundleErrorCode.DecompressionFailed,
-                            $"Content section {entry.Id} is not a valid Zstd frame.",
-                            entry.Offset);
-                    }
-
-                    if (written != payload.Length)
-                    {
-                        return Fail(
-                            ContentBundleErrorCode.LengthMismatch,
-                            $"Content section {entry.Id} decoded to {written} bytes but declares " +
-                            $"{payload.Length}.",
-                            entry.Offset);
-                    }
-                }
-                else
-                {
-                    payload = stored.ToArray();
-                }
-
-                ContentHash.From(payload).WriteTo(actualHash);
-                if (!actualHash.SequenceEqual(hashes.AsSpan(entry.HashOffset, ContentHash.Size)))
+                payload = new byte[entry.UncompressedLength];
+                if (!SectionCodec.TryDecompress(stored, payload, out var written))
                 {
                     return Fail(
-                        ContentBundleErrorCode.HashMismatch,
-                        $"Content section {entry.Id} does not match its recorded hash.",
+                        ContentBundleErrorCode.DecompressionFailed,
+                        $"Content section {entry.Id} is not a valid Zstd frame.",
                         entry.Offset);
                 }
 
-                sections.Add(new ContentSection(
-                    (ContentSectionId)entry.Id,
-                    entry.Version,
-                    payload,
-                    entry.IsCompressed));
+                if (written != payload.Length)
+                {
+                    return Fail(
+                        ContentBundleErrorCode.LengthMismatch,
+                        $"Content section {entry.Id} decoded to {written} bytes but declares " +
+                        $"{payload.Length}.",
+                        entry.Offset);
+                }
             }
+            else
+            {
+                payload = stored.ToArray();
+            }
+
+            ContentHash.From(payload).WriteTo(actualHash);
+            if (!actualHash.SequenceEqual(hashes.AsSpan(entry.HashOffset, ContentHash.Size)))
+            {
+                return Fail(
+                    ContentBundleErrorCode.HashMismatch,
+                    $"Content section {entry.Id} does not match its recorded hash.",
+                    entry.Offset);
+            }
+
+            sections.Add(new ContentSection(
+                (ContentSectionId)entry.Id,
+                entry.Version,
+                payload,
+                entry.IsCompressed));
         }
 
         var merkleRoot = ContentMerkle.ComputeDigest(hashes);

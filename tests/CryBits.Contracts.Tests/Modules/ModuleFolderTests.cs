@@ -46,7 +46,7 @@ public sealed class ModuleFolderTests : IDisposable
     public void Assemblies_load_in_file_name_order()
     {
         var modules = Modules();
-        var first = TestAssembly("ZstdSharp.dll");
+        var first = TestAssembly("Microsoft.ApplicationInsights.dll");
         var second = TestAssembly("Microsoft.Bcl.AsyncInterfaces.dll");
         File.Copy(first, Path.Combine(modules.FullName, "a.dll"));
         File.Copy(second, Path.Combine(modules.FullName, "b.dll"));

@@ -76,11 +76,6 @@
   </ItemGroup>
 
 
-  <ItemGroup Label="Content">
-    <PackageVersion Include="ZstdSharp.Port" Version="0.9.1" />
-  </ItemGroup>
-
-
   <ItemGroup Label="Code generation">
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
     <PackageVersion Include="Microsoft.CodeAnalysis.CSharp.Workspaces" Version="5.12.0" />

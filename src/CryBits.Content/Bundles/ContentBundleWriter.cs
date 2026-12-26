@@ -16,7 +16,7 @@ namespace CryBits.Content.Bundles;
 /// </para>
 /// <para>
 /// Byte-for-byte reproducibility across processes and platforms is proven for this writer and the
-/// pinned <c>ZstdSharp.Port</c> version; it is not claimed for a different codec version, which may
+/// Zstd library of one .NET version; it is not claimed for a different codec version, which may
 /// emit different (still valid) frames. See <see cref="SectionCodec"/> — a codec bump is a format
 /// event that regenerates the golden fixture.
 /// </para>
