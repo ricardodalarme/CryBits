@@ -53,7 +53,7 @@ public sealed partial class RecordingTools(PlaySession game, Repository reposito
 
         Recording recording = from.Length > 0 ? Recording.Load(Existing(from)) with { Checks = checks } : Capture(checks);
         ReplayResult result = await Replayer.RunAsync(repository, recording, cancellationToken).ConfigureAwait(false);
-        string path = Place(Tests, name);
+        string path = Place(TestsFolder, name);
         recording.Save(path);
         string now = result.FailedChecks.Count == 0
             ? "It PASSES now: if the bug is still there, the checks do not catch it."
@@ -61,7 +61,10 @@ public sealed partial class RecordingTools(PlaySession game, Repository reposito
         return $"wrote {path}: {Describe(recording)}\n{now}\n{result}\nRun it with: dotnet test tests/CryBits.Cli.Tests";
     });
 
-    private static readonly string Tests = Path.Combine("tests", "CryBits.Cli.Tests", "Recordings");
+    /// <summary>
+    /// Where <c>make_test</c> writes, from the checkout. The tests run every recording they find here.
+    /// </summary>
+    public static readonly string TestsFolder = Path.Combine("tests", "CryBits.Cli.Tests", "Recordings");
 
     private Recording Capture(string[]? checks)
     {
@@ -99,7 +102,7 @@ public sealed partial class RecordingTools(PlaySession game, Repository reposito
     private string Existing(string name)
     {
         string saved = Place(Path.Combine("artifacts", "play", "recordings"), name);
-        string test = Place(Tests, name);
+        string test = Place(TestsFolder, name);
         return File.Exists(saved) ? saved
             : File.Exists(test) ? test
             : throw new InvalidOperationException($"No recording '{name}'.");

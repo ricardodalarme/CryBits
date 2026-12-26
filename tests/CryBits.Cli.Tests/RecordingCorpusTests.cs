@@ -9,7 +9,7 @@ namespace CryBits.Cli.Tests;
 /// </summary>
 public sealed class RecordingCorpusTests
 {
-    private static string Folder => Path.Combine(Repository.Find(), "tests", "CryBits.Cli.Tests", "Recordings");
+    private static string Folder => Path.Combine(Repository.Find(), RecordingTools.TestsFolder);
 
     public static TheoryData<string> Names =>
         // Git keeps no empty folder, so there is none until the first recording is committed.
