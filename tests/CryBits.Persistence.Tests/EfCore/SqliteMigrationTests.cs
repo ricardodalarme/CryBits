@@ -151,6 +151,24 @@ public sealed class SqliteMigrationTests
         await using var store = database.CreateStore();
         var created = await store.Characters.CreateAsync(TestData.Character(), TestContext.Current.CancellationToken);
         Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
+
+        await using (var context = database.CreateContext())
+        {
+            // A set-aside character whose account was deleted after the upgrade must not block the rollback.
+            await context.Database.ExecuteSqlRawAsync(
+                """
+                INSERT INTO "characters_before_sections"
+                SELECT 'orphan', 'gone', 'orphan', 'Orphan', "ClassId", "StateJson", "StateSchemaVersion",
+                       "ContentRevision", "Version", "CreatedAt", "UpdatedAt", "LastSeenAt"
+                FROM "characters_before_sections";
+                """,
+                TestContext.Current.CancellationToken);
+            await context.GetService<IMigrator>().MigrateAsync("20261226173046_DropPartyTables");
+            var restored = await context.Database
+                .SqlQueryRaw<string>("SELECT \"StateJson\" AS \"Value\" FROM \"characters\"")
+                .SingleAsync(TestContext.Current.CancellationToken);
+            Assert.Equal("the old document", restored);
+        }
     }
 
     [Fact]

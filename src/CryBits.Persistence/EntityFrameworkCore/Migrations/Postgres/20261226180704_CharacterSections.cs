@@ -164,7 +164,9 @@ public partial class _20261226180704_CharacterSections : Migration
         const string columns =
             "\"Id\", \"AccountId\", \"NameNormalized\", \"NameDisplay\", \"ClassId\", \"StateJson\", \"StateSchemaVersion\", "
             + "\"ContentRevision\", \"Version\", \"CreatedAt\", \"UpdatedAt\", \"LastSeenAt\"";
-        migrationBuilder.Sql($"INSERT INTO characters ({columns}) SELECT {columns} FROM characters_before_sections;");
+        // A set-aside character whose account is gone since stays gone.
+        const string owned = "WHERE \"AccountId\" IN (SELECT \"Id\" FROM accounts)";
+        migrationBuilder.Sql($"INSERT INTO characters ({columns}) SELECT {columns} FROM characters_before_sections {owned};");
         migrationBuilder.Sql("DROP TABLE characters_before_sections;");
     }
 }

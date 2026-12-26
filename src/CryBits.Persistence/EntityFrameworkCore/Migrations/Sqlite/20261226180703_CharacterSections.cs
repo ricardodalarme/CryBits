@@ -166,7 +166,14 @@ public partial class _20261226180703_CharacterSections : Migration
         const string columns =
             "\"Id\", \"AccountId\", \"NameNormalized\", \"NameDisplay\", \"ClassId\", \"StateJson\", \"StateSchemaVersion\", "
             + "\"ContentRevision\", \"Version\", \"CreatedAt\", \"UpdatedAt\", \"LastSeenAt\"";
-        migrationBuilder.Sql($"INSERT INTO characters ({columns}) SELECT {columns} FROM characters_before_sections;");
+        // A set-aside character whose account is gone since stays gone.
+        const string owned = "WHERE \"AccountId\" IN (SELECT \"Id\" FROM accounts)";
+        // SQLite drops columns by rebuilding the table after this statement, so the new ones still need a value.
+        const string leaving =
+            "\"Facing\", \"GoodsJson\", \"Level\", \"MapId\", \"PlayedTicks\", \"SectionsJson\", \"WorldX\", \"WorldY\", \"ZoneId\"";
+        migrationBuilder.Sql(
+            $"INSERT INTO characters ({columns}, {leaving}) "
+            + $"SELECT {columns}, 0, '', 1, '', 0, '', 0, 0, '' FROM characters_before_sections {owned};");
         migrationBuilder.Sql("DROP TABLE characters_before_sections;");
     }
 }
