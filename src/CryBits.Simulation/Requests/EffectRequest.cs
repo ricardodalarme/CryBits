@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
-using CryBits.Simulation.Effects;
 
 namespace CryBits.Simulation.Requests;
 
@@ -47,7 +46,7 @@ public sealed record EffectAction(uint Sequence, ImmutableArray<Condition> Gate,
 
 /// <summary>
 /// The item a consumption spent on an effect request. When none of one consumption's requests applies, the
-/// <see cref="EffectSystem"/> gives the item back and rejects the command.
+/// <c>EffectSystem</c> gives the item back and rejects the command.
 /// </summary>
 /// <param name="Item">The item spent, or empty when there is nothing to give back.</param>
 /// <param name="Slot">The inventory slot it came from.</param>

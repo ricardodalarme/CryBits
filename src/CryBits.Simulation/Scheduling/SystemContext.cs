@@ -3,7 +3,6 @@ using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
 
 namespace CryBits.Simulation.Scheduling;

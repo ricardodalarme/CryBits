@@ -4,7 +4,6 @@ using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Simulation.Snapshots;
 using System.Collections.Immutable;
 
 namespace CryBits.Simulation.Zones;

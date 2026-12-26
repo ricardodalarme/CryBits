@@ -5,7 +5,6 @@ using CryBits.Simulation.Ecs;
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 
-using CryBits.Simulation.Snapshots;
 
 namespace CryBits.Simulation.Ecs;
 
