@@ -27,4 +27,10 @@
   <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
     <DebugType>embedded</DebugType>
   </PropertyGroup>
+
+  <!-- Authoritative code is replayed, so the calls that would break a replay do not compile in it. -->
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'CryBits.Content' Or '$(MSBuildProjectName)' == 'CryBits.Contracts' Or '$(MSBuildProjectName)' == 'CryBits.Simulation'">
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)src/BannedSymbols.txt" />
+  </ItemGroup>
 </Project>

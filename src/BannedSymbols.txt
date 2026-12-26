@@ -1,0 +1,6 @@
+T:System.Random;Authoritative code is replayed. Use DeterministicRandom.
+P:System.DateTime.Now;Authoritative code is replayed. Use Tick.
+P:System.DateTime.UtcNow;Authoritative code is replayed. Use Tick.
+P:System.DateTimeOffset.Now;Authoritative code is replayed. Use Tick.
+P:System.DateTimeOffset.UtcNow;Authoritative code is replayed. Use Tick.
+M:System.Guid.NewGuid;Authoritative code is replayed. Derive entity keys inside a tick.
