@@ -2,6 +2,12 @@
   "version": 2,
   "dependencies": {
     "net11.0": {
+      "Microsoft.Extensions.TimeProvider.Testing": {
+        "type": "Direct",
+        "requested": "[11.1.0, )",
+        "resolved": "11.1.0",
+        "contentHash": "MkFvvv18k1EvIai6dwQp3n6QblZL5CI1awwbADbB5qqni6uUxyi+xgodfw4MgGfFDkOQzgZbvMYpZ2Q1Wz5IqQ=="
+      },
       "Microsoft.NET.Test.Sdk": {
         "type": "Direct",
         "requested": "[18.13.0, )",

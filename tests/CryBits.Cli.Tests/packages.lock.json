@@ -396,8 +396,10 @@
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
           "HarfBuzzSharp": "[8.3.1.3, )",
+          "HarfBuzzSharp.NativeAssets.Linux": "[8.3.1.3, )",
           "Microsoft.CodeAnalysis.CSharp": "[5.12.0, )",
-          "SkiaSharp": "[3.119.4, )"
+          "SkiaSharp": "[3.119.4, )",
+          "SkiaSharp.NativeAssets.Linux.NoDependencies": "[3.119.4, )"
         }
       },
       "crybits.contracts": {
@@ -489,6 +491,12 @@
           "HarfBuzzSharp.NativeAssets.Win32": "8.3.1.3",
           "HarfBuzzSharp.NativeAssets.macOS": "8.3.1.3"
         }
+      },
+      "HarfBuzzSharp.NativeAssets.Linux": {
+        "type": "CentralTransitive",
+        "requested": "[8.3.1.3, )",
+        "resolved": "8.3.1.3",
+        "contentHash": "RI6A1LgmooU30+4QIyFt5rmBCzP0VzTR+587IJSGvYIsHHWlahFufihYxtraLfsIhW7I8dn6+xX+DZGygOPKWQ=="
       },
       "Konscious.Security.Cryptography.Argon2": {
         "type": "CentralTransitive",
@@ -611,6 +619,12 @@
           "SkiaSharp.NativeAssets.Win32": "3.119.4",
           "SkiaSharp.NativeAssets.macOS": "3.119.4"
         }
+      },
+      "SkiaSharp.NativeAssets.Linux.NoDependencies": {
+        "type": "CentralTransitive",
+        "requested": "[3.119.4, )",
+        "resolved": "3.119.4",
+        "contentHash": "iFnpOfZoim2SwhSPy0EJNZtQAaWM7D0A6Q1YvquwOXUdQAFrSy81Tfb1I4c0IHrrQnoVjcZPcwOc1+VM2ja77w=="
       },
       "Spectre.Console": {
         "type": "CentralTransitive",

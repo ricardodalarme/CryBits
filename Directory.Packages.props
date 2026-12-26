@@ -9,26 +9,16 @@
   </ItemGroup>
 
   <ItemGroup Label="Database">
-    <PackageVersion Include="Microsoft.Data.Sqlite" Version="11.0.1" />
     <PackageVersion Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
   </ItemGroup>
 
   <ItemGroup Label="Host infrastructure">
     <PackageVersion Include="Microsoft.Extensions.DependencyInjection" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.Extensions.Hosting.Abstractions" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.Extensions.Options" Version="11.0.1" />
     <PackageVersion Include="Microsoft.Extensions.Options.ConfigurationExtensions" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.Extensions.Logging.Abstractions" Version="11.0.1" />
-    <PackageVersion Include="Microsoft.Extensions.Configuration.Abstractions" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup Label="Server security">
     <PackageVersion Include="Konscious.Security.Cryptography.Argon2" Version="1.3.1" />
-  </ItemGroup>
-
-  <ItemGroup Label="Logging">
   </ItemGroup>
 
   <ItemGroup Label="Client">
@@ -36,18 +26,15 @@
     <!-- The Ogg decoder MonoGame already brings; keep its version. -->
     <PackageVersion Include="NVorbis" Version="0.10.4" />
     <PackageVersion Include="Gum.MonoGame" Version="2026.12.2.1" />
-    <PackageVersion Include="KernSmith.MonoGameGum" Version="2026.12.2.1" />
   </ItemGroup>
 
   <ItemGroup Label="Editor">
     <PackageVersion Include="Avalonia" Version="12.2.2" />
     <PackageVersion Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageVersion Include="Avalonia.Fonts.Inter" Version="12.2.2" />
-    <PackageVersion Include="Avalonia.Themes.Fluent" Version="12.2.2" />
     <PackageVersion Include="Dock.Avalonia" Version="12.2.0" />
     <PackageVersion Include="Dock.Model.Avalonia" Version="12.2.0" />
     <PackageVersion Include="Nox.Avalonia" Version="1.1.1" />
-    <PackageVersion Include="Nox.Avalonia.DataGrid" Version="1.1.1" />
     <PackageVersion Include="Nox.Avalonia.Dock" Version="1.1.1" />
     <PackageVersion Include="Nox.Avalonia.PropertyGrid" Version="1.1.1" />
     <PackageVersion Include="bodong.Avalonia.PropertyGrid" Version="12.2.1" />
@@ -69,7 +56,9 @@
   <ItemGroup Label="Engine testing">
     <PackageVersion Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
     <PackageVersion Include="xunit.v3" Version="4.0.4" />
-    <PackageVersion Include="xunit.runner.visualstudio" Version="4.0.2" />
+    <PackageVersion Include="CsCheck" Version="5.0.2" />
+    <PackageVersion Include="Microsoft.Extensions.TimeProvider.Testing" Version="11.1.0" />
+    <PackageVersion Include="TngTech.ArchUnitNET" Version="0.13.5" />
   </ItemGroup>
 
   <ItemGroup Label="Client UI testing">
@@ -106,6 +95,9 @@
   <ItemGroup Label="Content compilation">
     <PackageVersion Include="SkiaSharp" Version="3.119.4" />
     <PackageVersion Include="HarfBuzzSharp" Version="8.3.1.3" />
+    <!-- The main packages bring the native code for Windows and macOS only. -->
+    <PackageVersion Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="3.119.4" />
+    <PackageVersion Include="HarfBuzzSharp.NativeAssets.Linux" Version="8.3.1.3" />
   </ItemGroup>
 
 
