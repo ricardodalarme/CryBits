@@ -188,8 +188,7 @@ public readonly record struct MiningSkill(int Level, int Experience);
 `Saved = true` keeps it with the character, in a section under its name; a `Tick` in it is saved as the
 ticks left. `SeenBy` sends it to nobody (the default), to the owning player or to everyone who sees the
 entity; the client reads the same struct (its bytes, trailing zeros left out, so the struct size is part
-of the contract). `EveryPlayer = true` gives each player an empty one at spawn. A game can have seen
-components up to number 64. A module event that names an entity
+of the contract). `EveryPlayer = true` gives each player an empty one at spawn. A module event that names an entity
 the observer cannot alias is skipped rather than sent with `EntityHandle.None`.
 
 A component that clients may see only in part implements `IClientForm<T>`: clients receive what

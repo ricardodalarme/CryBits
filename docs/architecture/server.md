@@ -35,6 +35,12 @@ flowchart TB
     d1 <--> global
 ```
 
+`GameWorld`, in the simulation, holds the running zones: it builds them from a layout, runs a
+tick that commits or is cancelled, carries entities between zones, keeps the map copies and hashes
+the world. It has no clock, network or database, so a test runs it without the server. The server
+drives it and supplies the durable side of a tick (`IZoneEffects`); the built-in travel rules are
+in `Gameplay.Server`.
+
 A warp removes the character from one zone and adds it to another between ticks. The
 character is always in exactly one place, even if the target zone fails to start.
 
@@ -112,6 +118,9 @@ sequenceDiagram
     end
 ```
 
+- State that belongs to no entity, such as parties and world variables, implements `ISavedState`.
+  The server saves what changed every two seconds and on shutdown, and reads it back at start. A
+  restored party has every member offline until they log in.
 - A character is offered to the save queue on every tick it changes. A character who only walked
   moves the last record; nothing else is built again.
 - Gameplay state is one JSON document with a section per module
