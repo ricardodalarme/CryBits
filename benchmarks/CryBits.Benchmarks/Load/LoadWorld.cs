@@ -26,6 +26,9 @@ using CryBits.Server.Snapshots;
 using CryBits.Server.Ticking;
 using CryBits.Server.World;
 using CryBits.Simulation.Zones;
+using CryBits.Simulation.State;
+using CryBits.Simulation.Modules;
+using CryBits.Gameplay.Server.Registration;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using System.Buffers;
@@ -239,7 +242,7 @@ internal sealed class LoadWorld : IAsyncDisposable
                 Capacity = Math.Max(1024, scenario.Players * 2),
                 DebounceSeconds = 1,
             });
-        var readiness = new ContentReadinessState();
+        var readiness = new ContentHost();
         var snapshots = new SnapshotService();
         var world = new WorldRuntime(readiness, snapshots);
         var parties = new PartyRegistry(PartyRules.Default);
@@ -270,10 +273,19 @@ internal sealed class LoadWorld : IAsyncDisposable
             _metrics,
             Options.Create(options),
             NullLoggerFactory.Instance,
+            tickMetrics: new TickMetrics(),
+            presence: null,
             spawnRequests: spawnRequests,
             spawner: spawner,
+            moduleEvents: new ModuleEventDispatcher(RpgServer.CreateDefaultGame()),
             parties: parties,
-            adminTeleports: new AdminTeleportQueue());
+            adminTeleports: new AdminTeleportQueue(),
+            recorder: null,
+            gameDay: null,
+            claims: null,
+            variables: null,
+            states: new SavedStates([]),
+            game: RpgServer.CreateDefaultGame().Server());
 
         // The first tick builds the production zone before any session or character exists.
         ExecuteTick();
