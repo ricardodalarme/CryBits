@@ -4,27 +4,18 @@
 
 ```text
 MyGame/
-  game.json                 name, tile size, start map, enabled features
-  content/
-    items/iron-sword.json   one file per definition
-    spells/fireball.json
-    quests/lost-ring.json
-    animations/hero.json    frames and directions of a sprite sheet
-    effects/fire-hit.json   sprites, particles, light, sound
-    maps/town.json
-    rules/stats.json
-  assets/
-    tilesets/  sprites/  audio/
+  rules.json                stats, vitals, start map and other rules
+  definitions/              classes.json, items-equipment.json, npcs-bat.json, ...
+  maps/                     one folder per map
+  localization/             en.json, pt-BR.json
+  assets.json, assets/      tilesets, sprites, audio, fonts
   ui/                       Gum project: screens, windows and their images
-  text/
-    en.json  pt-BR.json
+  modules/                  only for games with modules
   scripts/                  optional C# scripts (not run yet)
-  src/                      only for games with modules
-    MyGame.Shared/  MyGame.Server/  MyGame.Client/  MyGame.Editor/
 ```
 
-One file per thing keeps Git diffs readable and avoids conflicts. Files carry a stable
-id, so renaming a file does not break references.
+Small files keep Git diffs readable. Entries carry a stable id, so renaming a file does not
+break references.
 
 ## The record is the format
 
@@ -105,8 +96,9 @@ removes something players still own is refused with a list of what uses it.
 
 ## Updating a live game
 
-Players get new content when they connect, and the game program updates itself. Saves have a
-version per section and are upgraded when loaded. Removing an item asks for a replacement.
+Players get new content when they connect, and the game program updates itself. A character
+document and each of its module sections have a version; upgrading old versions is not built,
+because nothing has been released. Removing an item asks for a replacement.
 See [ADR-083](../decisions/0083-live-games-can-be-updated.md).
 
 ## Creating content

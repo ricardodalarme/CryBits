@@ -16,13 +16,13 @@ and the tests together. All names start with `CryBits.`.
 | `Networking` | transport, messages, handshake, snapshots | `Core`, `Content`, `Contracts`, `CodeGen` |
 | `CodeGen` | source generator for contract types | — |
 | `Persistence` | records, repositories, EF Core (`EntityFrameworkCore/`) | `Core`, `Content` |
-| `Server` | sessions, ticking, replication, composition | `Core`, `Content`, `Contracts`, `Networking`, `Simulation`, `Persistence` |
+| `Server` | sessions, ticking, replication, composition | `Core`, `Content`, `Contracts`, `Networking`, `Simulation`, `Persistence`, `CodeGen` |
 | `Server.App` | the server program | `Core`, `Server` |
 | `Rendering` | draw lists, camera, views; no backend | `Core`, `Content` |
 | `Client` | replica, prediction, MonoGame, input, Gum, client side of modules | `Core`, `Content`, `Contracts`, `Networking`, `Rendering` |
 | `Client.App` | the client program | `Client` |
 | `Editor` | Avalonia editor and its Skia backend | `Core`, `Content`, `Content.Pipeline`, `Contracts`, `Rendering` |
-| `Cli` | `crybits build`, `validate`, `mcp` | `Core`, `Content`, `Content.Pipeline`, `Contracts`, `Rendering`, `Client` |
+| `Cli` | `crybits build`, `validate`, `mcp` | `Core`, `Content`, `Content.Pipeline`, `Contracts`, `Rendering`, `Client`, `Networking`, `Persistence`, `Server` |
 
 ## Third-party stacks
 

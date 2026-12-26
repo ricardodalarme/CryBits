@@ -2,19 +2,16 @@
 
 ## Today
 
-Server and client talk UDP through LiteNetLib, on port 7777 by default. There is **no
-encryption, login endpoint or connect token yet**, so passwords cross the network in clear
-text: use localhost or a trusted LAN only.
+Server and client talk UDP through LiteNetLib, on port 7777 by default.
 
-- Sign-up, login and character creation are messages on the control channel.
-- Snapshots are sent reliable and ordered, up to 24 KiB. A lost packet delays the next ones.
-- A wrong password counts against the name (10 a minute) and the address (30 a minute).
-  Sign-up is limited to 10 a minute per address and 30 for the server.
-
+- Sign-up, login and password recovery go to the TLS login endpoint, which answers with a connect
+  token. Game packets are encrypted and authenticated with keys from that token.
+- Snapshots are unreliable and sequenced and fit one packet (1,100 bytes by default). Full views
+  (keyframes) are reliable.
 - Messages are numbered in `MessageIds`; the handshake compares a hash of every message and
   engine component, and development builds name the first difference.
 
-The rest of this page is the design being built.
+The rest of this page is the design. Where it differs from the code, the roadmap says so.
 
 ## Connecting
 
@@ -83,7 +80,6 @@ flowchart LR
 - The server sends differences from what the client confirmed, so a lost packet heals
   itself.
 - A snapshot fits one packet ([ADR-075](../decisions/0075-snapshots-fit-one-packet-and-are-prioritised.md)).
-  Today's limit is 24 KiB.
 - If a client falls too far behind it gets a full view again.
 - Private data, such as inventory, goes only to its owner.
 
@@ -114,8 +110,8 @@ Messages are C# types with attributes
 ([ADR-066](../decisions/0066-contracts-are-declared-once-in-c.md)):
 
 ```csharp
-[Command("rpg.use_item", RateLimit = 5)]
-public readonly record struct UseItem(byte Slot);
+[Command("rpg.use_item", PerSecond = 5)]
+public readonly partial record struct UseItem(int InventorySlot);
 ```
 
 The generator writes the serializer. Reading always checks lengths and ranges, and bad

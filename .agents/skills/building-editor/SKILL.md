@@ -1,6 +1,6 @@
 ---
 name: building-editor
-description: Builds the CryBits desktop editor and content pipeline with Avalonia, the Nox theme, docking panels, the property grid, Skia maps, workspace edits with undo, validation and the content compiler. Use when changing src/CryBits.Editors, src/CryBits.Content*, map or definition editing, or the game folder format.
+description: Builds the CryBits desktop editor and content pipeline with Avalonia, the Nox theme, docking panels, the property grid, Skia maps, workspace edits with undo, validation and the content compiler. Use when changing src/CryBits.Editor, src/CryBits.Content*, map or definition editing, or the game folder format.
 ---
 
 # Building the editor
@@ -22,7 +22,7 @@ never have written code.
 - Avalonia with compiled bindings (`x:DataType`) and `Nox.Avalonia`. No colours in views: use
   theme resources.
 - Panels are `Dock.Avalonia` documents and tools. Layout belongs to the user, not the game.
-- Keep view models small: one per panel. Do not grow `MapEditorViewModel`; split it (E08-09).
+- Keep view models small: one per panel.
 - Long work runs in the background, can be cancelled and shows progress.
 - Maps are drawn with Skia from the shared draw list. Draw only what is visible.
 

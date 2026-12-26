@@ -44,12 +44,13 @@ working prototype of both in one window is in `.work/research/spikes/gum-window/
 
 ## Add a window
 
-1. `Screens/<Name>/<Name>Window.cs` deriving from `ClientWindow`: override `Kind`, `ToggleAction`,
-   `Bind`, `OnEvent` and the `Read*Keys` methods you need.
+1. `<Feature>/<Name>Window.cs` in `CryBits.Client`, or `Screens/<Name>/` when no feature owns
+   it, deriving from `ClientWindow`: override `Kind`, `ToggleAction`, `Bind`, `OnEvent` and the
+   `Read*Keys` methods you need.
 2. One `AddWindow("rpg.<name>", ...)` line in `Screens/BuiltInWindows.cs`.
 3. Add new binding names to `InterfaceBindingNames` in `CryBits.Content`.
 
-Never use another window's class: move what both need to `Screens/Shared`.
+Never use another window's class: move what both need to its feature folder or `Screens/Shared`.
 
 ## Prove it
 

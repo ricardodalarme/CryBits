@@ -123,7 +123,7 @@ own uses `RegisterComponents` and `CreateDescriptors` to build one graph from bo
 |---|---|
 | `GameBuilder` | `Add`, `AddComponent<T>`, `AddCommand<T>`, `AddEvent<T>`, `AddDefinition<T>`, `AddServer`, `AddClient`, `Build` |
 | `ServerBuilder` | `AddSystem<TSystem>`, with no argument, a factory for settings, or a factory that takes the zone's services |
-| `ClientBuilder` | `AddValue(name, Func<TComponent, TValue>)`, `BindCommand(action, InputControl, Func<InputContext, TCommand>, when)`, `HandleEvent<TEvent>(Action<TEvent, IClientEventSink>)` |
+| `ClientBuilder` | `AddValue`, `BindCommand`, `HandleEvent`, `AddWindow`, `AddScreen`, `AddWidget`, `AddEntityVisual`, `AddSound`, `AddEventSound` |
 | `GameModel` | `Components`, `Commands`, `Events`, `Definitions` (names and numbers), `ContractHash`, `Warnings`, `VisitComponents`, `LoadDefinitions`, `Server()`, `Client()` |
 
 A handler gets `IClientEventSink`: `Log`, `Text(key)` for the game's translated text and `NameOf(id)` for the
@@ -182,6 +182,10 @@ entity; the client reads the same struct (its bytes, trailing zeros left out, so
 of the contract). `EveryPlayer = true` gives each player an empty one at spawn. A game can have seen
 components up to number 64. A module event that names an entity
 the observer cannot alias is skipped rather than sent with `EntityHandle.None`.
+
+A component that clients may see only in part implements `IClientForm<T>`: clients receive what
+`ForClients` returns, so server-only fields are cleared there. `NpcState` sends its definition
+only, and `GroundItem` its item and amount.
 
 ## Effects
 
@@ -244,12 +248,13 @@ module the program did not load.
 
 | Register | The engine handles today | Still to come |
 |---|---|---|
-| Definition | JSON loading, validation, references, game bundle | Editor form for every field |
-| Component | Storage, number, dirty tracking, state hash, saving when `Saved` | Snapshots |
+| Definition | JSON loading, validation, references, game bundle, editor form | |
+| Component | Storage, number, dirty tracking, state hash, saving when `Saved`, sending when `SeenBy` | |
 | Command | Number, serializer, decoder, ownership check, sequence, target aliases, rate limit, dead check | |
 | Event | Number, serializer, audience, observer alias filtering, client handler | Phase visibility |
 | System | Order, checked writes, zone service factory | Timing metrics |
-| Condition or effect | Nothing | Serialization, editor picker, handler lookup |
+| Effect | Serialization, editor picker, handler lookup | |
+| Condition | Nothing | Serialization, editor picker, handler lookup |
 
 ## Startup
 
@@ -302,9 +307,6 @@ module can bring items, text and definitions of its own. Without `--modules`, th
   gives an event its own audience. Movement stays an engine message, for prediction, and built-in systems
   still read internal command types that `ReceiveCommand` maps the wire commands to. A module's client part
   has no audience or rate declaration of its own, and `ModuleEvent` only says "one player" or "the zone".
-- **Replication** of module components (E03-06). `MiningSkill` is saved but never reaches the
-  client, and `OreNode` is neither saved nor replicated; the ore node is visible because the sample gives it the ordinary NPC
-  content definition.
 - **Systems that write what built-in systems write.** A module system cannot write `InventoryState` in
   the simulation phase: it has no order against the built-in inventory system, so startup fails. The
   sample uses the pre-simulation phase.
