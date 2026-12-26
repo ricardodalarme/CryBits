@@ -2,6 +2,12 @@
   "version": 2,
   "dependencies": {
     "net11.0": {
+      "CsCheck": {
+        "type": "Direct",
+        "requested": "[5.0.2, )",
+        "resolved": "5.0.2",
+        "contentHash": "CJoisq+jUWxiApcGww/SPVVvjnfEqY6M3VPeIrQWWHfd8LDPHsW/OiP+XvdVSzkIK1QLxPlSA7o9uhKXXzzGiw=="
+      },
       "Microsoft.Extensions.TimeProvider.Testing": {
         "type": "Direct",
         "requested": "[11.1.0, )",
@@ -445,8 +451,7 @@
       "mining.shared": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Gameplay.Shared": "[1.0.0, )"
+          "CryBits.Contracts": "[1.0.0, )"
         }
       },
       "Gum.MonoGame": {
