@@ -2,7 +2,8 @@ using CryBits.Contracts.Common;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Session;
-using CryBits.Client.SinglePlayer;
+using CryBits.Client.Desktop;
+using CryBits.Client.Desktop.SinglePlayer;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests;
 using CryBits.Content.Catalogs;
@@ -113,13 +114,13 @@ public sealed class SinglePlayerTests
                 Database = Path.Combine(root, "save.db"),
             };
 
-            ClientGraph graph = ClientGraph.Create(options, ct);
-            LocalServer? server = graph.LocalServer;
+            DesktopClient desktop = DesktopClient.Create(options, ct);
+            LocalServer? server = desktop.LocalServer;
             Assert.NotNull(server);
             Assert.True(server!.IsRunning);
             Assert.True(server.Port > 0);
 
-            await graph.DisposeAsync();
+            await desktop.DisposeAsync();
             Assert.False(server.IsRunning);
         }
         finally

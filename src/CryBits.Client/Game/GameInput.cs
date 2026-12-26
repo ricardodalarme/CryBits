@@ -35,12 +35,6 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
     private Action<AssetId> _playAsset = static _ => { };
     private Action<ContentId<VisualEffectDefinition>> _showSwing = static _ => { };
 
-    /// <summary>Whether this frame asked to switch full screen, with F11 or Alt+Enter.</summary>
-    public bool WantsFullScreen =>
-        _keys.Pressed(Keys.F11)
-        || ((_keys.Keyboard.IsKeyDown(Keys.LeftAlt) || _keys.Keyboard.IsKeyDown(Keys.RightAlt))
-            && _keys.Pressed(Keys.Enter));
-
     public void Reset() => _inputTick.Reset();
 
     /// <summary>

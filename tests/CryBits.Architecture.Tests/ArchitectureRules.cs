@@ -42,7 +42,7 @@ public sealed class ArchitectureRules
     private static readonly (string Assembly, string[] Projects)[] Stacks =
     [
         ("LiteNetLib", ["CryBits.Networking"]),
-        ("MonoGame", ["CryBits.Client"]),
+        ("MonoGame", ["CryBits.Client", "CryBits.Client.Desktop"]),
         ("Gum", ["CryBits.Client"]),
         ("KernSmith", ["CryBits.Client"]),
         ("Avalonia", ["CryBits.Editor"]),

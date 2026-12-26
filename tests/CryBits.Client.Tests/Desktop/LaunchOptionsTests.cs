@@ -1,7 +1,6 @@
-using CryBits.Client;
-using CryBits.Client.Startup;
+using CryBits.Client.Desktop;
 
-namespace CryBits.Client.Tests.Startup;
+namespace CryBits.Client.Tests.Desktop;
 
 public sealed class LaunchOptionsTests
 {
@@ -21,7 +20,7 @@ public sealed class LaunchOptionsTests
         Assert.Equal("artifacts/game", options.Game);
         Assert.Equal("saves/hero.db", options.Database);
         Assert.EndsWith("CryBits.Server.App.dll", options.ServerProgram, StringComparison.Ordinal);
-        Assert.Equal(0f, options.Volume);
+        Assert.Equal(0f, options.Play.Volume);
     }
 
     [Fact]

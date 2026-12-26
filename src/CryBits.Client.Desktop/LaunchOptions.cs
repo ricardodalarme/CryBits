@@ -1,6 +1,7 @@
+using CryBits.Client.Startup;
 using System.Globalization;
 
-namespace CryBits.Client.Startup;
+namespace CryBits.Client.Desktop;
 
 /// <summary>What the command line asks for.</summary>
 public sealed record LaunchOptions
@@ -38,29 +39,8 @@ public sealed record LaunchOptions
     /// <summary>The window size.</summary>
     public (int Width, int Height) Size { get; init; } = (1280, 720);
 
-    /// <summary>An account to log in with at start.</summary>
-    public string? User { get; init; }
-
-    /// <summary>The password of <see cref="User"/>.</summary>
-    public string? Password { get; init; }
-
-    /// <summary>A character of <see cref="User"/> to enter the game with at start.</summary>
-    public string? Character { get; init; }
-
-    /// <summary>A PNG to write before closing.</summary>
-    public string? Screenshot { get; init; }
-
-    /// <summary>Seconds before the screenshot is written and the program closes.</summary>
-    public double ScreenshotAfter { get; init; } = 3;
-
-    /// <summary>A window to open once the game is entered, for screenshots.</summary>
-    public string? Open { get; init; }
-
-    /// <summary>A file of input to play, as <see cref="Script.ScriptPlayer"/> reads it.</summary>
-    public string? Script { get; init; }
-
-    /// <summary>Whether an agent drives the window through standard input, one command per line.</summary>
-    public bool Agent { get; init; }
+    /// <summary>What the player or a tool asks of the game window.</summary>
+    public PlayOptions Play { get; init; } = new();
 
     /// <summary>Whether the client starts a local server program and plays alone over loopback.</summary>
     public bool SinglePlayer { get; init; }
@@ -70,9 +50,6 @@ public sealed record LaunchOptions
 
     /// <summary>The built server program to start in single-player, or <see langword="null"/> to find it.</summary>
     public string? ServerProgram { get; init; }
-
-    /// <summary>Sound and music volume from 0 to 1; 0 is silent. <c>M</c> mutes while playing.</summary>
-    public float Volume { get; init; } = 0.7f;
 
     /// <summary>The usage text.</summary>
     public const string Usage =
@@ -119,19 +96,19 @@ public sealed record LaunchOptions
                 "--pin-store" => options with { PinStore = value },
                 "--zone" => options with { Zone = Guid.Parse(value) },
                 "--size" => options with { Size = ParseSize(value) },
-                "--user" => options with { User = value },
-                "--password" => options with { Password = value },
-                "--character" => options with { Character = value },
-                "--screenshot" => options with { Screenshot = value },
-                "--after" => options with { ScreenshotAfter = double.Parse(value, CultureInfo.InvariantCulture) },
-                "--open" => options with { Open = value },
-                "--script" => options with { Script = value },
+                "--user" => options with { Play = options.Play with { User = value } },
+                "--password" => options with { Play = options.Play with { Password = value } },
+                "--character" => options with { Play = options.Play with { Character = value } },
+                "--screenshot" => options with { Play = options.Play with { Screenshot = value } },
+                "--after" => options with { Play = options.Play with { ScreenshotAfter = double.Parse(value, CultureInfo.InvariantCulture) } },
+                "--open" => options with { Play = options.Play with { Open = value } },
+                "--script" => options with { Play = options.Play with { Script = value } },
                 "--agent" => value == "stdio"
-                    ? options with { Agent = true }
+                    ? options with { Play = options.Play with { Agent = true } }
                     : throw new ArgumentException($"'--agent' takes 'stdio'. {Usage}"),
                 "--database" => options with { Database = value },
                 "--server-program" => options with { ServerProgram = value },
-                "--volume" => options with { Volume = float.Parse(value, CultureInfo.InvariantCulture) },
+                "--volume" => options with { Play = options.Play with { Volume = float.Parse(value, CultureInfo.InvariantCulture) } },
                 _ => throw new ArgumentException($"Unknown option '{name}'. {Usage}"),
             };
         }

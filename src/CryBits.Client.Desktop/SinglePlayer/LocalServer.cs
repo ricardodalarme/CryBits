@@ -1,11 +1,10 @@
-using CryBits.Client.Startup;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 
-namespace CryBits.Client.SinglePlayer;
+namespace CryBits.Client.Desktop.SinglePlayer;
 
 /// <summary>
 /// Starts the real server program for one player on this computer.

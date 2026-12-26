@@ -1,6 +1,6 @@
-using CryBits.Client.SinglePlayer;
+using CryBits.Client.Desktop.SinglePlayer;
 
-namespace CryBits.Client.Tests;
+namespace CryBits.Client.Tests.Desktop;
 
 /// <summary>Single-player server discovery and graceful shutdown budget.</summary>
 public sealed class LocalServerTests

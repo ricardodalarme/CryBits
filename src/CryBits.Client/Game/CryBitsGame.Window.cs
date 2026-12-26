@@ -5,7 +5,7 @@ using Microsoft.Xna.Framework;
 
 namespace CryBits.Client.Game;
 
-/// <summary>Window size and scripted input.</summary>
+/// <summary>Scripted input, the interface scale and losing the focus.</summary>
 internal sealed partial class CryBitsGame : IScriptTarget
 {
     private readonly ScriptPlayer? _script;
@@ -18,6 +18,20 @@ internal sealed partial class CryBitsGame : IScriptTarget
 
     /// <summary>Why the script or a screenshot failed, or <see langword="null"/>.</summary>
     public string? ScriptFailure => _script?.Failure ?? _captureFailure;
+
+    // Nothing can be drawn into a window of no size, which some systems report while minimised.
+    private bool Minimised => Window.ClientBounds.Width <= 0 || Window.ClientBounds.Height <= 0;
+
+    // Keys released while another program has the focus are never seen, so the character stops here.
+    protected override void OnDeactivated(object sender, EventArgs args)
+    {
+        if (_script is null)
+        {
+            _input?.Stand();
+        }
+
+        base.OnDeactivated(sender, args);
+    }
 
     private int InterfaceScale =>
         Display.InterfaceScale(GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height, _screens.Preferences.Current.InterfaceScale);

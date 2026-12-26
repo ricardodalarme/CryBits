@@ -75,7 +75,6 @@ CryBits.Client: Shops -> Inventory
 CryBits.Client: Shops -> Modules
 CryBits.Client: Shops -> Screens
 CryBits.Client: Shops -> Session
-CryBits.Client: SinglePlayer -> Startup
 CryBits.Client: Spells -> Chat
 CryBits.Client: Spells -> Combat
 CryBits.Client: Spells -> Inventory
@@ -86,7 +85,6 @@ CryBits.Client: Startup -> Game
 CryBits.Client: Startup -> Login
 CryBits.Client: Startup -> Modules
 CryBits.Client: Startup -> Session
-CryBits.Client: Startup -> SinglePlayer
 CryBits.Client: Statuses -> Combat
 CryBits.Client: Statuses -> Screens
 CryBits.Client: Statuses -> Session

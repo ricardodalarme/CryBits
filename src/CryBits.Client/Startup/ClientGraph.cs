@@ -1,11 +1,9 @@
 using CryBits.Client;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
-using CryBits.Client.Login;
 using CryBits.Client.Modules;
 using CryBits.Client.Replication;
 using CryBits.Client.Session;
-using CryBits.Client.SinglePlayer;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
@@ -17,21 +15,17 @@ public sealed class ClientGraph : IAsyncDisposable
 {
     private readonly ClientCompositionOptions _options;
     private readonly IClientConnectionFactory _connections;
-    private readonly ContentCache _cache = new();
-    private readonly LocalServer? _localServer;
 
     private ClientGraph(
         ClientCompositionOptions options,
         IClientConnectionFactory connections,
         GameFolder game,
-        ClientModuleHost modules,
-        LocalServer? localServer)
+        ClientModuleHost modules)
     {
         _options = options;
         _connections = connections;
         Game = game;
         Modules = modules;
-        _localServer = localServer;
         World = new ReplicaWorld();
         Player = new ClientUiLocalPlayer();
         Content = new ActiveContent();
@@ -58,60 +52,43 @@ public sealed class ClientGraph : IAsyncDisposable
     /// <summary>The live session.</summary>
     public LiveClientSession Session { get; private set; } = null!;
 
-    /// <summary>The single-player server this client started, if any.</summary>
-    public LocalServer? LocalServer => _localServer;
-
-    /// <summary>Reads the game folder and prepares a session. Nothing connects yet.</summary>
-    /// <param name="options">The command line.</param>
-    /// <param name="cancellationToken">Cancels starting a single-player server.</param>
+    /// <summary>
+    /// Reads the game folder and prepares a session. Nothing connects yet. The game window and the tools
+    /// without one are both wired here.
+    /// </summary>
+    /// <param name="composition">Where the server is and how to trust it.</param>
+    /// <param name="gameFolder">The compiled game.</param>
     /// <returns>The graph.</returns>
-    public static ClientGraph Create(LaunchOptions options, CancellationToken cancellationToken = default)
+    /// <exception cref="InvalidOperationException">A module of the game cannot be loaded.</exception>
+    public static ClientGraph Create(ClientCompositionOptions composition, string gameFolder)
     {
-        ArgumentNullException.ThrowIfNull(options);
+        ArgumentNullException.ThrowIfNull(composition);
+        ArgumentNullException.ThrowIfNull(gameFolder);
 
-        var composition = new ClientCompositionOptions
-        {
-            Connection = new ClientConnectionOptions
-            {
-                Host = options.Host,
-                Port = options.Port,
-                ZoneId = options.Zone,
-                LoginPort = options.LoginPort,
-                Pin = options.Pin ?? string.Empty,
-                TrustMode = options.CertificateAuthority ? LoginTrustMode.Ca : null,
-                PinStorePath = options.PinStore ?? LaunchOptions.DefaultPinStore,
-            },
-        };
         var cache = new ContentCache();
-        var modules = ClientModuleHost.Load(options.Game);
-        var gameFolder = GameFolder.Open(options.Game, cache, modules.Model);
-        LocalServer? local = null;
-        if (options.SinglePlayer)
-        {
-            local = LocalServer.Start(options, cancellationToken);
-            composition = composition with
-            {
-                Connection = composition.Connection with { Host = "127.0.0.1", Port = local.Port, TrustedLoopback = true },
-            };
-        }
-
+        var modules = LoadModules(gameFolder);
         var graph = new ClientGraph(
             composition,
             new UdpClientConnectionFactory(composition.Connection),
-            gameFolder,
-            modules,
-            local);
+            GameFolder.Open(gameFolder, cache, modules.Model),
+            modules);
         graph.Start(cache);
         return graph;
     }
 
     /// <inheritdoc />
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync() => Session.DisposeAsync();
+
+    private static ClientModuleHost LoadModules(string gameFolder)
     {
-        await Session.DisposeAsync().ConfigureAwait(false);
-        if (_localServer is not null)
+        try
         {
-            await _localServer.DisposeAsync().ConfigureAwait(false);
+            return ClientModuleHost.Load(gameFolder);
+        }
+        catch (ModuleException exception)
+        {
+            // The client programs know nothing of the module contracts.
+            throw new InvalidOperationException(exception.Message, exception);
         }
     }
 

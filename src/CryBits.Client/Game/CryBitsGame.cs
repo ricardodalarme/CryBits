@@ -26,7 +26,8 @@ namespace CryBits.Client.Game;
 internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
 {
     private readonly ClientGraph _graph;
-    private readonly LaunchOptions _options;
+    private readonly PlayOptions _options;
+    private readonly IGameWindow _window;
     private readonly GraphicsDeviceManager _graphics;
     private InputState _inputState = null!;
     private ScreenKeys _keys = null!;
@@ -38,19 +39,14 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
     private bool _entered;
     private bool _captured;
 
-    public CryBitsGame(ClientGraph graph, LaunchOptions options)
+    public CryBitsGame(ClientGraph graph, PlayOptions options, IGameWindow window)
     {
         _graph = graph;
         _options = options;
-        _graphics = new GraphicsDeviceManager(this)
-        {
-            PreferredBackBufferWidth = options.Size.Width,
-            PreferredBackBufferHeight = options.Size.Height,
-        };
+        _window = window;
+        _graphics = new GraphicsDeviceManager(this);
+        window.Attach(this, _graphics);
         IsMouseVisible = true;
-        Window.AllowUserResizing = true;
-        // Full screen covers the desktop without changing the monitor's mode.
-        _graphics.HardwareModeSwitch = false;
         Window.Title = "CryBits";
         _script = options.Script is { } file
             ? ScriptPlayer.Parse(File.ReadAllText(file), Environment.ProcessId.ToString(CultureInfo.InvariantCulture))
@@ -156,9 +152,8 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         GamePadState pad = GamePad.GetState(PlayerIndex.One);
         _inputState.Sample(MonoGameInput.Sample(keyboard, pad));
         _keys.Begin(keyboard, pad);
-        if (_input.WantsFullScreen)
+        if (_window.SwitchFullScreen(_keys.Pressed, _keys.Keyboard.IsKeyDown))
         {
-            ToggleFullScreen();
             _keys.End();
             base.Update(gameTime);
             return;

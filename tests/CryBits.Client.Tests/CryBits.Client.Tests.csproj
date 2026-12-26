@@ -23,6 +23,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/CryBits.Client/CryBits.Client.csproj" />
+    <ProjectReference Include="../../src/CryBits.Client.Desktop/CryBits.Client.Desktop.csproj" />
     <ProjectReference Include="../../src/CryBits.Content/CryBits.Content.csproj" />
     <ProjectReference Include="../../src/CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" />
     <ProjectReference Include="../../src/CryBits.Contracts/CryBits.Contracts.csproj" />

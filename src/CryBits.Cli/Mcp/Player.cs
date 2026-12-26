@@ -1,14 +1,10 @@
 using CryBits.Client;
-using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
 using CryBits.Client.Login;
-using CryBits.Client.Modules;
-using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
-using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
@@ -38,7 +34,7 @@ public sealed class Player : IAsyncDisposable
     public ScreenList Screens { get; private set; } = null!;
 
     /// <summary>The content the server announced.</summary>
-    public ActiveContent Content { get; } = new();
+    public ActiveContent Content { get; private set; } = null!;
 
     /// <summary>The ground items already announced in <see cref="Messages"/>.</summary>
     public HashSet<EntityKey> SeenDrops { get; } = [];
@@ -112,26 +108,16 @@ public sealed class Player : IAsyncDisposable
                 Pin = pin ?? string.Empty,
             },
         };
-        var cache = new ContentCache();
-        var modules = ClientModuleHost.Load(folder);
-        var runtime = new ClientRuntime(new ReplicaSynchronizer(
-            new ReplicaWorld(), ZoneId.Empty, components: new ReplicaComponentBodyReader(modules.Model)), prediction: null, new ClientEventStream());
-        player.Session = new LiveClientSession(
-            new UdpClientConnectionFactory(options.Connection),
-            GameFolder.Open(folder, cache, modules.Model),
-            runtime,
-            new ClientUiLocalPlayer(),
-            options,
-            cache: cache,
-            activeContent: player.Content,
-            modules: modules);
+        ClientGraph client = ClientGraph.Create(options, folder);
+        player.Content = client.Content;
+        player.Session = client.Session;
         player.Screens = new ScreenList(
-            player.Session,
-            runtime,
-            runtime.Synchronizer.World,
-            player.Session.LocalPlayer,
-            () => player.Content.Snapshot ?? ContentSnapshot.Empty);
-        player._events = runtime.Events.Subscribe();
+            client.Session,
+            client.Runtime,
+            client.World,
+            client.Player,
+            () => client.Content.Snapshot ?? client.Game.Snapshot);
+        player._events = client.Runtime.Events.Subscribe();
 
         try
         {
