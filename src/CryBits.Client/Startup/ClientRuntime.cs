@@ -217,6 +217,7 @@ public sealed class ClientRuntime : IReplicaChangeSink
         _prediction?.Reset(localStart);
         Events.Clear();
         _tick = 0;
+        _serverTick = 0;
     }
 
     // The events the player sees as solid are walls to the prediction, as they are to the server.

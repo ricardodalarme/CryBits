@@ -137,7 +137,10 @@ public sealed class LiveClientSession : IAsyncDisposable
     /// <summary>The frames that could not be decoded.</summary>
     public ClientFrameDecoder Decoder { get; }
 
-    /// <summary>Signs out and drops the connection.</summary>
+    /// <summary>
+    /// Signs out, drops the connection and forgets everything the server told. This is the one clean-up of a
+    /// session: nothing of the last world is left for the next one.
+    /// </summary>
     public async Task<ClientCommandResult> DisconnectAsync(CancellationToken cancellationToken = default)
     {
         if (_session.State == ClientSessionState.Active)
@@ -145,17 +148,16 @@ public sealed class LiveClientSession : IAsyncDisposable
             _session.Fire(ClientSessionEvent.Disconnect, Link.Now);
         }
 
-        await Replication.StopAsync().ConfigureAwait(false);
-        await Link.CloseAsync(cancellationToken).ConfigureAwait(false);
+        // No ConfigureAwait(false) here: the game thread draws the replica, so it is also where it is emptied.
+        await Replication.StopAsync();
+        await Link.CloseAsync(cancellationToken);
 
         if (_session.State == ClientSessionState.Draining)
         {
             _session.Fire(ClientSessionEvent.Drained, Link.Now);
         }
 
-        _session.Reset();
-        Messages.ForgetError();
-        _moves.Clear();
+        Forget();
         return ClientCommandResult.Ok();
     }
 
@@ -185,8 +187,7 @@ public sealed class LiveClientSession : IAsyncDisposable
         return applied;
     }
 
-    /// <summary>Forgets every derived table and returns to a disconnected state.</summary>
-    public void Reset()
+    private void Forget()
     {
         _runtime.Reset(new Position(default, default, Direction.Down));
         _runtime.SetLocalPlayer(EntityKey.Empty);
@@ -194,9 +195,10 @@ public sealed class LiveClientSession : IAsyncDisposable
         Link.Handshake = null;
         Characters.Forget();
         Replication.ForgetZone();
+        Replication.DiscardQueued();
+        Messages.ForgetError();
         _localPlayer.Key = default;
         _moves.Clear();
-        Replication.DiscardQueued();
     }
 
     /// <inheritdoc />

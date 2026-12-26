@@ -696,7 +696,6 @@ public sealed class ItemGridScreenTests
                 new ContentManifest(ClientContentFixture.Revision.Value, 1, ContentHash.FromUtf8("manifest"), HostTestKit.Zone));
 
             Assert.True((await _session.DisconnectAsync(ct)).Succeeded);
-            _session.Reset();
             Assert.True((await _session.Accounts.LoginAsync("hero", "secret", ct)).Succeeded);
             ClientCommandResult selected = await _session.Characters.SelectCharacterAsync(Local.Value.ToString("D"), ct);
             Assert.True(selected.Succeeded, selected.Error);
