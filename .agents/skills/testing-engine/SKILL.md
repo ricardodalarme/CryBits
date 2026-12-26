@@ -18,6 +18,18 @@ ENGINE_FORMAT=1 $work/eng/gates.sh       # also formatting
 `--no-build` tests the last build: build first. Tests use xUnit v3 on
 Microsoft.Testing.Platform. `dotnet test --help` starts a build here and can hang.
 
+## How often
+
+| Work | While working | At the end |
+|---|---|---|
+| Move, rename, split, delete dead code | Build only. The compiler is the test | Landing runs everything |
+| Behaviour change | Build, and the test class that covers it | Landing runs everything |
+| Critical path: saves, items, trade, money, what clients are sent, cancelled ticks, zone transfer, login | Its tests first, then after each real step | Landing runs everything, and a reviewer reads the diff |
+
+- Do not run the whole suite just before landing. Landing runs the same tests again.
+- After a failed landing, run only the failed tests, then land again.
+- One full run on a computer at a time. Two compete, take longer and make timing tests fail.
+
 ## Which test
 
 | Change | Proof |

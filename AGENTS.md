@@ -137,14 +137,16 @@ and `CryBits.Architecture.Tests`. A new folder is preferred over a new project (
 3. Read the ticket, the architecture page and the skill before editing.
 4. Make the smallest version that can be played through all layers, then widen it.
 5. Build and test what you changed, and play it with `$work/eng/play.py`. Landing
-   (`$work/eng/lane-finish.sh`) runs everything.
+   (`$work/eng/lane-finish.sh`) runs everything. Restructuring without new behaviour only has to
+   build before landing; its plan says when it is played.
 6. Commit with Angular conventional commits, one logical change per commit.
 7. Report: commit SHAs, files, tests, commands and deviations. Update the ticket.
 
 ## Definition of done
 
 - Acceptance criteria met, including the one describing what a user can now do.
-- It landed through the full gate, and another agent played it.
+- It landed through the full gate, and another agent played it. A restructuring is played when its
+  plan says so.
 - New public APIs are XML-documented.
 - Behaviour has tests; deterministic behaviour has a fixed-seed test.
 - No forbidden dependency.

@@ -16,6 +16,9 @@ description: Takes a CryBits pack or ticket from claim to a played, committed la
 - [ ] 8 Commit in logical steps, then report
 ```
 
+**Restructuring without new behaviour** skips steps 4, 6 and 7. The compiler checks the moves, landing runs every test, and
+the plan says when someone plays. See "How often" in `testing-engine`.
+
 ## Find the ticket
 
 `.work/` is not in Git and does not exist in worktrees:
