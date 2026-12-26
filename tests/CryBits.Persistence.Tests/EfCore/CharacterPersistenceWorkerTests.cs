@@ -16,12 +16,12 @@ public sealed class CharacterPersistenceWorkerTests
     private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(10);
 
     [Fact]
-    public async Task Debounce_CoalescesDirtySnapshotsIntoOneWrite()
+    public async Task WaitingSnapshotsOfOneCharacter_BecomeOneWrite()
     {
         var gateway = new FakeCharacterPersistenceGateway();
         var character = TestData.Character();
         gateway.Seed(character);
-        var worker = CreateWorker(gateway, debounce: TimeSpan.FromMilliseconds(50));
+        var worker = CreateWorker(gateway);
 
         for (var level = 1; level <= 3; level++)
         {
@@ -42,28 +42,32 @@ public sealed class CharacterPersistenceWorkerTests
     }
 
     [Fact]
-    public async Task Disconnect_BypassesTheDebounce()
+    public async Task ACharacterThatKeepsChanging_IsStillWritten()
     {
         var gateway = new FakeCharacterPersistenceGateway();
         var character = TestData.Character();
         gateway.Seed(character);
-        var saved = new TaskCompletionSource<CharacterPersistenceOutcome>(
-            TaskCreationOptions.RunContinuationsAsynchronously);
-        var worker = CreateWorker(
-            gateway,
-            debounce: TimeSpan.FromSeconds(30),
-            observer: outcome => saved.TrySetResult(outcome));
+        var worker = CreateWorker(gateway);
         using var stop = new CancellationTokenSource();
         var run = worker.RunAsync(stop.Token);
 
-        Assert.True(worker.TryEnqueue(character, CharacterSnapshotPriority.Disconnect));
+        // Snapshots arrive faster than any waiting time, the way a fighting character produces them.
+        for (var level = 1; level <= 100 && worker.SavedCount == 0; level++)
+        {
+            var snapshot = character.WithState(
+                character.State with { Level = level },
+                character.ContentRevision,
+                TestData.Updated,
+                null);
+            Assert.True(worker.TryEnqueue(snapshot, CharacterSnapshotPriority.Dirty));
+            await Task.Delay(TimeSpan.FromMilliseconds(20), TestContext.Current.CancellationToken);
+        }
 
-        var outcome = await saved.Task.WaitAsync(WaitLimit);
+        var written = worker.SavedCount;
         await stop.CancelAsync();
         await run.WaitAsync(WaitLimit);
 
-        Assert.Equal(CharacterPersistenceDisposition.Saved, outcome.Disposition);
-        Assert.Single(gateway.Saves);
+        Assert.True(written > 0, "Two seconds of changes were never written.");
     }
 
     [Fact]
@@ -77,7 +81,7 @@ public sealed class CharacterPersistenceWorkerTests
         // cannot be held open from outside, so the race is offered many times.
         for (var attempt = 0; attempt < 2_000; attempt++)
         {
-            var worker = CreateWorker(gateway, debounce: TimeSpan.Zero);
+            var worker = CreateWorker(gateway);
             using var stop = new CancellationTokenSource();
             var run = worker.RunAsync(stop.Token);
 
@@ -92,22 +96,6 @@ public sealed class CharacterPersistenceWorkerTests
     }
 
     [Fact]
-    public async Task ShutdownFlush_WritesSnapshotsThatAreStillDebouncing()
-    {
-        var gateway = new FakeCharacterPersistenceGateway();
-        var character = TestData.Character();
-        gateway.Seed(character);
-        var worker = CreateWorker(gateway, debounce: TimeSpan.FromMinutes(5));
-
-        Assert.True(worker.TryEnqueue(character, CharacterSnapshotPriority.Dirty));
-        var flush = await worker.FlushAsync(WaitLimit);
-
-        Assert.True(flush.IsComplete);
-        Assert.Equal(1, flush.Saved);
-        Assert.Single(gateway.Saves);
-    }
-
-    [Fact]
     public async Task Flush_ReportsATimeoutWhenASaveDoesNotFinish()
     {
         var gateway = new FakeCharacterPersistenceGateway();
@@ -115,7 +103,7 @@ public sealed class CharacterPersistenceWorkerTests
         gateway.Seed(character);
         var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         gateway.BeforeSave = _ => release.Task;
-        var worker = CreateWorker(gateway, debounce: TimeSpan.Zero);
+        var worker = CreateWorker(gateway);
 
         Assert.True(worker.TryEnqueue(character, CharacterSnapshotPriority.Dirty));
         var flush = await worker.FlushAsync(TimeSpan.FromMilliseconds(100));
@@ -145,7 +133,7 @@ public sealed class CharacterPersistenceWorkerTests
         gateway.Seed(newer);
         gateway.ConflictOn(1);
         var outcomes = new List<CharacterPersistenceOutcome>();
-        var worker = CreateWorker(gateway, TimeSpan.Zero, outcomes.Add);
+        var worker = CreateWorker(gateway, outcomes.Add);
 
         var staleSnapshot = stale.WithState(
             stale.State with { Level = 2, PlayedTicks = 6000 },
@@ -173,7 +161,7 @@ public sealed class CharacterPersistenceWorkerTests
         var character = TestData.Character();
         gateway.Seed(character);
         gateway.FailSaves = int.MaxValue;
-        var worker = CreateWorker(gateway, TimeSpan.Zero);
+        var worker = CreateWorker(gateway);
 
         Assert.True(worker.TryEnqueue(character, CharacterSnapshotPriority.Disconnect));
         var outage = await worker.FlushAsync(TimeSpan.FromMilliseconds(300));
@@ -199,7 +187,7 @@ public sealed class CharacterPersistenceWorkerTests
         var character = TestData.Character();
         gateway.Seed(character);
         gateway.LoseAnswers = 1;
-        var worker = CreateWorker(gateway, TimeSpan.Zero);
+        var worker = CreateWorker(gateway);
         var played = character.WithState(
             character.State with { Level = 9 },
             character.ContentRevision,
@@ -222,7 +210,7 @@ public sealed class CharacterPersistenceWorkerTests
         gateway.Seed(character);
         gateway.ConflictOn(1, 2);
         var outcomes = new List<CharacterPersistenceOutcome>();
-        var worker = CreateWorker(gateway, TimeSpan.Zero, outcomes.Add);
+        var worker = CreateWorker(gateway, outcomes.Add);
 
         Assert.True(worker.TryEnqueue(character, CharacterSnapshotPriority.Shutdown));
         var flush = await worker.FlushAsync(WaitLimit);
@@ -255,7 +243,7 @@ public sealed class CharacterPersistenceWorkerTests
             return Task.CompletedTask;
         };
 
-        var worker = CreateWorker(gateway, debounce: TimeSpan.FromMilliseconds(10));
+        var worker = CreateWorker(gateway);
         using var stop = new CancellationTokenSource();
         var run = worker.RunAsync(stop.Token);
 
@@ -281,10 +269,10 @@ public sealed class CharacterPersistenceWorkerTests
     }
 
     [Fact]
-    public void Capacity_DropsPeriodicSnapshotsFirst()
+    public void Capacity_RefusesARoutineSnapshotAndKeepsWhatItAccepted()
     {
         var gateway = new FakeCharacterPersistenceGateway();
-        var worker = CreateWorker(gateway, TimeSpan.Zero, capacity: 1);
+        var worker = CreateWorker(gateway, capacity: 1);
 
         Assert.True(worker.TryEnqueue(TestData.Character(), CharacterSnapshotPriority.Dirty));
         Assert.False(worker.TryEnqueue(
@@ -295,7 +283,7 @@ public sealed class CharacterPersistenceWorkerTests
     [Theory]
     [InlineData(CharacterSnapshotPriority.Shutdown)]
     [InlineData(CharacterSnapshotPriority.Disconnect)]
-    public async Task Capacity_FullDirtyQueue_AcceptsTheUrgentSnapshot(CharacterSnapshotPriority priority)
+    public async Task Capacity_Full_AcceptsSomeoneLeaving_AndDropsNobody(CharacterSnapshotPriority priority)
     {
         var gateway = new FakeCharacterPersistenceGateway();
         var dirty = TestData.Character();
@@ -305,7 +293,7 @@ public sealed class CharacterPersistenceWorkerTests
             nameDisplay: "Other");
         gateway.Seed(dirty);
         gateway.Seed(urgent);
-        var worker = CreateWorker(gateway, debounce: TimeSpan.FromMinutes(5), capacity: 1);
+        var worker = CreateWorker(gateway, capacity: 1);
 
         Assert.True(worker.TryEnqueue(dirty, CharacterSnapshotPriority.Dirty));
         Assert.True(worker.TryEnqueue(urgent, priority));
@@ -313,41 +301,28 @@ public sealed class CharacterPersistenceWorkerTests
         var flush = await worker.FlushAsync(WaitLimit);
 
         Assert.True(flush.IsComplete);
-        var save = Assert.Single(gateway.Saves);
-        Assert.Equal(urgent.Id, save.Record.Id);
+        Assert.Equal(
+            new[] { dirty.Id, urgent.Id }.Order(),
+            gateway.Saves.Select(save => save.Record.Id).Order());
     }
 
     [Fact]
-    public async Task ALowerPrioritySnapshot_DoesNotReplaceADueHigherPriorityOne()
+    public async Task ANewerSnapshot_ReplacesAWaitingUrgentOne()
     {
         var gateway = new FakeCharacterPersistenceGateway();
         var character = TestData.Character();
         gateway.Seed(character);
-        var worker = CreateWorker(gateway, debounce: TimeSpan.FromMinutes(5));
-        using var stop = new CancellationTokenSource();
-        var run = worker.RunAsync(stop.Token);
+        var worker = CreateWorker(gateway);
 
-        var higher = character.WithState(
-            character.State with { Level = 9 },
-            character.ContentRevision,
-            TestData.Updated,
-            null);
-        Assert.True(worker.TryEnqueue(higher, CharacterSnapshotPriority.Dirty));
-
-        // Let the loop move the dirty snapshot out of the queue and into the due set.
-        await Task.Delay(TimeSpan.FromMilliseconds(200));
-
-        var lower = character.WithState(
-            character.State with { Level = 2 },
-            character.ContentRevision,
-            TestData.Updated,
-            null);
-        Assert.True(worker.TryEnqueue(lower, CharacterSnapshotPriority.Periodic));
-        await Task.Delay(TimeSpan.FromMilliseconds(200));
-
+        Assert.True(worker.TryEnqueue(
+            character.WithState(
+                character.State with { Level = 2 }, character.ContentRevision, TestData.Updated, null),
+            CharacterSnapshotPriority.Disconnect));
+        Assert.True(worker.TryEnqueue(
+            character.WithState(
+                character.State with { Level = 9 }, character.ContentRevision, TestData.Updated, null),
+            CharacterSnapshotPriority.Dirty));
         var flush = await worker.FlushAsync(WaitLimit);
-        await stop.CancelAsync();
-        await run.WaitAsync(WaitLimit);
 
         Assert.True(flush.IsComplete);
         var save = Assert.Single(gateway.Saves);
@@ -389,7 +364,6 @@ public sealed class CharacterPersistenceWorkerTests
 
         var worker = CreateWorker(
             gateway,
-            debounce: TimeSpan.Zero,
             capacity: characterCount,
             maxConcurrentSaves: maxConcurrentSaves);
         foreach (var character in characters)
@@ -417,7 +391,6 @@ public sealed class CharacterPersistenceWorkerTests
         var outcomes = 0;
         var worker = CreateWorker(
             gateway,
-            debounce: TimeSpan.FromMilliseconds(10),
             observer: outcome =>
             {
                 if (Interlocked.Increment(ref outcomes) == 1)
@@ -476,7 +449,7 @@ public sealed class CharacterPersistenceWorkerTests
     public async Task RunAsync_StopsWhenCancelled()
     {
         var gateway = new FakeCharacterPersistenceGateway();
-        var worker = CreateWorker(gateway, TimeSpan.FromMinutes(5));
+        var worker = CreateWorker(gateway);
         using var stop = new CancellationTokenSource();
 
         var run = worker.RunAsync(stop.Token);
@@ -489,7 +462,7 @@ public sealed class CharacterPersistenceWorkerTests
     public async Task RunAsync_CannotStartTwice()
     {
         var gateway = new FakeCharacterPersistenceGateway();
-        var worker = CreateWorker(gateway, TimeSpan.FromMinutes(5));
+        var worker = CreateWorker(gateway);
         using var stop = new CancellationTokenSource();
         var run = worker.RunAsync(stop.Token);
 
@@ -509,7 +482,6 @@ public sealed class CharacterPersistenceWorkerTests
             EfCharacterPersistenceGateway.For(PersistenceProvider.Sqlite, database.ConnectionString),
             new CharacterPersistenceWorkerOptions
             {
-                Debounce = TimeSpan.FromMilliseconds(50),
                 Capacity = 16,
                 FlushTimeout = WaitLimit,
                 IdlePollInterval = TimeSpan.FromMilliseconds(5),
@@ -550,7 +522,6 @@ public sealed class CharacterPersistenceWorkerTests
             EfCharacterPersistenceGateway.For(PersistenceProvider.Sqlite, database.ConnectionString),
             new CharacterPersistenceWorkerOptions
             {
-                Debounce = TimeSpan.FromMilliseconds(20),
                 Capacity = 16,
                 MaxConcurrentSaves = 2,
                 FlushTimeout = WaitLimit,
@@ -609,20 +580,19 @@ public sealed class CharacterPersistenceWorkerTests
         var gateway = new FakeCharacterPersistenceGateway();
         var character = TestData.Character();
         gateway.Seed(character);
-        var worker = CreateWorker(gateway, debounce: TimeSpan.FromMinutes(5));
+        var worker = CreateWorker(gateway);
         using var stop = new CancellationTokenSource();
 
         var run = worker.RunAsync(stop.Token);
-        Assert.True(worker.TryEnqueue(character, CharacterSnapshotPriority.Dirty));
         await stop.CancelAsync();
         await run.WaitAsync(WaitLimit);
+        Assert.True(worker.TryEnqueue(character, CharacterSnapshotPriority.Dirty));
 
         Assert.Empty(gateway.Saves);
     }
 
     private static CharacterPersistenceWorker CreateWorker(
         FakeCharacterPersistenceGateway gateway,
-        TimeSpan debounce,
         Action<CharacterPersistenceOutcome>? observer = null,
         int capacity = 16,
         int maxConcurrentSaves = 8) =>
@@ -630,7 +600,6 @@ public sealed class CharacterPersistenceWorkerTests
             gateway,
             new CharacterPersistenceWorkerOptions
             {
-                Debounce = debounce,
                 Capacity = capacity,
                 MaxConcurrentSaves = maxConcurrentSaves,
                 FlushTimeout = WaitLimit,

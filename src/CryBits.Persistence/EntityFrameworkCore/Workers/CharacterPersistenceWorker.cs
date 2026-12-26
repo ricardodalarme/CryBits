@@ -6,14 +6,13 @@ using CryBits.Persistence.Outbox;
 namespace CryBits.Persistence.EntityFrameworkCore.Workers;
 
 /// <summary>
-/// Writes character snapshots off the simulation thread with debouncing and one in-flight save per
-/// character.
+/// Writes character snapshots off the simulation thread, one in-flight save per character.
 /// </summary>
 /// <remarks>
 /// <para>
 /// The server enqueues an immutable <see cref="CharacterRecord"/> and never awaits the database. The
-/// worker coalesces dirty snapshots inside a debounce window, writes at most one snapshot per character at
-/// a time, and gives disconnects and shutdowns priority over routine ticks.
+/// caller decides when a character is worth saving; the worker writes what it is given as soon as it can,
+/// keeps only the newest snapshot of a character that waits, and writes disconnects and shutdowns first.
 /// </para>
 /// <para>
 /// A save that loses an optimistic race is reloaded and merged on the safe fields only (last seen and
@@ -52,7 +51,7 @@ public sealed class CharacterPersistenceWorker
     private readonly CharacterPersistenceWorkerOptions _options;
     private readonly TimeProvider _timeProvider;
     private readonly Action<CharacterPersistenceOutcome>? _observer;
-    private readonly CharacterSnapshotQueue _queue;
+    private readonly SemaphoreSlim _signal = new(0);
     private readonly SemaphoreSlim _saveSlots;
     private readonly Lock _gate = new();
     private readonly Dictionary<Guid, DueSnapshot> _due = [];
@@ -71,6 +70,7 @@ public sealed class CharacterPersistenceWorker
 
     /// <summary>Unwritten joint saves, oldest first. Guarded by the gate.</summary>
     private readonly List<Group> _groups = [];
+    private bool _closed;
     private int _isRunning;
     private int _saved;
     private int _failed;
@@ -96,11 +96,9 @@ public sealed class CharacterPersistenceWorker
 
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(_options.Capacity);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(_options.MaxConcurrentSaves);
-        ArgumentOutOfRangeException.ThrowIfLessThan(_options.Debounce, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(_options.FlushTimeout, TimeSpan.Zero);
         ArgumentOutOfRangeException.ThrowIfLessThanOrEqual(_options.IdlePollInterval, TimeSpan.Zero);
 
-        _queue = new CharacterSnapshotQueue(_options.Capacity);
         _saveSlots = new SemaphoreSlim(_options.MaxConcurrentSaves, _options.MaxConcurrentSaves);
     }
 
@@ -147,8 +145,7 @@ public sealed class CharacterPersistenceWorker
     {
         lock (_gate)
         {
-            return _queue.Contains(characterId)
-                || _due.ContainsKey(characterId)
+            return _due.ContainsKey(characterId)
                 || _deferred.ContainsKey(characterId)
                 || _inFlight.ContainsKey(characterId)
                 || NewestGroupOf(characterId) is not null;
@@ -182,10 +179,50 @@ public sealed class CharacterPersistenceWorker
     /// <param name="item">The snapshot to queue.</param>
     /// <returns><see langword="true"/> when the snapshot was accepted.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="item"/> is <see langword="null"/>.</exception>
+    /// <remarks>
+    /// Nothing accepted is ever dropped to make room. A routine snapshot of one more character than
+    /// <see cref="CharacterPersistenceWorkerOptions.Capacity"/> is refused and the caller keeps it; a
+    /// disconnect or shutdown snapshot is the last copy of someone leaving and is always accepted.
+    /// </remarks>
     public bool TryEnqueue(CharacterSnapshotWorkItem item)
     {
         ArgumentNullException.ThrowIfNull(item);
-        return _queue.TryEnqueue(item);
+
+        lock (_gate)
+        {
+            if (_closed)
+            {
+                return false;
+            }
+
+            if (NewestGroupOf(item.CharacterId) is { IsWriting: false } group)
+            {
+                group.Members[item.CharacterId] = item.Snapshot;
+            }
+            else if (_inFlight.ContainsKey(item.CharacterId))
+            {
+                _deferred[item.CharacterId] = Newest(_deferred.GetValueOrDefault(item.CharacterId), item);
+            }
+            else if (_due.TryGetValue(item.CharacterId, out var waiting))
+            {
+                // A newer snapshot never moves the write later, or a character that keeps changing would
+                // never be stored; a failed write keeps its retry delay unless the character is leaving.
+                _due[item.CharacterId] = new DueSnapshot(
+                    Newest(waiting.Item, item),
+                    IsUrgent(item.Priority) ? _timeProvider.GetUtcNow() : waiting.DueAt);
+            }
+            else if (_due.Count < _options.Capacity || IsUrgent(item.Priority))
+            {
+                _due[item.CharacterId] = new DueSnapshot(item, _timeProvider.GetUtcNow());
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        _signal.Release();
+        return true;
     }
 
     /// <summary>Whether a number of joint trade saves would still fit the worker's capacity.</summary>
@@ -210,7 +247,7 @@ public sealed class CharacterPersistenceWorker
 
         lock (_gate)
         {
-            return !_queue.IsCompleted && _groups.Count + count <= _options.Capacity;
+            return !_closed && _groups.Count + count <= _options.Capacity;
         }
     }
 
@@ -232,7 +269,7 @@ public sealed class CharacterPersistenceWorker
 
         lock (_gate)
         {
-            if (_queue.IsCompleted || _groups.Count >= _options.Capacity || first.Id == second.Id)
+            if (_closed || _groups.Count >= _options.Capacity || first.Id == second.Id)
             {
                 return false;
             }
@@ -240,7 +277,6 @@ public sealed class CharacterPersistenceWorker
             var group = new Group(change, _timeProvider.GetUtcNow());
             foreach (var record in (ReadOnlySpan<CharacterRecord>)[first, second])
             {
-                _queue.Discard(record.Id);
                 _due.Remove(record.Id);
                 _deferred.Remove(record.Id);
                 _retries.Remove(record.Id);
@@ -250,11 +286,11 @@ public sealed class CharacterPersistenceWorker
             _groups.Add(group);
         }
 
-        _queue.Wake();
+        _signal.Release();
         return true;
     }
 
-    /// <summary>Runs the worker until the token is cancelled or the queue is completed and drained.</summary>
+    /// <summary>Runs the worker until the token is cancelled, or it was flushed and everything is stored.</summary>
     /// <param name="cancellationToken">Stops the worker.</param>
     /// <returns>A task that completes when the loop exits.</returns>
     /// <exception cref="InvalidOperationException">The worker is already running.</exception>
@@ -270,21 +306,19 @@ public sealed class CharacterPersistenceWorker
             while (!cancellationToken.IsCancellationRequested)
             {
                 Pump();
-                if (_queue.IsCompleted && PendingCount() == 0)
+                if (IsClosed() && PendingCount() == 0)
                 {
                     return;
                 }
 
                 try
                 {
-                    await _queue.WaitAsync(NextWait(), cancellationToken).ConfigureAwait(false);
+                    await _signal.WaitAsync(NextWait(), cancellationToken).ConfigureAwait(false);
                 }
                 catch (OperationCanceledException)
                 {
                     return;
                 }
-
-                AcceptQueued();
             }
         }
         finally
@@ -301,7 +335,12 @@ public sealed class CharacterPersistenceWorker
         TimeSpan? timeout = null,
         CancellationToken cancellationToken = default)
     {
-        _queue.Complete();
+        lock (_gate)
+        {
+            _closed = true;
+        }
+
+        _signal.Release();
         var limit = timeout ?? _options.FlushTimeout;
         var deadline = _timeProvider.GetUtcNow() + limit;
 
@@ -335,40 +374,10 @@ public sealed class CharacterPersistenceWorker
         }
     }
 
-    /// <summary>Moves every queued snapshot into the schedule.</summary>
-    /// <remarks>
-    /// Dequeue and scheduling happen under one hold of the gate, so <see cref="PendingCount"/> always sees
-    /// an accepted snapshot and a flush cannot complete ahead of it.
-    /// </remarks>
-    private void AcceptQueued()
-    {
-        lock (_gate)
-        {
-            var now = _timeProvider.GetUtcNow();
-            while (_queue.TryDequeue(out var item) && item is not null)
-            {
-                if (NewestGroupOf(item.CharacterId) is { IsWriting: false } group)
-                {
-                    group.Members[item.CharacterId] = item.Snapshot;
-                }
-                else if (_inFlight.ContainsKey(item.CharacterId))
-                {
-                    _deferred[item.CharacterId] = Better(_deferred.GetValueOrDefault(item.CharacterId), item);
-                }
-                else
-                {
-                    Schedule(item, now);
-                }
-            }
-        }
-    }
-
     private void MakeEverythingDue()
     {
         lock (_gate)
         {
-            AcceptQueued();
-
             var now = _timeProvider.GetUtcNow();
             foreach (var characterId in _due.Keys.ToArray())
             {
@@ -382,25 +391,6 @@ public sealed class CharacterPersistenceWorker
         }
     }
 
-    /// <summary>Schedules a snapshot without letting a lower-priority item replace a higher-priority one.</summary>
-    /// <param name="item">The incoming snapshot.</param>
-    /// <param name="now">The current time.</param>
-    private void Schedule(CharacterSnapshotWorkItem item, DateTimeOffset now)
-    {
-        if (_due.TryGetValue(item.CharacterId, out var existing) && existing.Item is not null)
-        {
-            if (!ReferenceEquals(Better(existing.Item, item), item))
-            {
-                return;
-            }
-        }
-
-        var dueAt = item.Priority > CharacterSnapshotPriority.Disconnect
-            ? now + _options.Debounce
-            : now;
-        _due[item.CharacterId] = new DueSnapshot(item, dueAt);
-    }
-
     private void Pump()
     {
         lock (_gate)
@@ -408,7 +398,8 @@ public sealed class CharacterPersistenceWorker
             var now = _timeProvider.GetUtcNow();
             PumpGroups(now);
             List<CharacterSnapshotWorkItem>? ready = null;
-            foreach (var (characterId, due) in _due)
+            // Someone leaving is written before routine saves when the save slots are full.
+            foreach (var (characterId, due) in _due.OrderBy(static pair => pair.Value.Item.Priority))
             {
                 if (due.DueAt > now || _inFlight.ContainsKey(characterId))
                 {
@@ -588,7 +579,7 @@ public sealed class CharacterPersistenceWorker
 
                 // A flush has no time to back off; otherwise a conflict that exhausted its version
                 // refreshes drops to a long poll so it cannot spin on the same stale pair.
-                var polls = _queue.IsCompleted
+                var polls = _closed
                     ? 1
                     : group.ConflictRetries > MaxJointConflictRetries
                         ? 100
@@ -736,7 +727,7 @@ public sealed class CharacterPersistenceWorker
         _retries[characterId] = attempt + 1;
 
         // Doubles up to a hundred polls (ten seconds by default); a shutdown flush has no time to wait.
-        var polls = _queue.IsCompleted ? 1 : Math.Min(1 << Math.Min(attempt, 7), 100);
+        var polls = _closed ? 1 : Math.Min(1 << Math.Min(attempt, 7), 100);
         _due[characterId] = new DueSnapshot(item, _timeProvider.GetUtcNow() + (_options.IdlePollInterval * polls));
     }
 
@@ -818,7 +809,7 @@ public sealed class CharacterPersistenceWorker
     {
         lock (_gate)
         {
-            return _due.Count + _deferred.Count + _inFlight.Count + _queue.Count + _groups.Count;
+            return _due.Count + _deferred.Count + _inFlight.Count + _groups.Count;
         }
     }
 
@@ -830,10 +821,24 @@ public sealed class CharacterPersistenceWorker
         }
     }
 
-    private static CharacterSnapshotWorkItem Better(
-        CharacterSnapshotWorkItem? existing,
+    private bool IsClosed()
+    {
+        lock (_gate)
+        {
+            return _closed;
+        }
+    }
+
+    private static bool IsUrgent(CharacterSnapshotPriority priority) =>
+        priority <= CharacterSnapshotPriority.Disconnect;
+
+    /// <summary>The newer record, with the higher urgency of the two.</summary>
+    private static CharacterSnapshotWorkItem Newest(
+        CharacterSnapshotWorkItem? waiting,
         CharacterSnapshotWorkItem incoming) =>
-        existing is null || incoming.Priority <= existing.Priority ? incoming : existing;
+        waiting is null || incoming.Priority <= waiting.Priority
+            ? incoming
+            : new CharacterSnapshotWorkItem(incoming.CharacterId, incoming.Snapshot, waiting.Priority);
 
     private static DateTimeOffset? Latest(params DateTimeOffset?[] values)
     {

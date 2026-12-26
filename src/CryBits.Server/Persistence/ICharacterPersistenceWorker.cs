@@ -1,7 +1,7 @@
 namespace CryBits.Server.Persistence;
 
 /// <summary>
-/// The debounced character persistence worker as the runtime sees it.
+/// The character persistence worker as the runtime sees it.
 /// </summary>
 /// <remarks>
 /// The composition root adapts the EF Core worker to this seam. The runtime only starts it, enqueues a

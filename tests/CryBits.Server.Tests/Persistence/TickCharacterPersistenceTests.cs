@@ -1177,7 +1177,7 @@ public sealed class TickCharacterPersistenceTests
     }
 
     [Fact]
-    public void ARefusedDrainSaveRetainsTheProjectionForARetry()
+    public void ADrainSaveOnAFullQueueIsAcceptedAndWritesTheSimulatedState()
     {
         var worker = new FakeWorker();
         var persistence = new TickCharacterPersistence(
@@ -1203,15 +1203,13 @@ public sealed class TickCharacterPersistenceTests
 
         var session = SessionSnapshot(second, secondKey);
 
-        // The drain is refused too. The projection must survive the refusal, not be consumed by it.
-        Assert.False(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
-
-        Assert.Equal(1, persistence.Pump(new Tick(10)).Enqueued);
-        Assert.Equal(0, persistence.Scheduler.Queue.Count);
-
-        // The retry now succeeds and writes the simulated state, not the selection-time record.
+        // Someone leaving is never turned away, and what is written is the state the refused tick committed.
         Assert.True(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
+
+        // One tick hands over at most the capacity, so the save over it follows on the next one.
+        Assert.Equal(1, persistence.Pump(new Tick(10)).Enqueued);
         Assert.Equal(1, persistence.Pump(new Tick(11)).Enqueued);
+        Assert.Equal(0, persistence.Scheduler.Queue.Count);
 
         Assert.Equal(2, worker.Enqueued.Count);
         Assert.Equal(42, worker.Enqueued[1].Record.State.Vitals.Hp);
@@ -1365,7 +1363,7 @@ public sealed class TickCharacterPersistenceTests
 
         var worker = new CharacterPersistenceWorker(
             new RepositoryGateway(repository),
-            new CharacterPersistenceWorkerOptions { Debounce = TimeSpan.Zero, IdlePollInterval = TimeSpan.FromMilliseconds(2) });
+            new CharacterPersistenceWorkerOptions { IdlePollInterval = TimeSpan.FromMilliseconds(2) });
 
         var seam = new WorkerSeam(worker);
         var persistence = NewPersistence(seam, metrics: null);
@@ -1380,7 +1378,7 @@ public sealed class TickCharacterPersistenceTests
         tickThread.Start();
         tickThread.Join();
 
-        // Bounded wait: the worker has a zero debounce window and a two-millisecond idle poll.
+        // Bounded wait: the worker writes at once and polls every two milliseconds.
         for (var attempt = 0; attempt < 2_000 && worker.SavedCount == 0; attempt++)
         {
             await Task.Delay(5, TestContext.Current.CancellationToken);

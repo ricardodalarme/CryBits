@@ -145,7 +145,7 @@ public sealed class SaveScheduler
                 }
 
                 // Backpressure, not loss: keep the snapshot and try again on the next tick.
-                _queue.TryRequeue(request.Record, request.Priority);
+                _queue.Requeue(request.Record, request.Priority);
                 rejected++;
                 _metrics?.Rejected();
             }
@@ -274,7 +274,7 @@ public sealed class SaveScheduler
                     continue;
                 }
 
-                _queue.TryRequeue(request.Record, CharacterSavePriority.Shutdown);
+                _queue.Requeue(request.Record, CharacterSavePriority.Shutdown);
                 _metrics?.Rejected();
             }
 

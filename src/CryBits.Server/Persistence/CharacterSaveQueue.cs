@@ -19,9 +19,9 @@ namespace CryBits.Server.Persistence;
 /// ticks, which is what a production host configures.
 /// </para>
 /// <para>
-/// The bound is a hard bound. When it is reached, a new snapshot evicts the oldest snapshot of a lower
-/// urgency: a periodic checkpoint is always less valuable than a disconnect. When even that is impossible
-/// the enqueue is refused, so a stalled store applies backpressure instead of growing memory.
+/// Nothing accepted is ever dropped. When the bound is reached, a routine snapshot of one more character is
+/// refused and the tick offers it again, so a stalled store applies backpressure. A disconnect or shutdown
+/// snapshot is the last copy of someone leaving and is accepted over the bound.
 /// </para>
 /// <para>
 /// The queue is single-threaded by contract: it is created, filled, and drained on the tick thread. Only
@@ -40,7 +40,7 @@ public sealed class CharacterSaveQueue
     private readonly int _debounceTicks;
 
     /// <summary>Creates the queue.</summary>
-    /// <param name="capacity">The maximum number of characters with a pending snapshot; must be positive.</param>
+    /// <param name="capacity">How many characters may wait for a routine save; must be positive.</param>
     /// <param name="debounceTicks">
     /// How many ticks a dirty or periodic snapshot waits before it is due; zero disables debouncing.
     /// </param>
@@ -64,7 +64,7 @@ public sealed class CharacterSaveQueue
         }
     }
 
-    /// <summary>The maximum number of characters with a pending snapshot.</summary>
+    /// <summary>How many characters may wait for a routine save.</summary>
     public int Capacity => _capacity;
 
     /// <summary>The debounce window, in ticks.</summary>
@@ -97,19 +97,30 @@ public sealed class CharacterSaveQueue
         return TryAppend(new Entry(record, priority, dueTick), priority);
     }
 
-    /// <summary>Re-queues a snapshot that could not be handed to the worker, due immediately.</summary>
+    /// <summary>Takes back a snapshot the worker refused, due immediately.</summary>
     /// <param name="record">The record to write.</param>
     /// <param name="priority">The urgency of the write.</param>
-    /// <returns><see langword="true"/> when the snapshot is queued.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="record"/> is <see langword="null"/>.</exception>
     /// <remarks>
-    /// Backpressure retries on the next tick instead of waiting for a fresh debounce window: the snapshot
-    /// was already coalesced once and the worker, not the queue, is the slow part.
+    /// The snapshot was accepted once, so the bound does not apply. A snapshot of the same character queued
+    /// meanwhile is newer and stays. The retry is due on the next tick without a fresh debounce window: the
+    /// worker, not the queue, is the slow part.
     /// </remarks>
-    public bool TryRequeue(CharacterRecord record, CharacterSavePriority priority)
+    public void Requeue(CharacterRecord record, CharacterSavePriority priority)
     {
         ArgumentNullException.ThrowIfNull(record);
-        return TryAppend(new Entry(record, priority, 0), priority);
+        lock (_sync)
+        {
+            if (_pending.TryGetValue(record.Id, out var newer))
+            {
+                var merged = newer.Value.Merge(newer.Value.Record, priority, 0);
+                Remove(newer);
+                Append(merged);
+                return;
+            }
+
+            Append(new Entry(record, priority, 0));
+        }
     }
 
     /// <summary>Drops one character's pending snapshot, if there is one.</summary>
@@ -214,7 +225,7 @@ public sealed class CharacterSaveQueue
         return due;
     }
 
-    /// <summary>Appends one entry, coalescing by character and enforcing the bound.</summary>
+    /// <summary>Appends one entry, coalescing by character and enforcing the bound on routine saves.</summary>
     private bool TryAppend(Entry entry, CharacterSavePriority priority)
     {
         lock (_sync)
@@ -227,7 +238,7 @@ public sealed class CharacterSaveQueue
                 return true;
             }
 
-            if (_pending.Count >= _capacity && !TryEvictFor(priority))
+            if (_pending.Count >= _capacity && priority > CharacterSavePriority.Disconnect)
             {
                 return false;
             }
@@ -250,27 +261,6 @@ public sealed class CharacterSaveQueue
         _pending.Remove(node.Value.Record.Id);
 
         ListOf(node.Value.Priority).Remove(node);
-    }
-
-    /// <summary>Evicts the oldest snapshot of a lower urgency, if one exists.</summary>
-    private bool TryEvictFor(CharacterSavePriority incoming)
-    {
-        var node =
-            incoming < CharacterSavePriority.Periodic && _periodic.First is not null
-                ? _periodic.First
-                : incoming < CharacterSavePriority.Dirty && _dirty.First is not null
-                    ? _dirty.First
-                    : incoming < CharacterSavePriority.Disconnect && _disconnect.First is not null
-                        ? _disconnect.First
-                        : null;
-
-        if (node is null)
-        {
-            return false;
-        }
-
-        Remove(node);
-        return true;
     }
 
     /// <summary>Gets the bucket of one priority.</summary>

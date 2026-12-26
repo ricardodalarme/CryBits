@@ -81,31 +81,51 @@ public sealed class CharacterSaveQueueTests
     }
 
     [Fact]
-    public void FullQueueEvictsALowerPrioritySnapshot()
+    public void AFullQueueTakesSomeoneLeavingAndDropsNobody()
     {
         var queue = new CharacterSaveQueue(capacity: 1, debounceTicks: 0);
-        queue.TryEnqueue(PersistenceTestKit.Record(), CharacterSavePriority.Periodic, Tick.Zero);
+        var waiting = PersistenceTestKit.Record();
+        var leaving = PersistenceTestKit.Record() with { Id = Guid.CreateVersion7() };
+        queue.TryEnqueue(waiting, CharacterSavePriority.Dirty, Tick.Zero);
 
-        var urgent = PersistenceTestKit.Record() with { Id = Guid.CreateVersion7() };
+        Assert.True(queue.TryEnqueue(leaving, CharacterSavePriority.Disconnect, Tick.Zero));
 
-        Assert.True(queue.TryEnqueue(urgent, CharacterSavePriority.Disconnect, Tick.Zero));
-
-        var buffer = new CharacterSaveRequest[1];
-        Assert.Equal(1, queue.CollectAll(buffer));
-        Assert.Equal(urgent.Id, buffer[0].Record.Id);
+        var buffer = new CharacterSaveRequest[4];
+        Assert.Equal(2, queue.CollectAll(buffer));
+        Assert.Equal([leaving.Id, waiting.Id], buffer[..2].Select(request => request.Record.Id));
     }
 
     [Fact]
-    public void FullQueueRefusesAnEqualOrLowerPrioritySnapshot()
+    public void AFullQueueRefusesARoutineSaveOfOneMoreCharacter()
     {
         var queue = new CharacterSaveQueue(capacity: 1, debounceTicks: 0);
         queue.TryEnqueue(PersistenceTestKit.Record(), CharacterSavePriority.Disconnect, Tick.Zero);
-
         var other = PersistenceTestKit.Record() with { Id = Guid.CreateVersion7() };
 
         Assert.False(queue.TryEnqueue(other, CharacterSavePriority.Dirty, Tick.Zero));
-        Assert.False(queue.TryEnqueue(other, CharacterSavePriority.Disconnect, Tick.Zero));
         Assert.Equal(1, queue.Count);
+    }
+
+    [Fact]
+    public void ASaveGivenBackIsNeverDroppedAndNeverReplacesANewerOne()
+    {
+        var queue = new CharacterSaveQueue(capacity: 1, debounceTicks: 0);
+        var older = PersistenceTestKit.Record();
+        var other = PersistenceTestKit.Record() with { Id = Guid.CreateVersion7() };
+
+        // The queue filled up while the save was out with the worker.
+        queue.TryEnqueue(other, CharacterSavePriority.Dirty, Tick.Zero);
+        queue.Requeue(older, CharacterSavePriority.Dirty);
+        Assert.Equal(2, queue.Count);
+
+        // A newer snapshot arrived before the worker refused the older one.
+        var newer = older with { Version = older.Version + 1 };
+        queue.TryEnqueue(newer, CharacterSavePriority.Disconnect, Tick.Zero);
+        queue.Requeue(older, CharacterSavePriority.Dirty);
+
+        var buffer = new CharacterSaveRequest[4];
+        Assert.Equal(2, queue.CollectAll(buffer));
+        Assert.Equal(newer.Version, Assert.Single(buffer[..2], request => request.Record.Id == older.Id).Record.Version);
     }
 
     [Fact]

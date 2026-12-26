@@ -4,14 +4,11 @@ namespace CryBits.Persistence.EntityFrameworkCore.Workers;
 /// Tuning for <see cref="CharacterPersistenceWorker"/>.
 /// </summary>
 /// <remarks>
-/// The defaults are production defaults: a five second debounce coalesces a burst of dirty ticks into one
-/// write, and a 512 character bound keeps a stalled database from exhausting memory.
+/// The defaults are production defaults: a 512 character bound keeps a stalled database from exhausting
+/// memory.
 /// </remarks>
 public sealed record CharacterPersistenceWorkerOptions
 {
-    /// <summary>How long a dirty snapshot waits before it is written. Defaults to five seconds.</summary>
-    public TimeSpan Debounce { get; init; } = TimeSpan.FromSeconds(5);
-
     /// <summary>The maximum number of characters with a pending snapshot. Defaults to 512.</summary>
     public int Capacity { get; init; } = 512;
 

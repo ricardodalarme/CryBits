@@ -12,7 +12,7 @@ namespace CryBits.Server.Composition;
 /// Adapts the EF Core character worker to the server's persistence seam.
 /// </summary>
 /// <remarks>
-/// The worker owns debouncing, one in-flight save per character, and shutdown priority. The adapter only
+/// The worker owns one in-flight save per character, retries and shutdown priority. The adapter only
 /// forwards lifecycle calls, so the server runtime never depends on an EF Core type.
 /// </remarks>
 public sealed class EfCharacterPersistenceWorker : ICharacterPersistenceWorker
@@ -42,7 +42,6 @@ public sealed class EfCharacterPersistenceWorker : ICharacterPersistenceWorker
         {
             Capacity = options.Persistence.SnapshotQueueCapacity,
             MaxConcurrentSaves = options.Persistence.MaxConcurrentSaves,
-            Debounce = TimeSpan.FromSeconds(options.Persistence.SnapshotDebounceSeconds),
             FlushTimeout = TimeSpan.FromSeconds(options.Persistence.FlushTimeoutSeconds),
         };
 
