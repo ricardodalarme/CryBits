@@ -4,7 +4,6 @@ using CryBits.Core.Hashing;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
-using ProtocolError = CryBits.Networking.Messages.ProtocolError;
 
 namespace CryBits.Networking.Tests.Handshake;
 

@@ -23,7 +23,7 @@ using CryBits.Core.Math;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.GroundItems;
 
@@ -71,7 +71,7 @@ namespace CryBits.Simulation.GroundItems;
     Reads = [
         typeof(Position),
         typeof(GroundItem),
-        typeof(VitalsComponent),
+        typeof(VitalPools),
         typeof(NpcState),
         typeof(InventoryState),
         typeof(EquipmentState),
@@ -469,8 +469,8 @@ public sealed class GroundItemSystem : ISystem
             if (!world.Entities.IsAlive(death.Entity)
                 || !world.Has<NpcState>(death.Entity)
                 || !world.Has<Position>(death.Entity)
-                || !world.Has<VitalsComponent>(death.Entity)
-                || !world.Read<VitalsComponent>(death.Entity).IsDead
+                || !world.Has<VitalPools>(death.Entity)
+                || !world.Read<VitalPools>(death.Entity).IsDead
                 || IsDuplicateDeath(deaths, index, death.Entity))
             {
                 continue;
@@ -969,7 +969,7 @@ public sealed class GroundItemSystem : ISystem
             return false;
         }
 
-        if (world.Has<VitalsComponent>(actor) && world.Read<VitalsComponent>(actor).IsDead)
+        if (world.Has<VitalPools>(actor) && world.Read<VitalPools>(actor).IsDead)
         {
             return false;
         }

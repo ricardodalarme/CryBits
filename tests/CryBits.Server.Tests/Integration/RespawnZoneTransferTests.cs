@@ -23,7 +23,7 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Replication;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -62,7 +62,7 @@ public sealed class RespawnZoneTransferTests
         await EnterWildsAsync(harness, actor, actor.SpawnHandle);
         EntityHandle wildsHandle = FindByKey(harness.SecondZone!, key);
 
-        using (var write = harness.SecondZone!.World.Write<VitalsComponent>(wildsHandle))
+        using (var write = harness.SecondZone!.World.Write<VitalPools>(wildsHandle))
         {
             write.Value = write.Value with { Hp = 0 };
         }
@@ -108,7 +108,7 @@ public sealed class RespawnZoneTransferTests
             write.Value = witnessTo;
         }
 
-        using (var write = harness.SecondZone.World.Write<VitalsComponent>(wildsHandle))
+        using (var write = harness.SecondZone.World.Write<VitalPools>(wildsHandle))
         {
             var current = write.Value;
             write.Value = current with { Hp = 0 };
@@ -127,7 +127,7 @@ public sealed class RespawnZoneTransferTests
         Assert.Equal(TestData.Map, pending.TargetMap);
         Assert.Equal(VillageStart, pending.TargetPosition);
         Assert.Equal(SecondMapId, harness.SecondZone.World.Read<Position>(wildsHandle).Map);
-        Assert.Equal(0, harness.SecondZone.World.Read<VitalsComponent>(wildsHandle).Hp);
+        Assert.Equal(0, harness.SecondZone.World.Read<VitalPools>(wildsHandle).Hp);
         Assert.Equal(SecondZone, actor.Observer.Zone);
 
         // The host moves the character between ticks; the target zone completes the respawn on arrival.
@@ -148,7 +148,7 @@ public sealed class RespawnZoneTransferTests
         Assert.Equal(VillageStart, position.Tile);
         Assert.Equal(Direction.Down, position.Facing);
 
-        var respawnedVitals = harness.Zone.World.Read<VitalsComponent>(villageHandle);
+        var respawnedVitals = harness.Zone.World.Read<VitalPools>(villageHandle);
         Assert.Equal(respawnedVitals.MaxHp, respawnedVitals.Hp);
         Assert.Equal(respawnedVitals.MaxMp, respawnedVitals.Mp);
         Assert.False(respawnedVitals.IsDead);
@@ -209,7 +209,7 @@ public sealed class RespawnZoneTransferTests
         await EnterWildsAsync(harness, actor, villageHandle);
 
         EntityHandle wildsHandle = FindByKey(harness.SecondZone!, key);
-        using (var write = harness.SecondZone!.World.Write<VitalsComponent>(wildsHandle))
+        using (var write = harness.SecondZone!.World.Write<VitalPools>(wildsHandle))
         {
             var current = write.Value;
             write.Value = current with { Hp = 0 };
@@ -244,7 +244,7 @@ public sealed class RespawnZoneTransferTests
         Assert.Equal(SessionState.Active, actor.State);
         Assert.True(harness.SecondZone.World.Entities.IsAlive(wildsHandle));
         Assert.Equal(SecondMapId, harness.SecondZone.World.Read<Position>(wildsHandle).Map);
-        Assert.Equal(0, harness.SecondZone.World.Read<VitalsComponent>(wildsHandle).Hp);
+        Assert.Equal(0, harness.SecondZone.World.Read<VitalPools>(wildsHandle).Hp);
         Assert.True(harness.SecondZone.World.Has<Spawn>(wildsHandle));
         Assert.Equal(1, harness.SecondZone.Spatial.Count);
         harness.SecondZone.Spatial.Validate(harness.SecondZone.World);
@@ -283,7 +283,7 @@ public sealed class RespawnZoneTransferTests
         }
 
         harness.Tick();
-        using (var write = harness.SecondZone.World.Write<VitalsComponent>(wilds))
+        using (var write = harness.SecondZone.World.Write<VitalPools>(wilds))
         {
             write.Value = write.Value with { Hp = 0 };
         }
@@ -434,7 +434,7 @@ public sealed class RespawnZoneTransferTests
 
         EntityHandle wildsHandle = FindByKey(harness.SecondZone!, key);
         Assert.NotEqual(EntityHandle.None, wildsHandle);
-        using (var write = harness.SecondZone!.World.Write<VitalsComponent>(wildsHandle))
+        using (var write = harness.SecondZone!.World.Write<VitalPools>(wildsHandle))
         {
             var current = write.Value;
             write.Value = current with { Hp = 0 };
@@ -473,7 +473,7 @@ public sealed class RespawnZoneTransferTests
         Assert.Equal(1, harness.SecondZone.World.Entities.AliveCount);
         Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
         Assert.Equal(before, harness.SecondZone.World.Read<Position>(wildsHandle));
-        Assert.Equal(0, harness.SecondZone.World.Read<VitalsComponent>(wildsHandle).Hp);
+        Assert.Equal(0, harness.SecondZone.World.Read<VitalPools>(wildsHandle).Hp);
         Assert.True(harness.SecondZone.World.Has<Spawn>(wildsHandle));
         Assert.Equal(1, harness.SecondZone.Spatial.Count);
         harness.SecondZone.Spatial.Validate(harness.SecondZone.World);

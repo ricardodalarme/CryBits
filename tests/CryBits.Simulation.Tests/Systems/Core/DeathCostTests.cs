@@ -3,8 +3,8 @@ using CryBits.Content.Maps;
 using CryBits.Content.Rules;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
-using Position = CryBits.Contracts.Movement.Position;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
 
@@ -62,7 +62,7 @@ public sealed class DeathCostTests
         zone.RunPhase(SystemPhase.PostSimulation, 10);
         zone.RunPhase(SystemPhase.PostSimulation, 11);
 
-        return zone.World.Read<ProgressionComponent>(player).Experience;
+        return zone.World.Read<ProgressionState>(player).Experience;
     }
 
     private static CoreZone Zone(DeathRules death, MapDeathRule map = default)

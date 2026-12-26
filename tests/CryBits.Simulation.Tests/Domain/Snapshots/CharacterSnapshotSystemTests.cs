@@ -15,8 +15,8 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Inventory;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Domain.Snapshots;
 
@@ -57,8 +57,8 @@ public sealed class CharacterSnapshotSystemTests
             InventoryTestKit.HeroClass,
             AccessLevel: 2);
         var appearance = new Appearance(new AssetId(Guid.Parse("55555555-6666-4777-8888-999999999999")), 3, 1, 2, 3);
-        var vitals = new VitalsComponent(42, 11, 100, 50);
-        var progression = new ProgressionComponent(1234, 5, 6, 1, 2, 3, 4, 5);
+        var vitals = new VitalPools(42, 11, 100, 50);
+        var progression = new ProgressionState(1234, 5, 6, 1, 2, 3, 4, 5);
         var transfer = new ZoneTransfer(
             new ZoneId(Guid.Parse("99999999-8888-4777-8666-555555555555")),
             CoreSystemTestKit.WarpMap,
@@ -559,7 +559,7 @@ public sealed class CharacterSnapshotSystemTests
         {
             ComponentId.Position => world.Remove<Position>(handle),
             ComponentId.Appearance => world.Remove<Appearance>(handle),
-            ComponentId.Progression => world.Remove<ProgressionComponent>(handle),
+            ComponentId.Progression => world.Remove<ProgressionState>(handle),
             ComponentId.Inventory => world.Remove<InventoryState>(handle),
             ComponentId.Equipment => world.Remove<EquipmentState>(handle),
             _ => throw new ArgumentOutOfRangeException(nameof(componentId), componentId, "Unknown component."),

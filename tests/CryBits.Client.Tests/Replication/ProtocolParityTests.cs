@@ -1,7 +1,7 @@
 using CryBits.Client.Replication;
 using CryBits.Rendering.Views;
 using CryBits.Networking.Snapshots;
-using SimulationMode = CryBits.Contracts.Movement.MovementMode;
+using CryBits.Contracts.Movement;
 
 namespace CryBits.Client.Tests.Replication;
 
@@ -18,12 +18,12 @@ public sealed class ProtocolParityTests
     [Fact]
     public void PresentationMovementPace_MirrorsTheSimulationMode()
     {
-        SimulationMode[] simulation = Enum.GetValues<SimulationMode>();
+        MovementMode[] simulation = Enum.GetValues<MovementMode>();
         MovementPace[] mirrored = Enum.GetValues<MovementPace>();
 
         Assert.Equal(simulation.Length, mirrored.Length);
 
-        foreach (SimulationMode mode in simulation)
+        foreach (MovementMode mode in simulation)
         {
             var copy = (MovementPace)(int)mode;
 

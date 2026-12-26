@@ -9,7 +9,7 @@ using CryBits.Core.Ids;
 using CryBits.Simulation.Conditions;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Variables;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
+using CryBits.Contracts.Progression;
 
 namespace CryBits.Simulation.Quests;
 
@@ -182,7 +182,7 @@ public static class QuestRules
     }
 
     private static int Level(World world, EntityHandle actor) =>
-        world.Has<ProgressionComponent>(actor) ? world.Read<ProgressionComponent>(actor).Level : 0;
+        world.Has<ProgressionState>(actor) ? world.Read<ProgressionState>(actor).Level : 0;
 
     private static bool IsMet(World world, EntityHandle actor, QuestDefinition quest, in QuestEntry entry)
     {

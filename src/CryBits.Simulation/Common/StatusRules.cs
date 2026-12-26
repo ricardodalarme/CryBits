@@ -12,8 +12,8 @@ using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Effects;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Common;
 
@@ -271,7 +271,7 @@ public static class StatusRules
             return false;
         }
 
-        if (world.Has<VitalsComponent>(target) && world.Read<VitalsComponent>(target).IsDead)
+        if (world.Has<VitalPools>(target) && world.Read<VitalPools>(target).IsDead)
         {
             return false;
         }
@@ -685,12 +685,12 @@ public static class StatusRules
     private static int ResolveResistStat(ContentSnapshot content, World world, EntityHandle entity, string statKey)
     {
         if (world.Has<PlayerProfile>(entity)
-            && world.Has<ProgressionComponent>(entity)
+            && world.Has<ProgressionState>(entity)
             && world.Has<EquipmentState>(entity)
             && DerivedVitals.TryResolveAttributes(
                 content,
                 world.Read<PlayerProfile>(entity),
-                world.Read<ProgressionComponent>(entity),
+                world.Read<ProgressionState>(entity),
                 world.Read<EquipmentState>(entity),
                 out var attrs))
         {

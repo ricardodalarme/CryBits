@@ -12,7 +12,6 @@ using CryBits.Server.Characters;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Versioning;
 using CryBits.Networking.Errors;
-using WireAdminResult = CryBits.Networking.Messages.AdminCommandResult;
 using CryBits.Persistence.Models;
 using CryBits.Server.Admin;
 using CryBits.Server.Auth;
@@ -74,7 +73,7 @@ public sealed class AdminCommandsTests
 
         var reply = await harness.ReadControlAsync(ct);
         Assert.Equal(MessageIds.AdminCommandResult, reply.MessageId);
-        var result = Assert.IsType<WireAdminResult>(reply.Payload);
+        var result = Assert.IsType<AdminCommandResult>(reply.Payload);
         Assert.Equal((ushort)2, result.ErrorCode);
         Assert.Contains("not allowed", result.Message, StringComparison.OrdinalIgnoreCase);
         await Task.Yield();
@@ -108,7 +107,7 @@ public sealed class AdminCommandsTests
             ct);
 
         var reply = await harness.ReadControlAsync(ct);
-        var result = Assert.IsType<WireAdminResult>(reply.Payload);
+        var result = Assert.IsType<AdminCommandResult>(reply.Payload);
         Assert.Equal((ushort)0, result.ErrorCode);
         await Wait.UntilAsync(
             () => actor.State == SessionState.Closed,

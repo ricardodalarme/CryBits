@@ -17,7 +17,6 @@ using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Dialogues;
-using Kit = CryBits.Simulation.Tests.Systems.Dialogues.DialogueQuestTestKit;
 
 namespace CryBits.Simulation.Tests.Systems.Events;
 
@@ -29,13 +28,13 @@ public sealed class EventSceneTests
     [Fact]
     public void A_shop_opened_by_an_event_stays_open_without_a_keeper_until_the_player_walks_away()
     {
-        var game = new Game(holds: false, new ShopCommand(Kit.Market));
+        var game = new Game(holds: false, new ShopCommand(DialogueQuestTestKit.Market));
         var player = game.Join(1);
 
         game.Use(player);
         game.Run(30);
 
-        Assert.Equal(Kit.Market, game.World.World.Read<ShopSession>(player).Shop);
+        Assert.Equal(DialogueQuestTestKit.Market, game.World.World.Read<ShopSession>(player).Shop);
         Assert.True(game.World.World.Read<ShopSession>(player).IsOpen);
 
         game.World.MoveTo(player, new TilePosition(3, 9));
@@ -67,11 +66,11 @@ public sealed class EventSceneTests
     {
         var game = new Game(
             holds: true,
-            new WalkCommand(Kit.Plain, Direction.Down, 2),
-            new FaceCommand(Kit.Plain, Direction.None),
+            new WalkCommand(DialogueQuestTestKit.Plain, Direction.Down, 2),
+            new FaceCommand(DialogueQuestTestKit.Plain, Direction.None),
             new SayCommand(new("event.hello")));
         var player = game.Join(1);
-        var npc = game.World.AddNpc(50, new TilePosition(6, 2), Kit.Plain);
+        var npc = game.World.AddNpc(50, new TilePosition(6, 2), DialogueQuestTestKit.Plain);
         var from = game.Position(npc);
 
         game.Use(player);
@@ -100,9 +99,9 @@ public sealed class EventSceneTests
     [Fact]
     public void A_player_who_leaves_in_the_middle_of_a_scene_lets_the_npc_go()
     {
-        var game = new Game(holds: true, new WalkCommand(Kit.Plain, Direction.Down, 2), new SayCommand(new("event.hello")));
+        var game = new Game(holds: true, new WalkCommand(DialogueQuestTestKit.Plain, Direction.Down, 2), new SayCommand(new("event.hello")));
         var player = game.Join(1);
-        var npc = game.World.AddNpc(50, new TilePosition(6, 2), Kit.Plain);
+        var npc = game.World.AddNpc(50, new TilePosition(6, 2), DialogueQuestTestKit.Plain);
         var home = game.Position(npc);
         game.Use(player);
         game.Run(90);
@@ -123,12 +122,12 @@ public sealed class EventSceneTests
     {
         var game = new Game(
             holds: true,
-            new WalkCommand(Kit.Plain, Direction.Down, 6),
+            new WalkCommand(DialogueQuestTestKit.Plain, Direction.Down, 6),
             new SayCommand(new("event.hello")),
-            new WalkCommand(Kit.Plain, Direction.Up, 6));
+            new WalkCommand(DialogueQuestTestKit.Plain, Direction.Up, 6));
         var first = game.Join(1);
         var second = game.Join(2);
-        var npc = game.World.AddNpc(50, new TilePosition(6, 1), Kit.Plain);
+        var npc = game.World.AddNpc(50, new TilePosition(6, 1), DialogueQuestTestKit.Plain);
         var home = game.Position(npc);
         var there = home.Y + (6 * WorldUnits.PerTile);
 
@@ -157,10 +156,10 @@ public sealed class EventSceneTests
     [Fact]
     public void A_scene_that_waited_too_long_goes_on_without_moving_the_npc()
     {
-        var game = new Game(holds: true, new WalkCommand(Kit.Plain, Direction.Down, 2), new SayCommand(new("event.hello")));
+        var game = new Game(holds: true, new WalkCommand(DialogueQuestTestKit.Plain, Direction.Down, 2), new SayCommand(new("event.hello")));
         var first = game.Join(1);
         var second = game.Join(2);
-        var npc = game.World.AddNpc(50, new TilePosition(6, 2), Kit.Plain);
+        var npc = game.World.AddNpc(50, new TilePosition(6, 2), DialogueQuestTestKit.Plain);
         var home = game.Position(npc);
 
         game.Use(first);
@@ -176,9 +175,9 @@ public sealed class EventSceneTests
     public void An_npc_walks_back_around_the_corner_it_came()
     {
         var game = new Game(
-            holds: true, new WalkCommand(Kit.Plain, Direction.Down, 2), new WalkCommand(Kit.Plain, Direction.Right, 2));
+            holds: true, new WalkCommand(DialogueQuestTestKit.Plain, Direction.Down, 2), new WalkCommand(DialogueQuestTestKit.Plain, Direction.Right, 2));
         var player = game.Join(1);
-        var npc = game.World.AddNpc(50, new TilePosition(5, 2), Kit.Plain);
+        var npc = game.World.AddNpc(50, new TilePosition(5, 2), DialogueQuestTestKit.Plain);
         var home = game.Position(npc);
 
         game.Use(player);
@@ -206,11 +205,11 @@ public sealed class EventSceneTests
     [InlineData(2)]
     public void An_npc_a_scene_walked_back_itself_stays_home_afterwards(int rounds)
     {
-        EventCommand[] there = [new WalkCommand(Kit.Plain, Direction.Down, 3), new SayCommand(new("event.hello"))];
-        EventCommand[] back = [new WalkCommand(Kit.Plain, Direction.Up, 3)];
+        EventCommand[] there = [new WalkCommand(DialogueQuestTestKit.Plain, Direction.Down, 3), new SayCommand(new("event.hello"))];
+        EventCommand[] back = [new WalkCommand(DialogueQuestTestKit.Plain, Direction.Up, 3)];
         var game = new Game(holds: true, [.. Enumerable.Repeat(there.Concat(back), rounds).SelectMany(static x => x)]);
         var player = game.Join(1);
-        var npc = game.World.AddNpc(50, new TilePosition(6, 1), Kit.Plain);
+        var npc = game.World.AddNpc(50, new TilePosition(6, 1), DialogueQuestTestKit.Plain);
         var home = game.Position(npc);
         game.Use(player);
         for (var round = 0; round < rounds; round++)
@@ -252,10 +251,10 @@ public sealed class EventSceneTests
         var game = new Game(
             holds: false,
             new VisualCommand(sparkle, AtEvent: true, default),
-            new VisualCommand(sparkle, AtEvent: false, Kit.Plain),
+            new VisualCommand(sparkle, AtEvent: false, DialogueQuestTestKit.Plain),
             new MusicCommand(default));
         var player = game.Join(1);
-        var npc = game.World.AddNpc(50, new TilePosition(6, 2), Kit.Plain);
+        var npc = game.World.AddNpc(50, new TilePosition(6, 2), DialogueQuestTestKit.Plain);
 
         game.Use(player);
 
@@ -271,11 +270,11 @@ public sealed class EventSceneTests
     {
         var game = new Game(
             holds: false,
-            new SpawnNpcCommand(Kit.Plain, 2),
+            new SpawnNpcCommand(DialogueQuestTestKit.Plain, 2),
             new SayCommand(new("event.hello")),
-            new RemoveNpcCommand(Kit.Plain));
+            new RemoveNpcCommand(DialogueQuestTestKit.Plain));
         var player = game.Join(1);
-        var placed = game.World.AddNpc(50, new TilePosition(9, 9), Kit.Plain);
+        var placed = game.World.AddNpc(50, new TilePosition(9, 9), DialogueQuestTestKit.Plain);
 
         game.Use(player);
         game.RunWhole(2);
@@ -299,7 +298,7 @@ public sealed class EventSceneTests
     [Fact]
     public void Running_a_spawn_again_does_not_crowd_the_map()
     {
-        var game = new Game(holds: false, new SpawnNpcCommand(Kit.Plain, 3));
+        var game = new Game(holds: false, new SpawnNpcCommand(DialogueQuestTestKit.Plain, 3));
         var player = game.Join(1);
 
         for (var time = 0; time < 3; time++)
@@ -314,10 +313,10 @@ public sealed class EventSceneTests
     [Fact]
     public void A_hidden_npc_is_gone_for_one_player_only_and_is_remembered()
     {
-        var game = new Game(holds: false, new HideNpcCommand(Kit.Plain, true));
+        var game = new Game(holds: false, new HideNpcCommand(DialogueQuestTestKit.Plain, true));
         var player = game.Join(1);
         var other = game.Join(2);
-        var npc = game.World.AddNpc(50, new TilePosition(6, 2), Kit.Plain);
+        var npc = game.World.AddNpc(50, new TilePosition(6, 2), DialogueQuestTestKit.Plain);
 
         game.Use(player);
         game.RunWhole(2);
@@ -328,19 +327,19 @@ public sealed class EventSceneTests
         Assert.True(game.World.Variables.GetSwitch(
             VariableScope.Character,
             game.World.World.Entities.Key(player).Value,
-            $"npc_hidden.{Kit.Plain.Value:N}"));
+            $"npc_hidden.{DialogueQuestTestKit.Plain.Value:N}"));
     }
 
     [Fact]
     public void A_character_that_comes_back_still_has_the_npc_hidden_until_shown()
     {
         // A restart: the variables are all that is left.
-        var again = new Game(holds: false, new HideNpcCommand(Kit.Plain, false));
+        var again = new Game(holds: false, new HideNpcCommand(DialogueQuestTestKit.Plain, false));
         var back = again.World.AddPlayer(1, Start);
         again.World.Variables.SetSwitch(
-            VariableScope.Character, again.World.World.Entities.Key(back).Value, $"npc_hidden.{Kit.Plain.Value:N}", true);
+            VariableScope.Character, again.World.World.Entities.Key(back).Value, $"npc_hidden.{DialogueQuestTestKit.Plain.Value:N}", true);
         again.RunWhole(2);
-        var there = again.World.AddNpc(50, new TilePosition(6, 2), Kit.Plain);
+        var there = again.World.AddNpc(50, new TilePosition(6, 2), DialogueQuestTestKit.Plain);
         Assert.True(NpcSight.Apart(again.World.World, back, there));
 
         again.Use(back);
@@ -369,12 +368,12 @@ public sealed class EventSceneTests
     public void An_event_changes_the_look_of_a_character_only_to_one_their_class_offers()
     {
         var game = new Game(
-            holds: false, new LookCommand(Kit.HeroLook), new LookCommand(new(Guid.Parse("10000000-0000-4000-8000-0000000000ff"))));
+            holds: false, new LookCommand(DialogueQuestTestKit.HeroLook), new LookCommand(new(Guid.Parse("10000000-0000-4000-8000-0000000000ff"))));
         var player = game.Join(1);
 
         game.Use(player);
 
-        Assert.Equal(Kit.HeroLook, game.World.World.Read<Appearance>(player).Look);
+        Assert.Equal(DialogueQuestTestKit.HeroLook, game.World.World.Read<Appearance>(player).Look);
     }
 
     [Fact]
@@ -400,29 +399,29 @@ public sealed class EventSceneTests
     [Fact]
     public void An_event_gives_a_quest_and_hands_it_in_once_its_goals_are_met()
     {
-        var game = new Game(holds: false, new QuestCommand(Kit.ItemQuest, Finish: true));
-        var player = game.World.AddPlayer(1, Start, Kit.Inventory((Kit.Pelt, 2)));
+        var game = new Game(holds: false, new QuestCommand(DialogueQuestTestKit.ItemQuest, Finish: true));
+        var player = game.World.AddPlayer(1, Start, DialogueQuestTestKit.Inventory((DialogueQuestTestKit.Pelt, 2)));
         game.Run(8);
-        var gives = new Game(holds: false, new QuestCommand(Kit.ItemQuest, Finish: false));
+        var gives = new Game(holds: false, new QuestCommand(DialogueQuestTestKit.ItemQuest, Finish: false));
         var taker = gives.Join(1);
 
         gives.Use(taker);
-        Assert.Equal(Kit.ItemQuest, gives.World.World.Read<QuestLog>(taker)[0].Quest);
+        Assert.Equal(DialogueQuestTestKit.ItemQuest, gives.World.World.Read<QuestLog>(taker)[0].Quest);
 
         // Not taken yet, so there is nothing to hand in.
         game.Use(player);
-        Assert.Equal(2, Kit.Quantity(game.World, player, Kit.Pelt));
+        Assert.Equal(2, DialogueQuestTestKit.Quantity(game.World, player, DialogueQuestTestKit.Pelt));
 
         using (var write = game.World.World.Write<QuestLog>(player))
         {
-            write.Value = write.Value.With(0, new QuestEntry(Kit.ItemQuest, 0, 0, 0, 0, Done: false));
+            write.Value = write.Value.With(0, new QuestEntry(DialogueQuestTestKit.ItemQuest, 0, 0, 0, 0, Done: false));
         }
 
         game.Use(player);
 
         Assert.True(game.World.World.Read<QuestLog>(player)[0].Done);
-        Assert.Equal(0, Kit.Quantity(game.World, player, Kit.Pelt));
-        Assert.Equal(5, Kit.Quantity(game.World, player, Kit.Gold));
+        Assert.Equal(0, DialogueQuestTestKit.Quantity(game.World, player, DialogueQuestTestKit.Pelt));
+        Assert.Equal(5, DialogueQuestTestKit.Quantity(game.World, player, DialogueQuestTestKit.Gold));
     }
 
     [Fact]
@@ -463,7 +462,7 @@ public sealed class EventSceneTests
 
         public Game(bool holds, params EventCommand[] commands)
         {
-            var content = Kit.NewContent();
+            var content = DialogueQuestTestKit.NewContent();
             var map = content.Maps.Items.Single(one => one.Definition.Id == CoreSystemTestKit.Map);
             var events = new DefinitionCatalog<EventDefinition>(
             [

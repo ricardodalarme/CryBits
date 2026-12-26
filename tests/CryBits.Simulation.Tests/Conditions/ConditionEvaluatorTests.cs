@@ -6,7 +6,6 @@ using CryBits.Core.Math;
 using CryBits.Simulation.Conditions;
 using CryBits.Simulation.Tests.Systems.Inventory;
 using CryBits.Simulation.Variables;
-using InventoryState = CryBits.Contracts.Inventory.InventoryState;
 
 namespace CryBits.Simulation.Tests.Conditions;
 

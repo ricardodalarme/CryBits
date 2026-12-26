@@ -3,7 +3,6 @@ using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
 using System.Buffers;
-using WireKeyframeRequest = CryBits.Networking.Messages.KeyframeRequest;
 
 namespace CryBits.Server.Tests.Replication;
 
@@ -287,7 +286,7 @@ public sealed class KeyframeRecoveryTests
     private static byte[] EncodeKeyframeRequest(CryBits.Core.Ids.ZoneId zone, uint lastSequence)
     {
         var buffer = new ArrayBufferWriter<byte>();
-        var request = new WireKeyframeRequest(zone.Value, lastSequence);
+        var request = new KeyframeRequest(zone.Value, lastSequence);
         Assert.True(MessageRegistry.TryWrite(MessageIds.KeyframeRequest, request, buffer));
         return buffer.WrittenSpan.ToArray();
     }

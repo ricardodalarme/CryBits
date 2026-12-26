@@ -19,7 +19,7 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Inventory;
 using CryBits.Simulation.Zones;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Domain.Trade;
 
@@ -352,7 +352,7 @@ public sealed class TradeSystemTests
 
         Assert.True(zone.Trade.IsSlotReserved(zone.World.Entities.Key(a), 0));
 
-        using (var write = zone.World.Write<VitalsComponent>(a))
+        using (var write = zone.World.Write<VitalPools>(a))
         {
             write.Value = write.Value with { Hp = 0 };
         }

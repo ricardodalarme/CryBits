@@ -12,7 +12,7 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
+using CryBits.Contracts.Progression;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
 
@@ -68,8 +68,8 @@ public sealed class CoreSystemPlanTests
         zone.RunTick(1);
         zone.RunTick(2);
 
-        Assert.Equal(2, zone.World.Read<ProgressionComponent>(player).Level);
-        Assert.Equal(3, zone.World.Read<ProgressionComponent>(player).StatPoints);
+        Assert.Equal(2, zone.World.Read<ProgressionState>(player).Level);
+        Assert.Equal(3, zone.World.Read<ProgressionState>(player).StatPoints);
     }
 
     /// <summary>The state hash covers the NPC respawn sentinel and a pending zone transfer.</summary>
@@ -78,7 +78,7 @@ public sealed class CoreSystemPlanTests
     {
         var zone = CoreSystemTestKit.NewZone(CoreSystemTestKit.NewContent());
         var npc = CoreSystemTestKit.AddNpc(zone, 1, new TilePosition(2, 1));
-        var beforeNpc = StateHasher.Hash(zone.World);
+        var beforeNpc = TestStateHasher.Hash(zone.World);
 
         using (var write = zone.World.Write<NpcState>(npc))
         {
@@ -86,11 +86,11 @@ public sealed class CoreSystemPlanTests
             write.Value = state with { RespawnTick = 5 };
         }
 
-        Assert.NotEqual(beforeNpc, StateHasher.Hash(zone.World));
+        Assert.NotEqual(beforeNpc, TestStateHasher.Hash(zone.World));
 
         var transferred = CoreSystemTestKit.NewZone(CoreSystemTestKit.NewContent());
         var player = CoreSystemTestKit.AddPlayer(transferred, 1, new TilePosition(1, 1));
-        var beforeTransfer = StateHasher.Hash(transferred.World);
+        var beforeTransfer = TestStateHasher.Hash(transferred.World);
 
         transferred.World.Add(
             player,
@@ -100,7 +100,7 @@ public sealed class CoreSystemPlanTests
                 new TilePosition(5, 5),
                 TransferState.Requested));
 
-        Assert.NotEqual(beforeTransfer, StateHasher.Hash(transferred.World));
+        Assert.NotEqual(beforeTransfer, TestStateHasher.Hash(transferred.World));
     }
 
     /// <summary>Two fresh runs of the same sixty-tick scenario produce an identical state hash.</summary>
@@ -145,11 +145,11 @@ public sealed class CoreSystemPlanTests
             zone.RunTick(tick);
         }
 
-        var progression = zone.World.Read<ProgressionComponent>(player);
+        var progression = zone.World.Read<ProgressionState>(player);
         Assert.True(progression.Level > 1);
         Assert.True(progression.StatPoints > 0);
         zone.Spatial.Validate(zone.World);
-        return StateHasher.Hash(zone.World);
+        return TestStateHasher.Hash(zone.World);
     }
 
     /// <summary>Finds a system type in the flat plan order.</summary>

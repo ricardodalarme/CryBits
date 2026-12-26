@@ -25,7 +25,7 @@ using CryBits.Simulation.Modules;
 using Microsoft.Extensions.Logging;
 using Mining.Server;
 using Mining.Shared;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -429,7 +429,7 @@ public sealed class CharacterSpawnerTests
         Assert.Equal(0, zone.World.Read<MovementState>(handle).Heading);
         Assert.True(zone.World.Has<Appearance>(handle));
         Assert.True(zone.World.Has<PlayerProfile>(handle));
-        Assert.True(zone.World.Has<VitalsComponent>(handle));
+        Assert.True(zone.World.Has<VitalPools>(handle));
         Assert.True(zone.World.Has<ProgressionState>(handle));
         Assert.True(zone.World.Has<InventoryState>(handle));
         Assert.True(zone.World.Has<EquipmentState>(handle));

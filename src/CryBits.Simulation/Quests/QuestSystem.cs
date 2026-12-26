@@ -9,7 +9,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Quests;
 
@@ -17,7 +17,7 @@ namespace CryBits.Simulation.Quests;
 [System(
     Name = SystemNames.Quests,
     Phase = SystemPhase.GlobalDomain,
-    Reads = [typeof(QuestLog), typeof(NpcState), typeof(CryBits.Contracts.Spawning.Spawn), typeof(Position), typeof(VitalsComponent)],
+    Reads = [typeof(QuestLog), typeof(NpcState), typeof(CryBits.Contracts.Spawning.Spawn), typeof(Position), typeof(VitalPools)],
     Writes = [typeof(QuestLog)],
     RunsAfter = [SystemNames.GroundItems, SystemNames.NpcSpawn],
     Cadence = 1)]
@@ -60,8 +60,8 @@ public sealed class QuestSystem : ISystem
                 || !world.Has<NpcState>(death.Entity)
                 || !world.Entities.IsAlive(killer)
                 || !world.Has<QuestLog>(killer)
-                || !world.Has<VitalsComponent>(killer)
-                || world.Read<VitalsComponent>(killer).IsDead)
+                || !world.Has<VitalPools>(killer)
+                || world.Read<VitalPools>(killer).IsDead)
             {
                 continue;
             }
@@ -79,10 +79,10 @@ public sealed class QuestSystem : ISystem
             var self = world.Entities.Key(killer);
             var map = world.Read<Position>(killer).Map;
             var count = _parties.CopyPartyMembers(self, members);
-            foreach (var handle in world.Query<QuestLog, VitalsComponent>())
+            foreach (var handle in world.Query<QuestLog, VitalPools>())
             {
                 if (handle != killer
-                    && !world.Read<VitalsComponent>(handle).IsDead
+                    && !world.Read<VitalPools>(handle).IsDead
                     && members[..count].Contains(world.Entities.Key(handle))
                     && world.Has<Position>(handle)
                     && world.Read<Position>(handle).Map == map)

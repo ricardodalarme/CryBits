@@ -11,8 +11,7 @@ using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Dialogues;
-using Kit = CryBits.Simulation.Tests.Systems.Dialogues.DialogueQuestTestKit;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Events;
 
@@ -43,22 +42,22 @@ public sealed class ReadyObjectEventTests
         Step(zone, 1, 8);
 
         InteractAndFinish(zone, alice, placement: 0, startTick: 10);
-        Assert.Equal(5, Kit.Quantity(zone, alice, Kit.Gold));
+        Assert.Equal(5, DialogueQuestTestKit.Quantity(zone, alice, DialogueQuestTestKit.Gold));
         Assert.Equal(1, zone.World.Read<EventViews>(alice).PageOf(0));
         Assert.Equal(0, zone.World.Read<EventViews>(bob).PageOf(0));
 
         InteractAndFinish(zone, alice, placement: 0, startTick: 20);
-        Assert.Equal(5, Kit.Quantity(zone, alice, Kit.Gold));
+        Assert.Equal(5, DialogueQuestTestKit.Quantity(zone, alice, DialogueQuestTestKit.Gold));
 
         InteractAndFinish(zone, bob, placement: 0, startTick: 30);
-        Assert.Equal(5, Kit.Quantity(zone, bob, Kit.Gold));
+        Assert.Equal(5, DialogueQuestTestKit.Quantity(zone, bob, DialogueQuestTestKit.Gold));
 
         day.Today = 11;
         Step(zone, 40, 8);
         Assert.Equal(0, zone.World.Read<EventViews>(alice).PageOf(0));
 
         InteractAndFinish(zone, alice, placement: 0, startTick: 50);
-        Assert.Equal(10, Kit.Quantity(zone, alice, Kit.Gold));
+        Assert.Equal(10, DialogueQuestTestKit.Quantity(zone, alice, DialogueQuestTestKit.Gold));
     }
 
     [Fact]
@@ -75,7 +74,7 @@ public sealed class ReadyObjectEventTests
         zone.AddCommand(new EventInteractCommand(bob, 1, 1));
         Step(zone, 10, 8);
 
-        var total = Kit.Quantity(zone, alice, Kit.Gold) + Kit.Quantity(zone, bob, Kit.Gold);
+        var total = DialogueQuestTestKit.Quantity(zone, alice, DialogueQuestTestKit.Gold) + DialogueQuestTestKit.Quantity(zone, bob, DialogueQuestTestKit.Gold);
         Assert.Equal(15, total);
         Assert.Equal(1, zone.World.Read<EventViews>(alice).PageOf(1));
         Assert.Equal(1, zone.World.Read<EventViews>(bob).PageOf(1));
@@ -89,24 +88,24 @@ public sealed class ReadyObjectEventTests
         Step(zone, 1, 8);
 
         InteractAndFinish(zone, player, placement: 2, startTick: 10);
-        Assert.Equal(0, Kit.Quantity(zone, player, Kit.Blade));
+        Assert.Equal(0, DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Blade));
         Assert.Equal(0, zone.World.Read<EventViews>(player).PageOf(2));
 
         // Walk onto the key pickup at (5, 2) to get Pelt (the key), then open the locked chest at (4, 2).
         zone.MoveTo(player, new TilePosition(5, 2));
         Step(zone, 20, 8);
-        Assert.Equal(1, Kit.Quantity(zone, player, Kit.Pelt));
+        Assert.Equal(1, DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Pelt));
 
         zone.MoveTo(player, new TilePosition(4, 3));
         Step(zone, 30, 8);
         Assert.Equal(1, zone.World.Read<EventViews>(player).PageOf(2));
 
         InteractAndFinish(zone, player, placement: 2, startTick: 40);
-        Assert.Equal(1, Kit.Quantity(zone, player, Kit.Blade));
+        Assert.Equal(1, DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Blade));
         Assert.Equal(2, zone.World.Read<EventViews>(player).PageOf(2));
 
         InteractAndFinish(zone, player, placement: 2, startTick: 50);
-        Assert.Equal(1, Kit.Quantity(zone, player, Kit.Blade));
+        Assert.Equal(1, DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Blade));
     }
 
     [Fact]
@@ -122,7 +121,7 @@ public sealed class ReadyObjectEventTests
         zone.MoveTo(bob, new TilePosition(5, 2));
         Step(zone, 10, 8);
 
-        Assert.Equal(1, Kit.Quantity(zone, alice, Kit.Pelt) + Kit.Quantity(zone, bob, Kit.Pelt));
+        Assert.Equal(1, DialogueQuestTestKit.Quantity(zone, alice, DialogueQuestTestKit.Pelt) + DialogueQuestTestKit.Quantity(zone, bob, DialogueQuestTestKit.Pelt));
         Assert.Equal(1, zone.World.Read<EventViews>(alice).PageOf(3));
 
         zone.MoveTo(alice, new TilePosition(5, 3));
@@ -135,7 +134,7 @@ public sealed class ReadyObjectEventTests
 
         zone.MoveTo(alice, new TilePosition(5, 2));
         Step(zone, 80, 4);
-        Assert.Equal(2, Kit.Quantity(zone, alice, Kit.Pelt) + Kit.Quantity(zone, bob, Kit.Pelt));
+        Assert.Equal(2, DialogueQuestTestKit.Quantity(zone, alice, DialogueQuestTestKit.Pelt) + DialogueQuestTestKit.Quantity(zone, bob, DialogueQuestTestKit.Pelt));
     }
 
     [Fact]
@@ -146,7 +145,7 @@ public sealed class ReadyObjectEventTests
         Step(zone, 1, 8);
 
         InteractAndFinish(zone, player, placement: 4, startTick: 10);
-        var vitals = zone.World.Read<VitalsComponent>(player);
+        var vitals = zone.World.Read<VitalPools>(player);
         Assert.Equal(vitals.MaxHp, vitals.Hp);
         Assert.Equal(vitals.MaxMp, vitals.Mp);
 
@@ -156,7 +155,7 @@ public sealed class ReadyObjectEventTests
         InteractAndFinish(zone, player, placement: 5, startTick: 25);
 
         Move(zone, player, new TilePosition(1, 1));
-        using (var write = zone.World.Write<VitalsComponent>(player))
+        using (var write = zone.World.Write<VitalPools>(player))
         {
             write.Value = write.Value with { Hp = 0 };
         }
@@ -167,7 +166,7 @@ public sealed class ReadyObjectEventTests
             zone.RunPhase(SystemPhase.PostSimulation, tick);
         }
 
-        Assert.False(zone.World.Read<VitalsComponent>(player).IsDead);
+        Assert.False(zone.World.Read<VitalPools>(player).IsDead);
         Assert.Equal(new TilePosition(7, 1), zone.World.Read<Position>(player).Tile);
     }
 
@@ -194,14 +193,14 @@ public sealed class ReadyObjectEventTests
     {
         var zone = CreateZone();
         var player = AddPlayer(zone, 1, new TilePosition(9, 3));
-        // Kit.Speaker is a talk/shop landmark; Kit.Wolf is a monster.
-        _ = zone.AddNpc(101, new TilePosition(1, 5), Kit.Speaker);
-        var wolf = zone.AddNpc(102, new TilePosition(2, 5), Kit.Wolf, hp: 10);
+        // DialogueQuestTestKit.Speaker is a talk/shop landmark; DialogueQuestTestKit.Wolf is a monster.
+        _ = zone.AddNpc(101, new TilePosition(1, 5), DialogueQuestTestKit.Speaker);
+        var wolf = zone.AddNpc(102, new TilePosition(2, 5), DialogueQuestTestKit.Wolf, hp: 10);
 
         Step(zone, 1, 8);
         Assert.Equal(0, zone.World.Read<EventViews>(player).PageOf(7));
 
-        using (var kill = zone.World.Write<VitalsComponent>(wolf))
+        using (var kill = zone.World.Write<VitalPools>(wolf))
         {
             kill.Value = kill.Value with { Hp = 0 };
         }
@@ -270,7 +269,7 @@ public sealed class ReadyObjectEventTests
 
     private static DialogueQuestZone CreateZone(IGameDay? day = null)
     {
-        var baseContent = Kit.NewContent();
+        var baseContent = DialogueQuestTestKit.NewContent();
         var map = baseContent.Maps.Items.Single(one => one.Definition.Id == CoreSystemTestKit.Map);
         var farMap = new MapContent(
             map.Definition with { Id = FarZoneMap, Zone = FarZone, Events = [] },
@@ -311,7 +310,7 @@ public sealed class ReadyObjectEventTests
                         [
                             new EffectsCommand(
                             [
-                                new GiveItemEffect(Kit.Gold, 5),
+                                new GiveItemEffect(DialogueQuestTestKit.Gold, 5),
                                 new SetVariableEffect("self.day", VariableScope.Character, VariableOperation.Set, 1)
                                 {
                                     AmountFormula = "day",
@@ -341,7 +340,7 @@ public sealed class ReadyObjectEventTests
                         [
                             new EffectsCommand(
                             [
-                                new GiveItemEffect(Kit.Gold, 15),
+                                new GiveItemEffect(DialogueQuestTestKit.Gold, 15),
                                 new SetVariableEffect("self.opened", VariableScope.World, VariableOperation.Set, 1),
                             ]),
                             new SayCommand(new("event.found")),
@@ -368,13 +367,13 @@ public sealed class ReadyObjectEventTests
                     },
                     new EventPage
                     {
-                        Conditions = [new HasItemCondition(Kit.Pelt)],
+                        Conditions = [new HasItemCondition(DialogueQuestTestKit.Pelt)],
                         Blocks = true,
                         Commands =
                         [
                             new EffectsCommand(
                             [
-                                new GiveItemEffect(Kit.Blade, 1),
+                                new GiveItemEffect(DialogueQuestTestKit.Blade, 1),
                                 new SetVariableEffect("self.opened", VariableScope.Character, VariableOperation.Set, 1),
                             ]),
                             new SayCommand(new("event.found")),
@@ -403,7 +402,7 @@ public sealed class ReadyObjectEventTests
                         [
                             new EffectsCommand(
                             [
-                                new GiveItemEffect(Kit.Pelt, 1),
+                                new GiveItemEffect(DialogueQuestTestKit.Pelt, 1),
                                 new SetVariableEffect("self.ready", VariableScope.World, VariableOperation.Set, 1)
                                 {
                                     AmountFormula = "tick + 2 * hertz",

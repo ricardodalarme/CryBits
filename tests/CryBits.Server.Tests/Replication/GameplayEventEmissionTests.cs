@@ -23,7 +23,6 @@ using CryBits.Networking.Messages;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using System.Buffers;
-using ChatMessageFact = CryBits.Contracts.Chat.ChatMessageEvent;
 
 #pragma warning disable xUnit1051 // Every send in these tests is synchronous and in-memory; there is no cancellation to observe.
 

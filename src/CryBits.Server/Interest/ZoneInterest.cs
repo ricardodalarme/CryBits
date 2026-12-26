@@ -3,7 +3,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Zones;
-using SimulationWorld = CryBits.Simulation.Ecs.World;
+using CryBits.Simulation.Ecs;
 
 namespace CryBits.Server.Interest;
 
@@ -33,7 +33,7 @@ namespace CryBits.Server.Interest;
 /// </remarks>
 public sealed class ZoneInterest
 {
-    private readonly SimulationWorld _world;
+    private readonly Simulation.Ecs.World _world;
     private readonly ZoneSpatialIndex _spatial;
     private readonly ZoneState? _zoneState;
     private readonly ContentRevision _fixedRevision;
@@ -54,7 +54,7 @@ public sealed class ZoneInterest
     /// </remarks>
     public ZoneInterest(
         ZoneId zone,
-        SimulationWorld world,
+        Simulation.Ecs.World world,
         ZoneSpatialIndex spatial,
         InterestPolicy? policy = null)
     {
@@ -91,7 +91,7 @@ public sealed class ZoneInterest
     public ZoneId Zone { get; }
 
     /// <summary>The world the zone engine reads.</summary>
-    internal SimulationWorld World => _world;
+    internal Simulation.Ecs.World World => _world;
 
     /// <summary>The spatial index the zone engine reads.</summary>
     internal ZoneSpatialIndex Spatial => _spatial;

@@ -9,8 +9,7 @@ using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using CryBits.Persistence.Models;
-using InventoryState = CryBits.Contracts.Inventory.InventoryState;
-using VitalPools = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Server.Characters;
 
@@ -75,10 +74,10 @@ public static class CharacterStateMapper
     /// <param name="spawn">The spawn request.</param>
     /// <returns>The runtime snapshot.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="spawn"/> is <see langword="null"/>.</exception>
-    public static CharacterSnapshot ToSnapshot(CharacterSpawnRequest spawn)
+    public static SessionCharacter ToSnapshot(CharacterSpawnRequest spawn)
     {
         ArgumentNullException.ThrowIfNull(spawn);
-        return new CharacterSnapshot(spawn);
+        return new SessionCharacter(spawn);
     }
 
     /// <summary>
@@ -93,7 +92,7 @@ public static class CharacterStateMapper
     /// This is the only projection path from simulation state to the drain snapshot. The record identity,
     /// optimistic version, and content revision are preserved; only the mutable document changes.
     /// </remarks>
-    public static CharacterSnapshot ToSnapshot(CharacterSnapshot snapshot, CharacterState state)
+    public static SessionCharacter ToSnapshot(SessionCharacter snapshot, CharacterState state)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(state);
@@ -133,7 +132,7 @@ public static class CharacterStateMapper
     /// <param name="snapshot">The runtime snapshot.</param>
     /// <returns>The durable record.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="snapshot"/> is <see langword="null"/>.</exception>
-    public static CharacterRecord ToRecord(CharacterSnapshot snapshot)
+    public static CharacterRecord ToRecord(SessionCharacter snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         return snapshot.Record;

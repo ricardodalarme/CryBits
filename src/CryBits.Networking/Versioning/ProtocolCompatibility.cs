@@ -1,8 +1,7 @@
 using System.Globalization;
 using CryBits.Core.Hashing;
-using ProtocolRejection = CryBits.Networking.Errors.ProtocolRejection;
-using ProtocolErrorCode = CryBits.Networking.Errors.ProtocolErrorCode;
-using ProtocolVersion = CryBits.Networking.Messages.ProtocolVersion;
+using CryBits.Networking.Errors;
+using CryBits.Networking.Messages;
 
 namespace CryBits.Networking.Versioning;
 

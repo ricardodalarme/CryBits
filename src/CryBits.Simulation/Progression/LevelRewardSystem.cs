@@ -5,7 +5,6 @@ using CryBits.Simulation.Common;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
 
 namespace CryBits.Simulation.Progression;
 
@@ -19,11 +18,11 @@ namespace CryBits.Simulation.Progression;
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(PlayerProfile),
-        typeof(ProgressionComponent),
+        typeof(ProgressionState),
         typeof(InventoryState),
         typeof(PendingLevelReward),
     ],
-    Writes = [typeof(ProgressionComponent), typeof(InventoryState), typeof(PendingLevelReward)],
+    Writes = [typeof(ProgressionState), typeof(InventoryState), typeof(PendingLevelReward)],
     RunsAfter = [SystemNames.Dialogue, SystemNames.Inventory],
     Before = [typeof(EffectSystem)],
     Cadence = 1)]

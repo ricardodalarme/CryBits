@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Persistence.Models;
-using SimulationSnapshot = CryBits.Simulation.Snapshots.CharacterSnapshot;
+using CryBits.Simulation.Snapshots;
 
 namespace CryBits.Server.Persistence;
 
@@ -35,7 +35,7 @@ internal sealed class CharacterEntry(Guid characterId, EntityKey key)
     internal CharacterRecord? Projected { get; set; }
 
     /// <summary>That snapshot. A field, so comparing with it copies nothing.</summary>
-    internal SimulationSnapshot ProjectedFrom;
+    internal CharacterSnapshot ProjectedFrom;
 }
 
 /// <summary>The authoritative played-time total of a character through one tick.</summary>

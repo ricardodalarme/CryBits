@@ -14,7 +14,7 @@ using CryBits.Core.Math;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
 using System.Text.Json;
-using EntityKind = CryBits.Contracts.Common.EntityKind;
+using CryBits.Contracts.Common;
 
 namespace CryBits.Client.Tests.Screens.Target;
 

@@ -16,10 +16,9 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Tests.Systems.Ai;
 using CryBits.Simulation.Tests.Systems.GroundItems;
 using System.Buffers.Binary;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
-using SpawnComponent = CryBits.Contracts.Spawning.Spawn;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Spawning;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Spawning;
 
@@ -69,7 +68,7 @@ public sealed class FixedSeedScenarioTests
         RunTicks(zone, npc, from: 0, to: 10);
 
         Assert.NotEmpty(zone.Grounds());
-        Assert.True(zone.World.Read<VitalsComponent>(npc).IsDead, "the NPC must be dead before it respawns.");
+        Assert.True(zone.World.Read<VitalPools>(npc).IsDead, "the NPC must be dead before it respawns.");
         Assert.True(zone.World.Read<NpcState>(npc).RespawnTick > 0, "the corpse must be pending a respawn.");
         Assert.True(zone.World.Entities.IsAlive(authoredStack), "the authored stack expires later in the window.");
 
@@ -78,8 +77,8 @@ public sealed class FixedSeedScenarioTests
         Assert.False(zone.World.Entities.IsAlive(authoredStack), "the authored stack must expire at its despawn tick.");
         Assert.Empty(zone.Grounds());
         Assert.Equal(0, zone.World.Read<NpcState>(npc).RespawnTick);
-        Assert.False(zone.World.Read<VitalsComponent>(npc).IsDead);
-        Assert.Equal(10, zone.World.Read<VitalsComponent>(npc).Hp);
+        Assert.False(zone.World.Read<VitalPools>(npc).IsDead);
+        Assert.Equal(10, zone.World.Read<VitalPools>(npc).Hp);
     }
 
     /// <summary>Two independent runs of the placement scenario hash identically.</summary>
@@ -132,15 +131,15 @@ public sealed class FixedSeedScenarioTests
 
         Assert.Contains(typeof(NpcState), spawn.Reads);
         Assert.Contains(typeof(Position), spawn.Reads);
-        Assert.Contains(typeof(SpawnComponent), spawn.Reads);
+        Assert.Contains(typeof(Spawn), spawn.Reads);
         Assert.Contains(typeof(Position), spawn.Writes);
-        Assert.Contains(typeof(MovementComponent), spawn.Writes);
-        Assert.Contains(typeof(VitalsComponent), spawn.Writes);
+        Assert.Contains(typeof(MovementState), spawn.Writes);
+        Assert.Contains(typeof(VitalPools), spawn.Writes);
         Assert.Contains(typeof(NpcState), spawn.Writes);
         Assert.Contains(typeof(Aggro), spawn.Writes);
-        Assert.Contains(typeof(CombatComponent), spawn.Writes);
+        Assert.Contains(typeof(AttackState), spawn.Writes);
         Assert.Contains(typeof(PathFollow), spawn.Writes);
-        Assert.Contains(typeof(SpawnComponent), spawn.Writes);
+        Assert.Contains(typeof(Spawn), spawn.Writes);
 
         Assert.Empty(chat.Writes);
         Assert.Empty(zone.Graph.ReadWriteHazards);
@@ -183,8 +182,8 @@ public sealed class FixedSeedScenarioTests
         {
             if (tick == 4)
             {
-                using var write = zone.World.Write<VitalsComponent>(aggressive);
-                write.Value = zone.World.Read<VitalsComponent>(aggressive) with { Hp = 0 };
+                using var write = zone.World.Write<VitalPools>(aggressive);
+                write.Value = zone.World.Read<VitalPools>(aggressive) with { Hp = 0 };
             }
 
             if (tick == 10)
@@ -204,13 +203,13 @@ public sealed class FixedSeedScenarioTests
 
             if (tick == 4)
             {
-                died = zone.World.Read<VitalsComponent>(aggressive).IsDead
+                died = zone.World.Read<VitalPools>(aggressive).IsDead
                     && zone.World.Read<NpcState>(aggressive).RespawnTick > tick;
             }
 
             if (tick == 5)
             {
-                respawned = !zone.World.Read<VitalsComponent>(aggressive).IsDead
+                respawned = !zone.World.Read<VitalPools>(aggressive).IsDead
                     && zone.World.Read<NpcState>(aggressive).RespawnTick == 0;
             }
 
@@ -251,9 +250,9 @@ public sealed class FixedSeedScenarioTests
             new TilePosition(4, 4),
             GroundItemTestKit.Looter);
 
-        using (var write = zone.World.Write<SpawnComponent>(npc))
+        using (var write = zone.World.Write<Spawn>(npc))
         {
-            write.Value = zone.World.Read<SpawnComponent>(npc) with { RespawnSeconds = 1 };
+            write.Value = zone.World.Read<Spawn>(npc) with { RespawnSeconds = 1 };
         }
 
         authoredStack = zone.AddGroundItem(3, new TilePosition(2, 2), GroundItemTestKit.Rock, 2, despawnTick: 20);
@@ -268,8 +267,8 @@ public sealed class FixedSeedScenarioTests
         {
             if (tick == 5)
             {
-                using var write = zone.World.Write<VitalsComponent>(npc);
-                write.Value = zone.World.Read<VitalsComponent>(npc) with { Hp = 0 };
+                using var write = zone.World.Write<VitalPools>(npc);
+                write.Value = zone.World.Read<VitalPools>(npc) with { Hp = 0 };
             }
 
             zone.RunTick(tick);
@@ -311,17 +310,17 @@ internal static class DomainStateHasher
                 Int32(bytes, (int)position.Facing);
             }
 
-            if (world.Has<MovementComponent>(handle))
+            if (world.Has<MovementState>(handle))
             {
-                var movement = world.Read<MovementComponent>(handle);
+                var movement = world.Read<MovementState>(handle);
                 Int32(bytes, (int)movement.Mode);
                 Int32(bytes, movement.SpeedUnitsPerTick);
                 Byte(bytes, movement.Moving ? (byte)1 : (byte)0);
             }
 
-            if (world.Has<VitalsComponent>(handle))
+            if (world.Has<VitalPools>(handle))
             {
-                var vitals = world.Read<VitalsComponent>(handle);
+                var vitals = world.Read<VitalPools>(handle);
                 Int32(bytes, vitals.Hp);
                 Int32(bytes, vitals.Mp);
                 Int32(bytes, vitals.MaxHp);
@@ -347,9 +346,9 @@ internal static class DomainStateHasher
                 Int64(bytes, aggro.LastUpdatedTick);
             }
 
-            if (world.Has<CombatComponent>(handle))
+            if (world.Has<AttackState>(handle))
             {
-                var combat = world.Read<CombatComponent>(handle);
+                var combat = world.Read<AttackState>(handle);
                 UInt32(bytes, combat.Target.Index);
                 UInt32(bytes, combat.Target.Generation);
                 Int64(bytes, combat.LastAttackTick);
@@ -365,9 +364,9 @@ internal static class DomainStateHasher
                 Byte(bytes, path.Active ? (byte)1 : (byte)0);
             }
 
-            if (world.Has<SpawnComponent>(handle))
+            if (world.Has<Spawn>(handle))
             {
-                var spawn = world.Read<SpawnComponent>(handle);
+                var spawn = world.Read<Spawn>(handle);
                 Guid(bytes, spawn.Definition.Value);
                 Int32(bytes, spawn.SpawnTile.X);
                 Int32(bytes, spawn.SpawnTile.Y);

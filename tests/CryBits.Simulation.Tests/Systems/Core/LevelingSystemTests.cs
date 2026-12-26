@@ -2,8 +2,7 @@ using CryBits.Contracts.Progression;
 using CryBits.Content.Rules;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
 
@@ -21,12 +20,12 @@ public sealed class LevelingSystemTests
         var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
 
         Award(zone, player, 199, 1);
-        Assert.Equal(1, zone.World.Read<ProgressionComponent>(player).Level);
-        Assert.Equal(199, zone.World.Read<ProgressionComponent>(player).Experience);
+        Assert.Equal(1, zone.World.Read<ProgressionState>(player).Level);
+        Assert.Equal(199, zone.World.Read<ProgressionState>(player).Experience);
         Assert.Equal(0, zone.Events<LevelUpEvent>().Length);
 
         Award(zone, player, 1, 2);
-        var progression = zone.World.Read<ProgressionComponent>(player);
+        var progression = zone.World.Read<ProgressionState>(player);
         Assert.Equal(2, progression.Level);
         Assert.Equal(200, progression.Experience);
         Assert.Equal(3, progression.StatPoints);
@@ -45,7 +44,7 @@ public sealed class LevelingSystemTests
 
         Award(zone, player, 700, 5);
 
-        var progression = zone.World.Read<ProgressionComponent>(player);
+        var progression = zone.World.Read<ProgressionState>(player);
         Assert.Equal(3, progression.Level);
         Assert.Equal(700, progression.Experience);
         Assert.Equal(6, progression.StatPoints);
@@ -65,7 +64,7 @@ public sealed class LevelingSystemTests
 
         Award(zone, player, long.MaxValue, 7);
 
-        var progression = zone.World.Read<ProgressionComponent>(player);
+        var progression = zone.World.Read<ProgressionState>(player);
         Assert.Equal(long.MaxValue, progression.Experience);
         Assert.Equal(99, progression.Level);
         Assert.Equal(98 * 3, progression.StatPoints);
@@ -80,7 +79,7 @@ public sealed class LevelingSystemTests
 
         Award(zone, player, 10_000, 9);
 
-        var progression = zone.World.Read<ProgressionComponent>(player);
+        var progression = zone.World.Read<ProgressionState>(player);
         Assert.Equal(3, progression.Level);
         Assert.Equal(6, progression.StatPoints);
         Assert.Equal(2, zone.Events<LevelUpEvent>().Length);
@@ -95,8 +94,8 @@ public sealed class LevelingSystemTests
 
         Award(zone, player, 200, 3);
 
-        Assert.Equal(2, zone.World.Read<ProgressionComponent>(player).Level);
-        Assert.Equal(4, zone.World.Read<ProgressionComponent>(player).StatPoints);
+        Assert.Equal(2, zone.World.Read<ProgressionState>(player).Level);
+        Assert.Equal(4, zone.World.Read<ProgressionState>(player).StatPoints);
     }
 
     /// <summary>A level-up recomputes the derived maximum pools and clamps the current pools.</summary>
@@ -111,14 +110,14 @@ public sealed class LevelingSystemTests
             endurance: 2,
             intelligence: 1);
 
-        using (var write = zone.World.Write<VitalsComponent>(player))
+        using (var write = zone.World.Write<VitalPools>(player))
         {
-            write.Value = new VitalsComponent(140, 60, 140, 60);
+            write.Value = new VitalPools(140, 60, 140, 60);
         }
 
         Award(zone, player, 200, 4);
 
-        var vitals = zone.World.Read<VitalsComponent>(player);
+        var vitals = zone.World.Read<VitalPools>(player);
         Assert.Equal(106, vitals.MaxHp);
         Assert.Equal(54, vitals.MaxMp);
         Assert.Equal(106, vitals.Hp);
@@ -134,8 +133,8 @@ public sealed class LevelingSystemTests
 
         Award(zone, player, -50, 11);
 
-        Assert.Equal(0, zone.World.Read<ProgressionComponent>(player).Experience);
-        Assert.Equal(1, zone.World.Read<ProgressionComponent>(player).Level);
+        Assert.Equal(0, zone.World.Read<ProgressionState>(player).Experience);
+        Assert.Equal(1, zone.World.Read<ProgressionState>(player).Level);
         Assert.Equal(0, zone.Events<LevelUpEvent>().Length);
     }
 
@@ -148,7 +147,7 @@ public sealed class LevelingSystemTests
 
         Award(zone, npc, 500, 12);
 
-        Assert.False(zone.World.Has<ProgressionComponent>(npc));
+        Assert.False(zone.World.Has<ProgressionState>(npc));
         Assert.Equal(0, zone.Events<LevelUpEvent>().Length);
     }
 
@@ -170,12 +169,12 @@ public sealed class LevelingSystemTests
             var exact = Zone(rules);
             var exactPlayer = CoreSystemTestKit.AddPlayer(exact, 1, new TilePosition(1, 1));
             Award(exact, exactPlayer, rules.ExperienceToReachMaxLevel, 5);
-            Assert.Equal(rules.MaxLevel, exact.World.Read<ProgressionComponent>(exactPlayer).Level);
+            Assert.Equal(rules.MaxLevel, exact.World.Read<ProgressionState>(exactPlayer).Level);
 
             var shortByOne = Zone(rules);
             var shortPlayer = CoreSystemTestKit.AddPlayer(shortByOne, 1, new TilePosition(1, 1));
             Award(shortByOne, shortPlayer, rules.ExperienceToReachMaxLevel - 1, 5);
-            Assert.True(shortByOne.World.Read<ProgressionComponent>(shortPlayer).Level < rules.MaxLevel);
+            Assert.True(shortByOne.World.Read<ProgressionState>(shortPlayer).Level < rules.MaxLevel);
         }
     }
 

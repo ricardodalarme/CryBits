@@ -11,7 +11,6 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Persistence.Models;
-using DefVitals = CryBits.Content.Definitions.Vitals;
 
 namespace CryBits.Benchmarks;
 
@@ -61,7 +60,7 @@ internal static class BenchmarkContent
                 Sprite = SpriteId,
                 AllowedGenders = Gender.Unisex,
                 BaseStats = new StatBlock(5, 4, 3, 2, 1),
-                BaseVitals = new DefVitals(100, 50, 100, 50),
+                BaseVitals = new Vitals(100, 50, 100, 50),
                 StartMap = MapId,
                 StartPosition = new TilePosition(10, 10),
                 StartDirection = Direction.Down,
@@ -91,7 +90,7 @@ internal static class BenchmarkContent
                 Sprite = SpriteId,
                 Behavior = NpcBehavior.Aggressive,
                 Stats = new StatBlock(2, 2, 1, 1, 1),
-                Vitals = new DefVitals(30, 0, 30, 0),
+                Vitals = new Vitals(30, 0, 30, 0),
                 AggroRangeTiles = 4,
                 MovementSpeed = 32,
                 RespawnSeconds = 10,
@@ -164,7 +163,7 @@ internal static class BenchmarkContent
             0,
             0,
             StatBlock.Zero,
-            new DefVitals(100, 50, 100, 50),
+            new Vitals(100, 50, 100, 50),
             ImmutableArray<InventorySlotState>.Empty,
             ImmutableArray<EquipmentSlotState>.Empty,
             ImmutableArray<HotbarSlotState>.Empty,

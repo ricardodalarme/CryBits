@@ -4,9 +4,9 @@ using CryBits.Simulation.Common;
 using CryBits.Contracts.Spells;
 using CryBits.Content.Definitions;
 using CryBits.Simulation.Scheduling;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Chat;
 
@@ -16,7 +16,7 @@ namespace CryBits.Simulation.Chat;
 [System(
     Phase = SystemPhase.Simulation,
     Reads = [
-        typeof(MovementComponent), typeof(VitalsComponent), typeof(Casting), typeof(CombatComponent),
+        typeof(MovementState), typeof(VitalPools), typeof(Casting), typeof(AttackState),
         typeof(PlayerProfile), typeof(Appearance),
     ],
     Writes = [typeof(Emote)],
@@ -53,10 +53,10 @@ public sealed class EmoteSystem : ISystem
                 continue;
             }
 
-            if ((world.Has<MovementComponent>(handle) && world.Read<MovementComponent>(handle).Moving)
-                || (world.Has<VitalsComponent>(handle) && world.Read<VitalsComponent>(handle).IsDead)
+            if ((world.Has<MovementState>(handle) && world.Read<MovementState>(handle).Moving)
+                || (world.Has<VitalPools>(handle) && world.Read<VitalPools>(handle).IsDead)
                 || (world.Has<Casting>(handle) && world.Read<Casting>(handle).IsCasting)
-                || (world.Has<CombatComponent>(handle) && world.Read<CombatComponent>(handle).LastAttackTick >= emote.StartTick))
+                || (world.Has<AttackState>(handle) && world.Read<AttackState>(handle).LastAttackTick >= emote.StartTick))
             {
                 using var write = world.Write<Emote>(handle);
                 write.Value = Emote.None;

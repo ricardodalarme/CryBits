@@ -1,4 +1,3 @@
-using AssetUse = CryBits.Content.Pipeline.Folders.AssetUse;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -53,7 +52,7 @@ public sealed class MapPropertiesGridTests : IDisposable
         AvaloniaTestHost.Pump();
         Assert.Empty(dialogs.Errors);
 
-        await shell.ImportAssetAsync(Path.Combine(_game, "audio", "click.wav"), AssetUse.Music);
+        await shell.ImportAssetAsync(Path.Combine(_game, "audio", "click.wav"), Content.Pipeline.Folders.AssetUse.Music);
         AvaloniaTestHost.Pump();
         Assert.True(dialogs.Errors.Count == 0, string.Join(" | ", dialogs.Errors.Select(static error => error.Title + ": " + error.Message)));
 

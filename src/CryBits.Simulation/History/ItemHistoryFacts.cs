@@ -2,7 +2,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Scheduling;
-using InventoryState = CryBits.Contracts.Inventory.InventoryState;
+using CryBits.Contracts.Inventory;
 
 namespace CryBits.Simulation.History;
 

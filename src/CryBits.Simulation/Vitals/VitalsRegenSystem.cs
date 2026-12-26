@@ -3,7 +3,7 @@ using CryBits.Contracts.Characters;
 using CryBits.Contracts.Maps;
 using CryBits.Simulation.Common;
 using CryBits.Simulation.Scheduling;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Vitals;
 
@@ -28,12 +28,12 @@ namespace CryBits.Simulation.Vitals;
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(CryBits.Contracts.Combat.AttackState),
-        typeof(VitalsComponent),
+        typeof(VitalPools),
         typeof(PlayerProfile),
         typeof(NpcState),
         typeof(ZoneTransfer),
     ],
-    Writes = [typeof(VitalsComponent)],
+    Writes = [typeof(VitalPools)],
     RunsAfter = [SystemNames.Movement, SystemNames.Combat],
     Cadence = 1)]
 public sealed class VitalsRegenSystem : ISystem
@@ -59,7 +59,7 @@ public sealed class VitalsRegenSystem : ISystem
 
         var world = context.World;
 
-        foreach (var handle in world.Query<VitalsComponent>())
+        foreach (var handle in world.Query<VitalPools>())
         {
             if (!world.Has<PlayerProfile>(handle))
             {
@@ -76,7 +76,7 @@ public sealed class VitalsRegenSystem : ISystem
                 continue;
             }
 
-            var vitals = world.Read<VitalsComponent>(handle);
+            var vitals = world.Read<VitalPools>(handle);
             if (vitals.IsDead
                 || (!context.Content.Rules.FairPlay.RegenInCombat
                     && FightRules.InCombat(world, context.Tick, handle)))
@@ -92,7 +92,7 @@ public sealed class VitalsRegenSystem : ISystem
                 continue;
             }
 
-            using var write = world.Write<VitalsComponent>(handle);
+            using var write = world.Write<VitalPools>(handle);
             write.Value = vitals with { Hp = hp, Mp = mp };
         }
     }

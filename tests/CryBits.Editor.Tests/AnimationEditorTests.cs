@@ -14,8 +14,6 @@ using CryBits.Editor.Views;
 using Microsoft.Extensions.DependencyInjection;
 using SkiaSharp;
 using Xunit;
-using AssetUse = CryBits.Content.Pipeline.Folders.AssetUse;
-using ProjectFolder = CryBits.Editor.Folders.ProjectFolder;
 
 namespace CryBits.Editor.Tests;
 
@@ -35,8 +33,8 @@ public sealed class AnimationEditorTests : IDisposable
         using var provider = Build(out var shell);
         await shell.NewProjectAsync(game, ct);
 
-        await shell.ImportAssetAsync(Picture("$hero.png", 96, 128), AssetUse.Character);
-        await shell.ImportAssetAsync(Picture("xp.png", 128, 192), AssetUse.Character);
+        await shell.ImportAssetAsync(Picture("$hero.png", 96, 128), Content.Pipeline.Folders.AssetUse.Character);
+        await shell.ImportAssetAsync(Picture("xp.png", 128, 192), Content.Pipeline.Folders.AssetUse.Character);
 
         Assert.Empty(_dialogs.Errors);
         var assets = ProjectFolder.Open(game).Snapshot.Assets.Items.Where(asset => asset.Kind == AssetKind.SpriteSheet).ToArray();
@@ -200,7 +198,7 @@ public sealed class AnimationEditorTests : IDisposable
         var game = Path.Combine(_root, "game");
         using var provider = Build(out var shell);
         await shell.NewProjectAsync(game, ct);
-        await shell.ImportAssetAsync(Picture("gaps.png", 54, 72), AssetUse.Character);
+        await shell.ImportAssetAsync(Picture("gaps.png", 54, 72), Content.Pipeline.Folders.AssetUse.Character);
         var module = shell.Modules.OfType<AnimationsViewModel>().Single();
         module.Pattern = module.Patterns.Single(pattern => pattern.Kind == SheetPatternKind.Walk3x4);
         module.Edge = 1;

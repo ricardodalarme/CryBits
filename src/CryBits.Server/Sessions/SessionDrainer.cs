@@ -17,7 +17,7 @@ public sealed record SessionDrainContext(
     SessionId SessionId,
     SessionCloseReason Reason,
     Guid AccountId,
-    CharacterSnapshot? Character,
+    SessionCharacter? Character,
     ObserverState Observer)
 {
     /// <summary>The character identity, or <see cref="Guid.Empty"/> when none was selected.</summary>

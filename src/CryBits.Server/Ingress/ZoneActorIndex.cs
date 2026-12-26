@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using SimulationWorld = CryBits.Simulation.Ecs.World;
+using CryBits.Simulation.Ecs;
 
 namespace CryBits.Server.Ingress;
 
@@ -65,7 +65,7 @@ internal sealed class ZoneActorIndex
     }
 
     /// <summary>Builds the key-to-handle map of one world.</summary>
-    private static Dictionary<EntityKey, EntityHandle> Build(SimulationWorld world)
+    private static Dictionary<EntityKey, EntityHandle> Build(Simulation.Ecs.World world)
     {
         var handles = new Dictionary<EntityKey, EntityHandle>(world.Entities.AliveCount);
 

@@ -22,9 +22,8 @@ using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Combat;
 
@@ -57,9 +56,9 @@ namespace CryBits.Simulation.Combat;
     Reads = [
         typeof(NpcMind),
         typeof(Position),
-        typeof(VitalsComponent),
-        typeof(CombatComponent),
-        typeof(ProgressionComponent),
+        typeof(VitalPools),
+        typeof(AttackState),
+        typeof(ProgressionState),
         typeof(NpcState),
         typeof(PlayerProfile),
         typeof(EquipmentState),
@@ -68,7 +67,7 @@ namespace CryBits.Simulation.Combat;
         typeof(ActiveStatuses),
         typeof(Casting),
     ],
-    Writes = [typeof(VitalsComponent), typeof(CombatComponent), typeof(Position), typeof(ActiveStatuses), typeof(Casting)],
+    Writes = [typeof(VitalPools), typeof(AttackState), typeof(Position), typeof(ActiveStatuses), typeof(Casting)],
     RunsAfter = [SystemNames.Movement],
     Cadence = 1)]
 public sealed class CombatSystem : ISystem
@@ -163,13 +162,13 @@ public sealed class CombatSystem : ISystem
         }
 
         if (!world.Has<Position>(command.Actor)
-            || !world.Has<VitalsComponent>(command.Actor)
-            || !world.Has<CombatComponent>(command.Actor))
+            || !world.Has<VitalPools>(command.Actor)
+            || !world.Has<AttackState>(command.Actor))
         {
             return false;
         }
 
-        var attackerVitals = world.Read<VitalsComponent>(command.Actor);
+        var attackerVitals = world.Read<VitalPools>(command.Actor);
         if (attackerVitals.IsDead)
         {
             return false;
@@ -188,13 +187,13 @@ public sealed class CombatSystem : ISystem
                 reason = CommandRejectionReason.NotVisible;
                 return false;
             }
-            if (!world.Has<Position>(command.Target) || !world.Has<VitalsComponent>(command.Target))
+            if (!world.Has<Position>(command.Target) || !world.Has<VitalPools>(command.Target))
             {
                 reason = CommandRejectionReason.UnknownTarget;
                 return false;
             }
 
-            if (command.Actor == command.Target || world.Read<VitalsComponent>(command.Target).IsDead)
+            if (command.Actor == command.Target || world.Read<VitalPools>(command.Target).IsDead)
             {
                 return false;
             }
@@ -229,7 +228,7 @@ public sealed class CombatSystem : ISystem
             }
         }
 
-        var combat = world.Read<CombatComponent>(command.Actor);
+        var combat = world.Read<AttackState>(command.Actor);
         var cooldown = EffectiveCooldown(combat, rules);
         var tick = context.Tick.Tick.Value;
 
@@ -284,8 +283,8 @@ public sealed class CombatSystem : ISystem
         }
 
         // The component keeps the recovery of the swing just made, so changing weapons does not shorten it.
-        var combat = world.Read<CombatComponent>(attacker);
-        using var cooldown = world.Write<CombatComponent>(attacker);
+        var combat = world.Read<AttackState>(attacker);
+        using var cooldown = world.Write<AttackState>(attacker);
         cooldown.Value = combat with
         {
             Target = aimed,
@@ -306,9 +305,9 @@ public sealed class CombatSystem : ISystem
     {
         _struck.Clear();
         var attackerIsNpc = world.Has<NpcState>(attacker);
-        foreach (var target in world.Query<Position, VitalsComponent>())
+        foreach (var target in world.Query<Position, VitalPools>())
         {
-            if (target == attacker || world.Read<VitalsComponent>(target).IsDead)
+            if (target == attacker || world.Read<VitalPools>(target).IsDead)
             {
                 continue;
             }
@@ -500,10 +499,10 @@ public sealed class CombatSystem : ISystem
         var shooterIsNpc = world.Has<NpcState>(shooter);
         var found = EntityHandle.None;
         var closest = long.MaxValue;
-        foreach (var target in world.Query<Position, VitalsComponent>())
+        foreach (var target in world.Query<Position, VitalPools>())
         {
             if (target == shooter
-                || world.Read<VitalsComponent>(target).IsDead
+                || world.Read<VitalPools>(target).IsDead
                 || !(shooterIsNpc
                     ? Factions.MayStrike(context.Content, world, shooter, target)
                     : world.Has<NpcState>(target) || world.Has<PlayerProfile>(target)))
@@ -697,9 +696,9 @@ public sealed class CombatSystem : ISystem
             return Pick(attributes, stat);
         }
 
-        if (world.Has<ProgressionComponent>(handle))
+        if (world.Has<ProgressionState>(handle))
         {
-            var progression = world.Read<ProgressionComponent>(handle);
+            var progression = world.Read<ProgressionState>(handle);
             return stat switch
             {
                 CombatStat.Strength => progression.Strength,
@@ -742,7 +741,7 @@ public sealed class CombatSystem : ISystem
         DamageResolver.TryEffectiveAttributes(context.Content, world, handle, out attributes);
 
     /// <summary>Uses the component cooldown when a spawner set one, otherwise the rule default.</summary>
-    private static int EffectiveCooldown(in CombatComponent combat, in CryBits.Content.Rules.CombatRules rules) =>
+    private static int EffectiveCooldown(in AttackState combat, in CryBits.Content.Rules.CombatRules rules) =>
         combat.CooldownTicks > 0 ? combat.CooldownTicks : rules.AttackCooldownTicks;
 
     /// <summary>Emits a rejection fact when the zone has an event buffer.</summary>

@@ -3,7 +3,6 @@ using CryBits.Contracts.Equipment;
 using CryBits.Contracts.Inventory;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using EquipmentSlot = CryBits.Content.Definitions.EquipmentSlot;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Networking.Snapshots;

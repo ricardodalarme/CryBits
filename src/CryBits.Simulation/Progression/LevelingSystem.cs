@@ -7,8 +7,7 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Progression;
 
@@ -36,13 +35,13 @@ namespace CryBits.Simulation.Progression;
     Name = SystemNames.Progression,
     Phase = SystemPhase.PostSimulation,
     Reads = [
-        typeof(ProgressionComponent),
-        typeof(VitalsComponent),
+        typeof(ProgressionState),
+        typeof(VitalPools),
         typeof(PlayerProfile),
         typeof(EquipmentState),
         typeof(PendingLevelReward),
     ],
-    Writes = [typeof(ProgressionComponent), typeof(VitalsComponent), typeof(PendingLevelReward)],
+    Writes = [typeof(ProgressionState), typeof(VitalPools), typeof(PendingLevelReward)],
     Cadence = 1)]
 public sealed class LevelingSystem : ISystem
 {
@@ -74,15 +73,15 @@ public sealed class LevelingSystem : ISystem
         var world = context.World;
         var handle = command.Actor;
         if (!world.Entities.IsAlive(handle)
-            || !world.Has<ProgressionComponent>(handle)
-            || !world.Has<VitalsComponent>(handle)
+            || !world.Has<ProgressionState>(handle)
+            || !world.Has<VitalPools>(handle)
             || !world.Has<PlayerProfile>(handle))
         {
             return;
         }
 
-        var progression = world.Read<ProgressionComponent>(handle);
-        var vitals = world.Read<VitalsComponent>(handle);
+        var progression = world.Read<ProgressionState>(handle);
+        var vitals = world.Read<VitalPools>(handle);
         if (progression.StatPoints <= 0 || vitals.IsDead)
         {
             context.Events?.Emit(new CommandRejectedEvent(
@@ -110,7 +109,7 @@ public sealed class LevelingSystem : ISystem
             _ => progression,
         };
 
-        using (var write = world.Write<ProgressionComponent>(handle))
+        using (var write = world.Write<ProgressionState>(handle))
         {
             write.Value = spent;
         }
@@ -123,8 +122,8 @@ public sealed class LevelingSystem : ISystem
         World world,
         CryBits.Core.Ids.EntityHandle handle,
         in AllocateStatCommand command,
-        in ProgressionComponent progression,
-        in VitalsComponent vitals,
+        in ProgressionState progression,
+        in VitalPools vitals,
         string statKey)
     {
         var stats = context.Content.Definitions.Stats;
@@ -172,7 +171,7 @@ public sealed class LevelingSystem : ISystem
             StatPoints = progression.StatPoints - 1,
             CustomStats = progression.CustomStats.With(index, progression.CustomStats.Get(index) + 1),
         };
-        using (var write = world.Write<ProgressionComponent>(handle))
+        using (var write = world.Write<ProgressionState>(handle))
         {
             write.Value = next;
         }
@@ -185,8 +184,8 @@ public sealed class LevelingSystem : ISystem
         in SystemContext context,
         World world,
         CryBits.Core.Ids.EntityHandle handle,
-        in ProgressionComponent progression,
-        in VitalsComponent vitals)
+        in ProgressionState progression,
+        in VitalPools vitals)
     {
         var equipment = world.Has<EquipmentState>(handle)
             ? world.Read<EquipmentState>(handle)
@@ -201,7 +200,7 @@ public sealed class LevelingSystem : ISystem
                 out var updated)
             && !updated.Equals(vitals))
         {
-            using var write = world.Write<VitalsComponent>(handle);
+            using var write = world.Write<VitalPools>(handle);
             write.Value = updated;
         }
     }
@@ -219,8 +218,8 @@ public sealed class LevelingSystem : ISystem
         var world = context.World;
         if (amount <= 0
             || !world.Entities.IsAlive(handle)
-            || !world.Has<ProgressionComponent>(handle)
-            || !world.Has<VitalsComponent>(handle)
+            || !world.Has<ProgressionState>(handle)
+            || !world.Has<VitalPools>(handle)
             || !world.Has<PlayerProfile>(handle))
         {
             return;
@@ -239,8 +238,8 @@ public sealed class LevelingSystem : ISystem
     {
         context.Content.Definitions.Classes.TryGet(world.Read<PlayerProfile>(handle).Class, out var definition);
         var perLevel = definition?.StatPointsPerLevel ?? rules.StatPointsPerLevel;
-        var progression = world.Read<ProgressionComponent>(handle);
-        var vitals = world.Read<VitalsComponent>(handle);
+        var progression = world.Read<ProgressionState>(handle);
+        var vitals = world.Read<VitalPools>(handle);
 
         var experience = SaturatingAdd(progression.Experience, amount);
         var level = progression.Level;
@@ -260,7 +259,7 @@ public sealed class LevelingSystem : ISystem
             StatPoints = statPoints,
         };
 
-        using (var write = world.Write<ProgressionComponent>(handle))
+        using (var write = world.Write<ProgressionState>(handle))
         {
             write.Value = updatedProgression;
         }

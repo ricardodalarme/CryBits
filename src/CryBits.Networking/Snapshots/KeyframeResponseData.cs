@@ -17,7 +17,7 @@ namespace CryBits.Networking.Snapshots;
 /// the server confirmed the zone was marked ready, so a client never receives a
 /// keyframe for a zone it has not loaded.
 /// </remarks>
-public readonly record struct KeyframeResponse(
+public readonly record struct KeyframeResponseData(
     ZoneId Zone,
     uint SnapshotSequence,
     ReadOnlyMemory<byte> Payload);

@@ -26,8 +26,8 @@ using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
 using CryBits.Server.Replication;
 using System.Buffers;
-using ItemDefinition = CryBits.Content.Definitions.ItemDefinition;
-using ProtocolEntityKind = CryBits.Contracts.Common.EntityKind;
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Common;
 
 namespace CryBits.EndToEnd.Tests;
 
@@ -320,8 +320,8 @@ public sealed class EndToEndSessionFlowTests
             writer,
             new SnapshotHeader(1, 1, 0, 0, new ZoneId(Zone), SnapshotFlags.Keyframe),
             [
-                new EntitySpawnSnapshot(new WireEntityId(playerAlias), playerKey, ProtocolEntityKind.Player, player.ToMemory()),
-                new EntitySpawnSnapshot(new WireEntityId(groundAlias), groundKey, ProtocolEntityKind.GroundItem, ground.ToMemory()),
+                new EntitySpawnSnapshot(new WireEntityId(playerAlias), playerKey, EntityKind.Player, player.ToMemory()),
+                new EntitySpawnSnapshot(new WireEntityId(groundAlias), groundKey, EntityKind.GroundItem, ground.ToMemory()),
             ],
             [],
             []);

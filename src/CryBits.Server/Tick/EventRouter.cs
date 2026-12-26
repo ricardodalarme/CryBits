@@ -10,7 +10,7 @@ using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Server.World;
 using CryBits.Simulation.Buffers;
-using VisualEffectMoment = CryBits.Content.Definitions.VisualEffectMoment;
+using CryBits.Content.Definitions;
 
 namespace CryBits.Server.Ticking;
 

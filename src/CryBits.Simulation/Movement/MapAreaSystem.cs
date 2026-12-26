@@ -10,8 +10,6 @@ using CryBits.Simulation.Conditions;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
-using MapAreaContact = CryBits.Contracts.Maps.MapAreaContact;
-using MovementSystemType = CryBits.Simulation.Movement.MovementSystem;
 
 namespace CryBits.Simulation.Movement;
 
@@ -30,7 +28,7 @@ namespace CryBits.Simulation.Movement;
     Phase = SystemPhase.Simulation,
     Reads = [typeof(Position), typeof(MapAreaContact), typeof(PlayerProfile)],
     Writes = [typeof(Position), typeof(ZoneTransfer), typeof(MapAreaContact)],
-    After = [typeof(MovementSystemType)],
+    After = [typeof(MovementSystem)],
     RunsBefore = [SystemNames.Combat],
     Cadence = 1)]
 public sealed class MapAreaSystem : ISystem

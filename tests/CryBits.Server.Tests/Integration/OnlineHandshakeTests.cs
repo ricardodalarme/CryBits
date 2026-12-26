@@ -27,8 +27,7 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Ticking;
 using CryBits.Server.Tests.Replication;
 using CryBits.Simulation.Zones;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
-using WireProtocolError = CryBits.Networking.Messages.ProtocolError;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -62,8 +61,8 @@ public sealed class OnlineHandshakeTests
         Assert.Equal(TestData.Map, harness.Zone.World.Read<Position>(handle).Map);
         Assert.Equal("Alice", harness.Zone.World.Read<PlayerProfile>(handle).Name.ToString());
         Assert.Equal(TestData.ClassId, harness.Zone.World.Read<PlayerProfile>(handle).Class);
-        Assert.Equal(80, harness.Zone.World.Read<VitalsComponent>(handle).Hp);
-        Assert.Equal(100, harness.Zone.World.Read<VitalsComponent>(handle).MaxHp);
+        Assert.Equal(80, harness.Zone.World.Read<VitalPools>(handle).Hp);
+        Assert.Equal(100, harness.Zone.World.Read<VitalPools>(handle).MaxHp);
         Assert.Equal(7, harness.Zone.World.Read<ProgressionState>(handle).Level);
         Assert.Equal(1234, harness.Zone.World.Read<ProgressionState>(handle).Experience);
         Assert.Equal(1, harness.Zone.World.Read<InventoryState>(handle).UsedSlotCount);
@@ -343,7 +342,7 @@ public sealed class OnlineHandshakeTests
 
         var refusal = await harness.ReadControlAsync(TestContext.Current.CancellationToken);
         Assert.Equal(MessageIds.ProtocolError, refusal.MessageId);
-        var error = Assert.IsType<WireProtocolError>(refusal.Payload);
+        var error = Assert.IsType<ProtocolError>(refusal.Payload);
         Assert.Equal(
             (ushort)(versionMismatch ? ProtocolErrorCode.VersionMismatch : ProtocolErrorCode.SchemaMismatch),
             error.Code);
@@ -377,7 +376,7 @@ public sealed class OnlineHandshakeTests
         Assert.Equal(MessageIds.ProtocolError, second.MessageId);
         Assert.Equal(
             (ushort)ProtocolErrorCode.InvalidState,
-            Assert.IsType<WireProtocolError>(second.Payload).Code);
+            Assert.IsType<ProtocolError>(second.Payload).Code);
         await Wait.UntilAsync(
             () => actor.State == SessionState.Closed && harness.Channel!.CloseCount == 1,
             "the duplicate hello to close the session once");
@@ -419,7 +418,7 @@ public sealed class OnlineHandshakeTests
         Assert.Equal(MessageIds.ProtocolError, refusal.MessageId);
         Assert.Equal(
             (ushort)ProtocolErrorCode.Timeout,
-            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+            Assert.IsType<ProtocolError>(refusal.Payload).Code);
         await Wait.UntilAsync(
             () => actor.State == SessionState.Closed && harness.Channel!.CloseCount == 1,
             "the expired handshake to close once");
@@ -460,7 +459,7 @@ public sealed class OnlineHandshakeTests
         Assert.Equal(MessageIds.ProtocolError, refusal.MessageId);
         Assert.Equal(
             (ushort)ProtocolErrorCode.Internal,
-            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+            Assert.IsType<ProtocolError>(refusal.Payload).Code);
         await Wait.UntilAsync(
             () => actor.State == SessionState.Closed && harness.Channel!.CloseCount == 1,
             "the missing character state refusal to close once");
@@ -742,7 +741,7 @@ public sealed class OnlineHandshakeTests
         Assert.Equal(MessageIds.ProtocolError, refusal.MessageId);
         Assert.Equal(
             (ushort)ProtocolErrorCode.InvalidState,
-            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+            Assert.IsType<ProtocolError>(refusal.Payload).Code);
         await Wait.UntilAsync(
             () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
             "the invalid transition to close once");
@@ -766,7 +765,7 @@ public sealed class OnlineHandshakeTests
         var refusal = await harness.ReadControlAsync(client.Channel, TestContext.Current.CancellationToken);
         Assert.Equal(
             (ushort)ProtocolErrorCode.ContentMismatch,
-            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+            Assert.IsType<ProtocolError>(refusal.Payload).Code);
         await Wait.UntilAsync(
             () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
             "the revision mismatch to close once");
@@ -791,7 +790,7 @@ public sealed class OnlineHandshakeTests
         Assert.Equal(MessageIds.ProtocolError, refusal.MessageId);
         Assert.Equal(
             (ushort)ProtocolErrorCode.InvalidState,
-            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+            Assert.IsType<ProtocolError>(refusal.Payload).Code);
         await Wait.UntilAsync(
             () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
             "the unknown zone refusal to close once");
@@ -823,7 +822,7 @@ public sealed class OnlineHandshakeTests
         Assert.Equal(MessageIds.ProtocolError, refusal.MessageId);
         Assert.Equal(
             (ushort)ProtocolErrorCode.InvalidState,
-            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+            Assert.IsType<ProtocolError>(refusal.Payload).Code);
         await Wait.UntilAsync(
             () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
             "the other-zone refusal to close once");
@@ -875,7 +874,7 @@ public sealed class OnlineHandshakeTests
         Assert.Equal(MessageIds.ProtocolError, refusal.MessageId);
         Assert.Equal(
             (ushort)ProtocolErrorCode.Timeout,
-            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+            Assert.IsType<ProtocolError>(refusal.Payload).Code);
         await Wait.UntilAsync(
             () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
             "the handshake timeout to close once");
@@ -901,7 +900,7 @@ public sealed class OnlineHandshakeTests
         await harness.SendHandshakeAsync(
             client.Channel,
             MessageIds.ProtocolError,
-            new WireProtocolError((ushort)ProtocolErrorCode.InvalidState, "peer terminated"),
+            new ProtocolError((ushort)ProtocolErrorCode.InvalidState, "peer terminated"),
             TestContext.Current.CancellationToken);
 
         await Wait.UntilAsync(
@@ -941,7 +940,7 @@ public sealed class OnlineHandshakeTests
         var refusal = await harness.ReadControlAsync(client.Channel, TestContext.Current.CancellationToken);
         Assert.Equal(
             (ushort)ProtocolErrorCode.CharacterNotFound,
-            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+            Assert.IsType<ProtocolError>(refusal.Payload).Code);
         await Wait.UntilAsync(
             () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
             "the character lookup refusal to close once");
@@ -1002,7 +1001,7 @@ public sealed class OnlineHandshakeTests
 
         var refusal = await harness.ReadControlAsync(client.Channel, TestContext.Current.CancellationToken);
         Assert.Equal(MessageIds.ProtocolError, refusal.MessageId);
-        Assert.Equal(expectedCode, Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+        Assert.Equal(expectedCode, Assert.IsType<ProtocolError>(refusal.Payload).Code);
         await Wait.UntilAsync(
             () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
             "the malformed handshake frame to close once");
@@ -1037,7 +1036,7 @@ public sealed class OnlineHandshakeTests
         var refusal = await harness.ReadControlAsync(client.Channel, TestContext.Current.CancellationToken);
         Assert.Equal(
             (ushort)ProtocolErrorCode.ContentMismatch,
-            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+            Assert.IsType<ProtocolError>(refusal.Payload).Code);
         await Wait.UntilAsync(
             () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
             "the mid-handshake content publish to close once");
@@ -1065,7 +1064,7 @@ public sealed class OnlineHandshakeTests
         var refusal = await harness.ReadControlAsync(client.Channel, TestContext.Current.CancellationToken);
         Assert.Equal(
             (ushort)ProtocolErrorCode.Internal,
-            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+            Assert.IsType<ProtocolError>(refusal.Payload).Code);
         await Wait.UntilAsync(
             () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
             "the changed-content spawn failure to close once");
@@ -1099,7 +1098,7 @@ public sealed class OnlineHandshakeTests
         var refusal = await harness.ReadControlAsync(client.Channel, TestContext.Current.CancellationToken);
         Assert.Equal(
             (ushort)ProtocolErrorCode.ContentMismatch,
-            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+            Assert.IsType<ProtocolError>(refusal.Payload).Code);
         await Wait.UntilAsync(
             () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
             "the first content publish to close once");
@@ -1186,7 +1185,7 @@ public sealed class OnlineHandshakeTests
         var refusal = await harness.ReadControlAsync(second.Channel, TestContext.Current.CancellationToken);
         Assert.Equal(
             (ushort)ProtocolErrorCode.InvalidState,
-            Assert.IsType<WireProtocolError>(refusal.Payload).Code);
+            Assert.IsType<ProtocolError>(refusal.Payload).Code);
         await Wait.UntilAsync(
             () => second.Actor.State == SessionState.Closed && second.Channel.CloseCount == 1,
             "the duplicate login to close once");

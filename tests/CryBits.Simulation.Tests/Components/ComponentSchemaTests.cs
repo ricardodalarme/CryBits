@@ -19,8 +19,6 @@ using CryBits.Contracts.Vitals;
 using CryBits.Contracts.Spells;
 using CryBits.Contracts.Components;
 using System.Runtime.CompilerServices;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
-using VitalPools = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Components;
 
@@ -32,7 +30,7 @@ public sealed class ComponentSchemaTests
     public void Every_component_is_unmanaged()
     {
         AssertUnmanaged<Position>();
-        AssertUnmanaged<MovementComponent>();
+        AssertUnmanaged<MovementState>();
         AssertUnmanaged<VitalPools>();
         AssertUnmanaged<Appearance>();
         AssertUnmanaged<PlayerProfile>();

@@ -11,8 +11,8 @@ using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Simulation.Ecs;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Formulas;
 
@@ -182,18 +182,18 @@ public static class SimulationFormulaContext
 
         if (field.Equals("level", StringComparison.Ordinal))
         {
-            if (world.Has<ProgressionComponent>(entity))
+            if (world.Has<ProgressionState>(entity))
             {
-                value = world.Read<ProgressionComponent>(entity).Level;
+                value = world.Read<ProgressionState>(entity).Level;
                 return true;
             }
 
             return false;
         }
 
-        if (world.Has<VitalsComponent>(entity))
+        if (world.Has<VitalPools>(entity))
         {
-            var vitals = world.Read<VitalsComponent>(entity);
+            var vitals = world.Read<VitalPools>(entity);
             if (field.Equals("hp", StringComparison.Ordinal))
             {
                 value = vitals.Hp;
@@ -219,10 +219,10 @@ public static class SimulationFormulaContext
             }
         }
 
-        if (world.Has<PlayerProfile>(entity) && world.Has<ProgressionComponent>(entity))
+        if (world.Has<PlayerProfile>(entity) && world.Has<ProgressionState>(entity))
         {
             var profile = world.Read<PlayerProfile>(entity);
-            var progression = world.Read<ProgressionComponent>(entity);
+            var progression = world.Read<ProgressionState>(entity);
             var equipment = world.Has<EquipmentState>(entity) ? world.Read<EquipmentState>(entity) : default;
             if (DerivedVitals.TryResolveAttributes(content, in profile, in progression, in equipment, out var attrs))
             {
@@ -319,7 +319,7 @@ public static class SimulationFormulaContext
             }
 
             hasMaterializedPlacements = true;
-            if ((world.Has<VitalsComponent>(npc) && world.Read<VitalsComponent>(npc).IsDead)
+            if ((world.Has<VitalPools>(npc) && world.Read<VitalPools>(npc).IsDead)
                 || NpcSight.Apart(world, actor, npc))
             {
                 continue;

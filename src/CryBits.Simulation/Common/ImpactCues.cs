@@ -4,7 +4,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using Position = CryBits.Contracts.Movement.Position;
+using CryBits.Contracts.Movement;
 
 namespace CryBits.Simulation.Common;
 

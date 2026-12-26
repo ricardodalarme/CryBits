@@ -3,7 +3,7 @@ using CryBits.Simulation.Party;
 using CryBits.Core.Ids;
 using CryBits.Server.Sessions;
 using CryBits.Core.Time;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
+using CryBits.Contracts.Combat;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -25,9 +25,9 @@ public sealed class CombatLingerTests
 
         // Put the character in combat on the current tick (CombatSeconds default is 10s = 300 ticks at 30 Hz).
         Assert.Equal(10, harness.Zone.Content.Rules.FairPlay.CombatSeconds);
-        Assert.True(harness.Zone.World.Has<CombatComponent>(handle));
+        Assert.True(harness.Zone.World.Has<AttackState>(handle));
         var beforeTick = harness.Tick();
-        using (var write = harness.Zone.World.Write<CombatComponent>(handle))
+        using (var write = harness.Zone.World.Write<AttackState>(handle))
         {
             write.Value = write.Value with { FightUntilTick = beforeTick.Tick.Value + 300 };
         }
@@ -62,7 +62,7 @@ public sealed class CombatLingerTests
         Assert.True(harness.Zone.World.Entities.IsAlive(originalHandle));
 
         var beforeTick = harness.Tick();
-        using (var write = harness.Zone.World.Write<CombatComponent>(originalHandle))
+        using (var write = harness.Zone.World.Write<AttackState>(originalHandle))
         {
             write.Value = write.Value with { FightUntilTick = beforeTick.Tick.Value + 300 };
         }
@@ -135,7 +135,7 @@ public sealed class CombatLingerTests
         harness.PartyRepository.Party = TestData.Party(harness.Character.Id, Guid.CreateVersion7());
         var (handle, _) = await DisconnectInCombatAsync(harness, ct);
         var key = harness.Zone.World.Entities.Key(handle);
-        using (var write = harness.Zone.World.Write<CombatComponent>(handle))
+        using (var write = harness.Zone.World.Write<AttackState>(handle))
         {
             write.Value = write.Value with { FightUntilTick = long.MaxValue };
         }
@@ -222,7 +222,7 @@ public sealed class CombatLingerTests
         SessionActor actor = await harness.CompleteHandshakeAsync(ct);
         EntityHandle handle = actor.SpawnHandle;
         var tick = harness.Tick();
-        using (var write = harness.Zone.World.Write<CombatComponent>(handle))
+        using (var write = harness.Zone.World.Write<AttackState>(handle))
         {
             write.Value = write.Value with { FightUntilTick = tick.Tick.Value + 300 };
         }

@@ -43,11 +43,9 @@ using CryBits.Simulation.Effects;
 using CryBits.Simulation.Variables;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using ContentVitals = CryBits.Content.Definitions.Vitals;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Dialogues;
 
@@ -184,7 +182,7 @@ internal static class DialogueQuestTestKit
                 Sprite = CoreSystemTestKit.Asset,
                 AllowedGenders = Gender.Unisex,
                 BaseStats = new StatBlock(2, 4, 3, 1, 1),
-                BaseVitals = new ContentVitals(100, 50, 100, 50),
+                BaseVitals = new Content.Definitions.Vitals(100, 50, 100, 50),
                 StartMap = CoreSystemTestKit.Map,
                 StartPosition = new TilePosition(1, 1),
                 StartDirection = Direction.Down,
@@ -486,7 +484,7 @@ internal static class DialogueQuestTestKit
             Sprite = CoreSystemTestKit.Asset,
             Behavior = NpcBehavior.Idle,
             Stats = new StatBlock(1, 1, 1, 1, 1),
-            Vitals = new ContentVitals(10, 0, 10, 0),
+            Vitals = new Content.Definitions.Vitals(10, 0, 10, 0),
             AggroRangeTiles = 0,
             MovementSpeed = 0,
             ExperienceReward = 0,
@@ -603,11 +601,11 @@ internal sealed class DialogueQuestZone
         var position = new Position(placement, tile.ToWorldCenter(), Direction.Right);
 
         World.Add(handle, position);
-        World.Add(handle, new MovementComponent(0, MovementMode.Walk, rules.Movement.WalkUnitsPerTick, Moving: false));
-        World.Add(handle, new VitalsComponent(hp, 50, 100, 50));
+        World.Add(handle, new MovementState(0, MovementMode.Walk, rules.Movement.WalkUnitsPerTick, Moving: false));
+        World.Add(handle, new VitalPools(hp, 50, 100, 50));
         World.Add(handle, new Appearance(default, 0, 0, 0, 0));
         World.Add(handle, new PlayerProfile(FixedString64.From("Hero"), CoreSystemTestKit.ClassId, 0));
-        World.Add(handle, new ProgressionComponent(experience, level, 0, 0, 0, 0, 0, 0));
+        World.Add(handle, new ProgressionState(experience, level, 0, 0, 0, 0, 0, 0));
         World.Add(handle, inventory ?? InventoryState.Empty);
         World.Add(handle, EquipmentState.Empty);
         World.Add(handle, HotbarState.Empty);
@@ -618,7 +616,7 @@ internal sealed class DialogueQuestZone
         World.Add(handle, default(NameStyle));
         World.Add(handle, default(TextValues));
         World.Add(handle, default(QuestLog));
-        World.Add(handle, new CombatComponent(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
+        World.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
 
@@ -646,10 +644,10 @@ internal sealed class DialogueQuestZone
         var position = new Position(placement, tile.ToWorldCenter(), Direction.Right);
 
         World.Add(handle, position);
-        World.Add(handle, new MovementComponent(0, MovementMode.Walk, rules.Movement.WalkUnitsPerTick, Moving: false));
-        World.Add(handle, new VitalsComponent(hp, 0, 10, 0));
+        World.Add(handle, new MovementState(0, MovementMode.Walk, rules.Movement.WalkUnitsPerTick, Moving: false));
+        World.Add(handle, new VitalPools(hp, 0, 10, 0));
         World.Add(handle, new NpcState(definition, EntityHandle.None, -1, 0));
-        World.Add(handle, new CombatComponent(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
+        World.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
         World.Add(handle, default(DialogueSession));

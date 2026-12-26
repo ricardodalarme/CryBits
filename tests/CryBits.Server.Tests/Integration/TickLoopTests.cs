@@ -13,8 +13,6 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Replication;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Zones;
-using GeneratedKeyframeRequest = CryBits.Networking.Messages.KeyframeRequest;
-using GeneratedKeyframeResponse = CryBits.Networking.Messages.KeyframeResponse;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -111,7 +109,7 @@ public sealed class TickLoopTests
                 session,
                 RuntimeHarness.FrameControl(
                     MessageIds.KeyframeRequest,
-                    new GeneratedKeyframeRequest(harness.ZoneId.Value, 0)),
+                    new KeyframeRequest(harness.ZoneId.Value, 0)),
                 sequence: 1,
                 channel: ChannelKind.Control));
 
@@ -136,7 +134,7 @@ public sealed class TickLoopTests
                 out ProtocolDecodeError decodeError),
             decodeError.Detail);
 
-        var response = Assert.IsType<GeneratedKeyframeResponse>(message);
+        var response = Assert.IsType<KeyframeResponse>(message);
         Assert.Equal(harness.ZoneId.Value, response.ZoneId);
 
         SnapshotReadResult keyframe = SnapshotCodec.Read(new ReadOnlySequence<byte>(response.Payload));
@@ -159,7 +157,7 @@ public sealed class TickLoopTests
                 session,
                 RuntimeHarness.FrameControl(
                     MessageIds.KeyframeRequest,
-                    new GeneratedKeyframeRequest(Guid.CreateVersion7(), 0)),
+                    new KeyframeRequest(Guid.CreateVersion7(), 0)),
                 sequence: 1,
                 channel: ChannelKind.Control));
 
@@ -232,7 +230,7 @@ public sealed class TickLoopTests
                 session,
                 RuntimeHarness.FrameControl(
                     MessageIds.KeyframeRequest,
-                    new GeneratedKeyframeRequest(harness.ZoneId.Value, 0)),
+                    new KeyframeRequest(harness.ZoneId.Value, 0)),
                 sequence: 1));
 
         TickResult result = harness.Tick();
@@ -275,7 +273,7 @@ public sealed class TickLoopTests
                 session,
                 RuntimeHarness.FrameControl(
                     MessageIds.KeyframeRequest,
-                    new GeneratedKeyframeRequest(harness.ZoneId.Value, 0)),
+                    new KeyframeRequest(harness.ZoneId.Value, 0)),
                 sequence: 1,
                 channel: ChannelKind.Control));
 

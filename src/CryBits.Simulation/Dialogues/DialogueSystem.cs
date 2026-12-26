@@ -24,8 +24,8 @@ using CryBits.Simulation.Conditions;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Dialogues;
 
@@ -44,8 +44,8 @@ namespace CryBits.Simulation.Dialogues;
         typeof(DialogueSession),
         typeof(QuestLog),
         typeof(InventoryState),
-        typeof(ProgressionComponent),
-        typeof(VitalsComponent),
+        typeof(ProgressionState),
+        typeof(VitalPools),
         typeof(PlayerProfile),
         typeof(EquipmentState),
         typeof(Position),
@@ -471,7 +471,7 @@ public sealed class DialogueSystem : ISystem
         from.Map == to.Map && from.World.DistanceSquared(to.World) <= range * range;
 
     private static bool IsDead(World world, EntityHandle entity) =>
-        world.Has<VitalsComponent>(entity) && world.Read<VitalsComponent>(entity).IsDead;
+        world.Has<VitalPools>(entity) && world.Read<VitalPools>(entity).IsDead;
 
     private static void Reject(in SystemContext context, EntityHandle actor, uint sequence, CommandRejectionReason reason) =>
         context.Events?.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));

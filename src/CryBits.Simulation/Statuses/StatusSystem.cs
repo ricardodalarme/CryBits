@@ -12,8 +12,8 @@ using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Statuses;
 
@@ -28,18 +28,18 @@ namespace CryBits.Simulation.Statuses;
         typeof(NpcMind),
         typeof(ActiveStatuses),
         typeof(StatusImmunity),
-        typeof(VitalsComponent),
+        typeof(VitalPools),
         typeof(PlayerProfile),
         typeof(Position),
-        typeof(CombatComponent),
+        typeof(AttackState),
         typeof(DialogueSession),
         typeof(ShopSession),
     ],
     Writes = [
         typeof(ActiveStatuses),
         typeof(StatusImmunity),
-        typeof(VitalsComponent),
-        typeof(CombatComponent),
+        typeof(VitalPools),
+        typeof(AttackState),
     ],
     RunsBefore = [SystemNames.Movement, SystemNames.Aggro, SystemNames.NpcBrain],
     Cadence = 1)]
@@ -118,7 +118,7 @@ public sealed class StatusSystem : ISystem
                 continue;
             }
 
-            var isDead = world.Has<VitalsComponent>(entity) && world.Read<VitalsComponent>(entity).IsDead;
+            var isDead = world.Has<VitalPools>(entity) && world.Read<VitalPools>(entity).IsDead;
             var changed = false;
 
             for (var i = 0; i < ActiveStatuses.Capacity; i++)
@@ -182,12 +182,12 @@ public sealed class StatusSystem : ISystem
         ref ActiveStatuses statuses,
         ref bool statusesChanged)
     {
-        if (!world.Has<VitalsComponent>(target))
+        if (!world.Has<VitalPools>(target))
         {
             return;
         }
 
-        var vitals = world.Read<VitalsComponent>(target);
+        var vitals = world.Read<VitalPools>(target);
         if (vitals.IsDead)
         {
             return;
@@ -232,7 +232,7 @@ public sealed class StatusSystem : ISystem
             }
 
             DamageResolver.ApplyToTarget(world, target, in result, drainShields: false);
-            vitals = world.Read<VitalsComponent>(target);
+            vitals = world.Read<VitalPools>(target);
             FightRules.RecordHit(context.Content, world, context.Tick, casterHandle, target);
             DamageResolver.Emit(context.Events, casterHandle, target, context.Tick.Tick, in result, DamageSource.Effect);
         }
@@ -243,7 +243,7 @@ public sealed class StatusSystem : ISystem
             var nextHp = (int)Math.Min(vitals.MaxHp, (long)vitals.Hp + heal);
             if (nextHp != vitals.Hp)
             {
-                using (var write = world.Write<VitalsComponent>(target))
+                using (var write = world.Write<VitalPools>(target))
                 {
                     write.Value = vitals with { Hp = nextHp };
                 }
@@ -265,7 +265,7 @@ public sealed class StatusSystem : ISystem
             return EntityHandle.None;
         }
 
-        foreach (var handle in world.Query<VitalsComponent>())
+        foreach (var handle in world.Query<VitalPools>())
         {
             if (world.Entities.Key(handle) == key)
             {

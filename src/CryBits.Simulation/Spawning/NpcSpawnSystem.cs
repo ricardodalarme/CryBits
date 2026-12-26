@@ -14,10 +14,9 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Simulation.Scheduling;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
-using SpawnComponent = CryBits.Contracts.Spawning.Spawn;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Spawning;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Spawning;
 
@@ -39,7 +38,7 @@ namespace CryBits.Simulation.Spawning;
 /// again and each tick only examines the placements that are due: the ones that never spawned, are waiting
 /// on a blocked tile, or lost their entity. The index is seeded once from any matching entity already in
 /// the zone and validates every bound owner each tick: the entity must still be alive and still carry
-/// <see cref="NpcState"/> and <see cref="SpawnComponent"/>. Validating the bound owners costs O(bound)
+/// <see cref="NpcState"/> and <see cref="Spawn"/>. Validating the bound owners costs O(bound)
 /// and does not rely on transient change records, so a destruction or component removal that happens
 /// after this system runs in the tick, or a change set cleared at tick end, still frees the placement on
 /// the next tick. A placement has at most one owner; when seeding finds duplicate matching entities, the
@@ -56,7 +55,7 @@ namespace CryBits.Simulation.Spawning;
 /// </para>
 /// <para>
 /// The placement respawn override (ADR-026) is resolved here and stored in
-/// <see cref="SpawnComponent.RespawnSeconds"/>, so the death system schedules the placement's delay rather
+/// <see cref="Spawn.RespawnSeconds"/>, so the death system schedules the placement's delay rather
 /// than the definition's. <see cref="NpcRespawnSystem"/> re-resolves the override defensively when it
 /// restores the NPC.
 /// </para>
@@ -69,19 +68,19 @@ namespace CryBits.Simulation.Spawning;
 [System(
     Name = SystemNames.NpcSpawn,
     Phase = SystemPhase.GlobalDomain,
-    Reads = [typeof(NpcState), typeof(Position), typeof(SpawnComponent)],
+    Reads = [typeof(NpcState), typeof(Position), typeof(Spawn)],
     Writes = [
         typeof(NpcMind),
         typeof(Position),
-        typeof(MovementComponent),
-        typeof(VitalsComponent),
+        typeof(MovementState),
+        typeof(VitalPools),
         typeof(NpcState),
         typeof(Aggro),
-        typeof(CombatComponent),
+        typeof(AttackState),
         typeof(PathFollow),
         typeof(Spellbook),
         typeof(Casting),
-        typeof(SpawnComponent),
+        typeof(Spawn),
         typeof(PlayerProfile),
     ],
     RunsAfter = [SystemNames.GroundItems],
@@ -196,7 +195,7 @@ public sealed class NpcSpawnSystem : ISystem
             var entry = _entries[entryIndex];
             if (handle.IsNone
                 || (entry.Placement.Keeps(entry.Slot, night)
-                    && (!context.Content.Definitions.Npcs.TryGet(world.Read<SpawnComponent>(handle).Definition, out var kind)
+                    && (!context.Content.Definitions.Npcs.TryGet(world.Read<Spawn>(handle).Definition, out var kind)
                         || NpcKit.IsAbout(context, kind, night))))
             {
                 continue;
@@ -294,13 +293,13 @@ public sealed class NpcSpawnSystem : ISystem
 
         foreach (var handle in world.Query<NpcState, Position>())
         {
-            if (!world.Has<SpawnComponent>(handle))
+            if (!world.Has<Spawn>(handle))
             {
                 continue;
             }
 
             var npc = world.Read<NpcState>(handle);
-            var spawn = world.Read<SpawnComponent>(handle);
+            var spawn = world.Read<Spawn>(handle);
             var spawnMap = spawn.SpawnMap.IsEmpty ? world.Read<Position>(handle).Map : spawn.SpawnMap;
             if (!_slots.TryGetValue((spawnMap, npc.SpawnIndex), out var entryIndex))
             {
@@ -335,7 +334,7 @@ public sealed class NpcSpawnSystem : ISystem
             var handle = pair.Key;
             if (!world.Entities.IsAlive(handle)
                 || !world.Has<NpcState>(handle)
-                || !world.Has<SpawnComponent>(handle))
+                || !world.Has<Spawn>(handle))
             {
                 _stale.Add(handle);
             }
@@ -433,7 +432,7 @@ public sealed class NpcSpawnSystem : ISystem
 
         world.Add(
             handle,
-            new SpawnComponent(
+            new Spawn(
                 kind.Id,
                 tile,
                 entry.Placement.RespawnSeconds >= 0 ? entry.Placement.RespawnSeconds : kind.RespawnSeconds,
@@ -457,17 +456,17 @@ public sealed class NpcSpawnSystem : ISystem
         world.Add(handle, position);
         world.Add(
             handle,
-            new MovementComponent(0, MovementMode.Walk, Math.Max(definition.MovementSpeed, 0), Moving: false));
+            new MovementState(0, MovementMode.Walk, Math.Max(definition.MovementSpeed, 0), Moving: false));
         world.Add(
             handle,
-            new VitalsComponent(
+            new VitalPools(
                 definition.Vitals.Hp,
                 definition.Vitals.Mp,
                 definition.Vitals.MaxHp,
                 definition.Vitals.MaxMp));
         world.Add(handle, new NpcState(definition.Id, EntityHandle.None, spawnIndex, 0));
         world.Add(handle, new Aggro(EntityHandle.None, 0, 0));
-        world.Add(handle, new CombatComponent(EntityHandle.None, 0, context.Content.Rules.Combat.AttackCooldownTicks));
+        world.Add(handle, new AttackState(EntityHandle.None, 0, context.Content.Rules.Combat.AttackCooldownTicks));
         world.Add(handle, PathFollow.Empty);
         world.Add(handle, mind);
         if (casts)

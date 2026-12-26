@@ -16,9 +16,8 @@ using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using ItemDefinition = CryBits.Content.Definitions.ItemDefinition;
-using TradeVitals = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Combat;
 
 namespace CryBits.Simulation.Trade;
 
@@ -69,12 +68,12 @@ namespace CryBits.Simulation.Trade;
 [System(
     Phase = SystemPhase.GlobalDomain,
     Reads = [
-        typeof(CombatComponent),
+        typeof(AttackState),
         typeof(EquipmentState),
         typeof(InventoryState),
         typeof(PlayerProfile),
         typeof(Position),
-        typeof(TradeVitals),
+        typeof(VitalPools),
         typeof(ZoneTransfer),
     ],
     Writes = [typeof(InventoryState)],
@@ -567,7 +566,7 @@ public sealed class TradeSystem : ISystem
             return true;
         }
 
-        if (world.Has<TradeVitals>(handle) && world.Read<TradeVitals>(handle).IsDead)
+        if (world.Has<VitalPools>(handle) && world.Read<VitalPools>(handle).IsDead)
         {
             reason = TradeCancelReason.Death;
             return true;
@@ -599,7 +598,7 @@ public sealed class TradeSystem : ISystem
             return false;
         }
 
-        if (world.Has<TradeVitals>(handle) && world.Read<TradeVitals>(handle).IsDead)
+        if (world.Has<VitalPools>(handle) && world.Read<VitalPools>(handle).IsDead)
         {
             reason = CommandRejectionReason.InvalidState;
             return false;

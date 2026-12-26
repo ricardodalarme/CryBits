@@ -7,7 +7,6 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
 
 namespace CryBits.Simulation.Progression;
 
@@ -51,7 +50,7 @@ internal static class LevelRewards
             return;
         }
 
-        var level = world.Read<ProgressionComponent>(handle).Level;
+        var level = world.Read<ProgressionState>(handle).Level;
         var next = pending.Level;
         while (TryFindNext(definition, next, level, out var reward))
         {
@@ -126,7 +125,7 @@ internal static class LevelRewards
 
         if (reward.StatPoints > 0)
         {
-            using var write = world.Write<ProgressionComponent>(handle);
+            using var write = world.Write<ProgressionState>(handle);
             write.Value = write.Value with
             {
                 StatPoints = DerivedVitals.SaturatingAdd(write.Value.StatPoints, reward.StatPoints),

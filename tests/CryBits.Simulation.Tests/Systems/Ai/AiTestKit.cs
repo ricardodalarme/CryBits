@@ -22,10 +22,8 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
 using System.Collections.Immutable;
-using ContentVitals = CryBits.Content.Definitions.Vitals;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
-using SpawnComponent = CryBits.Contracts.Spawning.Spawn;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Spawning;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Ai;
 
@@ -112,7 +110,7 @@ internal static class AiTestKit
                 Sprite = CoreSystemTestKit.Asset,
                 AllowedGenders = Gender.Unisex,
                 BaseStats = new StatBlock(2, 4, 3, 1, 1),
-                BaseVitals = new ContentVitals(100, 50, 100, 50),
+                BaseVitals = new Content.Definitions.Vitals(100, 50, 100, 50),
                 StartMap = Map,
                 StartPosition = new TilePosition(1, 1),
                 StartDirection = Direction.Down,
@@ -165,7 +163,7 @@ internal static class AiTestKit
         Sprite = CoreSystemTestKit.Asset,
         Behavior = behavior,
         Stats = new StatBlock(1, 1, 1, 1, 1),
-        Vitals = new ContentVitals(20, 0, 20, 0),
+        Vitals = new Content.Definitions.Vitals(20, 0, 20, 0),
         AggroRangeTiles = aggroRangeTiles,
         MovementSpeed = speed,
         ExperienceReward = 10,
@@ -272,7 +270,7 @@ internal static class AiTestKit
     /// <summary>Creates an idle movement component centred on a tile.</summary>
     /// <param name="speed">The walking speed to carry on the idle state.</param>
     /// <returns>The idle movement component.</returns>
-    internal static MovementComponent IdleMovement(int speed) => new(0, MovementMode.Walk, speed, Moving: false);
+    internal static MovementState IdleMovement(int speed) => new(0, MovementMode.Walk, speed, Moving: false);
 
     /// <summary>Adds an idle player to the world and indexes it.</summary>
     internal static EntityHandle AddPlayer(AiZone zone, int key, TilePosition tile, int hp = 100) =>
@@ -286,7 +284,7 @@ internal static class AiTestKit
 
         world.Add(handle, position);
         world.Add(handle, IdleMovement(1024));
-        world.Add(handle, new VitalsComponent(hp, 0, 100, 0));
+        world.Add(handle, new VitalPools(hp, 0, 100, 0));
         world.Add(handle, new PlayerProfile(FixedString64.From("Hero"), HeroClass, 0));
         world.Add(handle, new AttackState(EntityHandle.None, 0, 1));
         spatial.Add(handle, position, collidable: false);
@@ -317,12 +315,12 @@ internal static class AiTestKit
 
         world.Add(handle, position);
         world.Add(handle, IdleMovement(64));
-        world.Add(handle, new VitalsComponent(hp, 0, 20, 0));
+        world.Add(handle, new VitalPools(hp, 0, 20, 0));
         world.Add(handle, new NpcState(definition, EntityHandle.None, 0, 0));
         world.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         world.Add(handle, new AttackState(EntityHandle.None, 0, 1));
         world.Add(handle, PathFollow.Empty);
-        world.Add(handle, new SpawnComponent(definition, tile, 2, 0, map ?? Map));
+        world.Add(handle, new Spawn(definition, tile, 2, 0, map ?? Map));
         spatial.Add(handle, position, collidable: false);
         return handle;
     }

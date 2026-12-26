@@ -4,7 +4,7 @@ using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using AssetUse = CryBits.Content.Pipeline.Folders.AssetUse;
+using CryBits.Content.Pipeline.Folders;
 
 namespace CryBits.Editor.Folders;
 

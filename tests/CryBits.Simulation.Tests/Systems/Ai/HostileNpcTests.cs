@@ -10,11 +10,7 @@ using CryBits.Core.Math;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
-using SpawnComponent = CryBits.Contracts.Spawning.Spawn;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
-using CoreStateHasher = CryBits.Simulation.Tests.Systems.Core.StateHasher;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Ai;
 
@@ -90,7 +86,7 @@ public sealed class HostileNpcTests
 
     private static void SetCombatCooldown(CoreZone zone, EntityHandle handle, int cooldown)
     {
-        using var write = zone.World.Write<CombatComponent>(handle);
+        using var write = zone.World.Write<AttackState>(handle);
         write.Value = write.Value with { CooldownTicks = cooldown };
     }
 
@@ -162,7 +158,7 @@ public sealed class HostileNpcTests
                 && damageTicks.Count >= 2
                 && zone.World.Read<Aggro>(npc).Target != player
                 && !zone.World.Read<PathFollow>(npc).Active
-                && !zone.World.Read<MovementComponent>(npc).Moving)
+                && !zone.World.Read<MovementState>(npc).Moving)
             {
                 gaveUp = true;
                 stopPosition = zone.World.Read<Position>(npc).World;
@@ -172,7 +168,7 @@ public sealed class HostileNpcTests
             {
                 stoppedAfterGiveUp = zone.World.Read<Position>(npc).World == stopPosition
                     && !zone.World.Read<PathFollow>(npc).Active
-                    && !zone.World.Read<MovementComponent>(npc).Moving
+                    && !zone.World.Read<MovementState>(npc).Moving
                     && zone.World.Read<Aggro>(npc).Target != player
                     && zone.World.Read<NpcState>(npc).Target == EntityHandle.None;
                 break;
@@ -180,7 +176,7 @@ public sealed class HostileNpcTests
         }
 
         return new ChaseRun(
-            CoreStateHasher.Hash(zone.World),
+            TestStateHasher.Hash(zone.World),
             damageTicks.Count > 0 ? damageTicks[0] : 0,
             damageTicks.Count > 1 ? damageTicks[1] : 0,
             [.. damageAmounts],
@@ -256,8 +252,8 @@ public sealed class HostileNpcTests
                     Position position = zone.World.Read<Position>(player);
                     respawnPosition = position.Tile;
                     respawnMap = position.Map;
-                    respawnHp = zone.World.Read<VitalsComponent>(player).Hp;
-                    respawnLedgerCleared = !zone.World.Has<SpawnComponent>(player);
+                    respawnHp = zone.World.Read<VitalPools>(player).Hp;
+                    respawnLedgerCleared = !zone.World.Has<Spawn>(player);
                 }
             }
 
@@ -271,7 +267,7 @@ public sealed class HostileNpcTests
         }
 
         return new KillRun(
-            CoreStateHasher.Hash(zone.World),
+            TestStateHasher.Hash(zone.World),
             killed,
             respawned,
             deathTick,

@@ -3,8 +3,6 @@ using CryBits.Networking.Abstractions;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
-using WireAuthResult = CryBits.Networking.Messages.AuthResult;
-using WireProtocolError = CryBits.Networking.Messages.ProtocolError;
 
 namespace CryBits.Server.Sessions;
 
@@ -110,7 +108,7 @@ public sealed class SessionFrames : ISessionFrames
             characters[slot] = new CharacterSummary(Guid.Empty, string.Empty, Guid.Empty, 0);
         }
 
-        var message = new WireAuthResult(Guid.Empty, [.. characters], errorCode);
+        var message = new AuthResult(Guid.Empty, [.. characters], errorCode);
         return SendPayloadAsync(
             CryBits.Networking.Messages.MessageIds.AuthResult,
             MessageChannel.Control,

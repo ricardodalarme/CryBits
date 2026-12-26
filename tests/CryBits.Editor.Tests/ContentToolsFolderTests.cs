@@ -1,4 +1,3 @@
-using AssetUse = CryBits.Content.Pipeline.Folders.AssetUse;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
@@ -76,7 +75,7 @@ public sealed class ContentToolsFolderTests : IDisposable
         var before = folder.Snapshot.Assets.Items.Select(static asset => asset.Id).ToHashSet();
         var image = Path.Combine(_root, "tiles.png");
         File.WriteAllBytes(image, CryBits.Content.Pipeline.Folders.BlankTileAsset.Png());
-        var texture = folder.Import(image, AssetUse.Tiles).Items.Single(asset => !before.Contains(asset.Id)).Id;
+        var texture = folder.Import(image, Content.Pipeline.Folders.AssetUse.Tiles).Items.Single(asset => !before.Contains(asset.Id)).Id;
         project = ContentProject.Open(game);
         var tilesetId = Guid.Parse("aaaaaaaa-1111-4111-8111-111111111111");
         project.SetLocalization("en", "tileset.test.name", "Test tileset");

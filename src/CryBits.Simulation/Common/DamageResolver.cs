@@ -13,8 +13,8 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Common;
 
@@ -127,7 +127,7 @@ public static class DamageResolver
             return 0;
         }
 
-        var vitals = world.Read<VitalsComponent>(target);
+        var vitals = world.Read<VitalPools>(target);
         var removed = Math.Clamp(result.FinalDamage, 0, Math.Max(0, vitals.Hp));
         // Only healing is capped by the maximum: a hit never lowers hit points beyond its own damage.
         var hitPoints = result.Healing > 0
@@ -135,7 +135,7 @@ public static class DamageResolver
             : vitals.Hp - removed;
         if (hitPoints != vitals.Hp)
         {
-            using var write = world.Write<VitalsComponent>(target);
+            using var write = world.Write<VitalPools>(target);
             write.Value = vitals with { Hp = hitPoints };
         }
 
@@ -189,9 +189,9 @@ public static class DamageResolver
             return attributes.Agility;
         }
 
-        if (world.Has<ProgressionComponent>(handle))
+        if (world.Has<ProgressionState>(handle))
         {
-            return world.Read<ProgressionComponent>(handle).Agility;
+            return world.Read<ProgressionState>(handle).Agility;
         }
 
         if (world.Has<NpcState>(handle)
@@ -204,7 +204,7 @@ public static class DamageResolver
     }
 
     internal static int LevelOf(World world, EntityHandle handle) =>
-        world.Has<ProgressionComponent>(handle) ? Math.Max(1, world.Read<ProgressionComponent>(handle).Level) : 0;
+        world.Has<ProgressionState>(handle) ? Math.Max(1, world.Read<ProgressionState>(handle).Level) : 0;
 
     internal static bool IsBackAttack(World world, EntityHandle attacker, EntityHandle target)
     {
@@ -287,12 +287,12 @@ public static class DamageResolver
     {
         attributes = default;
 
-        if (!world.Has<PlayerProfile>(handle) || !world.Has<ProgressionComponent>(handle))
+        if (!world.Has<PlayerProfile>(handle) || !world.Has<ProgressionState>(handle))
         {
             return false;
         }
 
-        var progression = world.Read<ProgressionComponent>(handle);
+        var progression = world.Read<ProgressionState>(handle);
         var profile = world.Read<PlayerProfile>(handle);
         var equipment = world.Has<EquipmentState>(handle)
             ? world.Read<EquipmentState>(handle)

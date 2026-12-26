@@ -1844,7 +1844,7 @@ public sealed class TickCharacterPersistenceTests
         Assert.NotNull(claim);
     }
 
-    private static CryBits.Server.Characters.CharacterSnapshot SessionSnapshot(CharacterRecord record, EntityKey key)
+    private static CryBits.Server.Characters.SessionCharacter SessionSnapshot(CharacterRecord record, EntityKey key)
     {
         var spawn = CharacterStateMapper.ToSpawn(record, key, accessLevel: 0);
         Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);

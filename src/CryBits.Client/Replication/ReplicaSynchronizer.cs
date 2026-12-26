@@ -250,7 +250,7 @@ public sealed class ReplicaSynchronizer
     /// The request names sequence zero, which is always valid and always forces a keyframe. Use it after
     /// a reconnect, a zone entry, or any event that invalidated the replica.
     /// </remarks>
-    public KeyframeRequest CreateKeyframeRequest() => new(_zone, 0);
+    public KeyframeRequestData CreateKeyframeRequest() => new(_zone, 0);
 
     /// <summary>Switches the zone, resetting every derived table.</summary>
     /// <param name="zone">The zone the session moved to.</param>
@@ -386,7 +386,7 @@ public sealed class ReplicaSynchronizer
         // would refuse again. A zero baseline means exactly that, even when the caller did not force a
         // keyframe: the last applied world sequence is not a baseline the server may encode against.
         uint requested = forceKeyframe || !_baseline.HasBaseline ? 0u : _baseline.Baseline;
-        var request = new KeyframeRequest(_zone, requested);
+        var request = new KeyframeRequestData(_zone, requested);
 
         return new SnapshotSyncResult(
             SnapshotApplyStatus.RequiresKeyframe,

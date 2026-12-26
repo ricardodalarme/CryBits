@@ -17,7 +17,7 @@ using CryBits.Simulation.Effects;
 using CryBits.Simulation.Variables;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
-using SimulationWorld = CryBits.Simulation.Ecs.World;
+using CryBits.Simulation.Ecs;
 
 namespace CryBits.Server.Composition;
 
@@ -83,7 +83,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     private readonly ServerModel? _modules;
     private readonly IServiceProvider? _services;
     private readonly ILogger? _logger;
-    private readonly Action<SimulationWorld>? _registerComponents;
+    private readonly Action<Simulation.Ecs.World>? _registerComponents;
 
     /// <summary>Creates the layout for a fixed set of zones.</summary>
     /// <param name="zones">The zone identities to simulate. An empty sequence is refused.</param>
@@ -147,7 +147,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         ILoggerFactory? loggerFactory = null,
         PartyRegistry? partyRegistry = null,
         EffectHandlerRegistry? effectHandlers = null,
-        Action<SimulationWorld>? registerComponents = null,
+        Action<Simulation.Ecs.World>? registerComponents = null,
         ServerModel? modules = null,
         IServiceProvider? services = null,
         IItemHistoryJournal? itemHistory = null,
@@ -371,9 +371,9 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     }
 
     private static void RegisterWorld(
-        SimulationWorld world,
+        Simulation.Ecs.World world,
         ServerModel? modules,
-        Action<SimulationWorld>? registerComponents)
+        Action<Simulation.Ecs.World>? registerComponents)
     {
         if (modules is null)
         {
@@ -424,7 +424,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         PartyRegistry? partyRegistry = null,
         ContentSnapshot? content = null,
         EffectHandlerRegistry? effectHandlers = null,
-        Action<SimulationWorld>? registerComponents = null,
+        Action<Simulation.Ecs.World>? registerComponents = null,
         ServerModel? modules = null,
         IServiceProvider? services = null,
         IItemCustodyJournal? itemCustody = null,
@@ -495,7 +495,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// extraction all read. A missing id is not a startup error but a runtime one, so the layout registers the
     /// full set rather than the subset one system happens to need.
     /// </remarks>
-    public static void RegisterComponents(SimulationWorld world)
+    public static void RegisterComponents(Simulation.Ecs.World world)
     {
         ArgumentNullException.ThrowIfNull(world);
         world.Components.RegisterEngineComponents();
@@ -511,12 +511,12 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     private static Func<ContentSnapshot, ZoneState> CreateFactory(
         ZoneId zone,
         ulong worldSeed,
-        Action<SimulationWorld>? registerComponents,
+        Action<Simulation.Ecs.World>? registerComponents,
         ServerModel? modules,
         ZoneCopy? copy) =>
         content =>
         {
-            var world = new SimulationWorld();
+            var world = new Simulation.Ecs.World();
             RegisterWorld(world, modules, registerComponents);
 
             return new ZoneState(
@@ -597,9 +597,9 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         ServerZoneDefinition definition,
         ServerModel? modules,
         ILogger? logger,
-        Action<SimulationWorld>? registerComponents)
+        Action<Simulation.Ecs.World>? registerComponents)
     {
-        var world = new SimulationWorld();
+        var world = new Simulation.Ecs.World();
         RegisterWorld(world, modules, registerComponents);
 
         SystemGraph graph;

@@ -6,7 +6,6 @@ using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Server.Characters;
 using CryBits.Server.Sessions;
-using WireProtocolError = CryBits.Networking.Messages.ProtocolError;
 
 namespace CryBits.Server.Tests.Sessions;
 
@@ -218,7 +217,7 @@ public sealed class SessionActorTests
         actor.TryEnqueue(new SessionMessage.TransportAccepted());
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
 
-        actor.TryEnqueue(new SessionMessage.PeerProtocolError(new WireProtocolError(8, "peer detail")));
+        actor.TryEnqueue(new SessionMessage.PeerProtocolError(new ProtocolError(8, "peer detail")));
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(SessionState.Closed, actor.State);
@@ -320,7 +319,7 @@ public sealed class SessionActorTests
         var payload = sequenceError.Payload.ToArray();
         Assert.Equal(
             (ushort)ProtocolErrorCode.InvalidState,
-            Assert.IsType<WireProtocolError>(Read(MessageIds.ProtocolError, payload)).Code);
+            Assert.IsType<ProtocolError>(Read(MessageIds.ProtocolError, payload)).Code);
 
         // The invalid frame spent its token too, like ingress; refill then accept the next sequence.
         clock.Advance(1_000);
@@ -435,7 +434,7 @@ public sealed class SessionActorTests
         Assert.Equal(0u, decoded.Header.Sequence);
 
         var payload = decoded.Payload.ToArray();
-        var error = (WireProtocolError)Read(MessageIds.ProtocolError, payload);
+        var error = (ProtocolError)Read(MessageIds.ProtocolError, payload);
         Assert.Equal((ushort)8, error.Code);
         Assert.Equal(ChannelKind.Control, frame.Channel);
         Assert.Equal(DeliveryMode.ReliableOrdered, frame.Delivery);

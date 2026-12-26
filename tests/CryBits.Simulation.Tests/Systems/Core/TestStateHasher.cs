@@ -8,11 +8,10 @@ using CryBits.Contracts.Shops;
 using CryBits.Core.Hashing;
 using CryBits.Simulation.Ecs;
 using System.Buffers.Binary;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using SpawnComponent = CryBits.Contracts.Spawning.Spawn;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Spawning;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
 
@@ -24,7 +23,7 @@ namespace CryBits.Simulation.Tests.Systems.Core;
 /// core systems own, in a fixed little-endian layout. It never relies on <see cref="object.GetHashCode"/>
 /// or dictionary order, so two runs of the same scenario compare equal across processes.
 /// </remarks>
-internal static class StateHasher
+internal static class TestStateHasher
 {
     /// <summary>Hashes the authoritative component state of a world.</summary>
     /// <param name="world">The world to hash.</param>
@@ -49,9 +48,9 @@ internal static class StateHasher
                 Int32(bytes, (int)position.Facing);
             }
 
-            if (world.Has<MovementComponent>(handle))
+            if (world.Has<MovementState>(handle))
             {
-                var movement = world.Read<MovementComponent>(handle);
+                var movement = world.Read<MovementState>(handle);
                 Int32(bytes, movement.Heading);
                 Int32(bytes, unchecked((int)movement.Sequence));
                 Int32(bytes, (int)movement.Mode);
@@ -59,18 +58,18 @@ internal static class StateHasher
                 Byte(bytes, movement.Moving ? (byte)1 : (byte)0);
             }
 
-            if (world.Has<VitalsComponent>(handle))
+            if (world.Has<VitalPools>(handle))
             {
-                var vitals = world.Read<VitalsComponent>(handle);
+                var vitals = world.Read<VitalPools>(handle);
                 Int32(bytes, vitals.Hp);
                 Int32(bytes, vitals.Mp);
                 Int32(bytes, vitals.MaxHp);
                 Int32(bytes, vitals.MaxMp);
             }
 
-            if (world.Has<CombatComponent>(handle))
+            if (world.Has<AttackState>(handle))
             {
-                var combat = world.Read<CombatComponent>(handle);
+                var combat = world.Read<AttackState>(handle);
                 UInt32(bytes, combat.Target.Index);
                 UInt32(bytes, combat.Target.Generation);
                 Int64(bytes, combat.LastAttackTick);
@@ -90,9 +89,9 @@ internal static class StateHasher
                 Int64(bytes, aggro.LastUpdatedTick);
             }
 
-            if (world.Has<ProgressionComponent>(handle))
+            if (world.Has<ProgressionState>(handle))
             {
-                var progression = world.Read<ProgressionComponent>(handle);
+                var progression = world.Read<ProgressionState>(handle);
                 Int64(bytes, progression.Experience);
                 Int32(bytes, progression.Level);
                 Int32(bytes, progression.StatPoints);
@@ -131,9 +130,9 @@ internal static class StateHasher
                 Int32(bytes, (int)transfer.State);
             }
 
-            if (world.Has<SpawnComponent>(handle))
+            if (world.Has<Spawn>(handle))
             {
-                var spawn = world.Read<SpawnComponent>(handle);
+                var spawn = world.Read<Spawn>(handle);
                 Guid(bytes, spawn.Definition.Value);
                 Int32(bytes, spawn.SpawnTile.X);
                 Int32(bytes, spawn.SpawnTile.Y);

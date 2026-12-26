@@ -140,7 +140,7 @@ public sealed class CharacterSessionPersistence : ICharacterSessionPersistence
 
     /// <inheritdoc />
     public ValueTask<Result> EnqueueAsync(
-        CharacterSnapshot snapshot,
+        SessionCharacter snapshot,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(snapshot);

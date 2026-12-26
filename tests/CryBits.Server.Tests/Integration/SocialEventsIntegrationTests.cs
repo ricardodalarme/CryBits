@@ -17,7 +17,7 @@ using CryBits.Core.Collections;
 using CryBits.Core.Math;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
-using VitalPools = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Server.Tests.Integration;
 

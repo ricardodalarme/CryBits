@@ -262,7 +262,7 @@ public sealed class HandshakeCompositionTests
                 CharacterStateMapper.ToSpawn(_record, new EntityKey(_record.Id), accessLevel, _party));
 
         public Task<Result<CharacterRecord>> SaveAsync(
-            CryBits.Server.Characters.CharacterSnapshot snapshot,
+            CryBits.Server.Characters.SessionCharacter snapshot,
             CancellationToken cancellationToken = default) =>
             Task.FromResult(Result<CharacterRecord>.Fail(CharacterErrors.MissingStateError("unsupported")));
     }

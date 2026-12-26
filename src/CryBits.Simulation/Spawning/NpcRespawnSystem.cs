@@ -13,10 +13,8 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Simulation.Scheduling;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
-using SpawnComponent = CryBits.Contracts.Spawning.Spawn;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Spawning;
 
@@ -33,14 +31,14 @@ namespace CryBits.Simulation.Spawning;
 /// schedule a fresh respawn.
 /// </para>
 /// <para>
-/// Player entities are skipped explicitly: the shared <see cref="SpawnComponent"/> is also the player
+/// Player entities are skipped explicitly: the shared <see cref="Spawn"/> is also the player
 /// death ledger, and only <see cref="Death.DeathSystem"/> may consume it. An entity without
 /// <see cref="NpcState"/> is never touched here.
 /// </para>
 /// <para>
 /// A respawn never commits onto an occupied or statically blocked tile. The preferred map and tile come
-/// from the spawn binding (<see cref="SpawnComponent.SpawnMap"/> and
-/// <see cref="SpawnComponent.SpawnTile"/>), not from the corpse, so a cross-map death returns the NPC to
+/// from the spawn binding (<see cref="Spawn.SpawnMap"/> and
+/// <see cref="Spawn.SpawnTile"/>), not from the corpse, so a cross-map death returns the NPC to
 /// its authored spawn map. The tile is validated against the pinned map content and the zone spatial index
 /// excluding the respawning entity; if it is unavailable, the fixed cardinal neighbours are tried in
 /// order, and if none is free the respawn is deferred to the next tick without restoring vitals or moving
@@ -57,21 +55,21 @@ namespace CryBits.Simulation.Spawning;
     Phase = SystemPhase.PostSimulation,
     Reads = [
         typeof(NpcState),
-        typeof(VitalsComponent),
+        typeof(VitalPools),
         typeof(Position),
-        typeof(SpawnComponent),
+        typeof(Spawn),
         typeof(PlayerProfile),
     ],
     Writes = [
         typeof(NpcState),
-        typeof(VitalsComponent),
+        typeof(VitalPools),
         typeof(Position),
-        typeof(MovementComponent),
+        typeof(MovementState),
         typeof(PathFollow),
         typeof(Aggro),
-        typeof(CombatComponent),
+        typeof(AttackState),
         typeof(ZoneTransfer),
-        typeof(SpawnComponent),
+        typeof(Spawn),
         typeof(NpcMind),
         typeof(Spellbook),
     ],
@@ -88,7 +86,7 @@ public sealed class NpcRespawnSystem : ISystem
     {
         var world = context.World;
 
-        foreach (var handle in world.Query<NpcState, VitalsComponent>())
+        foreach (var handle in world.Query<NpcState, VitalPools>())
         {
             if (world.Has<PlayerProfile>(handle))
             {
@@ -102,15 +100,15 @@ public sealed class NpcRespawnSystem : ISystem
             }
 
             var position = world.Read<Position>(handle);
-            var spawn = world.Has<SpawnComponent>(handle)
-                ? world.Read<SpawnComponent>(handle)
+            var spawn = world.Has<Spawn>(handle)
+                ? world.Read<Spawn>(handle)
                 : default;
 
-            var preferred = world.Has<SpawnComponent>(handle) ? spawn.SpawnTile : position.Tile;
-            var spawnMap = world.Has<SpawnComponent>(handle) && !spawn.SpawnMap.IsEmpty
+            var preferred = world.Has<Spawn>(handle) ? spawn.SpawnTile : position.Tile;
+            var spawnMap = world.Has<Spawn>(handle) && !spawn.SpawnMap.IsEmpty
                 ? spawn.SpawnMap
                 : position.Map;
-            if (world.Has<SpawnComponent>(handle) && Placement(context, spawnMap, npc) is { Radius: > 0 } area)
+            if (world.Has<Spawn>(handle) && Placement(context, spawnMap, npc) is { Radius: > 0 } area)
             {
                 if (NpcKit.AreaTile(
                         context, GetCollision(context), spawnMap, area, handle, (ulong)(uint)handle.Index)
@@ -139,14 +137,14 @@ public sealed class NpcRespawnSystem : ISystem
         World world,
         EntityHandle handle,
         in NpcState npc,
-        in SpawnComponent spawn,
+        in Spawn spawn,
         in Position position,
         MapId spawnMap,
         TilePosition tile)
     {
         // The placement decides again which kind appears, and the kind which version.
         var night = context.Content.Rules.Clock.IsNight(Common.WorldTime.Minute(context));
-        var kind = !world.Has<SpawnComponent>(handle)
+        var kind = !world.Has<Spawn>(handle)
             ? npc.Definition
             : Placement(context, spawnMap, npc) is { } placement
               && NpcKit.Choose(context, placement, night, (ulong)(uint)handle.Index) is { } chosen
@@ -157,10 +155,10 @@ public sealed class NpcRespawnSystem : ISystem
             : null;
         var next = appearing is null ? npc : npc with { Definition = appearing.Id };
 
-        var vitals = world.Read<VitalsComponent>(handle);
+        var vitals = world.Read<VitalPools>(handle);
         var restoredVitals = RestoreVitals(context, next, vitals);
 
-        using (var write = world.Write<VitalsComponent>(handle))
+        using (var write = world.Write<VitalPools>(handle))
         {
             write.Value = restoredVitals;
         }
@@ -173,11 +171,11 @@ public sealed class NpcRespawnSystem : ISystem
 
         SpatialIndexSync.Reconcile(world, context.Spatial, handle, position, restored);
 
-        if (world.Has<MovementComponent>(handle))
+        if (world.Has<MovementState>(handle))
         {
-            var movement = world.Read<MovementComponent>(handle);
-            using var write = world.Write<MovementComponent>(handle);
-            write.Value = new MovementComponent(0, MovementMode.Walk, movement.SpeedUnitsPerTick, Moving: false);
+            var movement = world.Read<MovementState>(handle);
+            using var write = world.Write<MovementState>(handle);
+            write.Value = new MovementState(0, MovementMode.Walk, movement.SpeedUnitsPerTick, Moving: false);
         }
 
         if (world.Has<PathFollow>(handle))
@@ -192,10 +190,10 @@ public sealed class NpcRespawnSystem : ISystem
             write.Value = new Aggro(EntityHandle.None, 0, 0);
         }
 
-        if (world.Has<CombatComponent>(handle))
+        if (world.Has<AttackState>(handle))
         {
-            using var write = world.Write<CombatComponent>(handle);
-            write.Value = new CombatComponent(EntityHandle.None, 0, 0);
+            using var write = world.Write<AttackState>(handle);
+            write.Value = new AttackState(EntityHandle.None, 0, 0);
         }
 
         if (world.Has<ZoneTransfer>(handle) && world.Read<ZoneTransfer>(handle).HasTarget)
@@ -204,10 +202,10 @@ public sealed class NpcRespawnSystem : ISystem
             write.Value = default;
         }
 
-        if (world.Has<SpawnComponent>(handle))
+        if (world.Has<Spawn>(handle))
         {
             var resolved = ResolveRespawnSeconds(context, npc with { Definition = kind }, spawn, spawnMap);
-            using var write = world.Write<SpawnComponent>(handle);
+            using var write = world.Write<Spawn>(handle);
             write.Value = spawn with
             {
                 Definition = kind,
@@ -234,9 +232,9 @@ public sealed class NpcRespawnSystem : ISystem
             write.Value = NpcKit.Book(appearing);
         }
 
-        if (appearing is not null && world.Has<MovementComponent>(handle))
+        if (appearing is not null && world.Has<MovementState>(handle))
         {
-            using var write = world.Write<MovementComponent>(handle);
+            using var write = world.Write<MovementState>(handle);
             write.Value = write.Value with { SpeedUnitsPerTick = Math.Max(appearing.MovementSpeed, 0) };
         }
 
@@ -249,17 +247,17 @@ public sealed class NpcRespawnSystem : ISystem
     }
 
     /// <summary>Resolves the full vital pool of the definition, keeping the current pool when it is unknown.</summary>
-    private static VitalsComponent RestoreVitals(
+    private static VitalPools RestoreVitals(
         in SystemContext context,
         in NpcState npc,
-        in VitalsComponent current)
+        in VitalPools current)
     {
         if (!context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition))
         {
             return current with { Hp = current.MaxHp, Mp = current.MaxMp };
         }
 
-        return new VitalsComponent(
+        return new VitalPools(
             definition.Vitals.Hp,
             definition.Vitals.Mp,
             definition.Vitals.MaxHp,
@@ -270,7 +268,7 @@ public sealed class NpcRespawnSystem : ISystem
     private static int ResolveRespawnSeconds(
         in SystemContext context,
         in NpcState npc,
-        in SpawnComponent spawn,
+        in Spawn spawn,
         MapId map)
     {
         if (Placement(context, map, npc) is { } placement

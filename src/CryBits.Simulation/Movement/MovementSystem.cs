@@ -16,8 +16,7 @@ using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Movement;
 
@@ -39,8 +38,8 @@ namespace CryBits.Simulation.Movement;
 [System(
     Name = SystemNames.Movement,
     Phase = SystemPhase.Simulation,
-    Reads = [typeof(Position), typeof(MovementComponent), typeof(PathFollow), typeof(VitalsComponent), typeof(NpcState), typeof(PlayerProfile), typeof(ActiveStatuses), typeof(EventViews)],
-    Writes = [typeof(Position), typeof(MovementComponent), typeof(PathFollow), typeof(ZoneTransfer), typeof(ActiveStatuses)],
+    Reads = [typeof(Position), typeof(MovementState), typeof(PathFollow), typeof(VitalPools), typeof(NpcState), typeof(PlayerProfile), typeof(ActiveStatuses), typeof(EventViews)],
+    Writes = [typeof(Position), typeof(MovementState), typeof(PathFollow), typeof(ZoneTransfer), typeof(ActiveStatuses)],
     Cadence = 1)]
 public sealed class MovementSystem : ISystem
 {
@@ -84,14 +83,14 @@ public sealed class MovementSystem : ISystem
         PromoteWaitingInputs(world);
         ApplyMoveCommands(context, world);
 
-        foreach (var handle in world.Query<Position, MovementComponent>())
+        foreach (var handle in world.Query<Position, MovementState>())
         {
-            var movement = world.Read<MovementComponent>(handle);
-            if ((world.Has<VitalsComponent>(handle) && world.Read<VitalsComponent>(handle).IsDead)
+            var movement = world.Read<MovementState>(handle);
+            if ((world.Has<VitalPools>(handle) && world.Read<VitalPools>(handle).IsDead)
                 || StatusRules.HasRestriction(context.Content, world, handle, CryBits.Content.Definitions.StatusRestriction.CannotMove))
             {
                 // Whoever falls or is held fast is no longer part of a scene.
-                if (world.Has<VitalsComponent>(handle) && world.Read<VitalsComponent>(handle).IsDead)
+                if (world.Has<VitalPools>(handle) && world.Read<VitalPools>(handle).IsDead)
                 {
                     _stage?.Stop(handle);
                 }
@@ -119,9 +118,9 @@ public sealed class MovementSystem : ISystem
 
     private void PromoteWaitingInputs(World world)
     {
-        foreach (var handle in world.Query<Position, MovementComponent>())
+        foreach (var handle in world.Query<Position, MovementState>())
         {
-            var movement = world.Read<MovementComponent>(handle);
+            var movement = world.Read<MovementState>(handle);
             if (movement.NextSequence == 0)
             {
                 continue;
@@ -160,7 +159,7 @@ public sealed class MovementSystem : ISystem
                 continue;
             }
 
-            if (!world.Has<Position>(actor) || !world.Has<MovementComponent>(actor))
+            if (!world.Has<Position>(actor) || !world.Has<MovementState>(actor))
             {
                 Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
                 continue;
@@ -168,16 +167,16 @@ public sealed class MovementSystem : ISystem
 
             // A client sends an input every tick, also while its character lies dead. Refusing each one would
             // flood the player with errors, so it is taken as standing still.
-            var dead = world.Has<VitalsComponent>(actor) && world.Read<VitalsComponent>(actor).IsDead;
+            var dead = world.Has<VitalPools>(actor) && world.Read<VitalPools>(actor).IsDead;
             var heading = dead ? default : command.Heading;
-            var movement = world.Read<MovementComponent>(actor);
+            var movement = world.Read<MovementState>(actor);
             WriteMovement(world, actor, _fed.Add(actor)
                 ? movement with { Heading = heading, Mode = command.Mode, Sequence = command.Sequence, CoastTicks = 0 }
                 : movement with { NextHeading = heading, NextMode = command.Mode, NextSequence = command.Sequence });
         }
     }
 
-    private void WalkInput(in SystemContext context, World world, EntityHandle handle, MovementComponent movement)
+    private void WalkInput(in SystemContext context, World world, EntityHandle handle, MovementState movement)
     {
         if (!_fed.Contains(handle) && movement.Heading != 0)
         {
@@ -213,7 +212,7 @@ public sealed class MovementSystem : ISystem
         WriteMovement(world, handle, movement with { SpeedUnitsPerTick = speed, Moving = moved });
     }
 
-    private void WalkPath(in SystemContext context, World world, EntityHandle handle, MovementComponent movement)
+    private void WalkPath(in SystemContext context, World world, EntityHandle handle, MovementState movement)
     {
         var path = world.Read<PathFollow>(handle);
         if (!path.Active || movement.SpeedUnitsPerTick <= 0)
@@ -262,7 +261,7 @@ public sealed class MovementSystem : ISystem
     }
 
     private void WalkScene(
-        in SystemContext context, World world, EntityHandle handle, MovementComponent movement, in SceneWalk scene)
+        in SystemContext context, World world, EntityHandle handle, MovementState movement, in SceneWalk scene)
     {
         var from = world.Read<Position>(handle).World;
         var x = scene.Target.X - from.X;
@@ -297,7 +296,7 @@ public sealed class MovementSystem : ISystem
         });
     }
 
-    private static void Stop(World world, EntityHandle handle, MovementComponent movement) =>
+    private static void Stop(World world, EntityHandle handle, MovementState movement) =>
         WriteMovement(world, handle, movement with
         {
             Heading = 0,
@@ -371,14 +370,14 @@ public sealed class MovementSystem : ISystem
     }
 
     /// <summary>Writes only a change, so an idle entity is not replicated every tick.</summary>
-    private static void WriteMovement(World world, EntityHandle handle, MovementComponent movement)
+    private static void WriteMovement(World world, EntityHandle handle, MovementState movement)
     {
-        if (world.Read<MovementComponent>(handle) == movement)
+        if (world.Read<MovementState>(handle) == movement)
         {
             return;
         }
 
-        using var write = world.Write<MovementComponent>(handle);
+        using var write = world.Write<MovementState>(handle);
         write.Value = movement;
     }
 

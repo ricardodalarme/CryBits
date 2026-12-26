@@ -16,7 +16,6 @@ using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Simulation.Ecs;
 using System.Collections.Immutable;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
 
 namespace CryBits.Testing.Invariants;
 
@@ -226,7 +225,7 @@ public static class HarnessInvariants
             {
                 var missing = new List<string>(4);
                 AddMissing<Position>(world, handle, missing, "Position");
-                AddMissing<MovementComponent>(world, handle, missing, "Movement");
+                AddMissing<MovementState>(world, handle, missing, "Movement");
                 AddMissing<VitalPools>(world, handle, missing, "Vitals");
                 AddMissing<Appearance>(world, handle, missing, "Appearance");
                 AddMissing<ProgressionState>(world, handle, missing, "Progression");
@@ -242,7 +241,7 @@ public static class HarnessInvariants
             {
                 var missing = new List<string>(4);
                 AddMissing<Position>(world, handle, missing, "Position");
-                AddMissing<MovementComponent>(world, handle, missing, "Movement");
+                AddMissing<MovementState>(world, handle, missing, "Movement");
                 AddMissing<VitalPools>(world, handle, missing, "Vitals");
                 AddMissing<AttackState>(world, handle, missing, "Combat");
                 AddMissing<Aggro>(world, handle, missing, "Aggro");

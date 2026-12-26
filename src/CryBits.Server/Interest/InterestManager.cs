@@ -5,7 +5,7 @@ using CryBits.Networking.Abstractions;
 using CryBits.Server.Sessions;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Zones;
-using SimulationWorld = CryBits.Simulation.Ecs.World;
+using CryBits.Simulation.Ecs;
 
 namespace CryBits.Server.Interest;
 
@@ -93,7 +93,7 @@ public sealed class InterestManager
     /// The zone identity is empty, or the zone is already registered against another world.
     /// </exception>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    public ZoneInterest RegisterZone(ZoneId zone, SimulationWorld world, ZoneSpatialIndex spatial)
+    public ZoneInterest RegisterZone(ZoneId zone, Simulation.Ecs.World world, ZoneSpatialIndex spatial)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(spatial);

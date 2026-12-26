@@ -6,8 +6,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Simulation.Scheduling;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
 
@@ -56,7 +55,7 @@ public sealed class MovementSystemTests
         }
 
         Assert.Equal(1 + MovementSystem.MaxCoastTicks, moves);
-        Assert.False(zone.World.Read<MovementComponent>(player).Moving);
+        Assert.False(zone.World.Read<MovementState>(player).Moving);
     }
 
     /// <summary>A character that dies stops, and the inputs its client keeps sending raise no error.</summary>
@@ -67,7 +66,7 @@ public sealed class MovementSystemTests
         var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         zone.AddCommand(new MoveCommand(player, 1, East, MovementMode.Walk));
         zone.RunPhase(SystemPhase.Simulation, 1);
-        using (var write = zone.World.Write<VitalsComponent>(player))
+        using (var write = zone.World.Write<VitalPools>(player))
         {
             write.Value = write.Value with { Hp = 0 };
         }
@@ -83,7 +82,7 @@ public sealed class MovementSystemTests
         }
 
         Assert.Equal(before, Where(zone, player));
-        Assert.False(zone.World.Read<MovementComponent>(player).Moving);
+        Assert.False(zone.World.Read<MovementState>(player).Moving);
     }
 
     /// <summary>Arriving on a warp tile that leads back does not bounce the character.</summary>

@@ -11,7 +11,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
-using EntityKind = CryBits.Contracts.Common.EntityKind;
+using CryBits.Contracts.Common;
 
 namespace CryBits.Client.Tests.Screens.Boss;
 

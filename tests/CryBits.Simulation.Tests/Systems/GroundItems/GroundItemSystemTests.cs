@@ -18,7 +18,7 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
 using CryBits.Simulation.Tests.Systems.Inventory;
 using System.Collections.Immutable;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.GroundItems;
 
@@ -627,8 +627,8 @@ public sealed class GroundItemSystemTests
     /// <summary>Marks a fixture NPC dead without running the death system.</summary>
     private static void Kill(GroundZone zone, EntityHandle npc)
     {
-        using var write = zone.World.Write<VitalsComponent>(npc);
-        write.Value = zone.World.Read<VitalsComponent>(npc) with { Hp = 0 };
+        using var write = zone.World.Write<VitalPools>(npc);
+        write.Value = zone.World.Read<VitalPools>(npc) with { Hp = 0 };
     }
 
     /// <summary>What the editor's test roll shows is what real kills give.</summary>

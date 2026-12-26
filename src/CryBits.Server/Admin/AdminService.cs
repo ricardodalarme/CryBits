@@ -50,7 +50,7 @@ public sealed record AdminCommand(
 /// </summary>
 /// <param name="Message">A human-readable summary.</param>
 /// <param name="Values">Structured values for a CLI or an HTTP client.</param>
-public sealed record AdminCommandResult(
+public sealed record AdminResult(
     string Message,
     IReadOnlyDictionary<string, string> Values)
 {
@@ -212,7 +212,7 @@ public interface IAdminService
     /// <param name="command">The command.</param>
     /// <param name="cancellationToken">Cancels the command.</param>
     /// <returns>The result, or a stable failure.</returns>
-    Task<Result<AdminCommandResult>> ExecuteAsync(
+    Task<Result<AdminResult>> ExecuteAsync(
         AdminCommand command,
         CancellationToken cancellationToken = default);
 }
@@ -309,7 +309,7 @@ public sealed class AdminService : IAdminService
     }
 
     /// <inheritdoc />
-    public async Task<Result<AdminCommandResult>> ExecuteAsync(
+    public async Task<Result<AdminResult>> ExecuteAsync(
         AdminCommand command,
         CancellationToken cancellationToken = default)
     {
@@ -333,7 +333,7 @@ public sealed class AdminService : IAdminService
                     role,
                     "invalid",
                     AdminErrors.InvalidArguments,
-                    Result<AdminCommandResult>.Fail(AdminErrors.InvalidArgumentsError(message)),
+                    Result<AdminResult>.Fail(AdminErrors.InvalidArgumentsError(message)),
                     cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -345,7 +345,7 @@ public sealed class AdminService : IAdminService
                     role,
                     "invalid",
                     AdminErrors.InvalidArguments,
-                    Result<AdminCommandResult>.Fail(AdminErrors.InvalidArgumentsError(command.ArgumentError)),
+                    Result<AdminResult>.Fail(AdminErrors.InvalidArgumentsError(command.ArgumentError)),
                     cancellationToken)
                 .ConfigureAwait(false);
         }
@@ -364,14 +364,14 @@ public sealed class AdminService : IAdminService
                     role,
                     "denied",
                     authorized.Error.Code,
-                    Result<AdminCommandResult>.Fail(authorized.Error),
+                    Result<AdminResult>.Fail(authorized.Error),
                     cancellationToken)
                 .ConfigureAwait(false);
         }
 
         using var activity = _telemetry?.StartAdminActivity(name, command.RequestedBy);
 
-        Result<AdminCommandResult> result;
+        Result<AdminResult> result;
         try
         {
             result = await ExecuteAuthorizedAsync(name, command, cancellationToken).ConfigureAwait(false);
@@ -387,7 +387,7 @@ public sealed class AdminService : IAdminService
                 "Admin command {Command} requested by {Requester} threw.",
                 name,
                 command.RequestedBy);
-            result = Result<AdminCommandResult>.Fail(
+            result = Result<AdminResult>.Fail(
                 AdminErrors.PersistenceFailedError("The command failed unexpectedly."));
         }
 
@@ -417,24 +417,24 @@ public sealed class AdminService : IAdminService
         return result;
     }
 
-    private async Task<Result<AdminCommandResult>> AuditFailureAwareAsync(
+    private async Task<Result<AdminResult>> AuditFailureAwareAsync(
         AdminCommand command,
         AdminRole role,
         string outcome,
         string errorCode,
-        Result<AdminCommandResult> result,
+        Result<AdminResult> result,
         CancellationToken cancellationToken)
     {
         Result audited = await AuditAsync(command, role, outcome, errorCode, cancellationToken).ConfigureAwait(false);
         if (audited.IsFailure && result.IsSuccess)
         {
-            return Result<AdminCommandResult>.Fail(audited.Error);
+            return Result<AdminResult>.Fail(audited.Error);
         }
 
         return result;
     }
 
-    private async Task<Result<AdminCommandResult>> ExecuteAuthorizedAsync(
+    private async Task<Result<AdminResult>> ExecuteAuthorizedAsync(
         string name,
         AdminCommand command,
         CancellationToken cancellationToken)
@@ -442,9 +442,9 @@ public sealed class AdminService : IAdminService
         switch (name.ToLowerInvariant())
         {
             case "status":
-                return Result<AdminCommandResult>.Ok(Status());
+                return Result<AdminResult>.Ok(Status());
             case "sessions":
-                return Result<AdminCommandResult>.Ok(Sessions());
+                return Result<AdminResult>.Ok(Sessions());
             case "reset-account":
                 return await ResetAccountAsync(command, cancellationToken).ConfigureAwait(false);
             case "kick":
@@ -472,23 +472,23 @@ public sealed class AdminService : IAdminService
             case "step":
                 return await StepAsync(command, cancellationToken).ConfigureAwait(false);
             default:
-                return Result<AdminCommandResult>.Fail(AdminErrors.UnknownCommandError(command.Name));
+                return Result<AdminResult>.Fail(AdminErrors.UnknownCommandError(command.Name));
         }
     }
 
-    private async Task<Result<AdminCommandResult>> ResetAccountAsync(
+    private async Task<Result<AdminResult>> ResetAccountAsync(
         AdminCommand command,
         CancellationToken cancellationToken)
     {
         if (_recovery is null)
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.InvalidArgumentsError("Account recovery is not configured."));
         }
 
         if (command.Arguments.Count != 1 || string.IsNullOrWhiteSpace(command.Arguments[0]))
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.InvalidArgumentsError("Usage: reset-account <username>."));
         }
 
@@ -496,7 +496,7 @@ public sealed class AdminService : IAdminService
         if (await FindAccountAsync(username, cancellationToken).ConfigureAwait(false) is { } account
             && CheckRank(command, account.Id, AdminPermissions.RoleFor(account.Access)) is { IsFailure: true } refused)
         {
-            return Result<AdminCommandResult>.Fail(refused.Error);
+            return Result<AdminResult>.Fail(refused.Error);
         }
 
         var issued = await _recovery
@@ -504,7 +504,7 @@ public sealed class AdminService : IAdminService
             .ConfigureAwait(false);
         if (issued.IsFailure)
         {
-            return Result<AdminCommandResult>.Fail(issued.Error);
+            return Result<AdminResult>.Fail(issued.Error);
         }
 
         _logger.LogInformation(
@@ -517,17 +517,17 @@ public sealed class AdminService : IAdminService
             ["resetToken"] = issued.Value.ResetToken,
             ["expiresAt"] = issued.Value.ExpiresAt.ToString("O", CultureInfo.InvariantCulture),
         };
-        return Result<AdminCommandResult>.Ok(
-            new AdminCommandResult(
+        return Result<AdminResult>.Ok(
+            new AdminResult(
                 $"Issued a single-use reset token for '{username}'. The player uses it to set a new password.",
                 values));
     }
 
-    private Result<AdminCommandResult> Kick(AdminCommand command)
+    private Result<AdminResult> Kick(AdminCommand command)
     {
         if (command.Arguments.Count is < 1 or > 2 || string.IsNullOrWhiteSpace(command.Arguments[0]))
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.InvalidArgumentsError("Usage: kick <player> [reason]."));
         }
 
@@ -541,7 +541,7 @@ public sealed class AdminService : IAdminService
             if (MatchesKick(actor, target, accountId)
                 && CheckRank(command, actor.AccountId, AdminPermissions.RoleFor(actor.AccessLevel)) is { IsFailure: true } refused)
             {
-                return Result<AdminCommandResult>.Fail(refused.Error);
+                return Result<AdminResult>.Fail(refused.Error);
             }
         }
 
@@ -563,7 +563,7 @@ public sealed class AdminService : IAdminService
 
         if (disconnected == 0)
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.NotFoundError($"No online player matches '{target}'."));
         }
 
@@ -577,23 +577,23 @@ public sealed class AdminService : IAdminService
             values["reason"] = reason;
         }
 
-        return Result<AdminCommandResult>.Ok(
-            new AdminCommandResult($"Kicked {disconnected} session(s) matching '{target}'.", values));
+        return Result<AdminResult>.Ok(
+            new AdminResult($"Kicked {disconnected} session(s) matching '{target}'.", values));
     }
 
-    private async Task<Result<AdminCommandResult>> BanAsync(
+    private async Task<Result<AdminResult>> BanAsync(
         AdminCommand command,
         CancellationToken cancellationToken)
     {
         if (command.Arguments.Count is < 1 or > 2 || string.IsNullOrWhiteSpace(command.Arguments[0]))
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.InvalidArgumentsError("Usage: ban <account|character|address> [reason]."));
         }
 
         if (_bans is null)
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.UnavailableError("Ban persistence is not configured."));
         }
 
@@ -601,13 +601,13 @@ public sealed class AdminService : IAdminService
         var resolved = await ResolveBanTargetAsync(rawTarget, cancellationToken).ConfigureAwait(false);
         if (resolved.IsFailure)
         {
-            return Result<AdminCommandResult>.Fail(resolved.Error);
+            return Result<AdminResult>.Fail(resolved.Error);
         }
 
         var ranked = await CheckRankAsync(command, resolved.Value, cancellationToken).ConfigureAwait(false);
         if (ranked.IsFailure)
         {
-            return Result<AdminCommandResult>.Fail(ranked.Error);
+            return Result<AdminResult>.Fail(ranked.Error);
         }
 
         var reason = command.Arguments.Count > 1
@@ -618,7 +618,7 @@ public sealed class AdminService : IAdminService
             .ConfigureAwait(false);
         if (stored.IsFailure)
         {
-            return Result<AdminCommandResult>.Fail(stored.Error);
+            return Result<AdminResult>.Fail(stored.Error);
         }
 
         var disconnected = DisconnectBanned(resolved.Value);
@@ -629,25 +629,25 @@ public sealed class AdminService : IAdminService
             ["target"] = resolved.Value.Key,
             ["disconnected"] = disconnected.ToString(CultureInfo.InvariantCulture),
         };
-        return Result<AdminCommandResult>.Ok(
-            new AdminCommandResult(
+        return Result<AdminResult>.Ok(
+            new AdminResult(
                 $"Banned {resolved.Value.Kind.ToString().ToLowerInvariant()} '{resolved.Value.Key}' and disconnected {disconnected} session(s).",
                 values));
     }
 
-    private async Task<Result<AdminCommandResult>> UnbanAsync(
+    private async Task<Result<AdminResult>> UnbanAsync(
         AdminCommand command,
         CancellationToken cancellationToken)
     {
         if (command.Arguments.Count != 1 || string.IsNullOrWhiteSpace(command.Arguments[0]))
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.InvalidArgumentsError("Usage: unban <account|character|address>."));
         }
 
         if (_bans is null)
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.UnavailableError("Ban persistence is not configured."));
         }
 
@@ -655,7 +655,7 @@ public sealed class AdminService : IAdminService
         var resolved = await ResolveBanTargetForUnbanAsync(rawTarget, cancellationToken).ConfigureAwait(false);
         if (resolved.IsFailure)
         {
-            return Result<AdminCommandResult>.Fail(resolved.Error);
+            return Result<AdminResult>.Fail(resolved.Error);
         }
 
         var removed = await _bans
@@ -663,7 +663,7 @@ public sealed class AdminService : IAdminService
             .ConfigureAwait(false);
         if (removed.IsFailure)
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 removed.Error.Code == BanErrors.NotFound ? AdminErrors.NotFoundError(removed.Error.Message) : removed.Error);
         }
 
@@ -672,26 +672,26 @@ public sealed class AdminService : IAdminService
             ["kind"] = resolved.Value.Kind.ToString(),
             ["target"] = resolved.Value.Key,
         };
-        return Result<AdminCommandResult>.Ok(
-            new AdminCommandResult(
+        return Result<AdminResult>.Ok(
+            new AdminResult(
                 $"Removed the {resolved.Value.Kind.ToString().ToLowerInvariant()} ban for '{resolved.Value.Key}'.",
                 values));
     }
 
-    private async Task<Result<AdminCommandResult>> MuteAsync(
+    private async Task<Result<AdminResult>> MuteAsync(
         AdminCommand command,
         bool muted,
         CancellationToken cancellationToken)
     {
         if (command.Arguments.Count != 1 || string.IsNullOrWhiteSpace(command.Arguments[0]))
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.InvalidArgumentsError(muted ? "Usage: mute <player>." : "Usage: unmute <player>."));
         }
 
         if (_moderation is null)
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.UnavailableError("Moderation state is not configured."));
         }
 
@@ -702,7 +702,7 @@ public sealed class AdminService : IAdminService
             ?? (await FindAccountAsync(target, cancellationToken).ConfigureAwait(false))?.Id;
         if (accountId is not { } id)
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.NotFoundError($"No online player or account matches '{target}'."));
         }
 
@@ -710,7 +710,7 @@ public sealed class AdminService : IAdminService
             .ConfigureAwait(false);
         if (ranked.IsFailure)
         {
-            return Result<AdminCommandResult>.Fail(ranked.Error);
+            return Result<AdminResult>.Fail(ranked.Error);
         }
 
         var wasMuted = _moderation.IsMuted(id);
@@ -720,7 +720,7 @@ public sealed class AdminService : IAdminService
             var account = await scope.Accounts.GetAsync(id, cancellationToken).ConfigureAwait(false);
             if (account.IsFailure)
             {
-                return Result<AdminCommandResult>.Fail(
+                return Result<AdminResult>.Fail(
                     AdminErrors.PersistenceFailedError($"The account could not be read: {account.Error.Code}."));
             }
 
@@ -738,7 +738,7 @@ public sealed class AdminService : IAdminService
                     .ConfigureAwait(false);
                 if (stored.IsFailure)
                 {
-                    return Result<AdminCommandResult>.Fail(
+                    return Result<AdminResult>.Fail(
                         AdminErrors.PersistenceFailedError($"The mute could not be stored: {stored.Error.Code}."));
                 }
             }
@@ -753,7 +753,7 @@ public sealed class AdminService : IAdminService
             _moderation.Unmute(id);
             if (!wasMuted)
             {
-                return Result<AdminCommandResult>.Fail(AdminErrors.NotFoundError($"'{target}' is not muted."));
+                return Result<AdminResult>.Fail(AdminErrors.NotFoundError($"'{target}' is not muted."));
             }
         }
 
@@ -763,8 +763,8 @@ public sealed class AdminService : IAdminService
             ["account"] = id.ToString("D"),
             ["muted"] = muted.ToString(CultureInfo.InvariantCulture),
         };
-        return Result<AdminCommandResult>.Ok(
-            new AdminCommandResult((muted ? "Muted " : "Unmuted ") + $"the account of '{target}'.", values));
+        return Result<AdminResult>.Ok(
+            new AdminResult((muted ? "Muted " : "Unmuted ") + $"the account of '{target}'.", values));
     }
 
     /// <summary>Refuses a command against someone of an equal or higher role than the requester.</summary>
@@ -841,7 +841,7 @@ public sealed class AdminService : IAdminService
         _ => false,
     };
 
-    private Result<AdminCommandResult> Teleport(AdminCommand command)
+    private Result<AdminResult> Teleport(AdminCommand command)
     {
         if (command.Arguments.Count != 4
             || string.IsNullOrWhiteSpace(command.Arguments[0])
@@ -852,13 +852,13 @@ public sealed class AdminService : IAdminService
             || x < 0
             || y < 0)
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.InvalidArgumentsError("Usage: teleport <player> <map> <x> <y>."));
         }
 
         if (_teleports is null)
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.UnavailableError("The teleport queue is not configured."));
         }
 
@@ -866,14 +866,14 @@ public sealed class AdminService : IAdminService
         var content = _content?.Snapshot;
         if (content is null || !content.Maps.TryGet(mapId, out var map))
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.InvalidArgumentsError($"The map '{mapGuid:D}' is not part of the live content."));
         }
 
         var tile = new CryBits.Core.Math.TilePosition(x, y);
         if (!map.Definition.Contains(tile))
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.InvalidArgumentsError($"The tile ({x}, {y}) is outside map '{mapGuid:D}'."));
         }
 
@@ -882,14 +882,14 @@ public sealed class AdminService : IAdminService
                 tile.ToWorldCenter(),
                 CharacterBody.Box))
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.InvalidArgumentsError(
                     $"The destination tile ({x}, {y}) on map '{mapGuid:D}' is blocked."));
         }
 
         if (_world.FindZone(map.Definition.Zone) is null)
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.NotFoundError($"The zone '{map.Definition.Zone}' is not simulated."));
         }
 
@@ -902,7 +902,7 @@ public sealed class AdminService : IAdminService
             if (MatchesPlayer(actor, target, accountId)
                 && CheckRank(command, actor.AccountId, AdminPermissions.RoleFor(actor.AccessLevel)) is { IsFailure: true } refused)
             {
-                return Result<AdminCommandResult>.Fail(refused.Error);
+                return Result<AdminResult>.Fail(refused.Error);
             }
         }
 
@@ -926,7 +926,7 @@ public sealed class AdminService : IAdminService
 
         if (queued == 0)
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.NotFoundError($"No active player matches '{target}'."));
         }
 
@@ -938,26 +938,26 @@ public sealed class AdminService : IAdminService
             ["y"] = y.ToString(CultureInfo.InvariantCulture),
             ["queued"] = queued.ToString(CultureInfo.InvariantCulture),
         };
-        return Result<AdminCommandResult>.Ok(
-            new AdminCommandResult(
+        return Result<AdminResult>.Ok(
+            new AdminResult(
                 $"Queued teleport of {queued} character(s) to map '{mapGuid:D}' at ({x}, {y}); it applies at the next tick.",
                 values));
     }
 
-    private async Task<Result<AdminCommandResult>> AnnounceAsync(
+    private async Task<Result<AdminResult>> AnnounceAsync(
         AdminCommand command,
         CancellationToken cancellationToken)
     {
         if (command.Arguments.Count == 0)
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.InvalidArgumentsError("Usage: announce <message>."));
         }
 
         var text = string.Join(' ', command.Arguments).Trim();
         if (text.Length == 0)
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.InvalidArgumentsError("An announcement message is required."));
         }
 
@@ -977,7 +977,7 @@ public sealed class AdminService : IAdminService
         text = Sanitize(text);
         if (text.Length == 0 || Encoding.UTF8.GetByteCount(text) > FixedString256.Capacity)
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.InvalidArgumentsError(
                     $"An announcement must be 1 to {FixedString256.Capacity} UTF-8 bytes of text."));
         }
@@ -989,7 +989,7 @@ public sealed class AdminService : IAdminService
                 new ServerNotice(text),
                 payload))
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.InvalidArgumentsError("The announcement could not be encoded."));
         }
 
@@ -1021,28 +1021,28 @@ public sealed class AdminService : IAdminService
             ["delivered"] = sent.ToString(CultureInfo.InvariantCulture),
             ["message"] = text,
         };
-        return Result<AdminCommandResult>.Ok(
-            new AdminCommandResult($"Announced to {sent} session(s).", values));
+        return Result<AdminResult>.Ok(
+            new AdminResult($"Announced to {sent} session(s).", values));
     }
 
-    private Result<AdminCommandResult>? RequireDevelopment()
+    private Result<AdminResult>? RequireDevelopment()
     {
         if (!_development)
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.DevelopmentOnlyError("Pausing and stepping are only available on a development server."));
         }
 
         if (_tickControl is null)
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.UnavailableError("The development tick control is not available."));
         }
 
         return null;
     }
 
-    private async Task<Result<AdminCommandResult>> PauseAsync(CancellationToken cancellationToken)
+    private async Task<Result<AdminResult>> PauseAsync(CancellationToken cancellationToken)
     {
         if (RequireDevelopment() is { } refused)
         {
@@ -1050,8 +1050,8 @@ public sealed class AdminService : IAdminService
         }
 
         await _tickControl!.PauseAsync(cancellationToken).ConfigureAwait(false);
-        return Result<AdminCommandResult>.Ok(
-            new AdminCommandResult(
+        return Result<AdminResult>.Ok(
+            new AdminResult(
                 "Development server paused.",
                 new Dictionary<string, string>
                 {
@@ -1059,7 +1059,7 @@ public sealed class AdminService : IAdminService
                 }));
     }
 
-    private Result<AdminCommandResult> Resume()
+    private Result<AdminResult> Resume()
     {
         if (RequireDevelopment() is { } refused)
         {
@@ -1067,8 +1067,8 @@ public sealed class AdminService : IAdminService
         }
 
         _tickControl!.Resume();
-        return Result<AdminCommandResult>.Ok(
-            new AdminCommandResult(
+        return Result<AdminResult>.Ok(
+            new AdminResult(
                 "Development server resumed.",
                 new Dictionary<string, string>
                 {
@@ -1076,7 +1076,7 @@ public sealed class AdminService : IAdminService
                 }));
     }
 
-    private async Task<Result<AdminCommandResult>> StepAsync(
+    private async Task<Result<AdminResult>> StepAsync(
         AdminCommand command,
         CancellationToken cancellationToken)
     {
@@ -1093,13 +1093,13 @@ public sealed class AdminService : IAdminService
                 out var ticks) ||
             ticks <= 0)
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.InvalidArgumentsError("Give the positive number of ticks to step: step <ticks>."));
         }
 
         var last = await _tickControl!.StepAsync(ticks, cancellationToken).ConfigureAwait(false);
-        return Result<AdminCommandResult>.Ok(
-            new AdminCommandResult(
+        return Result<AdminResult>.Ok(
+            new AdminResult(
                 "Development server stepped.",
                 new Dictionary<string, string>
                 {
@@ -1108,15 +1108,15 @@ public sealed class AdminService : IAdminService
                 }));
     }
 
-    private async Task<Result<AdminCommandResult>> SaveAllAsync(CancellationToken cancellationToken)
+    private async Task<Result<AdminResult>> SaveAllAsync(CancellationToken cancellationToken)
     {
         if (_tickPersistence is null)
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.UnavailableError("Character persistence is not configured."));
         }
 
-        var snapshots = new List<CharacterSnapshot>();
+        var snapshots = new List<SessionCharacter>();
         var seen = new HashSet<Guid>();
 
         foreach (var actor in _sessions.Sessions)
@@ -1135,8 +1135,8 @@ public sealed class AdminService : IAdminService
 
         if (snapshots.Count == 0)
         {
-            return Result<AdminCommandResult>.Ok(
-                new AdminCommandResult(
+            return Result<AdminResult>.Ok(
+                new AdminResult(
                     "No active characters to save.",
                     new Dictionary<string, string>(StringComparer.Ordinal)
                     {
@@ -1150,7 +1150,7 @@ public sealed class AdminService : IAdminService
             .ConfigureAwait(false);
         if (!saved.Flushed)
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.SaveFailedError(
                     $"Saved {saved.Requested - saved.Rejected} of {saved.Requested} character snapshot(s) before the deadline; {saved.Pending} still pending."));
         }
@@ -1160,17 +1160,17 @@ public sealed class AdminService : IAdminService
             ["requested"] = saved.Requested.ToString(CultureInfo.InvariantCulture),
             ["rejected"] = saved.Rejected.ToString(CultureInfo.InvariantCulture),
         };
-        return Result<AdminCommandResult>.Ok(
-            new AdminCommandResult(
+        return Result<AdminResult>.Ok(
+            new AdminResult(
                 $"Saved {saved.Requested - saved.Rejected} character snapshot(s).",
                 values));
     }
 
-    private async Task<Result<AdminCommandResult>> ReloadContentAsync(CancellationToken cancellationToken)
+    private async Task<Result<AdminResult>> ReloadContentAsync(CancellationToken cancellationToken)
     {
         if (_contentState is null || _reloadSource is null)
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 AdminErrors.ReloadUnavailableError("Content reload is not configured."));
         }
 
@@ -1178,7 +1178,7 @@ public sealed class AdminService : IAdminService
         var loaded = await _reloadSource.LoadAsync(cancellationToken).ConfigureAwait(false);
         if (loaded.IsFailure)
         {
-            return Result<AdminCommandResult>.Fail(
+            return Result<AdminResult>.Fail(
                 loaded.Error.Code == AdminErrors.ReloadUnavailable
                     ? loaded.Error
                     : AdminErrors.ReloadFailedError(loaded.Error.Message));
@@ -1193,13 +1193,13 @@ public sealed class AdminService : IAdminService
             ["contentReady"] = _contentState.IsContentReady.ToString(CultureInfo.InvariantCulture),
             ["changed"] = (!previous.Equals(current)).ToString(CultureInfo.InvariantCulture),
         };
-        return Result<AdminCommandResult>.Ok(
-            new AdminCommandResult(
+        return Result<AdminResult>.Ok(
+            new AdminResult(
                 $"Reloaded content revision '{current.Value:D}'; it becomes visible to zones at the next tick boundary.",
                 values));
     }
 
-    private AdminCommandResult Status()
+    private AdminResult Status()
     {
         var values = new Dictionary<string, string>(StringComparer.Ordinal)
         {
@@ -1208,10 +1208,10 @@ public sealed class AdminService : IAdminService
             ["contentRevision"] = _world.ContentRevision.Value.ToString("D", CultureInfo.InvariantCulture),
         };
 
-        return new AdminCommandResult("Server status.", values);
+        return new AdminResult("Server status.", values);
     }
 
-    private AdminCommandResult Sessions() =>
+    private AdminResult Sessions() =>
         new(
             $"{_sessions.Count} active session(s).",
             new Dictionary<string, string>(StringComparer.Ordinal)

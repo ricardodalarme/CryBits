@@ -7,7 +7,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Hotbar;
 
@@ -53,7 +53,7 @@ namespace CryBits.Simulation.Hotbar;
         typeof(HotbarState),
         typeof(InventoryState),
         typeof(EquipmentState),
-        typeof(VitalsComponent),
+        typeof(VitalPools),
     ],
     Writes = [typeof(HotbarState)],
     RunsAfter = [SystemNames.VitalsRegen],
@@ -366,7 +366,7 @@ public sealed class HotbarSystem : ISystem
 
     /// <summary>Determines whether the entity is dead.</summary>
     private static bool IsDead(World world, EntityHandle actor) =>
-        world.Has<VitalsComponent>(actor) && world.Read<VitalsComponent>(actor).IsDead;
+        world.Has<VitalPools>(actor) && world.Read<VitalPools>(actor).IsDead;
 
     /// <summary>Emits the structured rejection fact of a command.</summary>
     private static void Reject(

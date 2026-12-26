@@ -8,7 +8,7 @@ using CryBits.Simulation.Shops;
 using CryBits.Content.Definitions;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Inventory;
 
@@ -54,7 +54,7 @@ public sealed class InventorySystemTests
 
         var inventory = zone.World.Read<InventoryState>(player);
         Assert.Equal(1, inventory.GetSlot(0).Amount);
-        Assert.Equal(new VitalsComponent(70, 20, 100, 50), zone.World.Read<VitalsComponent>(player));
+        Assert.Equal(new VitalPools(70, 20, 100, 50), zone.World.Read<VitalPools>(player));
 
         var used = zone.Events<ItemUsedEvent>();
         Assert.Equal(1, used.Length);
@@ -82,7 +82,7 @@ public sealed class InventorySystemTests
         zone.AddCommand(new UseItemCommand(player, 1, 0));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
-        Assert.Equal(new VitalsComponent(100, 50, 100, 50), zone.World.Read<VitalsComponent>(player));
+        Assert.Equal(new VitalPools(100, 50, 100, 50), zone.World.Read<VitalPools>(player));
     }
 
     /// <summary>The experience award reaches the leveling system in the same tick's post phase.</summary>
@@ -210,7 +210,7 @@ public sealed class InventorySystemTests
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.Equal(1, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
-        Assert.Equal(new VitalsComponent(50, 20, 100, 50), zone.World.Read<VitalsComponent>(player));
+        Assert.Equal(new VitalPools(50, 20, 100, 50), zone.World.Read<VitalPools>(player));
         Assert.Equal(2, zone.Events<ItemUsedEvent>().Length);
         Assert.Equal(2, zone.Events<ExperienceAwardedEvent>().Length);
     }

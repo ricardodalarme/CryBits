@@ -5,8 +5,7 @@ using CryBits.Simulation.Ai;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Ai;
 
@@ -186,8 +185,8 @@ public sealed class NpcBrainSystemTests
         first.RunGameplay(300);
         second.RunGameplay(300);
 
-        var firstMovement = first.World.Read<MovementComponent>(firstNpc);
-        var secondMovement = second.World.Read<MovementComponent>(secondNpc);
+        var firstMovement = first.World.Read<MovementState>(firstNpc);
+        var secondMovement = second.World.Read<MovementState>(secondNpc);
 
         Assert.Equal(firstMovement, secondMovement);
         Assert.Equal(first.World.Read<PathFollow>(firstNpc), second.World.Read<PathFollow>(secondNpc));

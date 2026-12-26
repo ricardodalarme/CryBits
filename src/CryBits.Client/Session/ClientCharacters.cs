@@ -4,7 +4,6 @@ using CryBits.Client.Startup;
 using CryBits.Core.Ids;
 using CryBits.Networking.Handshake;
 using CryBits.Networking.Messages;
-using WireCharacterSummary = CryBits.Networking.Messages.CharacterSummary;
 
 namespace CryBits.Client.Session;
 
@@ -20,7 +19,7 @@ public sealed class ClientCharacters
     private readonly ContentCache _cache;
     private readonly ActiveContent _activeContent;
     private readonly ClientReplication _replication;
-    private readonly List<CharacterSummary> _characters = [];
+    private readonly List<AccountCharacter> _characters = [];
 
     internal ClientCharacters(
         ClientLink link,
@@ -225,7 +224,7 @@ public sealed class ClientCharacters
             // A character's entity key is its character identity, which is how the replica names the player.
             _localPlayer.Key = new EntityKey(id);
             _runtime.SetLocalPlayer(_localPlayer.Key);
-            CharacterSummary? selected = _characters.Find(character =>
+            AccountCharacter? selected = _characters.Find(character =>
                 string.Equals(character.Id, id.ToString("D"), StringComparison.OrdinalIgnoreCase));
             if (selected is not null)
             {
@@ -243,15 +242,15 @@ public sealed class ClientCharacters
         }
     }
 
-    internal void Read(IEnumerable<WireCharacterSummary> characters)
+    internal void Read(IEnumerable<CryBits.Networking.Messages.CharacterSummary> characters)
     {
         _characters.Clear();
-        foreach (WireCharacterSummary character in characters)
+        foreach (CryBits.Networking.Messages.CharacterSummary character in characters)
         {
             if (character.CharacterId != Guid.Empty)
             {
                 _characters.Add(
-                    new CharacterSummary(
+                    new AccountCharacter(
                         character.CharacterId.ToString("D"),
                         character.Name,
                         character.Level,

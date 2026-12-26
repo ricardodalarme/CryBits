@@ -17,7 +17,7 @@ using CryBits.Simulation.Conditions;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Shops;
 
@@ -68,7 +68,7 @@ namespace CryBits.Simulation.Shops;
         typeof(Position),
         typeof(NpcState),
         typeof(ZoneTransfer),
-        typeof(VitalsComponent),
+        typeof(VitalPools),
     ],
     Writes = [typeof(InventoryState), typeof(ShopSession)],
     RunsAfter = [SystemNames.Equipment],
@@ -718,7 +718,7 @@ public sealed class ShopSystem : ISystem
 
     /// <summary>Determines whether the entity is dead.</summary>
     private static bool IsDead(World world, EntityHandle actor) =>
-        world.Has<VitalsComponent>(actor) && world.Read<VitalsComponent>(actor).IsDead;
+        world.Has<VitalPools>(actor) && world.Read<VitalPools>(actor).IsDead;
 
     /// <summary>Emits the structured rejection fact of a command.</summary>
     private static void Reject(

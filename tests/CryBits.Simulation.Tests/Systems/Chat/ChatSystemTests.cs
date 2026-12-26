@@ -23,7 +23,7 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Ai;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Chat;
 
@@ -351,7 +351,7 @@ internal sealed class ChatZone
         var position = new Position(AiTestKit.Map, tile.ToWorldCenter(), Direction.Down);
 
         World.Add(handle, position);
-        World.Add(handle, new VitalsComponent(hp, 0, 100, 0));
+        World.Add(handle, new VitalPools(hp, 0, 100, 0));
         World.Add(handle, new PlayerProfile(FixedString64.From(name), CoreSystemTestKit.ClassId, 0));
         World.Add(handle, AiTestKit.IdleMovement(1024));
         Spatial.Add(handle, position, collidable: false);

@@ -38,5 +38,5 @@ public interface ICharacterSessionPersistence
     /// <param name="snapshot">The runtime snapshot captured by the session.</param>
     /// <param name="cancellationToken">Cancels the enqueue.</param>
     /// <returns>Success when the snapshot was queued, or a persistence failure.</returns>
-    ValueTask<Result> EnqueueAsync(CharacterSnapshot snapshot, CancellationToken cancellationToken = default);
+    ValueTask<Result> EnqueueAsync(SessionCharacter snapshot, CancellationToken cancellationToken = default);
 }

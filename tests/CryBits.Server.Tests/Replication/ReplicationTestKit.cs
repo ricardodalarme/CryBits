@@ -24,9 +24,8 @@ using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Zones;
-using ContentVitals = CryBits.Content.Definitions.Vitals;
-using SimulationWorld = CryBits.Simulation.Ecs.World;
-using VitalPools = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Ecs;
 
 namespace CryBits.Server.Tests.Replication;
 
@@ -75,7 +74,7 @@ internal static class ReplicationTestKit
                 Sprite = NpcSprite,
                 Behavior = NpcBehavior.Idle,
                 Stats = StatBlock.Zero,
-                Vitals = new ContentVitals(10, 0, 10, 0),
+                Vitals = new Vitals(10, 0, 10, 0),
                 AggroRangeTiles = 3,
                 MovementSpeed = 32,
                 RespawnSeconds = 5,
@@ -154,7 +153,7 @@ internal static class ReplicationTestKit
     {
         var zone = new ZoneState(
             zoneId ?? ZoneId,
-            new SimulationWorld(),
+            new Simulation.Ecs.World(),
             content ?? NewContent(),
             new ZoneSpatialIndex(),
             worldSeed: 7)
@@ -168,7 +167,7 @@ internal static class ReplicationTestKit
 
     /// <summary>Registers every component the projection can read.</summary>
     /// <param name="world">The world to configure.</param>
-    internal static void RegisterComponents(SimulationWorld world) =>
+    internal static void RegisterComponents(Simulation.Ecs.World world) =>
         world.Components.RegisterEngineComponents();
 
     /// <summary>Builds an authoritative placement on a tile.</summary>

@@ -32,10 +32,9 @@ using CryBits.Simulation.Tests.Domain.History;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Inventory;
 using CryBits.Simulation.Zones;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Domain;
 
@@ -147,16 +146,16 @@ internal sealed class DomainZone
         var rules = Content.Rules;
 
         World.Add(handle, position);
-        World.Add(handle, new MovementComponent(0, MovementMode.Walk, 140, Moving: false));
-        World.Add(handle, new VitalsComponent(hp, 50, 100, 50));
+        World.Add(handle, new MovementState(0, MovementMode.Walk, 140, Moving: false));
+        World.Add(handle, new VitalPools(hp, 50, 100, 50));
         World.Add(handle, new Appearance(default, 0, 0, 0, 0));
         World.Add(handle, new PlayerProfile(CryBits.Core.Collections.FixedString64.From("Hero"), InventoryTestKit.HeroClass, 0));
-        World.Add(handle, new ProgressionComponent(0, 1, 0, 0, 0, 0, 0, 0));
+        World.Add(handle, new ProgressionState(0, 1, 0, 0, 0, 0, 0, 0));
         World.Add(handle, inventory ?? InventoryState.Empty);
         World.Add(handle, equipment ?? EquipmentState.Empty);
         World.Add(handle, hotbar ?? HotbarState.Empty);
         World.Add(handle, session ?? default(ShopSession));
-        World.Add(handle, new CombatComponent(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
+        World.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
         World.Add(handle, default(ZoneTransfer));

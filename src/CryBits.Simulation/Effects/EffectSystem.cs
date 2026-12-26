@@ -25,12 +25,10 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Formulas;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
-using InventoryState = CryBits.Contracts.Inventory.InventoryState;
-using Position = CryBits.Contracts.Movement.Position;
-using ProgressionState = CryBits.Contracts.Progression.ProgressionState;
-using VitalPools = CryBits.Contracts.Vitals.VitalPools;
-using ChatSystemType = CryBits.Simulation.Chat.ChatSystem;
-using DialogueSystemType = CryBits.Simulation.Dialogues.DialogueSystem;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Chat;
+using CryBits.Simulation.Dialogues;
 
 namespace CryBits.Simulation.Effects;
 
@@ -112,8 +110,8 @@ namespace CryBits.Simulation.Effects;
         typeof(PendingLevelReward),
         typeof(Spellbook),
     ],
-    After = [typeof(DialogueSystemType)],
-    Before = [typeof(ChatSystemType)],
+    After = [typeof(DialogueSystem)],
+    Before = [typeof(ChatSystem)],
     Cadence = 1)]
 public sealed class EffectSystem : ISystem
 {

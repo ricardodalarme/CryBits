@@ -8,7 +8,6 @@ using CryBits.Contracts.Spells;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Content.Maps;
 using System.Collections.Immutable;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
@@ -19,8 +18,8 @@ using CryBits.Core.Math;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Tests.Systems.Core;
-using Position = CryBits.Contracts.Movement.Position;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Spells;
 
@@ -143,9 +142,9 @@ public sealed class SpellSystemTests
 
         internal List<VisualCueEvent> Cues { get; } = [];
 
-        internal int Hp(EntityHandle entity) => World.Read<VitalsComponent>(entity).Hp;
+        internal int Hp(EntityHandle entity) => World.Read<VitalPools>(entity).Hp;
 
-        internal int Mp(EntityHandle entity) => World.Read<VitalsComponent>(entity).Mp;
+        internal int Mp(EntityHandle entity) => World.Read<VitalPools>(entity).Mp;
     }
 
     [Fact]
@@ -432,7 +431,7 @@ public sealed class SpellSystemTests
         var field = new Field();
         var alice = field.Caster(1, 2, 2);
         var bruna = field.Caster(2, 2, 3);
-        using (var write = field.World.Write<VitalsComponent>(bruna))
+        using (var write = field.World.Write<VitalPools>(bruna))
         {
             write.Value = write.Value with { Hp = 50 };
         }
@@ -448,7 +447,7 @@ public sealed class SpellSystemTests
         var field = new Field();
         var alice = field.Caster(1, 2, 2);
         var bruna = field.Caster(2, 2, 3);
-        using (var write = field.World.Write<VitalsComponent>(alice))
+        using (var write = field.World.Write<VitalPools>(alice))
         {
             write.Value = write.Value with { Hp = 50 };
         }

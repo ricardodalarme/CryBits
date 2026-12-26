@@ -11,8 +11,8 @@ using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Simulation.Ecs;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Progression;
 
 namespace CryBits.Simulation.Common;
 
@@ -96,8 +96,8 @@ public static class FightRules
             return false;
         }
 
-        return !world.Has<CombatComponent>(target)
-            || world.Read<CombatComponent>(target).ProtectedUntilTick <= tick.Tick.Value;
+        return !world.Has<AttackState>(target)
+            || world.Read<AttackState>(target).ProtectedUntilTick <= tick.Tick.Value;
     }
 
     /// <summary>Whether an NPC cannot be harmed at all: by its definition, or while it walks back.</summary>
@@ -142,8 +142,8 @@ public static class FightRules
     public static bool InCombat(World world, TickContext tick, EntityHandle entity)
     {
         ArgumentNullException.ThrowIfNull(world);
-        return world.Has<CombatComponent>(entity)
-            && world.Read<CombatComponent>(entity).FightUntilTick > tick.Tick.Value;
+        return world.Has<AttackState>(entity)
+            && world.Read<AttackState>(entity).FightUntilTick > tick.Tick.Value;
     }
 
     /// <summary>The tick until which a player is protected when that protection starts now.</summary>
@@ -170,10 +170,10 @@ public static class FightRules
         var seconds = pvp ? rules.PlayerCombatSeconds : rules.CombatSeconds;
         var until = seconds > 0 ? now + ((long)seconds * tick.Rate.Hertz) : 0;
 
-        if (!attacker.IsNone && world.Entities.IsAlive(attacker) && world.Has<CombatComponent>(attacker))
+        if (!attacker.IsNone && world.Entities.IsAlive(attacker) && world.Has<AttackState>(attacker))
         {
-            var state = world.Read<CombatComponent>(attacker);
-            using var write = world.Write<CombatComponent>(attacker);
+            var state = world.Read<AttackState>(attacker);
+            using var write = world.Write<AttackState>(attacker);
             write.Value = state with
             {
                 FightUntilTick = Math.Max(state.FightUntilTick, until),
@@ -183,9 +183,9 @@ public static class FightRules
             };
         }
 
-        if (world.Has<CombatComponent>(target))
+        if (world.Has<AttackState>(target))
         {
-            using var write = world.Write<CombatComponent>(target);
+            using var write = world.Write<AttackState>(target);
             write.Value = write.Value with
             {
                 FightUntilTick = Math.Max(write.Value.FightUntilTick, until),
@@ -198,25 +198,25 @@ public static class FightRules
     internal static void RecordAid(World world, TickContext tick, EntityHandle helper, EntityHandle target)
     {
         if (helper == target || !IsPlayer(world, helper) || !IsPlayer(world, target)
-            || !InCombat(world, tick, target) || !world.Has<CombatComponent>(helper))
+            || !InCombat(world, tick, target) || !world.Has<AttackState>(helper))
         {
             return;
         }
 
-        var until = world.Read<CombatComponent>(target).FightUntilTick;
-        var state = world.Read<CombatComponent>(helper);
-        using var write = world.Write<CombatComponent>(helper);
+        var until = world.Read<AttackState>(target).FightUntilTick;
+        var state = world.Read<AttackState>(helper);
+        using var write = world.Write<AttackState>(helper);
         write.Value = state with { FightUntilTick = Math.Max(state.FightUntilTick, until) };
     }
 
     private static bool IsAggressor(FairPlayRules rules, World world, TickContext tick, EntityHandle entity)
     {
-        if (!world.Has<CombatComponent>(entity))
+        if (!world.Has<AttackState>(entity))
         {
             return false;
         }
 
-        var since = world.Read<CombatComponent>(entity).AggressionTick;
+        var since = world.Read<AttackState>(entity).AggressionTick;
         return since != 0 && tick.Tick.Value - since < (long)rules.PlayerCombatSeconds * tick.Rate.Hertz;
     }
 
@@ -268,14 +268,14 @@ public static class FightRules
 
     private static bool IsUnderLevel(FairPlayRules rules, World world, EntityHandle entity) =>
         rules.ProtectedBelowLevel > 0
-        && world.Has<ProgressionComponent>(entity)
-        && world.Read<ProgressionComponent>(entity).Level < rules.ProtectedBelowLevel;
+        && world.Has<ProgressionState>(entity)
+        && world.Read<ProgressionState>(entity).Level < rules.ProtectedBelowLevel;
 
     private static bool IsTooFarApart(FairPlayRules rules, World world, EntityHandle left, EntityHandle right) =>
         rules.MaxLevelDifference > 0
-        && world.Has<ProgressionComponent>(left)
-        && world.Has<ProgressionComponent>(right)
-        && Math.Abs(world.Read<ProgressionComponent>(left).Level - world.Read<ProgressionComponent>(right).Level)
+        && world.Has<ProgressionState>(left)
+        && world.Has<ProgressionState>(right)
+        && Math.Abs(world.Read<ProgressionState>(left).Level - world.Read<ProgressionState>(right).Level)
             > rules.MaxLevelDifference;
 
     private static bool InSameParty(World world, IPartyQuery? parties, EntityHandle left, EntityHandle right)

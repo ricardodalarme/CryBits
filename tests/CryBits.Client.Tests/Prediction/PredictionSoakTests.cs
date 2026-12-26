@@ -20,9 +20,9 @@ using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using SimWorld = CryBits.Simulation.Ecs.World;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 using CryBits.Simulation.Zones;
+using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Ecs;
 
 namespace CryBits.Client.Tests.Prediction;
 
@@ -70,7 +70,7 @@ public sealed class PredictionSoakTests
     public void Walking_around_obstacles_for_ten_minutes_with_150ms_delay_and_5_percent_loss_needs_no_visible_correction()
     {
         ContentSnapshot content = BuildContent();
-        var world = new SimWorld();
+        var world = new Simulation.Ecs.World();
         RegisterComponents(world);
         var boundary = new BuffersPhaseBoundary(world);
         var spatial = new ZoneSpatialIndex();
@@ -85,7 +85,7 @@ public sealed class PredictionSoakTests
         WorldPosition startWorld = Start.ToWorldCenter();
         world.Add(player, new Position(Map, startWorld, Direction.Down));
         world.Add(player, new MovementState(0, MovementMode.Run, rules.RunUnitsPerTick, Moving: false));
-        world.Add(player, new VitalsComponent(100, 0, 100, 0));
+        world.Add(player, new VitalPools(100, 0, 100, 0));
         world.Add(player, new PlayerProfile(default, ClassId, 0));
 
         var collision = new MapCatalogCollision(content.Maps);
@@ -221,7 +221,7 @@ public sealed class PredictionSoakTests
     {
         const int Ticks = 3 * 60 * Hertz;
         ContentSnapshot content = BuildContent();
-        var world = new SimWorld();
+        var world = new Simulation.Ecs.World();
         RegisterComponents(world);
         var boundary = new BuffersPhaseBoundary(world);
         var spatial = new ZoneSpatialIndex();
@@ -236,7 +236,7 @@ public sealed class PredictionSoakTests
         WorldPosition startWorld = Start.ToWorldCenter();
         world.Add(player, new Position(Map, startWorld, Direction.Down));
         world.Add(player, new MovementState(0, MovementMode.Run, rules.RunUnitsPerTick, Moving: false));
-        world.Add(player, new VitalsComponent(100, 0, 100, 0));
+        world.Add(player, new VitalPools(100, 0, 100, 0));
         world.Add(player, new PlayerProfile(default, ClassId, 0));
 
         var collision = new MapCatalogCollision(content.Maps);
@@ -470,7 +470,7 @@ public sealed class PredictionSoakTests
         return step;
     }
 
-    private static void RegisterComponents(SimWorld world) =>
+    private static void RegisterComponents(Simulation.Ecs.World world) =>
         world.Components.RegisterEngineComponents();
 
     private static ContentSnapshot BuildContent()

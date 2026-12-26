@@ -33,7 +33,7 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using SimulationWorld = CryBits.Simulation.Ecs.World;
+using CryBits.Simulation.Ecs;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -204,7 +204,7 @@ internal sealed class ChatFactProbeSystem : ISystem
     }
 
     /// <summary>Finds the live player whose durable name matches the command target.</summary>
-    private static bool TryResolve(SimulationWorld world, FixedString64 name, out EntityKey key)
+    private static bool TryResolve(Simulation.Ecs.World world, FixedString64 name, out EntityKey key)
     {
         key = EntityKey.Empty;
 

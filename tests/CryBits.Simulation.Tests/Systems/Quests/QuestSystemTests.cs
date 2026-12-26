@@ -17,8 +17,7 @@ using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Dialogues;
 using CryBits.Simulation.Tests.Systems.Inventory;
 using CryBits.Testing.Hashing;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Quests;
 
@@ -112,7 +111,7 @@ public sealed class QuestSystemTests
         zone.AcceptQuest(killer, DialogueQuestTestKit.KillQuest);
         zone.AcceptQuest(aliveMember, DialogueQuestTestKit.KillQuest);
         zone.AcceptQuest(deadMember, DialogueQuestTestKit.KillQuest);
-        using (var write = zone.World.Write<VitalsComponent>(deadMember))
+        using (var write = zone.World.Write<VitalPools>(deadMember))
         {
             write.Value = write.Value with { Hp = 0 };
         }
@@ -230,11 +229,11 @@ public sealed class QuestSystemTests
         var awarded = Assert.Single(zone.Events<ExperienceAwardedEvent>().ToArray());
         Assert.Equal(player, awarded.Entity);
         Assert.Equal(20, awarded.Amount);
-        Assert.Equal(0, zone.World.Read<ProgressionComponent>(player).Experience);
+        Assert.Equal(0, zone.World.Read<ProgressionState>(player).Experience);
         zone.RunPhase(SystemPhase.PostSimulation, 2);
-        Assert.Equal(20, zone.World.Read<ProgressionComponent>(player).Experience);
+        Assert.Equal(20, zone.World.Read<ProgressionState>(player).Experience);
         zone.RunPhase(SystemPhase.PostSimulation, 2);
-        Assert.Equal(20, zone.World.Read<ProgressionComponent>(player).Experience);
+        Assert.Equal(20, zone.World.Read<ProgressionState>(player).Experience);
         Assert.Equal(
             QuestState.Done,
             QuestRules.State(zone.World, zone.Content, player, DialogueQuestTestKit.ItemQuest));
@@ -247,7 +246,7 @@ public sealed class QuestSystemTests
         Choose(zone, player, DialogueQuestTestKit.GreetNode, DialogueQuestTestKit.FinishItemChoice, tick: 4);
         AssertRejected(zone, CommandRejectionReason.InvalidState);
         Assert.Equal(5, DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Gold));
-        Assert.Equal(20, zone.World.Read<ProgressionComponent>(player).Experience);
+        Assert.Equal(20, zone.World.Read<ProgressionState>(player).Experience);
     }
 
     /// <summary>Handing in without enough items is rejected and leaves everything unchanged.</summary>
@@ -274,7 +273,7 @@ public sealed class QuestSystemTests
         Assert.Empty(zone.Events<DialogueShownEvent>().ToArray());
         Assert.True(inventoryBefore.Equals(zone.World.Read<InventoryState>(player)));
         Assert.True(logBefore.Equals(zone.World.Read<QuestLog>(player)));
-        Assert.Equal(0, zone.World.Read<ProgressionComponent>(player).Experience);
+        Assert.Equal(0, zone.World.Read<ProgressionState>(player).Experience);
         Assert.Equal(
             QuestState.Active,
             QuestRules.State(zone.World, zone.Content, player, DialogueQuestTestKit.ItemQuest));
@@ -300,7 +299,7 @@ public sealed class QuestSystemTests
 
         var inventoryBefore = zone.World.Read<InventoryState>(player);
         var logBefore = zone.World.Read<QuestLog>(player);
-        var progressionBefore = zone.World.Read<ProgressionComponent>(player);
+        var progressionBefore = zone.World.Read<ProgressionState>(player);
 
         Interact(zone, player, speaker, tick: 1);
         var greeting = Assert.Single(zone.Events<DialogueShownEvent>().ToArray());
@@ -312,7 +311,7 @@ public sealed class QuestSystemTests
         Assert.Empty(zone.Events<DialogueShownEvent>().ToArray());
         Assert.True(inventoryBefore.Equals(zone.World.Read<InventoryState>(player)));
         Assert.True(logBefore.Equals(zone.World.Read<QuestLog>(player)));
-        Assert.True(progressionBefore.Equals(zone.World.Read<ProgressionComponent>(player)));
+        Assert.True(progressionBefore.Equals(zone.World.Read<ProgressionState>(player)));
         Assert.Equal(0, DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Blade));
         Assert.Equal(0, DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Buckler));
         Assert.Equal(DialogueQuestTestKit.GreetNode, zone.World.Read<DialogueSession>(player).Node);
@@ -375,7 +374,7 @@ public sealed class QuestSystemTests
         var done = log[log.IndexOf(DialogueQuestTestKit.ItemQuest)].Done;
         var state = $"{kills}:{done}:"
             + DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Gold) + ":"
-            + zone.World.Read<ProgressionComponent>(player).Experience;
+            + zone.World.Read<ProgressionState>(player).Experience;
 
         return (CanonicalStateHasher.Hash(zone.World), state);
     }

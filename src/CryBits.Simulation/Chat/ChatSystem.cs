@@ -8,7 +8,7 @@ using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Chat;
 
@@ -68,7 +68,7 @@ namespace CryBits.Simulation.Chat;
 [System(
     Name = SystemNames.Chat,
     Phase = SystemPhase.Simulation,
-    Reads = [typeof(PlayerProfile), typeof(Position), typeof(VitalsComponent), typeof(Appearance)],
+    Reads = [typeof(PlayerProfile), typeof(Position), typeof(VitalPools), typeof(Appearance)],
     RunsAfter = [SystemNames.Movement, SystemNames.Combat, SystemNames.VitalsRegen, SystemNames.Inventory, SystemNames.Equipment],
     Cadence = 1)]
 public sealed class ChatSystem : ISystem
@@ -198,7 +198,7 @@ public sealed class ChatSystem : ISystem
             return false;
         }
 
-        if (world.Has<VitalsComponent>(actor) && world.Read<VitalsComponent>(actor).IsDead)
+        if (world.Has<VitalPools>(actor) && world.Read<VitalPools>(actor).IsDead)
         {
             return false;
         }

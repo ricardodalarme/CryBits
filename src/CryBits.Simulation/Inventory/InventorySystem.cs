@@ -17,8 +17,7 @@ using CryBits.Simulation.Conditions;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Inventory;
 
@@ -33,7 +32,7 @@ namespace CryBits.Simulation.Inventory;
 /// one write scope per touched component and never settles across ticks.
 /// </para>
 /// <para>
-/// A consumable requires a <see cref="VitalsComponent"/> and an authored effect list no longer than the
+/// A consumable requires a <see cref="VitalPools"/> and an authored effect list no longer than the
 /// per-item effect limit; otherwise the use is rejected before anything is removed. When it proceeds it
 /// consumes exactly one unit and forwards its <see cref="ItemDefinition.Effects"/> to
 /// <see cref="Effects.EffectSystem"/> as <see cref="Effects.EffectRequest"/> values in the same tick.
@@ -75,10 +74,10 @@ namespace CryBits.Simulation.Inventory;
         typeof(InventoryState),
         typeof(EquipmentState),
         typeof(Position),
-        typeof(VitalsComponent),
+        typeof(VitalPools),
         typeof(CryBits.Contracts.Combat.AttackState),
         typeof(PlayerProfile),
-        typeof(ProgressionComponent),
+        typeof(ProgressionState),
         typeof(QuestLog),
         typeof(ActiveStatuses),
     ],
@@ -303,7 +302,7 @@ public sealed class InventorySystem : ISystem
         in ItemStack stack,
         ItemDefinition definition)
     {
-        if (!world.Has<VitalsComponent>(command.Actor)
+        if (!world.Has<VitalPools>(command.Actor)
             || definition.Effects.Length > EffectLimits.MaxEffectsPerItem)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
@@ -426,7 +425,7 @@ public sealed class InventorySystem : ISystem
             return false;
         }
 
-        if (world.Has<VitalsComponent>(actor) && world.Read<VitalsComponent>(actor).IsDead)
+        if (world.Has<VitalPools>(actor) && world.Read<VitalPools>(actor).IsDead)
         {
             return false;
         }

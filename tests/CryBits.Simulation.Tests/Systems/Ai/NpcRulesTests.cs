@@ -20,8 +20,7 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Effects;
-using SpawnComponent = CryBits.Contracts.Spawning.Spawn;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Ai;
 
@@ -206,7 +205,7 @@ public sealed class NpcRulesTests
             zone.Boundary.Commands.Clear();
         }
 
-        Assert.Equal(12, zone.World.Read<VitalsComponent>(friend).Hp);
+        Assert.Equal(12, zone.World.Read<VitalPools>(friend).Hp);
     }
 
     [Fact]
@@ -238,7 +237,7 @@ public sealed class NpcRulesTests
         }
 
         Assert.True(zone.World.Read<NpcMind>(guard).Returning);
-        Assert.Equal(20, zone.World.Read<VitalsComponent>(guard).Hp);
+        Assert.Equal(20, zone.World.Read<VitalPools>(guard).Hp);
         Assert.False(FightRules.MayHurt(
             zone.Content, zone.World, zone.Context(tick).Tick, player, guard, null, out var reason));
         Assert.Equal(CommandRejectionReason.TargetProtected, reason);
@@ -262,8 +261,8 @@ public sealed class NpcRulesTests
 
         var npc = Assert.Single(Spawned(zone.World));
         Assert.Equal(Rare, zone.World.Read<NpcState>(npc).Definition);
-        Assert.Equal(AiTestKit.IdleNpc, zone.World.Read<SpawnComponent>(npc).Definition);
-        Assert.Equal(90, zone.World.Read<VitalsComponent>(npc).Hp);
+        Assert.Equal(AiTestKit.IdleNpc, zone.World.Read<Spawn>(npc).Definition);
+        Assert.Equal(90, zone.World.Read<VitalPools>(npc).Hp);
     }
 
     [Fact]
@@ -289,7 +288,7 @@ public sealed class NpcRulesTests
             zone.Boundary.Commands.Clear();
         }
 
-        Assert.True(zone.World.Read<VitalsComponent>(player).Hp < 100);
+        Assert.True(zone.World.Read<VitalPools>(player).Hp < 100);
     }
 
     [Fact]
@@ -333,7 +332,7 @@ public sealed class NpcRulesTests
         zone.World.Add(caster, Casting.Empty);
         var player = AiTestKit.AddPlayer(zone, 2, new TilePosition(3, 2));
         Hurt(zone, player, caster);
-        var full = zone.World.Read<VitalsComponent>(player).Hp;
+        var full = zone.World.Read<VitalPools>(player).Hp;
         var spells = new SpellSystem();
         var effects = new EffectSystem();
 
@@ -352,7 +351,7 @@ public sealed class NpcRulesTests
             }
         }
 
-        Assert.Equal(hit, zone.World.Read<VitalsComponent>(player).Hp < full);
+        Assert.Equal(hit, zone.World.Read<VitalPools>(player).Hp < full);
     }
 
     [Theory]
@@ -425,7 +424,7 @@ public sealed class NpcRulesTests
             npc => npc with { Rules = BehaviorRules.Preset(BehaviorPreset.Brawler), LeashTiles = 3 },
             blocked: static tile => tile.X == 5);
         var guard = Npc(zone, 1, 8, 2);
-        using (var home = zone.World.Write<SpawnComponent>(guard))
+        using (var home = zone.World.Write<Spawn>(guard))
         {
             home.Value = home.Value with { SpawnTile = new TilePosition(2, 2), SpawnMap = AiTestKit.Map };
         }
@@ -469,7 +468,7 @@ public sealed class NpcRulesTests
             npc => npc with { Rules = BehaviorRules.Preset(BehaviorPreset.Brawler), LeashTiles = 3 },
             new NpcPlacement(AiTestKit.IdleNpc, new TilePosition(2, 2)) { NightPosition = new TilePosition(12, 2) });
         var npc = Npc(zone, 1, x, y);
-        using (var home = zone.World.Write<SpawnComponent>(npc))
+        using (var home = zone.World.Write<Spawn>(npc))
         {
             home.Value = home.Value with { SpawnTile = new TilePosition(2, 2), SpawnMap = AiTestKit.Map };
         }
@@ -521,7 +520,7 @@ public sealed class NpcRulesTests
         Hurt(zone, fallen, boss);
         Hurt(zone, fighting, boss);
         {
-            using var write = zone.World.Write<VitalsComponent>(fallen);
+            using var write = zone.World.Write<VitalPools>(fallen);
             write.Value = write.Value with { Hp = 0 };
         }
 
@@ -533,7 +532,7 @@ public sealed class NpcRulesTests
 
         // Nobody left to fight: it recovers and the list starts over.
         {
-            using var write = zone.World.Write<VitalsComponent>(fighting);
+            using var write = zone.World.Write<VitalPools>(fighting);
             write.Value = write.Value with { Hp = 0 };
         }
 
@@ -595,8 +594,8 @@ public sealed class NpcRulesTests
 
     private static void SetHealth(AiZone zone, EntityHandle handle, int hp)
     {
-        var vitals = zone.World.Read<VitalsComponent>(handle);
-        using var write = zone.World.Write<VitalsComponent>(handle);
+        var vitals = zone.World.Read<VitalPools>(handle);
+        using var write = zone.World.Write<VitalPools>(handle);
         write.Value = vitals with { Hp = hp };
     }
 
@@ -617,7 +616,7 @@ public sealed class NpcRulesTests
 
         Play(5, 1);
         var boss = Assert.Single(Monsters(zone, AiTestKit.IdleNpc));
-        var full = zone.World.Read<VitalsComponent>(boss).Hp;
+        var full = zone.World.Read<VitalPools>(boss).Hp;
         {
             using var write = zone.World.Write<NpcMind>(boss);
             write.Value = write.Value.Angered(hero, 5);
@@ -638,7 +637,7 @@ public sealed class NpcRulesTests
 
         Play(5, 41);
         Assert.Empty(Monsters(zone, Rare));
-        Assert.Equal(full, zone.World.Read<VitalsComponent>(boss).Hp);
+        Assert.Equal(full, zone.World.Read<VitalPools>(boss).Hp);
         Assert.Equal(0, zone.World.Read<NpcMind>(boss).ReadyAt(1));
     }
 }

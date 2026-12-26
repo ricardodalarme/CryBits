@@ -1,7 +1,6 @@
 using CryBits.Contracts.Progression;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Scheduling;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
 
@@ -16,7 +15,7 @@ namespace CryBits.Simulation.Tests.Systems.Core;
 /// </remarks>
 [System(
     Phase = SystemPhase.Simulation,
-    Reads = [typeof(ProgressionComponent)],
+    Reads = [typeof(ProgressionState)],
     After = [typeof(CryBits.Simulation.Combat.CombatSystem)],
     Cadence = 1)]
 internal sealed class TestExperienceProducer : ISystem

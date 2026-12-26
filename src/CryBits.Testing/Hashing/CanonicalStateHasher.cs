@@ -19,7 +19,6 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
 
 namespace CryBits.Testing.Hashing;
 
@@ -162,9 +161,9 @@ public static class CanonicalStateHasher
             return;
         }
 
-        if (type == typeof(MovementComponent))
+        if (type == typeof(MovementState))
         {
-            AppendMovement(ref hasher, ((ComponentColumn<MovementComponent>)column).Read(handle));
+            AppendMovement(ref hasher, ((ComponentColumn<MovementState>)column).Read(handle));
             return;
         }
 
@@ -286,7 +285,7 @@ public static class CanonicalStateHasher
     }
 
     /// <summary>Appends the in-flight movement fields.</summary>
-    private static void AppendMovement(ref StateHasher hasher, in MovementComponent value)
+    private static void AppendMovement(ref StateHasher hasher, in MovementState value)
     {
         hasher.Append((int)value.Heading);
         hasher.Append((int)value.Mode);

@@ -99,7 +99,7 @@ public sealed class ServerConsole : BackgroundService
             }
 
             AdminCommand command = AdminConsoleParser.Parse(line);
-            Result<AdminCommandResult> result = await _admin.ExecuteAsync(command, stoppingToken).ConfigureAwait(false);
+            Result<AdminResult> result = await _admin.ExecuteAsync(command, stoppingToken).ConfigureAwait(false);
             await _output.WriteLineAsync(Format(result).AsMemory(), stoppingToken).ConfigureAwait(false);
         }
     }
@@ -107,7 +107,7 @@ public sealed class ServerConsole : BackgroundService
     /// <summary>Formats one command result for an operator line.</summary>
     /// <param name="result">The execution result.</param>
     /// <returns>A single-line summary.</returns>
-    public static string Format(Result<AdminCommandResult> result)
+    public static string Format(Result<AdminResult> result)
     {
         if (result.IsFailure)
         {

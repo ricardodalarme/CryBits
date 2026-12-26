@@ -8,9 +8,9 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Equipment;
 
@@ -60,11 +60,11 @@ namespace CryBits.Simulation.Equipment;
         typeof(InventoryState),
         typeof(EquipmentState),
         typeof(PlayerProfile),
-        typeof(ProgressionComponent),
-        typeof(VitalsComponent),
-        typeof(CombatComponent),
+        typeof(ProgressionState),
+        typeof(VitalPools),
+        typeof(AttackState),
     ],
-    Writes = [typeof(InventoryState), typeof(EquipmentState), typeof(VitalsComponent)],
+    Writes = [typeof(InventoryState), typeof(EquipmentState), typeof(VitalPools)],
     RunsAfter = [SystemNames.Inventory],
     Cadence = 1)]
 public sealed class EquipmentSystem : ISystem
@@ -171,9 +171,9 @@ public sealed class EquipmentSystem : ISystem
         }
 
         var equipment = world.Read<EquipmentState>(command.Actor);
-        var progression = world.Has<ProgressionComponent>(command.Actor)
-            ? world.Read<ProgressionComponent>(command.Actor)
-            : new ProgressionComponent(0, 1, 0, 0, 0, 0, 0, 0);
+        var progression = world.Has<ProgressionState>(command.Actor)
+            ? world.Read<ProgressionState>(command.Actor)
+            : new ProgressionState(0, 1, 0, 0, 0, 0, 0, 0);
         if (!TryDestination(context, definition, profile, progression, equipment, out var destination, out var refusal))
         {
             Reject(context, command.Actor, command.Sequence, refusal);
@@ -211,8 +211,8 @@ public sealed class EquipmentSystem : ISystem
             }
         }
 
-        var hasVitals = world.Has<VitalsComponent>(command.Actor);
-        var vitals = hasVitals ? world.Read<VitalsComponent>(command.Actor) : default;
+        var hasVitals = world.Has<VitalPools>(command.Actor);
+        var vitals = hasVitals ? world.Read<VitalPools>(command.Actor) : default;
         var nextVitals = hasVitals ? Recompute(context, world, command.Actor, nextEquipment, vitals) : default;
 
         if (!nextInventory.Equals(inventory))
@@ -229,7 +229,7 @@ public sealed class EquipmentSystem : ISystem
 
         if (hasVitals && !nextVitals.Equals(vitals))
         {
-            using var write = world.Write<VitalsComponent>(command.Actor);
+            using var write = world.Write<VitalPools>(command.Actor);
             write.Value = nextVitals;
         }
 
@@ -240,7 +240,7 @@ public sealed class EquipmentSystem : ISystem
         in SystemContext context,
         ItemDefinition definition,
         in PlayerProfile profile,
-        in ProgressionComponent progression,
+        in ProgressionState progression,
         in EquipmentState equipment,
         out int destination,
         out CommandRejectionReason refusal)
@@ -305,7 +305,7 @@ public sealed class EquipmentSystem : ISystem
     private static bool MeetsRequiredStat(
         ContentSnapshot content,
         in PlayerProfile profile,
-        in ProgressionComponent progression,
+        in ProgressionState progression,
         in EquipmentState equipment,
         EquipmentSlotDefinition slot)
     {
@@ -361,7 +361,7 @@ public sealed class EquipmentSystem : ISystem
     private static bool BreaksRequirement(
         ContentSnapshot content,
         in PlayerProfile profile,
-        in ProgressionComponent progression,
+        in ProgressionState progression,
         in EquipmentState before,
         in EquipmentState after)
     {
@@ -449,11 +449,11 @@ public sealed class EquipmentSystem : ISystem
         var nextInventory = inventory.WithSlot(free, worn);
         var nextEquipment = equipment.With(slotIndex, ItemStack.Empty);
         if (world.Has<PlayerProfile>(command.Actor)
-            && world.Has<ProgressionComponent>(command.Actor)
+            && world.Has<ProgressionState>(command.Actor)
             && BreaksRequirement(
                 context.Content,
                 world.Read<PlayerProfile>(command.Actor),
-                world.Read<ProgressionComponent>(command.Actor),
+                world.Read<ProgressionState>(command.Actor),
                 equipment,
                 nextEquipment))
         {
@@ -461,8 +461,8 @@ public sealed class EquipmentSystem : ISystem
             return;
         }
 
-        var hasVitals = world.Has<VitalsComponent>(command.Actor);
-        var vitals = hasVitals ? world.Read<VitalsComponent>(command.Actor) : default;
+        var hasVitals = world.Has<VitalPools>(command.Actor);
+        var vitals = hasVitals ? world.Read<VitalPools>(command.Actor) : default;
         var nextVitals = Recompute(context, world, command.Actor, nextEquipment, vitals);
 
         if (!nextInventory.Equals(inventory))
@@ -479,7 +479,7 @@ public sealed class EquipmentSystem : ISystem
 
         if (hasVitals && !nextVitals.Equals(vitals))
         {
-            using var write = world.Write<VitalsComponent>(command.Actor);
+            using var write = world.Write<VitalPools>(command.Actor);
             write.Value = nextVitals;
         }
 
@@ -487,19 +487,19 @@ public sealed class EquipmentSystem : ISystem
     }
 
     /// <summary>Recomputes the derived maximum vitals for a new equipment state.</summary>
-    private static VitalsComponent Recompute(
+    private static VitalPools Recompute(
         in SystemContext context,
         World world,
         EntityHandle actor,
         in EquipmentState equipment,
-        in VitalsComponent current)
+        in VitalPools current)
     {
-        if (!world.Has<ProgressionComponent>(actor) || !world.Has<PlayerProfile>(actor))
+        if (!world.Has<ProgressionState>(actor) || !world.Has<PlayerProfile>(actor))
         {
             return current;
         }
 
-        var progression = world.Read<ProgressionComponent>(actor);
+        var progression = world.Read<ProgressionState>(actor);
         var profile = world.Read<PlayerProfile>(actor);
 
         return DerivedVitals.TryRecompute(context.Content, profile, progression, equipment, current, out var updated)
@@ -518,7 +518,7 @@ public sealed class EquipmentSystem : ISystem
             return false;
         }
 
-        return !(world.Has<VitalsComponent>(actor) && world.Read<VitalsComponent>(actor).IsDead);
+        return !(world.Has<VitalPools>(actor) && world.Read<VitalPools>(actor).IsDead);
     }
 
     /// <summary>Emits the structured rejection fact of a command.</summary>

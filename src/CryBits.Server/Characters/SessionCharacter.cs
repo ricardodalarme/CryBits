@@ -11,7 +11,7 @@ namespace CryBits.Server.Characters;
 /// the persistence worker on drain, so a save cannot lose the entity key or the optimistic version.
 /// </remarks>
 /// <param name="Spawn">The spawn request the session loaded.</param>
-public sealed record CharacterSnapshot(CharacterSpawnRequest Spawn)
+public sealed record SessionCharacter(CharacterSpawnRequest Spawn)
 {
     /// <summary>The durable record.</summary>
     public CharacterRecord Record => Spawn.Record;

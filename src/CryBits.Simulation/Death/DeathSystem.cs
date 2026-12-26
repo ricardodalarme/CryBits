@@ -24,11 +24,6 @@ using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using SpawnComponent = CryBits.Contracts.Spawning.Spawn;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Death;
 
@@ -49,11 +44,11 @@ namespace CryBits.Simulation.Death;
 /// </para>
 /// <para>
 /// Players respawn here. Until a dedicated player respawn component exists, the shared
-/// <see cref="SpawnComponent"/> is the death ledger: death writes the class's start tile and the
+/// <see cref="Spawn"/> is the death ledger: death writes the class's start tile and the
 /// respawn tick, and respawn removes it again through the structural command buffer. This keeps the
 /// pending respawn in authoritative component state instead of a hidden field on the system, so a
 /// replay of the tick produces the same transition. W4-I must ignore <see cref="PlayerProfile"/>
-/// entities when it enumerates <see cref="SpawnComponent"/>.
+/// entities when it enumerates <see cref="Spawn"/>.
 /// </para>
 /// <para>
 /// A same-zone respawn commits immediately in this zone, including onto another map of the same zone. When
@@ -78,13 +73,13 @@ namespace CryBits.Simulation.Death;
     Name = SystemNames.Death,
     Phase = SystemPhase.PostSimulation,
     Reads = [
-        typeof(VitalsComponent),
+        typeof(VitalPools),
         typeof(Position),
         typeof(PlayerProfile),
         typeof(NpcState),
         typeof(NpcMind),
-        typeof(SpawnComponent),
-        typeof(ProgressionComponent),
+        typeof(Spawn),
+        typeof(ProgressionState),
         typeof(EquipmentState),
         typeof(CustomVitals),
         typeof(PendingLevelReward),
@@ -93,15 +88,15 @@ namespace CryBits.Simulation.Death;
     Writes = [
         typeof(CustomVitals),
         typeof(PendingLevelReward),
-        typeof(ProgressionComponent),
-        typeof(VitalsComponent),
-        typeof(CombatComponent),
+        typeof(ProgressionState),
+        typeof(VitalPools),
+        typeof(AttackState),
         typeof(Aggro),
         typeof(Position),
-        typeof(MovementComponent),
+        typeof(MovementState),
         typeof(PathFollow),
         typeof(ZoneTransfer),
-        typeof(SpawnComponent),
+        typeof(Spawn),
         typeof(NpcState),
     ],
     RunsAfter = [SystemNames.Progression],
@@ -141,13 +136,13 @@ public sealed class DeathSystem : ISystem
     /// <param name="content">The published content.</param>
     /// <param name="characterClass">The character's class.</param>
     /// <param name="map">The map the character lies on.</param>
-    public static SpawnComponent LoadedDead(ContentSnapshot content, ClassDefinition characterClass, MapId map)
+    public static Spawn LoadedDead(ContentSnapshot content, ClassDefinition characterClass, MapId map)
     {
         ArgumentNullException.ThrowIfNull(content);
 
         var place = DeathPenalty.ReturnPlace(
             content.Maps.TryGet(map, out var found) ? found.Definition : null, characterClass);
-        return new SpawnComponent(ContentId<NpcDefinition>.Empty, place.Position, 0, WaitNotStarted, place.Map);
+        return new Spawn(ContentId<NpcDefinition>.Empty, place.Position, 0, WaitNotStarted, place.Map);
     }
 
     /// <inheritdoc />
@@ -159,9 +154,9 @@ public sealed class DeathSystem : ISystem
             ? ReadOnlySpan<DamageDealtEvent>.Empty
             : events.Read<DamageDealtEvent>();
 
-        foreach (var handle in world.Query<VitalsComponent, Position>())
+        foreach (var handle in world.Query<VitalPools, Position>())
         {
-            var vitals = world.Read<VitalsComponent>(handle);
+            var vitals = world.Read<VitalPools>(handle);
             var isNpc = world.Has<NpcState>(handle);
 
             if (!vitals.IsDead)
@@ -219,12 +214,12 @@ public sealed class DeathSystem : ISystem
         EntityHandle handle,
         bool isNpc)
     {
-        if (world.Has<SpawnComponent>(handle))
+        if (world.Has<Spawn>(handle))
         {
-            var spawn = world.Read<SpawnComponent>(handle);
+            var spawn = world.Read<Spawn>(handle);
             if (spawn.RespawnAtTick != 0)
             {
-                using (var write = world.Write<SpawnComponent>(handle))
+                using (var write = world.Write<Spawn>(handle))
                 {
                     write.Value = spawn with { RespawnAtTick = 0 };
                 }
@@ -273,7 +268,7 @@ public sealed class DeathSystem : ISystem
             return;
         }
 
-        var ledger = world.Read<SpawnComponent>(handle);
+        var ledger = world.Read<Spawn>(handle);
         var place = DeathPenalty.RecordedPlace(context.Content.Maps, definition, ledger.SpawnMap, ledger.SpawnTile);
         if (place.Map != transfer.TargetMap
             || !IsRespawnTile(place.Position, transfer.TargetPosition)
@@ -318,10 +313,10 @@ public sealed class DeathSystem : ISystem
             return;
         }
 
-        var spawn = world.Has<SpawnComponent>(handle)
-            ? world.Read<SpawnComponent>(handle)
+        var spawn = world.Has<Spawn>(handle)
+            ? world.Read<Spawn>(handle)
             : default;
-        var hasSpawn = world.Has<SpawnComponent>(handle);
+        var hasSpawn = world.Has<Spawn>(handle);
         var tick = context.Tick.Tick.Value;
         var respawnAt = RespawnTick(tick, spawn.RespawnSeconds, context.Tick.Rate.Hertz);
 
@@ -334,7 +329,7 @@ public sealed class DeathSystem : ISystem
 
         if (hasSpawn)
         {
-            using var write = world.Write<SpawnComponent>(handle);
+            using var write = world.Write<Spawn>(handle);
             write.Value = spawn with { RespawnAtTick = respawnAt };
         }
 
@@ -351,13 +346,13 @@ public sealed class DeathSystem : ISystem
         EntityHandle handle,
         ReadOnlySpan<DamageDealtEvent> damage)
     {
-        if (world.Has<SpawnComponent>(handle))
+        if (world.Has<Spawn>(handle))
         {
-            var spawn = world.Read<SpawnComponent>(handle);
+            var spawn = world.Read<Spawn>(handle);
             if (spawn.RespawnAtTick == WaitNotStarted)
             {
                 var place = ResolveReturnPlace(context, world, handle);
-                using var write = world.Write<SpawnComponent>(handle);
+                using var write = world.Write<Spawn>(handle);
                 write.Value = spawn with
                 {
                     SpawnMap = place.Map,
@@ -396,12 +391,12 @@ public sealed class DeathSystem : ISystem
     /// <summary>Takes the share of the level's experience the map's death rule asks for.</summary>
     private static void TakeExperience(in SystemContext context, World world, EntityHandle handle)
     {
-        if (!world.Has<ProgressionComponent>(handle))
+        if (!world.Has<ProgressionState>(handle))
         {
             return;
         }
 
-        var progression = world.Read<ProgressionComponent>(handle);
+        var progression = world.Read<ProgressionState>(handle);
         context.Content.Definitions.Classes.TryGet(world.Read<PlayerProfile>(handle).Class, out var characterClass);
         var left = DeathPenalty.ExperienceAfter(
             context.Content.Rules.Progression,
@@ -411,7 +406,7 @@ public sealed class DeathSystem : ISystem
             DeathPenalty.Percent(context.Content.Rules.Death, DeathMap(context, world, handle), progression.Level));
         if (left != progression.Experience)
         {
-            using var write = world.Write<ProgressionComponent>(handle);
+            using var write = world.Write<ProgressionState>(handle);
             write.Value = progression with { Experience = left };
         }
     }
@@ -437,10 +432,10 @@ public sealed class DeathSystem : ISystem
             write.Value = position;
         }
 
-        if (world.Has<CombatComponent>(handle))
+        if (world.Has<AttackState>(handle))
         {
-            using var write = world.Write<CombatComponent>(handle);
-            write.Value = new CombatComponent(EntityHandle.None, 0, 0);
+            using var write = world.Write<AttackState>(handle);
+            write.Value = new AttackState(EntityHandle.None, 0, 0);
         }
 
         if (world.Has<Aggro>(handle))
@@ -455,11 +450,11 @@ public sealed class DeathSystem : ISystem
             write.Value = PathFollow.Empty;
         }
 
-        if (world.Has<MovementComponent>(handle))
+        if (world.Has<MovementState>(handle))
         {
-            var movement = world.Read<MovementComponent>(handle);
-            using var write = world.Write<MovementComponent>(handle);
-            write.Value = new MovementComponent(0, MovementMode.Walk, movement.SpeedUnitsPerTick, Moving: false);
+            var movement = world.Read<MovementState>(handle);
+            using var write = world.Write<MovementState>(handle);
+            write.Value = new MovementState(0, MovementMode.Walk, movement.SpeedUnitsPerTick, Moving: false);
         }
 
         if (world.Has<ZoneTransfer>(handle) && world.Read<ZoneTransfer>(handle).HasTarget)
@@ -547,7 +542,7 @@ public sealed class DeathSystem : ISystem
 
         for (var index = 0; index < memberCount; index++)
         {
-            foreach (var player in world.Query<PlayerProfile, VitalsComponent, Position>())
+            foreach (var player in world.Query<PlayerProfile, VitalPools, Position>())
             {
                 if (world.Entities.Key(player) != members[index])
                 {
@@ -555,7 +550,7 @@ public sealed class DeathSystem : ISystem
                 }
 
                 if (player == killer
-                    || (!world.Read<VitalsComponent>(player).IsDead && world.Read<Position>(player).Map == map))
+                    || (!world.Read<VitalPools>(player).IsDead && world.Read<Position>(player).Map == map))
                 {
                     sharers[count++] = player;
                 }
@@ -571,9 +566,9 @@ public sealed class DeathSystem : ISystem
     private static void GiveKillExperience(in SystemContext context, EntityHandle handle, long amount, int enemyLevel, int sharers)
     {
         var rules = context.Content.Rules.Progression;
-        if (context.World.Has<ProgressionComponent>(handle))
+        if (context.World.Has<ProgressionState>(handle))
         {
-            var level = context.World.Read<ProgressionComponent>(handle).Level;
+            var level = context.World.Read<ProgressionState>(handle).Level;
             amount = ExperienceCurve.ScaleForLevelDifference(amount, level, enemyLevel, rules.LevelDifferenceScalePercent);
         }
 
@@ -615,10 +610,10 @@ public sealed class DeathSystem : ISystem
             spawnMap = place.Map;
         }
 
-        if (world.Has<SpawnComponent>(handle))
+        if (world.Has<Spawn>(handle))
         {
-            var spawn = world.Read<SpawnComponent>(handle);
-            using var write = world.Write<SpawnComponent>(handle);
+            var spawn = world.Read<Spawn>(handle);
+            using var write = world.Write<Spawn>(handle);
             write.Value = spawn with { SpawnTile = spawnTile, RespawnAtTick = respawnAt, SpawnMap = spawnMap };
             return;
         }
@@ -630,9 +625,9 @@ public sealed class DeathSystem : ISystem
         }
 
         structural.AddComponent(
-            new AddComponentCommand<SpawnComponent>(
+            new AddComponentCommand<Spawn>(
                 handle,
-                new SpawnComponent(ContentId<NpcDefinition>.Empty, spawnTile, 0, respawnAt, spawnMap)));
+                new Spawn(ContentId<NpcDefinition>.Empty, spawnTile, 0, respawnAt, spawnMap)));
     }
 
     /// <summary>Restores a player at a free class-start tile and clears the death ledger.</summary>
@@ -640,7 +635,7 @@ public sealed class DeathSystem : ISystem
         in SystemContext context,
         World world,
         EntityHandle handle,
-        in SpawnComponent spawn)
+        in Spawn spawn)
     {
         var position = world.Read<Position>(handle);
         var map = position.Map;
@@ -670,17 +665,17 @@ public sealed class DeathSystem : ISystem
             return;
         }
 
-        var vitals = world.Read<VitalsComponent>(handle);
-        using (var write = world.Write<VitalsComponent>(handle))
+        var vitals = world.Read<VitalPools>(handle);
+        using (var write = world.Write<VitalPools>(handle))
         {
             write.Value = vitals with { Hp = vitals.MaxHp, Mp = vitals.MaxMp };
         }
 
         RefillDeadlyPools(context, world, handle);
 
-        if (world.Has<CombatComponent>(handle))
+        if (world.Has<AttackState>(handle))
         {
-            using var write = world.Write<CombatComponent>(handle);
+            using var write = world.Write<AttackState>(handle);
             write.Value = write.Value with
             {
                 FightUntilTick = 0,
@@ -697,11 +692,11 @@ public sealed class DeathSystem : ISystem
 
         SpatialIndexSync.Reconcile(world, context.Spatial, handle, position, respawned);
 
-        if (world.Has<MovementComponent>(handle))
+        if (world.Has<MovementState>(handle))
         {
-            var movement = world.Read<MovementComponent>(handle);
-            using var write = world.Write<MovementComponent>(handle);
-            write.Value = new MovementComponent(0, MovementMode.Walk, movement.SpeedUnitsPerTick, Moving: false);
+            var movement = world.Read<MovementState>(handle);
+            using var write = world.Write<MovementState>(handle);
+            write.Value = new MovementState(0, MovementMode.Walk, movement.SpeedUnitsPerTick, Moving: false);
         }
 
         if (world.Has<PathFollow>(handle))
@@ -924,15 +919,15 @@ public sealed class DeathSystem : ISystem
     };
 
     /// <summary>Keeps the death ledger and retries the respawn on the next tick.</summary>
-    private static void DeferRespawn(World world, EntityHandle handle, in SpawnComponent spawn)
+    private static void DeferRespawn(World world, EntityHandle handle, in Spawn spawn)
     {
-        if (!world.Has<SpawnComponent>(handle))
+        if (!world.Has<Spawn>(handle))
         {
             return;
         }
 
         var next = spawn.RespawnAtTick == long.MaxValue ? long.MaxValue : spawn.RespawnAtTick + 1;
-        using var write = world.Write<SpawnComponent>(handle);
+        using var write = world.Write<Spawn>(handle);
         write.Value = spawn with { RespawnAtTick = next };
     }
 

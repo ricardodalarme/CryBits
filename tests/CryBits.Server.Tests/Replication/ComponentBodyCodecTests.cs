@@ -20,7 +20,7 @@ using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
 using System.Buffers;
 using System.Buffers.Binary;
-using VitalPools = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Server.Tests.Replication;
 

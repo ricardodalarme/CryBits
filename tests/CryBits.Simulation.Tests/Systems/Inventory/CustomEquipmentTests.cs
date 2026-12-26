@@ -411,7 +411,7 @@ public sealed class CustomEquipmentTests
             zone.RunPhase(SystemPhase.Simulation, 1);
             zone.AddCommand(new AllocateStatCommand(player, 3, "luck"));
             zone.RunPhase(SystemPhase.PostSimulation, 1);
-            return StateHasher.Hash(zone.World);
+            return TestStateHasher.Hash(zone.World);
         }
 
         Assert.Equal(Run(), Run());

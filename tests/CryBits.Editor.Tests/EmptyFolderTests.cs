@@ -1,4 +1,3 @@
-using AssetUse = CryBits.Content.Pipeline.Folders.AssetUse;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
@@ -51,9 +50,9 @@ public sealed class EmptyFolderTests : IDisposable
         var tilesets = Module<TilesetEditorViewModel>(shell);
         var definitions = Module<DefinitionEditorViewModel>(shell);
 
-        await shell.ImportAssetAsync(Path.Combine(_starter, "assets/textures/tiles-nature.png"), AssetUse.Tiles);
-        await shell.ImportAssetAsync(Path.Combine(_starter, "assets/sprites/knight.png"), AssetUse.Character);
-        await shell.ImportAssetAsync(Path.Combine(_starter, "assets/icons/gold.png"), AssetUse.Icon);
+        await shell.ImportAssetAsync(Path.Combine(_starter, "assets/textures/tiles-nature.png"), Content.Pipeline.Folders.AssetUse.Tiles);
+        await shell.ImportAssetAsync(Path.Combine(_starter, "assets/sprites/knight.png"), Content.Pipeline.Folders.AssetUse.Character);
+        await shell.ImportAssetAsync(Path.Combine(_starter, "assets/icons/gold.png"), Content.Pipeline.Folders.AssetUse.Icon);
         Assert.Empty(dialogs.Errors);
 
         tilesets.NewName = "Meadow";

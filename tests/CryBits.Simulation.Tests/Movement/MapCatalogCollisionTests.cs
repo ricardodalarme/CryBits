@@ -2,7 +2,7 @@ using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Contracts.Movement.Collision;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
+using CryBits.Contracts.Movement;
 
 namespace CryBits.Simulation.Tests.Motion;
 

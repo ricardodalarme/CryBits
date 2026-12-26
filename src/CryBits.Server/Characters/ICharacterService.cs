@@ -55,6 +55,6 @@ public interface ICharacterService
     /// <param name="cancellationToken">Cancels the database call.</param>
     /// <returns>The stored record at its next version, or a stable failure.</returns>
     Task<Result<CharacterRecord>> SaveAsync(
-        CharacterSnapshot snapshot,
+        SessionCharacter snapshot,
         CancellationToken cancellationToken = default);
 }

@@ -11,9 +11,8 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Dialogues;
-using Kit = CryBits.Simulation.Tests.Systems.Dialogues.DialogueQuestTestKit;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Events;
 
@@ -97,14 +96,14 @@ public sealed partial class EventTriggerTests
     [Fact]
     public void An_item_gained_counts_for_the_item_the_page_names()
     {
-        var game = new Game(Counting(EventTrigger.ItemGained, Kit.Pelt.Value.ToString("D")));
+        var game = new Game(Counting(EventTrigger.ItemGained, DialogueQuestTestKit.Pelt.Value.ToString("D")));
         var player = game.Join(1);
 
-        game.Put(player, Kit.Gold, 5);
+        game.Put(player, DialogueQuestTestKit.Gold, 5);
         game.Run(5);
         Assert.Equal(0, game.Ran(player, "itemgained"));
 
-        game.Put(player, Kit.Pelt, 1);
+        game.Put(player, DialogueQuestTestKit.Pelt, 1);
         game.Run(5);
         Assert.Equal(1, game.Ran(player, "itemgained"));
     }
@@ -121,7 +120,7 @@ public sealed partial class EventTriggerTests
                 new EventPage
                 {
                     Trigger = EventTrigger.LevelUp,
-                    Commands = [new EffectsCommand([new GiveItemEffect(Kit.Pelt, 1)])],
+                    Commands = [new EffectsCommand([new GiveItemEffect(DialogueQuestTestKit.Pelt, 1)])],
                 },
             ],
         };
@@ -131,14 +130,14 @@ public sealed partial class EventTriggerTests
 
         game.SetLevel(player, 2);
         game.Run(10);
-        Assert.Equal(0, game.Has(player, Kit.Pelt));
+        Assert.Equal(0, game.Has(player, DialogueQuestTestKit.Pelt));
 
         game.Empty(player);
         game.Run(10);
-        game.Put(player, Kit.Gold, 1);
+        game.Put(player, DialogueQuestTestKit.Gold, 1);
         game.Run(10);
 
-        Assert.Equal(1, game.Has(player, Kit.Pelt));
+        Assert.Equal(1, game.Has(player, DialogueQuestTestKit.Pelt));
     }
 
     [Fact]
@@ -157,9 +156,9 @@ public sealed partial class EventTriggerTests
     [Fact]
     public void Defeating_the_named_character_runs_the_event()
     {
-        var game = new Game(Counting(EventTrigger.Kill, Kit.Wolf.Value.ToString("D")));
+        var game = new Game(Counting(EventTrigger.Kill, DialogueQuestTestKit.Wolf.Value.ToString("D")));
         var player = game.Join(1);
-        var wolf = game.World.AddNpc(50, new TilePosition(4, 4), Kit.Wolf);
+        var wolf = game.World.AddNpc(50, new TilePosition(4, 4), DialogueQuestTestKit.Wolf);
 
         game.World.StageEvent(new EntityDiedEvent(wolf, player, default));
         game.World.RunPhase(SystemPhase.GlobalDomain, 1000);
@@ -173,11 +172,11 @@ public sealed partial class EventTriggerTests
     {
         var game = new Game(Counting(EventTrigger.Equipment), Counting(EventTrigger.QuestFinished));
         var player = game.Join(1);
-        var quest = new QuestEntry(Kit.KillQuest, 0, 0, 0, 0, Done: false);
+        var quest = new QuestEntry(DialogueQuestTestKit.KillQuest, 0, 0, 0, 0, Done: false);
         game.SetQuest(player, quest);
         game.Run(3);
 
-        game.Wear(player, Kit.Blade);
+        game.Wear(player, DialogueQuestTestKit.Blade);
         game.SetQuest(player, quest with { Done = true });
         game.Run(10);
 
@@ -211,7 +210,7 @@ public sealed partial class EventTriggerTests
                 new NoticeCommand(new("event.gift")),
                 new EffectsCommand(
                 [
-                    new GiveItemEffect(Kit.Pelt, 1),
+                    new GiveItemEffect(DialogueQuestTestKit.Pelt, 1),
                     new SetVariableEffect("self.taken"),
                 ]),
             ],
@@ -234,7 +233,7 @@ public sealed partial class EventTriggerTests
             Assert.Empty(game.World.Events<EventCueEvent>().ToArray());
         }
 
-        Assert.Equal(1, game.Has(player, Kit.Pelt));
+        Assert.Equal(1, game.Has(player, DialogueQuestTestKit.Pelt));
         Assert.Equal(0, game.World.Variables.GetCharacterNumber(game.World.World.Entities.Key(player), "rpg.q.held"));
     }
 
@@ -244,16 +243,16 @@ public sealed partial class EventTriggerTests
         var fee = Counting(EventTrigger.LevelUp);
         var game = new Game(fee with
         {
-            Pages = [fee.Pages[0] with { Commands = [new EffectsCommand([new TakeItemEffect(Kit.Gold, 5)])] }],
+            Pages = [fee.Pages[0] with { Commands = [new EffectsCommand([new TakeItemEffect(DialogueQuestTestKit.Gold, 5)])] }],
         });
         var player = game.Join(1);
 
         game.SetLevel(player, 2);
         game.Run(10);
-        game.Put(player, Kit.Gold, 20);
+        game.Put(player, DialogueQuestTestKit.Gold, 20);
         game.Run(10);
 
-        Assert.Equal(20, game.Has(player, Kit.Gold));
+        Assert.Equal(20, game.Has(player, DialogueQuestTestKit.Gold));
     }
 
     // Counts its runs in a variable named after what starts it.
@@ -285,7 +284,7 @@ public sealed partial class EventTriggerTests
 
         public Game(params EventDefinition[] events)
         {
-            var content = Kit.NewContent();
+            var content = DialogueQuestTestKit.NewContent();
             World = new DialogueQuestZone(new ContentSnapshot(
                 content.Revision,
                 content.SchemaVersion,
@@ -332,15 +331,15 @@ public sealed partial class EventTriggerTests
 
         public void SetLevel(EntityHandle player, int level)
         {
-            var progression = World.World.Read<ProgressionComponent>(player);
-            using var write = World.World.Write<ProgressionComponent>(player);
+            var progression = World.World.Read<ProgressionState>(player);
+            using var write = World.World.Write<ProgressionState>(player);
             write.Value = progression with { Level = level };
         }
 
         public void SetHealth(EntityHandle player, int health)
         {
-            var vitals = World.World.Read<VitalsComponent>(player);
-            using var write = World.World.Write<VitalsComponent>(player);
+            var vitals = World.World.Read<VitalPools>(player);
+            using var write = World.World.Write<VitalPools>(player);
             write.Value = vitals with { Hp = health };
         }
 
@@ -375,7 +374,7 @@ public sealed partial class EventTriggerTests
         {
             for (var slot = 0; slot < InventoryState.Capacity; slot++)
             {
-                Put(player, Kit.Filler, 1);
+                Put(player, DialogueQuestTestKit.Filler, 1);
             }
         }
 

@@ -7,8 +7,7 @@ using CryBits.Core.Math;
 using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Testing.Hashing;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Harness;
 
@@ -43,9 +42,9 @@ public sealed class CanonicalStateHasherTests
         var baseline = CanonicalStateHasher.Hash(world);
         Assert.Equal(baseline, CanonicalStateHasher.Hash(reference));
 
-        using (var write = world.Write<VitalsComponent>(first))
+        using (var write = world.Write<VitalPools>(first))
         {
-            write.Value = new VitalsComponent(9, 9, 9, 9);
+            write.Value = new VitalPools(9, 9, 9, 9);
         }
 
         Assert.NotEqual(baseline, CanonicalStateHasher.Hash(world));
@@ -98,15 +97,15 @@ public sealed class CanonicalStateHasherTests
         if (forward)
         {
             world.Components.Register<Position>(ComponentId.Position);
-            world.Components.Register<MovementComponent>(ComponentId.Movement);
-            world.Components.Register<VitalsComponent>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>());
+            world.Components.Register<MovementState>(ComponentId.Movement);
+            world.Components.Register<VitalPools>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>());
             world.Components.Register<InventoryState>(ComponentId.Inventory);
         }
         else
         {
             world.Components.Register<InventoryState>(ComponentId.Inventory);
-            world.Components.Register<VitalsComponent>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>());
-            world.Components.Register<MovementComponent>(ComponentId.Movement);
+            world.Components.Register<VitalPools>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>());
+            world.Components.Register<MovementState>(ComponentId.Movement);
             world.Components.Register<Position>(ComponentId.Position);
         }
 
@@ -116,7 +115,7 @@ public sealed class CanonicalStateHasherTests
 
         // A throwaway entity churns the entity slots and every registered column's dense order.
         var throwaway = world.Create(Key(4));
-        world.Add(throwaway, new VitalsComponent(1, 2, 3, 4));
+        world.Add(throwaway, new VitalPools(1, 2, 3, 4));
         world.Destroy(throwaway);
 
         var fourth = world.Create(Key(5));
@@ -137,8 +136,8 @@ public sealed class CanonicalStateHasherTests
             }
 
             // Removing and re-adding the same value moves the dense entry without changing the state.
-            var vitals = world.Read<VitalsComponent>(second);
-            world.Remove<VitalsComponent>(second);
+            var vitals = world.Read<VitalPools>(second);
+            world.Remove<VitalPools>(second);
             world.Add(second, vitals);
         }
 
@@ -150,8 +149,8 @@ public sealed class CanonicalStateHasherTests
     {
         var slot = (int)handle.Index;
         var position = new Position(Map, new WorldPosition(slot * 32, slot * 32), Direction.Down);
-        var movement = new MovementComponent(0, MovementMode.Walk, 140, Moving: false);
-        var vitals = new VitalsComponent(100 + slot, 50, 100, 50);
+        var movement = new MovementState(0, MovementMode.Walk, 140, Moving: false);
+        var vitals = new VitalPools(100 + slot, 50, 100, 50);
         var inventory = InventoryState.Empty.WithSlot(0, new ItemStack(Item, slot + 1));
 
         if (reverse)

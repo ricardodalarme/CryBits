@@ -18,7 +18,6 @@ using CryBits.Simulation.Vitals;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -30,9 +29,9 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Ai;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using SpawnComponent = CryBits.Contracts.Spawning.Spawn;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Spawning;
 
@@ -139,7 +138,7 @@ public sealed class NpcSpawningTests
             content.Definitions.Tilesets));
         var zone = new SpawnZone(content);
         var player = AiTestKit.AddPlayer(zone.World, zone.Spatial, 9, new TilePosition(7, 7));
-        zone.World.Add(player, new ProgressionComponent(0, 1, 0, 0, 0, 0, 0, 0));
+        zone.World.Add(player, new ProgressionState(0, 1, 0, 0, 0, 0, 0, 0));
         zone.RunTick(0);
         var prey = zone.Npcs().Single(npc => zone.World.Read<NpcState>(npc).Definition == AiTestKit.IdleNpc);
         if (damage is { } dealt)
@@ -154,7 +153,7 @@ public sealed class NpcSpawningTests
         }
 
         Assert.NotEqual(0, zone.World.Read<NpcState>(prey).RespawnTick);
-        Assert.Equal(helped ? 10 : 0, zone.World.Read<ProgressionComponent>(player).Experience);
+        Assert.Equal(helped ? 10 : 0, zone.World.Read<ProgressionState>(player).Experience);
         Assert.Equal(helped ? 1 : 0, zone.Grounds().Length);
     }
 
@@ -252,7 +251,7 @@ public sealed class NpcSpawningTests
         {
             var tile = zone.World.Read<Position>(npc).Tile;
             Assert.True(Math.Abs(tile.X - 4) <= 3 && Math.Abs(tile.Y - 4) <= 3);
-            Assert.Equal(tile, zone.World.Read<SpawnComponent>(npc).SpawnTile);
+            Assert.Equal(tile, zone.World.Read<Spawn>(npc).SpawnTile);
         });
 
         zone.RunTick(7 * 1800);
@@ -276,8 +275,8 @@ public sealed class NpcSpawningTests
         Assert.Equal(handle, Assert.Single(zone.Npcs()));
         Assert.Equal(PlacementTile, zone.World.Read<Position>(handle).Tile);
         Assert.Equal(0, zone.World.Read<NpcState>(handle).SpawnIndex);
-        Assert.Equal(7, zone.World.Read<SpawnComponent>(handle).RespawnSeconds);
-        Assert.Equal(AiTestKit.Map, zone.World.Read<SpawnComponent>(handle).SpawnMap);
+        Assert.Equal(7, zone.World.Read<Spawn>(handle).RespawnSeconds);
+        Assert.Equal(AiTestKit.Map, zone.World.Read<Spawn>(handle).SpawnMap);
         zone.Spatial.Validate(zone.World);
     }
 
@@ -351,9 +350,9 @@ public sealed class NpcSpawningTests
         var zone = new SpawnZone(Content(blocked: tile => tile == spawn));
         var npc = AiTestKit.AddNpc(zone.World, zone.Spatial, 1, new TilePosition(2, 4), AiTestKit.AggressiveNpc, hp: 0);
 
-        using (var write = zone.World.Write<SpawnComponent>(npc))
+        using (var write = zone.World.Write<Spawn>(npc))
         {
-            write.Value = zone.World.Read<SpawnComponent>(npc) with { SpawnTile = spawn };
+            write.Value = zone.World.Read<Spawn>(npc) with { SpawnTile = spawn };
         }
 
         using (var write = zone.World.Write<NpcState>(npc))
@@ -363,7 +362,7 @@ public sealed class NpcSpawningTests
 
         zone.RunPhase(SystemPhase.PostSimulation, 5);
 
-        Assert.Equal(20, zone.World.Read<VitalsComponent>(npc).Hp);
+        Assert.Equal(20, zone.World.Read<VitalPools>(npc).Hp);
         Assert.Equal(new TilePosition(2, 1), zone.World.Read<Position>(npc).Tile);
         zone.Spatial.Validate(zone.World);
     }
@@ -382,9 +381,9 @@ public sealed class NpcSpawningTests
             hp: 0,
             map: AiTestKit.SecondMap);
 
-        using (var write = zone.World.Write<SpawnComponent>(npc))
+        using (var write = zone.World.Write<Spawn>(npc))
         {
-            write.Value = new SpawnComponent(AiTestKit.AggressiveNpc, new TilePosition(3, 3), 2, 0, AiTestKit.Map);
+            write.Value = new Spawn(AiTestKit.AggressiveNpc, new TilePosition(3, 3), 2, 0, AiTestKit.Map);
         }
 
         using (var write = zone.World.Write<NpcState>(npc))
@@ -397,7 +396,7 @@ public sealed class NpcSpawningTests
         var position = zone.World.Read<Position>(npc);
         Assert.Equal(AiTestKit.Map, position.Map);
         Assert.Equal(new TilePosition(3, 3), position.Tile);
-        Assert.Equal(20, zone.World.Read<VitalsComponent>(npc).Hp);
+        Assert.Equal(20, zone.World.Read<VitalPools>(npc).Hp);
         zone.Spatial.Validate(zone.World);
     }
 
@@ -456,11 +455,11 @@ public sealed class NpcSpawningTests
 
         zone.RunPhase(SystemPhase.PostSimulation, 5);
 
-        Assert.Equal(20, zone.World.Read<VitalsComponent>(npc).Hp);
+        Assert.Equal(20, zone.World.Read<VitalPools>(npc).Hp);
         Assert.Equal(new TilePosition(2, 2), zone.World.Read<Position>(npc).Tile);
         Assert.Equal(0, zone.World.Read<NpcState>(npc).RespawnTick);
         Assert.False(zone.World.Read<Aggro>(npc).HasTarget);
-        Assert.False(zone.World.Read<CombatComponent>(npc).HasTarget);
+        Assert.False(zone.World.Read<AttackState>(npc).HasTarget);
         Assert.False(zone.World.Read<PathFollow>(npc).Active);
         Assert.False(zone.World.Read<ZoneTransfer>(npc).HasTarget);
 
@@ -478,9 +477,9 @@ public sealed class NpcSpawningTests
         var zone = new SpawnZone(Content());
         var npc = AiTestKit.AddNpc(zone.World, zone.Spatial, 1, new TilePosition(2, 2), AiTestKit.AggressiveNpc);
 
-        using (var write = zone.World.Write<VitalsComponent>(npc))
+        using (var write = zone.World.Write<VitalPools>(npc))
         {
-            write.Value = zone.World.Read<VitalsComponent>(npc) with { Hp = 0 };
+            write.Value = zone.World.Read<VitalPools>(npc) with { Hp = 0 };
         }
 
         using (var write = zone.World.Write<NpcState>(npc))
@@ -489,11 +488,11 @@ public sealed class NpcSpawningTests
         }
 
         zone.RunPhase(SystemPhase.PostSimulation, 5);
-        Assert.Equal(20, zone.World.Read<VitalsComponent>(npc).Hp);
+        Assert.Equal(20, zone.World.Read<VitalPools>(npc).Hp);
 
-        using (var write = zone.World.Write<VitalsComponent>(npc))
+        using (var write = zone.World.Write<VitalPools>(npc))
         {
-            write.Value = zone.World.Read<VitalsComponent>(npc) with { Hp = 0 };
+            write.Value = zone.World.Read<VitalPools>(npc) with { Hp = 0 };
         }
 
         zone.RunPhase(SystemPhase.PostSimulation, 10);
@@ -503,7 +502,7 @@ public sealed class NpcSpawningTests
 
         zone.RunPhase(SystemPhase.PostSimulation, scheduled);
 
-        Assert.Equal(20, zone.World.Read<VitalsComponent>(npc).Hp);
+        Assert.Equal(20, zone.World.Read<VitalPools>(npc).Hp);
         Assert.Equal(0, zone.World.Read<NpcState>(npc).RespawnTick);
     }
 
@@ -513,13 +512,13 @@ public sealed class NpcSpawningTests
     {
         var zone = new SpawnZone(Content());
         var player = AiTestKit.AddPlayer(zone.World, zone.Spatial, 1, new TilePosition(1, 1), hp: 0);
-        zone.World.Add(player, new SpawnComponent(default, new TilePosition(1, 1), 0, 9));
+        zone.World.Add(player, new Spawn(default, new TilePosition(1, 1), 0, 9));
 
         var context = zone.Context(9);
         new NpcRespawnSystem().Execute(in context);
 
-        Assert.Equal(9, zone.World.Read<SpawnComponent>(player).RespawnAtTick);
-        Assert.Equal(0, zone.World.Read<VitalsComponent>(player).Hp);
+        Assert.Equal(9, zone.World.Read<Spawn>(player).RespawnAtTick);
+        Assert.Equal(0, zone.World.Read<VitalPools>(player).Hp);
     }
 
     private static CryBits.Content.Catalogs.ContentSnapshot Content(

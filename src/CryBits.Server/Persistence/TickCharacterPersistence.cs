@@ -5,7 +5,6 @@ using CryBits.Server.History;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Snapshots;
 using Microsoft.Extensions.Logging;
-using SimulationSnapshot = CryBits.Simulation.Snapshots.CharacterSnapshot;
 
 namespace CryBits.Server.Persistence;
 
@@ -253,7 +252,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     /// no binding, and refusing the save would lose the character it selected.
     /// </para>
     /// </remarks>
-    public bool RequestSave(Characters.CharacterSnapshot snapshot, CharacterSavePriority priority)
+    public bool RequestSave(Characters.SessionCharacter snapshot, CharacterSavePriority priority)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
@@ -339,7 +338,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     /// sees the fresh record, and a later drain still consumes the projection as its own save. A character
     /// that was never bound falls back to the snapshot's record.
     /// </remarks>
-    public bool RequestSaveAll(Characters.CharacterSnapshot snapshot)
+    public bool RequestSaveAll(Characters.SessionCharacter snapshot)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
@@ -397,7 +396,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     }
 
     /// <inheritdoc />
-    public bool TryEnqueue(in SimulationSnapshot snapshot)
+    public bool TryEnqueue(in CharacterSnapshot snapshot)
     {
         if (Scheduler.IsSealed)
         {
@@ -430,7 +429,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
     /// <summary>Validates a snapshot and projects it onto the bound raw record.</summary>
     private bool TryProjectSnapshot(
-        in SimulationSnapshot snapshot,
+        in CharacterSnapshot snapshot,
         out CharacterRecord record,
         out Tick tick)
     {
@@ -765,7 +764,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     /// expires.
     /// </remarks>
     public async Task<CharacterSaveAllResult> SaveAllAsync(
-        IReadOnlyCollection<Characters.CharacterSnapshot> snapshots,
+        IReadOnlyCollection<Characters.SessionCharacter> snapshots,
         TimeSpan timeout,
         CancellationToken cancellationToken = default)
     {

@@ -4,8 +4,8 @@ using CryBits.Contracts.Hotbar;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Progression;
 using CryBits.Contracts.Quests;
-using InventoryState = CryBits.Contracts.Inventory.InventoryState;
-using VitalPools = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Server.Characters;
 

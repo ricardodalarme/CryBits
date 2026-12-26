@@ -9,8 +9,6 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Inventory;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
 
 namespace CryBits.Simulation.Tests.Systems.Pools;
 
@@ -77,7 +75,7 @@ public sealed class CustomVitalsSystemTests
     {
         var zone = InventoryTestKit.NewZone(Content(resting: new VitalRegenRules(5, 0, 10)));
         var player = AddPlayer(zone, 1, current: 40);
-        using (var write = zone.World.Write<MovementComponent>(player))
+        using (var write = zone.World.Write<MovementState>(player))
         {
             write.Value = write.Value with { Moving = false };
         }
@@ -124,7 +122,7 @@ public sealed class CustomVitalsSystemTests
             zone.RunGameplay(tick);
         }
 
-        Assert.False(zone.World.Read<VitalsComponent>(player).IsDead);
+        Assert.False(zone.World.Read<VitalPools>(player).IsDead);
         Assert.Equal(100, zone.World.Read<CustomVitals>(player).Current(0));
     }
 
@@ -163,7 +161,7 @@ public sealed class CustomVitalsSystemTests
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         Assert.Equal(0, zone.World.Read<CryBits.Contracts.Vitals.CustomVitals>(player).Current(0));
-        Assert.Equal(0, zone.World.Read<VitalsComponent>(player).Hp);
+        Assert.Equal(0, zone.World.Read<VitalPools>(player).Hp);
     }
 
     [Fact]

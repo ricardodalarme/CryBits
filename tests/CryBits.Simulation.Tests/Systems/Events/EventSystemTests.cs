@@ -10,7 +10,6 @@ using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Dialogues;
-using Kit = CryBits.Simulation.Tests.Systems.Dialogues.DialogueQuestTestKit;
 
 namespace CryBits.Simulation.Tests.Systems.Events;
 
@@ -85,7 +84,7 @@ public sealed class EventSystemTests
     public void A_chest_that_cannot_fit_its_reward_gives_nothing_and_can_be_used_again()
     {
         var game = new Game();
-        var player = game.Join(1, Kit.FullExcept());
+        var player = game.Join(1, DialogueQuestTestKit.FullExcept());
 
         game.PlayThrough(player);
 
@@ -163,17 +162,17 @@ public sealed class EventSystemTests
     public void A_reward_stopped_halfway_can_be_finished_when_the_next_page_has_nothing_to_run()
     {
         var game = new Game();
-        var player = game.Join(1, Kit.FullExcept((Kit.Gold, 1)));
+        var player = game.Join(1, DialogueQuestTestKit.FullExcept((DialogueQuestTestKit.Gold, 1)));
         game.Use(player, Halves);
         game.Run(12);
         Assert.Equal(11, game.Gold(player));
-        Assert.Equal(0, game.Count(player, Kit.Blade));
+        Assert.Equal(0, game.Count(player, DialogueQuestTestKit.Blade));
 
         game.SetInventory(player, InventoryState.Empty);
         game.Use(player, Halves);
         game.Run(12);
 
-        Assert.Equal(1, game.Count(player, Kit.Blade));
+        Assert.Equal(1, game.Count(player, DialogueQuestTestKit.Blade));
         Assert.Equal(0, game.Gold(player));
         Assert.Equal(1, game.Page(player, Halves));
     }
@@ -353,9 +352,9 @@ public sealed class EventSystemTests
             }
         }
 
-        public int Gold(EntityHandle player) => Kit.Quantity(World, player, Kit.Gold);
+        public int Gold(EntityHandle player) => DialogueQuestTestKit.Quantity(World, player, DialogueQuestTestKit.Gold);
 
-        public int Count(EntityHandle player, ContentId<ItemDefinition> item) => Kit.Quantity(World, player, item);
+        public int Count(EntityHandle player, ContentId<ItemDefinition> item) => DialogueQuestTestKit.Quantity(World, player, item);
 
         public int Page(EntityHandle player, int placement) => World.World.Read<EventViews>(player).PageOf(placement);
 
@@ -367,7 +366,7 @@ public sealed class EventSystemTests
 
         private static ContentSnapshot Content(bool oneAtATime, bool sayFirst, bool welcome, bool door)
         {
-            var content = Kit.NewContent();
+            var content = DialogueQuestTestKit.NewContent();
             var map = content.Maps.Items.Single(one => one.Definition.Id == CoreSystemTestKit.Map);
             map = new MapContent(
                 map.Definition with
@@ -403,7 +402,7 @@ public sealed class EventSystemTests
                             new SayCommand(new("event.open")),
                             new EffectsCommand(
                             [
-                                new GiveItemEffect(Kit.Gold, 10),
+                                new GiveItemEffect(DialogueQuestTestKit.Gold, 10),
                                 new SetVariableEffect("self.opened", VariableScope.Character, VariableOperation.Set, 1),
                             ]),
                             new SayCommand(new("event.found")),
@@ -442,7 +441,7 @@ public sealed class EventSystemTests
                         [
                             new EffectsCommand(
                             [
-                                new GiveItemEffect(Kit.Gold, 7),
+                                new GiveItemEffect(DialogueQuestTestKit.Gold, 7),
                                 new SetVariableEffect("self.welcomed", VariableScope.Character, VariableOperation.Set, 1),
                             ]),
                             new SayCommand(new("event.open")),
@@ -462,7 +461,7 @@ public sealed class EventSystemTests
                             [
                                 new EffectsCommand(
                                 [
-                                    new GiveItemEffect(Kit.Gold, 1),
+                                    new GiveItemEffect(DialogueQuestTestKit.Gold, 1),
                                     new SetVariableEffect("self.count", VariableScope.Character, VariableOperation.Add, 1),
                                 ]),
                                 new IfCommand(
@@ -478,10 +477,10 @@ public sealed class EventSystemTests
                         [
                             new EffectsCommand(
                             [
-                                new GiveItemEffect(Kit.Gold, 10),
+                                new GiveItemEffect(DialogueQuestTestKit.Gold, 10),
                                 new SetVariableEffect("self.begun", VariableScope.Character, VariableOperation.Set, 1),
                             ]),
-                            new EffectsCommand([new GiveItemEffect(Kit.Blade, 1)]),
+                            new EffectsCommand([new GiveItemEffect(DialogueQuestTestKit.Blade, 1)]),
                         ],
                     },
                     new EventPage { Conditions = [new VariableCondition("self.begun")] }),
@@ -515,7 +514,7 @@ public sealed class EventSystemTests
             EventCommand reward = new EffectsCommand(
             [
                 new DamageEffect(1),
-                new GiveItemEffect(Kit.Gold, 10),
+                new GiveItemEffect(DialogueQuestTestKit.Gold, 10),
                 new SetVariableEffect("looted", VariableScope.World, VariableOperation.Set, 1),
             ]);
             var looted = new VariableCondition("looted", VariableScope.World);

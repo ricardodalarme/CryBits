@@ -5,7 +5,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Reflection.Metadata;
 using System.Reflection.PortableExecutable;
-using CoreSeverity = CryBits.Core.Diagnostics.DiagnosticSeverity;
+using CryBits.Core.Diagnostics;
 
 namespace CryBits.Content.Pipeline.Scripts;
 
@@ -255,7 +255,7 @@ internal static class ScriptApiPolicy
 
         return new ScriptDiagnostic(
             candidate.Classification.Api.Code,
-            CoreSeverity.Error,
+            Core.Diagnostics.DiagnosticSeverity.Error,
             path,
             span.StartLinePosition.Line + 1,
             span.StartLinePosition.Character + 1,

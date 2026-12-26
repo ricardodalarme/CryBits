@@ -13,7 +13,7 @@ using CryBits.Server.Tests.Ticking;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Scheduling;
-using ZoneState = CryBits.Simulation.Zones.ZoneState;
+using CryBits.Simulation.Zones;
 
 namespace CryBits.Server.Tests.Ingress;
 

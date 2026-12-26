@@ -3,9 +3,8 @@ using CryBits.Contracts.Vitals;
 using CryBits.Simulation.Common;
 using CryBits.Content.Definitions;
 using CryBits.Simulation.Scheduling;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Movement;
 
 namespace CryBits.Simulation.Vitals;
 
@@ -23,12 +22,12 @@ namespace CryBits.Simulation.Vitals;
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(CustomVitals),
-        typeof(VitalsComponent),
-        typeof(MovementComponent),
-        typeof(CombatComponent),
+        typeof(VitalPools),
+        typeof(MovementState),
+        typeof(AttackState),
         typeof(ZoneTransfer),
     ],
-    Writes = [typeof(CustomVitals), typeof(VitalsComponent)],
+    Writes = [typeof(CustomVitals), typeof(VitalPools)],
     After = [typeof(VitalsRegenSystem)],
     RunsAfter = [SystemNames.Movement, SystemNames.Combat],
     RunsBefore = [SystemNames.Hotbar, SystemNames.Inventory],
@@ -50,7 +49,7 @@ public sealed class CustomVitalsSystem : ISystem
         var world = context.World;
         foreach (var handle in world.Query<CustomVitals>())
         {
-            if (!world.Has<VitalsComponent>(handle))
+            if (!world.Has<VitalPools>(handle))
             {
                 continue;
             }
@@ -60,15 +59,15 @@ public sealed class CustomVitalsSystem : ISystem
                 continue;
             }
 
-            var vitals = world.Read<VitalsComponent>(handle);
+            var vitals = world.Read<VitalPools>(handle);
             if (vitals.IsDead)
             {
                 continue;
             }
 
             var pools = world.Read<CustomVitals>(handle);
-            var moving = world.Has<MovementComponent>(handle) && world.Read<MovementComponent>(handle).Moving;
-            var inCombat = world.Has<CombatComponent>(handle) && InCombat(context, world.Read<CombatComponent>(handle));
+            var moving = world.Has<MovementState>(handle) && world.Read<MovementState>(handle).Moving;
+            var inCombat = world.Has<AttackState>(handle) && InCombat(context, world.Read<AttackState>(handle));
             var situation = inCombat ? VitalSituation.Combat : moving ? VitalSituation.Moving : VitalSituation.Resting;
 
             var updated = Update(context, definitions, pools, situation, out var died, out var zeroed);
@@ -84,7 +83,7 @@ public sealed class CustomVitalsSystem : ISystem
 
             if (died)
             {
-                using var write = world.Write<VitalsComponent>(handle);
+                using var write = world.Write<VitalPools>(handle);
                 write.Value = vitals with { Hp = 0 };
             }
 
@@ -99,7 +98,7 @@ public sealed class CustomVitalsSystem : ISystem
         }
     }
 
-    private static bool InCombat(in SystemContext context, in CombatComponent combat)
+    private static bool InCombat(in SystemContext context, in AttackState combat)
     {
         var last = Math.Max(combat.LastAttackTick, combat.LastHitTick);
         return last != 0 && context.Tick.Tick.Value - last < CombatLingerSeconds * (long)context.Tick.Rate.Hertz;

@@ -1,5 +1,5 @@
 using System.Globalization;
-using ProtocolErrorMessage = CryBits.Networking.Messages.ProtocolError;
+using CryBits.Networking.Messages;
 
 namespace CryBits.Networking.Errors;
 
@@ -131,9 +131,9 @@ public readonly record struct ProtocolRejection(ProtocolErrorCode Code, string D
 
     /// <summary>Projects this rejection onto the generated wire message.</summary>
     /// <returns>The payload to send to the peer.</returns>
-    public ProtocolErrorMessage ToMessage()
+    public ProtocolError ToMessage()
     {
-        return new ProtocolErrorMessage(WireCode, Detail ?? string.Empty);
+        return new ProtocolError(WireCode, Detail ?? string.Empty);
     }
 
     /// <summary>Reads a rejection received from a peer.</summary>
@@ -151,7 +151,7 @@ public readonly record struct ProtocolRejection(ProtocolErrorCode Code, string D
     /// <c>...</c> when the peer sent more. The numeric code is kept exactly as
     /// received. The result is still untrusted and must not be logged verbatim.
     /// </remarks>
-    public static ProtocolRejection FromMessage(in ProtocolErrorMessage message)
+    public static ProtocolRejection FromMessage(in ProtocolError message)
     {
         ushort wire = message.Code;
         string detail = SanitizeDetail(message.Detail);

@@ -17,7 +17,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
 
     private Task _running = Task.CompletedTask;
 
-    private IReadOnlyList<CharacterSummary> _characters = [];
+    private IReadOnlyList<AccountCharacter> _characters = [];
 
     private int _character;
 
@@ -634,7 +634,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
     /// <param name="name">The character name, or <see langword="null"/> for the selected one.</param>
     public void Play(string? name = null) => Run(async () =>
     {
-        CharacterSummary? chosen = name is null
+        AccountCharacter? chosen = name is null
             ? _characters.ElementAtOrDefault(_character)
             : _characters.FirstOrDefault(c => string.Equals(c.Name, name, StringComparison.OrdinalIgnoreCase));
         if (chosen is null)

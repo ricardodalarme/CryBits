@@ -12,7 +12,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Scheduling;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Dialogues;
 
@@ -436,7 +436,7 @@ public sealed class DialogueSystemTests
         var speaker = zone.AddNpc(2, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
         Interact(zone, player, speaker, tick: 1);
 
-        using (var write = zone.World.Write<VitalsComponent>(player))
+        using (var write = zone.World.Write<VitalPools>(player))
         {
             write.Value = write.Value with { Hp = 0 };
         }

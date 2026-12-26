@@ -1,4 +1,3 @@
-using AssetUse = CryBits.Content.Pipeline.Folders.AssetUse;
 using Avalonia.Media.Imaging;
 using CryBits.Core.Ids;
 using CryBits.Editor.Folders;
@@ -23,17 +22,17 @@ public sealed record AssetRow(AssetId Id, string Path)
 public sealed class AssetsViewModel : EditorModuleViewModel
 {
     private readonly EditorAssetImageSource _images;
-    private readonly Func<string, AssetUse, Task> _import;
+    private readonly Func<string, Content.Pipeline.Folders.AssetUse, Task> _import;
     private readonly ObservableCollection<AssetRow> _rows = [];
     private AssetRow? _selected;
     private Bitmap? _preview;
-    private AssetUse _use;
+    private Content.Pipeline.Folders.AssetUse _use;
     private bool _canImport = true;
 
     /// <summary>Creates the module.</summary>
     public AssetsViewModel(
         EditorAssetImageSource images,
-        Func<string, AssetUse, Task> import,
+        Func<string, Content.Pipeline.Folders.AssetUse, Task> import,
         Func<AssetId, Task> remove)
         : base("assets", "Images and sounds", "Copy images and sounds into the game folder.")
     {
@@ -54,10 +53,10 @@ public sealed class AssetsViewModel : EditorModuleViewModel
     public IReadOnlyList<AssetRow> Rows => _rows;
 
     /// <summary>What the next import is for.</summary>
-    public IReadOnlyList<AssetUse> Uses { get; } = Enum.GetValues<AssetUse>();
+    public IReadOnlyList<Content.Pipeline.Folders.AssetUse> Uses { get; } = Enum.GetValues<Content.Pipeline.Folders.AssetUse>();
 
     /// <summary>What the next import is for.</summary>
-    public AssetUse Use
+    public Content.Pipeline.Folders.AssetUse Use
     {
         get => _use;
         set => SetProperty(ref _use, value);

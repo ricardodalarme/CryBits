@@ -1,4 +1,3 @@
-using AssetUse = CryBits.Content.Pipeline.Folders.AssetUse;
 using CryBits.Core.Ids;
 using CryBits.Editor.Folders;
 using CryBits.Editor.Panels.Tilesets;
@@ -182,7 +181,7 @@ public sealed partial class ShellViewModel
             .ConfigureAwait(true);
 
     /// <summary>Copies an image or sound into the open folder and lists it in the game.</summary>
-    public Task ImportAssetAsync(string file, AssetUse use) => ImportAsync(
+    public Task ImportAssetAsync(string file, Content.Pipeline.Folders.AssetUse use) => ImportAsync(
         folder => (folder.Import(file, use), Path.GetFileName(file)));
 
     /// <summary>Puts single pictures together into one character sheet and adds it to the game.</summary>

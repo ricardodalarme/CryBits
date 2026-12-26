@@ -17,7 +17,6 @@ using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
 using Mining.Server;
 using Mining.Shared;
-using SimulationSnapshot = CryBits.Simulation.Snapshots.CharacterSnapshot;
 
 namespace CryBits.Server.Tests.Modules;
 
@@ -155,9 +154,9 @@ public sealed class ModuleSaveRoundTripTests
 
     private sealed class RecordingSink : ICharacterSnapshotSink
     {
-        public List<SimulationSnapshot> Snapshots { get; } = [];
+        public List<CharacterSnapshot> Snapshots { get; } = [];
 
-        public bool TryEnqueue(in SimulationSnapshot snapshot)
+        public bool TryEnqueue(in CharacterSnapshot snapshot)
         {
             Snapshots.Add(snapshot);
             return true;

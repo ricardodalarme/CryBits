@@ -72,7 +72,7 @@ internal sealed class RecordingDrainSteps : ISessionDrainSteps
         Order?.Add(step);
     }
 
-    public CharacterSnapshot? Enqueued { get; private set; }
+    public SessionCharacter? Enqueued { get; private set; }
 
     public ValueTask StopCommandsAsync(SessionDrainContext context, CancellationToken cancellationToken = default)
     {
@@ -449,14 +449,14 @@ internal sealed class FakeAdminService : Admin.IAdminService
 {
     public int Calls { get; private set; }
 
-    public Task<CryBits.Core.Results.Result<Admin.AdminCommandResult>> ExecuteAsync(
+    public Task<CryBits.Core.Results.Result<Admin.AdminResult>> ExecuteAsync(
         Admin.AdminCommand command,
         CancellationToken cancellationToken = default)
     {
         Calls++;
         return Task.FromResult(
-            CryBits.Core.Results.Result<Admin.AdminCommandResult>.Ok(
-                new Admin.AdminCommandResult("ok", new Dictionary<string, string>())));
+            CryBits.Core.Results.Result<Admin.AdminResult>.Ok(
+                new Admin.AdminResult("ok", new Dictionary<string, string>())));
     }
 }
 

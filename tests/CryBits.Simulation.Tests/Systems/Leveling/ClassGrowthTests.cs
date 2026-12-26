@@ -11,9 +11,7 @@ using CryBits.Core.Time;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Inventory;
-using ContentVitals = CryBits.Content.Definitions.Vitals;
-using ProgressionState = CryBits.Contracts.Progression.ProgressionState;
-using VitalPools = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Leveling;
 
@@ -243,7 +241,7 @@ public sealed class ClassGrowthTests
             Id = Paladin,
             Name = new LocalizationKey("class.paladin.name"),
             BaseStats = new StatBlock(3, 10, 3, 1, 1),
-            BaseVitals = new ContentVitals(300, 50, 300, 50),
+            BaseVitals = new Content.Definitions.Vitals(300, 50, 300, 50),
             ExperienceTable = [],
             LevelRewards = [],
             KeepLevelOnChange = true,

@@ -336,9 +336,9 @@ public sealed class SessionDrainerTests
 
 internal sealed class FakeCharacterSessionPersistence : ICharacterSessionPersistence
 {
-    public CharacterSnapshot? Flushed { get; private set; }
+    public SessionCharacter? Flushed { get; private set; }
 
-    public ValueTask<Result> EnqueueAsync(CharacterSnapshot snapshot, CancellationToken cancellationToken = default)
+    public ValueTask<Result> EnqueueAsync(SessionCharacter snapshot, CancellationToken cancellationToken = default)
     {
         Flushed = snapshot;
         return ValueTask.FromResult(Result.Ok());

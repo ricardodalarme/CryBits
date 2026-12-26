@@ -13,8 +13,6 @@ using CryBits.Server.Interest;
 using CryBits.Simulation.Zones;
 using System.Buffers;
 using System.Runtime.InteropServices;
-using KeyframeRequestMessage = CryBits.Networking.Messages.KeyframeRequest;
-using KeyframeResponseMessage = CryBits.Networking.Messages.KeyframeResponse;
 
 namespace CryBits.Server.Replication;
 
@@ -211,7 +209,7 @@ public sealed class SnapshotBuilder
                 decodeError.Detail ?? "The keyframe request payload is malformed.");
         }
 
-        if (decoded is not KeyframeRequestMessage request)
+        if (decoded is not KeyframeRequest request)
         {
             return KeyframeResponseResult.Fail(
                 KeyframeResponseErrorCode.MalformedRequest,
@@ -279,7 +277,7 @@ public sealed class SnapshotBuilder
                     + "-byte response limit.");
         }
 
-        var response = new KeyframeResponseMessage(request.ZoneId, draft.Sequence, draft.Result.Payload);
+        var response = new KeyframeResponse(request.ZoneId, draft.Sequence, draft.Result.Payload);
         if (!KeyframeFrame.TryEncode(response, out ReadOnlyMemory<byte> payload))
         {
             return KeyframeResponseResult.Fail(

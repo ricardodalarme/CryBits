@@ -13,8 +13,7 @@ using CryBits.Server.Ticking;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
-using ProgressionState = CryBits.Contracts.Progression.ProgressionState;
-using SimulationSnapshot = CryBits.Simulation.Snapshots.CharacterSnapshot;
+using CryBits.Contracts.Progression;
 
 namespace CryBits.Server.Tests.Modules;
 
@@ -126,9 +125,9 @@ public sealed class DeathSaveTests
 
     private sealed class RecordingSink : ICharacterSnapshotSink
     {
-        public List<SimulationSnapshot> Snapshots { get; } = [];
+        public List<CharacterSnapshot> Snapshots { get; } = [];
 
-        public bool TryEnqueue(in SimulationSnapshot snapshot)
+        public bool TryEnqueue(in CharacterSnapshot snapshot)
         {
             Snapshots.Add(snapshot);
             return true;

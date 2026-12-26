@@ -18,7 +18,7 @@ using CryBits.Server.Replication;
 using CryBits.Server.Tests.Ingress;
 using CryBits.Server.Tests.Replication;
 using CryBits.Server.Ticking;
-using VitalPools = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Server.Tests.Integration;
 

@@ -21,7 +21,7 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 using CryBits.Simulation.Tests.Harness;
 using CryBits.Testing.Replay;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Statuses;
 
@@ -99,7 +99,7 @@ public sealed class StatusSystemTests
     private static World CreateWorld()
     {
         var world = new World();
-        world.Components.Register<VitalsComponent>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>());
+        world.Components.Register<VitalPools>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>());
         world.Components.Register<ActiveStatuses>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Statuses.ActiveStatuses>());
         world.Components.Register<StatusImmunity>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Statuses.StatusImmunity>());
         world.Components.Register<PlayerProfile>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>());
@@ -118,7 +118,7 @@ public sealed class StatusSystemTests
         var content = CreateContent();
         var world = CreateWorld();
         var target = world.Create(EntityKey.New());
-        world.Add(target, new VitalsComponent(100, 100, 50, 50));
+        world.Add(target, new VitalPools(100, 100, 50, 50));
         world.Add(target, ActiveStatuses.Empty);
 
         var random = DeterministicRandom.Create(42);
@@ -155,7 +155,7 @@ public sealed class StatusSystemTests
         var content = CreateContent();
         var world = CreateWorld();
         var target = world.Create(EntityKey.New());
-        world.Add(target, new VitalsComponent(100, 100, 50, 50));
+        world.Add(target, new VitalPools(100, 100, 50, 50));
         var random = DeterministicRandom.Create(99);
 
         Assert.True(StatusRules.TryApply(content, world, AtTick(10, content), EntityHandle.None, target, StunDef, 40, null, ref random, null, null, out _));
@@ -182,7 +182,7 @@ public sealed class StatusSystemTests
         var content = CreateContent();
         var world = CreateWorld();
         var target = world.Create(EntityKey.New());
-        world.Add(target, new VitalsComponent(100, 100, 50, 50));
+        world.Add(target, new VitalPools(100, 100, 50, 50));
         var random = DeterministicRandom.Create(7);
         var tick = AtTick(1, content);
 
@@ -225,7 +225,7 @@ public sealed class StatusSystemTests
         {
             world.Add(p, new PlayerProfile(FixedString64.From("Player"), classId, 0));
             world.Add(p, new Position(mapId, WorldPosition.Zero, Direction.Down));
-            world.Add(p, new VitalsComponent(100, 100, 50, 50));
+            world.Add(p, new VitalPools(100, 100, 50, 50));
             world.Add(p, default(CryBits.Contracts.Combat.AttackState));
         }
 
@@ -282,7 +282,7 @@ public sealed class StatusSystemTests
 
         var world = CreateWorld();
         var target = world.Create(EntityKey.New());
-        world.Add(target, new VitalsComponent(10, 0, 200, 0));
+        world.Add(target, new VitalPools(10, 0, 200, 0));
         world.Add(target, ActiveStatuses.Empty);
 
         var effects = new EffectSystem();
@@ -300,18 +300,18 @@ public sealed class StatusSystemTests
 
         // First apply: OnStartEffects (+10) -> 20 HP.
         Step(1, new ApplyStatusEffect("hook_test", 100));
-        Assert.Equal(20, world.Read<VitalsComponent>(target).Hp);
+        Assert.Equal(20, world.Read<VitalPools>(target).Hp);
 
         // Second apply (reaches MaxStacks = 2): NO OnStartEffects, YES OnMaxStackEffects (+25) -> 45 HP.
         Step(2, new ApplyStatusEffect("hook_test", 100));
-        Assert.Equal(45, world.Read<VitalsComponent>(target).Hp);
+        Assert.Equal(45, world.Read<VitalPools>(target).Hp);
 
         // Third apply (already at MaxStacks = 2): neither OnStartEffects nor OnMaxStackEffects -> stays 45 HP.
         Step(3, new ApplyStatusEffect("hook_test", 100));
-        Assert.Equal(45, world.Read<VitalsComponent>(target).Hp);
+        Assert.Equal(45, world.Read<VitalPools>(target).Hp);
 
         // Cure via RemoveStatusEffect: OnEndEffects (+5) -> 50 HP.
         Step(4, new RemoveStatusEffect("hook_test"));
-        Assert.Equal(50, world.Read<VitalsComponent>(target).Hp);
+        Assert.Equal(50, world.Read<VitalPools>(target).Hp);
     }
 }

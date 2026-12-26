@@ -11,7 +11,7 @@ namespace CryBits.Server.Persistence;
 /// <para>
 /// A drain does not pass through the simulation's persistence phase, so routing it straight to the worker
 /// would skip the played-time accumulator the tick path maintains. This adapter goes through
-/// <see cref="TickCharacterPersistence.RequestSave(CharacterSnapshot, CharacterSavePriority)"/> instead: the
+/// <see cref="TickCharacterPersistence.RequestSave(SessionCharacter, CharacterSavePriority)"/> instead: the
 /// record, its played time, and its priority are all decided by the same boundary as a periodic save.
 /// </para>
 /// <para>
@@ -31,7 +31,7 @@ public sealed class TickCharacterSessionPersistence : ICharacterSessionPersisten
 
     /// <inheritdoc />
     public ValueTask<Result> EnqueueAsync(
-        CharacterSnapshot snapshot,
+        SessionCharacter snapshot,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(snapshot);

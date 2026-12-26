@@ -16,11 +16,9 @@ using CryBits.Contracts.Movement.Collision;
 using CryBits.Core.Ids;
 using CryBits.Core.Determinism;
 using CryBits.Core.Math;
-using Combat = CryBits.Contracts.Combat.AttackState;
-using InventoryState = CryBits.Contracts.Inventory.InventoryState;
-using Position = CryBits.Contracts.Movement.Position;
-using ProgressionState = CryBits.Contracts.Progression.ProgressionState;
-using VitalPools = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Effects;
 

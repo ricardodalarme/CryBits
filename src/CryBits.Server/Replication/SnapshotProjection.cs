@@ -15,14 +15,13 @@ using CryBits.Contracts.Spawning;
 using CryBits.Contracts.Statuses;
 using CryBits.Contracts.Vitals;
 using CryBits.Simulation.Common;
-using EquipmentSlot = CryBits.Content.Definitions.EquipmentSlot;
 using CryBits.Contracts.Events;
-using StatBlock = CryBits.Content.Definitions.StatBlock;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Networking.Snapshots;
 using CryBits.Contracts.Modules;
 using CryBits.Simulation.Zones;
+using CryBits.Content.Definitions;
 
 namespace CryBits.Server.Replication;
 

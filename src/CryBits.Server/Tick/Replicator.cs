@@ -423,7 +423,7 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
             new InterestPolicy(radiusChunks, observer.Policy.Party, observer.Policy.Budget));
 
     /// <summary>Registers an observer and binds the character it loaded.</summary>
-    private bool TryRegisterObserver(ZoneState zone, SessionActor actor, CharacterSnapshot character, EntityHandle handle)
+    private bool TryRegisterObserver(ZoneState zone, SessionActor actor, SessionCharacter character, EntityHandle handle)
     {
         var transport = actor.Snapshots;
         if (transport is null)

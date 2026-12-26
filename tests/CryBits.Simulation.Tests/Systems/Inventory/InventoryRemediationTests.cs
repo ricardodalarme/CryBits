@@ -17,8 +17,7 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
-using SimStateHasher = CryBits.Simulation.Tests.Systems.Core.StateHasher;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Inventory;
 
@@ -47,7 +46,7 @@ public sealed class InventoryRemediationTests
         zone.StageEvent(new ExperienceAwardedEvent(player, 200, new Tick(1)));
         zone.RunPhase(SystemPhase.PostSimulation, 1);
 
-        var vitals = zone.World.Read<VitalsComponent>(player);
+        var vitals = zone.World.Read<VitalPools>(player);
 
         // Class base 100 + class endurance 4 + sword endurance 3, and class intelligence 3 for mana.
         Assert.Equal(107, vitals.MaxHp);
@@ -400,7 +399,7 @@ public sealed class InventoryRemediationTests
             SlotType.Inventory,
             out _));
 
-        using (var write = zone.World.Write<VitalsComponent>(player))
+        using (var write = zone.World.Write<VitalPools>(player))
         {
             write.Value = write.Value with { Hp = 0 };
         }
@@ -614,7 +613,7 @@ public sealed class InventoryRemediationTests
         zone.RunPhase(SystemPhase.Simulation, 1);
         zone.RunPhase(SystemPhase.PostSimulation, 1);
 
-        return SimStateHasher.Hash(zone.World);
+        return TestStateHasher.Hash(zone.World);
     }
 
     /// <summary>Builds a zone from the fixture content and an optional reservation stub.</summary>

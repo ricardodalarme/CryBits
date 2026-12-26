@@ -1,4 +1,5 @@
-using ProtocolRejection = CryBits.Networking.Errors.ProtocolRejection;
+
+using CryBits.Networking.Errors;
 
 namespace CryBits.Networking.Handshake;
 

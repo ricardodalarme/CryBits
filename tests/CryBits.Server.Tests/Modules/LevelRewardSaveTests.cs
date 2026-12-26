@@ -20,8 +20,6 @@ using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
-using ProgressionState = CryBits.Contracts.Progression.ProgressionState;
-using SimulationSnapshot = CryBits.Simulation.Snapshots.CharacterSnapshot;
 
 namespace CryBits.Server.Tests.Modules;
 
@@ -173,9 +171,9 @@ public sealed class LevelRewardSaveTests
 
     private sealed class RecordingSink : ICharacterSnapshotSink
     {
-        public List<SimulationSnapshot> Snapshots { get; } = [];
+        public List<CharacterSnapshot> Snapshots { get; } = [];
 
-        public bool TryEnqueue(in SimulationSnapshot snapshot)
+        public bool TryEnqueue(in CharacterSnapshot snapshot)
         {
             Snapshots.Add(snapshot);
             return true;

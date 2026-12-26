@@ -10,9 +10,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Scheduling;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
 
@@ -33,7 +31,7 @@ public sealed class DeathSystemTests
         var killer = CoreSystemTestKit.AddNpc(zone, 1, new TilePosition(4, 5));
         var player = CoreSystemTestKit.AddPlayer(zone, 2, new TilePosition(4, 4), hp: 0);
 
-        using (var write = zone.World.Write<CombatComponent>(player))
+        using (var write = zone.World.Write<AttackState>(player))
         {
             var combat = write.Value;
             write.Value = combat with { Target = killer, LastAttackTick = 9 };
@@ -50,7 +48,7 @@ public sealed class DeathSystemTests
             write.Value = new PathFollow(new WorldPosition(1, 1), Active: true);
         }
 
-        using (var write = zone.World.Write<MovementComponent>(player))
+        using (var write = zone.World.Write<MovementState>(player))
         {
             var movement = write.Value;
             write.Value = movement with { Moving = true };
@@ -67,11 +65,11 @@ public sealed class DeathSystemTests
         zone.StageEvent(new DamageDealtEvent(killer, player, 10, false, new Tick(10)));
         zone.RunPhase(SystemPhase.PostSimulation, 10);
 
-        var combatAfter = zone.World.Read<CombatComponent>(player);
+        var combatAfter = zone.World.Read<AttackState>(player);
         Assert.False(combatAfter.HasTarget);
         Assert.False(zone.World.Read<Aggro>(player).HasTarget);
         Assert.False(zone.World.Read<PathFollow>(player).Active);
-        Assert.False(zone.World.Read<MovementComponent>(player).Moving);
+        Assert.False(zone.World.Read<MovementState>(player).Moving);
         Assert.False(zone.World.Read<ZoneTransfer>(player).HasTarget);
         Assert.Equal(new TilePosition(4, 4), zone.World.Read<Position>(player).Tile);
 
@@ -102,12 +100,12 @@ public sealed class DeathSystemTests
         Assert.Equal(CoreSystemTestKit.Map, position.Map);
         Assert.Equal(Direction.Down, position.Facing);
 
-        var vitals = zone.World.Read<VitalsComponent>(player);
+        var vitals = zone.World.Read<VitalPools>(player);
         Assert.Equal(100, vitals.Hp);
         Assert.Equal(50, vitals.Mp);
 
         Assert.False(zone.World.Has<Spawn>(player));
-        Assert.False(zone.World.Read<MovementComponent>(player).Moving);
+        Assert.False(zone.World.Read<MovementState>(player).Moving);
         zone.Spatial.Validate(zone.World);
 
         var respawned = zone.Events<EntityRespawnedEvent>();
@@ -125,13 +123,13 @@ public sealed class DeathSystemTests
         for (var tick = 10L; tick < RespawnAt; tick++)
         {
             zone.RunPhase(SystemPhase.PostSimulation, tick);
-            Assert.Equal(0, zone.World.Read<VitalsComponent>(player).Hp);
+            Assert.Equal(0, zone.World.Read<VitalPools>(player).Hp);
             Assert.Equal(new TilePosition(4, 4), zone.World.Read<Position>(player).Tile);
         }
 
         zone.RunPhase(SystemPhase.PostSimulation, RespawnAt);
 
-        Assert.Equal(100, zone.World.Read<VitalsComponent>(player).Hp);
+        Assert.Equal(100, zone.World.Read<VitalPools>(player).Hp);
         Assert.Equal(CoreSystemTestKit.ClassStart, zone.World.Read<Position>(player).Tile);
     }
 
@@ -144,7 +142,7 @@ public sealed class DeathSystemTests
 
         zone.RunPhase(SystemPhase.PostSimulation, 10);
 
-        Assert.Equal(0, zone.World.Read<VitalsComponent>(npc).Hp);
+        Assert.Equal(0, zone.World.Read<VitalPools>(npc).Hp);
         Assert.Equal(new TilePosition(2, 1), zone.World.Read<Position>(npc).Tile);
         Assert.Equal(70, zone.World.Read<Spawn>(npc).RespawnAtTick);
         Assert.Equal(70, zone.World.Read<NpcState>(npc).RespawnTick);
@@ -152,7 +150,7 @@ public sealed class DeathSystemTests
 
         zone.RunPhase(SystemPhase.PostSimulation, 70);
 
-        Assert.Equal(0, zone.World.Read<VitalsComponent>(npc).Hp);
+        Assert.Equal(0, zone.World.Read<VitalPools>(npc).Hp);
         Assert.Equal(0, zone.Events<EntityRespawnedEvent>().Length);
         Assert.Equal(0, zone.Events<EntityDiedEvent>().Length);
     }
@@ -216,7 +214,7 @@ public sealed class DeathSystemTests
         zone.RunPhase(SystemPhase.PostSimulation, RespawnAt);
 
         Assert.Equal(new TilePosition(4, 4), zone.World.Read<Position>(player).Tile);
-        Assert.Equal(0, zone.World.Read<VitalsComponent>(player).Hp);
+        Assert.Equal(0, zone.World.Read<VitalPools>(player).Hp);
         Assert.Equal(RespawnAt + 1, zone.World.Read<Spawn>(player).RespawnAtTick);
         Assert.Equal(0, zone.Events<EntityRespawnedEvent>().Length);
         zone.Spatial.Validate(zone.World);
@@ -238,7 +236,7 @@ public sealed class DeathSystemTests
         var position = zone.World.Read<Position>(player);
         Assert.Equal(CoreSystemTestKit.WarpMap, position.Map);
         Assert.Equal(CoreSystemTestKit.ClassStart, position.Tile);
-        Assert.Equal(100, zone.World.Read<VitalsComponent>(player).Hp);
+        Assert.Equal(100, zone.World.Read<VitalPools>(player).Hp);
         Assert.Equal(1, zone.Events<EntityRespawnedEvent>().Length);
 
         var warped = zone.Events<EntityWarpedEvent>();
@@ -266,7 +264,7 @@ public sealed class DeathSystemTests
         var position = zone.World.Read<Position>(player);
         Assert.Equal(CoreSystemTestKit.Map, position.Map);
         Assert.Equal(new TilePosition(4, 4), position.Tile);
-        Assert.Equal(0, zone.World.Read<VitalsComponent>(player).Hp);
+        Assert.Equal(0, zone.World.Read<VitalPools>(player).Hp);
         Assert.True(zone.World.Has<Spawn>(player));
         Assert.Equal(RespawnAt, zone.World.Read<Spawn>(player).RespawnAtTick);
 
@@ -322,7 +320,7 @@ public sealed class DeathSystemTests
         zone.RunPhase(SystemPhase.PostSimulation, RespawnAt);
 
         Assert.Equal(CoreSystemTestKit.Map, zone.World.Read<Position>(player).Map);
-        Assert.Equal(0, zone.World.Read<VitalsComponent>(player).Hp);
+        Assert.Equal(0, zone.World.Read<VitalPools>(player).Hp);
         Assert.Equal(RespawnAt + 1, zone.World.Read<Spawn>(player).RespawnAtTick);
         Assert.False(zone.World.Read<ZoneTransfer>(player).HasTarget);
         Assert.Equal(0, zone.Events<EntityRespawnedEvent>().Length);
@@ -341,7 +339,7 @@ public sealed class DeathSystemTests
         zone.RunPhase(SystemPhase.PostSimulation, RespawnAt);
         Assert.True(zone.World.Read<ZoneTransfer>(player).HasTarget);
 
-        using (var write = zone.World.Write<VitalsComponent>(player))
+        using (var write = zone.World.Write<VitalPools>(player))
         {
             var vitals = write.Value;
             write.Value = vitals with { Hp = vitals.MaxHp };
@@ -377,7 +375,7 @@ public sealed class DeathSystemTests
 
         Assert.Equal(0, zone.World.Read<Spawn>(player).RespawnAtTick);
         Assert.Equal(warp, zone.World.Read<ZoneTransfer>(player));
-        Assert.Equal(100, zone.World.Read<VitalsComponent>(player).Hp);
+        Assert.Equal(100, zone.World.Read<VitalPools>(player).Hp);
         zone.Spatial.Validate(zone.World);
     }
 
@@ -407,7 +405,7 @@ public sealed class DeathSystemTests
 
         Assert.Equal(0, zone.World.Read<Spawn>(npc).RespawnAtTick);
         Assert.Equal(warp, zone.World.Read<ZoneTransfer>(npc));
-        Assert.Equal(20, zone.World.Read<VitalsComponent>(npc).Hp);
+        Assert.Equal(20, zone.World.Read<VitalPools>(npc).Hp);
         zone.Spatial.Validate(zone.World);
     }
 
@@ -435,7 +433,7 @@ public sealed class DeathSystemTests
             write.Value = new Position(CoreSystemTestKit.Map, new WorldPosition(centre.X + 300, centre.Y), Direction.Right);
         }
 
-        using (var write = zone.World.Write<MovementComponent>(player))
+        using (var write = zone.World.Write<MovementState>(player))
         {
             var movement = write.Value;
             write.Value = movement with { Heading = 1, Moving = true };
@@ -445,7 +443,7 @@ public sealed class DeathSystemTests
 
         var position = zone.World.Read<Position>(player);
         Assert.Equal(centre, position.World);
-        var movementAfter = zone.World.Read<MovementComponent>(player);
+        var movementAfter = zone.World.Read<MovementState>(player);
         Assert.False(movementAfter.Moving);
         Assert.Equal(0, movementAfter.Heading);
         zone.Spatial.Validate(zone.World);
@@ -461,7 +459,7 @@ public sealed class DeathSystemTests
         zone.RunPhase(SystemPhase.PostSimulation, 10);
         Assert.Equal(RespawnAt, zone.World.Read<Spawn>(player).RespawnAtTick);
 
-        using (var write = zone.World.Write<VitalsComponent>(player))
+        using (var write = zone.World.Write<VitalPools>(player))
         {
             var vitals = write.Value;
             write.Value = vitals with { Hp = vitals.MaxHp };
@@ -471,7 +469,7 @@ public sealed class DeathSystemTests
         Assert.Equal(0, zone.World.Read<Spawn>(player).RespawnAtTick);
         Assert.Equal(0, zone.Events<EntityRespawnedEvent>().Length);
 
-        using (var write = zone.World.Write<VitalsComponent>(player))
+        using (var write = zone.World.Write<VitalPools>(player))
         {
             var vitals = write.Value;
             write.Value = vitals with { Hp = 0 };
@@ -499,7 +497,7 @@ public sealed class DeathSystemTests
         Assert.Equal(70, zone.World.Read<NpcState>(npc).RespawnTick);
 
         // W4-I respawns the NPC: vitals restored and NpcState.RespawnTick reset; Spawn may retain its tick.
-        using (var write = zone.World.Write<VitalsComponent>(npc))
+        using (var write = zone.World.Write<VitalPools>(npc))
         {
             var vitals = write.Value;
             write.Value = vitals with { Hp = vitals.MaxHp };
@@ -515,7 +513,7 @@ public sealed class DeathSystemTests
         Assert.Equal(0, zone.Events<EntityDiedEvent>().Length);
         Assert.Equal(0, zone.World.Read<Spawn>(npc).RespawnAtTick);
 
-        using (var write = zone.World.Write<VitalsComponent>(npc))
+        using (var write = zone.World.Write<VitalPools>(npc))
         {
             var vitals = write.Value;
             write.Value = vitals with { Hp = 0 };
@@ -562,7 +560,7 @@ public sealed class DeathSystemTests
 
         zone.RunPhase(SystemPhase.PostSimulation, 10);
         zone.RunPhase(SystemPhase.PostSimulation, RespawnAt);
-        return StateHasher.Hash(zone.World);
+        return TestStateHasher.Hash(zone.World);
     }
 
     /// <summary>Builds a zone whose class starts on the secondary map.</summary>

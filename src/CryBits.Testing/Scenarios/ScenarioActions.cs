@@ -11,7 +11,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using System.Globalization;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Testing.Scenarios;
 
@@ -154,8 +154,8 @@ internal sealed class SetVitalsAction : ScenarioAction
     internal override void Apply(HarnessWorld world)
     {
         var handle = world.FindHandle(_key);
-        var vitals = world.World.Read<VitalsComponent>(handle);
-        using var write = world.World.Write<VitalsComponent>(handle);
+        var vitals = world.World.Read<VitalPools>(handle);
+        using var write = world.World.Write<VitalPools>(handle);
         write.Value = vitals with { Hp = _hp, Mp = _mp ?? vitals.Mp };
     }
 }

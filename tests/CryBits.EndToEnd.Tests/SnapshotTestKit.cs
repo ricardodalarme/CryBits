@@ -81,7 +81,7 @@ internal static class SnapshotTestKit
         var writer = new ArrayBufferWriter<byte>();
         KeyframeCodec.WriteResponse(
             writer,
-            new KeyframeResponse(new ZoneId(zone), sequence, snapshot));
+            new KeyframeResponseData(new ZoneId(zone), sequence, snapshot));
         return writer.WrittenSpan.ToArray();
     }
 }

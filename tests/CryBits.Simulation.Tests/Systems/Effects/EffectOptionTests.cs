@@ -4,8 +4,8 @@ using CryBits.Core.Math;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Inventory;
-using VitalPools = CryBits.Contracts.Vitals.VitalPools;
-using ProgressionState = CryBits.Contracts.Progression.ProgressionState;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Effects;
 

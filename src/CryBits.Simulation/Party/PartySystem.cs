@@ -8,7 +8,7 @@ using CryBits.Simulation.Spawning;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Simulation.Scheduling;
-using PartyVitals = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Party;
 
@@ -50,7 +50,7 @@ namespace CryBits.Simulation.Party;
     Reads = [
         typeof(PlayerProfile),
         typeof(Position),
-        typeof(PartyVitals),
+        typeof(VitalPools),
         typeof(ZoneTransfer),
     ],
     Writes = [],
@@ -191,13 +191,13 @@ public sealed class PartySystem : ISystem
             return false;
         }
 
-        if (!world.Has<PlayerProfile>(handle) || !world.Has<Position>(handle) || !world.Has<PartyVitals>(handle))
+        if (!world.Has<PlayerProfile>(handle) || !world.Has<Position>(handle) || !world.Has<VitalPools>(handle))
         {
             reason = CommandRejectionReason.InvalidState;
             return false;
         }
 
-        if (world.Read<PartyVitals>(handle).IsDead)
+        if (world.Read<VitalPools>(handle).IsDead)
         {
             reason = CommandRejectionReason.InvalidState;
             return false;

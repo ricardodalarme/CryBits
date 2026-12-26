@@ -7,8 +7,8 @@ using CryBits.Core.Time;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Ai;
 using CryBits.Simulation.Zones;
-using SpawnComponent = CryBits.Contracts.Spawning.Spawn;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Spawning;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Spawning;
 
@@ -169,7 +169,7 @@ public sealed class NpcSpawnIndexTests
 
         zone.RunPhase(SystemPhase.GlobalDomain, 0);
         var original = Assert.Single(zone.Npcs());
-        Assert.True(zone.World.Remove<SpawnComponent>(original));
+        Assert.True(zone.World.Remove<Spawn>(original));
         zone.World.Changes.Clear();
 
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
@@ -177,9 +177,9 @@ public sealed class NpcSpawnIndexTests
         Assert.Equal(1, zone.Spawner.LastDuePlacementCount);
         var replacement = Assert.Single(zone.Npcs(), handle => handle != original);
         Assert.True(zone.World.Entities.IsAlive(original));
-        Assert.False(zone.World.Has<SpawnComponent>(original));
+        Assert.False(zone.World.Has<Spawn>(original));
         Assert.True(zone.World.Has<NpcState>(replacement));
-        Assert.True(zone.World.Has<SpawnComponent>(replacement));
+        Assert.True(zone.World.Has<Spawn>(replacement));
         Assert.Equal(new TilePosition(3, 3), zone.World.Read<Position>(replacement).Tile);
         zone.Spatial.Validate(zone.World);
     }
@@ -195,21 +195,21 @@ public sealed class NpcSpawnIndexTests
         zone.RunTick(0);
         var npc = Assert.Single(zone.Npcs());
 
-        using (var write = zone.World.Write<VitalsComponent>(npc))
+        using (var write = zone.World.Write<VitalPools>(npc))
         {
-            write.Value = zone.World.Read<VitalsComponent>(npc) with { Hp = 0 };
+            write.Value = zone.World.Read<VitalPools>(npc) with { Hp = 0 };
         }
 
         zone.RunTick(1);
 
         Assert.Single(zone.Npcs());
-        Assert.True(zone.World.Read<VitalsComponent>(npc).IsDead);
+        Assert.True(zone.World.Read<VitalPools>(npc).IsDead);
         Assert.True(zone.World.Read<NpcState>(npc).RespawnTick > 0);
 
         zone.RunTick(2);
 
         Assert.Equal(npc, Assert.Single(zone.Npcs()));
-        Assert.False(zone.World.Read<VitalsComponent>(npc).IsDead);
+        Assert.False(zone.World.Read<VitalPools>(npc).IsDead);
         Assert.Equal(0, zone.World.Read<NpcState>(npc).RespawnTick);
         Assert.Equal(0, zone.Spawner.LastDuePlacementCount);
         zone.Spatial.Validate(zone.World);
@@ -223,9 +223,9 @@ public sealed class NpcSpawnIndexTests
             placements: [new NpcPlacement(AiTestKit.AggressiveNpc, new TilePosition(3, 3))]);
         var zone = new SpawnZone(content);
         var existing = AiTestKit.AddNpc(zone.World, zone.Spatial, 1, new TilePosition(3, 3), AiTestKit.AggressiveNpc);
-        using (var write = zone.World.Write<SpawnComponent>(existing))
+        using (var write = zone.World.Write<Spawn>(existing))
         {
-            write.Value = zone.World.Read<SpawnComponent>(existing) with { SpawnMap = AiTestKit.Map };
+            write.Value = zone.World.Read<Spawn>(existing) with { SpawnMap = AiTestKit.Map };
         }
 
         zone.RunPhase(SystemPhase.GlobalDomain, 0);

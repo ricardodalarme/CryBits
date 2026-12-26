@@ -59,7 +59,7 @@ public readonly record struct SnapshotSyncResult(
     uint AckInputSequence,
     bool Keyframe,
     bool ZoneMismatch,
-    KeyframeRequest? KeyframeRequest,
+    KeyframeRequestData? KeyframeRequest,
     LocalPlayerPlacement? LocalPlayer,
     int Spawned,
     int Updated,

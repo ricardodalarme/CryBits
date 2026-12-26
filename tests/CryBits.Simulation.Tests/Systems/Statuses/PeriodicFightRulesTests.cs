@@ -2,8 +2,6 @@ using CryBits.Contracts.Combat;
 using CryBits.Contracts.Statuses;
 using CryBits.Simulation.Ai;
 using CryBits.Simulation.Statuses;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using VitalPools = CryBits.Contracts.Vitals.VitalPools;
 using CryBits.Content.Definitions;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
@@ -13,6 +11,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Statuses;
 
@@ -70,7 +69,7 @@ public sealed class PeriodicFightRulesTests
             write.Value = write.Value with { Hp = hp };
         }
 
-        using (var write = zone.World.Write<CombatComponent>(bruna))
+        using (var write = zone.World.Write<AttackState>(bruna))
         {
             write.Value = write.Value with { ProtectedUntilTick = protectedUntil };
         }
@@ -84,7 +83,7 @@ public sealed class PeriodicFightRulesTests
     {
         var (zone, target) = Pulse(Poison);
         Assert.Equal(93, zone.World.Read<VitalPools>(target).Hp);
-        Assert.True(zone.World.Read<CombatComponent>(target).FightUntilTick > 1000);
+        Assert.True(zone.World.Read<AttackState>(target).FightUntilTick > 1000);
     }
 
     [Theory]

@@ -34,8 +34,7 @@ using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
 using System.Collections.Immutable;
 using System.Globalization;
-using ItemDefinition = CryBits.Content.Definitions.ItemDefinition;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
+using CryBits.Content.Definitions;
 
 namespace CryBits.Testing;
 
@@ -469,7 +468,7 @@ public sealed class HarnessWorld
             : 0;
 
         World.Add(handle, position);
-        World.Add(handle, new MovementComponent(0, MovementMode.Walk, speed, Moving: false));
+        World.Add(handle, new MovementState(0, MovementMode.Walk, speed, Moving: false));
         World.Add(handle, new VitalPools(spawn.Hp, 0, spawn.MaxHp, 0));
         World.Add(handle, new NpcState(spawn.Definition, EntityHandle.None, -1, 0));
         World.Add(handle, new AttackState(EntityHandle.None, 0, Content.Rules.Combat.AttackCooldownTicks));
@@ -535,7 +534,7 @@ public sealed class HarnessWorld
     }
 
     /// <summary>Creates an idle movement component centred on a tile.</summary>
-    private static MovementComponent IdleMovement(int speed) => new(0, MovementMode.Walk, speed, Moving: false);
+    private static MovementState IdleMovement(int speed) => new(0, MovementMode.Walk, speed, Moving: false);
 
     /// <summary>Counts one item across a collection of item stacks.</summary>
     private static long QuantityOf(ReadOnlySpan<ItemStack> slots, ContentId<ItemDefinition> item)

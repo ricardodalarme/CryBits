@@ -14,8 +14,8 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Persistence.Models;
-using SimulationSnapshot = CryBits.Simulation.Snapshots.CharacterSnapshot;
-using VitalPools = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Snapshots;
 
 namespace CryBits.Server.Tests.Durability;
 
@@ -26,7 +26,7 @@ internal static class PersistenceTestKit
 
     public static CharacterRecord Record() => TestData.Character();
 
-    public static SimulationSnapshot Snapshot(
+    public static CharacterSnapshot Snapshot(
         EntityKey? key = null,
         int hp = 90,
         int level = 8,
@@ -53,14 +53,14 @@ internal static class PersistenceTestKit
             1,
             new HotbarSlot(new ContentId<ItemDefinition>(Guid.Parse("99999999-9999-9999-9999-999999999999")), SlotType.Inventory));
 
-        return new SimulationSnapshot(
+        return new CharacterSnapshot(
             key ?? Key,
             new EntityHandle(1, 1),
             record.State.Zone,
             new Tick(tick),
             Revision,
             ContentSchemaVersion.Current,
-            SimulationSnapshot.CurrentSchemaVersion,
+            CharacterSnapshot.CurrentSchemaVersion,
             new Position(record.State.Map, at ?? new WorldPosition((7 * 1024) + 700, (9 * 1024) + 900), Direction.Left),
             new PlayerProfile(FixedString64.From(record.State.DisplayName), classId ?? record.State.ClassId, 0),
             new Appearance(AssetId.Empty, 0, 0, 0, 0),

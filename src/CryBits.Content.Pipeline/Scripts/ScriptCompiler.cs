@@ -5,7 +5,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
-using CoreSeverity = CryBits.Core.Diagnostics.DiagnosticSeverity;
+using CryBits.Core.Diagnostics;
 using RoslynDiagnostic = Microsoft.CodeAnalysis.Diagnostic;
 using RoslynSeverity = Microsoft.CodeAnalysis.DiagnosticSeverity;
 
@@ -161,7 +161,7 @@ public sealed class ScriptCompiler
                     [
                         new ScriptDiagnostic(
                             ScriptDiagnosticCodes.SourceUnreadable,
-                            CoreSeverity.Error,
+                            Core.Diagnostics.DiagnosticSeverity.Error,
                             relativePath,
                             0,
                             0,
@@ -321,11 +321,11 @@ public sealed class ScriptCompiler
             diagnostics.Add(MapDiagnostic(diagnostic, compilation, models));
         }
 
-        if (!emitResult.Success && !diagnostics.Exists(static diagnostic => diagnostic.Severity == CoreSeverity.Error))
+        if (!emitResult.Success && !diagnostics.Exists(static diagnostic => diagnostic.Severity == Core.Diagnostics.DiagnosticSeverity.Error))
         {
             diagnostics.Add(new ScriptDiagnostic(
                 ScriptDiagnosticCodes.CompilationFailed,
-                CoreSeverity.Error,
+                Core.Diagnostics.DiagnosticSeverity.Error,
                 string.Empty,
                 0,
                 0,
@@ -337,7 +337,7 @@ public sealed class ScriptCompiler
 
         var ordered = OrderDiagnostics(diagnostics);
         var success = emitResult.Success
-            && !ordered.Any(static diagnostic => diagnostic.Severity == CoreSeverity.Error);
+            && !ordered.Any(static diagnostic => diagnostic.Severity == Core.Diagnostics.DiagnosticSeverity.Error);
         if (!success)
         {
             return new ScriptCompilationResult(false, [], ordered, false);
@@ -388,7 +388,7 @@ public sealed class ScriptCompiler
 
         return new ScriptDiagnostic(
             diagnostic.Id,
-            diagnostic.Severity == RoslynSeverity.Error ? CoreSeverity.Error : CoreSeverity.Warning,
+            diagnostic.Severity == RoslynSeverity.Error ? Core.Diagnostics.DiagnosticSeverity.Error : Core.Diagnostics.DiagnosticSeverity.Warning,
             filePath,
             line,
             column,
@@ -524,7 +524,7 @@ public sealed class ScriptCompiler
             {
                 diagnostics.Add(new ScriptDiagnostic(
                     ScriptDiagnosticCodes.InvalidSource,
-                    CoreSeverity.Error,
+                    Core.Diagnostics.DiagnosticSeverity.Error,
                     source?.Path ?? string.Empty,
                     0,
                     0,
@@ -538,7 +538,7 @@ public sealed class ScriptCompiler
             {
                 diagnostics.Add(new ScriptDiagnostic(
                     ScriptDiagnosticCodes.DuplicateSource,
-                    CoreSeverity.Error,
+                    Core.Diagnostics.DiagnosticSeverity.Error,
                     path,
                     0,
                     0,
@@ -577,7 +577,7 @@ public sealed class ScriptCompiler
             {
                 diagnostics.Add(new ScriptDiagnostic(
                     ScriptDiagnosticCodes.InvalidReference,
-                    CoreSeverity.Error,
+                    Core.Diagnostics.DiagnosticSeverity.Error,
                     string.Empty,
                     0,
                     0,
@@ -590,7 +590,7 @@ public sealed class ScriptCompiler
             {
                 diagnostics.Add(new ScriptDiagnostic(
                     ScriptDiagnosticCodes.InvalidReference,
-                    CoreSeverity.Error,
+                    Core.Diagnostics.DiagnosticSeverity.Error,
                     string.Empty,
                     0,
                     0,
@@ -633,7 +633,7 @@ public sealed class ScriptCompiler
             {
                 diagnostics.Add(new ScriptDiagnostic(
                     ScriptDiagnosticCodes.InvalidReference,
-                    CoreSeverity.Error,
+                    Core.Diagnostics.DiagnosticSeverity.Error,
                     string.Empty,
                     0,
                     0,
@@ -736,7 +736,7 @@ public sealed class ScriptCompiler
             [
                 new ScriptDiagnostic(
                     code,
-                    CoreSeverity.Error,
+                    Core.Diagnostics.DiagnosticSeverity.Error,
                     filePath,
                     line,
                     column,

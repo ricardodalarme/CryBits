@@ -11,8 +11,7 @@ using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
 
@@ -180,7 +179,7 @@ public sealed class WeaponAttackTests
         Assert.True(zone.World.Read<Casting>(attacker).Projectiles[0].IsEmpty);
     }
 
-    private static int Hp(CoreZone zone, EntityHandle entity) => zone.World.Read<VitalsComponent>(entity).Hp;
+    private static int Hp(CoreZone zone, EntityHandle entity) => zone.World.Read<VitalPools>(entity).Hp;
 
     private static void Attack(CoreZone zone, EntityHandle attacker, EntityHandle target, long tick)
     {

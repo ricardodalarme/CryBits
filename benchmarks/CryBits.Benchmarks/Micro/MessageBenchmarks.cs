@@ -4,7 +4,6 @@ using BenchmarkDotNet.Attributes;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Networking.Messages;
-using NewMove = CryBits.Networking.Messages.Move;
 
 namespace CryBits.Benchmarks.Micro;
 
@@ -23,7 +22,7 @@ public class MessageBenchmarks
 {
     private readonly ArrayBufferWriter<byte> _buffer = new(1024);
 
-    private NewMove _newMove;
+    private Move _newMove;
     private LegacyMove _legacyMove;
     private byte[] _newMoveBytes = [];
     private byte[] _legacyMoveBytes = [];
@@ -37,11 +36,11 @@ public class MessageBenchmarks
     [GlobalSetup]
     public void Setup()
     {
-        _newMove = new NewMove(7, 42, 17, MovementMode.Run);
+        _newMove = new Move(7, 42, 17, MovementMode.Run);
         _legacyMove = new LegacyMove(7, 42, 17, LegacyMovementMode.Run);
         _newMoveBytes = EncodeNew(in _newMove);
         _legacyMoveBytes = EncodeLegacy(_legacyMove);
-        if (!WireContract.TryRead<NewMove>(_newMoveBytes, out var newMove) || newMove != _newMove)
+        if (!WireContract.TryRead<Move>(_newMoveBytes, out var newMove) || newMove != _newMove)
         {
             throw new InvalidOperationException("The new Move codec did not round-trip.");
         }
@@ -91,7 +90,7 @@ public class MessageBenchmarks
     {
         _buffer.ResetWrittenCount();
         var writer = new WireWriter(_buffer);
-        NewMove.Write(ref writer, in _newMove);
+        Move.Write(ref writer, in _newMove);
         return _buffer.WrittenCount;
     }
 
@@ -110,7 +109,7 @@ public class MessageBenchmarks
     [Benchmark]
     public int Move_Decode_New()
     {
-        if (!WireContract.TryRead<NewMove>(_newMoveBytes, out var value))
+        if (!WireContract.TryRead<Move>(_newMoveBytes, out var value))
         {
             return -1;
         }

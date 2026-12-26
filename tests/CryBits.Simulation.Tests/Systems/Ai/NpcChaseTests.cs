@@ -156,7 +156,7 @@ public sealed class NpcChaseTests
             positions[index] = zone.World.Read<Position>(npcs[index]).World;
         }
 
-        hash = StateHasher.Hash(zone.World);
+        hash = TestStateHasher.Hash(zone.World);
     }
 
     /// <summary>Builds the sixteen-by-sixteen fixture with a three-by-three building in the middle.</summary>

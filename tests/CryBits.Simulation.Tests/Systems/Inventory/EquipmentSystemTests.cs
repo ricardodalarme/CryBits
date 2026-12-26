@@ -4,7 +4,7 @@ using CryBits.Contracts.Inventory;
 using CryBits.Content.Definitions;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Inventory;
 
@@ -194,7 +194,7 @@ public sealed class EquipmentSystemTests
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         // Class base 100/50, class endurance 4, intelligence 3, sword endurance +3.
-        Assert.Equal(new VitalsComponent(100, 50, 107, 53), zone.World.Read<VitalsComponent>(player));
+        Assert.Equal(new VitalPools(100, 50, 107, 53), zone.World.Read<VitalPools>(player));
     }
 
     /// <summary>A negative modifier lowers the maximum and clamps the current pool.</summary>
@@ -213,7 +213,7 @@ public sealed class EquipmentSystemTests
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         // 100 base + 4 class endurance - 10 charm endurance = 94.
-        Assert.Equal(new VitalsComponent(94, 50, 94, 53), zone.World.Read<VitalsComponent>(player));
+        Assert.Equal(new VitalPools(94, 50, 94, 53), zone.World.Read<VitalPools>(player));
     }
 
     /// <summary>A growing maximum does not heal the current pool.</summary>
@@ -231,7 +231,7 @@ public sealed class EquipmentSystemTests
         zone.AddCommand(new EquipCommand(player, 1, 0));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
-        Assert.Equal(new VitalsComponent(50, 50, 107, 53), zone.World.Read<VitalsComponent>(player));
+        Assert.Equal(new VitalPools(50, 50, 107, 53), zone.World.Read<VitalPools>(player));
     }
 
     /// <summary>Unequipping returns the worn item to the first free slot.</summary>
@@ -318,7 +318,7 @@ public sealed class EquipmentSystemTests
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         // 100 base + 4 class endurance, 50 base + 3 class intelligence; the current 107 clamps to 104.
-        Assert.Equal(new VitalsComponent(104, 53, 104, 53), zone.World.Read<VitalsComponent>(player));
+        Assert.Equal(new VitalPools(104, 53, 104, 53), zone.World.Read<VitalPools>(player));
     }
 
     /// <summary>Builds a zone with the standard fixture content.</summary>

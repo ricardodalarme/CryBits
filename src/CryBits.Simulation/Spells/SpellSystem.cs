@@ -24,10 +24,10 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using Position = CryBits.Contracts.Movement.Position;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Spells;
 
@@ -45,12 +45,12 @@ namespace CryBits.Simulation.Spells;
     Reads = [
         typeof(NpcMind),
         typeof(Position),
-        typeof(VitalsComponent),
+        typeof(VitalPools),
         typeof(PlayerProfile),
         typeof(NpcState),
-        typeof(ProgressionComponent),
+        typeof(ProgressionState),
         typeof(ActiveStatuses),
-        typeof(CombatComponent),
+        typeof(AttackState),
         typeof(DialogueSession),
         typeof(ShopSession),
         typeof(Spellbook),
@@ -61,7 +61,7 @@ namespace CryBits.Simulation.Spells;
     Writes = [
         typeof(NpcMind),
         typeof(Position),
-        typeof(VitalsComponent),
+        typeof(VitalPools),
         typeof(Spellbook),
         typeof(Casting),
         typeof(HotbarState),
@@ -154,9 +154,9 @@ public sealed class SpellSystem : ISystem
 
     private static void TeachByLevel(in SystemContext context, World world)
     {
-        foreach (var player in world.Query<Spellbook, ProgressionComponent>())
+        foreach (var player in world.Query<Spellbook, ProgressionState>())
         {
-            var level = world.Read<ProgressionComponent>(player).Level;
+            var level = world.Read<ProgressionState>(player).Level;
             foreach (var spell in context.Content.Definitions.Spells.Items)
             {
                 if (spell.LearnAtLevel > 0 && spell.LearnAtLevel <= level && SpellRules.TryTeach(world, player, spell))
@@ -242,7 +242,7 @@ public sealed class SpellSystem : ISystem
         reason = CommandRejectionReason.UnknownSpell;
         if (!world.Entities.IsAlive(caster)
             || !world.Has<Position>(caster)
-            || !world.Has<VitalsComponent>(caster)
+            || !world.Has<VitalPools>(caster)
             || !world.Has<Casting>(caster)
             || !world.Has<Spellbook>(caster))
         {
@@ -256,7 +256,7 @@ public sealed class SpellSystem : ISystem
             return false;
         }
 
-        var vitals = world.Read<VitalsComponent>(caster);
+        var vitals = world.Read<VitalPools>(caster);
         reason = CommandRejectionReason.InvalidState;
         if (vitals.IsDead)
         {
@@ -323,7 +323,7 @@ public sealed class SpellSystem : ISystem
         SpellDefinition spell,
         out CommandRejectionReason reason)
     {
-        var vitals = world.Read<VitalsComponent>(caster);
+        var vitals = world.Read<VitalPools>(caster);
         reason = CommandRejectionReason.NotEnoughMana;
         if (vitals.Mp < spell.ManaCost || (spell.HealthCost > 0 && vitals.Hp <= spell.HealthCost))
         {
@@ -375,12 +375,12 @@ public sealed class SpellSystem : ISystem
         }
 
         reason = CommandRejectionReason.UnknownTarget;
-        if (target.IsNone || !world.Entities.IsAlive(target) || !world.Has<Position>(target) || !world.Has<VitalsComponent>(target))
+        if (target.IsNone || !world.Entities.IsAlive(target) || !world.Has<Position>(target) || !world.Has<VitalPools>(target))
         {
             return false;
         }
 
-        if (world.Read<VitalsComponent>(target).IsDead && !(spell.Target == SpellTarget.Ally && Revives(spell)))
+        if (world.Read<VitalPools>(target).IsDead && !(spell.Target == SpellTarget.Ally && Revives(spell)))
         {
             return false;
         }
@@ -526,7 +526,7 @@ public sealed class SpellSystem : ISystem
         in Casting casting,
         SpellDefinition spell)
     {
-        if (!world.Has<VitalsComponent>(caster) || world.Read<VitalsComponent>(caster).IsDead || !world.Has<Position>(caster))
+        if (!world.Has<VitalPools>(caster) || world.Read<VitalPools>(caster).IsDead || !world.Has<Position>(caster))
         {
             return true;
         }
@@ -544,8 +544,8 @@ public sealed class SpellSystem : ISystem
         }
 
         return spell.InterruptedByDamage
-            && world.Has<CombatComponent>(caster)
-            && world.Read<CombatComponent>(caster).LastHitTick > casting.StartTick;
+            && world.Has<AttackState>(caster)
+            && world.Read<AttackState>(caster).LastHitTick > casting.StartTick;
     }
 
     private static void Stop(World world, EntityHandle caster)
@@ -593,7 +593,7 @@ public sealed class SpellSystem : ISystem
     {
         if (spell.ManaCost > 0 || spell.HealthCost > 0)
         {
-            using var write = world.Write<VitalsComponent>(caster);
+            using var write = world.Write<VitalPools>(caster);
             write.Value = write.Value with
             {
                 Mp = write.Value.Mp - spell.ManaCost,
@@ -745,10 +745,10 @@ public sealed class SpellSystem : ISystem
     {
         var first = _found.Count;
         var distances = new List<(long Distance, EntityHandle Handle)>();
-        foreach (var other in world.Query<Position, VitalsComponent>())
+        foreach (var other in world.Query<Position, VitalPools>())
         {
             var position = world.Read<Position>(other);
-            if (position.Map != map || world.Read<VitalsComponent>(other).IsDead || _found.Contains(other))
+            if (position.Map != map || world.Read<VitalPools>(other).IsDead || _found.Contains(other))
             {
                 continue;
             }
@@ -1076,7 +1076,7 @@ public sealed class SpellSystem : ISystem
     }
 
     private static bool IsHurt(World world, EntityHandle entity) =>
-        world.Has<VitalsComponent>(entity) && world.Read<VitalsComponent>(entity) is var vitals && vitals.Hp * 2 <= vitals.MaxHp;
+        world.Has<VitalPools>(entity) && world.Read<VitalPools>(entity) is var vitals && vitals.Hp * 2 <= vitals.MaxHp;
 
     private static bool Reaches(World world, EntityHandle caster, EntityHandle target, SpellDefinition spell)
     {

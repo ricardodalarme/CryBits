@@ -4,8 +4,8 @@ using CryBits.Simulation.Party;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
-using Position = CryBits.Contracts.Movement.Position;
-using VitalPools = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Effects;
 

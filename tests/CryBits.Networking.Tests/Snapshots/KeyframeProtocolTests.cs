@@ -4,8 +4,6 @@ using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
 using static CryBits.Networking.Tests.Snapshots.SnapshotTestData;
-using KeyframeRequest = CryBits.Networking.Snapshots.KeyframeRequest;
-using KeyframeResponse = CryBits.Networking.Snapshots.KeyframeResponse;
 
 namespace CryBits.Networking.Tests.Snapshots;
 
@@ -15,7 +13,7 @@ public sealed class KeyframeProtocolTests
     [Fact]
     public void Request_RoundTrips()
     {
-        var request = new KeyframeRequest(Zone, 42);
+        var request = new KeyframeRequestData(Zone, 42);
 
         byte[] encoded = EncodeRequest(request);
         KeyframeRequestReadResult result = KeyframeCodec.ReadRequest(new ReadOnlySequence<byte>(encoded));
@@ -29,7 +27,7 @@ public sealed class KeyframeProtocolTests
     public void Response_RoundTrips()
     {
         byte[] payload = Encode(Header(sequence: 30, baseline: 0, flags: SnapshotFlags.Keyframe));
-        var response = new KeyframeResponse(Zone, 30, payload);
+        var response = new KeyframeResponseData(Zone, 30, payload);
 
         byte[] encoded = EncodeResponse(response);
         KeyframeResponseReadResult result = KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(encoded));
@@ -43,7 +41,7 @@ public sealed class KeyframeProtocolTests
     [Fact]
     public void Request_RejectsTruncatedAndTrailingBytes()
     {
-        byte[] encoded = EncodeRequest(new KeyframeRequest(Zone, 7));
+        byte[] encoded = EncodeRequest(new KeyframeRequestData(Zone, 7));
 
         KeyframeRequestReadResult truncated = KeyframeCodec.ReadRequest(
             new ReadOnlySequence<byte>(encoded.AsSpan(0, KeyframeCodec.RequestSize - 1).ToArray()));
@@ -60,7 +58,7 @@ public sealed class KeyframeProtocolTests
     [Fact]
     public void Response_RejectsTruncatedAndTrailingBytes()
     {
-        byte[] encoded = EncodeResponse(new KeyframeResponse(Zone, 3, Encode(Header())));
+        byte[] encoded = EncodeResponse(new KeyframeResponseData(Zone, 3, Encode(Header())));
         byte[] trailingBytes = [.. encoded, 0];
 
         KeyframeResponseReadResult truncated = KeyframeCodec.ReadResponse(
@@ -95,7 +93,7 @@ public sealed class KeyframeProtocolTests
     public void Response_WriteRejectsOversizePayload()
     {
         var writer = new ArrayBufferWriter<byte>();
-        var response = new KeyframeResponse(Zone, 1, new byte[KeyframeCodec.MaxKeyframeBytes + 1]);
+        var response = new KeyframeResponseData(Zone, 1, new byte[KeyframeCodec.MaxKeyframeBytes + 1]);
 
         Assert.Throws<ArgumentException>(() => KeyframeCodec.WriteResponse(writer, response));
     }
@@ -207,7 +205,7 @@ public sealed class KeyframeProtocolTests
     public void Policy_RequestsKeyframeForJoiningClient()
     {
         KeyframeDecision decision = KeyframePolicy.Decide(
-            new KeyframeRequest(Zone, 0),
+            new KeyframeRequestData(Zone, 0),
             journalFloorSequence: 10,
             currentSnapshotSequence: 50);
 
@@ -219,7 +217,7 @@ public sealed class KeyframeProtocolTests
     public void Policy_RequestsKeyframeWhenBaselineLeftTheJournal()
     {
         KeyframeDecision decision = KeyframePolicy.Decide(
-            new KeyframeRequest(Zone, 9),
+            new KeyframeRequestData(Zone, 9),
             journalFloorSequence: 10,
             currentSnapshotSequence: 50);
 
@@ -230,7 +228,7 @@ public sealed class KeyframeProtocolTests
     public void Policy_RequestsKeyframeForFutureSequence()
     {
         KeyframeDecision decision = KeyframePolicy.Decide(
-            new KeyframeRequest(Zone, 51),
+            new KeyframeRequestData(Zone, 51),
             journalFloorSequence: 10,
             currentSnapshotSequence: 50);
 
@@ -244,7 +242,7 @@ public sealed class KeyframeProtocolTests
     public void Policy_SendsDeltaWhenBaselineIsCovered(uint floor, uint last)
     {
         KeyframeDecision decision = KeyframePolicy.Decide(
-            new KeyframeRequest(Zone, last),
+            new KeyframeRequestData(Zone, last),
             floor,
             currentSnapshotSequence: 50);
 
@@ -256,11 +254,11 @@ public sealed class KeyframeProtocolTests
     public void BaselineGap_EndToEnd_KeyframeResetsClient()
     {
         var tracker = new SnapshotBaselineTracker(3);
-        var request = new KeyframeRequest(Zone, tracker.Baseline);
+        var request = new KeyframeRequestData(Zone, tracker.Baseline);
 
         KeyframeDecision decision = KeyframePolicy.Decide(request, journalFloorSequence: 10, currentSnapshotSequence: 40);
         byte[] keyframePayload = Encode(Header(sequence: 41, baseline: 0, flags: SnapshotFlags.Keyframe));
-        var response = new KeyframeResponse(Zone, 41, keyframePayload);
+        var response = new KeyframeResponseData(Zone, 41, keyframePayload);
 
         KeyframeResponseReadResult decoded = KeyframeCodec.ReadResponse(
             new ReadOnlySequence<byte>(EncodeResponse(response)));
@@ -289,7 +287,7 @@ public sealed class KeyframeProtocolTests
     public void Response_ReadsAMultiSegmentPayload()
     {
         byte[] payload = Encode(Header(sequence: 30, baseline: 0, flags: SnapshotFlags.Keyframe));
-        byte[] encoded = EncodeResponse(new KeyframeResponse(Zone, 30, payload));
+        byte[] encoded = EncodeResponse(new KeyframeResponseData(Zone, 30, payload));
 
         for (int split = 1; split < encoded.Length; split++)
         {
@@ -358,7 +356,7 @@ public sealed class KeyframeProtocolTests
     public void Policy_WithNoJournalFloor_SendsDeltaForAnOlderBaseline()
     {
         KeyframeDecision decision = KeyframePolicy.Decide(
-            new KeyframeRequest(Zone, 20),
+            new KeyframeRequestData(Zone, 20),
             journalFloorSequence: 0,
             currentSnapshotSequence: 50);
 
@@ -395,14 +393,14 @@ public sealed class KeyframeProtocolTests
             SnapshotChannels.KeyframeResponse);
     }
 
-    private static byte[] EncodeRequest(in KeyframeRequest request)
+    private static byte[] EncodeRequest(in KeyframeRequestData request)
     {
         var writer = new ArrayBufferWriter<byte>();
         KeyframeCodec.WriteRequest(writer, request);
         return writer.WrittenSpan.ToArray();
     }
 
-    private static byte[] EncodeResponse(in KeyframeResponse response)
+    private static byte[] EncodeResponse(in KeyframeResponseData response)
     {
         var writer = new ArrayBufferWriter<byte>();
         KeyframeCodec.WriteResponse(writer, response);

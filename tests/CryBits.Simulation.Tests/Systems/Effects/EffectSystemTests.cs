@@ -17,10 +17,8 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Inventory;
 using CryBits.Testing.Fakes;
-using InventoryState = CryBits.Contracts.Inventory.InventoryState;
-using Position = CryBits.Contracts.Movement.Position;
-using ProgressionState = CryBits.Contracts.Progression.ProgressionState;
-using VitalPools = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Effects;
 

@@ -14,7 +14,6 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Domain;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Inventory;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
 
 namespace CryBits.Simulation.Tests.Systems.Fighting;
 
@@ -66,7 +65,7 @@ public sealed class FightRulesTests
         var area = new MapArea(1, MapAreaKind.Safe, new WorldRect(0, 0, 4 * WorldUnits.PerTile, 4 * WorldUnits.PerTile));
         Assert.Null(Attack(Fighting, [area], (zone, _, bruna) =>
         {
-            using var write = zone.World.Write<CombatComponent>(bruna);
+            using var write = zone.World.Write<AttackState>(bruna);
             write.Value = write.Value with { AggressionTick = 990 };
         }));
     }
@@ -75,7 +74,7 @@ public sealed class FightRulesTests
     public void A_protected_player_is_not_hit() =>
         Assert.Equal(CommandRejectionReason.TargetProtected, Attack(Fighting, arrange: (zone, _, bruna) =>
         {
-            using var write = zone.World.Write<CombatComponent>(bruna);
+            using var write = zone.World.Write<AttackState>(bruna);
             write.Value = write.Value with { ProtectedUntilTick = 1001 };
         }));
 
@@ -92,8 +91,8 @@ public sealed class FightRulesTests
         EntityHandle alice = default, bruna = default;
         Attack(Fighting, arrange: (zone, a, b) => (world, alice, bruna) = (zone, a, b));
 
-        var attacker = world!.World.Read<CombatComponent>(alice);
-        var victim = world.World.Read<CombatComponent>(bruna);
+        var attacker = world!.World.Read<AttackState>(alice);
+        var victim = world.World.Read<AttackState>(bruna);
         Assert.Equal((1300L, 1000L), (attacker.FightUntilTick, attacker.AggressionTick));
         Assert.Equal((1300L, 0L), (victim.FightUntilTick, victim.AggressionTick));
     }
@@ -129,7 +128,7 @@ public sealed class FightRulesTests
             Aggressor(zone, bruna);
         }));
 
-        Assert.Equal(1000L, world!.World.Read<CombatComponent>(alice).AggressionTick);
+        Assert.Equal(1000L, world!.World.Read<AttackState>(alice).AggressionTick);
     }
 
     [Fact]
@@ -137,7 +136,7 @@ public sealed class FightRulesTests
         Assert.Null(Attack(Fighting, arrange: (zone, _, bruna) =>
         {
             Aggressor(zone, bruna);
-            using var write = zone.World.Write<CombatComponent>(bruna);
+            using var write = zone.World.Write<AttackState>(bruna);
             write.Value = write.Value with { ProtectedUntilTick = 2000 };
         }));
 
@@ -148,7 +147,7 @@ public sealed class FightRulesTests
         Assert.Null(Attack(Fighting, arrange: (zone, _, bruna) =>
         {
             zone.World.Add(bruna, new ShopSession(new(Guid.Parse("00000000-0000-0000-0000-000000000009")), true));
-            using var write = zone.World.Write<CombatComponent>(bruna);
+            using var write = zone.World.Write<AttackState>(bruna);
             write.Value = attackedSomeone
                 ? write.Value with { AggressionTick = 990 }
                 : write.Value with { FightUntilTick = 1100 };
@@ -156,7 +155,7 @@ public sealed class FightRulesTests
 
     private static void Aggressor(CoreZone zone, EntityHandle player)
     {
-        using var write = zone.World.Write<CombatComponent>(player);
+        using var write = zone.World.Write<AttackState>(player);
         write.Value = write.Value with { AggressionTick = 990 };
     }
 
@@ -205,7 +204,7 @@ public sealed class FightRulesTests
             new TilePosition(2, 2),
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1)));
 
-        using (var write = zone.World.Write<CombatComponent>(player))
+        using (var write = zone.World.Write<AttackState>(player))
         {
             write.Value = write.Value with { FightUntilTick = 400 };
         }
@@ -231,7 +230,7 @@ public sealed class FightRulesTests
         var alice = zone.AddPlayer(1);
         var bruna = zone.AddPlayer(2);
 
-        using (var write = zone.World.Write<CombatComponent>(alice))
+        using (var write = zone.World.Write<AttackState>(alice))
         {
             write.Value = write.Value with { FightUntilTick = 350 };
         }
@@ -254,7 +253,7 @@ public sealed class FightRulesTests
         zone.RunPhase(SystemPhase.GlobalDomain, 100);
         Assert.Empty(zone.Events<CommandRejectedEvent>().ToArray());
 
-        using (var write = zone.World.Write<CombatComponent>(bruna))
+        using (var write = zone.World.Write<AttackState>(bruna))
         {
             write.Value = write.Value with { FightUntilTick = 350 };
         }

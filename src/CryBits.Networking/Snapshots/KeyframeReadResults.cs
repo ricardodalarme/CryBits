@@ -6,7 +6,7 @@ namespace CryBits.Networking.Snapshots;
 /// <param name="Error">Structured failure, or <see langword="null"/> on success.</param>
 public readonly record struct KeyframeRequestReadResult(
     bool Success,
-    KeyframeRequest Request,
+    KeyframeRequestData Request,
     SnapshotError? Error);
 
 /// <summary>Outcome of decoding a keyframe response.</summary>
@@ -15,5 +15,5 @@ public readonly record struct KeyframeRequestReadResult(
 /// <param name="Error">Structured failure, or <see langword="null"/> on success.</param>
 public readonly record struct KeyframeResponseReadResult(
     bool Success,
-    KeyframeResponse Response,
+    KeyframeResponseData Response,
     SnapshotError? Error);

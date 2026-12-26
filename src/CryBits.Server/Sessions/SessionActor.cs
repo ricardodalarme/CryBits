@@ -209,7 +209,7 @@ public sealed class SessionActor : IAsyncDisposable
     public EntityHandle SpawnHandle => _entry.SpawnHandle;
 
     /// <summary>The loaded character snapshot, or <see langword="null"/> before load.</summary>
-    public CharacterSnapshot? Character => _entry.Character;
+    public SessionCharacter? Character => _entry.Character;
 
     /// <summary>
     /// Why the session closed. It is set before <see cref="State"/> reads <see cref="SessionState.Closed"/>,

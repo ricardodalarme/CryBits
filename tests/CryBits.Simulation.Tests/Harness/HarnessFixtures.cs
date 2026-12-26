@@ -12,7 +12,6 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Testing.Scenarios;
 using System.Collections.Immutable;
-using ContentVitals = CryBits.Content.Definitions.Vitals;
 
 namespace CryBits.Simulation.Tests.Harness;
 
@@ -107,7 +106,7 @@ internal static class HarnessFixtures
                 Sprite = Asset,
                 AllowedGenders = Gender.Unisex,
                 BaseStats = new StatBlock(2, 4, 3, 1, 1),
-                BaseVitals = new ContentVitals(100, 50, 100, 50),
+                BaseVitals = new Content.Definitions.Vitals(100, 50, 100, 50),
                 StartMap = Map,
                 StartPosition = new TilePosition(1, 1),
                 StartDirection = Direction.Down,
@@ -169,7 +168,7 @@ internal static class HarnessFixtures
                 Sprite = Asset,
                 Behavior = NpcBehavior.Idle,
                 Stats = new StatBlock(1, 0, 0, 0, 0),
-                Vitals = new ContentVitals(10, 0, 10, 0),
+                Vitals = new Content.Definitions.Vitals(10, 0, 10, 0),
                 AggroRangeTiles = 0,
                 MovementSpeed = 0,
                 ExperienceReward = 40,
@@ -183,7 +182,7 @@ internal static class HarnessFixtures
                 Sprite = Asset,
                 Behavior = NpcBehavior.Wander,
                 Stats = new StatBlock(1, 1, 1, 1, 1),
-                Vitals = new ContentVitals(20, 0, 20, 0),
+                Vitals = new Content.Definitions.Vitals(20, 0, 20, 0),
                 AggroRangeTiles = 0,
                 MovementSpeed = 64,
                 ExperienceReward = 10,

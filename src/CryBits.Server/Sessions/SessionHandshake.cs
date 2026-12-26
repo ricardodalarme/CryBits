@@ -20,9 +20,6 @@ using CryBits.Server.Options;
 using CryBits.Server.World;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using WireAuthResult = CryBits.Networking.Messages.AuthResult;
-using WireCharacterSummary = CryBits.Networking.Messages.CharacterSummary;
-using WireProtocolError = CryBits.Networking.Messages.ProtocolError;
 
 namespace CryBits.Server.Sessions;
 
@@ -113,7 +110,7 @@ public abstract record SessionHandshakeOutcome
     public sealed record Authenticated(
         Guid AccountId,
         long CredentialVersion,
-        WireAuthResult Result,
+        AuthResult Result,
         byte AccessLevel = 0) : SessionHandshakeOutcome;
 
     /// <summary>
@@ -122,7 +119,7 @@ public abstract record SessionHandshakeOutcome
     /// </summary>
     public sealed record ServerHelloThenAuthResult(
         ServerHello Hello,
-        WireAuthResult Result,
+        AuthResult Result,
         Guid AccountId,
         long CredentialVersion,
         byte AccessLevel,
@@ -373,7 +370,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
                 await AcceptSelectCharacterAsync(selection, cancellationToken).ConfigureAwait(false),
             MessageIds.ZoneReady when decoded is ZoneReady ready =>
                 AcceptZoneReady(in ready),
-            MessageIds.ProtocolError when decoded is WireProtocolError protocolError =>
+            MessageIds.ProtocolError when decoded is ProtocolError protocolError =>
                 AcceptProtocolError(in protocolError),
             _ => Reject(
                 ProtocolErrorCode.InvalidState,
@@ -508,7 +505,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         }
 
         var summaries = BuildCharacterSummaries(listed.Value);
-        var result = new WireAuthResult(claims.AccountId, [.. summaries], 0);
+        var result = new AuthResult(claims.AccountId, [.. summaries], 0);
         HandshakeStep submitted = _handshake.SubmitAuthResult(
             in result,
             now,
@@ -540,7 +537,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         CancellationToken cancellationToken)
     {
         _ = cancellationToken;
-        var refused = new WireAuthResult(Guid.Empty, [.. EmptyCharacterSlots()], (ushort)AccountError.InvalidCredentials);
+        var refused = new AuthResult(Guid.Empty, [.. EmptyCharacterSlots()], (ushort)AccountError.InvalidCredentials);
         long now = _clock.NowMilliseconds;
         HandshakeStep submitted = _handshake.SubmitAuthResult(
             in refused,
@@ -609,7 +606,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         }
 
         var summaries = BuildCharacterSummaries(listed.Value);
-        var result = new WireAuthResult(account.Id, [.. summaries], 0);
+        var result = new AuthResult(account.Id, [.. summaries], 0);
         long submitNow = _clock.NowMilliseconds;
         HandshakeStep submitted = _handshake.SubmitAuthResult(
             in result,
@@ -1083,7 +1080,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         return new SessionHandshakeOutcome.Completed(selected, zone, pinned);
     }
 
-    private SessionHandshakeOutcome AcceptProtocolError(in WireProtocolError message)
+    private SessionHandshakeOutcome AcceptProtocolError(in ProtocolError message)
     {
         ProtocolRejection rejection = ProtocolRejection.FromMessage(in message);
         _ = _handshake.AcceptProtocolError(in message);
@@ -1096,13 +1093,13 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
 
     private SessionHandshakeOutcome RefuseAuthentication(ushort errorCode)
     {
-        var empty = new WireCharacterSummary[CharacterSlotCount];
+        var empty = new CharacterSummary[CharacterSlotCount];
         for (var slot = 0; slot < empty.Length; slot++)
         {
-            empty[slot] = new WireCharacterSummary(Guid.Empty, string.Empty, Guid.Empty, 0);
+            empty[slot] = new CharacterSummary(Guid.Empty, string.Empty, Guid.Empty, 0);
         }
 
-        var refused = new WireAuthResult(Guid.Empty, [.. empty], errorCode);
+        var refused = new AuthResult(Guid.Empty, [.. empty], errorCode);
         long now = _clock.NowMilliseconds;
         HandshakeStep step = _handshake.SubmitAuthResult(
             in refused,
@@ -1125,7 +1122,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
 
     private SessionHandshakeOutcome AcceptAccount(
         CryBits.Persistence.Models.AccountRecord account,
-        WireAuthResult result)
+        AuthResult result)
     {
         _accountId = account.Id;
         _accessLevel = account.Access <= 0
@@ -1154,28 +1151,28 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         return new ProtocolRejection(code, error.Message);
     }
 
-    private static WireCharacterSummary[] EmptyCharacterSlots()
+    private static CharacterSummary[] EmptyCharacterSlots()
     {
-        var empty = new WireCharacterSummary[CharacterSlotCount];
+        var empty = new CharacterSummary[CharacterSlotCount];
         for (var slot = 0; slot < empty.Length; slot++)
         {
-            empty[slot] = new WireCharacterSummary(Guid.Empty, string.Empty, Guid.Empty, 0);
+            empty[slot] = new CharacterSummary(Guid.Empty, string.Empty, Guid.Empty, 0);
         }
 
         return empty;
     }
 
-    private static WireCharacterSummary[] BuildCharacterSummaries(
+    private static CharacterSummary[] BuildCharacterSummaries(
         System.Collections.Immutable.ImmutableArray<CharacterListEntry> entries)
     {
-        var summaries = new WireCharacterSummary[CharacterSlotCount];
+        var summaries = new CharacterSummary[CharacterSlotCount];
 
         for (var slot = 0; slot < summaries.Length; slot++)
         {
             if (slot < entries.Length)
             {
                 var entry = entries[slot];
-                summaries[slot] = new WireCharacterSummary(
+                summaries[slot] = new CharacterSummary(
                     entry.CharacterId,
                     entry.Name,
                     entry.ClassId.Value,
@@ -1183,7 +1180,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             }
             else
             {
-                summaries[slot] = new WireCharacterSummary(Guid.Empty, string.Empty, Guid.Empty, 0);
+                summaries[slot] = new CharacterSummary(Guid.Empty, string.Empty, Guid.Empty, 0);
             }
         }
 

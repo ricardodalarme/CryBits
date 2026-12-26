@@ -10,7 +10,6 @@ using CryBits.Contracts.Statuses;
 using CryBits.Contracts.Vitals;
 using CryBits.Simulation.Party;
 using CryBits.Content.Catalogs;
-using EquipmentSlotCatalog = CryBits.Content.Definitions.EquipmentSlotCatalog;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Contracts.Components;
@@ -21,6 +20,7 @@ using CryBits.Simulation.Variables;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using CryBits.Content.Definitions;
 
 namespace CryBits.Simulation.Snapshots;
 

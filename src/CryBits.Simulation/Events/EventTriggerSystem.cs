@@ -12,8 +12,8 @@ using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Events;
 
@@ -28,7 +28,7 @@ namespace CryBits.Simulation.Events;
 [System(
     Phase = SystemPhase.GlobalDomain,
     Reads = [
-        typeof(EventViews), typeof(VitalsComponent), typeof(ProgressionComponent), typeof(InventoryState),
+        typeof(EventViews), typeof(VitalPools), typeof(ProgressionState), typeof(InventoryState),
         typeof(EquipmentState), typeof(QuestLog), typeof(NpcState),
     ],
     After = [typeof(TradeSystem)],
@@ -167,12 +167,12 @@ public sealed class EventTriggerSystem : ISystem
 
     private void Level(in SystemContext context, EntityHandle actor, EntityKey key)
     {
-        if (!_watched.Contains(EventTrigger.LevelUp) || !context.World.Has<ProgressionComponent>(actor))
+        if (!_watched.Contains(EventTrigger.LevelUp) || !context.World.Has<ProgressionState>(actor))
         {
             return;
         }
 
-        var level = context.World.Read<ProgressionComponent>(actor).Level;
+        var level = context.World.Read<ProgressionState>(actor).Level;
         var before = _variables.GetCharacterNumber(key, LevelKey);
         if (before == level)
         {
@@ -189,12 +189,12 @@ public sealed class EventTriggerSystem : ISystem
     private void Death(in SystemContext context, EntityHandle actor, EntityKey key)
     {
         if ((!_watched.Contains(EventTrigger.Death) && !_watched.Contains(EventTrigger.Respawn))
-            || !context.World.Has<VitalsComponent>(actor))
+            || !context.World.Has<VitalPools>(actor))
         {
             return;
         }
 
-        var dead = context.World.Read<VitalsComponent>(actor).IsDead;
+        var dead = context.World.Read<VitalPools>(actor).IsDead;
         if (dead != _variables.GetSwitch(VariableScope.Character, key.Value, DeadKey))
         {
             _variables.SetSwitch(VariableScope.Character, key.Value, DeadKey, dead);

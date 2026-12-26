@@ -16,8 +16,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Ai;
 
@@ -35,8 +34,8 @@ namespace CryBits.Simulation.Ai;
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(Position),
-        typeof(MovementComponent),
-        typeof(VitalsComponent),
+        typeof(MovementState),
+        typeof(VitalPools),
         typeof(NpcState),
         typeof(Aggro),
         typeof(PathFollow),
@@ -47,7 +46,7 @@ namespace CryBits.Simulation.Ai;
         typeof(Spellbook),
         typeof(ActiveStatuses),
     ],
-    Writes = [typeof(NpcState), typeof(PathFollow), typeof(NpcMind), typeof(VitalsComponent)],
+    Writes = [typeof(NpcState), typeof(PathFollow), typeof(NpcMind), typeof(VitalPools)],
     After = [typeof(AggroSystem)],
     RunsBefore = [SystemNames.Movement],
     Cadence = 1)]
@@ -115,9 +114,9 @@ public sealed class NpcBrainSystem : ISystem
 
         foreach (var handle in world.Query<NpcState, Position>())
         {
-            if (!world.Has<MovementComponent>(handle)
+            if (!world.Has<MovementState>(handle)
                 || !world.Has<PathFollow>(handle)
-                || (world.Has<VitalsComponent>(handle) && world.Read<VitalsComponent>(handle).IsDead))
+                || (world.Has<VitalPools>(handle) && world.Read<VitalPools>(handle).IsDead))
             {
                 continue;
             }
@@ -382,12 +381,12 @@ public sealed class NpcBrainSystem : ISystem
 
     private static bool IsBelow(World world, EntityHandle handle, int percent)
     {
-        if (!world.Has<VitalsComponent>(handle))
+        if (!world.Has<VitalPools>(handle))
         {
             return false;
         }
 
-        var vitals = world.Read<VitalsComponent>(handle);
+        var vitals = world.Read<VitalPools>(handle);
         return !vitals.IsDead && (long)vitals.Hp * 100 < (long)vitals.MaxHp * percent;
     }
 
@@ -407,7 +406,7 @@ public sealed class NpcBrainSystem : ISystem
                 continue;
             }
 
-            var vitals = world.Read<VitalsComponent>(other);
+            var vitals = world.Read<VitalPools>(other);
             var share = (long)vitals.Hp * 1000 / Math.Max(1, vitals.MaxHp);
             if (share < lowest)
             {
@@ -420,7 +419,7 @@ public sealed class NpcBrainSystem : ISystem
 
     private static bool IsReady(World world, EntityHandle handle, SpellDefinition spell, long tick)
     {
-        if (!world.Has<Spellbook>(handle) || !world.Has<VitalsComponent>(handle))
+        if (!world.Has<Spellbook>(handle) || !world.Has<VitalPools>(handle))
         {
             return false;
         }
@@ -429,8 +428,8 @@ public sealed class NpcBrainSystem : ISystem
         var slot = book.IndexOf(spell.Id);
         return slot >= 0
             && book.Slots[slot].ReadyAtTick.Value <= tick
-            && world.Read<VitalsComponent>(handle).Mp >= spell.ManaCost
-            && (spell.HealthCost <= 0 || world.Read<VitalsComponent>(handle).Hp > spell.HealthCost);
+            && world.Read<VitalPools>(handle).Mp >= spell.ManaCost
+            && (spell.HealthCost <= 0 || world.Read<VitalPools>(handle).Hp > spell.HealthCost);
     }
 
     /// <summary>Makes idle NPCs of the same kind or faction near angry at the foe.</summary>
@@ -487,12 +486,12 @@ public sealed class NpcBrainSystem : ISystem
 
     private static void Recover(World world, EntityHandle handle)
     {
-        if (world.Has<VitalsComponent>(handle))
+        if (world.Has<VitalPools>(handle))
         {
-            var vitals = world.Read<VitalsComponent>(handle);
+            var vitals = world.Read<VitalPools>(handle);
             if (vitals.Hp != vitals.MaxHp || vitals.Mp != vitals.MaxMp)
             {
-                using var write = world.Write<VitalsComponent>(handle);
+                using var write = world.Write<VitalPools>(handle);
                 write.Value = vitals with { Hp = vitals.MaxHp, Mp = vitals.MaxMp };
             }
         }
@@ -605,7 +604,7 @@ public sealed class NpcBrainSystem : ISystem
         var aggro = world.Read<Aggro>(handle);
         if (!aggro.HasTarget
             || !world.Entities.IsAlive(aggro.Target)
-            || (world.Has<VitalsComponent>(aggro.Target) && world.Read<VitalsComponent>(aggro.Target).IsDead)
+            || (world.Has<VitalPools>(aggro.Target) && world.Read<VitalPools>(aggro.Target).IsDead)
             || (world.Has<ZoneTransfer>(aggro.Target) && world.Read<ZoneTransfer>(aggro.Target).HasTarget))
         {
             return EntityHandle.None;

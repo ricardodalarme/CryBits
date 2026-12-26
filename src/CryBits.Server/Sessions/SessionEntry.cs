@@ -28,7 +28,7 @@ internal sealed class SessionEntry
     private EntityHandle _spawnHandle = EntityHandle.None;
     private AuthenticatedIdentity? _identity;
     private Guid _characterId;
-    private CharacterSnapshot? _character;
+    private SessionCharacter? _character;
     private EntityKey _pendingSpawnKey = EntityKey.Empty;
 
     public SessionEntry(
@@ -75,7 +75,7 @@ internal sealed class SessionEntry
 
     public EntityHandle SpawnHandle => _spawnHandle;
 
-    public CharacterSnapshot? Character
+    public SessionCharacter? Character
     {
         get => Volatile.Read(ref _character);
         set => Volatile.Write(ref _character, value);

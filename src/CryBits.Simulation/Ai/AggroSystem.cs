@@ -8,7 +8,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Ai;
 
@@ -41,14 +41,14 @@ namespace CryBits.Simulation.Ai;
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(Position),
-        typeof(VitalsComponent),
+        typeof(VitalPools),
         typeof(NpcState),
         typeof(PlayerProfile),
         typeof(ZoneTransfer),
         typeof(NpcMind),
         typeof(Spawn),
     ],
-    Writes = [typeof(Aggro), typeof(NpcMind), typeof(VitalsComponent)],
+    Writes = [typeof(Aggro), typeof(NpcMind), typeof(VitalPools)],
     Cadence = 1)]
 public sealed class AggroSystem : ISystem
 {
@@ -71,8 +71,8 @@ public sealed class AggroSystem : ISystem
                 ? world.Read<Aggro>(handle)
                 : new Aggro(EntityHandle.None, 0, 0);
 
-            if (!world.Has<VitalsComponent>(handle)
-                || world.Read<VitalsComponent>(handle).IsDead
+            if (!world.Has<VitalPools>(handle)
+                || world.Read<VitalPools>(handle).IsDead
                 || npc.RespawnTick != 0
                 || !context.Content.Definitions.Npcs.TryGet(npc.Definition, out var definition))
             {
@@ -120,8 +120,8 @@ public sealed class AggroSystem : ISystem
                         || world.Read<NpcState>(candidate).RespawnTick != 0
                         || Factions.Of(context.Content, world, candidate) is not { } other
                         || !Factions.Hunts(definition, other)
-                        || !world.Has<VitalsComponent>(candidate)
-                        || world.Read<VitalsComponent>(candidate).IsDead
+                        || !world.Has<VitalPools>(candidate)
+                        || world.Read<VitalPools>(candidate).IsDead
                         || FightRules.IsUntouchable(context.Content, world, candidate))
                     {
                         continue;
@@ -143,8 +143,8 @@ public sealed class AggroSystem : ISystem
             {
                 if (!seesPlayers
                     || candidate == handle
-                    || !world.Has<VitalsComponent>(candidate)
-                    || world.Read<VitalsComponent>(candidate).IsDead
+                    || !world.Has<VitalPools>(candidate)
+                    || world.Read<VitalPools>(candidate).IsDead
                     || NpcSight.Apart(world, handle, candidate)
                     || HasPendingTransfer(world, candidate))
                 {
@@ -241,8 +241,8 @@ public sealed class AggroSystem : ISystem
             write.Value = mind.GivingUp(returnBy: tick + ((long)ReturnSeconds * ticksPerSecond));
         }
 
-        var vitals = world.Read<VitalsComponent>(handle);
-        using (var write = world.Write<VitalsComponent>(handle))
+        var vitals = world.Read<VitalPools>(handle);
+        using (var write = world.Write<VitalPools>(handle))
         {
             write.Value = vitals with { Hp = vitals.MaxHp, Mp = vitals.MaxMp };
         }
@@ -301,8 +301,8 @@ public sealed class AggroSystem : ISystem
             var foe = entry.Foe;
             if (!world.Entities.IsAlive(foe)
                 || !world.Has<Position>(foe)
-                || !world.Has<VitalsComponent>(foe)
-                || world.Read<VitalsComponent>(foe).IsDead
+                || !world.Has<VitalPools>(foe)
+                || world.Read<VitalPools>(foe).IsDead
                 || HasPendingTransfer(world, foe)
                 || NpcSight.Apart(world, handle, foe)
                 || world.Read<Position>(foe).Map != position.Map

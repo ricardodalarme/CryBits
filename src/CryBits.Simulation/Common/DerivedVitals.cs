@@ -2,8 +2,8 @@ using CryBits.Contracts.Characters;
 using CryBits.Contracts.Equipment;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Common;
 
@@ -59,7 +59,7 @@ public static class DerivedVitals
     public static bool TryResolveAttributes(
         ContentSnapshot content,
         in PlayerProfile profile,
-        in ProgressionComponent progression,
+        in ProgressionState progression,
         in EquipmentState equipment,
         out StatBlock attributes,
         IReadOnlyList<StatChange>? extraChanges = null)
@@ -96,10 +96,10 @@ public static class DerivedVitals
     internal static bool TryRecompute(
         ContentSnapshot content,
         in PlayerProfile profile,
-        in ProgressionComponent progression,
+        in ProgressionState progression,
         in EquipmentState equipment,
-        in VitalsComponent current,
-        out VitalsComponent updated)
+        in VitalPools current,
+        out VitalPools updated)
     {
         if (!content.Definitions.Classes.TryGet(profile.Class, out var definition))
         {
@@ -119,7 +119,7 @@ public static class DerivedVitals
                 definition.BaseVitals.MaxMp,
                 SaturatingMultiply(attributes.Intelligence, MpPerIntelligence)));
 
-        updated = new VitalsComponent(
+        updated = new VitalPools(
             Clamp(current.Hp, maxHp),
             Clamp(current.Mp, maxMp),
             maxHp,
@@ -139,7 +139,7 @@ public static class DerivedVitals
     /// <returns>The effective values by catalog index, with derived stats evaluated from their formulas.</returns>
     public static StatValues ResolveCustomStats(
         ContentSnapshot content,
-        in ProgressionComponent progression,
+        in ProgressionState progression,
         in EquipmentState equipment,
         PlayerProfile? profile = null,
         IReadOnlyList<StatChange>? extraChanges = null)
@@ -245,7 +245,7 @@ public static class DerivedVitals
     private static StatBlock ResolveAttributes(
         ContentSnapshot content,
         ClassDefinition definition,
-        in ProgressionComponent progression,
+        in ProgressionState progression,
         in EquipmentState equipment,
         IReadOnlyList<StatChange>? extraChanges)
     {

@@ -12,9 +12,8 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Scheduling;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
 
@@ -35,7 +34,7 @@ public sealed class CombatSystemTests
         zone.AddCommand(new AttackCommand(attacker, 1, target));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
-        var vitals = zone.World.Read<VitalsComponent>(target);
+        var vitals = zone.World.Read<VitalPools>(target);
         Assert.Equal(8, vitals.Hp);
 
         // Base damage 10 plus the class base strength 2 (ADR-045); the NPC's defense scale is neutral.
@@ -46,7 +45,7 @@ public sealed class CombatSystemTests
         Assert.Equal(12, damage[0].Amount);
         Assert.False(damage[0].Critical);
 
-        var combat = zone.World.Read<CombatComponent>(attacker);
+        var combat = zone.World.Read<AttackState>(attacker);
         Assert.Equal(target, combat.Target);
         Assert.Equal(5, combat.LastAttackTick);
         Assert.Equal(23, combat.CooldownTicks);
@@ -172,7 +171,7 @@ public sealed class CombatSystemTests
             var seen = new List<(HitOutcome, int)>();
             for (var tick = 1; tick <= 8; tick++)
             {
-                zone.World.Write<VitalsComponent>(target).Value = new VitalsComponent(20, 0, 20, 0);
+                zone.World.Write<VitalPools>(target).Value = new VitalPools(20, 0, 20, 0);
                 zone.AddCommand(new AttackCommand(first, (uint)tick, target));
                 zone.AddCommand(new AttackCommand(second, (uint)tick, target));
                 zone.RunPhase(SystemPhase.Simulation, tick * 2);
@@ -216,7 +215,7 @@ public sealed class CombatSystemTests
         zone.AddCommand(new AttackCommand(attacker, 1, target));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
-        Assert.Equal(2, zone.World.Read<VitalsComponent>(target).Hp);
+        Assert.Equal(2, zone.World.Read<VitalPools>(target).Hp);
         var damage = zone.Events<DamageDealtEvent>();
         Assert.Equal(1, damage.Length);
         Assert.Equal(18, damage[0].Amount);
@@ -247,12 +246,12 @@ public sealed class CombatSystemTests
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
-        zone.World.Add(target, new ProgressionComponent(0, 1, 0, 0, 5, 0, 0, 0));
+        zone.World.Add(target, new ProgressionState(0, 1, 0, 0, 5, 0, 0, 0));
 
         zone.AddCommand(new AttackCommand(attacker, 1, target));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
-        Assert.Equal(19, zone.World.Read<VitalsComponent>(target).Hp);
+        Assert.Equal(19, zone.World.Read<VitalPools>(target).Hp);
         Assert.Equal(1, zone.Events<DamageDealtEvent>()[0].Amount);
     }
 
@@ -267,7 +266,7 @@ public sealed class CombatSystemTests
         zone.AddCommand(new AttackCommand(attacker, 1, target));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
-        Assert.Equal(0, zone.World.Read<VitalsComponent>(target).Hp);
+        Assert.Equal(0, zone.World.Read<VitalPools>(target).Hp);
     }
 
     /// <summary>A second attack inside the cooldown window is rejected and leaves the cooldown intact.</summary>
@@ -280,16 +279,16 @@ public sealed class CombatSystemTests
 
         zone.AddCommand(new AttackCommand(attacker, 1, target));
         zone.RunPhase(SystemPhase.Simulation, 5);
-        var afterFirst = zone.World.Read<CombatComponent>(attacker);
+        var afterFirst = zone.World.Read<AttackState>(attacker);
 
         zone.AddCommand(new AttackCommand(attacker, 2, target));
         zone.RunPhase(SystemPhase.Simulation, 6);
 
-        Assert.Equal(8, zone.World.Read<VitalsComponent>(target).Hp);
+        Assert.Equal(8, zone.World.Read<VitalPools>(target).Hp);
         var rejected = zone.Events<CommandRejectedEvent>();
         Assert.Equal(1, rejected.Length);
         Assert.Equal(CommandRejectionReason.OnCooldown, rejected[0].Reason);
-        Assert.Equal(afterFirst, zone.World.Read<CombatComponent>(attacker));
+        Assert.Equal(afterFirst, zone.World.Read<AttackState>(attacker));
     }
 
     /// <summary>A dead target is rejected without a damage fact.</summary>
@@ -323,7 +322,7 @@ public sealed class CombatSystemTests
         var rejected = zone.Events<CommandRejectedEvent>();
         Assert.Equal(1, rejected.Length);
         Assert.Equal(CommandRejectionReason.OutOfRangeTarget, rejected[0].Reason);
-        Assert.Equal(20, zone.World.Read<VitalsComponent>(target).Hp);
+        Assert.Equal(20, zone.World.Read<VitalPools>(target).Hp);
     }
 
     /// <summary>An actor cannot attack itself.</summary>
@@ -339,7 +338,7 @@ public sealed class CombatSystemTests
         var rejected = zone.Events<CommandRejectedEvent>();
         Assert.Equal(1, rejected.Length);
         Assert.Equal(CommandRejectionReason.InvalidState, rejected[0].Reason);
-        Assert.Equal(100, zone.World.Read<VitalsComponent>(attacker).Hp);
+        Assert.Equal(100, zone.World.Read<VitalPools>(attacker).Hp);
     }
 
     /// <summary>Lethal damage only reduces hit points; no death fact is emitted in Simulation.</summary>
@@ -353,7 +352,7 @@ public sealed class CombatSystemTests
         zone.AddCommand(new AttackCommand(attacker, 1, target));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
-        Assert.Equal(0, zone.World.Read<VitalsComponent>(target).Hp);
+        Assert.Equal(0, zone.World.Read<VitalPools>(target).Hp);
         Assert.True(zone.World.Entities.IsAlive(target));
         Assert.Equal(0, zone.Events<EntityDiedEvent>().Length);
     }
@@ -369,7 +368,7 @@ public sealed class CombatSystemTests
         zone.AddCommand(new AttackCommand(attacker, 1, target));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
-        var combat = zone.World.Read<CombatComponent>(attacker);
+        var combat = zone.World.Read<AttackState>(attacker);
         Assert.Equal(0, combat.LastAttackTick);
         Assert.Equal(23, combat.CooldownTicks);
         Assert.False(combat.HasTarget);
@@ -377,7 +376,7 @@ public sealed class CombatSystemTests
         zone.AddCommand(new AttackCommand(attacker, 2, target));
         zone.RunPhase(SystemPhase.Simulation, 30);
 
-        Assert.Equal(combat, zone.World.Read<CombatComponent>(attacker));
+        Assert.Equal(combat, zone.World.Read<AttackState>(attacker));
     }
 
     /// <summary>A dead actor cannot attack.</summary>
@@ -394,7 +393,7 @@ public sealed class CombatSystemTests
         var rejected = zone.Events<CommandRejectedEvent>();
         Assert.Equal(1, rejected.Length);
         Assert.Equal(CommandRejectionReason.InvalidState, rejected[0].Reason);
-        Assert.Equal(20, zone.World.Read<VitalsComponent>(target).Hp);
+        Assert.Equal(20, zone.World.Read<VitalPools>(target).Hp);
     }
 
     /// <summary>Two attackers in one tick consume consecutive AttackState-stream draws.</summary>
@@ -433,7 +432,7 @@ public sealed class CombatSystemTests
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         // Base damage 10 + class base strength 2 - NPC endurance 2 = 10.
-        Assert.Equal(10, zone.World.Read<VitalsComponent>(target).Hp);
+        Assert.Equal(10, zone.World.Read<VitalPools>(target).Hp);
         Assert.Equal(10, zone.Events<DamageDealtEvent>()[0].Amount);
     }
 
@@ -464,8 +463,8 @@ public sealed class CombatSystemTests
         zone.AddCommand(new AttackCommand(attacker, 1, EntityHandle.None));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
-        Assert.True(zone.World.Read<VitalsComponent>(ahead).Hp < 20);
-        Assert.Equal(20, zone.World.Read<VitalsComponent>(behind).Hp);
+        Assert.True(zone.World.Read<VitalPools>(ahead).Hp < 20);
+        Assert.Equal(20, zone.World.Read<VitalPools>(behind).Hp);
     }
 
     /// <summary>A sword swing hits two enemies in front and none behind or to the side behind.</summary>
@@ -482,10 +481,10 @@ public sealed class CombatSystemTests
         zone.AddCommand(new AttackCommand(attacker, 1, EntityHandle.None));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
-        Assert.True(zone.World.Read<VitalsComponent>(front).Hp < 20);
-        Assert.True(zone.World.Read<VitalsComponent>(frontSide).Hp < 20);
-        Assert.Equal(20, zone.World.Read<VitalsComponent>(behind).Hp);
-        Assert.Equal(20, zone.World.Read<VitalsComponent>(behindSide).Hp);
+        Assert.True(zone.World.Read<VitalPools>(front).Hp < 20);
+        Assert.True(zone.World.Read<VitalPools>(frontSide).Hp < 20);
+        Assert.Equal(20, zone.World.Read<VitalPools>(behind).Hp);
+        Assert.Equal(20, zone.World.Read<VitalPools>(behindSide).Hp);
 
         var damage = zone.Events<DamageDealtEvent>().ToArray();
         Assert.Equal(2, damage.Length);
@@ -507,7 +506,7 @@ public sealed class CombatSystemTests
         zone.AddCommand(new AttackCommand(attacker, 2, EntityHandle.None));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
-        Assert.Equal(20, zone.World.Read<VitalsComponent>(target).Hp);
+        Assert.Equal(20, zone.World.Read<VitalPools>(target).Hp);
         var rejection = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
         Assert.Equal(CommandRejectionReason.NotVisible, rejection.Reason);
     }
@@ -527,7 +526,7 @@ public sealed class CombatSystemTests
         zone.AddCommand(new AttackCommand(attacker, 1, target));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
-        Assert.Equal(20, zone.World.Read<VitalsComponent>(target).Hp);
+        Assert.Equal(20, zone.World.Read<VitalPools>(target).Hp);
         var rejection = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
         Assert.Equal(CommandRejectionReason.NotVisible, rejection.Reason);
     }
@@ -601,7 +600,7 @@ public sealed class CombatSystemTests
         zone.AddCommand(new AttackCommand(attacker, 1, target));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
-        Assert.Equal(0, zone.World.Read<VitalsComponent>(target).Hp);
+        Assert.Equal(0, zone.World.Read<VitalPools>(target).Hp);
         Assert.Equal(24, zone.Events<DamageDealtEvent>()[0].Amount);
         DamageMath.Apply(10, DamageMath.ImmunePerMille, out var immune, out _);
         Assert.Equal(0, immune);

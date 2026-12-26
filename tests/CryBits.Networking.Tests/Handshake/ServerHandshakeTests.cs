@@ -1,7 +1,6 @@
 using CryBits.Networking.Handshake;
 using CryBits.Networking.Messages;
-using ProtocolRejection = CryBits.Networking.Errors.ProtocolRejection;
-using ProtocolErrorCode = CryBits.Networking.Errors.ProtocolErrorCode;
+using CryBits.Networking.Errors;
 
 namespace CryBits.Networking.Tests.Handshake;
 

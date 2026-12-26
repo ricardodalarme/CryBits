@@ -1,10 +1,10 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Persistence.Models;
-using EquipmentState = CryBits.Contracts.Equipment.EquipmentState;
-using InventoryState = CryBits.Contracts.Inventory.InventoryState;
-using QuestLog = CryBits.Contracts.Quests.QuestLog;
-using SimulationSnapshot = CryBits.Simulation.Snapshots.CharacterSnapshot;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Quests;
+using CryBits.Simulation.Snapshots;
 
 namespace CryBits.Server.Persistence;
 
@@ -56,7 +56,7 @@ public static class CharacterSnapshotProjector
     /// <exception cref="ArgumentNullException"><paramref name="baseline"/> is <see langword="null"/>.</exception>
     public static bool TryProject(
         CharacterRecord baseline,
-        in SimulationSnapshot snapshot,
+        in CharacterSnapshot snapshot,
         DateTimeOffset updatedAt,
         out CharacterRecord record,
         out string errorCode,
@@ -97,7 +97,7 @@ public static class CharacterSnapshotProjector
     /// <returns>The moved record.</returns>
     public static CharacterRecord ProjectMove(
         CharacterRecord projected,
-        in SimulationSnapshot snapshot,
+        in CharacterSnapshot snapshot,
         DateTimeOffset updatedAt,
         long playedTicks)
     {
@@ -119,7 +119,7 @@ public static class CharacterSnapshotProjector
     /// <summary>Builds the durable document from the simulated components.</summary>
     private static bool TryBuildState(
         CharacterRecord baseline,
-        in SimulationSnapshot snapshot,
+        in CharacterSnapshot snapshot,
         DateTimeOffset updatedAt,
         long? playedTicks,
         out CharacterState state,
@@ -461,7 +461,7 @@ public static class CharacterSnapshotProjector
     }
 
     /// <summary>Copies the bound hotbar slots into the durable sparse form.</summary>
-    private static ImmutableArray<HotbarSlotState> ProjectHotbar(in SimulationSnapshot snapshot)
+    private static ImmutableArray<HotbarSlotState> ProjectHotbar(in CharacterSnapshot snapshot)
     {
         var hotbar = snapshot.Hotbar;
         var slots = hotbar.Slots;

@@ -267,7 +267,7 @@ public sealed class CharacterService : ICharacterService
 
     /// <inheritdoc />
     public async Task<Result<CharacterRecord>> SaveAsync(
-        CharacterSnapshot snapshot,
+        SessionCharacter snapshot,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(snapshot);

@@ -3,7 +3,7 @@ using CryBits.Core.Math;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Effects;
 
@@ -23,20 +23,20 @@ public sealed class DelayedRepeatingEffectTests
 
         // Tick 1 schedules for tick 1 + 3 = 4.
         zone.RunPhase(SystemPhase.Simulation, 1);
-        Assert.Equal(40, zone.World.Read<VitalsComponent>(player).Hp);
+        Assert.Equal(40, zone.World.Read<VitalPools>(player).Hp);
 
         zone.RunPhase(SystemPhase.Simulation, 2);
-        Assert.Equal(40, zone.World.Read<VitalsComponent>(player).Hp);
+        Assert.Equal(40, zone.World.Read<VitalPools>(player).Hp);
 
         zone.RunPhase(SystemPhase.Simulation, 3);
-        Assert.Equal(40, zone.World.Read<VitalsComponent>(player).Hp);
+        Assert.Equal(40, zone.World.Read<VitalPools>(player).Hp);
 
         zone.RunPhase(SystemPhase.Simulation, 4);
-        Assert.Equal(55, zone.World.Read<VitalsComponent>(player).Hp);
+        Assert.Equal(55, zone.World.Read<VitalPools>(player).Hp);
 
         // No extra pulses on subsequent ticks.
         zone.RunPhase(SystemPhase.Simulation, 5);
-        Assert.Equal(55, zone.World.Read<VitalsComponent>(player).Hp);
+        Assert.Equal(55, zone.World.Read<VitalPools>(player).Hp);
     }
 
     /// <summary>A delayed + repeating effect fires on exact interval ticks and stops after RepeatCount extra pulses.</summary>
@@ -66,7 +66,7 @@ public sealed class DelayedRepeatingEffectTests
                 < 9 => 30,
                 _ => 35,
             };
-            Assert.Equal(expected, zone.World.Read<VitalsComponent>(player).Hp);
+            Assert.Equal(expected, zone.World.Read<VitalPools>(player).Hp);
         }
     }
 
@@ -111,7 +111,7 @@ public sealed class DelayedRepeatingEffectTests
 
     private static void SetHp(CoreZone zone, CryBits.Core.Ids.EntityHandle entity, int hp, int maxHp)
     {
-        using var write = zone.World.Write<VitalsComponent>(entity);
-        write.Value = new VitalsComponent(hp, 50, maxHp, 50);
+        using var write = zone.World.Write<VitalPools>(entity);
+        write.Value = new VitalPools(hp, 50, maxHp, 50);
     }
 }

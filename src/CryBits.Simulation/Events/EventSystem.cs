@@ -33,9 +33,8 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Events;
 
@@ -54,15 +53,15 @@ namespace CryBits.Simulation.Events;
         typeof(EventViews),
         typeof(Position),
         typeof(PlayerProfile),
-        typeof(VitalsComponent),
-        typeof(ProgressionComponent),
+        typeof(VitalPools),
+        typeof(ProgressionState),
         typeof(InventoryState),
         typeof(EquipmentState),
         typeof(QuestLog),
         typeof(ActiveStatuses),
         typeof(ZoneTransfer),
         typeof(NpcState),
-        typeof(MovementComponent),
+        typeof(MovementState),
         typeof(ShopSession),
         typeof(Appearance),
         typeof(NameStyle),
@@ -200,7 +199,7 @@ public sealed partial class EventSystem : ISystem
         var views = world.Read<EventViews>(actor);
         var position = world.Read<Position>(actor);
         var arrived = session.Map != map.Id;
-        var dead = world.Has<VitalsComponent>(actor) && world.Read<VitalsComponent>(actor).IsDead;
+        var dead = world.Has<VitalPools>(actor) && world.Read<VitalPools>(actor).IsDead;
 
         // A player who is back to a character that stayed in the world has just joined too.
         if (_variables.GetSwitch(VariableScope.Character, key.Value, EventTriggers.Fresh))
@@ -1427,8 +1426,8 @@ public sealed partial class EventSystem : ISystem
                     run = run with { Step = run.Step + 1 };
                     break;
                 // Nothing reaches the dead, so what a death event gives waits until they are up.
-                case EffectsCommand or QuestCommand when context.World.Has<VitalsComponent>(actor)
-                    && context.World.Read<VitalsComponent>(actor).IsDead:
+                case EffectsCommand or QuestCommand when context.World.Has<VitalPools>(actor)
+                    && context.World.Read<VitalPools>(actor).IsDead:
                     Save(key, run);
                     session.Taken = 0;
                     return;
@@ -1691,7 +1690,7 @@ public sealed partial class EventSystem : ISystem
             if (world.Read<NpcState>(other).Definition != npc
                 || NpcSight.Apart(world, actor, other)
                 || !world.Has<Position>(other)
-                || (world.Has<VitalsComponent>(other) && world.Read<VitalsComponent>(other).IsDead))
+                || (world.Has<VitalPools>(other) && world.Read<VitalPools>(other).IsDead))
             {
                 continue;
             }
@@ -1742,7 +1741,7 @@ public sealed partial class EventSystem : ISystem
             // Still taken after the wait: the scene goes on without this walk.
             if (!TryCast(context, actor, command.Npc, out var cast)
                 || _stage.IsTaken(cast, key)
-                || !world.Has<MovementComponent>(cast))
+                || !world.Has<MovementState>(cast))
             {
                 return false;
             }

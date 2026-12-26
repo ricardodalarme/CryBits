@@ -6,7 +6,7 @@ using CryBits.Simulation.Hotbar;
 using CryBits.Content.Definitions;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Inventory;
 
@@ -63,7 +63,7 @@ public sealed class HotbarSystemTests
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.True(zone.World.Read<InventoryState>(player).GetSlot(1).IsEmpty);
-        Assert.Equal(new VitalsComponent(70, 20, 100, 50), zone.World.Read<VitalsComponent>(player));
+        Assert.Equal(new VitalPools(70, 20, 100, 50), zone.World.Read<VitalPools>(player));
 
         var used = zone.Events<ItemUsedEvent>();
         Assert.Equal(1, used.Length);

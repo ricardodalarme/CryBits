@@ -1,4 +1,3 @@
-using AssetUse = CryBits.Content.Pipeline.Folders.AssetUse;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -74,9 +73,9 @@ public sealed class ProjectFolderTests : IDisposable
         var sound = Path.Combine(_root, "hit.wav");
         File.WriteAllBytes(sound, Wave());
 
-        await shell.ImportAssetAsync(picture, AssetUse.Character);
-        await shell.ImportAssetAsync(picture, AssetUse.Character);
-        await shell.ImportAssetAsync(sound, AssetUse.Sound);
+        await shell.ImportAssetAsync(picture, Content.Pipeline.Folders.AssetUse.Character);
+        await shell.ImportAssetAsync(picture, Content.Pipeline.Folders.AssetUse.Character);
+        await shell.ImportAssetAsync(sound, Content.Pipeline.Folders.AssetUse.Sound);
 
         Assert.Empty(_dialogs.Errors);
         Assert.True(File.Exists(Path.Combine(Game, "assets", "sprites", "hero-2.png")));
@@ -101,7 +100,7 @@ public sealed class ProjectFolderTests : IDisposable
         File.WriteAllBytes(picture, Picture(101, 103));
         var before = Snapshot();
 
-        await shell.ImportAssetAsync(picture, AssetUse.Character);
+        await shell.ImportAssetAsync(picture, Content.Pipeline.Folders.AssetUse.Character);
 
         Assert.Single(_dialogs.Errors);
         Assert.Equal(before, Snapshot());
@@ -119,12 +118,12 @@ public sealed class ProjectFolderTests : IDisposable
         Directory.CreateDirectory(blocker);
         var before = Snapshot();
 
-        await shell.ImportAssetAsync(picture, AssetUse.Tiles);
+        await shell.ImportAssetAsync(picture, Content.Pipeline.Folders.AssetUse.Tiles);
 
         Assert.Single(_dialogs.Errors);
         Assert.Equal(before, Snapshot());
         Directory.Delete(blocker);
-        await shell.ImportAssetAsync(picture, AssetUse.Tiles);
+        await shell.ImportAssetAsync(picture, Content.Pipeline.Folders.AssetUse.Tiles);
         Assert.Single(_dialogs.Errors);
         Assert.Single(shell.AssetsModule.Rows, row => row.Path == "textures/tiles.png");
     });

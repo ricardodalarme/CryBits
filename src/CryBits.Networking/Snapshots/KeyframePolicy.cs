@@ -30,7 +30,7 @@ public static class KeyframePolicy
     /// gets a delta, which is cheaper and keeps the client on the normal path.
     /// </remarks>
     public static KeyframeDecision Decide(
-        in KeyframeRequest request,
+        in KeyframeRequestData request,
         uint journalFloorSequence,
         uint currentSnapshotSequence)
     {

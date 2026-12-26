@@ -21,9 +21,8 @@ using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Inventory;
 using CryBits.Simulation.Zones;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Domain;
 
@@ -136,10 +135,10 @@ internal static class DomainTestKit
         var tile = new TilePosition(1, 1);
 
         world.Add(handle, new Position(Map, tile.ToWorldCenter(), Direction.Down));
-        world.Add(handle, new VitalsComponent(100, 50, 100, 50));
+        world.Add(handle, new VitalPools(100, 50, 100, 50));
         world.Add(handle, new Appearance(default, 0, 0, 0, 0));
         world.Add(handle, new PlayerProfile(FixedString64.From("Hero"), InventoryTestKit.HeroClass, 0));
-        world.Add(handle, new ProgressionComponent(0, 1, 0, 0, 0, 0, 0, 0));
+        world.Add(handle, new ProgressionState(0, 1, 0, 0, 0, 0, 0, 0));
         world.Add(handle, inventory ?? InventoryState.Empty);
         world.Add(handle, equipment ?? EquipmentState.Empty);
         world.Add(handle, hotbar ?? HotbarState.Empty);

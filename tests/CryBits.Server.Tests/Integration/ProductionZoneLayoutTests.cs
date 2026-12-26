@@ -58,10 +58,7 @@ using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using MovementState = CryBits.Contracts.Movement.MovementState;
-using PartySystem = CryBits.Simulation.Party.PartySystem;
-using TradeSystem = CryBits.Simulation.Trade.TradeSystem;
-using VitalPools = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Server.Tests.Integration;
 

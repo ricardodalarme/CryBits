@@ -1,6 +1,6 @@
 using CryBits.Networking.Errors;
 using CryBits.Networking.Framing;
-using ProtocolErrorMessage = CryBits.Networking.Messages.ProtocolError;
+using CryBits.Networking.Messages;
 
 namespace CryBits.Networking.Tests.Framing;
 
@@ -47,7 +47,7 @@ public sealed class ProtocolRejectionTests
     [InlineData(60000, ProtocolErrorCode.Internal)]
     public void FromMessage_MapsWireCodeBoundaries(ushort wire, ProtocolErrorCode expected)
     {
-        ProtocolRejection rejection = ProtocolRejection.FromMessage(new ProtocolErrorMessage(wire, "peer detail"));
+        ProtocolRejection rejection = ProtocolRejection.FromMessage(new ProtocolError(wire, "peer detail"));
 
         Assert.Equal(expected, rejection.Code);
 
@@ -63,7 +63,7 @@ public sealed class ProtocolRejectionTests
     [InlineData(60000)]
     public void FromMessage_UnknownOrAbsentCode_KeepsTheRawWireValue(ushort wire)
     {
-        ProtocolRejection rejection = ProtocolRejection.FromMessage(new ProtocolErrorMessage(wire, "peer detail"));
+        ProtocolRejection rejection = ProtocolRejection.FromMessage(new ProtocolError(wire, "peer detail"));
 
         Assert.Equal(ProtocolErrorCode.Internal, rejection.Code);
         Assert.Contains(
@@ -76,7 +76,7 @@ public sealed class ProtocolRejectionTests
     [Fact]
     public void FromMessage_NullDetail_BecomesEmpty()
     {
-        ProtocolRejection rejection = ProtocolRejection.FromMessage(new ProtocolErrorMessage(1, null!));
+        ProtocolRejection rejection = ProtocolRejection.FromMessage(new ProtocolError(1, null!));
 
         Assert.Equal(ProtocolErrorCode.BadFrame, rejection.Code);
         Assert.Equal(string.Empty, rejection.Detail);
@@ -89,7 +89,7 @@ public sealed class ProtocolRejectionTests
         string hostile = new string('x', ProtocolRejection.MaxPeerDetailLength * 4)
             + "\r\n\u0000\u0007tail";
 
-        ProtocolRejection rejection = ProtocolRejection.FromMessage(new ProtocolErrorMessage(1, hostile));
+        ProtocolRejection rejection = ProtocolRejection.FromMessage(new ProtocolError(1, hostile));
 
         Assert.True(
             rejection.Detail.Length <= ProtocolRejection.MaxPeerDetailLength + 3,
@@ -112,7 +112,7 @@ public sealed class ProtocolRejectionTests
     public void FromMessage_ControlCharactersAreReplacedNotDropped()
     {
         ProtocolRejection rejection = ProtocolRejection.FromMessage(
-            new ProtocolErrorMessage(1, "line1\nline2\tend"));
+            new ProtocolError(1, "line1\nline2\tend"));
 
         Assert.Equal("line1?line2?end", rejection.Detail);
     }

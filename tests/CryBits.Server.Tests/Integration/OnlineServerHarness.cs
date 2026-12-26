@@ -35,9 +35,7 @@ using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
-using ServerCharacterSnapshot = CryBits.Server.Characters.CharacterSnapshot;
-using ContentVitals = CryBits.Content.Definitions.Vitals;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -192,7 +190,7 @@ internal sealed class StubCharacterService : ICharacterService
             Result<CharacterSpawnRequest>.Fail(_selectError));
 
     public Task<Result<CharacterRecord>> SaveAsync(
-        ServerCharacterSnapshot snapshot,
+        SessionCharacter snapshot,
         CancellationToken cancellationToken = default) =>
         Task.FromResult(Result<CharacterRecord>.Fail(CharacterErrors.MissingStateError("unsupported")));
 }
@@ -538,7 +536,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             Sprite = OnlineSprite,
             AllowedGenders = Gender.Unisex,
             BaseStats = new StatBlock(2, 3, 4, 5, 6),
-            BaseVitals = new ContentVitals(100, 30, 100, 30),
+            BaseVitals = new Vitals(100, 30, 100, 30),
             StartMap = TestData.Map,
             StartPosition = new TilePosition(4, 5),
             StartDirection = Direction.Down,

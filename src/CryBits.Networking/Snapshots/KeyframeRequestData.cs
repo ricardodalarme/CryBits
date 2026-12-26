@@ -18,4 +18,4 @@ namespace CryBits.Networking.Snapshots;
 /// error: a joining client has nothing to delta against, so the server must answer
 /// with a keyframe.
 /// </remarks>
-public readonly record struct KeyframeRequest(ZoneId Zone, uint LastSnapshotSequence);
+public readonly record struct KeyframeRequestData(ZoneId Zone, uint LastSnapshotSequence);

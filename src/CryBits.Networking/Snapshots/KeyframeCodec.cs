@@ -46,7 +46,7 @@ public static class KeyframeCodec
     /// <param name="writer">Destination buffer writer.</param>
     /// <param name="request">Request to encode.</param>
     /// <exception cref="ArgumentNullException"><paramref name="writer"/> is <see langword="null"/>.</exception>
-    public static void WriteRequest(IBufferWriter<byte> writer, in KeyframeRequest request)
+    public static void WriteRequest(IBufferWriter<byte> writer, in KeyframeRequestData request)
     {
         ArgumentNullException.ThrowIfNull(writer);
 
@@ -90,7 +90,7 @@ public static class KeyframeCodec
         ReadOnlySpan<byte> span = payload.IsSingleSegment ? payload.FirstSpan : payload.ToArray();
         var zone = new ZoneId(new Guid(span.Slice(0, 16)));
         uint last = BinaryPrimitives.ReadUInt32LittleEndian(span.Slice(16));
-        return new KeyframeRequestReadResult(true, new KeyframeRequest(zone, last), null);
+        return new KeyframeRequestReadResult(true, new KeyframeRequestData(zone, last), null);
     }
 
     /// <summary>Encodes one keyframe response.</summary>
@@ -98,7 +98,7 @@ public static class KeyframeCodec
     /// <param name="response">Response to encode.</param>
     /// <exception cref="ArgumentNullException"><paramref name="writer"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">The payload exceeds <see cref="MaxKeyframeBytes"/>.</exception>
-    public static void WriteResponse(IBufferWriter<byte> writer, in KeyframeResponse response)
+    public static void WriteResponse(IBufferWriter<byte> writer, in KeyframeResponseData response)
     {
         ArgumentNullException.ThrowIfNull(writer);
         if (response.Payload.Length > MaxKeyframeBytes)
@@ -192,7 +192,7 @@ public static class KeyframeCodec
         byte[] bytes = body.IsSingleSegment ? body.FirstSpan.ToArray() : body.ToArray();
         return new KeyframeResponseReadResult(
             true,
-            new KeyframeResponse(zone, sequence, bytes),
+            new KeyframeResponseData(zone, sequence, bytes),
             null);
     }
 

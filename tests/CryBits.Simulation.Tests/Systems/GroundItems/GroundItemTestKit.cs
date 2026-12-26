@@ -27,11 +27,9 @@ using CryBits.Simulation.Tests.Systems.Ai;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
 using System.Collections.Immutable;
-using CombatComponent = CryBits.Contracts.Combat.AttackState;
-using ContentVitals = CryBits.Content.Definitions.Vitals;
-using MovementComponent = CryBits.Contracts.Movement.MovementState;
-using SpawnComponent = CryBits.Contracts.Spawning.Spawn;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Spawning;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.GroundItems;
 
@@ -87,7 +85,7 @@ internal static class GroundItemTestKit
                 Sprite = CoreSystemTestKit.Asset,
                 AllowedGenders = Gender.Unisex,
                 BaseStats = new StatBlock(2, 4, 3, 1, 1),
-                BaseVitals = new ContentVitals(100, 50, 100, 50),
+                BaseVitals = new Content.Definitions.Vitals(100, 50, 100, 50),
                 StartMap = CoreSystemTestKit.Map,
                 StartPosition = new TilePosition(1, 1),
                 StartDirection = Direction.Down,
@@ -138,7 +136,7 @@ internal static class GroundItemTestKit
                 Behavior = behavior,
                 Boss = boss,
                 Stats = new StatBlock(1, 1, 1, 1, 1),
-                Vitals = new ContentVitals(10, 0, 10, 0),
+                Vitals = new Content.Definitions.Vitals(10, 0, 10, 0),
                 AggroRangeTiles = aggroRangeTiles,
                 MovementSpeed = movementSpeed,
                 ExperienceReward = 0,
@@ -268,13 +266,13 @@ internal sealed class GroundZone
 
         World.Add(handle, position);
         World.Add(handle, AiTestKit.IdleMovement(1024));
-        World.Add(handle, new VitalsComponent(hp, 0, 100, 0));
+        World.Add(handle, new VitalPools(hp, 0, 100, 0));
         World.Add(handle, new PlayerProfile(FixedString64.From("Hero"), CoreSystemTestKit.ClassId, 0));
         World.Add(handle, inventory ?? InventoryState.Empty);
         World.Add(handle, EquipmentState.Empty);
         World.Add(handle, HotbarState.Empty);
         World.Add(handle, session ?? default(ShopSession));
-        World.Add(handle, new CombatComponent(EntityHandle.None, 0, 1));
+        World.Add(handle, new AttackState(EntityHandle.None, 0, 1));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
         Spatial.Add(handle, position, collidable: false);
@@ -289,10 +287,10 @@ internal sealed class GroundZone
 
         World.Add(handle, position);
         World.Add(handle, AiTestKit.IdleMovement(0));
-        World.Add(handle, new VitalsComponent(10, 0, 10, 0));
+        World.Add(handle, new VitalPools(10, 0, 10, 0));
         World.Add(handle, new NpcState(definition, EntityHandle.None, 0, 0));
-        World.Add(handle, new SpawnComponent(definition, tile, 2, 0));
-        World.Add(handle, new CombatComponent(EntityHandle.None, 0, 1));
+        World.Add(handle, new Spawn(definition, tile, 2, 0));
+        World.Add(handle, new AttackState(EntityHandle.None, 0, 1));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
         Spatial.Add(handle, position, collidable: false);

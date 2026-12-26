@@ -21,9 +21,8 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 using Mining.Server;
 using Mining.Shared;
-using InventoryState = CryBits.Contracts.Inventory.InventoryState;
-using Position = CryBits.Contracts.Movement.Position;
-using VitalPools = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Effects;
 

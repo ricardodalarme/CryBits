@@ -6,7 +6,7 @@ using CryBits.Core.Math;
 using CryBits.Testing;
 using CryBits.Testing.Replay;
 using System.Diagnostics;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Tests.Harness;
 
@@ -100,14 +100,14 @@ public sealed class HarnessDeterminismTests
         var dummy = world.FindHandle(HarnessFixtures.DummyKey);
         var alice = world.FindHandle(HarnessFixtures.Alice);
 
-        Assert.True(world.World.Read<VitalsComponent>(dummy).IsDead, "the combat NPC must die on the attack tick.");
+        Assert.True(world.World.Read<VitalPools>(dummy).IsDead, "the combat NPC must die on the attack tick.");
         Assert.Equal(new TilePosition(2, 1), world.World.Read<Position>(alice).Tile);
         Assert.True(CountGroundItems(world) > 0, "the NPC death must roll a ground stack.");
 
         // Ticks 4..34: the NPC respawns at its spawn binding and the player picked the dropped material up.
         world.Run(31);
 
-        Assert.False(world.World.Read<VitalsComponent>(dummy).IsDead, "the combat NPC must respawn.");
+        Assert.False(world.World.Read<VitalPools>(dummy).IsDead, "the combat NPC must respawn.");
         Assert.True(world.TotalItemQuantity(HarnessFixtures.Rock) >= 2, "the dropped and picked-up material must be back in the world.");
 
         // Ticks 35..79: the pre-trade state. The trade still has to be committed.
@@ -136,7 +136,7 @@ public sealed class HarnessDeterminismTests
         world.Run(213);
 
         Assert.True(world.World.Entities.IsAlive(bob), "the dead player must respawn as the same entity.");
-        Assert.False(world.World.Read<VitalsComponent>(bob).IsDead);
+        Assert.False(world.World.Read<VitalPools>(bob).IsDead);
         Assert.Equal(new TilePosition(1, 2), world.World.Read<Position>(bob).Tile);
         Assert.Equal(299L, world.Tick.Value);
     }

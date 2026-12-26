@@ -17,8 +17,8 @@ using CryBits.Core.Time;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Formulas;
 using CryBits.Simulation.Variables;
-using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
-using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Vitals;
 
 namespace CryBits.Simulation.Conditions;
 
@@ -171,8 +171,8 @@ public sealed class ConditionHandlerRegistry
 
     private static bool EvaluateLevel(in ConditionContext ctx, LevelCondition c)
     {
-        var level = ctx.World.Has<ProgressionComponent>(ctx.Actor)
-            ? ctx.World.Read<ProgressionComponent>(ctx.Actor).Level
+        var level = ctx.World.Has<ProgressionState>(ctx.Actor)
+            ? ctx.World.Read<ProgressionState>(ctx.Actor).Level
             : 1;
         return Condition.Compare(level, c.Operator, c.Value);
     }
@@ -202,12 +202,12 @@ public sealed class ConditionHandlerRegistry
 
     private static bool EvaluateVitalPercent(in ConditionContext ctx, VitalPercentCondition c)
     {
-        if (!ctx.World.Has<VitalsComponent>(ctx.Actor))
+        if (!ctx.World.Has<VitalPools>(ctx.Actor))
         {
             return false;
         }
 
-        var vitals = ctx.World.Read<VitalsComponent>(ctx.Actor);
+        var vitals = ctx.World.Read<VitalPools>(ctx.Actor);
         var (current, max) = c.Vital == VitalKind.Hp ? (vitals.Hp, vitals.MaxHp) : (vitals.Mp, vitals.MaxMp);
         var percent = max <= 0 ? 0L : (long)current * 100L / max;
         return Condition.Compare(percent, c.Operator, c.Percent);
