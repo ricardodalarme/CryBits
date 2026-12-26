@@ -23,6 +23,7 @@ using CryBits.Gameplay.Server.Snapshots;
 using CryBits.Simulation.Zones;
 using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Server.Requests;
+using CryBits.Simulation.Game;
 
 namespace CryBits.Server.Tests.Modules;
 

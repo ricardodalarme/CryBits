@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Server.Maps;
 using CryBits.Simulation.State;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Party;
@@ -17,6 +18,7 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Snapshots;
 using CryBits.Server.World;
 using CryBits.Simulation.Buffers;
+using CryBits.Simulation.Game;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
@@ -80,7 +82,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
 {
     private readonly ISessionManager _sessions;
     private readonly IContentReadiness _content;
-    private readonly IServerZoneLayout _layout;
+    private readonly IZoneLayout _layout;
     private readonly InterestManager _interest;
     private readonly TickCharacterPersistence _persistence;
     private readonly ServerMetrics _metrics;
@@ -174,7 +176,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         ISessionManager sessions,
         IWorldRuntime world,
         IContentReadiness content,
-        IServerZoneLayout layout,
+        IZoneLayout layout,
         InterestManager interest,
         ISessionCommandSource commands,
         ICommandMessageDecoder decoder,
@@ -220,10 +222,6 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(aliases, nameof(aliasCapacity));
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(eventBatch, nameof(eventBatchCapacity));
 
-        // A zone without a builder would create a bare world with no component registry, and the entry gate
-        // would still admit a client because the zone exists. Fail at composition, not at the first tick.
-        ZoneDirectory.ValidateLayout(layout);
-
         _sessions = sessions;
         _content = content;
         _interest = interest;
@@ -248,8 +246,10 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         var locations = new CharacterLocations();
         Copies = new MapCopySet(
             sessions, world, content, layout, Directory, locations, parties, _options, sends, logger);
+        var travel = new ZoneTravelRules(rate);
+        var transit = new ZoneTransit(travel, Copies.OpenCopies, world.FindZone);
         var transfers = new ZoneTransfers(
-            sessions, world, content, locations, Copies, Replicator, router, _options, logger);
+            sessions, world, content, locations, Copies, Replicator, router, travel, transit, logger);
         var teleporter = new AdminTeleporter(
             sessions, world, content, adminTeleports ?? new AdminTeleportQueue(), locations, logger);
         Placement = new PlayerPlacement(

@@ -199,7 +199,6 @@ CryBits.Server: Composition -> World
 CryBits.Server: History -> Persistence
 CryBits.Server: Ingress -> Characters
 CryBits.Server: Ingress -> Sessions
-CryBits.Server: Ingress -> Ticking
 CryBits.Server: Interest -> Sessions
 CryBits.Server: Login -> Admin
 CryBits.Server: Login -> Auth
@@ -211,7 +210,6 @@ CryBits.Server: Persistence -> Characters
 CryBits.Server: Persistence -> History
 CryBits.Server: Persistence -> Ticking
 CryBits.Server: Recording -> Sessions
-CryBits.Server: Recording -> Ticking
 CryBits.Server: Replication -> Ingress
 CryBits.Server: Replication -> Interest
 CryBits.Server: Replication -> Sessions

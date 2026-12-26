@@ -34,6 +34,7 @@ using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Game;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -251,16 +252,16 @@ internal sealed class SuppressedFactProbeSystem : ISystem
 }
 
 /// <summary>A zone layout that hands the host the zones a test defines.</summary>
-internal sealed class TestServerZoneLayout : IServerZoneLayout
+internal sealed class TestServerZoneLayout : IZoneLayout
 {
-    private readonly IReadOnlyList<ServerZoneDefinition> _zones;
-    private readonly Func<ServerZoneDefinition, int, ServerZoneDefinition>? _rebuild;
-    private readonly Func<ZoneId, MapId, ServerZoneDefinition>? _copy;
+    private readonly IReadOnlyList<ZoneDefinition> _zones;
+    private readonly Func<ZoneDefinition, int, ZoneDefinition>? _rebuild;
+    private readonly Func<ZoneId, MapId, ZoneDefinition>? _copy;
 
     public TestServerZoneLayout(
-        IReadOnlyList<ServerZoneDefinition> zones,
-        Func<ServerZoneDefinition, int, ServerZoneDefinition>? rebuild = null,
-        Func<ZoneId, MapId, ServerZoneDefinition>? copy = null)
+        IReadOnlyList<ZoneDefinition> zones,
+        Func<ZoneDefinition, int, ZoneDefinition>? rebuild = null,
+        Func<ZoneId, MapId, ZoneDefinition>? copy = null)
     {
         _copy = copy;
         _zones = zones;
@@ -268,13 +269,13 @@ internal sealed class TestServerZoneLayout : IServerZoneLayout
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<ServerZoneDefinition> Zones => _zones;
+    public IReadOnlyList<ZoneDefinition> Zones => _zones;
 
     /// <inheritdoc />
-    public ServerZoneDefinition? CreateCopy(ZoneId zone, MapId map) => _copy?.Invoke(zone, map);
+    public ZoneDefinition? CreateCopy(ZoneId zone, MapId map) => _copy?.Invoke(zone, map);
 
     /// <inheritdoc />
-    public ServerZoneDefinition Rebuild(ServerZoneDefinition definition, int restart) =>
+    public ZoneDefinition Rebuild(ZoneDefinition definition, int restart) =>
         _rebuild is not null
             ? _rebuild(definition, restart)
             : throw new InvalidOperationException(
@@ -307,7 +308,7 @@ internal sealed class RuntimeHarness : IDisposable
         int? aliasCapacity = null,
         ILoggerFactory? loggerFactory = null,
         TickMetrics? tickMetrics = null,
-        IServerZoneLayout? layout = null,
+        IZoneLayout? layout = null,
         int? eventBatchCapacity = null,
         ISessionPresenceSink? presence = null,
         PartyRegistry? parties = null,
@@ -354,9 +355,9 @@ internal sealed class RuntimeHarness : IDisposable
             descriptors.Add(SystemDescriptor.FromInstance(system));
         }
 
-        var definitions = new List<ServerZoneDefinition>(2)
+        var definitions = new List<ZoneDefinition>(2)
         {
-            ServerZoneDefinition.Create(
+            ZoneDefinition.Create(
                 ZoneId,
                 worldSeed,
                 descriptors,
@@ -366,7 +367,7 @@ internal sealed class RuntimeHarness : IDisposable
         if (_initialSecondZone is not null)
         {
             definitions.Add(
-                ServerZoneDefinition.Create(
+                ZoneDefinition.Create(
                     SecondZoneId,
                     worldSeed,
                     descriptors,

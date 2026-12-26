@@ -14,6 +14,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
 using CryBits.Server.Composition;
+using CryBits.Simulation.Game;
 
 namespace CryBits.EndToEnd.Tests;
 
@@ -278,11 +279,11 @@ public sealed class SinglePlayerTests
     [Fact]
     public void The_product_has_one_gameplay_zone_layout()
     {
-        Type[] layouts = [.. typeof(CryBits.Server.Ticking.IServerZoneLayout).Assembly
+        Type[] layouts = [.. typeof(CryBits.Simulation.Game.IZoneLayout).Assembly
             .GetTypes()
-            .Where(type => typeof(CryBits.Server.Ticking.IServerZoneLayout).IsAssignableFrom(type)
+            .Where(type => typeof(CryBits.Simulation.Game.IZoneLayout).IsAssignableFrom(type)
                 && type is { IsClass: true, IsAbstract: false }
-                && type != typeof(CryBits.Server.Ticking.EmptyServerZoneLayout))];
+                && type != typeof(CryBits.Simulation.Game.EmptyZoneLayout))];
 
         Assert.Equal([typeof(CryBits.Server.Composition.ProductionServerZoneLayout)], layouts);
     }

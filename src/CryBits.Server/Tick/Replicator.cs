@@ -11,6 +11,7 @@ using CryBits.Server.Persistence;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Simulation.Game;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 

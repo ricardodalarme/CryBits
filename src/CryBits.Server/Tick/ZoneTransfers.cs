@@ -1,22 +1,10 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Maps;
-using CryBits.Content.Rules;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Maps;
-using CryBits.Contracts.Movement;
-using CryBits.Contracts.Movement.Collision;
-using CryBits.Contracts.Movement.Free;
-using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Core.Ids;
-using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
-using CryBits.Server.Options;
 using CryBits.Server.Sessions;
 using CryBits.Server.World;
+using CryBits.Simulation.Game;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 
@@ -34,7 +22,8 @@ internal sealed class ZoneTransfers
     private readonly MapCopySet _copies;
     private readonly Replicator _replicator;
     private readonly EventRouter _router;
-    private readonly ServerOptions _options;
+    private readonly IZoneTravel _rules;
+    private readonly ZoneTransit _transit;
     private readonly ILogger _logger;
 
     internal ZoneTransfers(
@@ -45,7 +34,8 @@ internal sealed class ZoneTransfers
         MapCopySet copies,
         Replicator replicator,
         EventRouter router,
-        ServerOptions options,
+        IZoneTravel rules,
+        ZoneTransit transit,
         ILogger logger)
     {
         _sessions = sessions;
@@ -55,7 +45,8 @@ internal sealed class ZoneTransfers
         _copies = copies;
         _replicator = replicator;
         _router = router;
-        _options = options;
+        _rules = rules;
+        _transit = transit;
         _logger = logger;
     }
 
@@ -76,10 +67,7 @@ internal sealed class ZoneTransfers
         _spawnScratch.Clear();
         foreach (var pair in _spawned)
         {
-            if (_world.FindZone(pair.Value.Zone) is { } zone
-                && zone.World.Entities.IsAlive(pair.Value.Handle)
-                && zone.World.Has<ZoneTransfer>(pair.Value.Handle)
-                && zone.World.Read<ZoneTransfer>(pair.Value.Handle).HasTarget)
+            if (_world.FindZone(pair.Value.Zone) is { } zone && _rules.TryGetRequest(zone, pair.Value.Handle, out _))
             {
                 _spawnScratch.Add(pair.Key);
             }
@@ -102,10 +90,7 @@ internal sealed class ZoneTransfers
         _lingeringScratch.Clear();
         foreach (var pair in _lingering)
         {
-            if (_world.FindZone(pair.Value.Zone) is { } zone
-                && zone.World.Entities.IsAlive(pair.Value.Handle)
-                && zone.World.Has<ZoneTransfer>(pair.Value.Handle)
-                && zone.World.Read<ZoneTransfer>(pair.Value.Handle).HasTarget)
+            if (_world.FindZone(pair.Value.Zone) is { } zone && _rules.TryGetRequest(zone, pair.Value.Handle, out _))
             {
                 _lingeringScratch.Add(pair.Key);
             }
@@ -121,104 +106,7 @@ internal sealed class ZoneTransfers
         _lingeringScratch.Clear();
     }
 
-    /// <summary>Finds the authored warp, tile or area, under the entity to the exact target the component names.</summary>
-    private static bool TryFindWarp(
-        ContentSnapshot content,
-        in Position from,
-        in ZoneTransfer transfer,
-        out Direction facing)
-    {
-        facing = from.Facing;
-
-        if (!content.Maps.TryGet(from.Map, out var sourceMap))
-        {
-            return false;
-        }
-
-        foreach (var warp in sourceMap.Definition.Warps)
-        {
-            if (warp.From == from.Tile
-                && warp.Target.Map == transfer.TargetMap
-                && warp.Target.Position == transfer.TargetPosition)
-            {
-                facing = warp.Target.Facing;
-                return true;
-            }
-        }
-
-        foreach (var area in sourceMap.Definition.Areas)
-        {
-            if (area.Warp is { } target
-                && area.Kind == MapAreaKind.Warp
-                && area.Rect.Contains(from.World)
-                && target.Map == transfer.TargetMap
-                && target.Position == transfer.TargetPosition)
-            {
-                facing = target.Facing;
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>Whether the entity is a dead player whose respawn tick has arrived.</summary>
-    private static bool IsPlayerRespawnPending(CryBits.Simulation.Ecs.World world, EntityHandle handle, Tick tick)
-    {
-        if (!world.Has<PlayerProfile>(handle)
-            || !world.Has<VitalPools>(handle)
-            || !world.Read<VitalPools>(handle).IsDead
-            || !world.Has<Spawn>(handle))
-        {
-            return false;
-        }
-
-        var spawn = world.Read<Spawn>(handle);
-        return spawn.RespawnAtTick != 0 && spawn.RespawnAtTick <= tick.Value;
-    }
-
-    /// <summary>
-    /// Resolves a pending respawn's destination from the class start in pinned content, never from the
-    /// warp table: the class start tile or one of its four cardinal neighbours is the only valid target.
-    /// </summary>
-    private static bool TryResolveRespawnDestination(
-        ContentSnapshot content,
-        in PlayerProfile profile,
-        in Spawn ledger,
-        in ZoneTransfer transfer,
-        out Position destination)
-    {
-        destination = default;
-        if (!content.Definitions.Classes.TryGet(profile.Class, out var classDefinition))
-        {
-            return false;
-        }
-
-        var place = DeathPenalty.RecordedPlace(content.Maps, classDefinition, ledger.SpawnMap, ledger.SpawnTile);
-        if (place.Map != transfer.TargetMap || !IsRespawnTile(place.Position, transfer.TargetPosition))
-        {
-            return false;
-        }
-
-        destination = new Position(place.Map, transfer.TargetPosition.ToWorldCenter(), place.Facing);
-        return true;
-    }
-
-    /// <summary>Whether a respawn tile is the preferred start or one of its cardinal neighbours.</summary>
-    private static bool IsRespawnTile(TilePosition start, TilePosition tile)
-    {
-        if (tile == start)
-        {
-            return true;
-        }
-
-        long dx = (long)tile.X - start.X;
-        long dy = (long)tile.Y - start.Y;
-        return (dx == 0 && (dy == 1 || dy == -1)) || (dy == 0 && (dx == 1 || dx == -1));
-    }
-
-    /// <summary>Logs an unavailable destination once per entity while its request stays pending.</summary>
-    private void WarnUnavailableTransfer(EntityKey key, in ZoneTransfer transfer)
+    private void WarnUnavailableTransfer(EntityKey key, in TravelRequest request)
     {
         if (!_locations.UnavailableTransferWarnings.Add(key))
         {
@@ -228,208 +116,75 @@ internal sealed class ZoneTransfers
         _logger.LogWarning(
             "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; the target zone or content is not ready, so the request stays pending.",
             key,
-            transfer.TargetMap,
-            transfer.TargetZone);
+            request.Map,
+            request.Zone);
     }
 
-    /// <summary>Clears a resolved or rejected pending transfer from the source zone.</summary>
-    private static void ClearTransfer(ZoneState source, EntityHandle handle)
-    {
-        using var clear = source.World.Write<ZoneTransfer>(handle);
-        clear.Value = default;
-    }
-
+    // Moves one committed player into the target zone; a refused or failed move leaves it where it was.
     private void Transfer(SessionId? session, SpawnedCharacter spawned, Tick tick)
     {
         var source = _world.FindZone(spawned.Zone)!;
-        var transfer = source.World.Read<ZoneTransfer>(spawned.Handle);
+        _ = _rules.TryGetRequest(source, spawned.Handle, out TravelRequest request);
 
         var content = _content.Snapshot;
         if (content is null
             || !_content.IsContentReady
             || content.Revision != _content.ContentRevision)
         {
-            WarnUnavailableTransfer(spawned.Key, transfer);
+            WarnUnavailableTransfer(spawned.Key, request);
             return;
         }
 
         SessionActor? actor = null;
         if (session is { } owner && !_sessions.TryGet(owner, out actor))
         {
-            ClearTransfer(source, spawned.Handle);
+            _rules.Clear(source, spawned.Handle);
             _logger.LogWarning(
                 "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; the session is not available.",
                 spawned.Key,
-                transfer.TargetMap,
-                transfer.TargetZone);
+                request.Map,
+                request.Zone);
             return;
         }
 
-        if (!content.Maps.TryGet(transfer.TargetMap, out var targetMap)
-            || targetMap.Definition.Zone != transfer.TargetZone)
+        TravelResult travel = _transit.Travel(source, spawned.Handle, spawned.Key, content, tick);
+        if (travel.OpenedCopy)
         {
-            ClearTransfer(source, spawned.Handle);
-            _logger.LogWarning(
-                "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; the map does not belong to that zone.",
-                spawned.Key,
-                transfer.TargetMap,
-                transfer.TargetZone);
-            return;
+            _copies.LogOpened(travel.Request.Map, travel.Target?.Id);
         }
 
-        var from = source.World.Read<Position>(spawned.Handle);
-        Position destination;
-        if (transfer.State == TransferState.Committed)
+        switch (travel.Status)
         {
-            // A committed transfer is an administrative teleport or a warp effect: it names its destination
-            // directly instead of requiring an authored warp edge at the source tile.
-            destination = new Position(transfer.TargetMap, transfer.TargetPosition.ToWorldCenter(), from.Facing);
-        }
-        else if (IsPlayerRespawnPending(source.World, spawned.Handle, tick))
-        {
-            if (!TryResolveRespawnDestination(
-                    content,
-                    source.World.Read<PlayerProfile>(spawned.Handle),
-                    source.World.Read<Spawn>(spawned.Handle),
-                    transfer,
-                    out destination))
-            {
-                ClearTransfer(source, spawned.Handle);
-                _logger.LogWarning(
-                    "Entity {EntityKey} cannot respawn on map {MapId} in zone {ZoneId}; the pending respawn does not match the return place.",
-                    spawned.Key,
-                    transfer.TargetMap,
-                    transfer.TargetZone);
+            case TravelStatus.Waiting:
+                WarnUnavailableTransfer(spawned.Key, request);
                 return;
-            }
-        }
-        else
-        {
-            if (!TryFindWarp(content, from, transfer, out Direction facing))
-            {
-                ClearTransfer(source, spawned.Handle);
+            case TravelStatus.Refused:
                 _logger.LogWarning(
-                    "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; no warp leads from map {SourceMap} tile {Tile} to that destination.",
+                    "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; {Reason}.",
                     spawned.Key,
-                    transfer.TargetMap,
-                    transfer.TargetZone,
-                    from.Map,
-                    from.Tile);
+                    request.Map,
+                    request.Zone,
+                    travel.Reason);
                 return;
-            }
+            case TravelStatus.Full:
+                if (session is { } refused)
+                {
+                    _copies.Notify(refused, content, "rpg.copy.full", "That place is full right now. Try again soon.");
+                }
 
-            destination = new Position(transfer.TargetMap, transfer.TargetPosition.ToWorldCenter(), facing);
-        }
-
-        if (!FreeMovementKernel.Fits(
-                new MapWalls(new MapCatalogCollision(content.Maps), transfer.TargetMap),
-                destination.World,
-                CharacterBody.Box))
-        {
-            ClearTransfer(source, spawned.Handle);
-            _logger.LogWarning(
-                "Entity {EntityKey} cannot enter map {MapId} in zone {ZoneId}; the destination is blocked.",
-                spawned.Key,
-                transfer.TargetMap,
-                transfer.TargetZone);
-            return;
-        }
-
-        var copied = !targetMap.Definition.Copy.IsShared;
-        var target = copied
-            ? _copies.FindOrOpenCopy(content, targetMap.Definition, spawned.Key)
-            : _world.FindZone(transfer.TargetZone);
-        if (target is null && copied)
-        {
-            ClearTransfer(source, spawned.Handle);
-            if (session is { } refused)
-            {
-                _copies.Notify(refused, content, "rpg.copy.full", "That place is full right now. Try again soon.");
-            }
-
-            return;
-        }
-
-        if (target is null || ReferenceEquals(target, source))
-        {
-            WarnUnavailableTransfer(spawned.Key, transfer);
-            return;
+                return;
+            case TravelStatus.Failed:
+                _logger.LogWarning(
+                    travel.Exception,
+                    "Entity {EntityKey} could not be carried to zone {ZoneId}; the character stays in its source zone.",
+                    spawned.Key,
+                    request.Zone);
+                return;
         }
 
         _locations.UnavailableTransferWarnings.Remove(spawned.Key);
-        ClearTransfer(source, spawned.Handle);
-        var structuralStart = target.World.Changes.StructuralChanges.Length;
-        var revisionStart = target.World.Revision;
-        EntityHandle handle;
-        try
-        {
-            handle = source.World.CopyTo(spawned.Handle, target.World);
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            _logger.LogWarning(
-                exception,
-                "Entity {EntityKey} could not be copied to zone {ZoneId}; the character stays in its source zone.",
-                spawned.Key,
-                transfer.TargetZone);
-            return;
-        }
-
-        var indexed = false;
-        try
-        {
-            using (var write = target.World.Write<Position>(handle))
-            {
-                write.Value = destination;
-            }
-
-            // These name entities and places of the zone that was left.
-            using (var write = target.World.Write<MovementState>(handle))
-            {
-                write.Value = new MovementState(0, write.Value.Mode, 0, Moving: false);
-            }
-
-            using (var write = target.World.Write<AttackState>(handle))
-            {
-                // A door does not end a fight, and the new place gives a moment of protection.
-                var left = write.Value;
-                write.Value = new AttackState(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks)
-                {
-                    FightUntilTick = left.FightUntilTick,
-                    AggressionTick = left.AggressionTick,
-                    ProtectedUntilTick = tick.Value
-                        + ((long)content.Rules.FairPlay.ProtectionSeconds * _options.TickRate),
-                };
-            }
-
-            using (var write = target.World.Write<ShopSession>(handle))
-            {
-                write.Value = default;
-            }
-
-            target.Spatial.Add(handle, destination, collidable: false);
-            indexed = true;
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            if (indexed)
-            {
-                target.Spatial.Remove(handle);
-            }
-
-            target.World.RollbackSpawn(handle, structuralStart, revisionStart);
-            _logger.LogWarning(
-                exception,
-                "Entity {EntityKey} could not be prepared in zone {ZoneId}; the target copy was rolled back and the character stays in its source zone.",
-                spawned.Key,
-                transfer.TargetZone);
-            return;
-        }
-
-        source.Spatial.Remove(spawned.Handle);
-        _ = source.World.Destroy(spawned.Handle);
-
-        var moved = new SpawnedCharacter(target.Id, spawned.Key, handle);
+        var target = travel.Target!;
+        var moved = new SpawnedCharacter(target.Id, spawned.Key, travel.Handle);
         if (session is not { } id || actor is null)
         {
             _lingering[spawned.Key] = moved;
@@ -437,7 +192,7 @@ internal sealed class ZoneTransfers
         }
 
         _spawned[id] = moved;
-        _router.Arriving(target.Id, handle, destination, tick);
+        _router.Arriving(target.Id, travel.Handle, travel.Destination, tick);
 
         // The observer leaves with its aliases; replication registers it again in the new zone and the
         // client gets a full snapshot. The persistence binding stays: it is the same character.

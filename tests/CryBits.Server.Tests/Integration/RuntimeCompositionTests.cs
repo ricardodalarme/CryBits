@@ -9,6 +9,7 @@ using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Composition;
 using CryBits.Server.Ticking;
+using CryBits.Simulation.Game;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -30,7 +31,7 @@ public sealed class RuntimeCompositionTests
         Assert.IsType<TickLoop>(provider.GetRequiredService<IServerTickHost>());
         Assert.IsType<GameplayCommandMessageDecoder>(provider.GetRequiredService<ICommandMessageDecoder>());
         Assert.NotNull(provider.GetRequiredService<InterestManager>());
-        Assert.NotNull(provider.GetRequiredService<IServerZoneLayout>());
+        Assert.NotNull(provider.GetRequiredService<IZoneLayout>());
         Assert.NotNull(provider.GetRequiredService<TickCharacterPersistence>());
         Assert.NotNull(provider.GetRequiredService<TickCharacterSessionPersistence>());
 

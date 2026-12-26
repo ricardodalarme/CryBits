@@ -6,6 +6,7 @@ using CryBits.Persistence.EntityFrameworkCore.Json;
 using CryBits.Persistence.Models;
 using CryBits.Server.Sessions;
 using CryBits.Server.Ticking;
+using CryBits.Simulation.Game;
 using CryBits.Simulation.State;
 
 namespace CryBits.Server.Recording;

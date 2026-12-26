@@ -14,6 +14,7 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Gameplay.Server.Snapshots;
 using CryBits.Simulation.Zones;
 using CryBits.Gameplay.Shared.Progression;
+using CryBits.Simulation.Game;
 
 namespace CryBits.Server.Tests.Modules;
 

@@ -17,8 +17,7 @@ using CryBits.Server.World;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using System.Buffers;
-using System.Buffers.Binary;
-using System.Security.Cryptography;
+using CryBits.Simulation.Game;
 
 namespace CryBits.Server.Ticking;
 
@@ -33,11 +32,9 @@ public sealed class MapCopySet
     private readonly ISessionManager _sessions;
     private readonly IWorldRuntime _world;
     private readonly IContentReadiness _content;
-    private readonly IServerZoneLayout _layout;
-    private readonly ZoneDirectory _zones;
+    private readonly MapCopyDirectory _directory;
     private readonly CharacterLocations _locations;
     private readonly PartyRegistry? _parties;
-    private readonly ServerOptions _options;
     private readonly OutboundSends _sends;
     private readonly ILogger _logger;
 
@@ -45,7 +42,7 @@ public sealed class MapCopySet
         ISessionManager sessions,
         IWorldRuntime world,
         IContentReadiness content,
-        IServerZoneLayout layout,
+        IZoneLayout layout,
         ZoneDirectory zones,
         CharacterLocations locations,
         PartyRegistry? parties,
@@ -56,11 +53,11 @@ public sealed class MapCopySet
         _sessions = sessions;
         _world = world;
         _content = content;
-        _layout = layout;
-        _zones = zones;
         _locations = locations;
         _parties = parties;
-        _options = options;
+        _directory = new MapCopyDirectory(
+            zones.Game, layout, world.FindZone, parties is null ? null : new PartyMapCopyGroups(parties),
+            new TickRate(options.TickRate), options.MaxMapCopies);
         _sends = sends;
         _logger = logger;
     }
@@ -69,71 +66,15 @@ public sealed class MapCopySet
 
     private Dictionary<EntityKey, SpawnedCharacter> _lingering => _locations.Lingering;
 
-    private readonly Dictionary<CopyKey, ZoneId> _copyZones = [];
+    internal MapCopyDirectory OpenCopies => _directory;
 
-    private readonly SortedDictionary<ZoneId, MapCopy> _copies = [];
+    internal bool IsCopy(ZoneId zone) => _directory.IsCopy(zone);
 
-    private readonly List<ZoneId> _closingCopies = [];
+    /// <summary>Gets how many map copies are open.</summary>
+    public int MapCopyCount => _directory.Count;
 
-    private ulong _copySequence;
-
-    internal bool IsCopy(ZoneId zone) => _copies.ContainsKey(zone);
-
-    /// <summary>The number of map copies that are open.</summary>
-    public int MapCopyCount => _copies.Count;
-
-    /// <summary>Who a character's copy of a map belongs to: its party, or the character alone.</summary>
-    private CopyKey CopyOwner(MapDefinition map, EntityKey character) =>
-        map.Copy.Kind == MapCopies.Party && _parties is not null && _parties.TryGetPartyId(character, out var party)
-            ? new CopyKey(map.Id, party, default)
-            : new CopyKey(map.Id, default, character);
-
-    private ZoneState? FindCopy(MapDefinition map, EntityKey character) =>
-        _copyZones.TryGetValue(CopyOwner(map, character), out var id) ? _world.FindZone(id) : null;
-
-    /// <summary>Finds the character's copy of a map or opens one; <see langword="null"/> when no more may open.</summary>
-    internal ZoneState? FindOrOpenCopy(ContentSnapshot content, MapDefinition map, EntityKey character)
-    {
-        if (FindCopy(map, character) is { } open)
-        {
-            return open;
-        }
-
-        if (_copies.Count >= _options.MaxMapCopies)
-        {
-            _logger.LogWarning(
-                "No copy of map {MapId} opened for {EntityKey}: all {Count} copies are in use.",
-                map.Id,
-                character,
-                _copies.Count);
-            return null;
-        }
-
-        var id = CopyZoneId(map.Id, ++_copySequence);
-        if (_layout.CreateCopy(id, map.Id) is not { } definition)
-        {
-            return null;
-        }
-
-        var plan = _zones.Add(definition, content);
-
-        var key = CopyOwner(map, character);
-        _copyZones[key] = id;
-        _copies[id] = new MapCopy(key, map.Copy.EffectiveResetSeconds);
-        _logger.LogInformation("Opened copy {ZoneId} of map {MapId}; {Count} open.", id, map.Id, _copies.Count);
-        return plan.Zone;
-    }
-
-    private static ZoneId CopyZoneId(MapId map, ulong sequence)
-    {
-        Span<byte> source = stackalloc byte[24];
-        _ = map.Value.TryWriteBytes(source);
-        BinaryPrimitives.WriteUInt64LittleEndian(source[16..], sequence);
-
-        Span<byte> hash = stackalloc byte[32];
-        _ = SHA256.HashData(source, hash);
-        return new ZoneId(new Guid(hash[..16]));
-    }
+    internal void LogOpened(MapId map, ZoneId? zone) =>
+        _logger.LogInformation("Opened copy {ZoneId} of map {MapId}; {Count} open.", zone, map, _directory.Count);
 
     /// <summary>The place a character goes when it cannot stay in a copy: its door, or the class start.</summary>
     private static bool TryFindWayOut(
@@ -172,7 +113,7 @@ public sealed class MapCopySet
             return zone;
         }
 
-        if (FindCopy(map.Definition, spawn.Key) is { } copy)
+        if (_directory.Find(map.Definition, spawn.Key) is { } copy)
         {
             return copy;
         }
@@ -194,7 +135,7 @@ public sealed class MapCopySet
     /// <summary>Sends out every character in a party's copy that is no longer in that party.</summary>
     internal void ExpelFromCopies()
     {
-        if (_copies.Count == 0 || _parties is null || _content.Snapshot is not { } content)
+        if (_directory.Count == 0 || _parties is null || _content.Snapshot is not { } content)
         {
             return;
         }
@@ -204,7 +145,7 @@ public sealed class MapCopySet
             if (ShouldLeave(pair.Value) && SendOut(content, pair.Value))
             {
                 // A party of one breaks up, so whoever stayed did not leave it.
-                if (_parties.TryGetParty(_copies[pair.Value.Zone].Key.Party, out _))
+                if (_parties.TryGetParty(new PartyId(_directory.GroupOfCopy(pair.Value.Zone)), out _))
                 {
                     Notify(pair.Key, content, "rpg.copy.left_party", "You left the party, so you were sent outside.");
                 }
@@ -224,10 +165,7 @@ public sealed class MapCopySet
         }
     }
 
-    private bool ShouldLeave(SpawnedCharacter character) =>
-        _copies.TryGetValue(character.Zone, out var copy)
-        && !copy.Key.Party.Equals(default(PartyId))
-        && !(_parties!.TryGetPartyId(character.Key, out var party) && party == copy.Key.Party);
+    private bool ShouldLeave(SpawnedCharacter character) => _directory.HasLeft(character.Zone, character.Key);
 
     private bool SendOut(ContentSnapshot content, SpawnedCharacter character)
     {
@@ -257,40 +195,18 @@ public sealed class MapCopySet
         return true;
     }
 
-    /// <summary>
-    /// Closes every copy that has been empty for its map's wait, or whose party no longer exists. Items a
-    /// player left on its ground return to that player at their next login.
-    /// </summary>
+    // Closes the copies that nobody is in any more.
     internal void CloseEmptyCopies(Tick tick)
     {
-        if (_copies.Count == 0)
+        if (_directory.Count == 0)
         {
             return;
         }
 
-        foreach (var (id, copy) in _copies)
+        foreach (var (id, map) in _directory.CloseEmpty(tick, IsOccupied))
         {
-            if (IsOccupied(id))
-            {
-                copy.EmptySinceTick = null;
-                continue;
-            }
-
-            copy.EmptySinceTick ??= tick.Value;
-            var abandoned = !copy.Key.Party.Equals(default(PartyId))
-                && _parties?.TryGetParty(copy.Key.Party, out _) != true;
-            if (abandoned || tick.Value - copy.EmptySinceTick >= (long)copy.ResetSeconds * _options.TickRate)
-            {
-                _closingCopies.Add(id);
-            }
+            LogClosed(id, map);
         }
-
-        foreach (var id in _closingCopies)
-        {
-            CloseCopy(id);
-        }
-
-        _closingCopies.Clear();
     }
 
     private bool IsOccupied(ZoneId zone)
@@ -314,17 +230,10 @@ public sealed class MapCopySet
         return false;
     }
 
-    internal void CloseCopy(ZoneId id)
-    {
-        if (!_copies.Remove(id, out var copy))
-        {
-            return;
-        }
+    internal void CloseCopy(ZoneId id) => _ = _directory.Close(id);
 
-        _ = _copyZones.Remove(copy.Key);
-        _zones.Close(id);
-        _logger.LogInformation("Closed copy {ZoneId} of map {MapId}; {Count} open.", id, copy.Key.Map, _copies.Count);
-    }
+    private void LogClosed(ZoneId id, MapId map) =>
+        _logger.LogInformation("Closed copy {ZoneId} of map {MapId}; {Count} open.", id, map, _directory.Count);
 
     /// <summary>Tells one player something, in the chat, in the game's language when the key is translated.</summary>
     internal void Notify(SessionId session, ContentSnapshot content, string key, string fallback)

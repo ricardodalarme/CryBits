@@ -7,7 +7,7 @@ using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.State;
 
-namespace CryBits.Server.Ticking;
+namespace CryBits.Simulation.Game;
 
 /// <summary>
 /// The deterministic fingerprint of the authoritative state after one tick.

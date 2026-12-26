@@ -22,6 +22,7 @@ using CryBits.Gameplay.Server.Snapshots;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Game;
 
 namespace CryBits.Server.Tests.Ticking;
 

@@ -6,6 +6,7 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Ingress;
 using CryBits.Server.Tests.Replication;
 using CryBits.Server.Ticking;
+using CryBits.Simulation.Game;
 using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Server.Tests.Integration;
@@ -102,7 +103,7 @@ public sealed class ZoneRestartTests
         var system = new HalfWriteThenThrowSystem { Armed = true };
         using var harness = new RuntimeHarness(layout: Layout(system));
 
-        for (var fault = 0; fault < ZoneDirectory.MaxZoneFaults; fault++)
+        for (var fault = 0; fault < CryBits.Simulation.Game.GameWorld.MaxZoneFaults; fault++)
         {
             Assert.Equal(1, harness.Tick().ZonesFaulted);
         }
@@ -117,7 +118,7 @@ public sealed class ZoneRestartTests
         var content = ReplicationTestKit.NewContent();
         return new TestServerZoneLayout(
         [
-            ServerZoneDefinition.Create(
+            ZoneDefinition.Create(
                 TestData.Zone,
                 7,
                 [SystemDescriptor.FromInstance(system)],

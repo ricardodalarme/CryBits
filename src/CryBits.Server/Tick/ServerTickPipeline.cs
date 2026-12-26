@@ -4,6 +4,7 @@ using CryBits.Core.Time;
 using CryBits.Server.Ingress;
 using CryBits.Server.Snapshots;
 using CryBits.Server.World;
+using CryBits.Simulation.Game;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
@@ -86,7 +87,7 @@ public sealed class ServerTickPipeline : ITickStep
     private readonly ISnapshotService _snapshots;
     private readonly IContentReadiness _content;
     private readonly IPersistenceTickStep _persistence;
-    private readonly IPersistenceZoneStaging? _staging;
+    private readonly IZoneEffects? _staging;
     private readonly IReplicationTickStep _replication;
     private readonly IEventFanOutStep _fanOut;
     private readonly ICharacterSpawnTickStep? _spawnStep;
@@ -139,7 +140,7 @@ public sealed class ServerTickPipeline : ITickStep
         _snapshots = snapshots ?? throw new ArgumentNullException(nameof(snapshots));
         _content = content ?? throw new ArgumentNullException(nameof(content));
         _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
-        _staging = persistence as IPersistenceZoneStaging;
+        _staging = persistence as IZoneEffects;
         _replication = replication ?? NoReplicationTickStep.Instance;
         _fanOut = fanOut ?? NoEventFanOutStep.Instance;
         _spawnStep = spawnStep;
@@ -265,88 +266,31 @@ public sealed class ServerTickPipeline : ITickStep
         ref int eventsDropped)
     {
         var zone = plan.Zone;
-        var boundary = plan.Boundary;
-
-        try
+        var context = TickContext.Create(tick, _rate, content.Revision, zone.WorldSeed) with
         {
-            // Persistence and trade effects are staged for this zone and prepared before EndTick so a
-            // refusal aborts the still-open tick instead of leaving a save or trade record behind (ADR-069).
-            _staging?.BeginZoneEffects(zone.Id);
+            ClockOffset = ClockOffset,
+        };
 
-            zone.BeginTick(tick, content);
-            boundary.BeginTick();
-
-            var tickContext = TickContext.Create(tick, _rate, content.Revision, zone.WorldSeed) with
+        if (!ZoneTick.TryRun(plan, in context, content, _staging, out ZoneFault fault))
+        {
+            if (fault.Committed)
             {
-                ClockOffset = ClockOffset,
-            };
-
-            var context = new SystemContext(
-                zone.World,
-                zone.Content,
-                tickContext,
-                zone.Spatial,
-                zone.Random,
-                boundary.Commands,
-                boundary.Events,
-                boundary.Structural);
-
-            plan.Graph.Execute(in context);
-            boundary.Commands.Clear();
-
-            // Preflight staged durable effects while the tick is still abortable: a trade refusal here
-            // leaves the worker, the save queue, and the projection table untouched and aborts normally.
-            _staging?.PrepareZoneEffects();
-
-            try
-            {
-                zone.EndTick();
+                _logger.LogCritical(
+                    fault.Exception,
+                    "Committing the staged effects of zone {ZoneId} failed at tick {Tick} in system {System} after its tick committed; the zone is discarded and the tick is not replicated.",
+                    zone.Id,
+                    tick.Value,
+                    fault.System);
             }
-            catch (Exception exception) when (exception is not OutOfMemoryException)
+            else
             {
-                exception.Data[SystemGraph.FaultedSystemKey] ??= nameof(ZoneState.EndTick);
-                throw;
+                _logger.LogError(
+                    fault.Exception,
+                    "Zone {ZoneId} faulted at tick {Tick} in system {System}; the tick was aborted and the zone is discarded.",
+                    zone.Id,
+                    tick.Value,
+                    fault.System);
             }
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            // Abort, never repair: a half-run tick must not be replicated, joined from, or used as a
-            // baseline. Reset drops the phase buffers (including the unapplied structural commands and
-            // the unconsumed commands) and AbortTick raises the change table's epoch.
-            _staging?.DiscardZoneEffects();
-            boundary.Reset();
-
-            if (zone.IsTickOpen)
-            {
-                zone.AbortTick();
-            }
-
-            _logger.LogError(
-                exception,
-                "Zone {ZoneId} faulted at tick {Tick} in system {System}; the tick was aborted and the zone is discarded.",
-                zone.Id,
-                tick.Value,
-                exception.Data[SystemGraph.FaultedSystemKey] ?? "unknown");
-
-            return false;
-        }
-
-        // EndTick succeeded and the change frame is the irrevocable commit point. The staged effects are
-        // applied now, after the commit. A refusal here cannot abort a framed tick: the zone is discarded
-        // without marking a baseline, replicating, or fanning the tick out.
-        try
-        {
-            _staging?.CommitZoneEffects();
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            _staging?.DiscardZoneEffects();
-            _logger.LogCritical(
-                exception,
-                "Committing the staged effects of zone {ZoneId} failed at tick {Tick} in system {System} after its tick committed; the zone is discarded and the tick is not replicated.",
-                zone.Id,
-                tick.Value,
-                exception.Data[SystemGraph.FaultedSystemKey] ?? "PersistenceCommit");
 
             return false;
         }

@@ -12,6 +12,7 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Ticking;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Buffers;
+using CryBits.Simulation.Game;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 

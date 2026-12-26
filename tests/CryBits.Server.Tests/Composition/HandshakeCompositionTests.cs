@@ -20,6 +20,7 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Integration;
 using CryBits.Server.Ticking;
 using CryBits.Server.World;
+using CryBits.Simulation.Game;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -48,7 +49,7 @@ public sealed class HandshakeCompositionTests
         await using ServiceProvider provider = ServerCompositionTests.BuildProvider();
 
         PartyRegistry parties = provider.GetRequiredService<PartyRegistry>();
-        var layout = Assert.IsType<ProductionServerZoneLayout>(provider.GetRequiredService<IServerZoneLayout>());
+        var layout = Assert.IsType<ProductionServerZoneLayout>(provider.GetRequiredService<IZoneLayout>());
         var presence = Assert.IsType<PartySessionPresence>(provider.GetRequiredService<ISessionPresenceSink>());
 
         Assert.Same(parties, layout.Parties);

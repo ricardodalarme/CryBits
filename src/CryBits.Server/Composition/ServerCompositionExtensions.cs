@@ -31,6 +31,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 using CryBits.Gameplay.Server.Formulas;
+using CryBits.Simulation.Game;
 
 namespace CryBits.Server.Composition;
 
@@ -345,8 +346,11 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton(static _ => new VariableStore());
 
         // The state that belongs to no entity: saved, hashed and replayed through one contract.
-        services.AddSingleton<ISavedState>(static provider => provider.GetRequiredService<PartyRegistry>());
-        services.AddSingleton<ISavedState>(static provider => provider.GetRequiredService<VariableStore>());
+        // Each is added once by its own type, so composing twice does not save it twice.
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISavedState, PartyRegistry>(
+            static provider => provider.GetRequiredService<PartyRegistry>()));
+        services.TryAddEnumerable(ServiceDescriptor.Singleton<ISavedState, VariableStore>(
+            static provider => provider.GetRequiredService<VariableStore>()));
         services.TryAddSingleton(static provider => new SavedStates(provider.GetServices<ISavedState>()));
 
         services.TryAddSingleton(provider =>
@@ -363,7 +367,7 @@ public static class ServerCompositionExtensions
                 itemCustody: provider.GetRequiredService<IItemCustodyJournal>(),
                 itemHistory: provider.GetRequiredService<IItemHistoryJournal>(),
                 variables: provider.GetRequiredService<VariableStore>()));
-        services.TryAddSingleton<IServerZoneLayout>(provider =>
+        services.TryAddSingleton<IZoneLayout>(provider =>
             provider.GetRequiredService<ProductionServerZoneLayout>());
 
         // A released character is reported to the world-scoped party registry, or a disconnected member would
@@ -400,7 +404,7 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<ISessionManager>(),
                 provider.GetRequiredService<IWorldRuntime>(),
                 provider.GetRequiredService<IContentReadiness>(),
-                provider.GetRequiredService<IServerZoneLayout>(),
+                provider.GetRequiredService<IZoneLayout>(),
                 provider.GetRequiredService<InterestManager>(),
                 provider.GetRequiredService<ISessionCommandSource>(),
                 provider.GetRequiredService<ICommandMessageDecoder>(),

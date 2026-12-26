@@ -1,4 +1,5 @@
 using CryBits.Core.Time;
+using CryBits.Simulation.Game;
 
 namespace CryBits.Server.Ticking;
 

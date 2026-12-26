@@ -61,6 +61,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Gameplay.Server.Requests;
+using CryBits.Simulation.Game;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -88,7 +89,7 @@ public sealed class ProductionZoneLayoutTests
     public void The_layout_registers_every_component_and_builds_a_validated_graph()
     {
         ProductionServerZoneLayout layout = NewLayout();
-        ServerZoneDefinition definition = Assert.Single(layout.Zones);
+        ZoneDefinition definition = Assert.Single(layout.Zones);
 
         ZoneState zone = definition.Factory!(ReplicationTestKit.NewContent());
 
@@ -214,7 +215,7 @@ public sealed class ProductionZoneLayoutTests
     {
         await using var provider = ServerCompositionTests.BuildProvider();
 
-        var layout = Assert.IsType<ProductionServerZoneLayout>(provider.GetRequiredService<IServerZoneLayout>());
+        var layout = Assert.IsType<ProductionServerZoneLayout>(provider.GetRequiredService<IZoneLayout>());
 
         Assert.Single(layout.Zones);
         Assert.False(layout.Zones[0].Zone.IsEmpty);
@@ -289,7 +290,7 @@ public sealed class ProductionZoneLayoutTests
         Assert.NotEqual(firstTrade.Id, secondTrade.Id);
 
         // Party membership is world-scoped: both zones' party systems drive the one shared registry.
-        foreach (ServerZoneDefinition definition in layout.Zones)
+        foreach (ZoneDefinition definition in layout.Zones)
         {
             var party = Assert.IsType<PartySystem>(
                 definition.ScheduledSystems.Single(system => system.SystemType == typeof(PartySystem)).Instance);
@@ -318,13 +319,13 @@ public sealed class ProductionZoneLayoutTests
             new RecordingSnapshotSink(),
             worldSeed: 42);
 
-        ServerZoneDefinition original = layout.Zones[0];
+        ZoneDefinition original = layout.Zones[0];
         TradeRegistry originalTrades = layout.Trades[0];
         TradeSystem originalTradeSystem = Assert.IsType<TradeSystem>(
             original.ScheduledSystems.Single(system => system.SystemType == typeof(TradeSystem)).Instance);
         TradeRegistry secondTrades = layout.Trades[1];
 
-        ServerZoneDefinition rebuilt = layout.Rebuild(original, 1);
+        ZoneDefinition rebuilt = layout.Rebuild(original, 1);
 
         Assert.Equal(TestData.Zone, rebuilt.Zone);
         Assert.Equal(layout.WorldSeed, rebuilt.WorldSeed);
@@ -357,9 +358,9 @@ public sealed class ProductionZoneLayoutTests
     public void Rebuild_of_an_unknown_zone_is_refused_without_mutating_the_layout()
     {
         var layout = new ProductionServerZoneLayout([TestData.Zone], new RecordingSnapshotSink());
-        ServerZoneDefinition original = layout.Zones[0];
+        ZoneDefinition original = layout.Zones[0];
         TradeRegistry trades = layout.Trades[0];
-        ServerZoneDefinition unknown = ServerZoneDefinition.Create(
+        ZoneDefinition unknown = ZoneDefinition.Create(
             new ZoneId(Guid.CreateVersion7()),
             1,
             systems: null,
@@ -852,7 +853,7 @@ public sealed class ProductionZoneLayoutTests
             new RecordingSnapshotSink(),
             effectHandlers: handlers,
             registerComponents: world => world.Components.Register<Pulse>(200));
-        ServerZoneDefinition definition = Assert.Single(layout.Zones);
+        ZoneDefinition definition = Assert.Single(layout.Zones);
         SystemDescriptor effectDescriptor = Assert.Single(
             definition.ScheduledSystems,
             system => system.SystemType == typeof(EffectSystem));
@@ -943,7 +944,7 @@ public sealed class ProductionZoneLayoutTests
             modules: model.Server(),
             services: new ServiceProvider(new ZoneService(4)));
 
-        ServerZoneDefinition definition = Assert.Single(layout.Zones);
+        ZoneDefinition definition = Assert.Single(layout.Zones);
         SystemDescriptor descriptor = Assert.Single(
             definition.ScheduledSystems,
             candidate => candidate.SystemType == typeof(ServiceSystem));

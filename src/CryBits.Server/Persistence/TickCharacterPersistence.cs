@@ -4,6 +4,7 @@ using CryBits.Persistence.Models;
 using CryBits.Server.History;
 using CryBits.Server.Ticking;
 using CryBits.Gameplay.Server.Snapshots;
+using CryBits.Simulation.Game;
 using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Persistence;
@@ -121,7 +122,7 @@ public sealed record TickPersistenceOptions
 /// across an await or blocking I/O.
 /// </para>
 /// </remarks>
-public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacterSnapshotRefusalSource, IPersistenceTickStep, IPersistenceZoneStaging
+public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacterSnapshotRefusalSource, IPersistenceTickStep, IZoneEffects
 {
     private readonly ICharacterPersistenceWorker _worker;
 

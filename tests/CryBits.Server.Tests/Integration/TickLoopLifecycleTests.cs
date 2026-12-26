@@ -12,6 +12,7 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Ticking;
 using CryBits.Server.Ticking;
 using CryBits.Server.World;
+using CryBits.Simulation.Game;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -69,7 +70,7 @@ public sealed class TickLoopLifecycleTests
     [Fact]
     public void A_zone_definition_without_a_factory_is_rejected_when_it_is_created()
     {
-        var error = Assert.Throws<ArgumentNullException>(() => ServerZoneDefinition.Create(TestData.Zone));
+        var error = Assert.Throws<ArgumentNullException>(() => ZoneDefinition.Create(TestData.Zone));
 
         Assert.Equal("factory", error.ParamName);
     }
@@ -80,7 +81,7 @@ public sealed class TickLoopLifecycleTests
         var zone = TickTestKit.NewZone(TickTestKit.ZoneA);
 
         var error = Assert.Throws<ArgumentException>(
-            () => ServerZoneDefinition.Create(default, 0, systems: null, _ => zone));
+            () => ZoneDefinition.Create(default, 0, systems: null, _ => zone));
 
         Assert.Equal("zone", error.ParamName);
     }
@@ -89,7 +90,7 @@ public sealed class TickLoopLifecycleTests
     public void A_hand_built_definition_without_a_factory_is_rejected_by_the_host()
     {
         // The positional record constructor bypasses Create, so the host validates the layout it is given.
-        var definition = new ServerZoneDefinition(
+        var definition = new ZoneDefinition(
             new ZoneId(Guid.CreateVersion7()),
             0,
             Array.Empty<SystemDescriptor>(),
@@ -129,11 +130,11 @@ public sealed class TickLoopLifecycleTests
         Assert.Equal(7, day.Today);
     }
 
-    private static ServerZoneDefinition ValidDefinition(ZoneId zone) =>
-        ServerZoneDefinition.Create(zone, 0, systems: null, _ => TickTestKit.NewZone(zone.Value));
+    private static ZoneDefinition ValidDefinition(ZoneId zone) =>
+        ZoneDefinition.Create(zone, 0, systems: null, _ => TickTestKit.NewZone(zone.Value));
 
     private static TickLoop NewHost(
-        IServerZoneLayout layout, TickRecorder? recorder = null, UtcGameDay? gameDay = null)
+        IZoneLayout layout, TickRecorder? recorder = null, UtcGameDay? gameDay = null)
     {
         var interest = new InterestManager();
         var worker = new LoopbackPersistenceWorker();

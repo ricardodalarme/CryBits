@@ -6,6 +6,7 @@ using CryBits.Server.Ingress;
 using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Ticking;
 using CryBits.Server.Ticking;
+using CryBits.Simulation.Game;
 
 namespace CryBits.Server.Tests.Ingress;
 

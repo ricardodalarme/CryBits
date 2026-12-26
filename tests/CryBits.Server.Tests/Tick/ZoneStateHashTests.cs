@@ -2,6 +2,7 @@ using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Server.Ticking;
+using CryBits.Simulation.Game;
 
 namespace CryBits.Server.Tests.Ticking;
 

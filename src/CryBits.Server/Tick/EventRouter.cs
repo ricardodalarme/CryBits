@@ -11,6 +11,7 @@ using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Server.World;
 using CryBits.Simulation.Buffers;
+using CryBits.Simulation.Game;
 
 namespace CryBits.Server.Ticking;
 

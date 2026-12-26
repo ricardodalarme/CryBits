@@ -38,6 +38,7 @@ using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Game;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -232,7 +233,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         bool withBans = false,
         string? remoteAddress = null,
         int maxMapCopies = 64,
-        IServerZoneLayout? layout = null)
+        IZoneLayout? layout = null)
     {
         Clock = new FakeServerClock();
         Content = contentSnapshot ?? BuildContent();
@@ -347,9 +348,9 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             }
         }
 
-        var definitions = new List<ServerZoneDefinition>
+        var definitions = new List<ZoneDefinition>
         {
-            ServerZoneDefinition.Create(
+            ZoneDefinition.Create(
                 TestData.Zone,
                 7,
                 descriptors,
@@ -359,7 +360,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         if (_initialSecondZone is not null)
         {
             definitions.Add(
-                ServerZoneDefinition.Create(
+                ZoneDefinition.Create(
                     SecondZoneId,
                     7,
                     descriptors,
@@ -369,7 +370,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         Layout = layout ?? new TestServerZoneLayout(
             definitions,
             (definition, _) => definition,
-            (id, map) => ServerZoneDefinition.Create(
+            (id, map) => ZoneDefinition.Create(
                 id,
                 7,
                 descriptors,
@@ -512,7 +513,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
 
     public AccountSessionGate AccountGate { get; } = new();
 
-    public IServerZoneLayout Layout { get; }
+    public IZoneLayout Layout { get; }
 
     public TickLoop Host { get; }
 

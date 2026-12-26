@@ -3,7 +3,7 @@ using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 
-namespace CryBits.Server.Ticking;
+namespace CryBits.Simulation.Game;
 
 /// <summary>
 /// One zone and the validated execution plan the tick driver runs it with.

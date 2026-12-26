@@ -3,7 +3,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 
-namespace CryBits.Server.Ticking;
+namespace CryBits.Simulation.Game;
 
 /// <summary>
 /// One zone the composed server creates and simulates.
@@ -30,7 +30,7 @@ namespace CryBits.Server.Ticking;
 /// systems and the replication projection read; a world created without it has no component registry and can
 /// host no entity, so the factory is required rather than optional.
 /// </param>
-public readonly record struct ServerZoneDefinition(
+public readonly record struct ZoneDefinition(
     ZoneId Zone,
     ulong WorldSeed,
     IReadOnlyList<SystemDescriptor> Systems,
@@ -49,7 +49,7 @@ public readonly record struct ServerZoneDefinition(
     /// builder would exist for the entry gate but could never host, replicate, or save an entity, and an
     /// operator would only discover it after a client connected.
     /// </remarks>
-    public static ServerZoneDefinition Create(
+    public static ZoneDefinition Create(
         ZoneId zone,
         ulong worldSeed = 0,
         IEnumerable<SystemDescriptor>? systems = null,
@@ -90,10 +90,10 @@ public readonly record struct ServerZoneDefinition(
 /// pretending a zone exists.
 /// </para>
 /// </remarks>
-public interface IServerZoneLayout
+public interface IZoneLayout
 {
     /// <summary>The zones to create, in any order; the registry sorts them by identity.</summary>
-    IReadOnlyList<ServerZoneDefinition> Zones { get; }
+    IReadOnlyList<ZoneDefinition> Zones { get; }
 
     /// <summary>Builds the definition a faulted zone restarts from (ADR-069).</summary>
     /// <param name="definition">The definition of the discarded zone.</param>
@@ -105,12 +105,12 @@ public interface IServerZoneLayout
     /// <exception cref="ArgumentException">
     /// <paramref name="definition"/> does not belong to this layout.
     /// </exception>
-    ServerZoneDefinition Rebuild(ServerZoneDefinition definition, int restart);
+    ZoneDefinition Rebuild(ZoneDefinition definition, int restart);
 
     /// <summary>Describes a new zone that is a copy of one map, or <see langword="null"/> when the layout cannot copy maps.</summary>
     /// <param name="zone">The identity of the copy.</param>
     /// <param name="map">The copied map.</param>
-    ServerZoneDefinition? CreateCopy(ZoneId zone, MapId map) => null;
+    ZoneDefinition? CreateCopy(ZoneId zone, MapId map) => null;
 }
 
 /// <summary>
@@ -120,16 +120,16 @@ public interface IServerZoneLayout
 /// A host without a gameplay system set binds this layout. The tick then runs ingress, the global domain,
 /// persistence, and the state hash over zero zones; it never invents a zone the runtime cannot replicate.
 /// </remarks>
-public sealed class EmptyServerZoneLayout : IServerZoneLayout
+public sealed class EmptyZoneLayout : IZoneLayout
 {
     /// <summary>The shared instance.</summary>
-    public static EmptyServerZoneLayout Instance { get; } = new();
+    public static EmptyZoneLayout Instance { get; } = new();
 
     /// <inheritdoc />
-    public IReadOnlyList<ServerZoneDefinition> Zones => [];
+    public IReadOnlyList<ZoneDefinition> Zones => [];
 
     /// <inheritdoc />
     /// <exception cref="InvalidOperationException">The empty layout simulates no zone to rebuild.</exception>
-    public ServerZoneDefinition Rebuild(ServerZoneDefinition definition, int restart) =>
+    public ZoneDefinition Rebuild(ZoneDefinition definition, int restart) =>
         throw new InvalidOperationException("The empty layout simulates no zone to rebuild.");
 }

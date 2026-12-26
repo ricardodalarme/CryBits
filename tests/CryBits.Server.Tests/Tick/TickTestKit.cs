@@ -8,6 +8,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Server.Ticking;
 using CryBits.Contracts.Components;
+using CryBits.Simulation.Game;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 

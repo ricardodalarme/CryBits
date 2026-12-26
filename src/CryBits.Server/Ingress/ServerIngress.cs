@@ -11,6 +11,7 @@ using CryBits.Networking.Messages;
 using CryBits.Server.Sessions;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Buffers;
+using CryBits.Simulation.Game;
 using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Ingress;

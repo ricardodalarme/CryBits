@@ -14,6 +14,7 @@ using CryBits.Server.Admin;
 using CryBits.Server.Options;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Game;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
@@ -27,7 +28,7 @@ namespace CryBits.Server.Composition;
 /// </summary>
 /// <remarks>
 /// <para>
-/// <see cref="EmptyServerZoneLayout"/> exists so a host that composes no gameplay reports zero zones instead of
+/// <see cref="EmptyZoneLayout"/> exists so a host that composes no gameplay reports zero zones instead of
 /// inventing one. This is the opposite: the layout a product server binds. Every zone registers all
 /// seventeen published component ids, so the zone can host a player, be replicated, and be saved; a world
 /// without that registry could be entered but never simulated.
@@ -57,7 +58,7 @@ namespace CryBits.Server.Composition;
 /// the same zones with the same seeds and a comparable state hash.
 /// </para>
 /// </remarks>
-public sealed class ProductionServerZoneLayout : IServerZoneLayout
+public sealed class ProductionServerZoneLayout : IZoneLayout
 {
     /// <summary>
     /// The zone identity a server serves when no zone is configured and the game's maps name none.
@@ -77,9 +78,9 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// </remarks>
     public const ulong DefaultWorldSeed = 1;
 
-    private readonly ServerZoneDefinition[] _zones;
+    private readonly ZoneDefinition[] _zones;
     private readonly TradeRegistry[] _trades;
-    private readonly Func<ZoneId, ulong, ZoneCopy?, (ServerZoneDefinition, TradeRegistry)> _build;
+    private readonly Func<ZoneId, ulong, ZoneCopy?, (ZoneDefinition, TradeRegistry)> _build;
     private readonly ServerModel? _modules;
     private readonly IServiceProvider? _services;
     private readonly ILogger? _logger;
@@ -179,7 +180,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         if (ids.Count == 0)
         {
             throw new ArgumentException(
-                "The production layout must declare at least one zone; a server that simulates no zone binds EmptyServerZoneLayout instead.",
+                "The production layout must declare at least one zone; a server that simulates no zone binds EmptyZoneLayout instead.",
                 nameof(zones));
         }
 
@@ -203,7 +204,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
 
         var parties = partyRegistry ?? new PartyRegistry(PartyRules.Default);
         var world = variables ?? new VariableStore();
-        var definitions = new ServerZoneDefinition[ids.Count];
+        var definitions = new ZoneDefinition[ids.Count];
         var trades = new TradeRegistry[ids.Count];
 
         _build = (zone, identitySeed, copy) =>
@@ -233,7 +234,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
                 copy);
 
             return (
-                ServerZoneDefinition.Create(
+                ZoneDefinition.Create(
                     zone,
                     worldSeed,
                     descriptors,
@@ -261,14 +262,14 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     }
 
     /// <inheritdoc />
-    public IReadOnlyList<ServerZoneDefinition> Zones => _zones;
+    public IReadOnlyList<ZoneDefinition> Zones => _zones;
 
     /// <inheritdoc />
     /// <remarks>
     /// Systems and the trade registry hold per-zone state, so both are made again. The replacement is
     /// validated before either array is touched, so a failed rebuild leaves the layout unchanged.
     /// </remarks>
-    public ServerZoneDefinition Rebuild(ServerZoneDefinition definition, int restart)
+    public ZoneDefinition Rebuild(ZoneDefinition definition, int restart)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(restart);
 
@@ -304,7 +305,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// A copy uses the graph the shared zones were validated with and is not kept by the layout: the tick host
     /// owns it and discards it when it empties.
     /// </remarks>
-    public ServerZoneDefinition? CreateCopy(ZoneId zone, MapId map) =>
+    public ZoneDefinition? CreateCopy(ZoneId zone, MapId map) =>
         _build(zone, TradeIdentitySeed(zone, WorldSeed), new ZoneCopy(map)).Item1;
 
     public PartyRegistry Parties { get; }
@@ -588,7 +589,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// legal plan whose order the phase plan happens to define.
     /// </remarks>
     private static void Validate(
-        ServerZoneDefinition definition,
+        ZoneDefinition definition,
         ServerModel? modules,
         ILogger? logger,
         Action<Simulation.Ecs.World>? registerComponents)
