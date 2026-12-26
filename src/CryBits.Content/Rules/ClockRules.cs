@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace CryBits.Content.Rules;
 
 /// <summary>
@@ -13,6 +15,37 @@ public readonly record struct ClockRules
     private const int MinutesPerDay = 24 * 60;
 
     /// <summary>Real minutes one game day lasts, or 0 for no clock.</summary>
+    /// <summary>The clock of a file that names only some values.</summary>
+    /// <param name="dayMinutes">Real minutes of one day; zero stops the clock.</param>
+    /// <param name="startHour">The hour the world starts at.</param>
+    /// <param name="dawnHour">The hour day begins.</param>
+    /// <param name="duskHour">The hour night begins.</param>
+    /// <param name="nightDarkness">How dark night is, in percent.</param>
+    [JsonConstructor]
+    public ClockRules(
+        int dayMinutes = 0,
+        int startHour = 8,
+        int dawnHour = 6,
+        int duskHour = 19,
+        int nightDarkness = 75)
+    {
+        DayMinutes = dayMinutes;
+        StartHour = startHour;
+        DawnHour = dawnHour;
+        DuskHour = duskHour;
+        NightDarkness = nightDarkness;
+    }
+
+    /// <summary>Whether the values are in range. The default, with no clock, is.</summary>
+    public bool IsValid =>
+        this == default
+        || (DayMinutes is >= 0 and <= MaxDayMinutes
+            && StartHour is >= 0 and <= 23
+            && DawnHour is >= 0 and <= 23
+            && DuskHour is >= 0 and <= 23
+            && NightDarkness is >= 0 and <= 100
+            && DawnHour < DuskHour);
+
     public int DayMinutes { get; init; }
 
     /// <summary>The hour of the game when the world first starts.</summary>

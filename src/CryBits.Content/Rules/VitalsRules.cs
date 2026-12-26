@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace CryBits.Content.Rules;
 
 /// <summary>
@@ -13,6 +15,7 @@ public readonly record struct VitalsRules
     /// <param name="hpPerRegen">The hit points restored per pass. Must not be negative.</param>
     /// <param name="mpPerRegen">The magic points restored per pass. Must not be negative.</param>
     /// <exception cref="ArgumentOutOfRangeException">A value is outside its allowed range.</exception>
+    [JsonConstructor]
     public VitalsRules(int regenIntervalTicks, int hpPerRegen, int mpPerRegen)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(regenIntervalTicks);

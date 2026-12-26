@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace CryBits.Content.Rules;
 
 /// <summary>
@@ -16,6 +18,7 @@ public readonly record struct ShopRules
     /// negative; 500 means half the listed price is returned.
     /// </param>
     /// <exception cref="ArgumentOutOfRangeException">A multiplier is negative.</exception>
+    [JsonConstructor]
     public ShopRules(int buyMultiplierPerMille, int sellMultiplierPerMille)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(buyMultiplierPerMille);

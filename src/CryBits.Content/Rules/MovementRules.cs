@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace CryBits.Content.Rules;
 
 /// <summary>
@@ -18,6 +20,7 @@ public readonly record struct MovementRules
     /// <param name="diagonalCostNumerator">The numerator of the diagonal cost ratio. Must be positive.</param>
     /// <param name="diagonalCostDenominator">The denominator of the diagonal cost ratio. Must be positive.</param>
     /// <exception cref="ArgumentOutOfRangeException">A value is outside its allowed range.</exception>
+    [JsonConstructor]
     public MovementRules(
         int walkUnitsPerTick,
         int runUnitsPerTick,

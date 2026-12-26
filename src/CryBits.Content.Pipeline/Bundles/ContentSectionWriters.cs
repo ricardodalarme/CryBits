@@ -1,3 +1,4 @@
+using CryBits.Content.Reading;
 using CryBits.Content.Serialization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -29,7 +30,6 @@ namespace CryBits.Content.Pipeline.Bundles;
 internal static class ContentSectionWriters
 {
     private const uint DefinitionsMagic = 0x46454443; // "CDEF"
-    private const uint RulesMagic = 0x4C555243; // "CRUL"
     private const uint LocalizationMagic = 0x434F4C43; // "CLOC"
     private const uint UiMagic = 0x44495543; // "CUID"
     private const uint UiFilesMagic = 0x46495543; // "CUIF"
@@ -55,84 +55,7 @@ internal static class ContentSectionWriters
     /// <summary>Encodes the game rules section.</summary>
     /// <param name="rules">The rule set.</param>
     /// <returns>The canonical payload.</returns>
-    internal static byte[] WriteRules(GameRules rules)
-    {
-        var writer = new SectionWriter(128);
-        writer.WriteUInt32(RulesMagic);
-        writer.WriteUInt16(1);
-        writer.WriteUInt16(0);
-
-        writer.WriteInt32(rules.Movement.WalkUnitsPerTick);
-        writer.WriteInt32(rules.Movement.RunUnitsPerTick);
-        writer.WriteInt32(rules.Movement.DiagonalCostNumerator);
-        writer.WriteInt32(rules.Movement.DiagonalCostDenominator);
-        writer.WriteInt32(rules.Combat.BaseDamage);
-        writer.WriteInt32(rules.Combat.DefenseScale);
-        writer.WriteInt32(rules.Combat.CriticalChancePerMille);
-        writer.WriteInt32(rules.Combat.CriticalMultiplierPerMille);
-        writer.WriteInt32(rules.Combat.AttackCooldownTicks);
-        writer.WriteInt32(rules.Combat.AttackRangeTiles);
-        writer.WriteString(rules.Combat.DamageFormula ?? string.Empty);
-        writer.WriteBool(rules.Combat.EnableAccuracy);
-        writer.WriteInt32(rules.Combat.BaseHitChancePerMille);
-        writer.WriteBool(rules.Combat.EnableDodge);
-        writer.WriteInt32(rules.Combat.DodgePerAgilityPerMille);
-        writer.WriteBool(rules.Combat.EnableBlock);
-        writer.WriteInt32(rules.Combat.BlockChancePerMille);
-        writer.WriteInt32(rules.Combat.BlockReductionPerMille);
-        writer.WriteInt32(rules.Combat.RandomSpreadPerMille);
-        writer.WriteInt32(rules.Combat.BackAttackBonusPerMille);
-        writer.WriteInt32(rules.Combat.LevelDifferenceScalePerMille);
-        writer.WriteInt32(rules.Combat.MinimumDamage);
-        writer.WriteInt32(rules.Combat.ArmorPenetrationPerMille);
-        writer.WriteInt32(rules.Vitals.RegenIntervalTicks);
-        writer.WriteInt32(rules.Vitals.HpPerRegen);
-        writer.WriteInt32(rules.Vitals.MpPerRegen);
-        writer.WriteInt32(rules.Progression.BaseExperience);
-        writer.WriteInt32(rules.Progression.ExperienceGrowthPerMille);
-        writer.WriteInt32(rules.Progression.MaxLevel);
-        writer.WriteInt32(rules.Progression.StatPointsPerLevel);
-        writer.WriteInt32(rules.Progression.PartySharePercent);
-        writer.WriteInt32(rules.Progression.LevelDifferenceScalePercent);
-        writer.WriteInt32(rules.Progression.ExperienceBonusPerMille);
-        writer.WriteInt32(rules.Progression.PartyBonusPerMemberPerMille);
-        writer.WriteInt32(rules.Loot.GlobalChanceMultiplierPerMille);
-        writer.WriteInt32(rules.Shops.BuyMultiplierPerMille);
-        writer.WriteInt32(rules.Shops.SellMultiplierPerMille);
-        writer.WriteInt32(rules.TileSize);
-        writer.WriteBool(rules.FairPlay.PlayersCanFight);
-        writer.WriteBool(rules.FairPlay.PartyCanHurt);
-        writer.WriteInt32(rules.FairPlay.ProtectedBelowLevel);
-        writer.WriteInt32(rules.FairPlay.ProtectionSeconds);
-        writer.WriteInt32(rules.FairPlay.CombatSeconds);
-        writer.WriteInt32(rules.FairPlay.LootOwnerSeconds);
-        writer.WriteInt32(rules.FairPlay.DropOwnerSeconds);
-        writer.WriteInt32(rules.FairPlay.GroundSeconds);
-        writer.WriteInt32(rules.FairPlay.MaxGroundItems);
-        writer.WriteInt32(rules.FairPlay.PlayerCombatSeconds);
-        writer.WriteBool(rules.FairPlay.LingerInCombat);
-        writer.WriteBool(rules.FairPlay.TradeInCombat);
-        writer.WriteBool(rules.FairPlay.EquipInCombat);
-        writer.WriteBool(rules.FairPlay.UseItemsInCombat);
-        writer.WriteBool(rules.FairPlay.TeleportInCombat);
-        writer.WriteBool(rules.FairPlay.RegenInCombat);
-        writer.WriteInt32(rules.FairPlay.MaxLevelDifference);
-        writer.WriteInt32(rules.FairPlay.PlayerDamagePercent);
-        writer.WriteBool(rules.FairPlay.ProtectWhileBusy);
-        writer.WriteInt32(rules.Clock.DayMinutes);
-        writer.WriteInt32(rules.Clock.StartHour);
-        writer.WriteInt32(rules.Clock.DawnHour);
-        writer.WriteInt32(rules.Clock.DuskHour);
-        writer.WriteInt32(rules.Clock.NightDarkness);
-        writer.WriteInt32(rules.Death.ExperiencePercent);
-        writer.WriteInt32(rules.Death.RespawnSeconds);
-        writer.WriteInt32(rules.Death.ProtectedBelowLevel);
-        writer.WriteBool(rules.Map.ShowEnemies);
-        writer.WriteInt32(rules.Sizes.BagSlots);
-        writer.WriteInt32(rules.Sizes.HotbarSlots);
-        writer.WriteInt32(rules.Sizes.QuestSlots);
-        return writer.ToArray();
-    }
+    internal static byte[] WriteRules(GameRules rules) => RulesJson.WriteBytes(rules);
 
     /// <summary>Encodes the localization section.</summary>
     /// <param name="localization">The localization set.</param>

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace CryBits.Content.Rules;
 
 /// <summary>
@@ -12,6 +14,7 @@ public readonly record struct LootRules
     /// and zero disables every drop.
     /// </param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="globalChanceMultiplierPerMille"/> is negative.</exception>
+    [JsonConstructor]
     public LootRules(int globalChanceMultiplierPerMille)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(globalChanceMultiplierPerMille);

@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace CryBits.Content.Rules;
 
 /// <summary>
@@ -22,6 +24,7 @@ namespace CryBits.Content.Rules;
 /// <param name="Progression">The character progression tunables.</param>
 /// <param name="Loot">The loot tunables.</param>
 /// <param name="Shops">The shop price tunables.</param>
+[method: JsonConstructor]
 public readonly record struct GameRules(
     MovementRules Movement,
     CombatRules Combat,
@@ -135,7 +138,24 @@ public readonly record struct GameRules(
     public MapRules Map { get; init; }
 
     /// <summary>Day and night. The default value has no clock.</summary>
-    public ClockRules Clock { get; init; }
+    public ClockRules Clock
+    {
+        get => _clock;
+        init
+        {
+            if (!value.IsValid)
+            {
+                throw new ArgumentOutOfRangeException(
+                    nameof(value),
+                    value,
+                    "A clock value is out of range, or dawnHour is not earlier than duskHour.");
+            }
+
+            _clock = value;
+        }
+    }
+
+    private readonly ClockRules _clock;
 
     /// <summary>
     /// Returns <see langword="true"/> when the rule set was constructed rather than defaulted.

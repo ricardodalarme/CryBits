@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace CryBits.Content.Rules;
 
 /// <summary>
@@ -17,6 +19,7 @@ public readonly record struct CombatRules
     /// <param name="attackCooldownTicks">The number of ticks between attacks. Must not be negative.</param>
     /// <param name="attackRangeTiles">The attack reach in tiles. Must be positive.</param>
     /// <exception cref="ArgumentOutOfRangeException">A value is outside its allowed range.</exception>
+    [JsonConstructor]
     public CombatRules(
         int baseDamage,
         int defenseScale,
@@ -38,7 +41,11 @@ public readonly record struct CombatRules
     /// <see langword="null"/> for base damage plus strength minus scaled endurance. It can read
     /// <c>base</c>, the attacker's stats and <c>target.</c> stats; the result is at least 1.
     /// </summary>
-    public string? DamageFormula { get; init; }
+    public string? DamageFormula
+    {
+        get;
+        init => field = string.IsNullOrWhiteSpace(value) ? null : value;
+    }
 
     /// <summary>When true, attacks roll accuracy against <see cref="BaseHitChancePerMille"/>.</summary>
     public bool EnableAccuracy { get; init; }

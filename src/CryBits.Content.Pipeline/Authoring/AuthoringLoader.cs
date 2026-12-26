@@ -177,8 +177,8 @@ internal static class AuthoringLoader
             AssetManifestLoader.Load(authoringRoot, assetRoot, diagnostics));
     }
 
-    /// <summary>Reads and maps the rules document.</summary>
-    private static RulesMapper.MappedRules LoadRules(
+    /// <summary>Reads the rules document.</summary>
+    private static RulesDocument.Content LoadRules(
         string authoringRoot,
         CompileDiagnosticBag diagnostics)
     {
@@ -190,17 +190,22 @@ internal static class AuthoringLoader
                 "The authoring root has no rules.json document.",
                 CompileSources.Document(RulesFileName),
                 "Add rules.json with the movement, combat, vitals, progression, loot, and shop tunables.");
-            return new RulesMapper.MappedRules(GameRules.Default, "en");
+            return RulesDocument.Default;
         }
 
-        var document = AuthoringJson.Read(
-            path,
-            RulesFileName,
-            AuthoringJsonContext.Default.RulesDocumentDto,
-            diagnostics);
-        return document is null
-            ? new RulesMapper.MappedRules(GameRules.Default, "en")
-            : RulesMapper.Map(RulesFileName, document, diagnostics);
+        try
+        {
+            return RulesDocument.Read(File.ReadAllBytes(path), RulesFileName, diagnostics);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.ReadFailed,
+                "The document cannot be read.",
+                CompileSources.Document(RulesFileName),
+                "Check the file permissions and recompile.");
+            return RulesDocument.Default;
+        }
     }
 
     /// <summary>Reads every localization document and maps the set.</summary>

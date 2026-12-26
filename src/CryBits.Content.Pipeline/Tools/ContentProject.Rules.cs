@@ -1,4 +1,5 @@
 using CryBits.Content.Localization;
+using CryBits.Content.Pipeline.Authoring;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using System.Text.Json.Nodes;
 
@@ -19,7 +20,7 @@ public sealed partial class ContentProject
     public JsonObject ReadRules()
     {
         var snapshot = Snapshot;
-        return ContentDocumentCodec.WriteRules(snapshot.Rules, snapshot.Localization.FallbackLocale);
+        return RulesDocument.Write(snapshot.Rules, snapshot.Localization.FallbackLocale);
     }
 
     /// <summary>Changes some rule tunables from a partial JSON object.</summary>
@@ -44,7 +45,7 @@ public sealed partial class ContentProject
             }
         }
 
-        var current = ContentDocumentCodec.WriteRules(snapshot.Rules, snapshot.Localization.FallbackLocale);
+        var current = RulesDocument.Write(snapshot.Rules, snapshot.Localization.FallbackLocale);
         ContentDocumentCodec.ApplyPatch(current, changes);
         var rules = ContentDocumentCodec.ParseRules(current, "tool/rules.json");
         return ApplyEdits([new SetRuleEdit(rules)]);

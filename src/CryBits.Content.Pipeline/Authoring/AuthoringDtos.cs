@@ -3,7 +3,6 @@ using System.Text.Json.Serialization;
 
 namespace CryBits.Content.Pipeline.Authoring;
 
-
 internal sealed class ColorDto
 {
     public int? R { get; set; }
@@ -250,209 +249,11 @@ internal sealed class AttributeDto
     public SpawnDto? Spawn { get; set; }
 }
 
-internal sealed class RulesDocumentDto
-{
-    public string? FallbackLocale { get; set; }
-
-    public int? TileSize { get; set; }
-
-    public MovementRulesDto? Movement { get; set; }
-
-    public CombatRulesDto? Combat { get; set; }
-
-    public VitalsRulesDto? Vitals { get; set; }
-
-    public ProgressionRulesDto? Progression { get; set; }
-
-    public LootRulesDto? Loot { get; set; }
-
-    public ShopRulesDto? Shops { get; set; }
-
-    public FairPlayRulesDto? FairPlay { get; set; }
-
-    public ClockDto? Clock { get; set; }
-
-    public DeathRulesDto? Death { get; set; }
-
-    public MapRulesDto? Map { get; set; }
-
-    public SizeRulesDto? Sizes { get; set; }
-}
-
-internal sealed class SizeRulesDto
-{
-    public int? BagSlots { get; set; }
-
-    public int? HotbarSlots { get; set; }
-
-    public int? QuestSlots { get; set; }
-}
-
-internal sealed class MapRulesDto
-{
-    public bool? ShowEnemies { get; set; }
-}
-
-internal sealed class FairPlayRulesDto
-{
-    public bool? PlayersCanFight { get; set; }
-
-    public bool? PartyCanHurt { get; set; }
-
-    public int? ProtectedBelowLevel { get; set; }
-
-    public int? ProtectionSeconds { get; set; }
-
-    public int? CombatSeconds { get; set; }
-
-    public int? LootOwnerSeconds { get; set; }
-
-    public int? DropOwnerSeconds { get; set; }
-
-    public int? GroundSeconds { get; set; }
-
-    public int? MaxGroundItems { get; set; }
-
-    public int? PlayerCombatSeconds { get; set; }
-
-    public bool? LingerInCombat { get; set; }
-
-    public bool? TradeInCombat { get; set; }
-
-    public bool? EquipInCombat { get; set; }
-
-    public bool? UseItemsInCombat { get; set; }
-
-    public bool? TeleportInCombat { get; set; }
-
-    public bool? RegenInCombat { get; set; }
-
-    public int? MaxLevelDifference { get; set; }
-
-    public int? PlayerDamagePercent { get; set; }
-
-    public bool? ProtectWhileBusy { get; set; }
-}
-
-internal sealed class DeathRulesDto
-{
-    public int? ExperiencePercent { get; set; }
-
-    public int? RespawnSeconds { get; set; }
-
-    public int? ProtectedBelowLevel { get; set; }
-}
-
 internal sealed class MapDeathDto
 {
     public int? ExperiencePercent { get; set; }
 
     public WarpTargetDto? Respawn { get; set; }
-}
-
-internal sealed class ClockDto
-{
-    public int? DayMinutes { get; set; }
-
-    public int? StartHour { get; set; }
-
-    public int? DawnHour { get; set; }
-
-    public int? DuskHour { get; set; }
-
-    public int? NightDarkness { get; set; }
-}
-
-internal sealed class MovementRulesDto
-{
-    public int? WalkUnitsPerTick { get; set; }
-
-    public int? RunUnitsPerTick { get; set; }
-
-    public int? DiagonalCostNumerator { get; set; }
-
-    public int? DiagonalCostDenominator { get; set; }
-}
-
-internal sealed class CombatRulesDto
-{
-    public int? BaseDamage { get; set; }
-
-    public int? DefenseScale { get; set; }
-
-    public int? CriticalChancePerMille { get; set; }
-
-    public int? CriticalMultiplierPerMille { get; set; }
-
-    public int? AttackCooldownTicks { get; set; }
-
-    public int? AttackRangeTiles { get; set; }
-
-    public string? DamageFormula { get; set; }
-
-    public bool? EnableAccuracy { get; set; }
-
-    public int? BaseHitChancePerMille { get; set; }
-
-    public bool? EnableDodge { get; set; }
-
-    public int? DodgePerAgilityPerMille { get; set; }
-
-    public bool? EnableBlock { get; set; }
-
-    public int? BlockChancePerMille { get; set; }
-
-    public int? BlockReductionPerMille { get; set; }
-
-    public int? RandomSpreadPerMille { get; set; }
-
-    public int? BackAttackBonusPerMille { get; set; }
-
-    public int? LevelDifferenceScalePerMille { get; set; }
-
-    public int? MinimumDamage { get; set; }
-
-    public int? ArmorPenetrationPerMille { get; set; }
-}
-
-internal sealed class VitalsRulesDto
-{
-    public int? RegenIntervalTicks { get; set; }
-
-    public int? HpPerRegen { get; set; }
-
-    public int? MpPerRegen { get; set; }
-}
-
-internal sealed class ProgressionRulesDto
-{
-    public int? BaseExperience { get; set; }
-
-    public int? ExperienceGrowthPerMille { get; set; }
-
-    public int? MaxLevel { get; set; }
-
-    public int? StatPointsPerLevel { get; set; }
-
-    public int? PartySharePercent { get; set; }
-
-    public int? LevelDifferenceScalePercent { get; set; }
-
-    public int? ExperienceBonusPerMille { get; set; }
-
-    public int? PartyBonusPerMemberPerMille { get; set; }
-}
-
-internal sealed class LootRulesDto
-{
-    public int? GlobalChanceMultiplierPerMille { get; set; }
-}
-
-internal sealed class ShopRulesDto
-{
-    public int? BuyMultiplierPerMille { get; set; }
-
-    public int? SellMultiplierPerMille { get; set; }
 }
 
 internal sealed class LocalizationDocumentDto
@@ -587,7 +388,6 @@ internal sealed class AudioDto
     PropertyNameCaseInsensitive = false,
     GenerationMode = JsonSourceGenerationMode.Metadata)]
 [JsonSerializable(typeof(MapDocumentDto))]
-[JsonSerializable(typeof(RulesDocumentDto))]
 [JsonSerializable(typeof(LocalizationDocumentDto))]
 [JsonSerializable(typeof(AssetManifestDocumentDto))]
 internal sealed partial class AuthoringJsonContext : JsonSerializerContext;

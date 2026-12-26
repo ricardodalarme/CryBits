@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace CryBits.Content.Rules;
 
 /// <summary>
@@ -42,6 +44,7 @@ public readonly record struct ProgressionRules
     /// <exception cref="ArgumentOutOfRangeException">
     /// A value is outside its allowed range, or the experience curve overflows <see cref="long"/>.
     /// </exception>
+    [JsonConstructor]
     public ProgressionRules(
         int baseExperience,
         int experienceGrowthPerMille,
