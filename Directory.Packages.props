@@ -29,7 +29,6 @@
   </ItemGroup>
 
   <ItemGroup Label="Logging">
-    <PackageVersion Include="ZLogger" Version="2.6.2" />
   </ItemGroup>
 
   <ItemGroup Label="Client">

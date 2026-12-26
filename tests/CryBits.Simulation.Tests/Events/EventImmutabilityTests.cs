@@ -1,3 +1,4 @@
+using CryBits.Contracts.Movement;
 using CryBits.Contracts.Chat;
 using CryBits.Contracts.Death;
 using CryBits.Contracts.Spawning;
@@ -120,7 +121,7 @@ public sealed class EventImmutabilityTests
     }
 
     private static Type[] EventTypes() =>
-        typeof(EntitySpawnedEvent).Assembly.GetTypes()
+        typeof(EntityMovedEvent).Assembly.GetTypes()
             .Where(type => type.IsPublic && type.Name.EndsWith("Event", StringComparison.Ordinal) && type.Namespace != "CryBits.Contracts.Spells" && type.IsValueType && !type.IsEnum)
             .ToArray();
 

@@ -37,28 +37,6 @@ public sealed class EventContractTests
     private static readonly MapId Map = new(Guid.Parse("018f0000-0000-7000-8000-000000000011"));
     private static readonly ContentId<ItemDefinition> Item = new(Guid.Parse("018f0000-0000-7000-8000-000000000012"));
 
-    /// <summary>A spawn event carries both identities, the kind, and the tick.</summary>
-    [Fact]
-    public void Entity_spawned_preserves_identity_kind_and_tick()
-    {
-        var fact = new EntitySpawnedEvent(Entity, Key, EntityKind.Npc, Tick);
-
-        Assert.Equal(Entity, fact.Entity);
-        Assert.Equal(Key, fact.Key);
-        Assert.Equal(EntityKind.Npc, fact.Kind);
-        Assert.Equal(Tick, fact.Tick);
-    }
-
-    /// <summary>A despawn event carries the handle and the tick.</summary>
-    [Fact]
-    public void Entity_despawned_preserves_identity_and_tick()
-    {
-        var fact = new EntityDespawnedEvent(Entity, Tick);
-
-        Assert.Equal(Entity, fact.Entity);
-        Assert.Equal(Tick, fact.Tick);
-    }
-
     /// <summary>A move event carries the whole completed step.</summary>
     [Fact]
     public void Entity_moved_preserves_the_step_and_tick()
@@ -251,7 +229,7 @@ public sealed class EventContractTests
 
         foreach (var fact in events)
         {
-            var tick = (Tick)fact.GetType().GetProperty(nameof(EntitySpawnedEvent.Tick))!.GetValue(fact)!;
+            var tick = (Tick)fact.GetType().GetProperty(nameof(EntityMovedEvent.Tick))!.GetValue(fact)!;
             Assert.Equal(Tick, tick);
         }
     }
@@ -260,7 +238,7 @@ public sealed class EventContractTests
     [Fact]
     public void Every_event_type_is_covered_by_the_tick_sample()
     {
-        var reflected = typeof(EntitySpawnedEvent).Assembly.GetTypes()
+        var reflected = typeof(EntityMovedEvent).Assembly.GetTypes()
             .Where(type => type.IsPublic && type.Name.EndsWith("Event", StringComparison.Ordinal) && type.Namespace != "CryBits.Contracts.Spells" && type.IsValueType && !type.IsEnum
                 && type.GetCustomAttribute<CryBits.Contracts.Modules.CommandAttribute>() is null)
             .Select(type => type.Name)
@@ -315,8 +293,6 @@ public sealed class EventContractTests
 
     private static object[] EveryEvent() =>
     [
-        new EntitySpawnedEvent(Entity, Key, EntityKind.Player, Tick),
-        new EntityDespawnedEvent(Entity, Tick),
         new EntityMovedEvent(Entity, TilePosition.Zero, new TilePosition(0, 1), WorldPosition.Zero, Direction.Down, Tick),
         new EntityWarpedEvent(Entity, Map, Map, new TilePosition(1, 1), Tick),
         new DamageDealtEvent(Entity, Other, 1, Critical: false, Tick),

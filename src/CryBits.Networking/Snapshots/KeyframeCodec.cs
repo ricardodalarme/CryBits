@@ -14,15 +14,12 @@ namespace CryBits.Networking.Snapshots;
 /// <para>
 /// A request is <c>uuid zone_id, u32 last_snapshot_seq</c> and travels on the
 /// control channel. A response is <c>uuid zone_id, u32 snapshot_seq,
-/// u32 payload_length, payload</c> and travels reliably; a large response is
-/// fragmented by <see cref="SnapshotFragmenter"/> before it is placed on the bulk
-/// channel.
+/// u32 payload_length, payload</c> and travels reliably on the bulk channel.
 /// </para>
 /// <para>
 /// A response must still fit one reliable frame after its 24-byte header, so the
 /// effective keyframe payload is <see cref="MaxKeyframeBytes"/>
 /// (<see cref="FrameCodec.MaxPayloadLength"/> minus <see cref="ResponseHeaderSize"/>).
-/// A larger full-zone snapshot must be split with <see cref="SnapshotFragmenter"/>.
 /// </para>
 /// <para>
 /// Decoding never throws for malformed input and validates every declared length

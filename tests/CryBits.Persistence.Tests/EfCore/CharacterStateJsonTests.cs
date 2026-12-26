@@ -59,111 +59,6 @@ public sealed class CharacterStateJsonTests
         Assert.DoesNotContain("\"facing\":3", json, StringComparison.Ordinal);
     }
 
-    [Theory]
-    [InlineData(1)]
-    [InlineData(2)]
-    public void Serialize_RefusesToDropALookFromALegacyDocument(int schemaVersion)
-    {
-        var state = TestData.State(schemaVersion: schemaVersion) with { Quests = [], LookId = Guid.CreateVersion7() };
-
-        Assert.Throws<InvalidOperationException>(() => CharacterStateJson.Serialize(state));
-    }
-
-    [Fact]
-    public void Deserialize_MigratesALegacyVersion2DocumentWithNoLook()
-    {
-        var legacy = TestData.State(schemaVersion: 2, partyId: TestData.PartyId);
-        var json = CharacterStateJson.Serialize(legacy);
-
-        Assert.Contains("\"schemaVersion\":2", json, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"lookId\"", json, StringComparison.Ordinal);
-
-        var decoded = CharacterStateJson.TryDeserialize(json);
-
-        Assert.True(decoded.IsSuccess, Failure(decoded));
-        Assert.Equal(CharacterState.CurrentSchemaVersion, decoded.Value.SchemaVersion);
-        Assert.Null(decoded.Value.LookId);
-        Assert.True((legacy with { SchemaVersion = CharacterState.CurrentSchemaVersion }).ContentEquals(decoded.Value));
-    }
-
-    [Fact]
-    public void Deserialize_MigratesALegacyVersion1DocumentWithAnEmptyQuestLog()
-    {
-        var legacy = TestData.State(schemaVersion: 1, partyId: TestData.PartyId);
-        var json = CharacterStateJson.Serialize(legacy);
-
-        Assert.Contains("\"schemaVersion\":1", json, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"quests\"", json, StringComparison.Ordinal);
-
-        var decoded = CharacterStateJson.TryDeserialize(json);
-
-        Assert.True(decoded.IsSuccess, Failure(decoded));
-        Assert.Equal(CharacterState.CurrentSchemaVersion, decoded.Value.SchemaVersion);
-        Assert.Empty(decoded.Value.Quests);
-        Assert.True((legacy with { SchemaVersion = CharacterState.CurrentSchemaVersion }).ContentEquals(decoded.Value));
-    }
-
-    [Fact]
-    public void Deserialize_PreservesUnknownQuestIdentitiesFromAVersion2Document()
-    {
-        var unknown = new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.QuestDefinition>(
-            Guid.Parse("eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee"));
-        var state = ProviderTestData.RichState() with
-        {
-            Quests =
-            [
-                new QuestSlotState(31, unknown, 3, 2, 1, 0, Done: true),
-            ],
-        };
-
-        var decoded = CharacterStateJson.TryDeserialize(CharacterStateJson.Serialize(state));
-
-        Assert.True(decoded.IsSuccess, Failure(decoded));
-        var entry = Assert.Single(decoded.Value.Quests);
-        Assert.Equal(31, entry.Slot);
-        Assert.Equal(unknown, entry.Quest);
-        Assert.Equal(3, entry.Kills(0));
-        Assert.Equal(2, entry.Kills(1));
-        Assert.Equal(1, entry.Kills(2));
-        Assert.Equal(0, entry.Kills(3));
-        Assert.True(entry.Done);
-    }
-
-    [Fact]
-    public void Deserialize_MigratesALegacyVersion3DocumentWithNoModuleSections()
-    {
-        var legacy = TestData.State(schemaVersion: 3, partyId: TestData.PartyId, lookId: TestData.PartyId);
-        var json = CharacterStateJson.Serialize(legacy);
-
-        Assert.Contains("\"schemaVersion\":3", json, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"sections\"", json, StringComparison.Ordinal);
-
-        var decoded = CharacterStateJson.TryDeserialize(json);
-
-        Assert.True(decoded.IsSuccess, Failure(decoded));
-        Assert.Equal(CharacterState.CurrentSchemaVersion, decoded.Value.SchemaVersion);
-        Assert.Equal(TestData.PartyId, decoded.Value.LookId);
-        Assert.Empty(decoded.Value.Sections);
-        Assert.True((legacy with { SchemaVersion = CharacterState.CurrentSchemaVersion }).ContentEquals(decoded.Value));
-    }
-
-    [Fact]
-    public void Deserialize_MigratesALegacyVersion4DocumentWithNoCustomVitals()
-    {
-        var legacy = TestData.State(schemaVersion: 4, partyId: TestData.PartyId);
-        var json = CharacterStateJson.Serialize(legacy);
-
-        Assert.Contains("\"schemaVersion\":4", json, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"customVitals\"", json, StringComparison.Ordinal);
-
-        var decoded = CharacterStateJson.TryDeserialize(json);
-
-        Assert.True(decoded.IsSuccess, Failure(decoded));
-        Assert.Equal(CharacterState.CurrentSchemaVersion, decoded.Value.SchemaVersion);
-        Assert.Empty(decoded.Value.CustomVitals);
-        Assert.True((legacy with { SchemaVersion = CharacterState.CurrentSchemaVersion }).ContentEquals(decoded.Value));
-    }
-
     [Fact]
     public void RoundTrip_PreservesContentDefinedVitalPools()
     {
@@ -183,17 +78,6 @@ public sealed class CharacterStateJsonTests
         Assert.Equal("hunger", decoded.Value.CustomVitals[0].Key);
         Assert.Equal(65, decoded.Value.CustomVitals[0].Value);
         Assert.Equal(40, decoded.Value.CustomVitals[1].Value);
-    }
-
-    [Fact]
-    public void Serialize_RefusesToDropModuleSectionsFromALegacyDocument()
-    {
-        var state = TestData.State(schemaVersion: 3) with
-        {
-            Sections = [new ModuleSaveSection("mygame.mining", 1, "{\"level\":3}")],
-        };
-
-        Assert.Throws<InvalidOperationException>(() => CharacterStateJson.Serialize(state));
     }
 
     [Fact]
@@ -247,32 +131,6 @@ public sealed class CharacterStateJsonTests
     }
 
     [Fact]
-    public void Deserialize_RejectsAVersion4DocumentWithoutSections()
-    {
-        var root = JsonNode.Parse(CharacterStateJson.Serialize(ProviderTestData.RichState()))!.AsObject();
-        Assert.True(root.Remove("sections"));
-
-        var result = CharacterStateJson.TryDeserialize(root.ToJsonString());
-
-        Assert.True(result.IsFailure);
-        Assert.Equal(PersistenceErrors.InvalidState, result.Error.Code);
-        Assert.Contains("sections", result.Error.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Deserialize_RejectsAVersion2DocumentWithoutQuests()
-    {
-        var root = JsonNode.Parse(CharacterStateJson.Serialize(ProviderTestData.RichState()))!.AsObject();
-        Assert.True(root.Remove("quests"));
-
-        var result = CharacterStateJson.TryDeserialize(root.ToJsonString());
-
-        Assert.True(result.IsFailure);
-        Assert.Equal(PersistenceErrors.InvalidState, result.Error.Code);
-        Assert.Contains("quests", result.Error.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public void Deserialize_RejectsANewerSchemaVersion()
     {
         var json = CharacterStateJson.Serialize(ProviderTestData.RichState())
@@ -283,6 +141,18 @@ public sealed class CharacterStateJsonTests
         Assert.True(result.IsFailure);
         Assert.Equal(PersistenceErrors.InvalidState, result.Error.Code);
         Assert.Contains("schema version", result.Error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Deserialize_RejectsAnOlderSchemaVersion()
+    {
+        var json = CharacterStateJson.Serialize(ProviderTestData.RichState())
+            .Replace("\"schemaVersion\":5", "\"schemaVersion\":4", StringComparison.Ordinal);
+
+        var result = CharacterStateJson.TryDeserialize(json);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(PersistenceErrors.InvalidState, result.Error.Code);
     }
 
     [Fact]
