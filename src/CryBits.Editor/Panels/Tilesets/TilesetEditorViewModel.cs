@@ -61,7 +61,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     private readonly ObservableCollection<AtlasTileRow> _atlasTiles = [];
     private readonly ObservableCollection<string> _autotiles = [];
     private readonly ObservableCollection<AssetUsage> _usages = [];
-    private readonly ObservableCollection<AssetUsageKind> _usageKinds = [];
+    private readonly ObservableCollection<string> _usageKinds = [];
     private readonly ObservableCollection<AssetChoice> _assets = [];
 
     private IEditorWorkspaceSession? _session;
@@ -118,7 +118,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     public IReadOnlyList<AssetUsage> Usages => _usages;
 
     /// <summary>The reference kinds found for the selected asset.</summary>
-    public IReadOnlyList<AssetUsageKind> UsageKinds => _usageKinds;
+    public IReadOnlyList<string> UsageKinds => _usageKinds;
 
     /// <summary>The atlas diagnostics of the selected tileset.</summary>
     public IReadOnlyList<Diagnostic> EditorDiagnostics => _diagnostics;

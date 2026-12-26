@@ -283,17 +283,6 @@ internal static class GameplayRules
             Check(context, rule.Do != BehaviorDo.Say || !rule.Text.IsEmpty, source, "a behaviour rule that speaks needs a text");
         }
 
-        foreach (var table in definition.LootTables)
-        {
-            if (!context.Definitions.LootTables.TryGet(table, out _))
-            {
-                context.Error(
-                    ValidationCodes.MissingItem,
-                    FormattableString.Invariant($"The NPC references the loot table '{table.Value:D}', which does not exist."),
-                    source);
-            }
-        }
-
         var known = new Dictionary<ContentId<LootTableDefinition>, LootUse>();
         long stacks = definition.Drops.Length;
         long steps = 0;
@@ -376,21 +365,6 @@ internal static class GameplayRules
                     source);
             }
 
-            if (entry.Item is { } item && !context.TryGetItem(item, out _))
-            {
-                context.Error(
-                    ValidationCodes.MissingItem,
-                    FormattableString.Invariant($"The loot table references the item '{item.Value:D}', which does not exist."),
-                    source);
-            }
-
-            if (entry.Table is { } nested && !context.Definitions.LootTables.TryGet(nested, out _))
-            {
-                context.Error(
-                    ValidationCodes.MissingItem,
-                    FormattableString.Invariant($"The loot table references the table '{nested.Value:D}', which does not exist."),
-                    source);
-            }
         }
 
         var worst = WorstUse(context, table, []);

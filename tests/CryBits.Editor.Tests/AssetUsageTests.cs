@@ -21,18 +21,18 @@ public sealed class AssetUsageTests
         AssetUsageIndex index = AssetUsageIndex.Build(WithEnvironment());
 
         var textureUsages = index.UsageFor(EditorTestData.TextureId);
-        Assert.Contains(textureUsages, usage => usage.Kind == AssetUsageKind.MapPalette);
-        Assert.Contains(textureUsages, usage => usage.Kind == AssetUsageKind.TilesetTexture);
-        Assert.Contains(textureUsages, usage => usage.Kind == AssetUsageKind.ClassSprite);
+        Assert.Contains(textureUsages, usage => usage.Kind == "map" && usage.Field.StartsWith("assetPalette", StringComparison.Ordinal));
+        Assert.Contains(textureUsages, usage => usage.Kind == "tileset" && usage.Field == "texture");
+        Assert.Contains(textureUsages, usage => usage.Kind == "class" && usage.Field == "sprite");
         Assert.Contains(
             textureUsages,
             usage => usage.Path == CryBits.Content.Pipeline.Workspace.Documents.DocumentPath.Definition(EditorTestData.TilesetId));
 
         var iconUsages = index.UsageFor(EditorTestData.IconId);
-        Assert.Contains(iconUsages, usage => usage.Kind == AssetUsageKind.ItemIcon);
-        Assert.Contains(iconUsages, usage => usage.Kind == AssetUsageKind.NpcSprite);
-        Assert.Contains(iconUsages, usage => usage.Kind == AssetUsageKind.MapMusic);
-        Assert.Contains(iconUsages, usage => usage.Kind == AssetUsageKind.MapFog);
+        Assert.Contains(iconUsages, usage => usage.Kind == "item" && usage.Field == "icon");
+        Assert.Contains(iconUsages, usage => usage.Kind == "npc" && usage.Field == "sprite");
+        Assert.Contains(iconUsages, usage => usage.Kind == "map" && usage.Field == "environment.music");
+        Assert.Contains(iconUsages, usage => usage.Kind == "map" && usage.Field == "environment.fogTexture");
     }
 
     [Fact]

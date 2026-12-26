@@ -20,10 +20,7 @@ internal static class ReferenceRules
     /// <param name="context">The validation context.</param>
     internal static void Validate(ValidationContext context)
     {
-        foreach (var definition in context.Definitions.Shops.All)
-        {
-            ValidateShop(context, definition);
-        }
+        ValidateEveryReference(context);
 
         foreach (var definition in context.Definitions.Items.All)
         {
@@ -38,11 +35,6 @@ internal static class ReferenceRules
         foreach (var definition in context.Definitions.Classes.All)
         {
             ValidateClass(context, definition);
-        }
-
-        foreach (var definition in context.Definitions.Tilesets.All)
-        {
-            ValidateTileset(context, definition);
         }
 
         foreach (var definition in context.Definitions.Get<DialogueDefinition>().All)
@@ -65,7 +57,6 @@ internal static class ReferenceRules
             ValidateVisualEffect(context, definition);
         }
 
-        ValidateVisualReferences(context);
         ValidateQuestCycles(context);
         ValidateModuleDefinitions(context);
 
@@ -75,22 +66,84 @@ internal static class ReferenceRules
         }
     }
 
+    // Every definition, asset and map a built-in definition names must exist. Effects, conditions and event
+    // commands are checked by their own rules, which know what each one needs.
+    private static void ValidateEveryReference(ValidationContext context)
+    {
+        foreach (var catalog in context.Definitions.Catalogs)
+        {
+            var type = ContentType.Of(catalog.DefinitionType);
+            if (!type.IsBuiltIn)
+            {
+                continue;
+            }
+
+            foreach (var definition in catalog.Definitions)
+            {
+                var source = ValidationSources.Definition(type.Name, type.IdOf(definition));
+                ContentWalk.Visit(definition, site => CheckReference(context, site, source));
+            }
+        }
+    }
+
+    private static bool CheckReference(ValidationContext context, ContentSite site, string source)
+    {
+        void Missing(string code, string what, Guid id) => context.Error(
+            code,
+            FormattableString.Invariant($"The field '{site.Field}' refers to the {what} '{id:D}', which does not exist."),
+            source);
+
+        switch (site.Value)
+        {
+            case Effect or Condition or EventCommand:
+                return false;
+            case AssetId asset:
+                // An empty identity means "none", unless the field has to name something.
+                if ((!asset.IsEmpty || site.Required) && !context.HasAsset(asset))
+                {
+                    Missing(ValidationCodes.MissingAsset, "asset", asset.Value);
+                }
+
+                return false;
+            case MapId map:
+                if (!context.TryGetMap(map, out _))
+                {
+                    Missing(ValidationCodes.MissingMap, "map", map.Value);
+                }
+
+                return false;
+        }
+
+        if (!ContentWalk.IsDefinitionReference(site.Value, out var target, out var id))
+        {
+            return true;
+        }
+
+        if (context.Definitions.Knows(target, id) == false)
+        {
+            Missing(CodeFor(target, site.Field), ContentType.Of(target).Name, id);
+        }
+
+        return false;
+    }
+
+    private static string CodeFor(Type target, string field) => target switch
+    {
+        _ when target == typeof(ItemDefinition) && field.StartsWith("startingItems", StringComparison.Ordinal)
+            => ValidationCodes.MissingStartItem,
+        _ when target == typeof(ItemDefinition) || target == typeof(LootTableDefinition) => ValidationCodes.MissingItem,
+        _ when target == typeof(ClassDefinition) => ValidationCodes.MissingClass,
+        _ when target == typeof(NpcDefinition) => ValidationCodes.MissingNpc,
+        _ when target == typeof(ShopDefinition) => ValidationCodes.MissingShop,
+        _ when target == typeof(DialogueDefinition) => ValidationCodes.MissingDialogue,
+        _ when target == typeof(QuestDefinition) => ValidationCodes.MissingQuest,
+        _ when target == typeof(SpellDefinition) => ValidationCodes.InvalidEffect,
+        _ => ValidationCodes.InvalidDefinition,
+    };
+
     private static void ValidateWeather(ValidationContext context, WeatherDefinition definition)
     {
         var source = Source("weather", definition.Id);
-        foreach (var (asset, name) in new[]
-        {
-            (definition.Picture, "particle picture"),
-            (definition.FogPicture, "fog picture"),
-            (definition.Sound, "weather sound"),
-            (definition.Thunder, "thunder sound"),
-        })
-        {
-            if (asset is { } id)
-            {
-                ValidateAsset(context, id, source, name);
-            }
-        }
 
         if (definition.Particles is < 0 or > WeatherDefinition.MaxParticles
             || definition.Width is < 1 or > 16
@@ -109,61 +162,10 @@ internal static class ReferenceRules
         }
     }
 
-    // A missing effect is only a missing picture, but its maker should hear of it.
-    private static void ValidateVisualReferences(ValidationContext context)
-    {
-        void Check(ContentId<VisualEffectDefinition>? visual, string source, string use)
-        {
-            if (visual is { } id && !context.Definitions.VisualEffects.TryGet(id, out _))
-            {
-                context.Error(
-                    ValidationCodes.InvalidDefinition,
-                    FormattableString.Invariant($"The {use} effect '{id.Value:D}' does not exist. Choose another or none."),
-                    source);
-            }
-        }
-
-        void Weapon(WeaponProfile? weapon, string source)
-        {
-            Check(weapon?.SwingVisual, source, "attack");
-            Check(weapon?.ProjectileVisual, source, "shot");
-            Check(weapon?.ImpactVisual, source, "hit");
-        }
-
-        foreach (var spell in context.Definitions.Get<SpellDefinition>().Items)
-        {
-            var source = Source("spell", spell.Id);
-            Check(spell.CastingVisual, source, "casting");
-            Check(spell.CastVisual, source, "cast");
-            Check(spell.ProjectileVisual, source, "projectile");
-            Check(spell.ImpactVisual, source, "impact");
-        }
-
-        foreach (var status in context.Definitions.Get<StatusDefinition>().Items)
-        {
-            Check(status.Visual, Source("status", status.Id), "status");
-        }
-
-        foreach (var item in context.Definitions.Items.All)
-        {
-            Weapon(item.Weapon, Source("item", item.Id));
-        }
-
-        foreach (var npc in context.Definitions.Npcs.All)
-        {
-            Weapon(npc.Weapon, Source("npc", npc.Id));
-        }
-    }
-
     private static void ValidateVisualEffect(ValidationContext context, VisualEffectDefinition definition)
     {
         var source = Source("visual effect", definition.Id);
         void Fail(string message) => context.Error(ValidationCodes.InvalidDefinition, message, source);
-
-        if (definition.Sound is { } sound)
-        {
-            ValidateAsset(context, sound, source, "effect sound");
-        }
 
         if (definition.Particles.IsDefaultOrEmpty && definition.Pictures.IsDefaultOrEmpty && definition.Sound is null
             && definition.LightRadius == 0 && definition.ShakePixels == 0 && definition.FlashOpacity == 0)
@@ -214,11 +216,6 @@ internal static class ReferenceRules
         {
             var group = definition.Particles[index];
             var row = FormattableString.Invariant($"Particles row {index + 1}");
-            if (group.Picture is { } picture)
-            {
-                ValidateAsset(context, picture, source, "particle picture");
-            }
-
             void Range(int value, int minimum, int maximum, string field)
             {
                 if (value < minimum || value > maximum)
@@ -268,8 +265,6 @@ internal static class ReferenceRules
         {
             var picture = definition.Pictures[index];
             var row = FormattableString.Invariant($"Pictures row {index + 1}");
-            ValidateAsset(context, picture.Picture, source, "effect picture");
-
             void Range(int value, int minimum, int maximum, string field)
             {
                 if (value < minimum || value > maximum)
@@ -356,7 +351,6 @@ internal static class ReferenceRules
                     source);
             }
 
-            CheckQuest(node.When.Quest, $"node '{node.Key}' field 'when.quest'");
             foreach (var choice in node.Choices)
             {
                 if (choice.When.MinLevel < 0)
@@ -375,9 +369,6 @@ internal static class ReferenceRules
                         $"A choice of node '{node.Key}' cannot both start and finish a quest.");
                 }
 
-                CheckQuest(choice.When.Quest, $"node '{node.Key}' field 'when.quest'");
-                CheckQuest(choice.StartsQuest, $"node '{node.Key}' field 'startsQuest'");
-                CheckQuest(choice.FinishesQuest, $"node '{node.Key}' field 'finishesQuest'");
                 if (choice.Next is { } next && !keys.Contains(next))
                 {
                     Fail(ValidationCodes.InvalidDialogue,
@@ -386,15 +377,6 @@ internal static class ReferenceRules
             }
         }
 
-        void CheckQuest(ContentId<QuestDefinition>? quest, string field)
-        {
-            if (quest is { } id && !context.Definitions.Get<QuestDefinition>().TryGet(id, out _))
-            {
-                Fail(ValidationCodes.MissingQuest,
-                    FormattableString.Invariant(
-                        $"The dialogue {field} references the quest '{id.Value:D}', which does not exist in the quest catalog."));
-            }
-        }
     }
 
     private static void ValidateQuest(ValidationContext context, QuestDefinition definition)
@@ -428,23 +410,11 @@ internal static class ReferenceRules
 
             if (objective.Talk is { } speaker)
             {
-                if (!context.TryGetNpc(speaker, out var spoken))
-                {
-                    Fail(ValidationCodes.MissingNpc,
-                        FormattableString.Invariant(
-                            $"The quest objective field 'talk' references the NPC '{speaker.Value:D}', which does not exist."));
-                }
-                else if (spoken.Conversation is null && spoken.Dialogue is null && spoken.Shop is null)
+                if (context.TryGetNpc(speaker, out var spoken)
+                    && spoken.Conversation is null && spoken.Dialogue is null && spoken.Shop is null)
                 {
                     Fail(ValidationCodes.InvalidQuest, "An NPC to talk to needs a dialogue, a line or a shop.");
                 }
-            }
-
-            if (objective.Reach is { } place && !context.Snapshot.Maps.TryGet(place, out _))
-            {
-                Fail(ValidationCodes.InvalidQuest,
-                    FormattableString.Invariant(
-                        $"The quest objective field 'reach' names the map '{place.Value:D}', which does not exist."));
             }
 
             if (!string.IsNullOrEmpty(objective.Variable))
@@ -471,30 +441,11 @@ internal static class ReferenceRules
                 }
             }
 
-            if (objective.Kill is { } npc && !context.TryGetNpc(npc, out _))
-            {
-                Fail(ValidationCodes.MissingNpc,
-                    FormattableString.Invariant(
-                        $"The quest objective field 'kill' references the NPC '{npc.Value:D}', which does not exist in the NPC catalog."));
-            }
-
-            if (objective.Item is { } item && !context.TryGetItem(item, out _))
-            {
-                Fail(ValidationCodes.MissingItem,
-                    FormattableString.Invariant(
-                        $"The quest objective field 'item' references the item '{item.Value:D}', which does not exist in the item catalog."));
-            }
         }
 
         foreach (var reward in definition.Rewards)
         {
-            if (!context.TryGetItem(reward.Item, out _))
-            {
-                Fail(ValidationCodes.MissingItem,
-                    FormattableString.Invariant(
-                        $"The reward field 'rewards' references the item '{reward.Item.Value:D}', which does not exist in the item catalog."));
-            }
-            else if (reward.Amount <= 0)
+            if (reward.Amount <= 0)
             {
                 Fail(ValidationCodes.InvalidQuest,
                     FormattableString.Invariant(
@@ -502,8 +453,7 @@ internal static class ReferenceRules
             }
         }
 
-        if (definition.Requires is { } required
-            && (required == definition.Id || !context.Definitions.Get<QuestDefinition>().TryGet(required, out _)))
+        if (definition.Requires == definition.Id)
         {
             Fail(ValidationCodes.MissingQuest, "The quest field 'requires' must name another existing quest.");
         }
@@ -538,49 +488,9 @@ internal static class ReferenceRules
         }
     }
 
-    private static void ValidateShop(ValidationContext context, ShopDefinition definition)
-    {
-        var source = Source("shop", definition.Id);
-        foreach (var entry in definition.Items)
-        {
-            if (!context.TryGetItem(entry.Item, out _))
-            {
-                context.Error(
-                    ValidationCodes.MissingItem,
-                    FormattableString.Invariant(
-                        $"The shop offers the item '{entry.Item.Value:D}', which does not exist in the item catalog."),
-                    source);
-            }
-        }
-    }
-
     private static void ValidateItem(ValidationContext context, ItemDefinition definition)
     {
         var source = Source("item", definition.Id);
-        ValidateAsset(context, definition.Icon, source, "icon");
-
-        if (definition.RequiredClass is { } requiredClass && !context.TryGetClass(requiredClass, out _))
-        {
-            context.Error(
-                ValidationCodes.MissingClass,
-                FormattableString.Invariant(
-                    $"The required class '{requiredClass.Value:D}' does not exist in the class catalog."),
-                source);
-        }
-
-        if (definition.Weapon is { } weapon)
-        {
-            if (!weapon.ProjectileSprite.IsEmpty)
-            {
-                ValidateAsset(context, weapon.ProjectileSprite, source, "projectile picture");
-            }
-
-            if (!weapon.SwingSound.IsEmpty)
-            {
-                ValidateAsset(context, weapon.SwingSound, source, "swing sound");
-            }
-        }
-
         if (definition.Appearance is { } appearance)
         {
             foreach (var layer in appearance.AddLayers)
@@ -592,124 +502,21 @@ internal static class ReferenceRules
 
     private static void ValidateNpc(ValidationContext context, NpcDefinition definition)
     {
-        var source = Source("npc", definition.Id);
-        ValidateAsset(context, definition.Sprite, source, "sprite");
-
-        if (definition.RareVersion is { } rare && (rare == definition.Id || !context.Definitions.Npcs.TryGet(rare, out _)))
+        if (definition.RareVersion == definition.Id)
         {
             context.Error(
                 ValidationCodes.InvalidRules,
                 "The rare version of an NPC must be another NPC that exists.",
-                source);
-        }
-
-        foreach (var rule in definition.Rules)
-        {
-            if (rule.Spell is { } spell && !context.Definitions.Get<SpellDefinition>().TryGet(spell, out _))
-            {
-                context.Error(
-                    ValidationCodes.InvalidRules,
-                    FormattableString.Invariant($"A behaviour rule casts the spell '{spell.Value:D}', which does not exist."),
-                    source);
-            }
-
-            if (rule.Npc is { } helper && !context.Definitions.Get<NpcDefinition>().TryGet(helper, out _))
-            {
-                context.Error(
-                    ValidationCodes.InvalidRules,
-                    FormattableString.Invariant($"A behaviour rule summons the NPC '{helper.Value:D}', which does not exist."),
-                    source);
-            }
-        }
-
-        if (definition.Weapon is { } weapon)
-        {
-            if (!weapon.ProjectileSprite.IsEmpty)
-            {
-                ValidateAsset(context, weapon.ProjectileSprite, source, "projectile picture");
-            }
-
-            if (!weapon.SwingSound.IsEmpty)
-            {
-                ValidateAsset(context, weapon.SwingSound, source, "swing sound");
-            }
-        }
-
-        if (definition.Shop is { } shop && !context.TryGetShop(shop, out _))
-        {
-            context.Error(
-                ValidationCodes.MissingShop,
-                FormattableString.Invariant($"The shop '{shop.Value:D}' does not exist in the shop catalog."),
-                source);
-        }
-
-        if (definition.Conversation is { } conversation
-            && !context.Definitions.Get<DialogueDefinition>().TryGet(conversation, out _))
-        {
-            context.Error(
-                ValidationCodes.MissingDialogue,
-                FormattableString.Invariant(
-                    $"The NPC field 'conversation' references the conversation '{conversation.Value:D}', which does not exist in the dialogue catalog."),
-                source);
-        }
-
-        foreach (var drop in definition.Drops)
-        {
-            if (!context.TryGetItem(drop.Item, out _))
-            {
-                context.Error(
-                    ValidationCodes.MissingItem,
-                    FormattableString.Invariant(
-                        $"The loot table references the item '{drop.Item.Value:D}', which does not exist in the item catalog."),
-                    source);
-            }
+                Source("npc", definition.Id));
         }
     }
 
     private static void ValidateClass(ValidationContext context, ClassDefinition definition)
     {
         var source = Source("class", definition.Id);
-        ValidateAsset(context, definition.Sprite, source, "sprite");
-
-        if (definition.FemaleSprite is { } female)
+        if (definition.ParentClass == definition.Id)
         {
-            ValidateAsset(context, female, source, "female sprite");
-        }
-
-        if (definition.ParentClass is { } parent)
-        {
-            if (parent == definition.Id)
-            {
-                context.Error(ValidationCodes.MissingClass, "A class cannot be promoted from itself.", source);
-            }
-            else if (!context.TryGetClass(parent, out _))
-            {
-                context.Error(
-                    ValidationCodes.MissingClass,
-                    FormattableString.Invariant($"The parent class '{parent.Value:D}' does not exist in the class catalog."),
-                    source);
-            }
-        }
-
-        if (!context.TryGetMap(definition.StartMap, out _))
-        {
-            context.Error(
-                ValidationCodes.MissingMap,
-                FormattableString.Invariant(
-                    $"The starting map '{definition.StartMap.Value:D}' does not exist in the map catalog."),
-                source);
-        }
-
-        foreach (var stack in definition.StartingItems)
-        {
-            if (!context.TryGetItem(stack.Item, out _))
-            {
-                context.Error(
-                    ValidationCodes.MissingStartItem,
-                    FormattableString.Invariant(
-                        $"The starting item '{stack.Item.Value:D}' does not exist in the item catalog."),
-                    source);
-            }
+            context.Error(ValidationCodes.MissingClass, "A class cannot be promoted from itself.", source);
         }
 
         foreach (var look in definition.Looks)
@@ -727,13 +534,11 @@ internal static class ReferenceRules
         string source,
         string reference)
     {
-        if (!context.HasAsset(layer.Sheet))
+        if (!context.Assets.TryGet(layer.Sheet, out var descriptor))
         {
-            ValidateAsset(context, layer.Sheet, source, reference);
             return;
         }
 
-        context.Assets.TryGet(layer.Sheet, out var descriptor);
         // A held layer can be one picture, such as a sword or a hat.
         if (descriptor?.Kind != CryBits.Content.Assets.AssetKind.SpriteSheet
             && !(layer.HeldAt != CryBits.Content.Assets.AnchorPoint.None
@@ -745,11 +550,6 @@ internal static class ReferenceRules
                     $"The {reference} asset '{layer.Sheet.Value:D}' must be a sprite sheet."),
                 source);
         }
-    }
-
-    private static void ValidateTileset(ValidationContext context, TilesetDefinition definition)
-    {
-        ValidateAsset(context, definition.Texture, Source("tileset", definition.Id), "texture");
     }
 
     private static void ValidateMap(ValidationContext context, MapContent map)

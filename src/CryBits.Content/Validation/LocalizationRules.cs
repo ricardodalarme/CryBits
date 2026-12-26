@@ -1,5 +1,4 @@
-using System.Collections.Immutable;
-using CryBits.Content.Definitions;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
 
 namespace CryBits.Content.Validation;
@@ -67,165 +66,21 @@ internal static class LocalizationRules
     {
         var keys = new List<LocalizationKey>();
         var seen = new HashSet<LocalizationKey>();
+        var roots = context.Definitions.Catalogs
+            .SelectMany(static catalog => catalog.Definitions)
+            .Concat(context.Maps.Items.Select(static map => (object)map.Definition));
 
-        void Add(LocalizationKey key)
+        foreach (var root in roots)
         {
-            if (!key.IsEmpty && seen.Add(key))
+            foreach (var (_, key, _) in ContentWalk.Find<LocalizationKey>(root))
             {
-                keys.Add(key);
-            }
-        }
-
-        foreach (var definition in context.Definitions.Classes.All)
-        {
-            Add(definition.Name);
-            AddOptional(definition.Description, Add);
-            foreach (var look in definition.Looks)
-            {
-                Add(look.Name);
-                AddOptional(look.Description, Add);
-            }
-        }
-
-        foreach (var definition in context.Definitions.Items.All)
-        {
-            Add(definition.Name);
-            AddOptional(definition.Description, Add);
-        }
-
-        foreach (var definition in context.Definitions.Npcs.All)
-        {
-            Add(definition.Name);
-            AddOptional(definition.Description, Add);
-            AddOptional(definition.Dialogue, Add);
-            AddOptional(definition.Title, Add);
-            foreach (var rule in definition.Rules)
-            {
-                if (!rule.Text.IsEmpty)
+                if (!key.IsEmpty && seen.Add(key))
                 {
-                    Add(rule.Text);
+                    keys.Add(key);
                 }
             }
-
-        }
-
-        foreach (var definition in context.Definitions.VisualEffects.All)
-        {
-            Add(definition.Name);
-            AddOptional(definition.Description, Add);
-        }
-
-        foreach (var definition in context.Definitions.LootTables.All)
-        {
-            Add(definition.Name);
-            AddOptional(definition.Description, Add);
-        }
-
-        foreach (var definition in context.Definitions.Shops.All)
-        {
-            Add(definition.Name);
-            AddOptional(definition.Description, Add);
-        }
-
-        foreach (var definition in context.Definitions.Tilesets.All)
-        {
-            Add(definition.Name);
-            AddOptional(definition.Description, Add);
-        }
-
-        foreach (var definition in context.Definitions.Get<QuestDefinition>().All)
-        {
-            foreach (var objective in definition.Objectives)
-            {
-                if (!objective.Label.IsEmpty)
-                {
-                    Add(objective.Label);
-                }
-            }
-        }
-
-        foreach (var definition in context.Definitions.Get<DialogueDefinition>().All)
-        {
-            foreach (var node in definition.Nodes)
-            {
-                Add(node.Text);
-                foreach (var choice in node.Choices)
-                {
-                    Add(choice.Text);
-                    if (!choice.LockedText.IsEmpty)
-                    {
-                        Add(choice.LockedText);
-                    }
-                }
-            }
-        }
-
-        foreach (var definition in context.Definitions.Events.All)
-        {
-            Add(definition.Name);
-            AddOptional(definition.Description, Add);
-            foreach (var page in definition.Pages)
-            {
-                if (!page.Help.IsEmpty)
-                {
-                    Add(page.Help);
-                }
-
-                AddCommands(page.Commands, Add);
-            }
-        }
-
-        foreach (var definition in context.Definitions.Get<QuestDefinition>().All)
-        {
-            Add(definition.Name);
-            AddOptional(definition.Description, Add);
-        }
-
-        foreach (var map in context.Maps.All)
-        {
-            Add(map.Definition.Name);
         }
 
         return keys;
-    }
-
-    private static void AddCommands(ImmutableArray<EventCommand> commands, Action<LocalizationKey> add)
-    {
-        foreach (var command in commands)
-        {
-            switch (command)
-            {
-                case NoticeCommand notice:
-                    add(notice.Text);
-                    break;
-                case RepeatCommand loop:
-                    AddCommands(loop.Commands, add);
-                    break;
-                case SayCommand say:
-                    add(say.Text);
-                    break;
-                case ChoicesCommand question:
-                    add(question.Text);
-                    foreach (var choice in question.Choices)
-                    {
-                        add(choice.Text);
-                        AddCommands(choice.Commands, add);
-                    }
-
-                    break;
-                case IfCommand branch:
-                    AddCommands(branch.Then, add);
-                    AddCommands(branch.Else, add);
-                    break;
-            }
-        }
-    }
-
-    private static void AddOptional(LocalizationKey? key, Action<LocalizationKey> add)
-    {
-        if (key is { } value)
-        {
-            add(value);
-        }
     }
 }

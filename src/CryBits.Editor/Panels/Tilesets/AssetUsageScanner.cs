@@ -1,47 +1,21 @@
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
-using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 
 namespace CryBits.Editor.Panels.Tilesets;
 
-/// <summary>The kind of document that references an asset.</summary>
-public enum AssetUsageKind
-{
-    /// <summary>A map asset palette entry.</summary>
-    MapPalette = 0,
-
-    /// <summary>The ambient music of a map.</summary>
-    MapMusic = 1,
-
-    /// <summary>The fog overlay texture of a map.</summary>
-    MapFog = 2,
-
-    /// <summary>The texture atlas of a tileset.</summary>
-    TilesetTexture = 3,
-
-    /// <summary>The icon of an item.</summary>
-    ItemIcon = 4,
-
-    /// <summary>The sprite of an NPC.</summary>
-    NpcSprite = 5,
-
-    /// <summary>The male sprite of a class.</summary>
-    ClassSprite = 6,
-
-    /// <summary>The female sprite of a class.</summary>
-    ClassFemaleSprite = 7,
-}
-
 /// <summary>One document reference to one asset.</summary>
 /// <param name="Asset">The referenced asset.</param>
-/// <param name="Kind">The reference kind.</param>
+/// <param name="Kind">What holds it: a content type name such as <c>item</c>, or <c>map</c>.</param>
+/// <param name="Field">The field that holds it, such as <c>icon</c> or <c>assetPalette[0]</c>.</param>
 /// <param name="Path">The referencing document.</param>
-/// <param name="Description">A human-readable detail.</param>
-public sealed record AssetUsage(AssetId Asset, AssetUsageKind Kind, DocumentPath Path, string Description);
+public sealed record AssetUsage(AssetId Asset, string Kind, string Field, DocumentPath Path)
+{
+    /// <summary>A human-readable detail.</summary>
+    public string Description => FormattableString.Invariant($"{Kind} {Field}");
+}
 
 /// <summary>
 /// An immutable index of which draft documents reference which assets.
@@ -49,8 +23,8 @@ public sealed record AssetUsage(AssetId Asset, AssetUsageKind Kind, DocumentPath
 /// <remarks>
 /// <para>
 /// The scan reads the draft snapshot, never the live catalogs, so it describes exactly the content the
-/// author is about to publish. It covers the typed reference sites the schema has today: map palettes and
-/// environment, tileset textures, item icons, NPC sprites, and class sprites.
+/// author is about to publish. It finds every <see cref="AssetId"/> of every definition and map with
+/// <see cref="ContentWalk"/>.
 /// </para>
 /// <para>
 /// UI documents are opaque payload bytes in the workspace model, so their asset references cannot be
@@ -86,8 +60,19 @@ public sealed class AssetUsageIndex
         ArgumentNullException.ThrowIfNull(snapshot);
 
         var usages = ImmutableArray.CreateBuilder<AssetUsage>();
-        ScanDefinitions(snapshot.Definitions, usages);
-        ScanMaps(snapshot.Maps, usages);
+        foreach (var catalog in snapshot.Definitions.Catalogs)
+        {
+            var type = ContentType.Of(catalog.DefinitionType);
+            foreach (var definition in catalog.Definitions)
+            {
+                Scan(usages, definition, type.Name, DocumentPath.Definition(type, type.IdOf(definition)));
+            }
+        }
+
+        foreach (var map in snapshot.Maps.Items)
+        {
+            Scan(usages, map.Definition, "map", DocumentPath.Map(map.Definition.Id));
+        }
 
         return new AssetUsageIndex(usages
             .ToImmutable()
@@ -100,7 +85,7 @@ public sealed class AssetUsageIndex
                 }
 
                 result = left.Path.CompareTo(right.Path);
-                return result != 0 ? result : left.Kind.CompareTo(right.Kind);
+                return result != 0 ? result : string.CompareOrdinal(left.Field, right.Field);
             }));
     }
 
@@ -114,89 +99,15 @@ public sealed class AssetUsageIndex
     /// <param name="asset">The asset identity.</param>
     public bool IsReferenced(AssetId asset) => _byAsset.ContainsKey(asset);
 
-    private static void ScanDefinitions(DefinitionSet definitions, ImmutableArray<AssetUsage>.Builder usages)
+    private static void Scan(ImmutableArray<AssetUsage>.Builder usages, object root, string kind, DocumentPath path)
     {
-        foreach (var item in definitions.Items.Items)
+        foreach (var (field, asset, _) in ContentWalk.Find<AssetId>(root))
         {
-            Add(usages, item.Icon, AssetUsageKind.ItemIcon, DocumentPath.Definition(item.Id), "Item icon");
-        }
-
-        foreach (var npc in definitions.Npcs.Items)
-        {
-            Add(usages, npc.Sprite, AssetUsageKind.NpcSprite, DocumentPath.Definition(npc.Id), "NPC sprite");
-        }
-
-        foreach (var archetype in definitions.Classes.Items)
-        {
-            Add(
-                usages,
-                archetype.Sprite,
-                AssetUsageKind.ClassSprite,
-                DocumentPath.Definition(archetype.Id),
-                "Class sprite");
-
-            if (archetype.FemaleSprite is { IsEmpty: false } female)
+            if (!asset.IsEmpty)
             {
-                Add(
-                    usages,
-                    female,
-                    AssetUsageKind.ClassFemaleSprite,
-                    DocumentPath.Definition(archetype.Id),
-                    "Class female sprite");
+                usages.Add(new AssetUsage(asset, kind, field, path));
             }
         }
-
-        foreach (var tileset in definitions.Tilesets.Items)
-        {
-            Add(
-                usages,
-                tileset.Texture,
-                AssetUsageKind.TilesetTexture,
-                DocumentPath.Definition(tileset.Id),
-                "Tileset texture");
-        }
-    }
-
-    private static void ScanMaps(MapCatalog maps, ImmutableArray<AssetUsage>.Builder usages)
-    {
-        foreach (var map in maps.Items.OrderBy(static map => map.Definition.Id))
-        {
-            MapDefinition definition = map.Definition;
-            for (var index = 0; index < definition.AssetPalette.Length; index++)
-            {
-                Add(
-                    usages,
-                    definition.AssetPalette[index],
-                    AssetUsageKind.MapPalette,
-                    DocumentPath.Map(definition.Id),
-                    FormattableString.Invariant($"Map palette slot {index}"));
-            }
-
-            if (definition.Environment.Music is { IsEmpty: false } music)
-            {
-                Add(usages, music, AssetUsageKind.MapMusic, DocumentPath.Map(definition.Id), "Map music");
-            }
-
-            if (definition.Environment.FogTexture is { IsEmpty: false } fog)
-            {
-                Add(usages, fog, AssetUsageKind.MapFog, DocumentPath.Map(definition.Id), "Map fog texture");
-            }
-        }
-    }
-
-    private static void Add(
-        ImmutableArray<AssetUsage>.Builder usages,
-        AssetId asset,
-        AssetUsageKind kind,
-        DocumentPath path,
-        string description)
-    {
-        if (asset.IsEmpty)
-        {
-            return;
-        }
-
-        usages.Add(new AssetUsage(asset, kind, path, description));
     }
 }
 

@@ -3,8 +3,6 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
-using System.Collections;
-using System.Reflection;
 
 namespace CryBits.Content.Pipeline.Tools;
 
@@ -31,7 +29,7 @@ public sealed partial class ContentProject
         var references = new List<ReferenceUsage>();
         foreach (var root in Roots(snapshot))
         {
-            Walk(root, root.Value, null, 0, value => value is LocalizationKey candidate && candidate == key, references);
+            Walk(root, value => value is LocalizationKey candidate && candidate == key, references);
         }
 
         return [.. references.DistinctBy(static usage => (usage.Kind, usage.Id))];
@@ -48,7 +46,7 @@ public sealed partial class ContentProject
         var references = new List<ReferenceUsage>();
         foreach (var root in Roots(snapshot))
         {
-            Walk(root, root.Value, null, 0, value => MatchesContentId(value, typeof(T), id.Value), references);
+            Walk(root, value => MatchesContentId(value, typeof(T), id.Value), references);
         }
 
         return [.. references.DistinctBy(static usage => (usage.Kind, usage.Id))];
@@ -87,7 +85,7 @@ public sealed partial class ContentProject
                 var key = target.Trim();
                 foreach (var root in Roots(snapshot))
                 {
-                    Walk(root, root.Value, null, 0, value => MatchesStatKey(value, key), references);
+                    Walk(root, value => MatchesStatKey(value, key), references);
                 }
 
                 foreach (var definition in snapshot.Definitions.Stats.Items)
@@ -107,7 +105,7 @@ public sealed partial class ContentProject
                 var targetType = type.RecordType;
                 foreach (var root in Roots(snapshot))
                 {
-                    Walk(root, root.Value, null, 0, value =>
+                    Walk(root, value =>
                         MatchesContentId(value, targetType, id), references);
                 }
             }
@@ -117,7 +115,7 @@ public sealed partial class ContentProject
             var id = ParseTargetId(kind, target);
             foreach (var root in Roots(snapshot))
             {
-                Walk(root, root.Value, null, 0, value => MatchesStructId<MapId>(value, id), references);
+                Walk(root, value => MatchesStructId<MapId>(value, id), references);
             }
         }
         else if (IsKind(kind, "asset", "assets"))
@@ -125,7 +123,7 @@ public sealed partial class ContentProject
             var id = ParseTargetId(kind, target);
             foreach (var root in Roots(snapshot))
             {
-                Walk(root, root.Value, null, 0, value => MatchesStructId<AssetId>(value, id), references);
+                Walk(root, value => MatchesStructId<AssetId>(value, id), references);
             }
         }
         else if (IsKind(kind, "localization", "localizations", "text", "key"))
@@ -140,7 +138,7 @@ public sealed partial class ContentProject
             var key = new LocalizationKey(target);
             foreach (var root in Roots(snapshot))
             {
-                Walk(root, root.Value, null, 0, value =>
+                Walk(root, value =>
                     value is LocalizationKey candidate && candidate == key, references);
             }
         }
@@ -195,99 +193,13 @@ public sealed partial class ContentProject
 
     private static IEnumerable<RootDocument> Roots(ContentSnapshot snapshot)
     {
-        foreach (var definition in snapshot.Definitions.Classes.Items)
+        foreach (var catalog in snapshot.Definitions.Catalogs)
         {
-            yield return new RootDocument("class", definition.Id.Value, definition);
-        }
-
-        foreach (var definition in snapshot.Definitions.Items.Items)
-        {
-            yield return new RootDocument("item", definition.Id.Value, definition);
-        }
-
-        foreach (var definition in snapshot.Definitions.Npcs.Items)
-        {
-            yield return new RootDocument("npc", definition.Id.Value, definition);
-        }
-
-        foreach (var definition in snapshot.Definitions.Shops.Items)
-        {
-            yield return new RootDocument("shop", definition.Id.Value, definition);
-        }
-
-        foreach (var definition in snapshot.Definitions.Tilesets.Items)
-        {
-            yield return new RootDocument("tileset", definition.Id.Value, definition);
-        }
-
-        foreach (var definition in snapshot.Definitions.Get<DialogueDefinition>().Items)
-        {
-            yield return new RootDocument("dialogue", definition.Id.Value, definition);
-        }
-
-        foreach (var definition in snapshot.Definitions.Get<SpellDefinition>().Items)
-        {
-            yield return new RootDocument("spell", definition.Id.Value, definition);
-        }
-
-        foreach (var definition in snapshot.Definitions.Get<StatusDefinition>().Items)
-        {
-            yield return new RootDocument("status", definition.Id.Value, definition);
-        }
-
-        foreach (var definition in snapshot.Definitions.VisualEffects.Items)
-        {
-            yield return new RootDocument("visual-effect", definition.Id.Value, definition);
-        }
-
-        foreach (var definition in snapshot.Definitions.Events.Items)
-        {
-            yield return new RootDocument("event", definition.Id.Value, definition);
-        }
-
-        foreach (var definition in snapshot.Definitions.Get<QuestDefinition>().Items)
-        {
-            yield return new RootDocument("quest", definition.Id.Value, definition);
-        }
-
-        foreach (var definition in snapshot.Definitions.Stats.Items)
-        {
-            yield return new RootDocument("stat", definition.Id.Value, definition);
-        }
-
-        foreach (var definition in snapshot.Definitions.Vitals.Items)
-        {
-            yield return new RootDocument("vital", definition.Id.Value, definition);
-        }
-
-        foreach (var definition in snapshot.Definitions.EquipmentSlots.Items)
-        {
-            yield return new RootDocument("slot", definition.Id.Value, definition);
-        }
-
-        foreach (var definition in snapshot.Definitions.ItemCategories.Items)
-        {
-            yield return new RootDocument("category", definition.Id.Value, definition);
-        }
-
-        foreach (var definition in snapshot.Definitions.DamageTypes.Items)
-        {
-            yield return new RootDocument("damageType", definition.Id.Value, definition);
-        }
-
-        foreach (var definition in snapshot.Definitions.Rarities.Items)
-        {
-            yield return new RootDocument("rarity", definition.Id.Value, definition);
-        }
-
-        foreach (var definition in snapshot.Definitions.Weathers.Items)
-        {
-            yield return new RootDocument("weather", definition.Id.Value, definition);
-        }
-
-        foreach (var definition in snapshot.Definitions.LootTables.Items)
-        {
-            yield return new RootDocument("loot-table", definition.Id.Value, definition);
+            var type = ContentType.Of(catalog.DefinitionType);
+            foreach (var definition in catalog.Definitions)
+            {
+                yield return new RootDocument(type.Name, type.IdOf(definition), definition);
+            }
         }
 
         foreach (var map in snapshot.Maps.Items)
@@ -296,127 +208,22 @@ public sealed partial class ContentProject
         }
     }
 
-    private static void Walk(
-        RootDocument root,
-        object? value,
-        string? path,
-        int depth,
-        Func<object, bool> match,
-        List<ReferenceUsage> references)
-    {
-        if (value is null || depth > 24)
+    private static void Walk(RootDocument root, Func<object, bool> match, List<ReferenceUsage> references) =>
+        ContentWalk.Visit(root.Value, site =>
         {
-            return;
-        }
-
-        if (depth > 0 && match(value))
-        {
-            references.Add(new ReferenceUsage(
-                string.IsNullOrEmpty(path) ? root.Label : $"{root.Label}.{path}",
-                root.Kind,
-                root.IdText));
-            return;
-        }
-
-        if (value is string || value.GetType().IsPrimitive || value.GetType().IsEnum)
-        {
-            return;
-        }
-
-        if (value is IEnumerable sequence)
-        {
-            var index = 0;
-            foreach (var element in sequence)
+            if (!match(site.Value))
             {
-                if (element is not null)
-                {
-                    Walk(
-                        root,
-                        element,
-                        FormattableString.Invariant($"{path}[{index}]"),
-                        depth + 1,
-                        match,
-                        references);
-                }
-
-                index++;
-                if (index > 4096)
-                {
-                    break;
-                }
+                return true;
             }
 
-            return;
-        }
-
-        var type = value.GetType();
-        if (!IsTraversable(type, root.Value.GetType()))
-        {
-            return;
-        }
-
-        foreach (var property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public))
-        {
-            if (property.GetIndexParameters().Length > 0 ||
-                property.PropertyType.IsByRefLike ||
-                (depth == 0 && (string.Equals(property.Name, "Id", StringComparison.Ordinal) ||
-                    string.Equals(property.Name, "Chunks", StringComparison.Ordinal))))
-            {
-                continue;
-            }
-
-            var child = property.GetValue(value);
-            if (child is null)
-            {
-                continue;
-            }
-
-            var childPath = string.IsNullOrEmpty(path)
-                ? Camel(property.Name)
-                : $"{path}.{Camel(property.Name)}";
-            Walk(root, child, childPath, depth + 1, match, references);
-        }
-    }
-
-    private static string Camel(string name) =>
-        name.Length == 0 ? name : char.ToLowerInvariant(name[0]) + name[1..];
-
-    private static bool IsTraversable(Type type, Type rootType)
-    {
-        if (type.Namespace is { } ns &&
-            (ns.StartsWith("CryBits.Content", StringComparison.Ordinal) ||
-             ns.StartsWith("CryBits.Core.Ids", StringComparison.Ordinal)))
-        {
-            return true;
-        }
-
-        var assemblyName = type.Assembly.GetName().Name ?? string.Empty;
-        if (assemblyName is "System" or "mscorlib" or "netstandard" ||
-            assemblyName.StartsWith("System.", StringComparison.Ordinal) ||
-            assemblyName.StartsWith("Microsoft.", StringComparison.Ordinal))
-        {
+            references.Add(new ReferenceUsage($"{root.Label}.{site.Field}", root.Kind, root.IdText));
             return false;
-        }
+        });
 
-        // Any non-framework type can belong to a module assembly loaded for the project.
-        return type.Assembly == rootType.Assembly || type.Namespace is not null;
-    }
-
-    private static bool MatchesContentId(object value, Type targetDefinitionType, Guid targetId)
-    {
-        var type = value.GetType();
-        if (!type.IsGenericType || type.GetGenericTypeDefinition() != typeof(ContentId<>))
-        {
-            return false;
-        }
-
-        if (type.GetGenericArguments()[0] != targetDefinitionType)
-        {
-            return false;
-        }
-
-        return type.GetProperty("Value")?.GetValue(value) is Guid valueId && valueId == targetId;
-    }
+    private static bool MatchesContentId(object value, Type targetDefinitionType, Guid targetId) =>
+        ContentWalk.IsDefinitionReference(value, out var target, out var id)
+        && target == targetDefinitionType
+        && id == targetId;
 
     private static bool MatchesStructId<TId>(object value, Guid targetId)
         where TId : struct

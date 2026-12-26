@@ -1,9 +1,5 @@
 using CryBits.Content.Localization;
-using System.Collections;
-using System.Reflection;
-using System.Text.Json;
 using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
 
 namespace CryBits.Content.Catalogs;
 
@@ -31,7 +27,20 @@ public static class ModuleReferences
         ArgumentNullException.ThrowIfNull(definition);
         ArgumentNullException.ThrowIfNull(content);
         var missing = new List<MissingReference>();
-        Walk(content, missing, "", definition, 0);
+        ContentWalk.Visit(definition, site =>
+        {
+            if (!ContentWalk.IsDefinitionReference(site.Value, out var target, out var id))
+            {
+                return true;
+            }
+
+            if (content.Knows(target, id) == false)
+            {
+                missing.Add(new MissingReference(site.Field, target, id));
+            }
+
+            return false;
+        });
         return missing;
     }
 
@@ -61,67 +70,6 @@ public static class ModuleReferences
         {
             // Module code reading a broken file must not end the editor or the game.
             return [.. unnamed, $"its rules could not be checked: {exception.Message}"];
-        }
-    }
-
-    private static void Walk(DefinitionSet content, List<MissingReference> missing, string path, object? value, int depth)
-    {
-        if (value is null or string || depth > 32)
-        {
-            return;
-        }
-
-        var type = value.GetType();
-        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ContentId<>))
-        {
-            var target = type.GetGenericArguments()[0];
-            var id = (Guid)type.GetProperty(nameof(ContentId<ItemDefinition>.Value))!.GetValue(value)!;
-            if (content.Knows(target, id) == false)
-            {
-                missing.Add(new MissingReference(path, target, id));
-            }
-
-            return;
-        }
-
-        if (type.IsGenericType && type.GetGenericTypeDefinition() == typeof(KeyValuePair<,>))
-        {
-            Walk(content, missing, $"{path} (key)", type.GetProperty("Key")!.GetValue(value), depth + 1);
-            Walk(content, missing, path, type.GetProperty("Value")!.GetValue(value), depth + 1);
-            return;
-        }
-
-        if (value is IEnumerable list)
-        {
-            // A default ImmutableArray has no entries and throws when enumerated.
-            if (type.IsValueType && value.Equals(Activator.CreateInstance(type)))
-            {
-                return;
-            }
-
-            var index = 0;
-            foreach (var item in list)
-            {
-                Walk(content, missing, $"{path}[{index++}]", item, depth + 1);
-            }
-
-            return;
-        }
-
-        if (type.IsPrimitive || type.IsEnum || type.Namespace?.StartsWith("System", StringComparison.Ordinal) == true)
-        {
-            return;
-        }
-
-        foreach (var property in type.GetProperties(BindingFlags.Instance | BindingFlags.Public))
-        {
-            if (property.GetIndexParameters().Length > 0 || (depth == 0 && property.Name == "Id"))
-            {
-                continue;
-            }
-
-            var name = JsonNamingPolicy.CamelCase.ConvertName(property.Name);
-            Walk(content, missing, depth == 0 ? name : $"{path}.{name}", property.GetValue(value), depth + 1);
         }
     }
 }

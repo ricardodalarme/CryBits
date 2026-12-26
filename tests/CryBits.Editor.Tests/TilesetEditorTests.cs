@@ -110,8 +110,8 @@ public sealed class TilesetEditorTests
         module.SelectAsset(EditorTestData.TextureId);
         Assert.NotNull(module.SelectedAsset);
         Assert.NotEmpty(module.Usages);
-        Assert.Contains(AssetUsageKind.MapPalette, module.UsageKinds);
-        Assert.Contains(AssetUsageKind.TilesetTexture, module.UsageKinds);
+        Assert.Contains("map", module.UsageKinds);
+        Assert.Contains("tileset", module.UsageKinds);
     }
 
     [Fact]

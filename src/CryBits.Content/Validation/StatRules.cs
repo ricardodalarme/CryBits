@@ -225,17 +225,6 @@ internal static class StatRules
                     source);
             }
 
-            foreach (var category in definition.Categories)
-            {
-                if (!context.Definitions.ItemCategories.TryGet(category, out _))
-                {
-                    context.Error(
-                        ValidationCodes.InvalidDefinition,
-                        FormattableString.Invariant(
-                            $"The equipment slot '{definition.Key}' names an item category that does not exist."),
-                        source);
-                }
-            }
         }
     }
 
@@ -260,14 +249,6 @@ internal static class StatRules
                     context.Error(
                         ValidationCodes.InvalidDefinition,
                         FormattableString.Invariant($"The item category '{definition.Key}' cannot be its own parent."),
-                        source);
-                }
-                else if (!context.Definitions.ItemCategories.TryGet(parent, out _))
-                {
-                    context.Error(
-                        ValidationCodes.InvalidDefinition,
-                        FormattableString.Invariant(
-                            $"The item category '{definition.Key}' names a parent category that does not exist."),
                         source);
                 }
                 else if (ItemCategoryRules.HasCycle(context.Definitions, definition.Id))
@@ -335,14 +316,7 @@ internal static class StatRules
             ValidateResistances(context, definition.Resistances, source);
             if (definition.EquipSlotId is { } slot)
             {
-                if (!context.Definitions.EquipmentSlots.TryGet(slot, out var slotDefinition))
-                {
-                    context.Error(
-                        ValidationCodes.InvalidDefinition,
-                        FormattableString.Invariant($"The item names an equipment slot that does not exist."),
-                        source);
-                }
-                else if (slotDefinition is not null
+                if (context.Definitions.EquipmentSlots.TryGet(slot, out var slotDefinition)
                     && !ItemCategoryRules.Fits(context.Definitions, slotDefinition.Categories, definition.Category))
                 {
                     context.Error(
@@ -350,30 +324,6 @@ internal static class StatRules
                         "The item category does not fit its equipment slot's categories.",
                         source);
                 }
-            }
-
-            if (definition.Category is { } category && !context.Definitions.ItemCategories.TryGet(category, out _))
-            {
-                context.Error(
-                    ValidationCodes.InvalidDefinition,
-                    "The item names an item category that does not exist.",
-                    source);
-            }
-
-            if (definition.Rarity is { } rarity && !context.Definitions.Rarities.TryGet(rarity, out _))
-            {
-                context.Error(
-                    ValidationCodes.InvalidDefinition,
-                    "The item names a rarity that does not exist.",
-                    source);
-            }
-
-            if (definition.DamageType is { } damageType && !context.Definitions.DamageTypes.TryGet(damageType, out _))
-            {
-                context.Error(
-                    ValidationCodes.InvalidDefinition,
-                    "The item names a damage type that does not exist.",
-                    source);
             }
 
             foreach (var modifier in definition.StatModifiers)
@@ -430,14 +380,6 @@ internal static class StatRules
     {
         foreach (var resistance in resistances)
         {
-            if (!context.Definitions.DamageTypes.TryGet(resistance.Type, out _))
-            {
-                context.Error(
-                    ValidationCodes.InvalidDefinition,
-                    "A resistance names a damage type that does not exist.",
-                    source);
-            }
-
             if (!resistance.IsValid)
             {
                 context.Error(
