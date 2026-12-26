@@ -242,16 +242,15 @@ public sealed class RpgServer : IServerModule
                     Require<TradeRegistry>(services),
                     Optional<IItemHistoryJournal>(services),
                     Optional<IGameDay>(services),
-                    Optional<ZoneCopy>(services)),
-                name: SystemNames.Events),
+                    Optional<ZoneCopy>(services))),
             static s => s.AddSystem(
-                services => new EventTriggerSystem(Optional<VariableStore>(services)), name: SystemNames.EventTriggers),
+                services => new EventTriggerSystem(Optional<VariableStore>(services))),
             static s => s.AddSystem(
                 services => new CombatSystem(Require<PartyRegistry>(services), Optional<VariableStore>(services))),
             static s => s.Game.AddServer<SpellsServer>(),
             static s => s.AddSystem<AggroSystem>(),
             static s => s.AddSystem<NpcBrainSystem>(),
-            static s => s.AddSystem<ThreatSystem>(name: SystemNames.Threat),
+            static s => s.AddSystem<ThreatSystem>(),
             static s => s.AddSystem<VitalsRegenSystem>(),
             static s => s.AddSystem<CustomVitalsSystem>(),
             static s => s.AddSystem<HotbarSystem>(),
@@ -274,8 +273,7 @@ public sealed class RpgServer : IServerModule
                     Optional<EffectHandlerRegistry>(services),
                     variables: Optional<VariableStore>(services),
                     parties: Require<PartyRegistry>(services),
-                    day: Optional<IGameDay>(services)),
-                name: SystemNames.Effects),
+                    day: Optional<IGameDay>(services))),
             static s => s.AddSystem(
                 services => new EquipmentSystem(Require<TradeRegistry>(services))),
             static s => s.AddSystem(
@@ -302,7 +300,7 @@ public sealed class RpgServer : IServerModule
                 services => new ChatSystem(
                     Optional<IChatModerationQuery>(services),
                     Optional<IChatRoutingQuery>(services))),
-            static s => s.AddSystem<CryBits.Simulation.Chat.EmoteSystem>(name: SystemNames.Emotes),
+            static s => s.AddSystem<CryBits.Simulation.Chat.EmoteSystem>(),
             static s => s.AddSystem(
                 services => new GroundItemSystem(
                     Require<TradeRegistry>(services),
@@ -319,20 +317,17 @@ public sealed class RpgServer : IServerModule
             static s => s.AddSystem(
                 services => new DeathSystem(Require<PartyRegistry>(services), Optional<VariableStore>(services))),
             static s => s.AddSystem(
-                services => new PartySystem(Require<PartyRegistry>(services)),
-                name: SystemNames.Party),
+                services => new PartySystem(Require<PartyRegistry>(services))),
             static s => s.AddSystem(
                 services => new TradeSystem(
                     Require<TradeRegistry>(services),
-                    Optional<IItemHistoryJournal>(services)),
-                name: SystemNames.Trade),
+                    Optional<IItemHistoryJournal>(services))),
             static s => s.AddSystem(
                 services => new CharacterSnapshotSystem(
                     Require<ICharacterSnapshotSink>(services),
                     Require<PartyRegistry>(services),
                     OptionalValue<CharacterSnapshotOptions>(services),
-                    variables: Optional<VariableStore>(services)),
-                name: SystemNames.CharacterSnapshot),
+                    variables: Optional<VariableStore>(services))),
         ];
 
         // What each feature receives and tells.

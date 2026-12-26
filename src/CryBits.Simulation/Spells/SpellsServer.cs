@@ -18,8 +18,7 @@ public sealed class SpellsServer : IServerModule
                 Find<PartyRegistry>(services),
                 Find<VariableStore>(services),
                 Find<TradeRegistry>(services),
-                Find<IGameDay>(services)),
-            name: SystemNames.Spells);
+                Find<IGameDay>(services)));
     }
 
     private static T? Find<T>(IServiceProvider services)

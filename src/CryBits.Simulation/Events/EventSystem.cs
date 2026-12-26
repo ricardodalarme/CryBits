@@ -48,6 +48,7 @@ namespace CryBits.Simulation.Events;
 /// them, the event steps back and can be used again. A player runs one event at a time.
 /// </remarks>
 [System(
+    Name = "rpg.events",
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(EventViews),
@@ -71,8 +72,8 @@ namespace CryBits.Simulation.Events;
         typeof(EventViews), typeof(Position), typeof(ShopSession), typeof(HiddenNpcs), typeof(QuestLog),
         typeof(InventoryState), typeof(Appearance), typeof(NameStyle), typeof(TextValues),
     ],
-    RunsAfter = [SystemNames.MapArea, SystemNames.Dialogue, SystemNames.Combat, SystemNames.CustomVitals, SystemNames.LevelRewards],
-    Before = [typeof(EffectSystem)],
+    RunsAfter = ["rpg.map_area", "rpg.dialogue", "rpg.combat", "rpg.custom_vitals", "rpg.level_rewards"],
+    RunsBefore = ["rpg.effects"],
     Cadence = 1)]
 public sealed partial class EventSystem : ISystem
 {

@@ -26,13 +26,13 @@ namespace CryBits.Simulation.Events;
 /// character already is when an event is first added counts as no change.
 /// </remarks>
 [System(
+    Name = "rpg.event_triggers",
     Phase = SystemPhase.GlobalDomain,
     Reads = [
         typeof(EventViews), typeof(VitalPools), typeof(ProgressionState), typeof(InventoryState),
         typeof(EquipmentState), typeof(QuestLog), typeof(NpcState),
     ],
-    After = [typeof(TradeSystem)],
-    RunsAfter = [SystemNames.Quests],
+    RunsAfter = ["rpg.quests", "rpg.trade"],
     Cadence = 1)]
 public sealed class EventTriggerSystem : ISystem
 {

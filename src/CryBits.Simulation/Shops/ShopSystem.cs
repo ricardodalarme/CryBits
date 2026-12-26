@@ -60,7 +60,7 @@ namespace CryBits.Simulation.Shops;
 /// </para>
 /// </remarks>
 [System(
-    Name = SystemNames.Shops,
+    Name = "rpg.shops",
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(ShopSession),
@@ -71,7 +71,7 @@ namespace CryBits.Simulation.Shops;
         typeof(VitalPools),
     ],
     Writes = [typeof(InventoryState), typeof(ShopSession)],
-    RunsAfter = [SystemNames.Equipment],
+    RunsAfter = ["rpg.equipment"],
     Cadence = 1)]
 public sealed class ShopSystem : ISystem
 {

@@ -41,6 +41,7 @@ namespace CryBits.Simulation.Spells;
 /// of at most a quarter tile, so none passes through a wall or a character.
 /// </remarks>
 [System(
+    Name = "rpg.spells",
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(NpcMind),
@@ -67,9 +68,8 @@ namespace CryBits.Simulation.Spells;
         typeof(HotbarState),
         typeof(InventoryState),
     ],
-    RunsAfter = [SystemNames.Movement, SystemNames.Combat, SystemNames.Statuses],
-    Before = [typeof(EffectSystem)],
-    RunsBefore = [SystemNames.VitalsRegen, SystemNames.CustomVitals],
+    RunsAfter = ["rpg.movement", "rpg.combat", "rpg.statuses"],
+    RunsBefore = ["rpg.vitals_regen", "rpg.custom_vitals", "rpg.effects"],
     Cadence = 1)]
 [Handles(typeof(CastSpell))]
 [Handles(typeof(BindSpell))]

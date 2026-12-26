@@ -66,7 +66,7 @@ namespace CryBits.Simulation.Spawning;
 /// </para>
 /// </remarks>
 [System(
-    Name = SystemNames.NpcSpawn,
+    Name = "rpg.npc_spawn",
     Phase = SystemPhase.GlobalDomain,
     Reads = [typeof(NpcState), typeof(Position), typeof(Spawn)],
     Writes = [
@@ -83,7 +83,7 @@ namespace CryBits.Simulation.Spawning;
         typeof(Spawn),
         typeof(PlayerProfile),
     ],
-    RunsAfter = [SystemNames.GroundItems],
+    RunsAfter = ["rpg.ground_items"],
     Cadence = 1)]
 public sealed class NpcSpawnSystem : ISystem
 {

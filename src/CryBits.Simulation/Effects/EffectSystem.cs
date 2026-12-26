@@ -58,7 +58,7 @@ namespace CryBits.Simulation.Effects;
 /// <para>
 /// <b>Ordering for producers.</b> Any system that adds <see cref="EffectRequest"/> values in
 /// <see cref="SystemPhase.Simulation"/> must be explicitly ordered before this system, either with
-/// <c>Before = [typeof(EffectSystem)]</c> or by the graph's declared ordering path. Effects added by a
+/// <c>RunsBefore = ["rpg.effects"]</c> or by the graph's declared ordering path. Effects added by a
 /// later system wait the tick and apply with the next tick's requests. Module handlers that write module
 /// components declare those writes in <see cref="EffectHandlerRegistry.Register{TEffect}"/>, and
 /// <see cref="CreateDescriptor"/> merges them into the system's declared writes before the graph
@@ -77,6 +77,7 @@ namespace CryBits.Simulation.Effects;
 /// </para>
 /// </remarks>
 [System(
+    Name = "rpg.effects",
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(Position),
@@ -110,8 +111,8 @@ namespace CryBits.Simulation.Effects;
         typeof(PendingLevelReward),
         typeof(Spellbook),
     ],
-    After = [typeof(DialogueSystem)],
-    Before = [typeof(ChatSystem)],
+    RunsAfter = ["rpg.dialogue"],
+    RunsBefore = ["rpg.chat"],
     Cadence = 1)]
 public sealed class EffectSystem : ISystem
 {

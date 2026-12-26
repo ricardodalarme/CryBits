@@ -66,7 +66,7 @@ namespace CryBits.Simulation.GroundItems;
 /// </para>
 /// </remarks>
 [System(
-    Name = SystemNames.GroundItems,
+    Name = "rpg.ground_items",
     Phase = SystemPhase.GlobalDomain,
     Reads = [
         typeof(Position),

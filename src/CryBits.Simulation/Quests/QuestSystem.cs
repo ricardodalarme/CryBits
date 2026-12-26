@@ -15,11 +15,11 @@ namespace CryBits.Simulation.Quests;
 
 /// <summary>Counts defeated NPCs towards the quests of the killer and of the killer's party on the same map.</summary>
 [System(
-    Name = SystemNames.Quests,
+    Name = "rpg.quests",
     Phase = SystemPhase.GlobalDomain,
     Reads = [typeof(QuestLog), typeof(NpcState), typeof(CryBits.Contracts.Spawning.Spawn), typeof(Position), typeof(VitalPools)],
     Writes = [typeof(QuestLog)],
-    RunsAfter = [SystemNames.GroundItems, SystemNames.NpcSpawn],
+    RunsAfter = ["rpg.ground_items", "rpg.npc_spawn"],
     Cadence = 1)]
 public sealed class QuestSystem : ISystem
 {

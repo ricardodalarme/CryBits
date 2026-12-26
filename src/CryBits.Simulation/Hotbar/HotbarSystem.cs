@@ -47,7 +47,7 @@ namespace CryBits.Simulation.Hotbar;
 /// </para>
 /// </remarks>
 [System(
-    Name = SystemNames.Hotbar,
+    Name = "rpg.hotbar",
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(HotbarState),
@@ -56,8 +56,8 @@ namespace CryBits.Simulation.Hotbar;
         typeof(VitalPools),
     ],
     Writes = [typeof(HotbarState)],
-    RunsAfter = [SystemNames.VitalsRegen],
-    RunsBefore = [SystemNames.Inventory],
+    RunsAfter = ["rpg.vitals_regen"],
+    RunsBefore = ["rpg.inventory"],
     Cadence = 1)]
 public sealed class HotbarSystem : ISystem
 {

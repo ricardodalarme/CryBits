@@ -38,7 +38,7 @@ namespace CryBits.Simulation.Dialogues;
 /// with a shop and no conversation opens it at once.
 /// </remarks>
 [System(
-    Name = SystemNames.Dialogue,
+    Name = "rpg.dialogue",
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(DialogueSession),
@@ -62,8 +62,8 @@ namespace CryBits.Simulation.Dialogues;
         typeof(InventoryState),
         typeof(ShopSession),
     ],
-    RunsAfter = [SystemNames.Shops],
-    RunsBefore = [SystemNames.Chat],
+    RunsAfter = ["rpg.shops"],
+    RunsBefore = ["rpg.chat"],
     Cadence = 1)]
 public sealed class DialogueSystem : ISystem
 {

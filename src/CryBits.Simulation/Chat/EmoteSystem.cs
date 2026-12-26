@@ -14,14 +14,14 @@ namespace CryBits.Simulation.Chat;
 /// Starts the animation a player names in the chat, and ends it when they move, attack, cast or die.
 /// </summary>
 [System(
+    Name = "rpg.emotes",
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(MovementState), typeof(VitalPools), typeof(Casting), typeof(AttackState),
         typeof(PlayerProfile), typeof(Appearance),
     ],
     Writes = [typeof(Emote)],
-    After = [typeof(ChatSystem)],
-    RunsAfter = [SystemNames.Movement, SystemNames.Combat],
+    RunsAfter = ["rpg.movement", "rpg.combat", "rpg.chat"],
     Cadence = 1)]
 public sealed class EmoteSystem : ISystem
 {

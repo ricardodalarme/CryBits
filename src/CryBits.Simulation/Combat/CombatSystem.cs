@@ -51,7 +51,7 @@ namespace CryBits.Simulation.Combat;
 /// </para>
 /// </remarks>
 [System(
-    Name = SystemNames.Combat,
+    Name = "rpg.combat",
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(NpcMind),
@@ -68,7 +68,7 @@ namespace CryBits.Simulation.Combat;
         typeof(Casting),
     ],
     Writes = [typeof(VitalPools), typeof(AttackState), typeof(Position), typeof(ActiveStatuses), typeof(Casting)],
-    RunsAfter = [SystemNames.Movement],
+    RunsAfter = ["rpg.movement"],
     Cadence = 1)]
 public sealed class CombatSystem : ISystem
 {

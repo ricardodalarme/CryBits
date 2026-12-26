@@ -10,10 +10,11 @@ namespace CryBits.Simulation.Ai;
 
 /// <summary>Makes an NPC angry at whoever hurt it, so it can answer from farther than it can see.</summary>
 [System(
+    Name = "rpg.threat",
     Phase = SystemPhase.PostSimulation,
     Reads = [typeof(NpcState), typeof(Position), typeof(NpcMind), typeof(PlayerProfile)],
     Writes = [typeof(NpcMind)],
-    RunsAfter = [SystemNames.NpcRespawn],
+    RunsAfter = ["rpg.npc_respawn"],
     Cadence = 1)]
 public sealed class ThreatSystem : ISystem
 {

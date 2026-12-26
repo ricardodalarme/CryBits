@@ -66,6 +66,7 @@ namespace CryBits.Simulation.Trade;
 /// </para>
 /// </remarks>
 [System(
+    Name = "rpg.trade",
     Phase = SystemPhase.GlobalDomain,
     Reads = [
         typeof(AttackState),
@@ -77,7 +78,7 @@ namespace CryBits.Simulation.Trade;
         typeof(ZoneTransfer),
     ],
     Writes = [typeof(InventoryState)],
-    After = [typeof(GroundItemSystem), typeof(NpcSpawnSystem)],
+    RunsAfter = ["rpg.ground_items", "rpg.npc_spawn"],
     Cadence = 1)]
 public sealed class TradeSystem : ISystem
 {

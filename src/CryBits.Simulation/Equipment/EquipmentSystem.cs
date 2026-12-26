@@ -54,7 +54,7 @@ namespace CryBits.Simulation.Equipment;
 /// </para>
 /// </remarks>
 [System(
-    Name = SystemNames.Equipment,
+    Name = "rpg.equipment",
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(InventoryState),
@@ -65,7 +65,7 @@ namespace CryBits.Simulation.Equipment;
         typeof(AttackState),
     ],
     Writes = [typeof(InventoryState), typeof(EquipmentState), typeof(VitalPools)],
-    RunsAfter = [SystemNames.Inventory],
+    RunsAfter = ["rpg.inventory"],
     Cadence = 1)]
 public sealed class EquipmentSystem : ISystem
 {

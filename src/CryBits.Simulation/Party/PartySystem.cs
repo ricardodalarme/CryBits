@@ -46,6 +46,7 @@ namespace CryBits.Simulation.Party;
 /// </para>
 /// </remarks>
 [System(
+    Name = "rpg.party",
     Phase = SystemPhase.GlobalDomain,
     Reads = [
         typeof(PlayerProfile),
@@ -54,7 +55,7 @@ namespace CryBits.Simulation.Party;
         typeof(ZoneTransfer),
     ],
     Writes = [],
-    After = [typeof(GroundItemSystem), typeof(NpcSpawnSystem)],
+    RunsAfter = ["rpg.ground_items", "rpg.npc_spawn"],
     Cadence = 1)]
 public sealed class PartySystem : ISystem
 {

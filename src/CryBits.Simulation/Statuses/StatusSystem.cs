@@ -22,7 +22,7 @@ namespace CryBits.Simulation.Statuses;
 /// expires timed statuses, fires periodic damage/healing pulses, and cleans up expired DR windows.
 /// </summary>
 [System(
-    Name = SystemNames.Statuses,
+    Name = "rpg.statuses",
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(NpcMind),
@@ -41,7 +41,7 @@ namespace CryBits.Simulation.Statuses;
         typeof(VitalPools),
         typeof(AttackState),
     ],
-    RunsBefore = [SystemNames.Movement, SystemNames.Aggro, SystemNames.NpcBrain],
+    RunsBefore = ["rpg.movement", "rpg.aggro", "rpg.npc_brain"],
     Cadence = 1)]
 public sealed class StatusSystem : ISystem
 {

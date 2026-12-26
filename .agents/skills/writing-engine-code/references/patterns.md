@@ -50,7 +50,7 @@ write.Value = vitals with { Hp = hp };
     Phase = SystemPhase.Simulation,
     Reads = [typeof(Position), typeof(Combat)],
     Writes = [typeof(Vitals)],
-    After = [typeof(MovementSystem)])]
+    RunsAfter = ["rpg.movement"])]
 public sealed class CombatSystem : ISystem
 {
     public void Execute(in SystemContext context) { }

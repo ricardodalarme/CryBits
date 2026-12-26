@@ -24,7 +24,7 @@ namespace CryBits.Simulation.Scheduling;
 ///     Phase = SystemPhase.Simulation,
 ///     Reads = [typeof(Position)],
 ///     Writes = [typeof(VitalPools)],
-///     After = [typeof(MovementSystem)],
+///     RunsAfter = ["rpg.movement"],
 ///     Cadence = 1)]
 /// public sealed class CombatSystem : ISystem
 /// {

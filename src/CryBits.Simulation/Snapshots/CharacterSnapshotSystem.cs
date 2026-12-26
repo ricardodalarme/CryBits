@@ -542,6 +542,7 @@ public readonly record struct CharacterSnapshotOptions
 /// </para>
 /// </remarks>
 [System(
+    Name = "rpg.character_snapshot",
     Phase = SystemPhase.Persistence,
     Reads = [
         typeof(Position),

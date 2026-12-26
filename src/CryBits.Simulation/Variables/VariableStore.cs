@@ -72,7 +72,7 @@ public readonly record struct VariableChange(
 public sealed class VariableStore
 {
     /// <summary>The <see cref="ModuleSaveSection.Name"/> used to persist character variables.</summary>
-    public const string CharacterSectionName = SystemNames.Variables;
+    public const string CharacterSectionName = "rpg.variables";
 
     /// <summary>
     /// The maximum number of variables stored per owner, not counting what the engine keeps about maps.
