@@ -6,6 +6,7 @@ using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Requests;
 
 namespace CryBits.Simulation.Effects;
 

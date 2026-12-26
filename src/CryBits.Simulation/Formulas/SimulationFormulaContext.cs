@@ -3,7 +3,6 @@ using CryBits.Contracts.Characters;
 using CryBits.Contracts.Equipment;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Spawning;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Party;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Formulas;
@@ -13,6 +12,7 @@ using CryBits.Core.Time;
 using CryBits.Simulation.Ecs;
 using CryBits.Contracts.Progression;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Vitals;
 
 namespace CryBits.Simulation.Formulas;
 

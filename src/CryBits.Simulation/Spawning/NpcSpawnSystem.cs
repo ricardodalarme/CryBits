@@ -1,7 +1,6 @@
 using CryBits.Contracts.Ai;
 using CryBits.Contracts.Characters;
 using CryBits.Contracts.Movement;
-using CryBits.Simulation.Common;
 using CryBits.Contracts.Spells;
 using CryBits.Simulation.Zones;
 using CryBits.Content.Catalogs;
@@ -17,6 +16,7 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Contracts.Combat;
 using CryBits.Contracts.Spawning;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Movement;
 
 namespace CryBits.Simulation.Spawning;
 

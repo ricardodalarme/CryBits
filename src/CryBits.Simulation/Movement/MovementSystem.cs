@@ -4,7 +4,6 @@ using CryBits.Contracts.Common;
 using CryBits.Contracts.Maps;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Statuses;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Party;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
@@ -17,6 +16,9 @@ using CryBits.Contracts.Movement.Free;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Formulas;
+using CryBits.Simulation.Statuses;
 
 namespace CryBits.Simulation.Movement;
 

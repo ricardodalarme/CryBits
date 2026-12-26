@@ -5,7 +5,6 @@ using CryBits.Contracts.Dialogues;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Shops;
 using CryBits.Contracts.Statuses;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Party;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -14,6 +13,8 @@ using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
 using CryBits.Contracts.Combat;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Requests;
+using CryBits.Simulation.Vitals;
 
 namespace CryBits.Simulation.Statuses;
 

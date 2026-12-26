@@ -2,7 +2,6 @@ using CryBits.Contracts.Characters;
 using CryBits.Contracts.Chat;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
-using CryBits.Simulation.Common;
 using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;

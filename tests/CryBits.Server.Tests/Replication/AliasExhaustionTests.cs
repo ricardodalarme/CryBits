@@ -108,7 +108,7 @@ public sealed class AliasExhaustionTests
 
         var decoder = new GameplayCommandMessageDecoder(
             manager,
-            new ModuleCommandDecoder(CryBits.Simulation.Modules.RpgServer.CreateDefaultGame()));
+            new ModuleCommandDecoder(CryBits.Simulation.Registration.RpgServer.CreateDefaultGame()));
         var frame = new CryBits.Server.Ingress.CommandFrame(
             session,
             zone.Id,

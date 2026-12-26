@@ -9,7 +9,6 @@ using CryBits.Contracts.Maps;
 using CryBits.Contracts.Progression;
 using CryBits.Contracts.Shops;
 using CryBits.Contracts.Statuses;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Party;
 using CryBits.Simulation.Spells;
 using CryBits.Contracts.Spells;
@@ -29,6 +28,8 @@ using CryBits.Contracts.Movement;
 using CryBits.Contracts.Vitals;
 using CryBits.Simulation.Chat;
 using CryBits.Simulation.Dialogues;
+using CryBits.Simulation.Inventory;
+using CryBits.Simulation.Requests;
 
 namespace CryBits.Simulation.Effects;
 

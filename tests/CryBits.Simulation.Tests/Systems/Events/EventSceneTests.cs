@@ -3,7 +3,6 @@ using CryBits.Contracts.Characters;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Quests;
 using CryBits.Contracts.Shops;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Events;
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
@@ -17,6 +16,7 @@ using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Dialogues;
+using CryBits.Simulation.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Events;
 

@@ -3,7 +3,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
-namespace CryBits.Simulation.Common;
+namespace CryBits.Simulation.Inventory;
 
 /// <summary>
 /// The structured failure of one atomic inventory operation.

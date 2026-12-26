@@ -1,12 +1,12 @@
 using CryBits.Contracts.Equipment;
 using CryBits.Contracts.Inventory;
 using CryBits.Contracts.Trade;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.History;
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Simulation.Inventory;
 
 namespace CryBits.Simulation.Trade;
 

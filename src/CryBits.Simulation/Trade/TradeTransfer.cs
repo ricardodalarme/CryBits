@@ -1,8 +1,8 @@
 using CryBits.Contracts.Inventory;
-using CryBits.Simulation.Common;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
+using CryBits.Simulation.Inventory;
 
 namespace CryBits.Simulation.Trade;
 

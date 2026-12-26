@@ -1,7 +1,6 @@
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Maps;
 using CryBits.Contracts.Movement;
-using CryBits.Simulation.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

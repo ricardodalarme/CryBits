@@ -59,6 +59,7 @@ using CryBits.Simulation.Zones;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Requests;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -72,7 +73,7 @@ public sealed class ProductionZoneLayoutTests
     private static TickEventAccumulator Captured()
     {
         var batch = new TickEventAccumulator();
-        new CryBits.Server.Replication.ModuleEventDispatcher(CryBits.Simulation.Modules.RpgServer.CreateDefaultGame())
+        new CryBits.Server.Replication.ModuleEventDispatcher(CryBits.Simulation.Registration.RpgServer.CreateDefaultGame())
             .RegisterCaptures(batch);
         return batch;
     }

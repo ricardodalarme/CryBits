@@ -3,7 +3,6 @@ using CryBits.Contracts.Maps;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Spawning;
 using CryBits.Contracts.Statuses;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Spells;
 using CryBits.Contracts.Spells;
 using System.Collections.Immutable;
@@ -17,6 +16,9 @@ using CryBits.Core.Math;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Chat;
+using CryBits.Simulation.Combat;
+using CryBits.Simulation.Statuses;
 
 namespace CryBits.Simulation.Ai;
 
@@ -288,7 +290,7 @@ public sealed class NpcBrainSystem : ISystem
 
                 case BehaviorDo.Summon:
                     if (!focus.IsNone && rule.Npc is { } helper
-                        && CryBits.Simulation.Common.NpcKit.Helpers(world, helper, position.Map) < rule.Amount)
+                        && CryBits.Simulation.Spawning.NpcKit.Helpers(world, helper, position.Map) < rule.Amount)
                     {
                         // The spawn system sees the wait that started this tick and brings the helpers.
                         Rest(context, world, handle, rule, index);
@@ -349,7 +351,7 @@ public sealed class NpcBrainSystem : ISystem
     }
 
     private static bool IsNight(in SystemContext context) =>
-        context.Content.Rules.Clock.IsNight(Common.WorldTime.Minute(context));
+        context.Content.Rules.Clock.IsNight(WorldTime.Minute(context));
 
     private static void Remember(World world, EntityHandle handle, in Choice chosen)
     {
@@ -481,7 +483,7 @@ public sealed class NpcBrainSystem : ISystem
         }
 
         using var write = world.Write<NpcMind>(handle);
-        write.Value = write.Value.Resting(index, CryBits.Simulation.Common.NpcKit.RestUntil(context, rule));
+        write.Value = write.Value.Resting(index, CryBits.Simulation.Spawning.NpcKit.RestUntil(context, rule));
     }
 
     private static void Recover(World world, EntityHandle handle)

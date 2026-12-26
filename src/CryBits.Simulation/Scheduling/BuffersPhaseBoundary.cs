@@ -1,7 +1,9 @@
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 
-namespace CryBits.Simulation.Buffers;
+using CryBits.Simulation.Buffers;
+
+namespace CryBits.Simulation.Scheduling;
 
 /// <summary>
 /// The scheduler phase boundary that owns the command, event, and structural buffers of one zone.

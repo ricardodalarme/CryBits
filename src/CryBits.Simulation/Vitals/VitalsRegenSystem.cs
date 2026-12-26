@@ -1,7 +1,6 @@
 using CryBits.Contracts.Ai;
 using CryBits.Contracts.Characters;
 using CryBits.Contracts.Maps;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Scheduling;
 using CryBits.Contracts.Vitals;
 

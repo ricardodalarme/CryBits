@@ -14,7 +14,6 @@ using CryBits.Contracts.Quests;
 using CryBits.Contracts.Spawning;
 using CryBits.Contracts.Statuses;
 using CryBits.Contracts.Vitals;
-using CryBits.Simulation.Common;
 using CryBits.Contracts.Events;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
@@ -22,6 +21,7 @@ using CryBits.Networking.Snapshots;
 using CryBits.Contracts.Modules;
 using CryBits.Simulation.Zones;
 using CryBits.Content.Definitions;
+using CryBits.Simulation.Vitals;
 
 namespace CryBits.Server.Replication;
 

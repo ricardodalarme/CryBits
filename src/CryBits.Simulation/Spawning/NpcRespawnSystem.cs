@@ -3,7 +3,6 @@ using CryBits.Contracts.Characters;
 using CryBits.Contracts.Maps;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Spawning;
-using CryBits.Simulation.Common;
 using CryBits.Contracts.Spells;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
@@ -15,6 +14,7 @@ using CryBits.Contracts.Movement.Collision;
 using CryBits.Simulation.Scheduling;
 using CryBits.Contracts.Combat;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Movement;
 
 namespace CryBits.Simulation.Spawning;
 
@@ -143,7 +143,7 @@ public sealed class NpcRespawnSystem : ISystem
         TilePosition tile)
     {
         // The placement decides again which kind appears, and the kind which version.
-        var night = context.Content.Rules.Clock.IsNight(Common.WorldTime.Minute(context));
+        var night = context.Content.Rules.Clock.IsNight(WorldTime.Minute(context));
         var kind = !world.Has<Spawn>(handle)
             ? npc.Definition
             : Placement(context, spawnMap, npc) is { } placement

@@ -2,7 +2,6 @@ using CryBits.Contracts.Characters;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Equipment;
 using CryBits.Contracts.Inventory;
-using CryBits.Simulation.Common;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -11,6 +10,8 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Contracts.Combat;
 using CryBits.Contracts.Progression;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Inventory;
+using CryBits.Simulation.Vitals;
 
 namespace CryBits.Simulation.Equipment;
 

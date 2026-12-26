@@ -2,7 +2,6 @@ using CryBits.Contracts.Common;
 using CryBits.Contracts.Equipment;
 using CryBits.Contracts.Hotbar;
 using CryBits.Contracts.Inventory;
-using CryBits.Simulation.Common;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;

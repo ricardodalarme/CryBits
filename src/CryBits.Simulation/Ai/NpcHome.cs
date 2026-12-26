@@ -5,8 +5,9 @@ using CryBits.Core.Math;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Core.Ids;
+using CryBits.Simulation.Spawning;
 
-namespace CryBits.Simulation.Common;
+namespace CryBits.Simulation.Ai;
 
 /// <summary>Where an NPC belongs at this time of day.</summary>
 internal static class NpcHome
@@ -28,7 +29,7 @@ internal static class NpcHome
     /// <summary>The night tile of its placement by night, else the tile it appeared on.</summary>
     internal static TilePosition Tile(in SystemContext context, World world, EntityHandle npc) =>
         Placement(context, world, npc)?.NightPosition is { } night
-        && context.Content.Rules.Clock.IsNight(Common.WorldTime.Minute(context))
+        && context.Content.Rules.Clock.IsNight(WorldTime.Minute(context))
             ? night
             : world.Read<Spawn>(npc).SpawnTile;
 }

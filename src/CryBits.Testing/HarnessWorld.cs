@@ -35,6 +35,7 @@ using CryBits.Simulation.Zones;
 using System.Collections.Immutable;
 using System.Globalization;
 using CryBits.Content.Definitions;
+using CryBits.Simulation.Registration;
 
 namespace CryBits.Testing;
 

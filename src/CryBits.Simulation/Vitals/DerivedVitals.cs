@@ -5,7 +5,7 @@ using CryBits.Content.Definitions;
 using CryBits.Contracts.Progression;
 using CryBits.Contracts.Vitals;
 
-namespace CryBits.Simulation.Common;
+namespace CryBits.Simulation.Vitals;
 
 /// <summary>
 /// Derives the maximum vital pool of a character from its class, allocated attributes, and equipment.

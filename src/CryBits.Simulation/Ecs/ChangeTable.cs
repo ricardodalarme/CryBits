@@ -5,7 +5,9 @@ using CryBits.Simulation.Ecs;
 using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 
-namespace CryBits.Simulation.Snapshots;
+using CryBits.Simulation.Snapshots;
+
+namespace CryBits.Simulation.Ecs;
 
 /// <summary>One entity's changed components in one committed tick.</summary>
 /// <param name="Handle">The entity.</param>

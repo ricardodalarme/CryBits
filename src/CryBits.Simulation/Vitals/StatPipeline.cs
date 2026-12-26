@@ -2,7 +2,7 @@ using CryBits.Contracts.Equipment;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 
-namespace CryBits.Simulation.Common;
+namespace CryBits.Simulation.Vitals;
 
 /// <summary>Where a stat change came from.</summary>
 public enum StatChangeSource : byte

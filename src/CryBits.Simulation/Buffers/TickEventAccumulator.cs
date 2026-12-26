@@ -1,3 +1,5 @@
+using CryBits.Simulation.Scheduling;
+
 namespace CryBits.Simulation.Buffers;
 
 /// <summary>

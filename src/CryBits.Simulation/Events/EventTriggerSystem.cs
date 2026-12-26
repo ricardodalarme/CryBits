@@ -3,7 +3,6 @@ using CryBits.Contracts.Death;
 using CryBits.Contracts.Equipment;
 using CryBits.Contracts.Inventory;
 using CryBits.Contracts.Quests;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Trade;
 using System.Globalization;
 using CryBits.Content.Catalogs;

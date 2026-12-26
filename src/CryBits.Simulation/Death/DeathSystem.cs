@@ -8,7 +8,6 @@ using CryBits.Contracts.Movement;
 using CryBits.Contracts.Progression;
 using CryBits.Contracts.Spawning;
 using CryBits.Contracts.Vitals;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Party;
 using CryBits.Content.Maps;
 using CryBits.Content.Catalogs;
@@ -24,6 +23,9 @@ using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
+using CryBits.Simulation.Movement;
+using CryBits.Simulation.Spawning;
+using CryBits.Simulation.Vitals;
 
 namespace CryBits.Simulation.Death;
 

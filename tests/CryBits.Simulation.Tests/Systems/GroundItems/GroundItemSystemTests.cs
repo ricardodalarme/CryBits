@@ -5,7 +5,6 @@ using CryBits.Contracts.Equipment;
 using CryBits.Contracts.GroundItems;
 using CryBits.Contracts.Inventory;
 using CryBits.Contracts.Shops;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.GroundItems;
 using CryBits.Simulation.Party;
 using CryBits.Core.Determinism;
@@ -19,6 +18,7 @@ using CryBits.Simulation.Variables;
 using CryBits.Simulation.Tests.Systems.Inventory;
 using System.Collections.Immutable;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Formulas;
 
 namespace CryBits.Simulation.Tests.Systems.GroundItems;
 

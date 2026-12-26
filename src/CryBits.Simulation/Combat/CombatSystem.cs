@@ -7,7 +7,6 @@ using CryBits.Contracts.Equipment;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Shops;
 using CryBits.Contracts.Statuses;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Party;
 using CryBits.Contracts.Spells;
 using CryBits.Content.Formulas;
@@ -24,6 +23,9 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
 using CryBits.Contracts.Progression;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Movement;
+using CryBits.Simulation.Statuses;
+using CryBits.Simulation.Vitals;
 
 namespace CryBits.Simulation.Combat;
 
@@ -648,7 +650,7 @@ public sealed class CombatSystem : ISystem
         DamageResolver.ApplyToTarget(world, target, in resolved);
 
         var commands = context.Commands;
-        Action<Effects.EffectRequest>? enqueue = commands is not null ? req => commands.Add(req) : null;
+        Action<Requests.EffectRequest>? enqueue = commands is not null ? req => commands.Add(req) : null;
         StatusRules.ClearByTrigger(context.Content, world, context.Tick.Tick, attacker, StatusEndTrigger.Attack, enqueue, context.Events);
 
         var landed = resolved.Outcome is not (HitOutcome.Miss or HitOutcome.Dodge);

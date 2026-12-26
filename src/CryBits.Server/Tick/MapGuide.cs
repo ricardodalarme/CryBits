@@ -11,11 +11,11 @@ using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
 using CryBits.Server.Replication;
 using CryBits.Server.World;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Death;
 using CryBits.Simulation.Maps;
 using CryBits.Simulation.Party;
 using CryBits.Simulation.Variables;
+using CryBits.Simulation.Vitals;
 
 namespace CryBits.Server.Ticking;
 

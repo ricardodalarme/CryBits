@@ -2,12 +2,12 @@ using CryBits.Contracts.Characters;
 using CryBits.Contracts.Equipment;
 using CryBits.Contracts.Inventory;
 using CryBits.Contracts.Progression;
-using CryBits.Simulation.Common;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Tests.Systems.Inventory;
+using CryBits.Simulation.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Stats;
 

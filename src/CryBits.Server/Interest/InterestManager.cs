@@ -1,11 +1,11 @@
 using CryBits.Contracts.Movement;
-using CryBits.Simulation.Common;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Sessions;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Zones;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Vitals;
 
 namespace CryBits.Server.Interest;
 

@@ -7,7 +7,6 @@ using CryBits.Contracts.Equipment;
 using CryBits.Contracts.GroundItems;
 using CryBits.Contracts.Inventory;
 using CryBits.Contracts.Movement;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.History;
 using CryBits.Simulation.Party;
 using CryBits.Core.History;
@@ -24,6 +23,10 @@ using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Formulas;
+using CryBits.Simulation.Inventory;
+using CryBits.Simulation.Spawning;
 
 namespace CryBits.Simulation.GroundItems;
 

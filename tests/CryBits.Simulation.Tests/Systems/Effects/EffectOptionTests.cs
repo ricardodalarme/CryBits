@@ -6,6 +6,7 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Inventory;
 using CryBits.Contracts.Progression;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Requests;
 
 namespace CryBits.Simulation.Tests.Systems.Effects;
 

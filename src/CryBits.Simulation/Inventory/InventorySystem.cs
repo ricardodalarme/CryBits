@@ -7,7 +7,6 @@ using CryBits.Contracts.Movement;
 using CryBits.Contracts.Progression;
 using CryBits.Contracts.Quests;
 using CryBits.Contracts.Statuses;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.History;
 using CryBits.Simulation.Party;
 using CryBits.Core.History;
@@ -18,6 +17,9 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Formulas;
+using CryBits.Simulation.Statuses;
+using CryBits.Simulation.Vitals;
 
 namespace CryBits.Simulation.Inventory;
 
@@ -35,7 +37,7 @@ namespace CryBits.Simulation.Inventory;
 /// A consumable requires a <see cref="VitalPools"/> and an authored effect list no longer than the
 /// per-item effect limit; otherwise the use is rejected before anything is removed. When it proceeds it
 /// consumes exactly one unit and forwards its <see cref="ItemDefinition.Effects"/> to
-/// <see cref="Effects.EffectSystem"/> as <see cref="Effects.EffectRequest"/> values in the same tick.
+/// <see cref="Effects.EffectSystem"/> as <see cref="Requests.EffectRequest"/> values in the same tick.
 /// The item is removed even when a later effect is refused (for example a full inventory), because the
 /// item was already used; each effect is applied atomically by the effect system. A timed status is an
 /// ordinary effect handled there rather than a special potion duration.
@@ -366,19 +368,19 @@ public sealed class InventorySystem : ISystem
             // An item that also pays experience did something, so it is spent whatever its effects do.
             var spent = experience > 0
                 ? default
-                : new Effects.ConsumedItem(stack.Item, command.InventorySlot, command.Sequence);
+                : new Requests.ConsumedItem(stack.Item, command.InventorySlot, command.Sequence);
             if (!spent.Item.IsEmpty && updatedInventory.GetSlot(command.InventorySlot).IsEmpty)
             {
                 (_reservations as ISlotHolds)?.Hold(owner, command.InventorySlot);
             }
 
-            var action = new Effects.EffectAction(
+            var action = new Requests.EffectAction(
                 command.Sequence,
                 ConditionGate.Volatile(definition.UseConditions),
                 ConditionRandom.Seed(context, command.Actor, command.Sequence));
             for (var index = 0; index < effects.Length; index++)
             {
-                commands.Add(new Effects.EffectRequest(command.Actor, command.Actor, effects[index], 0, spent, action));
+                commands.Add(new Requests.EffectRequest(command.Actor, command.Actor, effects[index], 0, spent, action));
             }
         }
 

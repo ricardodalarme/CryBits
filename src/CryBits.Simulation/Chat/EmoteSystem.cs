@@ -1,6 +1,5 @@
 using CryBits.Contracts.Characters;
 using CryBits.Contracts.Chat;
-using CryBits.Simulation.Common;
 using CryBits.Contracts.Spells;
 using CryBits.Content.Definitions;
 using CryBits.Simulation.Scheduling;

@@ -28,6 +28,7 @@ using CryBits.Testing.Hashing;
 using CryBits.Simulation.Scheduling;
 using Mining.Server;
 using Mining.Shared;
+using CryBits.Simulation.Registration;
 
 namespace CryBits.Simulation.Tests.Modules;
 

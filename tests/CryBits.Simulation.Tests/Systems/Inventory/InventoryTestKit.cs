@@ -9,7 +9,6 @@ using CryBits.Contracts.Quests;
 using CryBits.Contracts.Shops;
 using CryBits.Simulation.Chat;
 using CryBits.Simulation.Combat;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Death;
 using CryBits.Simulation.Dialogues;
 using CryBits.Simulation.Equipment;

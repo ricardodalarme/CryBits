@@ -2,11 +2,13 @@ using CryBits.Contracts.Characters;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Inventory;
 using CryBits.Contracts.Progression;
-using CryBits.Simulation.Common;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Inventory;
+using CryBits.Simulation.Requests;
+using CryBits.Simulation.Vitals;
 
 namespace CryBits.Simulation.Progression;
 

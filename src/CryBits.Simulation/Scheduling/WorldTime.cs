@@ -1,6 +1,6 @@
 using CryBits.Simulation.Scheduling;
 
-namespace CryBits.Simulation.Common;
+namespace CryBits.Simulation.Scheduling;
 
 /// <summary>The time of day of a tick, by the clock of the rules.</summary>
 internal static class WorldTime

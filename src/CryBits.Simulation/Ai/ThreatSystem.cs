@@ -2,7 +2,6 @@ using CryBits.Contracts.Ai;
 using CryBits.Contracts.Characters;
 using CryBits.Contracts.Combat;
 using CryBits.Contracts.Movement;
-using CryBits.Simulation.Common;
 using CryBits.Content.Definitions;
 using CryBits.Simulation.Scheduling;
 

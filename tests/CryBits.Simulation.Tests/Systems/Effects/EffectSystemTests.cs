@@ -19,6 +19,7 @@ using CryBits.Simulation.Tests.Systems.Inventory;
 using CryBits.Testing.Fakes;
 using CryBits.Contracts.Progression;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Requests;
 
 namespace CryBits.Simulation.Tests.Systems.Effects;
 

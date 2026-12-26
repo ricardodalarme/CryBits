@@ -24,7 +24,7 @@ namespace CryBits.Server.Ticking;
 /// </description></item>
 /// <item><description>
 /// Run every zone sequentially, in ascending zone order: open the zone's effect scope, begin the tick,
-/// execute the zone graph through its <see cref="CryBits.Simulation.Buffers.BuffersPhaseBoundary"/>, preflight
+/// execute the zone graph through its <see cref="CryBits.Simulation.Scheduling.BuffersPhaseBoundary"/>, preflight
 /// the staged persistence effects while the tick is still open, and end the tick. The replication
 /// baseline is marked only after the tick committed its change frame and its staged effects were applied,
 /// outside the abort path.

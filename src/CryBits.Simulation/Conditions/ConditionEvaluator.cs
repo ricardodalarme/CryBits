@@ -2,7 +2,6 @@ using CryBits.Contracts.Characters;
 using CryBits.Contracts.Equipment;
 using CryBits.Contracts.Inventory;
 using CryBits.Contracts.Movement;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Party;
 using CryBits.Simulation.Quests;
 using System.Runtime.CompilerServices;
@@ -19,6 +18,7 @@ using CryBits.Simulation.Formulas;
 using CryBits.Simulation.Variables;
 using CryBits.Contracts.Progression;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Statuses;
 
 namespace CryBits.Simulation.Conditions;
 

@@ -23,6 +23,7 @@ using Mining.Server;
 using Mining.Shared;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Requests;
 
 namespace CryBits.Simulation.Tests.Systems.Effects;
 

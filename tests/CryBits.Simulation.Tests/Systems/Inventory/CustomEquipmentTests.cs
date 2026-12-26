@@ -2,7 +2,6 @@ using CryBits.Contracts.Common;
 using CryBits.Contracts.Equipment;
 using CryBits.Contracts.Inventory;
 using CryBits.Contracts.Progression;
-using CryBits.Simulation.Common;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
@@ -10,6 +9,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
+using CryBits.Simulation.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Inventory;
 

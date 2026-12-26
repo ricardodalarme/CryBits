@@ -1,7 +1,6 @@
 using CryBits.Contracts.Events;
 using CryBits.Contracts.Maps;
 using CryBits.Contracts.Movement;
-using CryBits.Simulation.Common;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
@@ -12,6 +11,7 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Dialogues;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Formulas;
 
 namespace CryBits.Simulation.Tests.Systems.Events;
 

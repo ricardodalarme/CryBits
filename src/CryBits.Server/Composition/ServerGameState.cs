@@ -2,6 +2,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Contracts.Modules;
 using CryBits.Server.World;
 using CryBits.Simulation.Modules;
+using CryBits.Simulation.Registration;
 
 namespace CryBits.Server.Composition;
 

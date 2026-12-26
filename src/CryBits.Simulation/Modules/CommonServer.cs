@@ -3,7 +3,7 @@ using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Modules;
 
-namespace CryBits.Simulation.Common;
+namespace CryBits.Simulation.Modules;
 
 /// <summary>The server part of this feature's wire: what it receives and who is told what happened.</summary>
 public sealed class CommonServer : IServerModule

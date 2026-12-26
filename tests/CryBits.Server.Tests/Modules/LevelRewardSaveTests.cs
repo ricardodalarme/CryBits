@@ -20,6 +20,8 @@ using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
+using CryBits.Simulation.Registration;
+using CryBits.Simulation.Requests;
 
 namespace CryBits.Server.Tests.Modules;
 

@@ -1,7 +1,6 @@
 using CryBits.Contracts.Combat;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Vitals;
-using CryBits.Simulation.Common;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
@@ -9,6 +8,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Inventory;
+using CryBits.Simulation.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Pools;
 

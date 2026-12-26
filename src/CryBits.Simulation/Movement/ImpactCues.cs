@@ -6,7 +6,7 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Contracts.Movement;
 
-namespace CryBits.Simulation.Common;
+namespace CryBits.Simulation.Movement;
 
 /// <summary>Tells players of the moments to show that only the server knows of.</summary>
 internal static class ImpactCues

@@ -13,6 +13,7 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Scheduling;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Conditions;
 
 namespace CryBits.Simulation.Tests.Systems.Dialogues;
 

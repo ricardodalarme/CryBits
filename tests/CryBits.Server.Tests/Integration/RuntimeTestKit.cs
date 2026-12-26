@@ -344,7 +344,7 @@ internal sealed class RuntimeHarness : IDisposable
         Sessions = new TestSessionManager();
         Decoder = new GameplayCommandMessageDecoder(
             Interest,
-            new ModuleCommandDecoder(CryBits.Simulation.Modules.RpgServer.CreateDefaultGame()));
+            new ModuleCommandDecoder(CryBits.Simulation.Registration.RpgServer.CreateDefaultGame()));
         Probe = new MoveCommandProbeSystem();
 
         var scheduled = systems ?? [Probe];

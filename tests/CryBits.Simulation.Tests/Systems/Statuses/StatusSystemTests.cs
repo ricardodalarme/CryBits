@@ -2,7 +2,6 @@ using CryBits.Contracts.Characters;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Statuses;
-using CryBits.Simulation.Common;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
@@ -22,6 +21,8 @@ using CryBits.Simulation.Zones;
 using CryBits.Simulation.Tests.Harness;
 using CryBits.Testing.Replay;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Requests;
+using CryBits.Simulation.Statuses;
 
 namespace CryBits.Simulation.Tests.Systems.Statuses;
 

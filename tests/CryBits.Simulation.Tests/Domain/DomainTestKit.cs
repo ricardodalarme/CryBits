@@ -5,7 +5,6 @@ using CryBits.Contracts.Inventory;
 using CryBits.Contracts.Maps;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Quests;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Party;
 using CryBits.Simulation.Trade;
 using CryBits.Content.Catalogs;
@@ -23,6 +22,7 @@ using CryBits.Simulation.Tests.Systems.Inventory;
 using CryBits.Simulation.Zones;
 using CryBits.Contracts.Progression;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Inventory;
 
 namespace CryBits.Simulation.Tests.Domain;
 

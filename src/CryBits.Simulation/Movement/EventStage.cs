@@ -2,7 +2,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
-namespace CryBits.Simulation.Common;
+namespace CryBits.Simulation.Movement;
 
 /// <summary>
 /// What running events ask of other systems in one zone: who is being walked, and which shops were opened

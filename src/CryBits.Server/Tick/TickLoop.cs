@@ -18,6 +18,7 @@ using CryBits.Simulation.Party;
 using CryBits.Simulation.Variables;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using CryBits.Simulation.Registration;
 
 namespace CryBits.Server.Ticking;
 

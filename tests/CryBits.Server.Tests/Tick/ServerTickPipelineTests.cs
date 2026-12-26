@@ -21,6 +21,7 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
+using CryBits.Simulation.Ecs;
 
 namespace CryBits.Server.Tests.Ticking;
 
@@ -29,7 +30,7 @@ public sealed class ServerTickPipelineTests
     private static TickEventAccumulator Captured()
     {
         var batch = new TickEventAccumulator();
-        new CryBits.Server.Replication.ModuleEventDispatcher(CryBits.Simulation.Modules.RpgServer.CreateDefaultGame())
+        new CryBits.Server.Replication.ModuleEventDispatcher(CryBits.Simulation.Registration.RpgServer.CreateDefaultGame())
             .RegisterCaptures(batch);
         return batch;
     }

@@ -7,7 +7,6 @@ using CryBits.Contracts.Spawning;
 using CryBits.Contracts.Statuses;
 using CryBits.Simulation.Ai;
 using CryBits.Simulation.Combat;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Spawning;
 using CryBits.Simulation.Spells;
 using CryBits.Contracts.Spells;
@@ -21,6 +20,7 @@ using CryBits.Core.Time;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Effects;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Vitals;
 
 namespace CryBits.Simulation.Tests.Systems.Ai;
 

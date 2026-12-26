@@ -1,6 +1,5 @@
 using CryBits.Contracts.Characters;
 using CryBits.Contracts.Movement;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
 

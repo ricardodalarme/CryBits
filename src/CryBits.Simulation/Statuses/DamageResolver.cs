@@ -15,8 +15,9 @@ using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
 using CryBits.Contracts.Progression;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Vitals;
 
-namespace CryBits.Simulation.Common;
+namespace CryBits.Simulation.Statuses;
 
 /// <summary>
 /// The one place where a world entity pair becomes a <see cref="DamageInput"/> and a

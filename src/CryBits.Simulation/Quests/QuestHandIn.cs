@@ -2,7 +2,6 @@ using CryBits.Contracts.Common;
 using CryBits.Contracts.Inventory;
 using CryBits.Contracts.Progression;
 using CryBits.Contracts.Quests;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.History;
 using CryBits.Simulation.Party;
 using CryBits.Content.Definitions;
@@ -10,6 +9,9 @@ using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
+using CryBits.Simulation.Conditions;
+using CryBits.Simulation.Formulas;
+using CryBits.Simulation.Inventory;
 
 namespace CryBits.Simulation.Quests;
 

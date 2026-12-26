@@ -8,7 +8,6 @@ using CryBits.Contracts.Inventory;
 using CryBits.Contracts.Shops;
 using CryBits.Contracts.Statuses;
 using CryBits.Simulation.Combat;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Party;
 using CryBits.Simulation.Trade;
 using CryBits.Contracts.Spells;
@@ -28,6 +27,13 @@ using CryBits.Contracts.Combat;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Progression;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Chat;
+using CryBits.Simulation.Formulas;
+using CryBits.Simulation.Inventory;
+using CryBits.Simulation.Movement;
+using CryBits.Simulation.Requests;
+using CryBits.Simulation.Statuses;
+using CryBits.Simulation.Vitals;
 
 namespace CryBits.Simulation.Spells;
 

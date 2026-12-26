@@ -14,8 +14,10 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Effects;
 using CryBits.Contracts.Progression;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Requests;
+using CryBits.Simulation.Vitals;
 
-namespace CryBits.Simulation.Common;
+namespace CryBits.Simulation.Statuses;
 
 /// <summary>
 /// Authoritative, deterministic status effect rules: application, stacking, resistance,

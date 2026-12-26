@@ -3,7 +3,7 @@ using CryBits.Contracts.Spawning;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
 
-namespace CryBits.Simulation.Common;
+namespace CryBits.Simulation.Vitals;
 
 /// <summary>Which NPCs a player can see, after what events hid from them.</summary>
 public static class NpcSight

@@ -3,7 +3,6 @@ using CryBits.Contracts.Characters;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Inventory;
 using CryBits.Contracts.Movement;
-using CryBits.Simulation.Common;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Contracts.Modules;

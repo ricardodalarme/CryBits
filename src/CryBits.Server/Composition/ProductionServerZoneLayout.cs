@@ -18,6 +18,7 @@ using CryBits.Simulation.Variables;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Registration;
 
 namespace CryBits.Server.Composition;
 

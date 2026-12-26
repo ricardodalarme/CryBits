@@ -5,7 +5,7 @@ using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 
-namespace CryBits.Simulation.Common;
+namespace CryBits.Simulation.Chat;
 
 /// <summary>What an NPC says to those nearby.</summary>
 internal static class NpcSpeech

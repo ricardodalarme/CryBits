@@ -16,6 +16,7 @@ using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Variables;
+using CryBits.Simulation.Conditions;
 
 namespace CryBits.Simulation.Tests.Conditions;
 

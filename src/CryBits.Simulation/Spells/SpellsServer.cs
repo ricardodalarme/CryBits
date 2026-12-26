@@ -1,8 +1,8 @@
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Party;
 using CryBits.Simulation.Trade;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Variables;
+using CryBits.Simulation.Formulas;
 
 namespace CryBits.Simulation.Spells;
 

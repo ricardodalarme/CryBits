@@ -6,7 +6,6 @@ using CryBits.Contracts.Maps;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Trade;
 using CryBits.Contracts.Vitals;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.GroundItems;
 using CryBits.Simulation.History;
 using CryBits.Simulation.Spawning;
@@ -18,6 +17,7 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Combat;
+using CryBits.Simulation.Vitals;
 
 namespace CryBits.Simulation.Trade;
 
@@ -41,7 +41,7 @@ namespace CryBits.Simulation.Trade;
 /// </para>
 /// <para>
 /// An offer reserves its slot in <see cref="TradeRegistry"/> at offer time. The composition root must pass
-/// that same registry as the <see cref="CryBits.Simulation.Common.IInventoryReservationQuery"/>
+/// that same registry as the <see cref="CryBits.Simulation.Inventory.IInventoryReservationQuery"/>
 /// of the inventory, equipment, hotbar, shop, and ground-item systems; a mixed set would let one of them
 /// spend a slot the trade already reserved.
 /// </para>

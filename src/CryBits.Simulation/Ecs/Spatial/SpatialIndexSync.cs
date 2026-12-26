@@ -4,7 +4,7 @@ using CryBits.Core.Math;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 
-namespace CryBits.Simulation.Common;
+namespace CryBits.Simulation.Ecs.Spatial;
 
 /// <summary>
 /// Keeps a zone's <see cref="ZoneSpatialIndex"/> in step with the authoritative positions a system

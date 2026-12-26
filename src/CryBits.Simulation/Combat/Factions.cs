@@ -4,8 +4,9 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Vitals;
 
-namespace CryBits.Simulation.Common;
+namespace CryBits.Simulation.Combat;
 
 /// <summary>Which NPCs are against each other.</summary>
 internal static class Factions

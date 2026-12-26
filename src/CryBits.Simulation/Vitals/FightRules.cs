@@ -14,7 +14,7 @@ using CryBits.Simulation.Ecs;
 using CryBits.Contracts.Combat;
 using CryBits.Contracts.Progression;
 
-namespace CryBits.Simulation.Common;
+namespace CryBits.Simulation.Vitals;
 
 /// <summary>
 /// Who may hurt whom, and who is in a fight. Every damage source between players asks here, so swords,

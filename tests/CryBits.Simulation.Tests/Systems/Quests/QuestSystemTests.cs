@@ -4,7 +4,6 @@ using CryBits.Contracts.Dialogues;
 using CryBits.Contracts.Inventory;
 using CryBits.Contracts.Progression;
 using CryBits.Contracts.Quests;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Quests;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -18,6 +17,8 @@ using CryBits.Simulation.Tests.Systems.Dialogues;
 using CryBits.Simulation.Tests.Systems.Inventory;
 using CryBits.Testing.Hashing;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Conditions;
+using CryBits.Simulation.Formulas;
 
 namespace CryBits.Simulation.Tests.Systems.Quests;
 

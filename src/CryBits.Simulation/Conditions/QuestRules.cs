@@ -1,6 +1,5 @@
 using CryBits.Contracts.Inventory;
 using CryBits.Contracts.Quests;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Party;
 using CryBits.Core.Time;
 using CryBits.Content.Catalogs;
@@ -10,8 +9,11 @@ using CryBits.Simulation.Conditions;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Variables;
 using CryBits.Contracts.Progression;
+using CryBits.Simulation.Formulas;
 
-namespace CryBits.Simulation.Quests;
+using CryBits.Simulation.Quests;
+
+namespace CryBits.Simulation.Conditions;
 
 /// <summary>The rules of quests, shared by the systems that accept, count and hand in.</summary>
 public static class QuestRules

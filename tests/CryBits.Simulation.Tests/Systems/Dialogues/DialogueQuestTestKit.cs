@@ -10,7 +10,6 @@ using CryBits.Contracts.Shops;
 using CryBits.Contracts.Spawning;
 using CryBits.Simulation.Chat;
 using CryBits.Simulation.Combat;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Death;
 using CryBits.Simulation.Dialogues;
 using CryBits.Simulation.Equipment;
@@ -46,6 +45,7 @@ using CryBits.Simulation.Zones;
 using CryBits.Contracts.Combat;
 using CryBits.Contracts.Progression;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Formulas;
 
 namespace CryBits.Simulation.Tests.Systems.Dialogues;
 
@@ -514,7 +514,7 @@ internal sealed class DialogueQuestZone
         Random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
         Parties = new PartyRegistry(PartyRules.Default);
         Variables = new VariableStore();
-        var stage = new CryBits.Simulation.Common.EventStage();
+        var stage = new CryBits.Simulation.Movement.EventStage();
 
         ISystem[] systems =
         [

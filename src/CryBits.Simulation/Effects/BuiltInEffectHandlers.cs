@@ -3,7 +3,6 @@ using CryBits.Contracts.Common;
 using CryBits.Contracts.Maps;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Progression;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Death;
 using CryBits.Simulation.Progression;
 using CryBits.Simulation.Spells;
@@ -19,6 +18,12 @@ using CryBits.Core.Math;
 using CryBits.Contracts.Combat;
 using CryBits.Contracts.Inventory;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Inventory;
+using CryBits.Simulation.Movement;
+using CryBits.Simulation.Requests;
+using CryBits.Simulation.Statuses;
+using CryBits.Simulation.Vitals;
 
 namespace CryBits.Simulation.Effects;
 

@@ -2,7 +2,9 @@ using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
-namespace CryBits.Simulation.Effects;
+using CryBits.Simulation.Effects;
+
+namespace CryBits.Simulation.Requests;
 
 /// <summary>
 /// A request to apply one content effect to a target on behalf of a source.

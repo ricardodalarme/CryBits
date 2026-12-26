@@ -12,7 +12,6 @@ using CryBits.Contracts.Shops;
 using CryBits.Contracts.Spawning;
 using CryBits.Contracts.Statuses;
 using CryBits.Contracts.Vitals;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Death;
 using CryBits.Simulation.Events;
 using CryBits.Simulation.Party;
@@ -30,6 +29,8 @@ using CryBits.Simulation.Variables;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using CryBits.Simulation.Statuses;
+using CryBits.Simulation.Vitals;
 
 namespace CryBits.Server.Characters;
 

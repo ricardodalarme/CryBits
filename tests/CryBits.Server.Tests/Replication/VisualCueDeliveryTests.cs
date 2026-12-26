@@ -7,8 +7,8 @@ using CryBits.Core.Time;
 using CryBits.Networking.Messages;
 using CryBits.Server.Replication;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Modules;
+using CryBits.Simulation.Registration;
 
 namespace CryBits.Server.Tests.Replication;
 

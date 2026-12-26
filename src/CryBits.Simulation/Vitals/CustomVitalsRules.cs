@@ -1,7 +1,7 @@
 using CryBits.Contracts.Vitals;
 using CryBits.Content.Catalogs;
 
-namespace CryBits.Simulation.Common;
+namespace CryBits.Simulation.Vitals;
 
 /// <summary>
 /// Maps content-defined vital definitions onto the fixed-capacity <see cref="CustomVitals"/> component.

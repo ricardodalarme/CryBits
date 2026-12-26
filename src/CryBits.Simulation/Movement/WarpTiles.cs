@@ -12,8 +12,9 @@ using CryBits.Simulation.Conditions;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Variables;
+using CryBits.Simulation.Formulas;
 
-namespace CryBits.Simulation.Common;
+namespace CryBits.Simulation.Movement;
 
 /// <summary>What happens to a character that comes onto a warp tile, by walking or by dashing.</summary>
 internal static class WarpTiles

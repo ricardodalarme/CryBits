@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 
-namespace CryBits.Simulation.Common;
+namespace CryBits.Simulation.Inventory;
 
 /// <summary>
 /// The read-only view of trade reservations that the inventory domain consults.

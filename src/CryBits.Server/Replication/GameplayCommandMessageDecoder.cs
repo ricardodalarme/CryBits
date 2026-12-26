@@ -6,6 +6,7 @@ using CryBits.Server.Ingress;
 using CryBits.Server.Interest;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Modules;
+using CryBits.Simulation.Registration;
 
 namespace CryBits.Server.Replication;
 

@@ -6,7 +6,6 @@ using CryBits.Contracts.Hotbar;
 using CryBits.Contracts.Inventory;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Shops;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.GroundItems;
 using CryBits.Simulation.Party;
 using CryBits.Simulation.Variables;
@@ -30,6 +29,8 @@ using System.Collections.Immutable;
 using CryBits.Contracts.Combat;
 using CryBits.Contracts.Spawning;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Formulas;
+using CryBits.Simulation.Inventory;
 
 namespace CryBits.Simulation.Tests.Systems.GroundItems;
 

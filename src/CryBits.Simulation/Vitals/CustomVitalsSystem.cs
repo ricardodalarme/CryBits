@@ -1,6 +1,5 @@
 using CryBits.Contracts.Maps;
 using CryBits.Contracts.Vitals;
-using CryBits.Simulation.Common;
 using CryBits.Content.Definitions;
 using CryBits.Simulation.Scheduling;
 using CryBits.Contracts.Combat;

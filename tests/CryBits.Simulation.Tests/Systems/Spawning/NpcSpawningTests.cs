@@ -6,7 +6,6 @@ using CryBits.Contracts.Spawning;
 using CryBits.Simulation.Ai;
 using CryBits.Simulation.Chat;
 using CryBits.Simulation.Combat;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Death;
 using CryBits.Simulation.Equipment;
 using CryBits.Simulation.GroundItems;

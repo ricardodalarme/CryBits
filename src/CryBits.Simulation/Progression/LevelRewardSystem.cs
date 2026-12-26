@@ -1,10 +1,10 @@
 using CryBits.Contracts.Characters;
 using CryBits.Contracts.Inventory;
 using CryBits.Contracts.Progression;
-using CryBits.Simulation.Common;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Inventory;
 
 namespace CryBits.Simulation.Progression;
 

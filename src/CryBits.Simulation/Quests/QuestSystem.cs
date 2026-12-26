@@ -3,13 +3,14 @@ using CryBits.Contracts.Death;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Quests;
 using CryBits.Contracts.Spawning;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Party;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
 using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Conditions;
+using CryBits.Simulation.Formulas;
 
 namespace CryBits.Simulation.Quests;
 

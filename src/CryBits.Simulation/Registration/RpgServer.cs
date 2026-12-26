@@ -1,7 +1,6 @@
 using CryBits.Simulation.Ai;
 using CryBits.Simulation.Chat;
 using CryBits.Simulation.Combat;
-using CryBits.Simulation.Common;
 using CryBits.Simulation.Death;
 using CryBits.Simulation.Dialogues;
 using CryBits.Simulation.Equipment;
@@ -26,8 +25,10 @@ using CryBits.Simulation.Effects;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Variables;
 using CryBits.Simulation.Zones;
+using CryBits.Simulation.Formulas;
+using CryBits.Simulation.Modules;
 
-namespace CryBits.Simulation.Modules;
+namespace CryBits.Simulation.Registration;
 
 /// <summary>Configures the lifetime of ground item stacks for a zone.</summary>
 /// <param name="DespawnTicks">The lifetime of a ground stack in ticks, or zero when stacks never expire.</param>

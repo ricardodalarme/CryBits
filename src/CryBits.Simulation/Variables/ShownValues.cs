@@ -6,7 +6,7 @@ using CryBits.Core.Collections;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
 
-namespace CryBits.Simulation.Common;
+namespace CryBits.Simulation.Variables;
 
 /// <summary>The values of the text codes in words a player is shown.</summary>
 internal static class ShownValues
