@@ -21,6 +21,9 @@ internal sealed class CountingSessionTransport : ISessionTransport
     /// <summary>Total bytes accepted on every non-snapshot channel.</summary>
     internal long OtherBytes;
 
+    /// <summary>True, as on the UDP transport a real game uses, so the run takes the same send path.</summary>
+    public bool SupportsUnreliableSnapshots => true;
+
     /// <inheritdoc />
     public ValueTask SendAsync(
         ReadOnlyMemory<byte> payload,
