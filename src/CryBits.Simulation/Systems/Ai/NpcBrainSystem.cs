@@ -30,7 +30,7 @@ namespace CryBits.Simulation.Systems.Ai;
 /// target, chosen by handle index, so they do not stand on one spot.
 /// </remarks>
 [System(
-    Name = "rpg.npc_brain",
+    Name = SystemNames.NpcBrain,
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(Position),
@@ -48,7 +48,7 @@ namespace CryBits.Simulation.Systems.Ai;
     ],
     Writes = [typeof(NpcState), typeof(PathFollow), typeof(NpcMind), typeof(VitalsComponent)],
     After = [typeof(AggroSystem)],
-    RunsBefore = ["rpg.movement"],
+    RunsBefore = [SystemNames.Movement],
     Cadence = 1)]
 public sealed class NpcBrainSystem : ISystem
 {

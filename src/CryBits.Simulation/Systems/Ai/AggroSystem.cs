@@ -33,7 +33,7 @@ namespace CryBits.Simulation.Systems.Ai;
 /// </para>
 /// </remarks>
 [System(
-    Name = "rpg.aggro",
+    Name = SystemNames.Aggro,
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(Position),

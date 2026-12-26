@@ -1,3 +1,4 @@
+using CryBits.Simulation.Systems.Common;
 using CryBits.Contracts.Components;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
@@ -6,7 +7,7 @@ namespace CryBits.Simulation.Systems.Maps;
 
 /// <summary>Uncovers the map around each player, a few times a second.</summary>
 [System(
-    Name = "rpg.explore",
+    Name = SystemNames.Explore,
     Phase = SystemPhase.Persistence,
     Reads = [typeof(Position), typeof(PlayerProfile)],
     Writes = [])]

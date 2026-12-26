@@ -1,3 +1,4 @@
+using CryBits.Simulation.Systems.Common;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Contracts.Components;
@@ -11,7 +12,7 @@ namespace CryBits.Simulation.Systems.Ai;
     Phase = SystemPhase.PostSimulation,
     Reads = [typeof(NpcState), typeof(Position), typeof(NpcMind), typeof(PlayerProfile)],
     Writes = [typeof(NpcMind)],
-    RunsAfter = ["rpg.npc_respawn"],
+    RunsAfter = [SystemNames.NpcRespawn],
     Cadence = 1)]
 public sealed class ThreatSystem : ISystem
 {

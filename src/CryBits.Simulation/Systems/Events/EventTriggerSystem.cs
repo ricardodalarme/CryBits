@@ -1,3 +1,4 @@
+using CryBits.Simulation.Systems.Common;
 using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -29,7 +30,7 @@ namespace CryBits.Simulation.Systems.Events;
         typeof(EquipmentState), typeof(QuestLog), typeof(NpcState),
     ],
     After = [typeof(TradeSystem)],
-    RunsAfter = ["rpg.quests"],
+    RunsAfter = [SystemNames.Quests],
     Cadence = 1)]
 public sealed class EventTriggerSystem : ISystem
 {

@@ -1,3 +1,4 @@
+using CryBits.Simulation.Systems.Common;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
@@ -11,7 +12,7 @@ namespace CryBits.Simulation.Systems.Maps;
 
 /// <summary>Writes and takes away the notes players keep on the map they stand on.</summary>
 [System(
-    Name = "rpg.map_notes",
+    Name = SystemNames.MapNotes,
     Phase = SystemPhase.Persistence,
     Reads = [typeof(Position)],
     Writes = [])]

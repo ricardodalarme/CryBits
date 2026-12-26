@@ -90,6 +90,8 @@ public sealed partial class FeatureLayerTests
 
         var systems = Path.Combine(directory!.FullName, "src", "CryBits.Simulation", "Systems");
         var files = Directory.GetFiles(systems, "*.cs", SearchOption.AllDirectories)
+            // Its constants are spelled like types and refer to none.
+            .Where(file => Path.GetFileName(file) != "SystemNames.cs")
             .Select(file => (
                 Feature: Path.GetRelativePath(systems, file).Split(Path.DirectorySeparatorChar)[0],
                 Name: Path.GetFileName(file),

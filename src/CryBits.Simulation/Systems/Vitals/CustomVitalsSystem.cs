@@ -19,7 +19,7 @@ namespace CryBits.Simulation.Systems.Vitals;
 /// value down. Everything is a pure function of the tick number, so a replay produces the same pools.
 /// </remarks>
 [System(
-    Name = "rpg.custom_vitals",
+    Name = SystemNames.CustomVitals,
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(CustomVitals),
@@ -30,8 +30,8 @@ namespace CryBits.Simulation.Systems.Vitals;
     ],
     Writes = [typeof(CustomVitals), typeof(VitalsComponent)],
     After = [typeof(VitalsRegenSystem)],
-    RunsAfter = ["rpg.movement", "rpg.combat"],
-    RunsBefore = ["rpg.hotbar", "rpg.inventory"],
+    RunsAfter = [SystemNames.Movement, SystemNames.Combat],
+    RunsBefore = [SystemNames.Hotbar, SystemNames.Inventory],
     Cadence = 1)]
 public sealed class CustomVitalsSystem : ISystem
 {

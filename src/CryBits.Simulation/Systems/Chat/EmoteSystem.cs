@@ -1,3 +1,4 @@
+using CryBits.Simulation.Systems.Common;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Content.Definitions;
@@ -19,7 +20,7 @@ namespace CryBits.Simulation.Systems.Chat;
     ],
     Writes = [typeof(Emote)],
     After = [typeof(ChatSystem)],
-    RunsAfter = ["rpg.movement", "rpg.combat"],
+    RunsAfter = [SystemNames.Movement, SystemNames.Combat],
     Cadence = 1)]
 public sealed class EmoteSystem : ISystem
 {

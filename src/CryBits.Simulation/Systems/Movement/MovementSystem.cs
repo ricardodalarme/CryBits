@@ -37,7 +37,7 @@ namespace CryBits.Simulation.Systems.Movement;
 /// </para>
 /// </remarks>
 [System(
-    Name = "rpg.movement",
+    Name = SystemNames.Movement,
     Phase = SystemPhase.Simulation,
     Reads = [typeof(Position), typeof(MovementComponent), typeof(PathFollow), typeof(VitalsComponent), typeof(NpcState), typeof(PlayerProfile), typeof(ActiveStatuses), typeof(EventViews)],
     Writes = [typeof(Position), typeof(MovementComponent), typeof(PathFollow), typeof(ZoneTransfer), typeof(ActiveStatuses)],

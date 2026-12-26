@@ -243,9 +243,9 @@ public sealed class RpgServer : IServerModule
                     Optional<IItemHistoryJournal>(services),
                     Optional<IGameDay>(services),
                     Optional<ZoneCopy>(services)),
-                name: "rpg.events"),
+                name: SystemNames.Events),
             static s => s.AddSystem(
-                services => new EventTriggerSystem(Optional<VariableStore>(services)), name: "rpg.event_triggers"),
+                services => new EventTriggerSystem(Optional<VariableStore>(services)), name: SystemNames.EventTriggers),
             static s => s.AddSystem(
                 services => new CombatSystem(Require<PartyRegistry>(services), Optional<VariableStore>(services))),
             static s => s.AddSystem(
@@ -254,10 +254,10 @@ public sealed class RpgServer : IServerModule
                     Optional<VariableStore>(services),
                     Require<TradeRegistry>(services),
                     Optional<IGameDay>(services)),
-                name: "rpg.spells"),
+                name: SystemNames.Spells),
             static s => s.AddSystem<AggroSystem>(),
             static s => s.AddSystem<NpcBrainSystem>(),
-            static s => s.AddSystem<ThreatSystem>(name: "rpg.threat"),
+            static s => s.AddSystem<ThreatSystem>(name: SystemNames.Threat),
             static s => s.AddSystem<VitalsRegenSystem>(),
             static s => s.AddSystem<CustomVitalsSystem>(),
             static s => s.AddSystem<HotbarSystem>(),
@@ -281,7 +281,7 @@ public sealed class RpgServer : IServerModule
                     variables: Optional<VariableStore>(services),
                     parties: Require<PartyRegistry>(services),
                     day: Optional<IGameDay>(services)),
-                name: "rpg.effects"),
+                name: SystemNames.Effects),
             static s => s.AddSystem(
                 services => new EquipmentSystem(Require<TradeRegistry>(services))),
             static s => s.AddSystem(
@@ -308,7 +308,7 @@ public sealed class RpgServer : IServerModule
                 services => new ChatSystem(
                     Optional<IChatModerationQuery>(services),
                     Optional<IChatRoutingQuery>(services))),
-            static s => s.AddSystem<CryBits.Simulation.Systems.Chat.EmoteSystem>(name: "rpg.emotes"),
+            static s => s.AddSystem<CryBits.Simulation.Systems.Chat.EmoteSystem>(name: SystemNames.Emotes),
             static s => s.AddSystem(
                 services => new GroundItemSystem(
                     Require<TradeRegistry>(services),
@@ -326,19 +326,19 @@ public sealed class RpgServer : IServerModule
                 services => new DeathSystem(Require<PartyRegistry>(services), Optional<VariableStore>(services))),
             static s => s.AddSystem(
                 services => new PartySystem(Require<PartyRegistry>(services)),
-                name: "rpg.party"),
+                name: SystemNames.Party),
             static s => s.AddSystem(
                 services => new TradeSystem(
                     Require<TradeRegistry>(services),
                     Optional<IItemHistoryJournal>(services)),
-                name: "rpg.trade"),
+                name: SystemNames.Trade),
             static s => s.AddSystem(
                 services => new CharacterSnapshotSystem(
                     Require<ICharacterSnapshotSink>(services),
                     Require<PartyRegistry>(services),
                     OptionalValue<CharacterSnapshotOptions>(services),
                     variables: Optional<VariableStore>(services)),
-                name: "rpg.character_snapshot"),
+                name: SystemNames.CharacterSnapshot),
         ];
 
         IEnumerable<Action<ServerBuilder>> ordered = _order is null ? registrations : _order(registrations);

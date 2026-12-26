@@ -27,12 +27,12 @@ namespace CryBits.Simulation.Systems.Movement;
 /// <see cref="MapAreaEnteredEvent"/> for the event system.
 /// </remarks>
 [System(
-    Name = "rpg.map_area",
+    Name = SystemNames.MapArea,
     Phase = SystemPhase.Simulation,
     Reads = [typeof(Position), typeof(MapAreaContact), typeof(PlayerProfile)],
     Writes = [typeof(Position), typeof(ZoneTransfer), typeof(MapAreaContact)],
     After = [typeof(MovementSystemType)],
-    RunsBefore = ["rpg.combat"],
+    RunsBefore = [SystemNames.Combat],
     Cadence = 1)]
 public sealed class MapAreaSystem : ISystem
 {

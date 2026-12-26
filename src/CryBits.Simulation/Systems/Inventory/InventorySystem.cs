@@ -66,7 +66,7 @@ namespace CryBits.Simulation.Systems.Inventory;
 /// </para>
 /// </remarks>
 [System(
-    Name = "rpg.inventory",
+    Name = SystemNames.Inventory,
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(InventoryState),
@@ -80,7 +80,7 @@ namespace CryBits.Simulation.Systems.Inventory;
         typeof(ActiveStatuses),
     ],
     Writes = [typeof(InventoryState)],
-    RunsAfter = ["rpg.vitals_regen"],
+    RunsAfter = [SystemNames.VitalsRegen],
     Cadence = 1)]
 public sealed class InventorySystem : ISystem
 {

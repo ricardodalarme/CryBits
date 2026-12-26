@@ -66,7 +66,7 @@ namespace CryBits.Simulation.Systems.Death;
 /// </para>
 /// </remarks>
 [System(
-    Name = "rpg.death",
+    Name = SystemNames.Death,
     Phase = SystemPhase.PostSimulation,
     Reads = [
         typeof(VitalsComponent),
@@ -95,7 +95,7 @@ namespace CryBits.Simulation.Systems.Death;
         typeof(SpawnComponent),
         typeof(NpcState),
     ],
-    RunsAfter = ["rpg.progression"],
+    RunsAfter = [SystemNames.Progression],
     Cadence = 1)]
 public sealed class DeathSystem : ISystem
 {

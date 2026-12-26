@@ -61,9 +61,9 @@ namespace CryBits.Simulation.Systems.Spells;
         typeof(HotbarState),
         typeof(InventoryState),
     ],
-    RunsAfter = ["rpg.movement", "rpg.combat", "rpg.statuses"],
+    RunsAfter = [SystemNames.Movement, SystemNames.Combat, SystemNames.Statuses],
     Before = [typeof(EffectSystem)],
-    RunsBefore = ["rpg.vitals_regen", "rpg.custom_vitals"],
+    RunsBefore = [SystemNames.VitalsRegen, SystemNames.CustomVitals],
     Cadence = 1)]
 public sealed class SpellSystem : ISystem
 {

@@ -23,7 +23,7 @@ namespace CryBits.Simulation.Systems.Vitals;
 /// </para>
 /// </remarks>
 [System(
-    Name = "rpg.vitals_regen",
+    Name = SystemNames.VitalsRegen,
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(CryBits.Contracts.Components.Combat),
@@ -33,7 +33,7 @@ namespace CryBits.Simulation.Systems.Vitals;
         typeof(ZoneTransfer),
     ],
     Writes = [typeof(VitalsComponent)],
-    RunsAfter = ["rpg.movement", "rpg.combat"],
+    RunsAfter = [SystemNames.Movement, SystemNames.Combat],
     Cadence = 1)]
 public sealed class VitalsRegenSystem : ISystem
 {
