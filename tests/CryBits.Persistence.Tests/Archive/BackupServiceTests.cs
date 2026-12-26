@@ -8,6 +8,7 @@ using CryBits.Persistence.EntityFrameworkCore.Schema;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Tests.EfCore;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Time.Testing;
 
 namespace CryBits.Persistence.Tests.Backup;
 
@@ -52,7 +53,7 @@ public sealed class BackupServiceTests
         var gameFolder = Path.Combine(workspace.Root, "game");
         var backups = Path.Combine(workspace.Root, "backups");
 
-        var service = new BackupService(new FixedTimeProvider(new DateTimeOffset(2026, 12, 23, 4, 0, 0, TimeSpan.Zero)));
+        var service = new BackupService(new FakeTimeProvider(new DateTimeOffset(2026, 12, 23, 4, 0, 0, TimeSpan.Zero)));
         var created = await service.CreateAsync(
             new BackupRequest
             {
@@ -203,14 +204,14 @@ public sealed class BackupServiceTests
         await MigrateAsync(connection);
         await SeedAsync(connection, TestData.Character());
 
-        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 12, 23, 4, 0, 0, TimeSpan.Zero));
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 23, 4, 0, 0, TimeSpan.Zero));
         var service = new BackupService(clock);
         var backups = Path.Combine(workspace.Root, "backups");
         var copy = Path.Combine(workspace.Root, "copy");
         string? latest = null;
         for (var index = 0; index < 3; index++)
         {
-            clock.Now = clock.Now.AddMinutes(1);
+            clock.Advance(TimeSpan.FromMinutes(1));
             var created = await service.CreateAsync(
                 new BackupRequest
                 {
@@ -288,7 +289,7 @@ public sealed class BackupServiceTests
                 inventory: [new InventorySlotState(0, TestData.ItemId, 1)]));
         await SeedAsync(connection, aria, bruna);
 
-        var service = new BackupService(new FixedTimeProvider(new DateTimeOffset(2026, 12, 23, 4, 0, 0, TimeSpan.Zero)));
+        var service = new BackupService(new FakeTimeProvider(new DateTimeOffset(2026, 12, 23, 4, 0, 0, TimeSpan.Zero)));
         var created = await service.CreateAsync(
             new BackupRequest
             {
@@ -394,7 +395,7 @@ public sealed class BackupServiceTests
             state: TestData.State(displayName: "Aria", level: 5));
         await SeedAsync(connection, aria);
 
-        var clock = new FixedTimeProvider(new DateTimeOffset(2026, 12, 23, 4, 0, 0, TimeSpan.Zero));
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 12, 23, 4, 0, 0, TimeSpan.Zero));
         var service = new BackupService(clock);
         var created = await service.CreateAsync(
             new BackupRequest
@@ -462,7 +463,7 @@ public sealed class BackupServiceTests
             Assert.Equal(BackupErrors.RestoreFailed, refused.Error.Code);
         }
 
-        clock.Now = clock.Now.AddMinutes(5);
+        clock.Advance(TimeSpan.FromMinutes(5));
         var applied = await service.RestoreInPlaceAsync(
             new RestoreInPlaceRequest
             {
@@ -757,12 +758,5 @@ public sealed class BackupServiceTests
                 // A temporary folder still locked is left to the system.
             }
         }
-    }
-
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = now;
-
-        public override DateTimeOffset GetUtcNow() => Now;
     }
 }

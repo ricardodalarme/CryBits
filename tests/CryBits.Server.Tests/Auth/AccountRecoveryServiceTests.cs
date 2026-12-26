@@ -6,6 +6,7 @@ using CryBits.Persistence.Repositories;
 using CryBits.Server.Auth;
 using CryBits.Server.Persistence;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 
 namespace CryBits.Server.Tests.Auth;
 
@@ -94,7 +95,7 @@ public sealed class AccountRecoveryServiceTests
         var requested = await harness.Service.RequestPasswordResetAsync("alice", code, cancellationToken: ct);
         Assert.True(requested.IsSuccess, Failure(requested));
 
-        harness.Clock.Now = Start.AddMinutes(15);
+        harness.Clock.SetUtcNow(Start.AddMinutes(15));
         var expired = await harness.Service.ResetPasswordAsync(
             "alice",
             requested.Value.ResetToken!,
@@ -268,7 +269,7 @@ public sealed class AccountRecoveryServiceTests
         var issued = await harness.Service.IssueAdminResetTokenAsync("alice", ct);
         Assert.True(issued.IsSuccess, Failure(issued));
 
-        harness.Clock.Now = Start.AddMinutes(6);
+        harness.Clock.SetUtcNow(Start.AddMinutes(6));
         var expired = await harness.Service.DeleteAccountWithTokenAsync(
             "alice",
             issued.Value.ResetToken,
@@ -313,7 +314,7 @@ public sealed class AccountRecoveryServiceTests
         var limited = await harness.Service.RequestPasswordResetAsync("alice", code, cancellationToken: ct);
         Assert.Equal(RecoveryErrors.TooManyAttempts, limited.Error.Code);
 
-        harness.Clock.Now = Start.AddMinutes(1);
+        harness.Clock.SetUtcNow(Start.AddMinutes(1));
         var fresh = await harness.Service.RequestPasswordResetAsync("alice", code, cancellationToken: ct);
         Assert.True(fresh.IsSuccess, Failure(fresh));
 
@@ -563,7 +564,7 @@ public sealed class AccountRecoveryServiceTests
         var repository = wrapAccounts is null ? accounts : wrapAccounts(accounts);
         var store = new FakePersistenceStoreFactory(repository, characters, parties);
         var actualHasher = hasher ?? new Argon2IdPasswordHasher(Fast);
-        var clock = new ManualTime(Start);
+        var clock = new FakeTimeProvider(Start);
         var sessions = new RecordingSessionTerminator();
         var service = new AccountRecoveryService(
             store,
@@ -588,7 +589,7 @@ public sealed class AccountRecoveryServiceTests
         FakeAccountRepository accounts,
         FakeCharacterRepository characters,
         IPasswordHasher hasher,
-        ManualTime clock,
+        FakeTimeProvider clock,
         RecordingSessionTerminator sessions)
     {
         public AccountRecoveryService Service { get; } = service;
@@ -599,7 +600,7 @@ public sealed class AccountRecoveryServiceTests
 
         public IPasswordHasher Hasher { get; } = hasher;
 
-        public ManualTime Clock { get; } = clock;
+        public FakeTimeProvider Clock { get; } = clock;
 
         public RecordingSessionTerminator Sessions { get; } = sessions;
 
@@ -627,13 +628,6 @@ public sealed class AccountRecoveryServiceTests
             Accounts.Accounts[account.Id] = account;
             return account;
         }
-    }
-
-    private sealed class ManualTime(DateTimeOffset now) : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = now;
-
-        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     private sealed class RecordingSessionTerminator : IAccountSessionTerminator

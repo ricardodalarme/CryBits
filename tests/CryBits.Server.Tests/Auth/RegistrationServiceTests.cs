@@ -2,6 +2,7 @@ using CryBits.Networking.Messages;
 using CryBits.Persistence.Models;
 using CryBits.Server.Auth;
 using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Time.Testing;
 
 namespace CryBits.Server.Tests.Auth;
 
@@ -260,7 +261,7 @@ public sealed class RegistrationServiceTests
     public async Task A_globally_refused_attempt_does_not_spend_the_address_budget()
     {
         var ct = TestContext.Current.CancellationToken;
-        var clock = new ManualTime(new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero));
+        var clock = new FakeTimeProvider(new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.Zero));
         var (service, _, _) = Create(timeProvider: clock);
 
         for (var index = 0; index < RegistrationService.AttemptsPerMinute; index++)
@@ -274,14 +275,14 @@ public sealed class RegistrationServiceTests
         }
 
         // Global budget is exhausted; this address attempt must not consume its own budget.
-        clock.Now = clock.Now.AddSeconds(30);
+        clock.Advance(TimeSpan.FromSeconds(30));
         Assert.Equal(
             AccountError.TooManyAttempts,
             (await service.RegisterAsync(
                 "blocked", "password-1", address: "10.9.9.9", cancellationToken: ct)).Error);
 
         // The global window has reset, while the address window from the refused attempt would still be live.
-        clock.Now = clock.Now.AddSeconds(31);
+        clock.Advance(TimeSpan.FromSeconds(31));
         for (var index = 0; index < RegistrationService.AttemptsPerAddressPerMinute; index++)
         {
             var result = await service.RegisterAsync(
@@ -307,13 +308,6 @@ public sealed class RegistrationServiceTests
             timeProvider,
             logger);
         return (service, accounts, hasher);
-    }
-
-    private sealed class ManualTime(DateTimeOffset now) : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; } = now;
-
-        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     private sealed class CountingPasswordHasher : IPasswordHasher

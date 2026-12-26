@@ -8,6 +8,7 @@ using CryBits.Server.Composition;
 using CryBits.Server.History;
 using CryBits.Server.Options;
 using CryBits.Server.Persistence;
+using Microsoft.Extensions.Time.Testing;
 
 namespace CryBits.Server.Tests.History;
 
@@ -32,7 +33,7 @@ public sealed class ItemHistoryWriterTests
         var writer = new ItemHistoryWriter(
             journal,
             EfPersistenceStoreFactory.FromOptions(workspace.Options),
-            new FixedTimeProvider(new DateTimeOffset(2026, 12, 23, 5, 0, 0, TimeSpan.Zero)),
+            new FakeTimeProvider(new DateTimeOffset(2026, 12, 23, 5, 0, 0, TimeSpan.Zero)),
             coalesceTicks: 5);
 
         Assert.True(journal.TryRecord(Fact(ItemHistoryKind.Created, ItemHistoryReason.Shop, false, CharacterA, default, Item, 1, 0, 1, 10)));
@@ -233,10 +234,5 @@ public sealed class ItemHistoryWriterTests
                 // A temporary folder still locked is left to the system.
             }
         }
-    }
-
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 }

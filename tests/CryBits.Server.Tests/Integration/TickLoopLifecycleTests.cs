@@ -16,6 +16,7 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Time.Testing;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -103,14 +104,14 @@ public sealed class TickLoopLifecycleTests
     public void The_day_each_tick_saw_is_recorded_across_midnight()
     {
         var path = Path.GetTempFileName();
-        var time = new SteppedTime { Now = DateTimeOffset.UnixEpoch.AddDays(100).AddSeconds(-1) };
+        var time = new FakeTimeProvider(DateTimeOffset.UnixEpoch.AddDays(100).AddSeconds(-1));
         var day = new UtcGameDay(time);
         using (var recorder = new TickRecorder(path))
         {
             var host = NewHost(new TestServerZoneLayout([ValidDefinition(new ZoneId(Guid.Parse("10000000-0000-4000-8000-000000000001")))]), recorder, day);
             host.Execute(new Tick(1));
             host.Execute(new Tick(2));
-            time.Now = time.Now.AddSeconds(2);
+            time.Advance(TimeSpan.FromSeconds(2));
             host.Execute(new Tick(3));
         }
 
@@ -123,16 +124,9 @@ public sealed class TickLoopLifecycleTests
 
         // A held day ignores the clock, which is how a replay keeps the recorded one.
         day.Hold(7);
-        time.Now = time.Now.AddDays(3);
+        time.Advance(TimeSpan.FromDays(3));
         Assert.False(day.Sample());
         Assert.Equal(7, day.Today);
-    }
-
-    private sealed class SteppedTime : TimeProvider
-    {
-        public DateTimeOffset Now { get; set; }
-
-        public override DateTimeOffset GetUtcNow() => Now;
     }
 
     private static ServerZoneDefinition ValidDefinition(ZoneId zone) =>

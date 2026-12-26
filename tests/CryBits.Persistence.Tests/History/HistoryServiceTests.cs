@@ -7,6 +7,7 @@ using CryBits.Persistence.EntityFrameworkCore.Schema;
 using CryBits.Persistence.History;
 using CryBits.Persistence.Models;
 using Microsoft.Data.Sqlite;
+using Microsoft.Extensions.Time.Testing;
 
 #pragma warning disable xUnit1051 // These tests use explicit repository scopes and bounded waits, not the test token.
 
@@ -93,7 +94,7 @@ public sealed class HistoryServiceTests
         rows.Add(Row(duplicate, 6, ItemHistoryKind.Created, ItemHistoryReason.Kill, false, bruna.Id, null, Sword, 1, 0, 1));
         await AppendAsync(connection, [.. rows]);
 
-        var service = new HistoryService(new FixedTimeProvider(Day));
+        var service = new HistoryService(new FakeTimeProvider(Day));
         var day = DateOnly.FromDateTime(Day.UtcDateTime);
         var report = await service.DailyReportAsync(
             connection,
@@ -162,7 +163,7 @@ public sealed class HistoryServiceTests
         };
         await AppendAsync(connection, tradeRows);
 
-        var service = new HistoryService(new FixedTimeProvider(Day));
+        var service = new HistoryService(new FakeTimeProvider(Day));
         var preview = await service.UndoTradeAsync(connection, PersistenceProvider.Sqlite, 55, apply: false, requester: "reviewer");
         Assert.True(preview.IsSuccess, preview.IsFailure ? preview.Error.Message : null);
         Assert.False(preview.Value.Applied);
@@ -419,10 +420,5 @@ public sealed class HistoryServiceTests
                 // A temporary folder still locked is left to the system.
             }
         }
-    }
-
-    private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => now;
     }
 }

@@ -4,6 +4,7 @@ using System.Security.Cryptography.X509Certificates;
 using CryBits.Networking.Security;
 using CryBits.Server.Login;
 using CryBits.Server.Options;
+using Microsoft.Extensions.Time.Testing;
 
 namespace CryBits.Server.Tests.Login;
 
@@ -95,7 +96,7 @@ public sealed class LoginCertificateProfileTests
                     DataDirectory = Path.Combine(directory.FullName, "server-data"),
                 },
             };
-            var time = new FixedTimeProvider(Now);
+            var time = new FakeTimeProvider(Now);
 
             using LoginCertificateMaterial first = LoginCertificateProvider.Resolve(network, gameIsLoopback: true, time);
             Assert.Equal(LoginCertificateMode.Pinned, first.Mode);
@@ -139,7 +140,7 @@ public sealed class LoginCertificateProfileTests
         };
 
         Assert.Throws<InvalidOperationException>(
-            () => LoginCertificateProvider.Resolve(network, true, new FixedTimeProvider(Now)));
+            () => LoginCertificateProvider.Resolve(network, true, new FakeTimeProvider(Now)));
         Assert.False(Directory.Exists(network.LoginTls.DataDirectory));
     }
 
@@ -185,7 +186,7 @@ public sealed class LoginCertificateProfileTests
                     PrivateKeyPath = keyPath,
                 },
             };
-            using (LoginCertificateMaterial loaded = LoginCertificateProvider.Resolve(network, true, new FixedTimeProvider(Now)))
+            using (LoginCertificateMaterial loaded = LoginCertificateProvider.Resolve(network, true, new FakeTimeProvider(Now)))
             {
                 Assert.Equal(LoginCertificateMode.Pinned, loaded.Mode);
             }
@@ -194,21 +195,16 @@ public sealed class LoginCertificateProfileTests
                 keyPath,
                 UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.GroupRead);
             Assert.Throws<InvalidOperationException>(
-                () => LoginCertificateProvider.Resolve(network, true, new FixedTimeProvider(Now)));
+                () => LoginCertificateProvider.Resolve(network, true, new FakeTimeProvider(Now)));
 
             // An expired supplied certificate is refused at startup.
             File.SetUnixFileMode(keyPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             Assert.Throws<InvalidOperationException>(
-                () => LoginCertificateProvider.Resolve(network, true, new FixedTimeProvider(Now.AddDays(30))));
+                () => LoginCertificateProvider.Resolve(network, true, new FakeTimeProvider(Now.AddDays(30))));
         }
         finally
         {
             directory.Delete(recursive: true);
         }
-    }
-
-    private sealed class FixedTimeProvider(DateTime utcNow) : TimeProvider
-    {
-        public override DateTimeOffset GetUtcNow() => new(utcNow, TimeSpan.Zero);
     }
 }

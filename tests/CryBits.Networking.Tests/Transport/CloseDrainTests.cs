@@ -1,4 +1,5 @@
 using CryBits.Networking.Udp;
+using Microsoft.Extensions.Time.Testing;
 
 namespace CryBits.Networking.Tests;
 
@@ -8,7 +9,7 @@ public sealed class CloseDrainTests
     private static readonly TimeSpan Limit = TimeSpan.FromSeconds(10);
     private static readonly TimeSpan Tick = TimeSpan.FromTicks(1);
 
-    private readonly ManualTime _time = new();
+    private readonly FakeTimeProvider _time = new();
 
     [Fact]
     public void A_close_gives_up_exactly_when_nothing_moved_for_the_idle_time()
@@ -64,16 +65,5 @@ public sealed class CloseDrainTests
 
         _time.Advance(step);
         Assert.True(drain.GivesUp(outstanding));
-    }
-
-    private sealed class ManualTime : TimeProvider
-    {
-        private long _ticks;
-
-        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
-
-        public override long GetTimestamp() => _ticks;
-
-        public void Advance(TimeSpan by) => _ticks += by.Ticks;
     }
 }
