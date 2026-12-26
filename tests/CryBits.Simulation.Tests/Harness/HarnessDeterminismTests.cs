@@ -4,6 +4,8 @@ using CryBits.Contracts.Movement;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Math;
 using CryBits.Testing;
+using CryBits.Testing.Replay;
+using System.Diagnostics;
 using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Harness;
@@ -31,6 +33,60 @@ public sealed class HarnessDeterminismTests
         Assert.Equal(first.FinalHash, second.FinalHash);
         Assert.Empty(first.Violations);
     }
+
+    /// <summary>Where a process writes its fingerprint; unset in a normal run.</summary>
+    private const string FingerprintFileVariable = "CRYBITS_FINGERPRINT_FILE";
+
+    /// <summary>Writes the fingerprint that another process, or CI on another system, compares.</summary>
+    [Fact]
+    public void Writes_the_fingerprint_of_this_process()
+    {
+        string path = Environment.GetEnvironmentVariable(FingerprintFileVariable)
+            ?? Path.Combine(HarnessRepository.Root(), "artifacts", "determinism", "fingerprint.txt");
+
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, Fingerprint() + "\n");
+    }
+
+    /// <summary>
+    /// A second process agrees. It has other string hash seeds and static state, which two runs in one process
+    /// share.
+    /// </summary>
+    [Fact]
+    public async Task Another_process_reaches_the_same_fingerprint()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        DirectoryInfo folder = Directory.CreateTempSubdirectory("crybits-determinism-");
+        try
+        {
+            string path = Path.Combine(folder.FullName, "fingerprint.txt");
+            var start = new ProcessStartInfo("dotnet")
+            {
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+            };
+            start.ArgumentList.Add(typeof(HarnessDeterminismTests).Assembly.Location);
+            start.ArgumentList.Add("-method");
+            start.ArgumentList.Add($"{typeof(HarnessDeterminismTests).FullName}.{nameof(Writes_the_fingerprint_of_this_process)}");
+            start.Environment[FingerprintFileVariable] = path;
+
+            using var process = Process.Start(start) ?? throw new InvalidOperationException("No second process.");
+            Task<string> text = process.StandardOutput.ReadToEndAsync(ct);
+            Task<string> error = process.StandardError.ReadToEndAsync(ct);
+            await process.WaitForExitAsync(ct);
+
+            Assert.True(process.ExitCode == 0, await text + await error);
+            Assert.Equal(Fingerprint(), (await File.ReadAllTextAsync(path, ct)).Trim());
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    private static string Fingerprint() =>
+        HarnessReplay.Capture(HarnessFixtures.Scenario()).Fingerprint.ToHex();
 
     /// <summary>The three-hundred-tick scenario covers movement, combat, loot, inventory, party, trade, death, and ground items.</summary>
     [Fact]

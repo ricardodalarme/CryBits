@@ -17,8 +17,7 @@ namespace CryBits.Content.Bundles;
 /// <para>
 /// Byte-for-byte reproducibility across processes and platforms is proven for this writer and the
 /// Zstd library of one .NET version; it is not claimed for a different codec version, which may
-/// emit different (still valid) frames. See <see cref="SectionCodec"/> — a codec bump is a format
-/// event that regenerates the golden fixture.
+/// emit different (still valid) frames. See <see cref="SectionCodec"/>.
 /// </para>
 /// <para>
 /// Three overloads are provided so callers can write into an owned array, a pooled buffer, or a

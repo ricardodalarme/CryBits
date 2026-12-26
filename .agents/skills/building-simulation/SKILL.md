@@ -42,5 +42,5 @@ server's position decides a hit. Animations follow these times.
 3. Emit events for everything a player should see or hear.
 4. Measure it with many entities. Stay inside the budget from E09-03.
 
-A changed state hash means behaviour changed. Explain it in the commit before updating a
-pinned value. Never update the corpus only to make a test pass.
+No state hash is checked in. Tests compare two runs, a second process, and in CI the
+operating systems with each other. Behaviour is proven by behaviour tests, not by a hash.

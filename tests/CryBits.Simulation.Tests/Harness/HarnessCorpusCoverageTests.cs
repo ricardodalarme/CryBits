@@ -10,11 +10,11 @@ using CryBits.Testing.Scenarios;
 namespace CryBits.Simulation.Tests.Harness;
 
 /// <summary>
-/// Pins the fixture coverage W10-B relies on: the corpus must really run the leveling system and the ground
+/// Pins the fixture coverage: the determinism scenario must really run the leveling system and the ground
 /// item expiry sweep, and the state hash must cover a player profile name.
 /// </summary>
 /// <remarks>
-/// A corpus is only worth its fingerprint if the scenario it records exercises the systems it claims to. These
+/// A fingerprint is only worth something if the scenario it covers exercises the systems it claims to. These
 /// tests assert the behavior directly, so they fail if the fixture silently loses its experience producer or if
 /// a stack never reaches its expiry.
 /// </remarks>

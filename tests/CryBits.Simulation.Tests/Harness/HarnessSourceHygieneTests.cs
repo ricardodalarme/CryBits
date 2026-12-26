@@ -93,7 +93,7 @@ public sealed class HarnessSourceHygieneTests
     /// <returns>The absolute paths of the source files.</returns>
     private static string[] SourceFiles(string relativeDirectory)
     {
-        var directory = Path.Combine(HarnessCorpus.RepositoryRoot(), relativeDirectory);
+        var directory = Path.Combine(HarnessRepository.Root(), relativeDirectory);
         Assert.True(Directory.Exists(directory), $"The source directory was not found at {directory}.");
 
         return [.. Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories).Order(StringComparer.Ordinal)];

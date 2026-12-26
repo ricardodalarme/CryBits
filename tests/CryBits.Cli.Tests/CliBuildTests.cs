@@ -1,6 +1,7 @@
 using CryBits.Cli.Services;
 using CryBits.Content.Pipeline.Tools;
 using CryBits.Core.Ids;
+using System.Diagnostics;
 
 namespace CryBits.Content.Pipeline.Tests.Compiler;
 
@@ -39,6 +40,54 @@ public sealed class CliBuildTests
         {
             Directory.Delete(output, recursive: true);
         }
+    }
+
+    // A second process has other string hash seeds, so an order taken from a dictionary shows up here.
+    [Fact]
+    public async Task Two_processes_build_the_same_bytes()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        using var workspace = CompilerTestWorkspace.Create();
+        var output = Directory.CreateTempSubdirectory("crybits-cli-processes-").FullName;
+        try
+        {
+            byte[] first = await BuildInANewProcessAsync(workspace, Path.Combine(output, "first"), ct);
+            byte[] second = await BuildInANewProcessAsync(workspace, Path.Combine(output, "second"), ct);
+
+            Assert.Equal(first, second);
+        }
+        finally
+        {
+            Directory.Delete(output, recursive: true);
+        }
+    }
+
+    private static async Task<byte[]> BuildInANewProcessAsync(
+        CompilerTestWorkspace workspace,
+        string output,
+        CancellationToken ct)
+    {
+        var start = new ProcessStartInfo("dotnet")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+        };
+        foreach (string argument in new[]
+        {
+            Path.Combine(AppContext.BaseDirectory, "crybits.dll"), "build", workspace.AuthoringRoot,
+            "--assets", workspace.AssetRoot, "--output", output, "--revision", Revision.Value.ToString(),
+        })
+        {
+            start.ArgumentList.Add(argument);
+        }
+
+        using var process = Process.Start(start) ?? throw new InvalidOperationException("The CLI did not start.");
+        Task<string> text = process.StandardOutput.ReadToEndAsync(ct);
+        Task<string> error = process.StandardError.ReadToEndAsync(ct);
+        await process.WaitForExitAsync(ct);
+        Assert.True(process.ExitCode == 0, await text + await error);
+        return await File.ReadAllBytesAsync(Path.Combine(output, "content.cbz"), ct);
     }
 
     [Fact]

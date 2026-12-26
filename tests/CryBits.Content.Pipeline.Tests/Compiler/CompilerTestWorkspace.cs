@@ -18,7 +18,7 @@ namespace CryBits.Content.Pipeline.Tests.Compiler;
 /// <para>
 /// The fixture is deliberately complete: assets, classes, items, NPCs, shops, tilesets, two maps with
 /// chunks, localization with an accented codepoint, a UI document, and full rules. It is the input of
-/// the golden, determinism, atlas, font, and audio tests.
+/// the determinism, atlas, font, and audio tests.
 /// </para>
 /// <para>
 /// Files are written to a unique temporary directory and deleted on dispose. The fixture writes its

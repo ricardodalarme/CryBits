@@ -13,10 +13,7 @@ namespace CryBits.Content.Serialization;
 /// different .NET version may emit a different but still valid frame for the same input and level.
 /// </para>
 /// <para>
-/// For that reason such a change is a format event, not a routine runtime update. It
-/// invalidates every cached bundle byte image and changes the checked-in golden fixture, so it must be
-/// treated like a layout change: regenerate the golden, re-baseline the content hashes that depend on
-/// compressed bytes, and invalidate caches that key on bundle bytes.
+/// Nothing may therefore compare compressed bytes across .NET versions, or cache on them across one.
 /// </para>
 /// <para>
 /// Decompression never allocates: the caller passes a destination buffer that was validated against
