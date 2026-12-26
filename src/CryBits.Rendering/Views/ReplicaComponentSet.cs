@@ -1,6 +1,4 @@
 using System.Collections.Immutable;
-using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
 namespace CryBits.Rendering.Views;
 
 /// <summary>
@@ -20,23 +18,17 @@ namespace CryBits.Rendering.Views;
 /// </para>
 /// </remarks>
 /// <param name="Position">The placement, when it is part of the record.</param>
-/// <param name="Vitals">The health and mana pools, when they are part of the record.</param>
 /// <param name="Appearance">The avatar description, when it is part of the record.</param>
 /// <param name="Inventory">The inventory, when it is part of the record.</param>
 /// <param name="Movement">The in-flight movement, when it is part of the record.</param>
 public readonly record struct ReplicaComponentSet(
     PositionView? Position,
-    VitalsView? Vitals,
     AppearanceView? Appearance,
     InventoryView? Inventory,
     MovementView? Movement = null)
 {
     /// <summary>A set with no components.</summary>
-    public static readonly ReplicaComponentSet Empty = new(null, null, null, null, null);
-
-
-    /// <summary>A player's name and class.</summary>
-    public ProfileView? Profile { get; init; }
+    public static readonly ReplicaComponentSet Empty = new(null, null, null, null);
 
     /// <summary>The owner's experience and attributes.</summary>
     public ProgressionView? Progression { get; init; }
@@ -44,46 +36,14 @@ public readonly record struct ReplicaComponentSet(
     /// <summary>The owner's worn items, indexed by equipment slot.</summary>
     public InventoryView? Equipment { get; init; }
 
-    /// <summary>The definition of a non-player character.</summary>
-    public ContentId<NpcDefinition>? Npc { get; init; }
-
-    /// <summary>The stack a ground item holds.</summary>
-    public GroundItemView? GroundItem { get; init; }
-
-    /// <summary>The owner's accepted quests, or <see langword="null"/> when none is replicated.</summary>
-    public QuestLogView? QuestLog { get; init; }
-
-    /// <summary>The owner's hotbar bindings, or <see langword="null"/> when none is replicated.</summary>
-    public HotbarView? Hotbar { get; init; }
-
-    /// <summary>The owner's content-defined vital pools, or <see langword="null"/> when none is replicated.</summary>
-    public CustomVitalsView? CustomVitals { get; init; }
-
     /// <summary>Changed inventory slots to merge onto the entity's existing inventory view.</summary>
     public InventoryDeltaView? InventoryDelta { get; init; }
-
-    /// <summary>The entity's active status effects, or <see langword="null"/> when none is replicated.</summary>
-    public ActiveStatusesView? ActiveStatuses { get; init; }
 
     /// <summary>The components that declare who sees them, as the structs themselves, boxed.</summary>
     public ImmutableArray<object> Components { get; init; }
 
-    /// <summary>What the player sees of map events, or <see langword="null"/> when unchanged.</summary>
-    public EventViewsView? Events { get; init; }
-
-    /// <summary>The animation the player started by name, or <see langword="null"/> when unchanged.</summary>
-    public EmoteView? Emote { get; init; }
-
-    /// <summary>The title and name colour events gave, when present.</summary>
-    public NameStyleView? NameStyle { get; init; }
-
-    /// <summary>The values of the text codes last shown, when present.</summary>
-    public ImmutableArray<string>? TextValues { get; init; }
-
     /// <summary>Returns whether the set carries nothing.</summary>
     public bool IsEmpty =>
-        Position is null && Vitals is null && Appearance is null && Inventory is null && InventoryDelta is null
-        && Movement is null && Profile is null && Progression is null && Equipment is null && Npc is null
-        && GroundItem is null && QuestLog is null && Hotbar is null && CustomVitals is null && ActiveStatuses is null
-        && Components.IsDefaultOrEmpty && Events is null && Emote is null;
+        Position is null && Appearance is null && Inventory is null && InventoryDelta is null
+        && Movement is null && Progression is null && Equipment is null && Components.IsDefaultOrEmpty;
 }

@@ -32,22 +32,12 @@ namespace CryBits.Client.Replication;
 /// <list type="bullet">
 /// <item><description><c>Position</c> (17): <c>i32 tileX, i32 tileY, i32 worldX, i32 worldY, u8 facing</c>.</description></item>
 /// <item><description><c>MovementState</c> (3): <c>u8 heading, u8 pace, u8 moving</c>.</description></item>
-/// <item><description><c>VitalPools</c> (16): <c>i32 hp, i32 mp, i32 maxHp, i32 maxMp</c>.</description></item>
 /// <item><description>
 /// <c>Appearance</c> (39): <c>16-byte asset id, i32 palette, u8 gender, u8 hair, u8 body, 16-byte look id</c>.
 /// </description></item>
 /// <item><description>
 /// <c>Inventory</c> (<c>2 + n * 21</c>): <c>u16 slotCount</c>, then per slot <c>u8 present</c> followed,
 /// when present, by <c>16-byte item id, i32 amount</c>.
-/// </description></item>
-/// <item><description>
-/// <c>QuestLog</c> (<c>2 + 128 * 33 = 4226</c>): <c>u16 slotCount</c>, then per slot <c>16-byte quest id,
-/// i32 kills0, i32 kills1, i32 kills2, i32 kills3, u8 done</c>. The slot count must be 32.
-/// </description></item>
-/// <item><description>
-/// <c>Hotbar</c> (<c>2 + 10 * 18 = 182</c>): <c>u16 slotCount</c>, then per slot <c>u8 present</c>
-/// followed by <c>16-byte item id, u8 slotType</c>. The slot count must be 10 and the slot type must be
-/// one of the declared values.
 /// </description></item>
 /// </list>
 /// <para>
@@ -66,20 +56,10 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
     private const int EntryHeaderSize = 4;
     private const int PositionBodySize = 17;
     private const int MovementBodySize = 3;
-    private const int VitalsBodySize = 16;
     private const int AppearanceBodySize = 39;
     private const int InventoryHeaderSize = 2;
     private const int InventorySlotSize = 1 + 16 + sizeof(int);
     private const int GuidSize = 16;
-    private const int QuestLogHeaderSize = sizeof(ushort);
-    private const int QuestLogCapacity = QuestLogView.Capacity;
-    private const int QuestLogSlotSize = GuidSize + (4 * sizeof(int)) + 1;
-    private const int QuestLogBodySize = QuestLogHeaderSize + (QuestLogCapacity * QuestLogSlotSize);
-    private const int HotbarHeaderSize = sizeof(ushort);
-    private const int HotbarSlotSize = 1 + GuidSize + 1;
-    private const int HotbarBodySize = HotbarHeaderSize + (HotbarView.Capacity * HotbarSlotSize);
-    private const int CustomVitalsCapacity = 14;
-    private const int CustomVitalsBodySize = CustomVitalsCapacity * 2 * sizeof(int);
 
     private readonly Dictionary<ushort, Func<ReadOnlySpan<byte>, object?>> _shared = [];
 
@@ -92,7 +72,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
     }
 
     /// <summary>The reader for the engine's own components.</summary>
-    public static ReplicaComponentBodyReader Default { get; } = new(new GameBuilder().Add<RpgShared>().Build());
+    public static ReplicaComponentBodyReader Default { get; } = new(RpgShared.Model);
 
     private sealed class Readers(ReplicaComponentBodyReader reader, HashSet<ushort> seen) : IComponentVisitor
     {
@@ -111,24 +91,12 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
     {
         PositionView? position = null;
         MovementView? movement = null;
-        VitalsView? vitals = null;
         AppearanceView? appearance = null;
         InventoryView? inventory = null;
         InventoryDeltaView? inventoryDelta = null;
         InventoryView? equipment = null;
-        ProfileView? profile = null;
         ProgressionView? progression = null;
-        ContentId<NpcDefinition>? npc = null;
-        GroundItemView? groundItem = null;
-        QuestLogView? questLog = null;
-        HotbarView? hotbar = null;
-        CustomVitalsView? customVitals = null;
-        ActiveStatusesView? activeStatuses = null;
         ImmutableArray<object>.Builder? shared = null;
-        EventViewsView? events = null;
-        EmoteView? emote = null;
-        NameStyleView? nameStyle = null;
-        ImmutableArray<string>? textValues = null;
 
         var offset = 0;
         while (components.Length - offset >= EntryHeaderSize)
@@ -166,18 +134,6 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 
                     break;
 
-                case SnapshotComponentId.Vitals:
-                    if (body.Length == VitalsBodySize)
-                    {
-                        vitals = new VitalsView(
-                            BinaryPrimitives.ReadInt32LittleEndian(body),
-                            BinaryPrimitives.ReadInt32LittleEndian(body[sizeof(int)..]),
-                            BinaryPrimitives.ReadInt32LittleEndian(body[(2 * sizeof(int))..]),
-                            BinaryPrimitives.ReadInt32LittleEndian(body[(3 * sizeof(int))..]));
-                    }
-
-                    break;
-
                 case SnapshotComponentId.Appearance:
                     if (TryReadAppearance(body, out AppearanceView decodedAppearance))
                     {
@@ -196,7 +152,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
                             inventory = null;
                         }
                     }
-                    else if (TryReadInventory(body, out InventoryView decodedInventory))
+                    else if (TryReadBag(body, out InventoryView decodedInventory))
                     {
                         inventory = decodedInventory;
                         inventoryDelta = null;
@@ -212,18 +168,6 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 
                     break;
 
-                // u8[16] class, u8 access level, u8 name length, UTF-8 name.
-                case SnapshotComponentId.PlayerProfile:
-                    if (body.Length >= GuidSize + 2 && body.Length == GuidSize + 2 + body[GuidSize + 1])
-                    {
-                        profile = new ProfileView(
-                            System.Text.Encoding.UTF8.GetString(body[(GuidSize + 2)..]),
-                            new ContentId<ClassDefinition>(new Guid(body[..GuidSize])));
-                    }
-
-                    break;
-
-                // i64 experience, then i32 level, stat points, five attributes and 32 custom stats.
                 case SnapshotComponentId.Progression:
                     if (body.Length == sizeof(long) + ((7 + 32) * sizeof(int)))
                     {
@@ -247,139 +191,6 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 
                     break;
 
-                // u8[16] definition, i32 spawn index, i64 respawn tick.
-                case SnapshotComponentId.NpcState:
-                    if (body.Length == GuidSize + sizeof(int) + sizeof(long))
-                    {
-                        npc = new ContentId<NpcDefinition>(new Guid(body[..GuidSize]));
-                    }
-
-                    break;
-
-                // u8[16] item, i32 amount, i64 despawn tick.
-                case SnapshotComponentId.GroundItem:
-                    if (body.Length == GuidSize + sizeof(int) + sizeof(long))
-                    {
-                        groundItem = new GroundItemView(
-                            new ContentId<ItemDefinition>(new Guid(body[..GuidSize])),
-                            BinaryPrimitives.ReadInt32LittleEndian(body[GuidSize..]));
-                    }
-
-                    break;
-
-                // u16 slot count, then per slot u8[16] quest, i32 kills[4], u8 done.
-                case SnapshotComponentId.QuestLog:
-                    if (TryReadQuestLog(body, out QuestLogView decodedQuestLog))
-                    {
-                        questLog = decodedQuestLog;
-                    }
-
-                    break;
-
-                // u16 slot count, then per slot u8 present, u8[16] item, u8 slot type.
-                case SnapshotComponentId.Hotbar:
-                    if (TryReadHotbar(body, out HotbarView decodedHotbar))
-                    {
-                        hotbar = decodedHotbar;
-                    }
-
-                    break;
-
-                case SnapshotComponentId.CustomVitals:
-                    if (body.Length == CustomVitalsBodySize)
-                    {
-                        var currents = ImmutableArray.CreateBuilder<int>(CustomVitalsCapacity);
-                        var maximums = ImmutableArray.CreateBuilder<int>(CustomVitalsCapacity);
-                        for (var index = 0; index < CustomVitalsCapacity; index++)
-                        {
-                            currents.Add(BinaryPrimitives.ReadInt32LittleEndian(body[(index * 2 * sizeof(int))..]));
-                            maximums.Add(BinaryPrimitives.ReadInt32LittleEndian(
-                                body[((index * 2 * sizeof(int)) + sizeof(int))..]));
-                        }
-
-                        customVitals = new CustomVitalsView(currents.MoveToImmutable(), maximums.MoveToImmutable());
-                    }
-
-                    break;
-
-                case SnapshotComponentId.ActiveStatuses:
-                    if (body.Length >= 1)
-                    {
-                        const int entrySize = 16 + 16 + 8 + 4 + 1;
-                        var count = body[0];
-                        if (count <= 16 && body.Length == 1 + (count * entrySize))
-                        {
-                            var entries = ImmutableArray.CreateBuilder<ActiveStatusView>(count);
-                            var statusOffset = 1;
-                            for (var index = 0; index < count; index++)
-                            {
-                                var statusId = new ContentId<StatusDefinition>(new Guid(body.Slice(statusOffset, 16)));
-                                statusOffset += 16;
-                                var caster = new EntityKey(new Guid(body.Slice(statusOffset, 16)));
-                                statusOffset += 16;
-                                var expiresAt = BinaryPrimitives.ReadInt64LittleEndian(body[statusOffset..]);
-                                statusOffset += 8;
-                                var shield = BinaryPrimitives.ReadInt32LittleEndian(body[statusOffset..]);
-                                statusOffset += 4;
-                                var stacks = body[statusOffset++];
-                                entries.Add(new ActiveStatusView(statusId, caster, expiresAt, shield, stacks));
-                            }
-
-                            activeStatuses = new ActiveStatusesView(entries.MoveToImmutable());
-                        }
-                    }
-
-                    break;
-
-                case SnapshotComponentId.Emote:
-                    if (body.Length >= sizeof(long))
-                    {
-                        emote = new EmoteView(
-                            System.Text.Encoding.UTF8.GetString(body[sizeof(long)..]),
-                            BinaryPrimitives.ReadInt64LittleEndian(body));
-                    }
-
-                    break;
-
-                case SnapshotComponentId.NameStyle:
-                    if (body.Length >= sizeof(uint))
-                    {
-                        nameStyle = new NameStyleView(
-                            System.Text.Encoding.UTF8.GetString(body[sizeof(uint)..]),
-                            BinaryPrimitives.ReadUInt32LittleEndian(body));
-                    }
-
-                    break;
-
-                case SnapshotComponentId.TextValues:
-                    if (TryReadTextValues(body, out var shown))
-                    {
-                        textValues = shown;
-                    }
-
-                    break;
-
-                case SnapshotComponentId.EventViews:
-                    if (body.Length >= 42 && body.Length == 42 + (body[32] * 4))
-                    {
-                        var seen = ImmutableArray.CreateBuilder<EventSeen>(body[32]);
-                        for (var index = 0; index < body[32]; index++)
-                        {
-                            var packed = BinaryPrimitives.ReadUInt32LittleEndian(body[(42 + (index * 4))..]);
-                            seen.Add(new EventSeen((int)(packed >> 8), (int)(packed & 0xFF)));
-                        }
-
-                        events = new EventViewsView(
-                            new MapId(new Guid(body[..16])),
-                            seen.MoveToImmutable(),
-                            new ContentId<EventDefinition>(new Guid(body.Slice(16, 16))),
-                            body[33],
-                            BinaryPrimitives.ReadInt32LittleEndian(body[34..]),
-                            BinaryPrimitives.ReadInt32LittleEndian(body[38..]));
-                    }
-
-                    break;
-
                 default:
                     if (_shared.TryGetValue(id, out var read) && read(body) is { } component)
                     {
@@ -391,23 +202,12 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
             }
         }
 
-        return new ReplicaComponentSet(position, vitals, appearance, inventory, movement)
+        return new ReplicaComponentSet(position, appearance, inventory, movement)
         {
             InventoryDelta = inventoryDelta,
             Equipment = equipment,
-            Profile = profile,
             Progression = progression,
-            Npc = npc,
-            GroundItem = groundItem,
-            QuestLog = questLog,
-            Hotbar = hotbar,
-            CustomVitals = customVitals,
-            ActiveStatuses = activeStatuses,
             Components = shared?.ToImmutable() ?? [],
-            Events = events,
-            Emote = emote,
-            NameStyle = nameStyle,
-            TextValues = textValues,
         };
     }
 
@@ -469,31 +269,6 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
         return true;
     }
 
-    private static bool TryReadTextValues(ReadOnlySpan<byte> body, out ImmutableArray<string> values)
-    {
-        values = [];
-        if (body.IsEmpty)
-        {
-            return false;
-        }
-
-        var read = ImmutableArray.CreateBuilder<string>(body[0]);
-        var offset = 1;
-        for (var index = 0; index < body[0]; index++)
-        {
-            if (offset >= body.Length || offset + 1 + body[offset] > body.Length)
-            {
-                return false;
-            }
-
-            read.Add(System.Text.Encoding.UTF8.GetString(body.Slice(offset + 1, body[offset])));
-            offset += 1 + body[offset];
-        }
-
-        values = read.ToImmutable();
-        return true;
-    }
-
     /// <summary>
     /// Decodes a changed-slot inventory delta (or full inventory body) and merges it onto <paramref name="baseline"/>.
     /// </summary>
@@ -516,7 +291,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
         ushort header = BinaryPrimitives.ReadUInt16LittleEndian(body);
         if (header != ushort.MaxValue)
         {
-            return TryReadInventory(body, out inventory);
+            return TryReadBag(body, out inventory);
         }
 
         if (!TryReadInventoryDeltaView(body, baseline.Slots.Length, out InventoryDeltaView delta))
@@ -600,6 +375,20 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
         return true;
     }
 
+    // A bag stops at its last used slot on the wire.
+    private static bool TryReadBag(ReadOnlySpan<byte> body, out InventoryView inventory)
+    {
+        if (!TryReadInventory(body, out inventory)
+            || inventory.Slots.Length > CryBits.Contracts.Inventory.InventoryState.Capacity)
+        {
+            return false;
+        }
+
+        var empty = CryBits.Contracts.Inventory.InventoryState.Capacity - inventory.Slots.Length;
+        inventory = new InventoryView([.. inventory.Slots, .. Enumerable.Repeat(InventorySlotView.Empty, empty)]);
+        return true;
+    }
+
     private static bool TryReadInventory(ReadOnlySpan<byte> body, out InventoryView inventory)
     {
         inventory = InventoryView.CreateEmpty(0);
@@ -638,82 +427,4 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
         return true;
     }
 
-    private static bool TryReadHotbar(ReadOnlySpan<byte> body, out HotbarView hotbar)
-    {
-        hotbar = HotbarView.Empty;
-        if (body.Length != HotbarBodySize)
-        {
-            return false;
-        }
-
-        if (BinaryPrimitives.ReadUInt16LittleEndian(body) != HotbarView.Capacity)
-        {
-            return false;
-        }
-
-        var builder = ImmutableArray.CreateBuilder<HotbarSlotView>(HotbarView.Capacity);
-        var offset = HotbarHeaderSize;
-        for (var slot = 0; slot < HotbarView.Capacity; slot++)
-        {
-            bool present = body[offset] != 0;
-            byte type = body[offset + 1 + GuidSize];
-            if (!present)
-            {
-                builder.Add(HotbarSlotView.Empty);
-                offset += HotbarSlotSize;
-                continue;
-            }
-
-            if (type > (byte)HotbarSlotType.Spell)
-            {
-                return false;
-            }
-
-            builder.Add(new HotbarSlotView(
-                new ContentId<ItemDefinition>(new Guid(body.Slice(offset + 1, GuidSize))),
-                (HotbarSlotType)type));
-            offset += HotbarSlotSize;
-        }
-
-        hotbar = new HotbarView(builder.MoveToImmutable());
-        return true;
-    }
-
-    private static bool TryReadQuestLog(ReadOnlySpan<byte> body, out QuestLogView questLog)
-    {
-        questLog = QuestLogView.Empty;
-        if (body.Length != QuestLogBodySize)
-        {
-            return false;
-        }
-
-        if (BinaryPrimitives.ReadUInt16LittleEndian(body) != QuestLogCapacity)
-        {
-            return false;
-        }
-
-        var builder = ImmutableArray.CreateBuilder<QuestEntryView>(QuestLogCapacity);
-        var offset = QuestLogHeaderSize;
-        for (var slot = 0; slot < QuestLogCapacity; slot++)
-        {
-            var quest = new ContentId<QuestDefinition>(new Guid(body.Slice(offset, GuidSize)));
-            offset += GuidSize;
-
-            int kills0 = BinaryPrimitives.ReadInt32LittleEndian(body[offset..]);
-            offset += sizeof(int);
-            int kills1 = BinaryPrimitives.ReadInt32LittleEndian(body[offset..]);
-            offset += sizeof(int);
-            int kills2 = BinaryPrimitives.ReadInt32LittleEndian(body[offset..]);
-            offset += sizeof(int);
-            int kills3 = BinaryPrimitives.ReadInt32LittleEndian(body[offset..]);
-            offset += sizeof(int);
-            bool done = body[offset] != 0;
-            offset++;
-
-            builder.Add(new QuestEntryView(quest, kills0, kills1, kills2, kills3, done));
-        }
-
-        questLog = new QuestLogView(builder.MoveToImmutable());
-        return true;
-    }
 }

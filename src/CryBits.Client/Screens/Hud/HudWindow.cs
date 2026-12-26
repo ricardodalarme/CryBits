@@ -292,8 +292,8 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
             return string.Empty;
         }
 
-        var current = Context.Self?.CustomVitals?.Current(index) ?? 0;
-        var maximum = Context.Self?.CustomVitals?.Maximum(index) ?? definition.Maximum;
+        var current = Context.Self?.CustomVitals.Current(index) ?? 0;
+        var maximum = Context.Self?.CustomVitals.Maximum(index) ?? definition.Maximum;
         return Context.Texts.Format("ui.hud.vital", "{0} {1}/{2}", Context.Texts.Text(definition.Name), current, maximum);
     }
 

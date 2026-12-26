@@ -1,4 +1,6 @@
+using System.Collections.Immutable;
 using CryBits.Client.Screens;
+using CryBits.Contracts.Quests;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Content.Catalogs;
@@ -11,7 +13,7 @@ namespace CryBits.Client.Quests;
 /// <summary>The quest tracker and the quest log window.</summary>
 public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
 {
-    private QuestLogView? _lastQuestLog;
+    private ImmutableArray<QuestEntry>? _lastQuestLog;
 
     /// <inheritdoc />
     public override WindowKind Kind => WindowKind.Modal;
@@ -20,7 +22,7 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
     public override InputAction ToggleAction => InputAction.Quests;
 
     /// <summary>The local player's replicated quest log, or <see langword="null"/> before placement.</summary>
-    public QuestLogView? QuestLog => Context.Self?.QuestLog;
+    public ImmutableArray<QuestEntry>? QuestLog => Context.Self?.QuestLog;
 
     /// <summary>
     /// The mark above an NPC: "?" when a quest can be handed in to them, "!" when they have one to offer, and
@@ -80,11 +82,11 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
                 : QuestState.Locked;
     }
 
-    private QuestEntryView? Entry(ContentId<QuestDefinition> id)
+    private QuestEntry? Entry(ContentId<QuestDefinition> id)
     {
         if (Context.Self?.QuestLog is { } log)
         {
-            foreach (QuestEntryView entry in log.Entries)
+            foreach (QuestEntry entry in log)
             {
                 if (entry.Quest == id)
                 {
@@ -106,9 +108,9 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
             return lines;
         }
 
-        foreach (QuestEntryView entry in log.Entries)
+        foreach (QuestEntry entry in log)
         {
-            if (!entry.IsEmpty)
+            if (!entry.Quest.IsEmpty)
             {
                 lines.Add(BuildQuestLine(entry));
             }
@@ -196,7 +198,7 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
         return string.Join('\n', lines);
     }
 
-    private QuestLine BuildQuestLine(in QuestEntryView entry)
+    private QuestLine BuildQuestLine(in QuestEntry entry)
     {
         ContentSnapshot content = Context.Content;
         if (!content.Definitions.Get<QuestDefinition>().TryGet(entry.Quest, out QuestDefinition? quest))
@@ -213,7 +215,7 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
 
         var objectives = new List<QuestObjectiveLine>(quest.Objectives.Length);
         var allMet = quest.Objectives.Length > 0;
-        for (var index = 0; index < quest.Objectives.Length && index < QuestEntryView.MaxObjectives; index++)
+        for (var index = 0; index < quest.Objectives.Length && index < Contracts.Quests.QuestLog.MaxObjectives; index++)
         {
             QuestObjective objective = quest.Objectives[index];
             int current;
@@ -323,9 +325,9 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
             return false;
         }
 
-        foreach (QuestEntryView entry in log.Entries)
+        foreach (QuestEntry entry in log)
         {
-            if (!entry.IsEmpty && !entry.Done)
+            if (!entry.Quest.IsEmpty && !entry.Done)
             {
                 return true;
             }
@@ -337,37 +339,37 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
     /// <inheritdoc />
     public override void Update()
     {
-        QuestLogView? current = Context.Self?.QuestLog;
-        if (ReferenceEquals(current, _lastQuestLog))
+        ImmutableArray<QuestEntry>? current = Context.Self?.QuestLog;
+        if (current == _lastQuestLog)
         {
             return;
         }
 
-        QuestLogView? previous = _lastQuestLog;
+        var previous = _lastQuestLog;
         _lastQuestLog = current;
-        if (previous is null || current is null)
+        if (previous is not { } old || current is not { } now)
         {
             return;
         }
 
-        int slots = Math.Min(previous.Entries.Length, current.Entries.Length);
+        int slots = Math.Min(old.Length, now.Length);
         for (var slot = 0; slot < slots; slot++)
         {
-            QuestEntryView before = previous[slot];
-            QuestEntryView after = current[slot];
-            if (before.IsEmpty && !after.IsEmpty)
+            QuestEntry before = old[slot];
+            QuestEntry after = now[slot];
+            if (before.Quest.IsEmpty && !after.Quest.IsEmpty)
             {
                 Context.Log.Add(Context.Texts.Format("ui.quest.accepted", "Quest accepted: {0}", QuestName(after.Quest)));
                 continue;
             }
 
-            if (!before.IsEmpty && after.IsEmpty)
+            if (!before.Quest.IsEmpty && after.Quest.IsEmpty)
             {
                 Context.Log.Add(Context.Texts.Format("ui.quest.removed", "Quest removed: {0}", QuestName(before.Quest)));
                 continue;
             }
 
-            if (before.IsEmpty || before.Quest != after.Quest)
+            if (before.Quest.IsEmpty || before.Quest != after.Quest)
             {
                 continue;
             }
@@ -396,7 +398,7 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
         return quest.Objectives.Where(o => o.Item == item).Sum(o => (long)o.Count);
     }
 
-    private bool IsReady(in QuestEntryView entry)
+    private bool IsReady(in QuestEntry entry)
     {
         if (entry.Done
             || !Context.Content.Definitions.Get<QuestDefinition>().TryGet(entry.Quest, out QuestDefinition? quest)
@@ -405,7 +407,7 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
             return false;
         }
 
-        for (var index = 0; index < quest.Objectives.Length && index < QuestEntryView.MaxObjectives; index++)
+        for (var index = 0; index < quest.Objectives.Length && index < Contracts.Quests.QuestLog.MaxObjectives; index++)
         {
             QuestObjective objective = quest.Objectives[index];
             int have = objective.Item is { } item ? Carried(item) : entry.Kills(index);

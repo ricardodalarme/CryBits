@@ -150,8 +150,7 @@ public sealed class GameBuilder
         ThrowIfBuilt();
         _built = true;
 
-        // Module numbers start above the engine's, whether or not RpgShared was added.
-        var components = _components.Freeze((ushort)ComponentSchemaCatalog.All.Length);
+        var components = _components.Freeze(ComponentId.Equipment);
         if (components.Length > 0 && components[^1].Number > 255)
         {
             throw new ModuleException($"A game holds at most 255 components; this one needs {components[^1].Number}.");
@@ -193,7 +192,7 @@ public sealed class GameBuilder
         where T : unmanaged
     {
         ThrowIfBuilt();
-        if (number <= ComponentSchemaCatalog.All.Length && !Registry.IsEngine(CurrentModule))
+        if (number is not null && !Registry.IsEngine(CurrentModule))
         {
             throw new ModuleException(
                 $"{CurrentModule?.Name ?? "(program)"}: component '{name}' asks for number {number}, which belongs to the engine.");

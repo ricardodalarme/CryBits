@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 
 namespace CryBits.Contracts.Ai;
@@ -20,6 +21,7 @@ namespace CryBits.Contracts.Ai;
 /// <param name="Target">The entity with the highest threat, or <see cref="EntityHandle.None"/>.</param>
 /// <param name="Threat">The accumulated threat against <paramref name="Target"/>.</param>
 /// <param name="LastUpdatedTick">The tick at which the threat was last recalculated.</param>
+[Component("rpg.aggro")]
 public readonly record struct Aggro(EntityHandle Target, int Threat, long LastUpdatedTick)
 {
     /// <summary>Gets a value indicating whether this entity currently has a threat target.</summary>

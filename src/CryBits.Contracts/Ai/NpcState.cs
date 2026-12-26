@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
@@ -22,6 +23,7 @@ namespace CryBits.Contracts.Ai;
 /// <param name="Target">The entity this NPC currently focuses, or <see cref="EntityHandle.None"/>.</param>
 /// <param name="SpawnIndex">The spawn point index this NPC belongs to, or a negative value when it is not spawned.</param>
 /// <param name="RespawnTick">The tick at which the spawn point may respawn this NPC, or zero when it does not respawn.</param>
+[Component("rpg.npc", SeenBy = Audience.Everyone)]
 public readonly record struct NpcState(
     ContentId<NpcDefinition> Definition,
     EntityHandle Target,

@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Components;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -11,10 +12,11 @@ namespace CryBits.Contracts.Hotbar;
 /// The bindings are stored inline, so the component stays unmanaged. Every mutation copies the buffer
 /// and returns a new value, and equality compares every binding.
 /// </remarks>
+[Component("rpg.hotbar", SeenBy = Audience.Owner)]
 public readonly struct HotbarState : IEquatable<HotbarState>
 {
-    /// <summary>The number of hotbar bindings a player has.</summary>
-    public const int Capacity = 10;
+    /// <summary>The most bindings a hotbar can have. A game chooses its own size in its rules.</summary>
+    public const int Capacity = CryBits.Content.Rules.SizeRules.MaxHotbarSlots;
 
     private readonly HotbarBuffer _slots;
 
@@ -143,7 +145,7 @@ public readonly struct HotbarState : IEquatable<HotbarState>
     }
 }
 
-/// <summary>The inline ten-binding storage behind <see cref="HotbarState"/>.</summary>
+/// <summary>The inline binding storage behind <see cref="HotbarState"/>.</summary>
 [InlineArray(HotbarState.Capacity)]
 internal struct HotbarBuffer
 {

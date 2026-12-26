@@ -55,6 +55,7 @@ public sealed class HudLayoutTests
         foreach (var (grid, window, count) in new[]
         {
             ("InventorySlots", "InventoryWindow", 30),
+            ("InventorySlots", "InventoryWindow", 40),
             ("EquipmentSlots", "EquipmentWindow", 6),
             ("ShopStock", "ShopWindow", 18),
             ("HotbarSlots", "HotbarWindow", HotbarState.Capacity),

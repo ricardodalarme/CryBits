@@ -57,6 +57,24 @@ public readonly record struct GameRules(
         }
     }
 
+    private readonly SizeRules? _sizes;
+
+    /// <summary>The size of the bag, the hotbar and the quest log.</summary>
+    public SizeRules Sizes
+    {
+        get => _sizes ?? SizeRules.Default;
+        init
+        {
+            ArgumentNullException.ThrowIfNull(value);
+            if (!value.IsValid)
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "A size is out of range.");
+            }
+
+            _sizes = value == SizeRules.Default ? null : value;
+        }
+    }
+
     private readonly DeathRules? _death;
 
     /// <summary>What dying costs and how long it keeps a player down.</summary>

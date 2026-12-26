@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using CryBits.Content.Definitions;
@@ -11,6 +12,7 @@ namespace CryBits.Contracts.Ai;
 public readonly record struct ThreatEntry(EntityHandle Foe, int Amount);
 
 /// <summary>What an NPC remembers between ticks while it follows its behaviour rules.</summary>
+[Component("rpg.npc_mind")]
 public readonly struct NpcMind : IEquatable<NpcMind>
 {
     /// <summary>The most foes remembered at once.</summary>

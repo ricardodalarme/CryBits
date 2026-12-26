@@ -108,7 +108,7 @@ public sealed class SnapshotCodecSizingTests
     public void Read_RejectsMaskSupersetForKnownComponents()
     {
         ulong superset = SnapshotComponentId.Mask(SnapshotComponentId.Position)
-            | SnapshotComponentId.Mask(SnapshotComponentId.Vitals);
+            | SnapshotComponentId.Mask(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>());
         byte[] payload = new SnapshotWireBuilder()
             .Update(1, superset, ComponentSet((SnapshotComponentId.Position, [1])))
             .Build(Header());
@@ -123,7 +123,7 @@ public sealed class SnapshotCodecSizingTests
     public void Write_RejectsMaskSupersetForKnownComponents()
     {
         ulong superset = SnapshotComponentId.Mask(SnapshotComponentId.Position)
-            | SnapshotComponentId.Mask(SnapshotComponentId.Vitals);
+            | SnapshotComponentId.Mask(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>());
 
         Assert.Throws<ArgumentException>(() =>
             Encode(Header(), updates: [Update(1, superset, (SnapshotComponentId.Position, [1]))]));
@@ -225,7 +225,7 @@ public sealed class SnapshotKeyframeContractTests
     [Fact]
     public void Write_RejectsMaskBitForUndeclaredComponent()
     {
-        ulong mask = SnapshotComponentId.Mask(SnapshotComponentId.Position) | (1UL << SnapshotComponentId.Highest);
+        ulong mask = SnapshotComponentId.Mask(SnapshotComponentId.Position) | (1UL << 40);
 
         Assert.Throws<ArgumentException>(
             () => Encode(Header(), updates: [Update(5, mask, (SnapshotComponentId.Position, [0x0f]))]));

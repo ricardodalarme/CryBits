@@ -99,12 +99,12 @@ public sealed class StatusSystemTests
     private static World CreateWorld()
     {
         var world = new World();
-        world.Components.Register<VitalsComponent>(ComponentId.Vitals);
-        world.Components.Register<ActiveStatuses>(ComponentId.ActiveStatuses);
-        world.Components.Register<StatusImmunity>(ComponentId.StatusImmunity);
-        world.Components.Register<PlayerProfile>(ComponentId.PlayerProfile);
+        world.Components.Register<VitalsComponent>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>());
+        world.Components.Register<ActiveStatuses>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Statuses.ActiveStatuses>());
+        world.Components.Register<StatusImmunity>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Statuses.StatusImmunity>());
+        world.Components.Register<PlayerProfile>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>());
         world.Components.Register<Position>(ComponentId.Position);
-        world.Components.Register<CryBits.Contracts.Combat.AttackState>(ComponentId.Combat);
+        world.Components.Register<CryBits.Contracts.Combat.AttackState>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Combat.AttackState>());
         return world;
     }
 

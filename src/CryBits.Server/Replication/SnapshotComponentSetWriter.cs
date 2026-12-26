@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Ai;
 using CryBits.Contracts.Characters;
 using CryBits.Contracts.Chat;
@@ -76,6 +77,16 @@ public sealed class SnapshotComponentSetWriter
         _buffer.Write(_component.WrittenSpan);
     }
 
+    /// <summary>Writes one of the engine's components that travels as its struct.</summary>
+    /// <param name="value">The component.</param>
+    public void Write<T>(in T value)
+        where T : unmanaged
+    {
+        var bytes = ComponentBytes.Of(in value);
+        Begin(RpgShared.Model.Components.NumberOf<T>(), bytes.Length);
+        _buffer.Write(bytes);
+    }
+
     /// <summary>Writes a <c>Position</c> entry.</summary>
     /// <param name="value">Placement to encode.</param>
     public void WritePosition(in Position value)
@@ -92,14 +103,6 @@ public sealed class SnapshotComponentSetWriter
         SnapshotComponentBodyCodec.WriteMovement(_buffer, value);
     }
 
-    /// <summary>Writes a <c>VitalPools</c> entry.</summary>
-    /// <param name="value">VitalPools to encode.</param>
-    public void WriteVitals(in VitalPools value)
-    {
-        Begin(SnapshotComponentId.Vitals, SnapshotComponentBodyCodec.VitalsBodySize);
-        SnapshotComponentBodyCodec.WriteVitals(_buffer, value);
-    }
-
     /// <summary>Writes an <c>Appearance</c> entry.</summary>
     /// <param name="value">Appearance to encode.</param>
     public void WriteAppearance(in Appearance value)
@@ -108,39 +111,11 @@ public sealed class SnapshotComponentSetWriter
         SnapshotComponentBodyCodec.WriteAppearance(_buffer, value);
     }
 
-    /// <summary>Writes a <c>PlayerProfile</c> entry.</summary>
-    /// <param name="value">Profile to encode.</param>
-    public void WritePlayerProfile(in PlayerProfile value)
-    {
-        Begin(
-            SnapshotComponentId.PlayerProfile,
-            SnapshotComponentBodyCodec.PlayerProfileHeaderSize + value.Name.Length);
-        SnapshotComponentBodyCodec.WritePlayerProfile(_buffer, value);
-    }
-
-    /// <summary>Writes an <c>NpcState</c> entry.</summary>
-    /// <param name="value">State to encode.</param>
-    public void WriteNpcState(in NpcState value)
-    {
-        Begin(SnapshotComponentId.NpcState, SnapshotComponentBodyCodec.NpcStateBodySize);
-        SnapshotComponentBodyCodec.WriteNpcState(_buffer, value);
-    }
-
-    /// <summary>Writes a <c>GroundItem</c> entry.</summary>
-    /// <param name="value">Stack to encode.</param>
-    public void WriteGroundItem(in GroundItem value)
-    {
-        Begin(SnapshotComponentId.GroundItem, SnapshotComponentBodyCodec.GroundItemBodySize);
-        SnapshotComponentBodyCodec.WriteGroundItem(_buffer, value);
-    }
-
     /// <summary>Writes an <c>InventoryState</c> entry.</summary>
     /// <param name="value">Inventory to encode.</param>
     public void WriteInventory(in InventoryState value)
     {
-        Begin(
-            SnapshotComponentId.Inventory,
-            sizeof(ushort) + (InventoryState.Capacity * SnapshotComponentBodyCodec.ItemSlotSize));
+        Begin(SnapshotComponentId.Inventory, SnapshotComponentBodyCodec.InventoryBodySizeOf(value));
         SnapshotComponentBodyCodec.WriteInventory(_buffer, value);
     }
 
@@ -151,7 +126,7 @@ public sealed class SnapshotComponentSetWriter
     public void WriteInventoryDelta(
         in InventoryState previous,
         in InventoryState current,
-        uint forceSlotMask = 0)
+        ulong forceSlotMask = 0)
     {
         Begin(
             SnapshotComponentId.Inventory,
@@ -169,118 +144,12 @@ public sealed class SnapshotComponentSetWriter
         SnapshotComponentBodyCodec.WriteEquipment(_buffer, value);
     }
 
-    /// <summary>Writes a <c>HotbarState</c> entry.</summary>
-    /// <param name="value">Hotbar to encode.</param>
-    public void WriteHotbar(in HotbarState value)
-    {
-        Begin(
-            SnapshotComponentId.Hotbar,
-            sizeof(ushort) + (HotbarState.Capacity * SnapshotComponentBodyCodec.HotbarSlotSize));
-        SnapshotComponentBodyCodec.WriteHotbar(_buffer, value);
-    }
-
-    /// <summary>Writes a <c>QuestLog</c> entry.</summary>
-    /// <param name="value">Quest log to encode.</param>
-    public void WriteQuestLog(in QuestLog value)
-    {
-        Begin(SnapshotComponentId.QuestLog, SnapshotComponentBodyCodec.QuestLogBodySize);
-        SnapshotComponentBodyCodec.WriteQuestLog(_buffer, value);
-    }
-
-    /// <summary>Writes a <c>CustomVitals</c> entry.</summary>
-    /// <param name="value">Content-defined vital pools to encode.</param>
-    public void WriteCustomVitals(in CustomVitals value)
-    {
-        Begin(SnapshotComponentId.CustomVitals, SnapshotComponentBodyCodec.CustomVitalsBodySize);
-        SnapshotComponentBodyCodec.WriteCustomVitals(_buffer, value);
-    }
-
-    /// <summary>Writes an <c>ActiveStatuses</c> entry.</summary>
-    /// <param name="value">Active status effects to encode.</param>
-    public void WriteActiveStatuses(in ActiveStatuses value)
-    {
-        Begin(SnapshotComponentId.ActiveStatuses, SnapshotComponentBodyCodec.ActiveStatusesBodySize(in value));
-        SnapshotComponentBodyCodec.WriteActiveStatuses(_buffer, value);
-    }
-
-    /// <summary>Writes an <c>Emote</c> entry.</summary>
-    /// <param name="value">The animation the player started.</param>
-    public void WriteEmote(in Emote value)
-    {
-        Begin(SnapshotComponentId.Emote, SnapshotComponentBodyCodec.EmoteBodySize(in value));
-        SnapshotComponentBodyCodec.WriteEmote(_buffer, value);
-    }
-
-    /// <summary>Writes a <c>NameStyle</c> entry.</summary>
-    /// <param name="value">The title and name colour.</param>
-    public void WriteNameStyle(in NameStyle value)
-    {
-        Begin(SnapshotComponentId.NameStyle, SnapshotComponentBodyCodec.NameStyleBodySize(in value));
-        SnapshotComponentBodyCodec.WriteNameStyle(_buffer, value);
-    }
-
-    /// <summary>Writes a <c>TextValues</c> entry.</summary>
-    /// <param name="value">The values of the text codes.</param>
-    public void WriteTextValues(in TextValues value)
-    {
-        Begin(SnapshotComponentId.TextValues, SnapshotComponentBodyCodec.TextValuesBodySize(in value));
-        SnapshotComponentBodyCodec.WriteTextValues(_buffer, value);
-    }
-
-    /// <summary>Writes an <c>EventViews</c> entry.</summary>
-    /// <param name="value">The event pages the player sees.</param>
-    public void WriteEventViews(in EventViews value)
-    {
-        Begin(SnapshotComponentId.EventViews, SnapshotComponentBodyCodec.EventViewsBodySize(in value));
-        SnapshotComponentBodyCodec.WriteEventViews(_buffer, value);
-    }
-
     /// <summary>Writes a <c>ProgressionState</c> entry.</summary>
     /// <param name="value">ProgressionState to encode.</param>
     public void WriteProgression(in ProgressionState value)
     {
         Begin(SnapshotComponentId.Progression, SnapshotComponentBodyCodec.ProgressionBodySize);
         SnapshotComponentBodyCodec.WriteProgression(_buffer, value);
-    }
-
-    /// <summary>Writes a <c>AttackState</c> entry.</summary>
-    /// <param name="value">AttackState state to encode.</param>
-    public void WriteCombat(in AttackState value)
-    {
-        Begin(SnapshotComponentId.Combat, SnapshotComponentBodyCodec.CombatBodySize);
-        SnapshotComponentBodyCodec.WriteCombat(_buffer, value);
-    }
-
-    /// <summary>Writes an <c>Aggro</c> entry.</summary>
-    /// <param name="value">Threat state to encode.</param>
-    public void WriteAggro(in Aggro value)
-    {
-        Begin(SnapshotComponentId.Aggro, SnapshotComponentBodyCodec.AggroBodySize);
-        SnapshotComponentBodyCodec.WriteAggro(_buffer, value);
-    }
-
-    /// <summary>Writes a <c>PathFollow</c> entry.</summary>
-    /// <param name="value">Path to encode.</param>
-    public void WritePathFollow(in PathFollow value)
-    {
-        Begin(SnapshotComponentId.PathFollow, SnapshotComponentBodyCodec.PathFollowBodySize);
-        SnapshotComponentBodyCodec.WritePathFollow(_buffer, value);
-    }
-
-    /// <summary>Writes a <c>Spawn</c> entry.</summary>
-    /// <param name="value">Spawn binding to encode.</param>
-    public void WriteSpawn(in Spawn value)
-    {
-        Begin(SnapshotComponentId.Spawn, SnapshotComponentBodyCodec.SpawnBodySize);
-        SnapshotComponentBodyCodec.WriteSpawn(_buffer, value);
-    }
-
-    /// <summary>Writes a <c>ZoneTransfer</c> entry.</summary>
-    /// <param name="value">Transfer to encode.</param>
-    public void WriteZoneTransfer(in ZoneTransfer value)
-    {
-        Begin(SnapshotComponentId.ZoneTransfer, SnapshotComponentBodyCodec.ZoneTransferBodySize);
-        SnapshotComponentBodyCodec.WriteZoneTransfer(_buffer, value);
     }
 
     /// <summary>Returns an exact-size copy of the encoded set.</summary>

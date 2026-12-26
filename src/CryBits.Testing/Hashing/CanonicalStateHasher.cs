@@ -36,7 +36,7 @@ namespace CryBits.Testing.Hashing;
 /// influence the result; only the logical state can.
 /// </para>
 /// <para>
-/// Every published component of <see cref="ComponentSchemaCatalog"/> has a field-wise writer here, including
+/// Every published component of the engine has a field-wise writer here, including
 /// the inventory, equipment, hotbar, shop, and ground-item components, so a change to any of them changes the
 /// hash. A component a module adds is walked field by field in declaration order.
 /// </para>

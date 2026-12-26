@@ -96,7 +96,7 @@ public sealed class CustomEffectRoundTripTests
 
         var world = new World();
         world.Components.Register<Position>(ComponentId.Position);
-        world.Components.Register<VitalPools>(ComponentId.Vitals);
+        world.Components.Register<VitalPools>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>());
         world.Components.Register<InventoryState>(ComponentId.Inventory);
         var player = world.Create(new EntityKey(new Guid(1, 0, 0, new byte[8])));
         var map = new MapId(CompilerTestWorkspace.FirstMapId);

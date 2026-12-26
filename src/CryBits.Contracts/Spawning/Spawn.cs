@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -22,6 +23,7 @@ namespace CryBits.Contracts.Spawning;
 /// current position map is the fallback. A warped NPC keeps its authored spawn map here, which is what
 /// makes the slot identity stable across a zone transfer.
 /// </param>
+[Component("rpg.spawn")]
 public readonly record struct Spawn(
     ContentId<NpcDefinition> Definition,
     TilePosition SpawnTile,

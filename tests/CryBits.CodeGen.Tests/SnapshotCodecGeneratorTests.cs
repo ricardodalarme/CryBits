@@ -43,9 +43,7 @@ public sealed class SnapshotCodecGeneratorTests
         var text = generated.GetText(token).ToString();
         Assert.Contains("WriteInventoryDelta", text, System.StringComparison.Ordinal);
         Assert.Contains("TryReadInventoryDelta", text, System.StringComparison.Ordinal);
-        Assert.Contains("IsOwnerOnlyComponent", text, System.StringComparison.Ordinal);
-        Assert.Contains("WriteActiveStatuses", text, System.StringComparison.Ordinal);
-        Assert.Contains("ReplicatedComponentCount = 23", text, System.StringComparison.Ordinal);
+        Assert.Contains("ReplicatedComponentCount = 6", text, System.StringComparison.Ordinal);
         Assert.Contains("Position(", text, System.StringComparison.Ordinal);
         Assert.Empty(output.GetDiagnostics(token).Where(d => d.Severity == DiagnosticSeverity.Error));
     }

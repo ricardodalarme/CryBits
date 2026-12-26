@@ -137,8 +137,8 @@ public sealed class MapMarkBookTests
             SnapshotFactory.Set(
                 (SnapshotComponentId.Position, SnapshotFactory.Position(x, y, (x * 1024) + 512, (y * 1024) + 512, Direction.Left)),
                 (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-                (SnapshotComponentId.Vitals, SnapshotFactory.Vitals(hp, 0, 40, 0)),
+                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(hp, 0, 40, 0)),
                 (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(Guid.NewGuid(), 0, 0, 0, 0)),
-                (SnapshotComponentId.NpcState, state)));
+                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Ai.NpcState>(), state)));
     }
 }

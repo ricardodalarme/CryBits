@@ -131,6 +131,28 @@ internal static class RulesMapper
             }
         }
 
+        if (document.Sizes is { } sizes)
+        {
+            var mapped = new SizeRules
+            {
+                BagSlots = sizes.BagSlots ?? SizeRules.Default.BagSlots,
+                HotbarSlots = sizes.HotbarSlots ?? SizeRules.Default.HotbarSlots,
+                QuestSlots = sizes.QuestSlots ?? SizeRules.Default.QuestSlots,
+            };
+            if (mapped.IsValid)
+            {
+                rules = rules with { Sizes = mapped };
+            }
+            else
+            {
+                diagnostics.Error(
+                    CompileDiagnosticCodes.InvalidValue,
+                    "The 'sizes' group has a value out of range.",
+                    CompileSources.Entry(source, "sizes"),
+                    FormattableString.Invariant($"The bag holds 1 to {SizeRules.MaxBagSlots} slots, the hotbar 1 to {SizeRules.MaxHotbarSlots}, the quest log 1 to {SizeRules.MaxQuestSlots}."));
+            }
+        }
+
         return new MappedRules(rules, fallback);
     }
 

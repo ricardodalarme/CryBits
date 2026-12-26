@@ -335,9 +335,7 @@ public sealed class StructuralCommandBuffer
             return StructuralCommandRejectionReason.MissingComponent;
         }
 
-        return ComponentSchemaCatalog.TryGet(componentId, out _)
-            ? StructuralCommandRejectionReason.UnknownComponent
-            : StructuralCommandRejectionReason.UnsupportedComponent;
+        return StructuralCommandRejectionReason.UnsupportedComponent;
     }
 
     /// <summary>Records one rejection fact.</summary>

@@ -28,7 +28,7 @@ internal sealed record SentSnapshot(
     WireEntityId[] Pending,
     WireEntityId[] Despawns,
     InventoryState? SentInventory = null,
-    uint SentInventorySlotMask = 0);
+    ulong SentInventorySlotMask = 0);
 
 /// <summary>
 /// The last keyframe payload one observer was answered with.
@@ -128,9 +128,9 @@ public sealed class ObserverReplicationLedger
     /// Bitmask of inventory slots modified by any unacknowledged snapshot still in flight.
     /// Re-emitting these slots prevents ghost items when a slot is set and cleared within one RTT.
     /// </summary>
-    internal uint UnackedInventorySlotMask()
+    internal ulong UnackedInventorySlotMask()
     {
-        uint mask = 0;
+        ulong mask = 0;
         for (var offset = 0; offset < _count; offset++)
         {
             SentSnapshot entry = _sent[(_start + offset) % _sent.Length]
@@ -401,7 +401,7 @@ public sealed class ObserverReplicationLedger
         WireEntityId[] despawns,
         bool reliableKeyframe = false,
         InventoryState? sentInventory = null,
-        uint sentInventorySlotMask = 0)
+        ulong sentInventorySlotMask = 0)
     {
         if (_count == _sent.Length)
         {

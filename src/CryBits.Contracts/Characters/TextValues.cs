@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using System.Runtime.CompilerServices;
 using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
@@ -8,6 +9,7 @@ namespace CryBits.Contracts.Characters;
 /// The values of the text codes in the words a player was last shown, in the order of
 /// <see cref="TextCodes.Of"/>. Only that player is told them.
 /// </summary>
+[Component("rpg.text_values", SeenBy = Audience.Owner)]
 public struct TextValues : IEquatable<TextValues>
 {
     private Entries _entries;

@@ -297,11 +297,10 @@ public sealed class CharacterLookResolverTests
                     EntityKind.Player,
                     new ReplicaComponentSet(
                         new PositionView(default, new WorldPosition(2 * 1024, 2 * 1024), Direction.Down),
-                        null,
                         entity.Appearance,
                         null)
                     {
-                        Profile = new ProfileView("Aria", Class),
+                        Components = [new CryBits.Contracts.Characters.PlayerProfile(CryBits.Core.Collections.FixedString64.From("Aria"), Class, 0)],
                     }),
             ],
             updates: [],
@@ -461,11 +460,12 @@ public sealed class CharacterLookResolverTests
                     kind,
                     new ReplicaComponentSet(
                         new PositionView(default, new WorldPosition(0, 0), facing),
-                        null,
                         appearance,
                         null)
                     {
-                        Profile = profile,
+                        Components = profile is { } named
+                            ? [new CryBits.Contracts.Characters.PlayerProfile(CryBits.Core.Collections.FixedString64.From(named.Name), named.Class, 0)]
+                            : [],
                         Equipment = equipment,
                     }),
             ],

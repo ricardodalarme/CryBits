@@ -1,7 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Core.Hashing;
-using CryBits.Contracts.Components;
-using System.Buffers.Binary;
+using CryBits.Contracts.Modules;
 using System.Text;
 
 namespace CryBits.Testing.Hashing;
@@ -42,46 +41,8 @@ public readonly record struct HarnessSchemaHashes(ContentHash ContentSchema, Con
             ComponentSchemaHash());
     }
 
-    /// <summary>Computes the identity of the published component schema catalog.</summary>
-    /// <returns>The SHA-256 identity of every registered component schema, in identity order.</returns>
-    /// <remarks>
-    /// Each entry contributes its identity, its name as length-prefixed UTF-8, its declared managed size, and
-    /// its flags. The catalog validates its own order and uniqueness at type initialization, so the hash is a
-    /// stable function of the compiled contract.
-    /// </remarks>
-    public static ContentHash ComponentSchemaHash()
-    {
-        var schemas = ComponentSchemaCatalog.All;
-        var bytes = new List<byte>(schemas.Length * 48);
-
-        for (var index = 0; index < schemas.Length; index++)
-        {
-            var schema = schemas[index];
-            var name = Encoding.UTF8.GetBytes(schema.Name);
-
-            AppendUInt16(bytes, schema.Id);
-            AppendInt32(bytes, name.Length);
-            bytes.AddRange(name);
-            AppendInt32(bytes, schema.Size);
-            AppendInt32(bytes, (int)schema.Flags);
-        }
-
-        return ContentHash.From(bytes.ToArray());
-    }
-
-    /// <summary>Appends a little-endian 16-bit value.</summary>
-    private static void AppendUInt16(List<byte> bytes, ushort value)
-    {
-        Span<byte> buffer = stackalloc byte[sizeof(ushort)];
-        BinaryPrimitives.WriteUInt16LittleEndian(buffer, value);
-        bytes.AddRange(buffer.ToArray());
-    }
-
-    /// <summary>Appends a little-endian 32-bit value.</summary>
-    private static void AppendInt32(List<byte> bytes, int value)
-    {
-        Span<byte> buffer = stackalloc byte[sizeof(int)];
-        BinaryPrimitives.WriteInt32LittleEndian(buffer, value);
-        bytes.AddRange(buffer.ToArray());
-    }
+    /// <summary>Computes the identity of the engine's components.</summary>
+    /// <returns>The SHA-256 identity of the engine's contract: names, numbers and fields.</returns>
+    public static ContentHash ComponentSchemaHash() =>
+        ContentHash.From(Encoding.UTF8.GetBytes(RpgShared.Model.ContractHash));
 }

@@ -26,7 +26,7 @@ public sealed class LastingVisualsTests
     public void Someone_who_arrives_during_a_status_or_a_cast_sees_it_and_it_ends_with_them()
     {
         var (visuals, stage) = Create();
-        var world = World((SnapshotComponentId.ActiveStatuses, Statuses()), (ComponentId.Casting, Casting(Bolt, [])));
+        var world = World((CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Statuses.ActiveStatuses>(), Statuses()), (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Spells.Casting>(), Casting(Bolt, [])));
 
         Update(visuals, world, 0.016);
         Update(visuals, world, 0.016);
@@ -45,11 +45,11 @@ public sealed class LastingVisualsTests
     {
         var (visuals, stage) = Create();
 
-        Update(visuals, World((ComponentId.Casting, Casting(default, [(1000, 2000, 100, 0)]))), 0.016);
+        Update(visuals, World((CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Spells.Casting>(), Casting(default, [(1000, 2000, 100, 0)]))), 0.016);
         var first = Assert.Single(visuals.Shots);
-        Update(visuals, World((ComponentId.Casting, Casting(default, [(1100, 2000, 100, 0)]))), 0.016);
+        Update(visuals, World((CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Spells.Casting>(), Casting(default, [(1100, 2000, 100, 0)]))), 0.016);
         var moved = Assert.Single(visuals.Shots);
-        Update(visuals, World((ComponentId.Casting, Casting(default, [(1100, 2000, 100, 0)]))), 1);
+        Update(visuals, World((CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Spells.Casting>(), Casting(default, [(1100, 2000, 100, 0)]))), 1);
         var waiting = Assert.Single(visuals.Shots);
 
         Assert.Equal((first.Id, 1100), (moved.Id, moved.At.X));
@@ -96,9 +96,9 @@ public sealed class LastingVisualsTests
         [
             (1, SnapshotFactory.Position(4, 4, 4608, 4608, Direction.Down)),
             (2, SnapshotFactory.Movement()),
-            (3, SnapshotFactory.Vitals(100, 50, 100, 50)),
-            (4, SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 0, 0, 0, 0)),
-            (5, [0x01, 0x02]),
+            (RpgShared.Model.Components.NumberOf<Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
+            (3, SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 0, 0, 0, 0)),
+            (99, [0x01, 0x02]),
             .. components,
         ]));
         Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(1, keyframe: true, spawns: [spawn]))).Applied);
@@ -107,10 +107,9 @@ public sealed class LastingVisualsTests
 
     private static byte[] Statuses()
     {
-        var body = new byte[1 + 45];
-        body[0] = 1;
-        _ = Burning.Value.TryWriteBytes(body.AsSpan(1));
-        return body;
+        var statuses = Contracts.Statuses.ActiveStatuses.Empty
+            .WithSlot(0, new Contracts.Statuses.StatusInstance(Burning, default, 0, 0, 0, 1));
+        return ComponentBytes.Of(in statuses).ToArray();
     }
 
     private static byte[] Casting(ContentId<SpellDefinition> preparing, (int X, int Y, int Vx, int Vy)[] shots)

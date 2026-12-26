@@ -595,9 +595,9 @@ public sealed class EventFanOutTests
             ushort id = BinaryPrimitives.ReadUInt16LittleEndian(set[offset..]);
             ushort length = BinaryPrimitives.ReadUInt16LittleEndian(set[(offset + 2)..]);
 
-            if (id == SnapshotComponentId.Vitals)
+            if (id == CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>())
             {
-                if (!SnapshotComponentBodyCodec.TryReadVitals(set.Slice(offset + 4, length), out VitalPools vitals))
+                if (!CryBits.Contracts.Modules.ComponentBytes.TryRead(set.Slice(offset + 4, length), out VitalPools vitals))
                 {
                     return false;
                 }

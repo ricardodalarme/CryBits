@@ -729,7 +729,7 @@ public sealed class CharacterSnapshotSystem : ISystem
             if (missing != 0)
             {
                 _invariantViolationCount++;
-                ReportMissing(key, handle, zone, missing);
+                ReportMissing(world, key, handle, zone, missing);
                 MarkDegraded(handle, key, zone);
                 continue;
             }
@@ -943,11 +943,6 @@ public sealed class CharacterSnapshotSystem : ISystem
             missing |= RequiredComponents.Hotbar;
         }
 
-        if (!world.Has<QuestLog>(handle))
-        {
-            missing |= RequiredComponents.QuestLog;
-        }
-
         return missing;
     }
 
@@ -1006,7 +1001,7 @@ public sealed class CharacterSnapshotSystem : ISystem
             world.Read<InventoryState>(handle),
             equipment,
             world.Read<HotbarState>(handle),
-            world.Read<QuestLog>(handle),
+            world.Has<QuestLog>(handle) ? world.Read<QuestLog>(handle) : default,
             party,
             hasTransfer && transfer.HasTarget,
             transfer,
@@ -1139,7 +1134,7 @@ public sealed class CharacterSnapshotSystem : ISystem
     }
 
     /// <summary>Reports every missing required component through the diagnostics port and the trace channel.</summary>
-    private void ReportMissing(EntityKey key, EntityHandle handle, ZoneId zone, RequiredComponents missing)
+    private void ReportMissing(World world, EntityKey key, EntityHandle handle, ZoneId zone, RequiredComponents missing)
     {
         if ((missing & RequiredComponents.Position) != 0)
         {
@@ -1153,7 +1148,7 @@ public sealed class CharacterSnapshotSystem : ISystem
 
         if ((missing & RequiredComponents.Vitals) != 0)
         {
-            _diagnostics?.MissingRequiredComponent(key, handle, zone, ComponentId.Vitals);
+            _diagnostics?.MissingRequiredComponent(key, handle, zone, world.Components.Get<VitalPools>().Id);
         }
 
         if ((missing & RequiredComponents.Progression) != 0)
@@ -1173,12 +1168,7 @@ public sealed class CharacterSnapshotSystem : ISystem
 
         if ((missing & RequiredComponents.Hotbar) != 0)
         {
-            _diagnostics?.MissingRequiredComponent(key, handle, zone, ComponentId.Hotbar);
-        }
-
-        if ((missing & RequiredComponents.QuestLog) != 0)
-        {
-            _diagnostics?.MissingRequiredComponent(key, handle, zone, ComponentId.QuestLog);
+            _diagnostics?.MissingRequiredComponent(key, handle, zone, world.Components.Get<HotbarState>().Id);
         }
 
         if (Trace.Listeners.Count == 0)
@@ -1244,8 +1234,5 @@ public sealed class CharacterSnapshotSystem : ISystem
 
         /// <summary>The hotbar is missing.</summary>
         Hotbar = 64,
-
-        /// <summary>The quest log is missing.</summary>
-        QuestLog = 128,
     }
 }

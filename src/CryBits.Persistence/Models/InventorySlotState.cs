@@ -20,7 +20,7 @@ public readonly record struct InventorySlotState(
     int Amount)
 {
     /// <summary>The number of inventory slots a character has.</summary>
-    public const int Capacity = 30;
+    public const int Capacity = 64;
 
     /// <summary>Returns <see langword="true"/> when the slot carries no item.</summary>
     public bool IsEmpty => Item.IsEmpty && Amount == 0;

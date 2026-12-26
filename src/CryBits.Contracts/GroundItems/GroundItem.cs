@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
@@ -27,6 +28,7 @@ namespace CryBits.Contracts.GroundItems;
 /// <param name="DespawnTick">The tick the stack expires on, or zero when it never expires.</param>
 /// <param name="Owner">The character that earned or dropped this stack, or <see cref="EntityKey.Empty"/> when free for all.</param>
 /// <param name="OwnedUntilTick">The tick at which ownership ends and anyone may take the stack, or zero for free for all.</param>
+[Component("rpg.ground_item", SeenBy = Audience.Everyone)]
 public readonly record struct GroundItem(
     ContentId<ItemDefinition> Item,
     int Amount,

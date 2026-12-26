@@ -32,8 +32,3 @@ public readonly record struct ProgressionView(
     int Agility,
     int Will,
     ImmutableArray<int> CustomStats = default);
-
-/// <summary>An item lying on the ground.</summary>
-/// <param name="Item">The item definition.</param>
-/// <param name="Amount">The stack size.</param>
-public readonly record struct GroundItemView(ContentId<ItemDefinition> Item, int Amount);

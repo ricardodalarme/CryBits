@@ -128,7 +128,7 @@ internal static class TradeTransfer
             remaining -= moved;
         }
 
-        for (var index = 0; index < slots.Length && remaining > 0; index++)
+        for (var index = 0; index < content.Rules.Sizes.BagSlots && remaining > 0; index++)
         {
             if (!slots[index].IsEmpty || reservations.IsSlotReserved(owner, index))
             {

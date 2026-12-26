@@ -4,39 +4,10 @@ using CryBits.Networking.Snapshots;
 namespace CryBits.Server.Replication;
 
 /// <summary>
-/// Decides which simulation components of an entity reach an observer's snapshot.
+/// Who receives the components that travel in their own layout. Every other component says so itself with
+/// <c>[Component(SeenBy = ...)]</c>.
 /// </summary>
-/// <remarks>
-/// <para>
-/// The W5-D spawn policy only declares the components a spawn must carry; it says nothing about
-/// privacy or about server-only state. This policy is the replication projection rule:
-/// </para>
-/// <list type="bullet">
-/// <item><description>
-/// <b>Public</b> for every kind: <c>Position</c>, <c>MovementState</c>, <c>VitalPools</c>, and
-/// <c>Appearance</c>. An NPC and a ground item get their <c>Appearance</c> synthesized from content
-/// (ADR-050) because the simulation archetype does not carry one.
-/// </description></item>
-/// <item><description>
-/// <b>Public per kind</b>: <c>PlayerProfile</c> for a player, <c>Equipment</c> for a player because worn
-/// items are visible on the avatar (ADR-080), <c>NpcState</c> for an NPC (the ADR-050 spawn mask
-/// requires it), and <c>GroundItem</c> for a ground stack.
-/// </description></item>
-/// <item><description>
-/// <b>Owner only</b>: <c>Inventory</c>, <c>Hotbar</c>, <c>ProgressionState</c>, and <c>QuestLog</c>. They
-/// describe the private sheet of the player that owns them, so another observer never receives them.
-/// </description></item>
-/// <item><description>
-/// <b>Never</b>: <c>AttackState</c>, <c>Aggro</c>, <c>PathFollow</c>, <c>Spawn</c>, <c>ShopSession</c>,
-/// <c>DialogueSession</c>, and <c>ZoneTransfer</c>. Each holds a process-local handle or server
-/// bookkeeping, and a client predicts movement or learns the outcome from a gameplay event instead.
-/// </description></item>
-/// </list>
-/// <para>
-/// The rule is a record so a host can override it by deriving one, exactly like
-/// <see cref="SnapshotSpawnPolicy"/>. The default is total: every component id is classified.
-/// </para>
-/// </remarks>
+/// <remarks>The rule is a record so a host can override it by deriving one.</remarks>
 public record ReplicationComponentFilter
 {
     /// <summary>The default projection rule.</summary>
@@ -53,39 +24,18 @@ public record ReplicationComponentFilter
         {
             case SnapshotComponentId.Position:
             case SnapshotComponentId.Movement:
-            case SnapshotComponentId.Vitals:
             case SnapshotComponentId.Appearance:
                 return true;
 
-            case SnapshotComponentId.ActiveStatuses:
-            case SnapshotComponentId.Emote:
-                return kind is EntityKind.Player or EntityKind.Npc;
-
-            case SnapshotComponentId.PlayerProfile:
-            case SnapshotComponentId.NameStyle:
-                return kind == EntityKind.Player;
-
+            // Worn items are visible on the avatar.
             case SnapshotComponentId.Equipment:
                 return kind == EntityKind.Player;
 
-            case SnapshotComponentId.NpcState:
-                return kind == EntityKind.Npc;
-
-            case SnapshotComponentId.GroundItem:
-                return kind == EntityKind.GroundItem;
-
             case SnapshotComponentId.Inventory:
-            case SnapshotComponentId.Hotbar:
             case SnapshotComponentId.Progression:
-            case SnapshotComponentId.QuestLog:
-            case SnapshotComponentId.CustomVitals:
-            case SnapshotComponentId.EventViews:
-            case SnapshotComponentId.TextValues:
                 return kind == EntityKind.Player && isOwner;
 
             default:
-                // AttackState, Aggro, PathFollow, Spawn, ShopSession, and ZoneTransfer are server-only; an
-                // id this build does not classify is never replicated either.
                 return false;
         }
     }

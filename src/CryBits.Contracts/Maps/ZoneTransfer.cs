@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
@@ -15,6 +16,7 @@ namespace CryBits.Contracts.Maps;
 /// <param name="TargetMap">The map the entity will be placed on.</param>
 /// <param name="TargetPosition">The tile the entity will be placed on.</param>
 /// <param name="State">The stage of the transfer.</param>
+[Component("rpg.zone_transfer")]
 public readonly record struct ZoneTransfer(
     ZoneId TargetZone,
     MapId TargetMap,

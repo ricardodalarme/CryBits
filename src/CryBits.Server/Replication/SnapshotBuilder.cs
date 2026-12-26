@@ -447,7 +447,7 @@ public sealed class SnapshotBuilder
                     changed,
                     isOwner,
                     isOwner ? ledger.AckedInventory : null,
-                    isOwner ? ledger.UnackedInventorySlotMask() : 0u);
+                    isOwner ? ledger.UnackedInventorySlotMask() : 0UL);
                 ledger.ClearInvariantFailures(alias);
                 continue;
             }
@@ -525,7 +525,7 @@ public sealed class SnapshotBuilder
         int updateCount = 0;
         int despawnCount = 0;
         InventoryState? sentInventory = null;
-        uint sentInventorySlotMask = 0;
+        ulong sentInventorySlotMask = 0;
         ulong inventoryMask = SnapshotComponentId.Mask(SnapshotComponentId.Inventory);
 
         for (var index = 0; index < _records.Count; index++)
@@ -757,7 +757,7 @@ public sealed class SnapshotBuilder
         BitSet256 changed,
         bool isOwner,
         InventoryState? baselineInventory = null,
-        uint forceInventorySlotMask = 0)
+        ulong forceInventorySlotMask = 0)
     {
         ProjectionResult projection;
         if (isOwner)
@@ -792,7 +792,7 @@ public sealed class SnapshotBuilder
         BitSet256 changed,
         bool isOwner,
         InventoryState? baselineInventory = null,
-        uint forceInventorySlotMask = 0) =>
+        ulong forceInventorySlotMask = 0) =>
         _projection.TryClassify(_zone, handle, out EntityKind kind)
             ? _projection.ProjectUpdate(_zone, handle, kind, changed, isOwner, baselineInventory, forceInventorySlotMask)
             : default;
@@ -1073,7 +1073,7 @@ public sealed class SnapshotBuilder
         WireEntityId[] Encoded,
         WireEntityId[] Deferred,
         InventoryState? SentInventory = null,
-        uint SentInventorySlotMask = 0)
+        ulong SentInventorySlotMask = 0)
     {
         /// <summary>Gets the build status of the draft.</summary>
         public SnapshotBuildStatus Status => Result.Status;

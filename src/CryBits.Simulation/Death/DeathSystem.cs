@@ -711,7 +711,7 @@ public sealed class DeathSystem : ISystem
         }
 
         var structural = context.Structural;
-        structural?.RemoveComponent(new RemoveComponentCommand(handle, ComponentId.Spawn));
+        structural?.RemoveComponent(new RemoveComponentCommand(handle, world.Components.Get<Spawn>().Id));
 
         var events = context.Events;
         if (events is null)

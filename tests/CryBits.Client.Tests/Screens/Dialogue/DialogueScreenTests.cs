@@ -312,7 +312,7 @@ public sealed class DialogueScreenTests
             var screens = new ScreenList(session, runtime, world, player, () => active.Snapshot ?? content);
             var fixture = new DialogueScreenFixture(connection, session, screens);
             var classId = Guid.Parse("33333333-3333-3333-3333-333333333333");
-            byte[] profile = [.. classId.ToByteArray(), 0, 4, .. "Hero"u8];
+            byte[] profile = CryBits.Client.Tests.Replication.SnapshotFactory.Profile(classId, "Hero");
             byte[] components = SnapshotFactory.Set(
                 (SnapshotComponentId.Position, SnapshotFactory.Position(
                     4,
@@ -321,10 +321,10 @@ public sealed class DialogueScreenTests
                     (6 * CryBits.Core.Math.WorldUnits.PerTile) + 512,
                     CryBits.Core.Math.Direction.Down)),
                 (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-                (SnapshotComponentId.Vitals, SnapshotFactory.Vitals(100, 50, 100, 50)),
+                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
                 (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
                     Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-                (SnapshotComponentId.PlayerProfile, profile),
+                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), profile),
                 (SnapshotComponentId.Inventory, SnapshotFactory.Inventory([])),
                 (SnapshotComponentId.Equipment, SnapshotFactory.Inventory([])));
             fixture.EnqueueSnapshot(SnapshotFactory.Encode(

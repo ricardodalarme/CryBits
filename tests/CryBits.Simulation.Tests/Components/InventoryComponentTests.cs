@@ -77,7 +77,7 @@ public sealed class InventoryComponentTests
         var inventory = InventoryState.Empty;
 
         Assert.Equal(InventoryState.Capacity, inventory.Slots.Length);
-        Assert.Equal(30, InventoryState.Capacity);
+        Assert.Equal(64, InventoryState.Capacity);
 
         foreach (var slot in inventory.Slots)
         {
@@ -167,7 +167,7 @@ public sealed class InventoryComponentTests
     /// <summary>Out-of-range inventory slots are rejected.</summary>
     [Theory]
     [InlineData(-1)]
-    [InlineData(30)]
+    [InlineData(64)]
     [InlineData(int.MinValue)]
     public void Inventory_slots_are_bounded(int index)
     {

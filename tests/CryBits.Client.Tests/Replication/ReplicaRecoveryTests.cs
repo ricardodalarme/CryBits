@@ -144,7 +144,7 @@ public sealed class ReplicaRecoveryTests
 
         Assert.True(recovered.Applied);
         world.TryGet(SnapshotFactory.NewKey(0x81), out ReplicaEntity? entity);
-        Assert.Equal(new VitalsView(5, 5, 100, 50), entity!.Vitals);
+        Assert.Equal(new CryBits.Contracts.Vitals.VitalPools(5, 5, 100, 50), entity!.Vitals);
     }
 
     [Fact]
@@ -404,9 +404,9 @@ public sealed class ReplicaRecoveryTests
         return SnapshotFactory.Set(
             (SnapshotComponentId.Position, [0x01, 0x02]),
             (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-            (SnapshotComponentId.Vitals, SnapshotFactory.Vitals(100, 50, 100, 50)),
+            (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
             (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(Guid.Empty, 0, 0, 0, 0)),
-            (SnapshotComponentId.PlayerProfile, [0x01]));
+            (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), [0x01]));
     }
 
     private static SnapshotReadResult Decode(byte[] payload) => SnapshotFactory.Decode(payload);

@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Components;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -19,6 +20,7 @@ namespace CryBits.Contracts.Vitals;
 /// pool once the spawner fills it from content.
 /// </para>
 /// </remarks>
+[Component("rpg.custom_vitals", SeenBy = Audience.Owner)]
 public readonly struct CustomVitals : IEquatable<CustomVitals>
 {
     /// <summary>The number of content-defined vital pools a character can hold.</summary>

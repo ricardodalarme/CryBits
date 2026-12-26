@@ -40,7 +40,7 @@ public static class StatusText
         var currentTick = (long)context.World.LastServerTick;
         var sb = new StringBuilder();
         var count = 0;
-        foreach (var entry in entity.ActiveStatuses.Entries)
+        foreach (var entry in entity.ActiveStatuses)
         {
             if (!context.Content.Definitions.Statuses.TryGet(entry.StatusId, out var def))
             {

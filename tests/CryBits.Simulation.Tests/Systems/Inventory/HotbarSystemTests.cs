@@ -196,7 +196,7 @@ public sealed class HotbarSystemTests
         Assert.False(HotbarSystem.TryAssign(
             zone.World,
             player,
-            10,
+            HotbarState.Capacity,
             InventoryTestKit.Elixir,
             SlotType.Inventory,
             out var reason));

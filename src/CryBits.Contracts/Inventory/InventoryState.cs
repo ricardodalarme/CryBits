@@ -14,8 +14,8 @@ namespace CryBits.Contracts.Inventory;
 /// </remarks>
 public readonly struct InventoryState : IEquatable<InventoryState>
 {
-    /// <summary>The number of item slots an inventory holds.</summary>
-    public const int Capacity = 30;
+    /// <summary>The most slots a bag can have. A game chooses its own size in its rules.</summary>
+    public const int Capacity = CryBits.Content.Rules.SizeRules.MaxBagSlots;
 
     private readonly ItemStackBuffer _slots;
 
@@ -193,7 +193,7 @@ public readonly struct InventoryState : IEquatable<InventoryState>
     }
 }
 
-/// <summary>The inline 30-slot storage behind <see cref="InventoryState"/>.</summary>
+/// <summary>The inline slot storage behind <see cref="InventoryState"/>.</summary>
 [InlineArray(InventoryState.Capacity)]
 internal struct ItemStackBuffer
 {

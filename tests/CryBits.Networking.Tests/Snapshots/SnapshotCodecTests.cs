@@ -65,9 +65,9 @@ public sealed class SnapshotCodecTests
     {
         EntityUpdateSnapshot update = Update(
             5,
-            SnapshotComponentId.Mask(SnapshotComponentId.Position) | SnapshotComponentId.Mask(SnapshotComponentId.Vitals),
+            SnapshotComponentId.Mask(SnapshotComponentId.Position) | SnapshotComponentId.Mask(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>()),
             (SnapshotComponentId.Position, [1, 2, 3]),
-            (SnapshotComponentId.Vitals, [4, 5]));
+            (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), [4, 5]));
 
         SnapshotReadResult result = Decode(Encode(Header(), updates: [update]));
 
@@ -98,7 +98,7 @@ public sealed class SnapshotCodecTests
         ];
         EntityUpdateSnapshot[] updates =
         [
-            Update(3, SnapshotComponentId.Mask(SnapshotComponentId.Vitals), (SnapshotComponentId.Vitals, [9, 9])),
+            Update(3, SnapshotComponentId.Mask(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>()), (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), [9, 9])),
         ];
         EntityDespawnSnapshot[] despawns = [Despawn(4)];
 
@@ -147,9 +147,9 @@ public sealed class SnapshotCodecTests
         byte[] components = ComponentSet(
             (SnapshotComponentId.Position, [1]),
             (SnapshotComponentId.Movement, [2]),
-            (SnapshotComponentId.Vitals, [3]),
+            (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), [3]),
             (SnapshotComponentId.Appearance, [4]),
-            (SnapshotComponentId.PlayerProfile, [5]),
+            (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), [5]),
             (60_000, [0xde, 0xad]));
 
         SnapshotReadResult result = Decode(Encode(Header(), [Spawn(1, KeyOne, components: components)]));

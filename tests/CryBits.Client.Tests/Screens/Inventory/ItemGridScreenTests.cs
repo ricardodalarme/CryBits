@@ -269,7 +269,7 @@ public sealed class ItemGridScreenTests
 
         await fixture.EnqueueSnapshotAsync(
             SnapshotFactory.Update(7, ReplicaComponentMask.Hotbar()),
-            () => fixture.Screens.Player?.Hotbar is { UsedSlotCount: 0 });
+            () => fixture.Screens.Player?.Hotbar is { } bar && bar.All(slot => slot.IsEmpty));
         Assert.False(fixture.Screens.Bindings.Flags["hotbar.waiting"]());
         Assert.Equal(string.Empty, fixture.Screens.Bindings.Lists[HotbarWindow.HotbarGrid]()[2].Text);
     }
@@ -516,9 +516,9 @@ public sealed class ItemGridScreenTests
     private static byte[] CustomVitalsBody(int index, int current, int maximum)
     {
         var body = new byte[14 * 2 * sizeof(int)];
-        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(index * 2 * sizeof(int)), current);
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(index * sizeof(int)), current);
         System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(
-            body.AsSpan((index * 2 * sizeof(int)) + sizeof(int)),
+            body.AsSpan((14 + index) * sizeof(int)),
             maximum);
         return body;
     }
@@ -622,7 +622,7 @@ public sealed class ItemGridScreenTests
             var screens = new ScreenList(session, runtime, world, player, () => active.Snapshot ?? content);
             var fixture = new ScreenFixture(factory, connection, session, world, runtime, player, screens);
             var classId = Guid.Parse("33333333-3333-3333-3333-333333333333");
-            byte[] profile = [.. classId.ToByteArray(), 0, 4, .. "Hero"u8];
+            byte[] profile = CryBits.Client.Tests.Replication.SnapshotFactory.Profile(classId, "Hero");
             byte[] components = SnapshotFactory.Set(
                 (SnapshotComponentId.Position, SnapshotFactory.Position(
                     4,
@@ -631,14 +631,14 @@ public sealed class ItemGridScreenTests
                     (6 * CryBits.Core.Math.WorldUnits.PerTile) + 512,
                     CryBits.Core.Math.Direction.Down)),
                 (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-                (SnapshotComponentId.Vitals, SnapshotFactory.Vitals(100, 50, 100, 50)),
+                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
                 (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
                     Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-                (SnapshotComponentId.PlayerProfile, profile),
+                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), profile),
                 (SnapshotComponentId.Inventory, SnapshotFactory.Inventory(inventory)),
                 (SnapshotComponentId.Equipment, SnapshotFactory.Inventory(equipment)),
-                (SnapshotComponentId.Hotbar, SnapshotFactory.Hotbar(hotbar)),
-                (SnapshotComponentId.CustomVitals, customVitals ?? new byte[14 * 2 * sizeof(int)]));
+                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Hotbar.HotbarState>(), SnapshotFactory.Hotbar(hotbar)),
+                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.CustomVitals>(), customVitals ?? new byte[14 * 2 * sizeof(int)]));
             fixture.EnqueueSnapshot(SnapshotFactory.Encode(
                 1,
                 keyframe: true,
@@ -701,7 +701,7 @@ public sealed class ItemGridScreenTests
             Connection = next;
 
             var classId = Guid.Parse("33333333-3333-3333-3333-333333333333");
-            byte[] profile = [.. classId.ToByteArray(), 0, 4, .. "Hero"u8];
+            byte[] profile = CryBits.Client.Tests.Replication.SnapshotFactory.Profile(classId, "Hero");
             byte[] components = SnapshotFactory.Set(
                 (SnapshotComponentId.Position, SnapshotFactory.Position(
                     4,
@@ -710,13 +710,13 @@ public sealed class ItemGridScreenTests
                     (6 * CryBits.Core.Math.WorldUnits.PerTile) + 512,
                     CryBits.Core.Math.Direction.Down)),
                 (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-                (SnapshotComponentId.Vitals, SnapshotFactory.Vitals(100, 50, 100, 50)),
+                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
                 (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
                     Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-                (SnapshotComponentId.PlayerProfile, profile),
+                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), profile),
                 (SnapshotComponentId.Inventory, SnapshotFactory.Inventory(inventory)),
                 (SnapshotComponentId.Equipment, SnapshotFactory.Inventory(Slots(EquipmentState.Capacity, []))),
-                (SnapshotComponentId.Hotbar, SnapshotFactory.Hotbar(hotbar ?? [])));
+                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Hotbar.HotbarState>(), SnapshotFactory.Hotbar(hotbar ?? [])));
             _sequence = 1;
             EnqueueSnapshot(SnapshotFactory.Encode(
                 1,

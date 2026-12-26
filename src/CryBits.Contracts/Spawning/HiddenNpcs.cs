@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using System.Runtime.CompilerServices;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -8,6 +9,7 @@ namespace CryBits.Contracts.Spawning;
 /// The kinds of NPC events have hidden from one player. That player is not told of them, cannot harm them or
 /// talk to them, and they do not notice the player. Everyone else is unaffected.
 /// </summary>
+[Component("rpg.hidden_npcs")]
 public struct HiddenNpcs
 {
     /// <summary>The most kinds one player can have hidden.</summary>

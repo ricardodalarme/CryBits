@@ -1,3 +1,8 @@
+using System.Collections.Immutable;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Quests;
+using CryBits.Contracts.Statuses;
+using CryBits.Contracts.Vitals;
 using CryBits.Client.Combat;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
@@ -50,7 +55,7 @@ internal sealed class HudWatch(ScreenContext context, PlayerTarget target)
         return new HudStamp(
             context.World.CurrentMap,
             self is not null,
-            self?.Vitals ?? VitalsView.Zero,
+            self?.Vitals ?? default,
             self?.CustomVitals,
             self?.Progression,
             self?.Inventory,
@@ -60,7 +65,7 @@ internal sealed class HudWatch(ScreenContext context, PlayerTarget target)
             self?.QuestLog,
             self?.ActiveStatuses,
             target?.Key ?? EntityKey.Empty,
-            target?.Vitals ?? VitalsView.Zero,
+            target?.Vitals ?? default,
             target?.Progression,
             target?.Profile,
             target?.ActiveStatuses,
@@ -73,20 +78,20 @@ internal sealed class HudWatch(ScreenContext context, PlayerTarget target)
     private readonly record struct HudStamp(
         MapId Map,
         bool HasPlayer,
-        VitalsView PlayerVitals,
-        CustomVitalsView? PlayerCustomVitals,
+        VitalPools PlayerVitals,
+        CustomVitals? PlayerCustomVitals,
         ProgressionView? PlayerProgression,
         InventoryView? PlayerInventory,
         InventoryView? PlayerEquipment,
-        HotbarView? PlayerHotbar,
+        ImmutableArray<HotbarSlot>? PlayerHotbar,
         ProfileView? PlayerProfile,
-        QuestLogView? PlayerQuestLog,
-        ActiveStatusesView? PlayerStatuses,
+        ImmutableArray<QuestEntry>? PlayerQuestLog,
+        ImmutableArray<StatusInstance>? PlayerStatuses,
         EntityKey TargetKey,
-        VitalsView TargetVitals,
+        VitalPools TargetVitals,
         ProgressionView? TargetProgression,
         ProfileView? TargetProfile,
-        ActiveStatusesView? TargetStatuses,
+        ImmutableArray<StatusInstance>? TargetStatuses,
         long StatusSecondBucket,
         int NearbyHash);
 }

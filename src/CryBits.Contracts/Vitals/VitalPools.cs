@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 namespace CryBits.Contracts.Vitals;
 
 /// <summary>
@@ -20,6 +21,7 @@ namespace CryBits.Contracts.Vitals;
 /// <param name="Mp">The current mana points.</param>
 /// <param name="MaxHp">The maximum health points.</param>
 /// <param name="MaxMp">The maximum mana points.</param>
+[Component("rpg.vitals", SeenBy = Audience.Everyone)]
 public readonly record struct VitalPools(int Hp, int Mp, int MaxHp, int MaxMp)
 {
     /// <summary>Returns <see langword="true"/> when the entity has no health left.</summary>

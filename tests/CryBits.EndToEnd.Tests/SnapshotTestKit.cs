@@ -43,10 +43,10 @@ internal static class SnapshotTestKit
         components.WritePosition(position);
         components.WriteMovement(
             new MovementState(0, MovementMode.Walk, 32, false));
-        components.WriteVitals(new VitalPools(100, 50, 100, 50));
+        components.Write(new VitalPools(100, 50, 100, 50));
         components.WriteAppearance(
             new Appearance(new AssetId(Guid.Parse("88888888-8888-8888-8888-888888888888")), 2, 1, 2, 3));
-        components.WritePlayerProfile(new PlayerProfile(FixedString64.From("Hero"), default, 0));
+        components.Write(new PlayerProfile(FixedString64.From("Hero"), default, 0));
 
         var spawn = new EntitySpawnSnapshot(
             new WireEntityId(wireId),

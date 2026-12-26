@@ -87,7 +87,7 @@ public sealed class LastingVisuals(ContentSnapshot content, VisualStage stage)
                 Hold(new VisualHoldKey(entity.Key, casting.Spell.Value, casting.StartTick), preparing, locate(entity.Key));
             }
 
-            foreach (var status in entity.ActiveStatuses.Entries)
+            foreach (var status in entity.ActiveStatuses)
             {
                 if (content.Definitions.Get<StatusDefinition>().TryGet(status.StatusId, out var definition)
                     && definition.Visual is { } lasting)

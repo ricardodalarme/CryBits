@@ -76,16 +76,18 @@ internal static class InventoryOperations
         item.Stackable ? Math.Max(1, item.MaxStack) : 1;
 
     /// <summary>Finds the first unreserved empty slot, in ascending slot order.</summary>
+    /// <param name="content">The pinned content, which says how big a bag is.</param>
     /// <param name="inventory">The inventory to search.</param>
     /// <param name="reservations">The reservation seam, or <see langword="null"/>.</param>
     /// <param name="owner">The stable identity of the inventory owner.</param>
     /// <returns>The slot index, or <c>-1</c> when every slot is filled or reserved.</returns>
     internal static int FindFreeSlot(
+        ContentSnapshot content,
         in InventoryState inventory,
         IInventoryReservationQuery? reservations,
         EntityKey owner)
     {
-        var slots = inventory.Slots;
+        var slots = inventory.Slots[..content.Rules.Sizes.BagSlots];
 
         for (var index = 0; index < slots.Length; index++)
         {
@@ -154,7 +156,7 @@ internal static class InventoryOperations
             remaining -= moved;
         }
 
-        for (var index = 0; index < slots.Length && remaining > 0; index++)
+        for (var index = 0; index < content.Rules.Sizes.BagSlots && remaining > 0; index++)
         {
             if (!slots[index].IsEmpty || IsReserved(reservations, owner, index))
             {

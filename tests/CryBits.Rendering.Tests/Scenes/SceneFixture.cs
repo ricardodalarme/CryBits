@@ -163,7 +163,6 @@ internal static class SceneFixture
                     new TilePosition(tileX, tileY),
                     new WorldPosition(tileX * Tile, tileY * Tile),
                     Direction.None),
-                Vitals: null,
                 new AppearanceView(sprite, 0, 0, 0, 0),
                 Inventory: null));
 }

@@ -163,7 +163,7 @@ public sealed class StarterHammerSystem : ISystem
             var inventory = world.Read<InventoryState>(player);
             var free = -1;
             var held = false;
-            for (var slot = 0; slot < InventoryState.Capacity; slot++)
+            for (var slot = 0; slot < context.Content.Rules.Sizes.BagSlots; slot++)
             {
                 var stack = inventory.GetSlot(slot);
                 held |= stack.Item == MiningContent.KnockbackHammer;

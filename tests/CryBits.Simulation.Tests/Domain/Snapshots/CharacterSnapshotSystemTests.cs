@@ -208,12 +208,9 @@ public sealed class CharacterSnapshotSystemTests
     /// <summary>A missing position, vitals, progression, inventory, or equipment is an invariant failure.</summary>
     [Theory]
     [InlineData(ComponentId.Position)]
-    [InlineData(ComponentId.Vitals)]
     [InlineData(ComponentId.Progression)]
     [InlineData(ComponentId.Inventory)]
     [InlineData(ComponentId.Equipment)]
-    [InlineData(ComponentId.Hotbar)]
-    [InlineData(ComponentId.QuestLog)]
     [InlineData(ComponentId.Appearance)]
     public void Each_required_component_is_an_invariant_failure(int componentId)
     {
@@ -562,12 +559,9 @@ public sealed class CharacterSnapshotSystemTests
         {
             ComponentId.Position => world.Remove<Position>(handle),
             ComponentId.Appearance => world.Remove<Appearance>(handle),
-            ComponentId.Vitals => world.Remove<VitalsComponent>(handle),
             ComponentId.Progression => world.Remove<ProgressionComponent>(handle),
             ComponentId.Inventory => world.Remove<InventoryState>(handle),
             ComponentId.Equipment => world.Remove<EquipmentState>(handle),
-            ComponentId.Hotbar => world.Remove<HotbarState>(handle),
-            ComponentId.QuestLog => world.Remove<QuestLog>(handle),
             _ => throw new ArgumentOutOfRangeException(nameof(componentId), componentId, "Unknown component."),
         };
 

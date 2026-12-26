@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Components;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -106,6 +107,7 @@ public readonly struct StatusInstance : IEquatable<StatusInstance>
 /// <remarks>
 /// Every mutation returns a new value; the component stays unmanaged and deterministic.
 /// </remarks>
+[Component("rpg.active_statuses", SeenBy = Audience.Everyone)]
 public readonly struct ActiveStatuses : IEquatable<ActiveStatuses>
 {
     /// <summary>Maximum number of concurrent status instances an entity can hold.</summary>

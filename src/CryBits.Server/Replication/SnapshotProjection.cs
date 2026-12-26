@@ -213,7 +213,7 @@ public sealed class SnapshotProjection
         BitSet256 changed,
         bool isOwner,
         InventoryState? baselineInventory = null,
-        uint forceInventorySlotMask = 0)
+        ulong forceInventorySlotMask = 0)
     {
         ArgumentNullException.ThrowIfNull(zone);
 
@@ -266,7 +266,7 @@ public sealed class SnapshotProjection
         ushort componentId,
         bool isOwner,
         InventoryState? baselineInventory = null,
-        uint forceInventorySlotMask = 0)
+        ulong forceInventorySlotMask = 0)
     {
         if (zone.World.Components.TryGet(componentId, out var column) && column.SeenBy != Audience.Nobody)
         {
@@ -299,7 +299,7 @@ public sealed class SnapshotProjection
         ushort componentId,
         bool isOwner,
         InventoryState? baselineInventory = null,
-        uint forceInventorySlotMask = 0)
+        ulong forceInventorySlotMask = 0)
     {
         switch (componentId)
         {
@@ -319,14 +319,6 @@ public sealed class SnapshotProjection
 
                 break;
 
-            case SnapshotComponentId.Vitals:
-                if (Has<VitalPools>(zone, handle))
-                {
-                    _writer.WriteVitals(zone.World.Read<VitalPools>(handle));
-                }
-
-                break;
-
             case SnapshotComponentId.Appearance:
                 if (Has<Appearance>(zone, handle))
                 {
@@ -339,36 +331,12 @@ public sealed class SnapshotProjection
 
                 break;
 
-            case SnapshotComponentId.PlayerProfile:
-                if (Has<PlayerProfile>(zone, handle))
-                {
-                    _writer.WritePlayerProfile(zone.World.Read<PlayerProfile>(handle));
-                }
-
-                break;
-
-            case SnapshotComponentId.NpcState:
-                if (Has<NpcState>(zone, handle))
-                {
-                    _writer.WriteNpcState(zone.World.Read<NpcState>(handle));
-                }
-
-                break;
-
-            case SnapshotComponentId.GroundItem:
-                if (Has<GroundItem>(zone, handle))
-                {
-                    _writer.WriteGroundItem(zone.World.Read<GroundItem>(handle));
-                }
-
-                break;
-
             case SnapshotComponentId.Inventory:
                 if (Has<InventoryState>(zone, handle))
                 {
                     InventoryState current = zone.World.Read<InventoryState>(handle);
                     if (baselineInventory is { } previous
-                        && SnapshotComponentBodyCodec.InventoryDeltaBodySize(previous, current, forceInventorySlotMask) < SnapshotComponentBodyCodec.InventoryBodySize)
+                        && SnapshotComponentBodyCodec.InventoryDeltaBodySize(previous, current, forceInventorySlotMask) < SnapshotComponentBodyCodec.InventoryBodySizeOf(current))
                     {
                         _writer.WriteInventoryDelta(previous, current, forceInventorySlotMask);
                     }
@@ -389,119 +357,12 @@ public sealed class SnapshotProjection
 
                 break;
 
-            case SnapshotComponentId.Hotbar:
-                if (Has<HotbarState>(zone, handle))
-                {
-                    _writer.WriteHotbar(zone.World.Read<HotbarState>(handle));
-                }
-
-                break;
-
             case SnapshotComponentId.Progression:
                 if (Has<ProgressionState>(zone, handle))
                 {
                     _writer.WriteProgression(EffectiveProgression(zone, handle));
                 }
 
-                break;
-
-            case SnapshotComponentId.CustomVitals:
-                if (Has<CustomVitals>(zone, handle))
-                {
-                    _writer.WriteCustomVitals(zone.World.Read<CustomVitals>(handle));
-                }
-
-                break;
-
-            case SnapshotComponentId.ActiveStatuses:
-                if (Has<ActiveStatuses>(zone, handle))
-                {
-                    _writer.WriteActiveStatuses(zone.World.Read<ActiveStatuses>(handle));
-                }
-
-                break;
-
-            case SnapshotComponentId.Emote:
-                if (Has<Emote>(zone, handle))
-                {
-                    _writer.WriteEmote(zone.World.Read<Emote>(handle));
-                }
-
-                break;
-
-            case SnapshotComponentId.NameStyle:
-                if (Has<NameStyle>(zone, handle))
-                {
-                    _writer.WriteNameStyle(zone.World.Read<NameStyle>(handle));
-                }
-
-                break;
-
-            case SnapshotComponentId.TextValues:
-                if (Has<TextValues>(zone, handle))
-                {
-                    _writer.WriteTextValues(zone.World.Read<TextValues>(handle));
-                }
-
-                break;
-
-            case SnapshotComponentId.EventViews:
-                if (Has<EventViews>(zone, handle))
-                {
-                    _writer.WriteEventViews(zone.World.Read<EventViews>(handle));
-                }
-
-                break;
-
-            case SnapshotComponentId.QuestLog:
-                if (Has<QuestLog>(zone, handle))
-                {
-                    _writer.WriteQuestLog(zone.World.Read<QuestLog>(handle));
-                }
-
-                break;
-
-            case SnapshotComponentId.Combat:
-                if (Has<AttackState>(zone, handle))
-                {
-                    _writer.WriteCombat(zone.World.Read<AttackState>(handle));
-                }
-
-                break;
-
-            case SnapshotComponentId.Aggro:
-                if (Has<Aggro>(zone, handle))
-                {
-                    _writer.WriteAggro(zone.World.Read<Aggro>(handle));
-                }
-
-                break;
-
-            case SnapshotComponentId.PathFollow:
-                if (Has<PathFollow>(zone, handle))
-                {
-                    _writer.WritePathFollow(zone.World.Read<PathFollow>(handle));
-                }
-
-                break;
-
-            case SnapshotComponentId.Spawn:
-                if (Has<Spawn>(zone, handle))
-                {
-                    _writer.WriteSpawn(zone.World.Read<Spawn>(handle));
-                }
-
-                break;
-
-            case SnapshotComponentId.ZoneTransfer:
-                if (Has<ZoneTransfer>(zone, handle))
-                {
-                    _writer.WriteZoneTransfer(zone.World.Read<ZoneTransfer>(handle));
-                }
-
-                break;
-
-            default:
                 break;
         }
     }

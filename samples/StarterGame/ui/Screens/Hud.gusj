@@ -3800,7 +3800,7 @@
           "Name": "InventorySlots.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 230.0
+          "ValueAsFloat": 236.0
         },
         {
           "Name": "InventorySlots.StackSpacing",
@@ -3855,14 +3855,14 @@
           "Name": "InventorySlots.CellWidth",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "42",
+          "ValueAsString": "36",
           "IsCustomVariable": true
         },
         {
           "Name": "InventorySlots.CellHeight",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "42",
+          "ValueAsString": "36",
           "IsCustomVariable": true
         },
         {

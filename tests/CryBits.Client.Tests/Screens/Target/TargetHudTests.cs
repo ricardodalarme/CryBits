@@ -404,10 +404,10 @@ public sealed class TargetHudTests
                     (tileY * WorldUnits.PerTile) + 512,
                     Direction.Down)),
                 (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-                (SnapshotComponentId.Vitals, SnapshotFactory.Vitals(100, 50, 100, 50)),
+                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
                 (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
                     Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-                (SnapshotComponentId.PlayerProfile, [.. Guid.Parse("33333333-3333-3333-3333-333333333333").ToByteArray(), 0, 4, .. "Ally"u8])));
+                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), CryBits.Client.Tests.Replication.SnapshotFactory.Profile(Guid.Parse("33333333-3333-3333-3333-333333333333"), "Ally"))));
 
     private static EntitySpawnSnapshot LocalSpawn(int tileX, int tileY) =>
         SnapshotFactory.Spawn(
@@ -422,10 +422,10 @@ public sealed class TargetHudTests
                     (tileY * WorldUnits.PerTile) + 512,
                     Direction.Down)),
                 (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-                (SnapshotComponentId.Vitals, SnapshotFactory.Vitals(100, 50, 100, 50)),
+                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
                 (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
                     Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-                (SnapshotComponentId.PlayerProfile, [.. Guid.Parse("33333333-3333-3333-3333-333333333333").ToByteArray(), 0, 4, .. "Hero"u8])));
+                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), CryBits.Client.Tests.Replication.SnapshotFactory.Profile(Guid.Parse("33333333-3333-3333-3333-333333333333"), "Hero"))));
 
     private static EntitySpawnSnapshot NpcSpawn(
         uint alias,
@@ -449,10 +449,10 @@ public sealed class TargetHudTests
                     (tileY * WorldUnits.PerTile) + 512,
                     Direction.Left)),
                 (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-                (SnapshotComponentId.Vitals, SnapshotFactory.Vitals(hp, 0, 40, 0)),
+                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(hp, 0, 40, 0)),
                 (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
                     Guid.Parse("22222222-2222-2222-2222-222222222222"), 0, 0, 0, 0)),
-                (SnapshotComponentId.NpcState, npcState)));
+                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Ai.NpcState>(), npcState)));
     }
 
     private static string SampleRoot()

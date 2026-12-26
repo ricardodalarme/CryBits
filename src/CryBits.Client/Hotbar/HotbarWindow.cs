@@ -1,6 +1,7 @@
 using CryBits.Client.Inventory;
 using CryBits.Client.Screens;
 using CryBits.Client.Spells;
+using CryBits.Contracts.Equipment;
 using CryBits.Contracts.Hotbar;
 using CryBits.Client.Events;
 using CryBits.Client.Interface;
@@ -21,7 +22,7 @@ public sealed class HotbarWindow : ClientWindow
 
     private readonly ItemGrids _grids;
     private readonly SpellCasting _spells;
-    private readonly Dictionary<int, HotbarSlotView> _pending = [];
+    private readonly Dictionary<int, HotbarSlot> _pending = [];
 
     /// <summary>Creates the window.</summary>
     /// <param name="context">What every window can see.</param>
@@ -82,15 +83,17 @@ public sealed class HotbarWindow : ClientWindow
     /// <summary>The hotbar slot the gamepad is currently pointing at.</summary>
     public int SelectedHotbar { get; private set; }
 
+    private int Slots => Context.Content.Rules.Sizes.HotbarSlots;
+
     private IReadOnlyList<ListEntry> HotbarRows()
     {
-        var rows = new List<ListEntry>(HotbarView.Capacity);
-        for (var index = 0; index < HotbarView.Capacity; index++)
+        var rows = new List<ListEntry>(Slots);
+        for (var index = 0; index < Slots; index++)
         {
             var at = index;
             var badge = HotbarKey(index);
-            HotbarSlotView bound = EffectiveHotbarSlot(index);
-            if (bound.Type == HotbarSlotType.Spell && !bound.IsEmpty)
+            HotbarSlot bound = EffectiveHotbarSlot(index);
+            if (bound.Type == SlotType.Spell && !bound.IsEmpty)
             {
                 rows.Add(_spells.HotbarEntry(new ContentId<SpellDefinition>(bound.Item.Value), index, badge, () => ClearHotbar(at)));
                 continue;
@@ -129,33 +132,32 @@ public sealed class HotbarWindow : ClientWindow
     }
 
     private static string HotbarKey(int index) =>
-        (index == HotbarView.Capacity - 1 ? 0 : index + 1).ToString(CultureInfo.InvariantCulture);
+        (index < 10 ? (index + 1) % 10 : index + 1).ToString(CultureInfo.InvariantCulture);
 
-    private HotbarSlotView EffectiveHotbarSlot(int index)
+    private HotbarSlot EffectiveHotbarSlot(int index)
     {
-        if (index < 0 || index >= HotbarView.Capacity)
+        if (index < 0 || index >= Slots)
         {
-            return HotbarSlotView.Empty;
+            return HotbarSlot.Empty;
         }
 
-        if (_pending.TryGetValue(index, out HotbarSlotView pending))
+        if (_pending.TryGetValue(index, out HotbarSlot pending))
         {
             return pending;
         }
 
-        HotbarView? hotbar = Context.Self?.Hotbar;
-        return hotbar is null ? HotbarSlotView.Empty : hotbar[index];
+        return Context.Self?.Hotbar is { } hotbar ? hotbar[index] : HotbarSlot.Empty;
     }
 
     private void ClearPendingHotbar() => _pending.Clear();
 
     /// <summary>Selects the next hotbar slot, wrapping around.</summary>
     public void NextHotbar() =>
-        SelectedHotbar = (SelectedHotbar + 1) % HotbarView.Capacity;
+        SelectedHotbar = (SelectedHotbar + 1) % Slots;
 
     /// <summary>Selects the previous hotbar slot, wrapping around.</summary>
     public void PreviousHotbar() =>
-        SelectedHotbar = (SelectedHotbar + HotbarView.Capacity - 1) % HotbarView.Capacity;
+        SelectedHotbar = (SelectedHotbar + Slots - 1) % Slots;
 
     private bool BindFromInventory(ItemGridDrop drop)
     {
@@ -163,13 +165,13 @@ public sealed class HotbarWindow : ClientWindow
             || !ItemGrids.TrySlot(inventory, drop.FromIndex, out InventorySlotView slot)
             || slot.IsEmpty
             || drop.ToIndex < 0
-            || drop.ToIndex >= HotbarView.Capacity)
+            || drop.ToIndex >= Slots)
         {
             return false;
         }
 
-        HotbarSlotView current = EffectiveHotbarSlot(drop.ToIndex);
-        if (!current.IsEmpty && current.Type == HotbarSlotType.Inventory && current.Item == slot.Item)
+        HotbarSlot current = EffectiveHotbarSlot(drop.ToIndex);
+        if (!current.IsEmpty && current.Type == SlotType.Inventory && current.Item == slot.Item)
         {
             return false;
         }
@@ -177,19 +179,19 @@ public sealed class HotbarWindow : ClientWindow
         return BindHotbar(
             drop.ToIndex,
             drop.FromIndex,
-            new HotbarSlotView(slot.Item, HotbarSlotType.Inventory));
+            new HotbarSlot(slot.Item, SlotType.Inventory));
     }
 
     private bool UnbindFromHotbar(ItemGridDrop drop)
     {
         if (drop.FromIndex < 0
-            || drop.FromIndex >= HotbarView.Capacity
+            || drop.FromIndex >= Slots
             || EffectiveHotbarSlot(drop.FromIndex).IsEmpty)
         {
             return false;
         }
 
-        return BindHotbar(drop.FromIndex, BindHotbarCommand.Clear, HotbarSlotView.Empty);
+        return BindHotbar(drop.FromIndex, BindHotbarCommand.Clear, HotbarSlot.Empty);
     }
 
     private bool BindFromSpellBook(ItemGridDrop drop)
@@ -198,13 +200,13 @@ public sealed class HotbarWindow : ClientWindow
         if (drop.FromIndex < 0
             || drop.FromIndex >= listed.Count
             || drop.ToIndex < 0
-            || drop.ToIndex >= HotbarView.Capacity)
+            || drop.ToIndex >= Slots)
         {
             return false;
         }
 
         var spell = listed[drop.FromIndex].Id;
-        var bound = new HotbarSlotView(new ContentId<ItemDefinition>(spell.Value), HotbarSlotType.Spell);
+        var bound = new HotbarSlot(new ContentId<ItemDefinition>(spell.Value), SlotType.Spell);
         return !EffectiveHotbarSlot(drop.ToIndex).Equals(bound)
             && _grids.Send(
                 [ItemGridKind.Hotbar],
@@ -215,9 +217,9 @@ public sealed class HotbarWindow : ClientWindow
     // Moves a binding to another position, and swaps the two when that one is taken.
     private bool MoveBinding(ItemGridDrop drop)
     {
-        HotbarSlotView moved = EffectiveHotbarSlot(drop.FromIndex);
-        HotbarSlotView displaced = EffectiveHotbarSlot(drop.ToIndex);
-        if (moved.IsEmpty || moved.Equals(displaced) || drop.ToIndex < 0 || drop.ToIndex >= HotbarView.Capacity)
+        HotbarSlot moved = EffectiveHotbarSlot(drop.FromIndex);
+        HotbarSlot displaced = EffectiveHotbarSlot(drop.ToIndex);
+        if (moved.IsEmpty || moved.Equals(displaced) || drop.ToIndex < 0 || drop.ToIndex >= Slots)
         {
             return false;
         }
@@ -244,20 +246,20 @@ public sealed class HotbarWindow : ClientWindow
     }
 
     // The request that puts a binding on a position, or null when the client can no longer make it.
-    private Func<Task<ClientCommandResult>>? Binding(int hotbarSlot, HotbarSlotView binding)
+    private Func<Task<ClientCommandResult>>? Binding(int hotbarSlot, HotbarSlot binding)
     {
         if (binding.IsEmpty)
         {
             return () => Context.Session.Commands.BindHotbarAsync(hotbarSlot, BindHotbarCommand.Clear);
         }
 
-        if (binding.Type == HotbarSlotType.Spell)
+        if (binding.Type == SlotType.Spell)
         {
             return () => Context.Session.Commands.BindSpellAsync(hotbarSlot, new ContentId<SpellDefinition>(binding.Item.Value));
         }
 
         // The server binds an item from the bag slot that holds it.
-        for (var index = 0; binding.Type == HotbarSlotType.Inventory
+        for (var index = 0; binding.Type == SlotType.Inventory
             && Context.Self?.Inventory is { } inventory && index < inventory.Slots.Length; index++)
         {
             if (!inventory[index].IsEmpty && inventory[index].Item == binding.Item)
@@ -270,9 +272,9 @@ public sealed class HotbarWindow : ClientWindow
         return null;
     }
 
-    private bool BindHotbar(int hotbarSlot, int inventorySlot, HotbarSlotView bound)
+    private bool BindHotbar(int hotbarSlot, int inventorySlot, HotbarSlot bound)
     {
-        if (hotbarSlot < 0 || hotbarSlot >= HotbarView.Capacity)
+        if (hotbarSlot < 0 || hotbarSlot >= Slots)
         {
             return false;
         }
@@ -286,13 +288,13 @@ public sealed class HotbarWindow : ClientWindow
     private bool ClearHotbar(int hotbarSlot)
     {
         if (hotbarSlot < 0
-            || hotbarSlot >= HotbarView.Capacity
+            || hotbarSlot >= Slots
             || EffectiveHotbarSlot(hotbarSlot).IsEmpty)
         {
             return false;
         }
 
-        return BindHotbar(hotbarSlot, BindHotbarCommand.Clear, HotbarSlotView.Empty);
+        return BindHotbar(hotbarSlot, BindHotbarCommand.Clear, HotbarSlot.Empty);
     }
 
     /// <summary>Triggers one hotbar binding, as a number key or gamepad does.</summary>
@@ -300,7 +302,7 @@ public sealed class HotbarWindow : ClientWindow
     /// <returns><see langword="true"/> when the request was started.</returns>
     public bool UseHotbar(int slot)
     {
-        if (slot < 0 || slot >= HotbarView.Capacity)
+        if (slot < 0 || slot >= Slots)
         {
             return false;
         }
@@ -312,8 +314,8 @@ public sealed class HotbarWindow : ClientWindow
             return false;
         }
 
-        HotbarSlotView bound = EffectiveHotbarSlot(slot);
-        if (bound.Type == HotbarSlotType.Spell)
+        HotbarSlot bound = EffectiveHotbarSlot(slot);
+        if (bound.Type == SlotType.Spell)
         {
             _spells.Cast(new ContentId<SpellDefinition>(bound.Item.Value));
             return true;

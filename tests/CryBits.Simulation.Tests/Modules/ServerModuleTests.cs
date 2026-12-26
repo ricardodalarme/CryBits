@@ -157,7 +157,7 @@ public sealed class ServerModuleTests
     {
         var components = new GameBuilder().Add<MiningShared>().Build().Components;
 
-        Assert.True(components.NumberOf<MiningSkill>() > ComponentSchemaCatalog.All.Length);
+        Assert.True(components.NumberOf<MiningSkill>() > CryBits.Contracts.Components.ComponentId.Equipment);
         Assert.Throws<ModuleException>(() => new GameBuilder().AddComponent<OtherSkill>("mygame.other", 1));
     }
 
@@ -279,22 +279,6 @@ public sealed class ServerModuleTests
         TestTick.Run(model.Server().CreateSystems(world), world, commands, Content(model));
 
         Assert.Equal(new MiningSkill(3, 5, 20), world.Read<MiningSkill>(player));
-    }
-
-    [Fact]
-    public void Engine_components_keep_their_published_numbers()
-    {
-        var world = Game().Build().Server().CreateWorld();
-        var columns = world.Components.All.ToDictionary(c => c.ComponentType, c => c.Id);
-
-        // Fails when a component is added to the catalog and not to RpgShared.
-        foreach (var schema in ComponentSchemaCatalog.All)
-        {
-            Assert.Contains(columns, c => c.Key.Name == schema.Name && c.Value == schema.Id);
-        }
-
-        Assert.Equal(ComponentSchemaCatalog.All.Length + 2, columns.Count);
-        Assert.Equal(ComponentSchemaCatalog.All.Length + 1, columns[typeof(MiningSkill)]);
     }
 
     [Fact]
@@ -584,19 +568,6 @@ public sealed class ServerModuleTests
     {
         public void Configure(ServerBuilder server)
         {
-        }
-    }
-
-    [Fact]
-    public void Engine_world_registers_every_published_component_from_the_single_list()
-    {
-        World world = World.CreateEngine();
-
-        Assert.Equal(ComponentSchemaCatalog.All.Length, world.Components.All.Count);
-        foreach (ComponentSchema schema in ComponentSchemaCatalog.All)
-        {
-            Assert.True(world.Components.TryGet(schema.Id, out IComponentColumn? column));
-            Assert.Equal(schema.Name, column.ComponentType.Name);
         }
     }
 

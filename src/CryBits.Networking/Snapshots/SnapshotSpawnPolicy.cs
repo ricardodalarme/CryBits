@@ -41,17 +41,12 @@ public record SnapshotSpawnPolicy
             EntityKind.Player =>
                 SnapshotComponentId.Mask(SnapshotComponentId.Position)
                 | SnapshotComponentId.Mask(SnapshotComponentId.Movement)
-                | SnapshotComponentId.Mask(SnapshotComponentId.Vitals)
-                | SnapshotComponentId.Mask(SnapshotComponentId.Appearance)
-                | SnapshotComponentId.Mask(SnapshotComponentId.PlayerProfile),
+                | SnapshotComponentId.Mask(SnapshotComponentId.Appearance),
             EntityKind.Npc =>
                 SnapshotComponentId.Mask(SnapshotComponentId.Position)
-                | SnapshotComponentId.Mask(SnapshotComponentId.Movement)
-                | SnapshotComponentId.Mask(SnapshotComponentId.Vitals)
-                | SnapshotComponentId.Mask(SnapshotComponentId.NpcState),
+                | SnapshotComponentId.Mask(SnapshotComponentId.Movement),
             EntityKind.GroundItem =>
-                SnapshotComponentId.Mask(SnapshotComponentId.Position)
-                | SnapshotComponentId.Mask(SnapshotComponentId.GroundItem),
+                SnapshotComponentId.Mask(SnapshotComponentId.Position),
             EntityKind.Effect =>
                 SnapshotComponentId.Mask(SnapshotComponentId.Position)
                 | SnapshotComponentId.Mask(SnapshotComponentId.Appearance),

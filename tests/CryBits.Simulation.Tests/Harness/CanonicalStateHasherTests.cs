@@ -99,13 +99,13 @@ public sealed class CanonicalStateHasherTests
         {
             world.Components.Register<Position>(ComponentId.Position);
             world.Components.Register<MovementComponent>(ComponentId.Movement);
-            world.Components.Register<VitalsComponent>(ComponentId.Vitals);
+            world.Components.Register<VitalsComponent>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>());
             world.Components.Register<InventoryState>(ComponentId.Inventory);
         }
         else
         {
             world.Components.Register<InventoryState>(ComponentId.Inventory);
-            world.Components.Register<VitalsComponent>(ComponentId.Vitals);
+            world.Components.Register<VitalsComponent>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>());
             world.Components.Register<MovementComponent>(ComponentId.Movement);
             world.Components.Register<Position>(ComponentId.Position);
         }

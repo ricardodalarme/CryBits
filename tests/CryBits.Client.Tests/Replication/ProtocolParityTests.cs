@@ -34,29 +34,14 @@ public sealed class ProtocolParityTests
     }
 
     [Fact]
-    public void PresentationHotbarSlotType_MirrorsTheContractEnum()
-    {
-        AssertNumericParity<CryBits.Contracts.Equipment.SlotType, HotbarSlotType>();
-    }
-
-    [Fact]
     public void ComponentIds_TheProjectionReads_AreTheDeclaredWireValues()
     {
         // Pinned on purpose: these are wire data and must never be renumbered, so a change here is a
         // protocol revision, not a refactor.
         Assert.Equal(1, SnapshotComponentId.Position);
         Assert.Equal(2, SnapshotComponentId.Movement);
-        Assert.Equal(3, SnapshotComponentId.Vitals);
-        Assert.Equal(4, SnapshotComponentId.Appearance);
-        Assert.Equal(13, SnapshotComponentId.Inventory);
-        Assert.Equal(15, SnapshotComponentId.Hotbar);
-
-        Assert.True(SnapshotComponentId.IsKnown(SnapshotComponentId.Position));
-        Assert.True(SnapshotComponentId.IsKnown(SnapshotComponentId.Movement));
-        Assert.True(SnapshotComponentId.IsKnown(SnapshotComponentId.Vitals));
-        Assert.True(SnapshotComponentId.IsKnown(SnapshotComponentId.Appearance));
-        Assert.True(SnapshotComponentId.IsKnown(SnapshotComponentId.Inventory));
-        Assert.True(SnapshotComponentId.IsKnown(SnapshotComponentId.Hotbar));
+        Assert.Equal(3, SnapshotComponentId.Appearance);
+        Assert.Equal(5, SnapshotComponentId.Inventory);
     }
 
     [Fact]

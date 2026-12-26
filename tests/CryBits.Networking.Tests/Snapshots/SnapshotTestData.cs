@@ -54,7 +54,7 @@ internal static class SnapshotTestData
             EntityKind.Player => [1, 2, 3, 4, 5],
             EntityKind.Npc => [1, 2, 3, 6],
             EntityKind.GroundItem => [1, 17],
-            _ => [1, 4],
+            _ => [1, 3],
         };
 
         var entries = new (ushort Id, byte[] Body)[ids.Length];

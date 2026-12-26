@@ -27,9 +27,8 @@ namespace CryBits.Networking.Snapshots;
 /// entries. The codec validates the envelope, the duplicate ids, and the mask
 /// consistency, but leaves each component body opaque: the simulation owns the
 /// component payload format. Component ids this build does not know are skipped
-/// safely, which keeps older clients forward-compatible. An update mask is
-/// checked only on <see cref="SnapshotComponentId.KnownMask"/> bits, so a
-/// component id a newer server declares stays in the mask for the caller. Aliases
+/// safely, which keeps older clients forward-compatible. An update mask must
+/// name exactly the components of its set. Aliases
 /// this client has never seen are rejected when a
 /// <see cref="SnapshotAliasTable"/> is supplied.
 /// </para>
@@ -696,7 +695,7 @@ public static class SnapshotCodec
                 return false;
             }
 
-            if ((mask & SnapshotComponentId.KnownMask) != knownMask)
+            if (mask != knownMask)
             {
                 error = new SnapshotError(
                     SnapshotErrorCode.ComponentMaskMismatch,
@@ -984,9 +983,8 @@ public static class SnapshotCodec
                 return false;
             }
 
-            if (SnapshotComponentId.IsKnown(id))
+            if (SnapshotComponentId.Mask(id) is var bit && bit != 0)
             {
-                ulong bit = SnapshotComponentId.Mask(id);
                 if ((knownMask & bit) != 0)
                 {
                     error = new SnapshotError(

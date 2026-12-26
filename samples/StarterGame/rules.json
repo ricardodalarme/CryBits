@@ -1,6 +1,9 @@
 {
   "fallbackLocale": "en",
   "tileSize": 16,
+  "sizes": {
+    "bagSlots": 40
+  },
   "death": {
     "experiencePercent": 0,
     "respawnSeconds": 10,

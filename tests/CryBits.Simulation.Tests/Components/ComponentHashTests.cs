@@ -41,7 +41,7 @@ public sealed class ComponentHashTests
     [Fact]
     public void Empty_slot_collection_hashes_are_process_stable()
     {
-        Assert.Equal(1398284509, InventoryState.Empty.GetHashCode());
+        Assert.Equal(-1758749553, InventoryState.Empty.GetHashCode());
         Assert.Equal(1327790250, EquipmentState.Empty.GetHashCode());
         Assert.Equal(15365455, HotbarState.Empty.GetHashCode());
     }
@@ -52,7 +52,7 @@ public sealed class ComponentHashTests
     {
         var inventory = InventoryState.Empty.WithSlot(0, new ItemStack(FixedItem, 7));
 
-        Assert.Equal(-904124531, inventory.GetHashCode());
+        Assert.Equal(1339130496, inventory.GetHashCode());
         Assert.Equal(
             inventory.GetHashCode(),
             InventoryState.Empty.WithSlot(0, new ItemStack(new ContentId<ItemDefinition>(FixedGuid), 7)).GetHashCode());

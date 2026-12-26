@@ -227,8 +227,8 @@ public sealed class CharacterStateTests
         Assert.False(state.Equipment.IsDefault);
         Assert.False(state.Hotbar.IsDefault);
         Assert.False(state.Quests.IsDefault);
-        Assert.Equal(InventorySlotState.Capacity, 30);
-        Assert.Equal(HotbarSlotState.Capacity, 10);
+        Assert.Equal(64, InventorySlotState.Capacity);
+        Assert.Equal(10, HotbarSlotState.Capacity);
         Assert.Equal(128, QuestSlotState.Capacity);
     }
 

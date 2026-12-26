@@ -23,29 +23,6 @@ public sealed class GroundItemContractTests
         Assert.True(RuntimeHelpers.IsReferenceOrContainsReferences<string>());
     }
 
-    /// <summary>The declared catalog size matches the compiled layout.</summary>
-    [Fact]
-    public void GroundItem_schema_size_matches_the_compiled_layout()
-    {
-        var schema = ComponentSchemaCatalog.Get(ComponentId.GroundItem);
-
-        Assert.Equal(nameof(GroundItem), schema.Name);
-        Assert.Equal(Unsafe.SizeOf<GroundItem>(), schema.Size);
-        Assert.Equal(56, schema.Size);
-    }
-
-    /// <summary>Identity 17 is stable and registered as replicated, non-persistent ephemeral state.</summary>
-    [Fact]
-    public void GroundItem_identity_and_policy_are_pinned()
-    {
-        Assert.Equal(17, ComponentId.GroundItem);
-
-        var schema = ComponentSchemaCatalog.Get(ComponentId.GroundItem);
-        Assert.Equal(ComponentFlags.Replicated, schema.Flags);
-        Assert.False(schema.Flags.HasFlag(ComponentFlags.Persistent));
-        Assert.False(schema.Flags.HasFlag(ComponentFlags.ServerOnly));
-    }
-
     /// <summary>The component carries the stack it declares and reports expiry inclusively.</summary>
     [Fact]
     public void GroundItem_carries_its_stack_and_expiry()

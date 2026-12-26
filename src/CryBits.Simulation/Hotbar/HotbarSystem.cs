@@ -242,7 +242,7 @@ public sealed class HotbarSystem : ISystem
             return;
         }
 
-        if ((uint)command.HotbarSlot >= HotbarState.Capacity)
+        if ((uint)command.HotbarSlot >= context.Content.Rules.Sizes.HotbarSlots)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.OutOfRange);
             return;

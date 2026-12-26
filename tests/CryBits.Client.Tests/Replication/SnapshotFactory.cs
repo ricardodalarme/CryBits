@@ -72,9 +72,9 @@ internal static class SnapshotFactory
             Set(
                 (1, Position(tileX, tileY, (tileX * WorldUnits.PerTile) + 512, (tileY * WorldUnits.PerTile) + 512, Direction.Down)),
                 (2, Movement()),
-                (3, Vitals(100, 50, 100, 50)),
-                (4, Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-                (5, [0x01, 0x02])));
+                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), Vitals(100, 50, 100, 50)),
+                (3, Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
+                (99, [0x01, 0x02])));
     }
 
     public static EntitySpawnSnapshot GroundItemSpawn(uint alias, EntityKey key, int tileX, int tileY)
@@ -85,8 +85,8 @@ internal static class SnapshotFactory
             EntityKind.GroundItem,
             Set(
                 (1, Position(tileX, tileY, tileX * WorldUnits.PerTile, tileY * WorldUnits.PerTile, Direction.None)),
-                (4, Appearance(Guid.Parse("33333333-3333-3333-3333-333333333333"), 0, 0, 0, 0)),
-                (17, [0x00])));
+                (3, Appearance(Guid.Parse("33333333-3333-3333-3333-333333333333"), 0, 0, 0, 0)),
+                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.GroundItems.GroundItem>(), [0x00])));
     }
 
     /// <summary>Builds a spawn from a caller-supplied component set.</summary>
@@ -142,6 +142,13 @@ internal static class SnapshotFactory
         BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(8), maxHp);
         BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(12), maxMp);
         return body;
+    }
+
+    public static byte[] Profile(Guid classId, string name)
+    {
+        var profile = new CryBits.Contracts.Characters.PlayerProfile(
+            CryBits.Core.Collections.FixedString64.From(name), new(classId), 0);
+        return ComponentBytes.Of(in profile).ToArray();
     }
 
     public static byte[] Movement()
@@ -206,9 +213,7 @@ internal static class SnapshotFactory
             hotbar = hotbar.With(index, new HotbarSlot(new ContentId<ItemDefinition>(item), type));
         }
 
-        var buffer = new ArrayBufferWriter<byte>();
-        SnapshotComponentBodyCodec.WriteHotbar(buffer, hotbar);
-        return buffer.WrittenSpan.ToArray();
+        return CryBits.Contracts.Modules.ComponentBytes.Of(in hotbar).ToArray();
     }
 
     public static EntityKey NewKey(byte seed)
@@ -234,8 +239,8 @@ internal readonly record struct ReplicaComponentMask(ulong Mask, byte[] Body)
     public static ReplicaComponentMask Vitals(int hp, int mp, int maxHp, int maxMp)
     {
         return new ReplicaComponentMask(
-            SnapshotComponentId.Mask(SnapshotComponentId.Vitals),
-            SnapshotFactory.Set((SnapshotComponentId.Vitals, SnapshotFactory.Vitals(hp, mp, maxHp, maxMp))));
+            SnapshotComponentId.Mask(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>()),
+            SnapshotFactory.Set((CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(hp, mp, maxHp, maxMp))));
     }
 
     public static ReplicaComponentMask Inventory(params (Guid? Item, int Amount)[] slots)
@@ -255,13 +260,13 @@ internal readonly record struct ReplicaComponentMask(ulong Mask, byte[] Body)
     public static ReplicaComponentMask Hotbar(params (int Index, Guid Item, SlotType Type)[] slots)
     {
         return new ReplicaComponentMask(
-            SnapshotComponentId.Mask(SnapshotComponentId.Hotbar),
-            SnapshotFactory.Set((SnapshotComponentId.Hotbar, SnapshotFactory.Hotbar(slots))));
+            SnapshotComponentId.Mask(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Hotbar.HotbarState>()),
+            SnapshotFactory.Set((CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Hotbar.HotbarState>(), SnapshotFactory.Hotbar(slots))));
     }
 
     public static ReplicaComponentMask Spellbook(params Guid[] known) => new(
-        SnapshotComponentId.Mask(ComponentId.Spellbook),
-        SnapshotFactory.Set((ComponentId.Spellbook, SnapshotFactory.Spellbook(known))));
+        SnapshotComponentId.Mask(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Spells.Spellbook>()),
+        SnapshotFactory.Set((CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Spells.Spellbook>(), SnapshotFactory.Spellbook(known))));
 
     public static ReplicaComponentMask Unknown(ushort id, byte[] body)
     {

@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 
 namespace CryBits.Contracts.Combat;
@@ -24,6 +25,7 @@ namespace CryBits.Contracts.Combat;
 /// <param name="FightUntilTick">The tick this entity leaves combat on, or zero when it never fought.</param>
 /// <param name="AggressionTick">The tick this entity last attacked a player unprovoked, or zero.</param>
 /// <param name="ProtectedUntilTick">Players cannot hurt this entity before this tick.</param>
+[Component("rpg.combat")]
 public readonly record struct AttackState(
     EntityHandle Target,
     long LastAttackTick,

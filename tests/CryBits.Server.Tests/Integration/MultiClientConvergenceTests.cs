@@ -112,7 +112,7 @@ public sealed class MultiClientConvergenceTests
             candidate => candidate.Id == victimAlias);
         Assert.NotEqual(
             0ul,
-            update.ComponentMask & SnapshotComponentId.Mask(SnapshotComponentId.Vitals));
+            update.ComponentMask & SnapshotComponentId.Mask(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>()));
 
         // Both observers can resolve the subjects, so both receive the same damage fact.
         Assert.Single(DamageEvents(firstSession));

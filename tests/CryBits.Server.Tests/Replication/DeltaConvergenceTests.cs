@@ -660,7 +660,7 @@ public sealed class DeltaConvergenceTests
             {
                 VitalPools vitals = harness.Zone.World.Read<VitalPools>(handle);
                 Assert.Equal(
-                    new VitalsView(vitals.Hp, vitals.Mp, vitals.MaxHp, vitals.MaxMp),
+                    new CryBits.Contracts.Vitals.VitalPools(vitals.Hp, vitals.Mp, vitals.MaxHp, vitals.MaxMp),
                     entity.Vitals);
             }
         }

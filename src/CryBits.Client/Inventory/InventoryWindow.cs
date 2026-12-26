@@ -80,7 +80,14 @@ public sealed class InventoryWindow : ClientWindow
         }
 
         // Every slot has its square, so the player sees how much room is left.
-        for (var index = 0; index < inventory.Slots.Length; index++)
+        // A game that shrank its bag still shows what was left beyond the new end.
+        var size = Context.Content.Rules.Sizes.BagSlots;
+        for (var index = size; index < inventory.Slots.Length; index++)
+        {
+            size = inventory[index].IsEmpty ? size : index + 1;
+        }
+
+        for (var index = 0; index < Math.Min(size, inventory.Slots.Length); index++)
         {
             InventorySlotView slot = inventory[index];
             var at = index;

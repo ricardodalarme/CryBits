@@ -180,6 +180,12 @@ public sealed class InventorySystem : ISystem
             return;
         }
 
+        if (command.To >= context.Content.Rules.Sizes.BagSlots)
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
+        }
+
         var target = inventory.GetSlot(command.To);
         var amount = Math.Min(command.Amount, source.Amount);
         var room = 0;

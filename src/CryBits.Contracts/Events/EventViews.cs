@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Components;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -26,6 +27,7 @@ public readonly record struct EventPrompt(ContentId<EventDefinition> Event, int 
 /// What one player sees of the events on their map. It is all their program is told: a page they cannot see
 /// is not named.
 /// </summary>
+[Component("rpg.event_views", SeenBy = Audience.Owner)]
 public readonly struct EventViews : IEquatable<EventViews>
 {
     /// <summary>The most events one map can hold.</summary>

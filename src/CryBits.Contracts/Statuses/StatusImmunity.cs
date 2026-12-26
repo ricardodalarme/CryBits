@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Components;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -59,6 +60,7 @@ public readonly struct StatusDrEntry : IEquatable<StatusDrEntry>
 /// <summary>
 /// Server-only diminishing-returns and short-immunity tracker for crowd-control statuses.
 /// </summary>
+[Component("rpg.status_immunity")]
 public readonly struct StatusImmunity : IEquatable<StatusImmunity>
 {
     /// <summary>Maximum number of status categories tracked concurrently.</summary>

@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
@@ -10,6 +11,7 @@ namespace CryBits.Contracts.Dialogues;
 /// <param name="Roll">
 /// Seeds the chance conditions of the choices, so a choice that was offered is still allowed when answered.
 /// </param>
+[Component("rpg.dialogue_session")]
 public readonly record struct DialogueSession(EntityHandle Speaker, ContentId<DialogueDefinition> Dialogue, int Node, uint Roll = 0)
 {
     /// <summary>Gets a value indicating whether a conversation is open.</summary>

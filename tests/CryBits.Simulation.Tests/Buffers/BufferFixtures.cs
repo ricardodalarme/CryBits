@@ -39,7 +39,7 @@ internal static class BufferTestKit
     {
         var world = new World();
         world.Components.Register<Position>(ComponentId.Position);
-        world.Components.Register<VitalPools>(ComponentId.Vitals);
+        world.Components.Register<VitalPools>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>());
         world.Components.Register<BufferPing>(200);
         world.Components.Register<BufferPong>(201);
         return world;

@@ -69,18 +69,18 @@ public sealed class SnapshotBuilderTests
 
         Assert.Contains(SnapshotComponentId.Position, ids);
         Assert.Contains(SnapshotComponentId.Movement, ids);
-        Assert.Contains(SnapshotComponentId.Vitals, ids);
+        Assert.Contains(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), ids);
         Assert.Contains(SnapshotComponentId.Appearance, ids);
-        Assert.Contains(SnapshotComponentId.PlayerProfile, ids);
+        Assert.Contains(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), ids);
         Assert.Contains(SnapshotComponentId.Inventory, ids);
         Assert.Contains(SnapshotComponentId.Equipment, ids);
-        Assert.Contains(SnapshotComponentId.Hotbar, ids);
+        Assert.Contains(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Hotbar.HotbarState>(), ids);
         Assert.Contains(SnapshotComponentId.Progression, ids);
-        Assert.DoesNotContain(SnapshotComponentId.Combat, ids);
-        Assert.DoesNotContain(SnapshotComponentId.Aggro, ids);
-        Assert.DoesNotContain(SnapshotComponentId.PathFollow, ids);
-        Assert.DoesNotContain(SnapshotComponentId.Spawn, ids);
-        Assert.DoesNotContain(SnapshotComponentId.ZoneTransfer, ids);
+        Assert.DoesNotContain(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Combat.AttackState>(), ids);
+        Assert.DoesNotContain(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Ai.Aggro>(), ids);
+        Assert.DoesNotContain(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Ai.PathFollow>(), ids);
+        Assert.DoesNotContain(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Spawning.Spawn>(), ids);
+        Assert.DoesNotContain(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Maps.ZoneTransfer>(), ids);
 
         Assert.Equal(ids.Order(), ids);
     }
@@ -97,10 +97,10 @@ public sealed class SnapshotBuilderTests
             .Single(record => record.Key == harness.Zone.World.Entities.Key(other));
 
         ushort[] ids = EntryIds(spawn.Components.Span);
-        Assert.Contains(SnapshotComponentId.PlayerProfile, ids);
+        Assert.Contains(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), ids);
         Assert.Contains(SnapshotComponentId.Equipment, ids);
         Assert.DoesNotContain(SnapshotComponentId.Inventory, ids);
-        Assert.DoesNotContain(SnapshotComponentId.Hotbar, ids);
+        Assert.DoesNotContain(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Hotbar.HotbarState>(), ids);
         Assert.DoesNotContain(SnapshotComponentId.Progression, ids);
     }
 
@@ -121,10 +121,10 @@ public sealed class SnapshotBuilderTests
         EntitySpawnSnapshot theirs = decoded.Spawns.Single(
             spawn => spawn.Key == harness.Zone.World.Entities.Key(other));
 
-        Assert.Contains(SnapshotComponentId.QuestLog, EntryIds(own.Components.Span));
-        Assert.DoesNotContain(SnapshotComponentId.QuestLog, EntryIds(theirs.Components.Span));
-        Assert.True(SnapshotComponentBodyCodec.TryReadQuestLog(
-            FindEntry(own.Components.Span, SnapshotComponentId.QuestLog),
+        Assert.Contains(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Quests.QuestLog>(), EntryIds(own.Components.Span));
+        Assert.DoesNotContain(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Quests.QuestLog>(), EntryIds(theirs.Components.Span));
+        Assert.True(CryBits.Contracts.Modules.ComponentBytes.TryRead(
+            FindEntry(own.Components.Span, CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Quests.QuestLog>()),
             out QuestLog decodedLog));
         Assert.Equal(log, decodedLog);
     }
@@ -300,10 +300,10 @@ public sealed class SnapshotBuilderTests
         });
 
         Assert.Equal(
-            new[] { ComponentId.Spellbook },
+            new[] { CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Spells.Spellbook>() },
             EntryIds(ReplicationHarness.Decode(second).Updates.Single().Components.Span));
         Assert.Equal(
-            new[] { ComponentId.Casting },
+            new[] { CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Spells.Casting>() },
             EntryIds(ReplicationHarness.Decode(third).Updates.Single().Components.Span));
     }
 
@@ -328,12 +328,12 @@ public sealed class SnapshotBuilderTests
         EntityUpdateSnapshot update = ReplicationHarness.Decode(fourth).Updates.Single();
         ulong expected =
             SnapshotComponentId.Mask(SnapshotComponentId.Position)
-            | SnapshotComponentId.Mask(SnapshotComponentId.Vitals);
+            | SnapshotComponentId.Mask(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>());
         Assert.Equal(expected, update.ComponentMask);
         Assert.Equal(2, EntryIds(update.Components.Span).Length);
 
-        Assert.True(SnapshotComponentBodyCodec.TryReadVitals(
-            FindEntry(update.Components.Span, SnapshotComponentId.Vitals),
+        Assert.True(CryBits.Contracts.Modules.ComponentBytes.TryRead(
+            FindEntry(update.Components.Span, CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>()),
             out VitalPools vitals));
         Assert.Equal(5, vitals.Hp);
     }

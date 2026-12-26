@@ -1,3 +1,4 @@
+using CryBits.Contracts.Statuses;
 using CryBits.Client.Combat;
 using CryBits.Client.Screens;
 using CryBits.Client.Interface;
@@ -36,8 +37,8 @@ public sealed class StatusesWindow(ScreenContext context) : ClientWindow(context
             return [];
         }
 
-        var entries = entity.ActiveStatuses.Entries;
-        var ordered = new List<(ActiveStatusView Entry, StatusDefinition Def)>(entries.Length);
+        var entries = entity.ActiveStatuses;
+        var ordered = new List<(StatusInstance Entry, StatusDefinition Def)>(entries.Length);
         for (var i = 0; i < entries.Length; i++)
         {
             var entry = entries[i];
@@ -113,7 +114,7 @@ public sealed class StatusesWindow(ScreenContext context) : ClientWindow(context
             : string.Empty;
     }
 
-    private string FormatStatusTooltip(StatusDefinition def, ActiveStatusView entry, int seconds, bool canCancel)
+    private string FormatStatusTooltip(StatusDefinition def, StatusInstance entry, int seconds, bool canCancel)
     {
         var sb = new StringBuilder();
         sb.Append(Context.Texts.Text(def.Name));

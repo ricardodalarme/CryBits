@@ -93,6 +93,9 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
             Fair("Largest level gap for player combat (0 = any)", f => f.MaxLevelDifference, (f, v) => f with { MaxLevelDifference = v }),
             Fair("Damage between players (percent)", f => f.PlayerDamagePercent, (f, v) => f with { PlayerDamagePercent = v }),
             Fair("Protect players who are talking or shopping (1 yes, 0 no)", f => f.ProtectWhileBusy ? 1 : 0, (f, v) => f with { ProtectWhileBusy = Flag(v) }),
+            Size("Bag slots", s => s.BagSlots, (s, v) => s with { BagSlots = v }),
+            Size("Hotbar slots", s => s.HotbarSlots, (s, v) => s with { HotbarSlots = v }),
+            Size("Quest log slots", s => s.QuestSlots, (s, v) => s with { QuestSlots = v }),
             Field("Screen", "Tile size (pixels)", r => r.TileSize, (r, v) => r with { TileSize = v }),
             Clock("Day length (real minutes, 0 = no clock)", c => c.DayMinutes, (c, v) => c with { DayMinutes = Within(v, ClockRules.MaxDayMinutes) }),
             Clock("Start hour", c => c.StartHour, (c, v) => c with { StartHour = Within(v, 23) }),
@@ -642,6 +645,9 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
 
     private RuleField Fair(string label, Func<FairPlayRules, int> read, Func<FairPlayRules, int, FairPlayRules> write) =>
         Field("Fair play", label, r => read(r.FairPlay), (r, v) => r with { FairPlay = write(r.FairPlay, v) });
+
+    private RuleField Size(string label, Func<SizeRules, int> read, Func<SizeRules, int, SizeRules> write) =>
+        Field("Sizes", label, r => read(r.Sizes), (r, v) => r with { Sizes = write(r.Sizes, v) });
 
     private RuleField Death(string label, Func<DeathRules, int> read, Func<DeathRules, int, DeathRules> write) =>
         Field("Death", label, r => read(r.Death), (r, v) => r with { Death = write(r.Death, v) });

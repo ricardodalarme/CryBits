@@ -144,9 +144,9 @@ public sealed class SpellBookWindow(ScreenContext context) : ClientWindow(contex
     public void BindToFreeSlot()
     {
         var hotbar = Context.Self?.Hotbar;
-        for (var slot = 0; hotbar is not null && slot < HotbarView.Capacity; slot++)
+        for (var slot = 0; hotbar is not null && slot < Context.Content.Rules.Sizes.HotbarSlots; slot++)
         {
-            if (hotbar[slot].IsEmpty)
+            if (hotbar.Value[slot].IsEmpty)
             {
                 BindToSlot(slot);
                 return;

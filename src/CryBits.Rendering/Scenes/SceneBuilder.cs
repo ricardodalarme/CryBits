@@ -336,7 +336,7 @@ public sealed class SceneBuilder
     // The colour of the first status that has one, at half strength so the character stays readable.
     private Rgba StatusTint(ReplicaEntity entity)
     {
-        foreach (var status in entity.ActiveStatuses.Entries)
+        foreach (var status in entity.ActiveStatuses)
         {
             if (_definitions is not null && _definitions.Get<StatusDefinition>().TryGet(status.StatusId, out var definition)
                 && definition.Tint is { } tint)

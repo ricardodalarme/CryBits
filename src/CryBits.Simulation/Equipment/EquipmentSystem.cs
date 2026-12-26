@@ -200,7 +200,7 @@ public sealed class EquipmentSystem : ISystem
             }
             else
             {
-                var free = InventoryOperations.FindFreeSlot(nextInventory, _reservations, owner);
+                var free = InventoryOperations.FindFreeSlot(context.Content, nextInventory, _reservations, owner);
                 if (free < 0)
                 {
                     Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InventoryFull);
@@ -438,7 +438,7 @@ public sealed class EquipmentSystem : ISystem
 
         var inventory = world.Read<InventoryState>(command.Actor);
         var owner = world.Entities.Key(command.Actor);
-        var free = InventoryOperations.FindFreeSlot(inventory, _reservations, owner);
+        var free = InventoryOperations.FindFreeSlot(context.Content, inventory, _reservations, owner);
 
         if (free < 0)
         {

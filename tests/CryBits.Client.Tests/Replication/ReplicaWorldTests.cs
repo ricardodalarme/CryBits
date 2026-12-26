@@ -27,7 +27,7 @@ public sealed class ReplicaWorldTests
         Assert.True(world.TryGet(KeyA, out ReplicaEntity? byKey));
         Assert.Same(byWire, byKey);
         Assert.Equal(new TilePosition(3, 4), byWire.Position.Tile);
-        Assert.Equal(new VitalsView(90, 20, 100, 40), byWire.Vitals);
+        Assert.Equal(new CryBits.Contracts.Vitals.VitalPools(90, 20, 100, 40), byWire.Vitals);
         Assert.Equal(1, byWire.PositionHistory.Count);
     }
 
@@ -47,7 +47,7 @@ public sealed class ReplicaWorldTests
         world.TryGet(KeyA, out ReplicaEntity? entity);
         Assert.NotNull(entity);
         Assert.Equal(new TilePosition(9, 9), entity.Position.Tile);
-        Assert.Equal(new VitalsView(90, 20, 100, 40), entity.Vitals);
+        Assert.Equal(new CryBits.Contracts.Vitals.VitalPools(90, 20, 100, 40), entity.Vitals);
         Assert.Equal(2, entity.PositionHistory.Count);
     }
 
@@ -329,9 +329,11 @@ public sealed class ReplicaWorldTests
             EntityKind.Player,
             new ReplicaComponentSet(
                 Position(3, 4),
-                new VitalsView(90, 20, 100, 40),
                 new AppearanceView(AssetId.Empty, 1, 1, 2, 3),
-                null));
+                null)
+            {
+                Components = [new CryBits.Contracts.Vitals.VitalPools(90, 20, 100, 40)],
+            });
     }
 
     private static PositionView Position(int tileX, int tileY)

@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Components;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -71,6 +72,7 @@ public readonly record struct QuestEntry(
 }
 
 /// <summary>The quests a character accepted, active and handed in.</summary>
+[Component("rpg.quest_log", SeenBy = Audience.Owner)]
 public readonly struct QuestLog : IEquatable<QuestLog>
 {
     /// <summary>The most quests a character can have accepted, finished ones included.</summary>

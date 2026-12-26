@@ -33,9 +33,9 @@ public sealed class SnapshotCodecWireTests
                 ComponentSet(
                     (SnapshotComponentId.Position, [0xAA, 0xBB]),
                     (SnapshotComponentId.Movement, [0x04]),
-                    (SnapshotComponentId.Vitals, [0x05]),
-                    (SnapshotComponentId.Appearance, [0x06]),
-                    (SnapshotComponentId.NpcState, [0xCC]))),
+                    (3, [0x05]),
+                    (4, [0x06]),
+                    (6, [0xCC]))),
             new(
                 new WireEntityId(2),
                 KeyOne,
@@ -43,9 +43,9 @@ public sealed class SnapshotCodecWireTests
                 ComponentSet(
                     (SnapshotComponentId.Position, [1, 2, 3]),
                     (SnapshotComponentId.Movement, [4]),
-                    (SnapshotComponentId.Vitals, [5]),
-                    (SnapshotComponentId.Appearance, [6]),
-                    (SnapshotComponentId.PlayerProfile, [7]))),
+                    (3, [5]),
+                    (4, [6]),
+                    (5, [7]))),
         ];
         EntityUpdateSnapshot[] updates =
         [
@@ -84,7 +84,7 @@ public sealed class SnapshotCodecWireTests
         byte[] payload = Encode(
             Header(sequence: 12, baseline: 11),
             [Spawn(2, KeyTwo, EntityKind.Npc), Spawn(1, KeyOne)],
-            [Update(3, SnapshotComponentId.Mask(SnapshotComponentId.Vitals), (SnapshotComponentId.Vitals, [9, 9]))],
+            [Update(3, SnapshotComponentId.Mask(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>()), (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), [9, 9]))],
             [Despawn(4)]);
 
         for (int split = 1; split < payload.Length; split++)
@@ -110,29 +110,11 @@ public sealed class SnapshotCodecWireTests
     }
 
     [Fact]
-    public void EveryKnownComponentId_OwnsItsMaskBit()
-    {
-        for (ushort id = SnapshotComponentId.Position; id <= SnapshotComponentId.Highest; id++)
-        {
-            ulong expected = 1UL << (id - 1);
-            Assert.Equal(expected, SnapshotComponentId.Mask(id));
-
-            EntityUpdateSnapshot update = Update(id, expected, (id, [0x5A]));
-            SnapshotReadResult result = Decode(Encode(Header(), updates: [update]));
-
-            Assert.True(result.Success, "component " + id.ToString(CultureInfo.InvariantCulture));
-            Assert.Equal(expected, Assert.Single(result.Updates).ComponentMask);
-            Assert.Equal(update.Components.ToArray(), Assert.Single(result.Updates).Components.ToArray());
-        }
-    }
-
-    [Fact]
     public void ComponentIdAbove64_IsNotMaskable()
     {
         const ushort Unmaskable = 65;
 
         Assert.Equal(0UL, SnapshotComponentId.Mask(Unmaskable));
-        Assert.False(SnapshotComponentId.IsKnown(Unmaskable));
         Assert.Equal(0UL, SnapshotComponentId.Mask(0));
 
         EntityUpdateSnapshot update = Update(1, 0, (Unmaskable, [0xAB]));
@@ -140,45 +122,6 @@ public sealed class SnapshotCodecWireTests
 
         Assert.True(result.Success);
         Assert.Equal(0UL, Assert.Single(result.Updates).ComponentMask);
-    }
-
-    [Fact]
-    public void KnownMask_CoversEveryDeclaredId()
-    {
-        ulong expected = 0;
-        for (ushort id = SnapshotComponentId.Position; id <= SnapshotComponentId.Highest; id++)
-        {
-            expected |= 1UL << (id - 1);
-        }
-
-        Assert.Equal(expected, SnapshotComponentId.KnownMask);
-        Assert.Equal(0UL, SnapshotComponentId.KnownMask & ~expected);
-        Assert.NotEqual(0UL, SnapshotComponentId.Mask((ushort)(SnapshotComponentId.Highest + 1)));
-    }
-
-    [Fact]
-    public void UnknownMaskableComponentId_IsPreservedAndDecodes()
-    {
-        // Id 17 is unknown to this build but maskable: a newer server may declare it.
-        const ushort UnknownMaskable = SnapshotComponentId.Highest + 1;
-        ulong unknownBit = SnapshotComponentId.Mask(UnknownMaskable);
-        ulong mask = unknownBit | SnapshotComponentId.Mask(SnapshotComponentId.Position);
-
-        byte[] payload = new SnapshotWireBuilder()
-            .Update(
-                1,
-                mask,
-                ComponentSet(
-                    (UnknownMaskable, [0xAA]),
-                    (SnapshotComponentId.Position, [0x01])))
-            .Build(Header());
-
-        SnapshotReadResult result = Decode(payload);
-
-        Assert.True(result.Success, result.Error?.ToString());
-        EntityUpdateSnapshot update = Assert.Single(result.Updates);
-        Assert.Equal(mask, update.ComponentMask);
-        Assert.Equal(unknownBit, update.ComponentMask & unknownBit);
     }
 
     [Fact]

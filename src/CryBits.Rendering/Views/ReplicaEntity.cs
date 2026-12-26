@@ -1,4 +1,13 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Chat;
 using CryBits.Contracts.Common;
+using CryBits.Contracts.Events;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Quests;
+using CryBits.Contracts.Statuses;
+using CryBits.Contracts.Vitals;
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -38,7 +47,6 @@ public sealed class ReplicaEntity
         Key = key;
         Kind = kind;
         Position = PositionView.Zero;
-        Vitals = VitalsView.Zero;
         Appearance = AppearanceView.Blank;
         PositionHistory = new SnapshotHistory<PositionView>(SnapshotHistory<PositionView>.DefaultCapacity);
     }
@@ -59,14 +67,43 @@ public sealed class ReplicaEntity
     /// <summary>The latest authoritative placement.</summary>
     public PositionView Position { get; private set; }
 
-    /// <summary>The latest authoritative health and mana pools.</summary>
-    public VitalsView Vitals { get; private set; }
+    private static readonly ImmutableArray<QuestEntry> NoQuests = [.. new QuestEntry[Contracts.Quests.QuestLog.Capacity]];
 
-    /// <summary>The latest authoritative content-defined vital pools.</summary>
-    public CustomVitalsView CustomVitals { get; private set; } = CustomVitalsView.Empty;
+    /// <summary>The health and mana pools.</summary>
+    public VitalPools Vitals { get; private set; }
 
-    /// <summary>The latest authoritative active status effects.</summary>
-    public ActiveStatusesView ActiveStatuses { get; private set; } = ActiveStatusesView.Empty;
+    /// <summary>The owner's content-defined vital pools.</summary>
+    public CustomVitals CustomVitals { get; private set; }
+
+    /// <summary>The active status effects.</summary>
+    public ImmutableArray<StatusInstance> ActiveStatuses { get; private set; } = [];
+
+    /// <summary>A player's name and class.</summary>
+    public ProfileView? Profile { get; private set; }
+
+    /// <summary>The definition of a non-player character.</summary>
+    public ContentId<NpcDefinition>? Npc { get; private set; }
+
+    /// <summary>The stack a ground item holds.</summary>
+    public GroundItem? GroundItem { get; private set; }
+
+    /// <summary>The owner's quest slots; all empty until the first quest.</summary>
+    public ImmutableArray<QuestEntry> QuestLog { get; private set; } = NoQuests;
+
+    /// <summary>The owner's hotbar, or <see langword="null"/> when none is replicated.</summary>
+    public ImmutableArray<HotbarSlot>? Hotbar { get; private set; }
+
+    /// <summary>The animation the player started by name.</summary>
+    public EmoteView Emote { get; private set; }
+
+    /// <summary>The title and name colour events gave.</summary>
+    public NameStyleView NameStyle { get; private set; } = new(string.Empty, 0);
+
+    /// <summary>The values of the text codes last shown.</summary>
+    public ImmutableArray<string> TextValues { get; private set; } = [];
+
+    /// <summary>What the player sees of map events.</summary>
+    public EventViewsView Events { get; private set; } = EventViewsView.Empty;
 
     /// <summary>A component the server declares as seen, or its default when none has arrived.</summary>
     /// <remarks>One the owner alone sees never arrives for another player's character.</remarks>
@@ -88,18 +125,6 @@ public sealed class ReplicaEntity
         return false;
     }
 
-    /// <summary>The animation the player started by name.</summary>
-    public EmoteView Emote { get; private set; }
-
-    /// <summary>The title and name colour events gave the player.</summary>
-    public NameStyleView NameStyle { get; private set; } = new(string.Empty, 0);
-
-    /// <summary>The values of the text codes the local player was last shown.</summary>
-    public ImmutableArray<string> TextValues { get; private set; } = [];
-
-    /// <summary>What the player sees of map events; only the local player has it.</summary>
-    public EventViewsView Events { get; private set; } = EventViewsView.Empty;
-
     /// <summary>The latest authoritative avatar description.</summary>
     public AppearanceView Appearance { get; private set; }
 
@@ -109,26 +134,11 @@ public sealed class ReplicaEntity
     /// <summary>The latest replicated in-flight movement, or <see langword="null"/> when none is replicated.</summary>
     public MovementView? Movement { get; private set; }
 
-    /// <summary>A player's name and class, or <see langword="null"/> for other kinds.</summary>
-    public ProfileView? Profile { get; private set; }
-
     /// <summary>Experience and attributes; only replicated for the owner.</summary>
     public ProgressionView? Progression { get; private set; }
 
     /// <summary>Worn items by equipment slot; only replicated for the owner.</summary>
     public InventoryView? Equipment { get; private set; }
-
-    /// <summary>The definition of a non-player character.</summary>
-    public ContentId<NpcDefinition>? Npc { get; private set; }
-
-    /// <summary>The stack of a ground item.</summary>
-    public GroundItemView? GroundItem { get; private set; }
-
-    /// <summary>The owner's accepted quests, or <see langword="null"/> when none is replicated.</summary>
-    public QuestLogView? QuestLog { get; private set; }
-
-    /// <summary>The owner's hotbar bindings, or <see langword="null"/> when none is replicated.</summary>
-    public HotbarView? Hotbar { get; private set; }
 
     /// <summary>The authoritative position samples used for interpolation.</summary>
     public SnapshotHistory<PositionView> PositionHistory { get; }
@@ -309,11 +319,6 @@ public sealed class ReplicaEntity
             PositionHistory.Add(serverTick, sequence, position);
         }
 
-        if (components.Vitals is { } vitals)
-        {
-            Vitals = vitals;
-        }
-
         if (components.Appearance is { } appearance)
         {
             Appearance = appearance;
@@ -333,26 +338,87 @@ public sealed class ReplicaEntity
             Movement = movement;
         }
 
-        Profile = components.Profile ?? Profile;
         Progression = components.Progression ?? Progression;
         Equipment = components.Equipment ?? Equipment;
-        Npc = components.Npc ?? Npc;
-        GroundItem = components.GroundItem ?? GroundItem;
-        QuestLog = components.QuestLog ?? QuestLog;
-        Hotbar = components.Hotbar ?? Hotbar;
-        CustomVitals = components.CustomVitals ?? CustomVitals;
-        ActiveStatuses = components.ActiveStatuses ?? ActiveStatuses;
         if (!components.Components.IsDefaultOrEmpty)
         {
             foreach (var component in components.Components)
             {
                 _components[component.GetType()] = component;
+                Present(component);
             }
         }
+    }
 
-        Events = components.Events ?? Events;
-        Emote = components.Emote ?? Emote;
-        NameStyle = components.NameStyle ?? NameStyle;
-        TextValues = components.TextValues ?? TextValues;
+    // What the screens read: the component itself, or a view where the struct needs converting.
+    private void Present(object component)
+    {
+        switch (component)
+        {
+            case VitalPools vitals:
+                Vitals = vitals;
+                break;
+            case CustomVitals custom:
+                CustomVitals = custom;
+                break;
+            case ActiveStatuses statuses:
+                var active = ImmutableArray.CreateBuilder<StatusInstance>(statuses.ActiveCount);
+                foreach (var status in statuses.Slots)
+                {
+                    if (!status.IsEmpty)
+                    {
+                        active.Add(status);
+                    }
+                }
+
+                ActiveStatuses = active.ToImmutable();
+                break;
+            case PlayerProfile profile:
+                Profile = new ProfileView(profile.Name.ToString(), profile.Class);
+                break;
+            case NpcState npc:
+                Npc = npc.Definition;
+                break;
+            case GroundItem ground:
+                GroundItem = ground;
+                break;
+            case QuestLog quests:
+                var entries = ImmutableArray.CreateBuilder<QuestEntry>(Contracts.Quests.QuestLog.Capacity);
+                for (var slot = 0; slot < Contracts.Quests.QuestLog.Capacity; slot++)
+                {
+                    entries.Add(quests[slot]);
+                }
+
+                QuestLog = entries.MoveToImmutable();
+                break;
+            case HotbarState hotbar:
+                Hotbar = [.. hotbar.Slots];
+                break;
+            case Emote emote:
+                Emote = new EmoteView(emote.Name.ToString(), emote.StartTick);
+                break;
+            case NameStyle style:
+                NameStyle = new NameStyleView(style.Title.ToString(), style.Color);
+                break;
+            case TextValues texts:
+                var values = ImmutableArray.CreateBuilder<string>(texts.Count);
+                for (var index = 0; index < texts.Count; index++)
+                {
+                    values.Add(texts[index].ToString());
+                }
+
+                TextValues = values.MoveToImmutable();
+                break;
+            case EventViews events:
+                var seen = ImmutableArray.CreateBuilder<EventSeen>(events.Count);
+                for (var index = 0; index < events.Count; index++)
+                {
+                    seen.Add(new EventSeen(events[index].Placement, events[index].Page));
+                }
+
+                var prompt = events.Prompt;
+                Events = new EventViewsView(events.Map, seen.MoveToImmutable(), prompt.Event, prompt.Page, prompt.Step, prompt.Choices);
+                break;
+        }
     }
 }

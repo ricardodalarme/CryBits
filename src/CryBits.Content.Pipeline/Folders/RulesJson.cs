@@ -14,6 +14,16 @@ internal static class RulesJson
             json["map"] = new JsonObject { ["showEnemies"] = rules.Map.ShowEnemies };
         }
 
+        if (rules.Sizes != SizeRules.Default)
+        {
+            json["sizes"] = new JsonObject
+            {
+                ["bagSlots"] = rules.Sizes.BagSlots,
+                ["hotbarSlots"] = rules.Sizes.HotbarSlots,
+                ["questSlots"] = rules.Sizes.QuestSlots,
+            };
+        }
+
         if (rules.Death != DeathRules.Default)
         {
             json["death"] = new JsonObject

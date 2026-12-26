@@ -275,6 +275,17 @@ internal sealed class RulesDocumentDto
     public DeathRulesDto? Death { get; set; }
 
     public MapRulesDto? Map { get; set; }
+
+    public SizeRulesDto? Sizes { get; set; }
+}
+
+internal sealed class SizeRulesDto
+{
+    public int? BagSlots { get; set; }
+
+    public int? HotbarSlots { get; set; }
+
+    public int? QuestSlots { get; set; }
 }
 
 internal sealed class MapRulesDto

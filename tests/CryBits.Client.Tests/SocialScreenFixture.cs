@@ -157,7 +157,7 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
             optionsStore,
             directory);
         var classId = Guid.Parse("33333333-3333-3333-3333-333333333333");
-        byte[] localProfile = Profile(classId, "Hero");
+        byte[] localProfile = CryBits.Client.Tests.Replication.SnapshotFactory.Profile(classId, "Hero");
         byte[] localComponents = SnapshotFactory.Set(
             (SnapshotComponentId.Position, SnapshotFactory.Position(
                 4,
@@ -166,10 +166,10 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
                 (6 * CryBits.Core.Math.WorldUnits.PerTile) + 512,
                 CryBits.Core.Math.Direction.Down)),
             (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-            (SnapshotComponentId.Vitals, SnapshotFactory.Vitals(100, 50, 100, 50)),
+            (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
             (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
                 Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-            (SnapshotComponentId.PlayerProfile, localProfile),
+            (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), localProfile),
             (SnapshotComponentId.Inventory, SnapshotFactory.Inventory(inventory)));
         var spawns = new List<EntitySpawnSnapshot>
         {
@@ -177,7 +177,7 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
         };
         if (secondPlayer)
         {
-            byte[] otherProfile = Profile(classId, "Friend");
+            byte[] otherProfile = CryBits.Client.Tests.Replication.SnapshotFactory.Profile(classId, "Friend");
             byte[] otherComponents = SnapshotFactory.Set(
                 (SnapshotComponentId.Position, SnapshotFactory.Position(
                     5,
@@ -186,10 +186,10 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
                     (6 * CryBits.Core.Math.WorldUnits.PerTile) + 512,
                     CryBits.Core.Math.Direction.Left)),
                 (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-                (SnapshotComponentId.Vitals, SnapshotFactory.Vitals(80, 30, 100, 50)),
+                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(80, 30, 100, 50)),
                 (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
                     Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-                (SnapshotComponentId.PlayerProfile, otherProfile));
+                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), otherProfile));
             spawns.Add(SnapshotFactory.Spawn(
                 OtherAlias,
                 Other,
@@ -258,9 +258,6 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
         {
         }
     }
-
-    private static byte[] Profile(Guid classId, string name) =>
-        [.. classId.ToByteArray(), 0, (byte)name.Length, .. System.Text.Encoding.UTF8.GetBytes(name)];
 
     internal static (Guid? Item, int Amount)[] Slots(params (int Index, Guid Item, int Amount)[] entries)
     {

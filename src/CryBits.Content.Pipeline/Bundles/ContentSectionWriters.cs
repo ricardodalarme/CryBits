@@ -128,6 +128,9 @@ internal static class ContentSectionWriters
         writer.WriteInt32(rules.Death.RespawnSeconds);
         writer.WriteInt32(rules.Death.ProtectedBelowLevel);
         writer.WriteBool(rules.Map.ShowEnemies);
+        writer.WriteInt32(rules.Sizes.BagSlots);
+        writer.WriteInt32(rules.Sizes.HotbarSlots);
+        writer.WriteInt32(rules.Sizes.QuestSlots);
         return writer.ToArray();
     }
 

@@ -165,24 +165,23 @@ public sealed class EndToEndSessionFlowTests
 
         // 5. Level-up is published as an immutable event keyed by the durable player identity.
         ClientEventReader reader = session.Runtime.Events.Subscribe();
-        long eventsBefore = session.Messages.EventCount;
         connection.Enqueue(
             MessageIds.ModuleEvent,
             MessageChannel.Control,
             ModuleFrames.Event(new LevelUpEvent(new EntityHandle(playerAlias, 1), 5, new Tick(3))));
+        var events = new List<ClientEvent>();
         await WaitUntilAsync(
             () =>
             {
                 session.Pump();
-                return session.Messages.EventCount > eventsBefore;
+                while (reader.TryRead(out ClientEvent published))
+                {
+                    events.Add(published);
+                }
+
+                return events.Any(item => item.Kind == ClientEventKind.LevelUp);
             },
             "the level-up fact was never published");
-
-        var events = new List<ClientEvent>();
-        while (reader.TryRead(out ClientEvent published))
-        {
-            events.Add(published);
-        }
 
         ClientEvent levelUp = Assert.Single(events, item => item.Kind == ClientEventKind.LevelUp);
         Assert.Equal(playerKey, levelUp.Subject);
@@ -297,14 +296,14 @@ public sealed class EndToEndSessionFlowTests
             MovementMode.Walk,
             32,
             Moving: false));
-        player.WriteVitals(new CryBits.Contracts.Vitals.VitalPools(100, 50, 100, 50));
+        player.Write(new CryBits.Contracts.Vitals.VitalPools(100, 50, 100, 50));
         player.WriteAppearance(new Appearance(
             new AssetId(Guid.Parse("88888888-8888-8888-8888-888888888888")),
             2,
             1,
             2,
             3));
-        player.WritePlayerProfile(new PlayerProfile(CryBits.Core.Collections.FixedString64.From("Hero"), default, 0));
+        player.Write(new PlayerProfile(CryBits.Core.Collections.FixedString64.From("Hero"), default, 0));
         player.WriteInventory(InventoryState.Empty);
 
         var groundTile = new TilePosition(11, 10);
@@ -316,7 +315,7 @@ public sealed class EndToEndSessionFlowTests
             0,
             0,
             0));
-        ground.WriteGroundItem(new GroundItem(new ContentId<ItemDefinition>(ItemId), 2, 0));
+        ground.Write(new GroundItem(new ContentId<ItemDefinition>(ItemId), 2, 0));
 
         var writer = new ArrayBufferWriter<byte>();
         SnapshotCodec.Write(

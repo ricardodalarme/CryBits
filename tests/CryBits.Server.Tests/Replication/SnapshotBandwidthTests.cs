@@ -170,7 +170,7 @@ public sealed class SnapshotBandwidthTests
     {
         var harness = new ReplicationHarness(
             radiusChunks: 2,
-            budget: new SnapshotBandwidthPolicy(1500, 1500));
+            budget: new SnapshotBandwidthPolicy(800, 800));
         for (var index = 0; index < 20; index++)
         {
             _ = ReplicationTestKit.NewNpc(harness.Zone, 10 + index, 10);
@@ -181,7 +181,7 @@ public sealed class SnapshotBandwidthTests
         // The local player is the only record guaranteed to fit; every other entity is subject to the
         // budget, so the local spawn plus the first neighbours fit and the rest is deferred.
         Assert.True(result.DeferredCount > 0);
-        Assert.True(result.BytesUsed <= 1500);
+        Assert.True(result.BytesUsed <= 800);
         Assert.True(result.SpawnCount >= 1);
         Assert.Equal(harness.AliasOf(harness.LocalPlayer), ReplicationHarness.Decode(result).Spawns[0].Id);
     }
@@ -211,8 +211,8 @@ public sealed class SnapshotBandwidthTests
 
         Assert.Equal(1, third.UpdateCount);
         EntityUpdateSnapshot update = ReplicationHarness.Decode(third).Updates.Single();
-        Assert.Equal(SnapshotComponentId.Mask(SnapshotComponentId.Vitals), update.ComponentMask);
-        Assert.True(SnapshotComponentBodyCodec.TryReadVitals(
+        Assert.Equal(SnapshotComponentId.Mask(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>()), update.ComponentMask);
+        Assert.True(CryBits.Contracts.Modules.ComponentBytes.TryRead(
             update.Components.Span[4..],
             out CryBits.Contracts.Vitals.VitalPools vitals));
         Assert.Equal(3, vitals.Hp);
@@ -243,7 +243,7 @@ public sealed class SnapshotBandwidthTests
 
         EntityUpdateSnapshot update = ReplicationHarness.Decode(fourth).Updates.Single();
         ulong expected =
-            SnapshotComponentId.Mask(SnapshotComponentId.Vitals)
+            SnapshotComponentId.Mask(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>())
             | SnapshotComponentId.Mask(SnapshotComponentId.Position);
         Assert.Equal(expected, update.ComponentMask);
     }
@@ -325,7 +325,7 @@ public sealed class SnapshotBandwidthTests
     {
         var harness = new ReplicationHarness(
             radiusChunks: 2,
-            budget: new SnapshotBandwidthPolicy(2070, 2070));
+            budget: new SnapshotBandwidthPolicy(1350, 1350));
         EntityHandle partyMember = ReplicationTestKit.NewPlayer(harness.Zone, 40, 40, "Ally");
         EntityHandle closerStringer = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
         harness.Sync();

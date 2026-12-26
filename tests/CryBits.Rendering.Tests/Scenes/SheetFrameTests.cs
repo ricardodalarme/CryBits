@@ -31,7 +31,6 @@ public sealed class SheetFrameTests
             keyframe: true,
             [new ReplicaSpawn(new WireEntityId(1), EntityKey.New(), EntityKind.Player, new ReplicaComponentSet(
                 new PositionView(default, new WorldPosition(1024, 1024), facing),
-                null,
                 new AppearanceView(sprite, 0, 0, 0, 0),
                 null))],
             updates: [],
@@ -76,7 +75,6 @@ public sealed class SheetFrameTests
             keyframe: true,
             [new ReplicaSpawn(new WireEntityId(1), EntityKey.New(), EntityKind.Player, new ReplicaComponentSet(
                 new PositionView(default, new WorldPosition(1024, 1024), Direction.Down),
-                null,
                 new AppearanceView(sprite, 0, 0, 0, 0),
                 null))],
             updates: [],

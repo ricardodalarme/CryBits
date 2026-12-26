@@ -71,7 +71,7 @@ internal static class QuestHandIn
 
         var log = world.Read<QuestLog>(actor);
         var slot = log.IndexOf(default);
-        if (slot < 0)
+        if (slot < 0 || slot >= context.Content.Rules.Sizes.QuestSlots)
         {
             return false;
         }

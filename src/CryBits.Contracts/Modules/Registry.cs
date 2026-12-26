@@ -51,13 +51,17 @@ internal sealed partial class Registry(string kind)
     public static bool IsEngine(Type? module) =>
         module?.Assembly.GetName().Name?.StartsWith("CryBits.", StringComparison.Ordinal) ?? false;
 
-    /// <summary>Fixed numbers stay; the rest follow the highest of them and of the reserved range, in name order.</summary>
+    /// <summary>
+    /// Fixed numbers stay; the rest follow the highest of them and of the reserved range: the engine's first,
+    /// so a module never moves an engine number, then in name order.
+    /// </summary>
     public (string Name, Type Type, ushort Number)[] Freeze(ushort reserved = 0)
     {
         var next = Math.Max(reserved, _byName.Values.Max(e => e.Fixed) ?? 0);
         return
         [
-            .. _byName.OrderBy(e => e.Key, StringComparer.Ordinal)
+            .. _byName.OrderBy(e => e.Key.StartsWith("rpg.", StringComparison.Ordinal) ? 0 : 1)
+                .ThenBy(e => e.Key, StringComparer.Ordinal)
                 .Select(e => (e.Key, e.Value.Type, e.Value.Fixed ?? checked(++next)))
                 .OrderBy(e => e.Item3),
         ];

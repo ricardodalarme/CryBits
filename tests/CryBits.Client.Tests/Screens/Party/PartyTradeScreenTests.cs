@@ -674,14 +674,13 @@ public sealed class PartyTradeScreenTests
                 SnapshotFactory.Set(
                     (SnapshotComponentId.Position, SnapshotFactory.Position(4, 6, 4608, 6656, Direction.Down)),
                     (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-                    (SnapshotComponentId.Vitals, SnapshotFactory.Vitals(100, 50, 100, 50)),
+                    (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
                     (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
                         Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-                    (SnapshotComponentId.PlayerProfile, [.. Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa").ToByteArray(), 0, 4, .. "Hero"u8]))),
+                    (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), CryBits.Client.Tests.Replication.SnapshotFactory.Profile(Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"), "Hero")))),
         };
         for (var i = 0; i < others.Length; i++)
         {
-            byte[] nameBytes = System.Text.Encoding.UTF8.GetBytes(names[i]);
             spawns.Add(SnapshotFactory.Spawn(
                 (uint)(10 + i),
                 others[i],
@@ -689,10 +688,10 @@ public sealed class PartyTradeScreenTests
                 SnapshotFactory.Set(
                     (SnapshotComponentId.Position, SnapshotFactory.Position(5 + i, 6, ((5 + i) * 1024) + 512, 6656, Direction.Down)),
                     (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-                    (SnapshotComponentId.Vitals, SnapshotFactory.Vitals(100, 50, 100, 50)),
+                    (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
                     (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
                         Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-                    (SnapshotComponentId.PlayerProfile, [.. Guid.Parse("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb").ToByteArray(), 0, (byte)nameBytes.Length, .. nameBytes]))));
+                    (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), CryBits.Client.Tests.Replication.SnapshotFactory.Profile(Guid.Parse("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"), names[i])))));
         }
 
         Assert.True(fixture.Runtime.Synchronizer.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(

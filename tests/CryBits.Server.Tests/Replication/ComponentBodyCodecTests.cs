@@ -64,18 +64,6 @@ public sealed class ComponentBodyCodecTests
     }
 
     [Fact]
-    public void Vitals_GoldenBytes()
-    {
-        byte[] body = Write(w => SnapshotComponentBodyCodec.WriteVitals(w, new VitalPools(100, 50, 120, 60)));
-
-        Assert.Equal(16, body.Length);
-        Assert.Equal(100, BinaryPrimitives.ReadInt32LittleEndian(body));
-        Assert.Equal(50, BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(4)));
-        Assert.Equal(120, BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(8)));
-        Assert.Equal(60, BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(12)));
-    }
-
-    [Fact]
     public void Appearance_GoldenBytes()
     {
         var look = new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.LookDefinition>(
@@ -99,12 +87,11 @@ public sealed class ComponentBodyCodecTests
         InventoryState inventory = InventoryState.Empty.WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 5));
         byte[] body = Write(w => SnapshotComponentBodyCodec.WriteInventory(w, inventory));
 
-        Assert.Equal(2 + (InventoryState.Capacity * 21), body.Length);
-        Assert.Equal(InventoryState.Capacity, BinaryPrimitives.ReadUInt16LittleEndian(body));
+        Assert.Equal(2 + 21, body.Length);
+        Assert.Equal(1, BinaryPrimitives.ReadUInt16LittleEndian(body));
         Assert.Equal(1, body[2]);
         Assert.Equal(ReplicationTestKit.ItemId.Value.ToByteArray(), body.AsSpan(3, 16).ToArray());
         Assert.Equal(5, BinaryPrimitives.ReadInt32LittleEndian(body.AsSpan(19)));
-        Assert.Equal(0, body[2 + 21]);
     }
 
     [Fact]
@@ -124,11 +111,6 @@ public sealed class ComponentBodyCodecTests
         Assert.Equal(33, movement.Heading);
         Assert.Equal(MovementMode.Run, movement.Mode);
         Assert.True(movement.Moving);
-
-        Assert.True(SnapshotComponentBodyCodec.TryReadVitals(
-            Write(w => SnapshotComponentBodyCodec.WriteVitals(w, new VitalPools(1, 2, 3, 4))),
-            out VitalPools vitals));
-        Assert.Equal(new VitalPools(1, 2, 3, 4), vitals);
 
         Assert.True(SnapshotComponentBodyCodec.TryReadAppearance(
             Write(w => SnapshotComponentBodyCodec.WriteAppearance(
@@ -153,31 +135,6 @@ public sealed class ComponentBodyCodecTests
                     Guid.Parse("77777777-7777-7777-7777-777777777777"))),
             appearance);
 
-        Assert.True(SnapshotComponentBodyCodec.TryReadPlayerProfile(
-            Write(w => SnapshotComponentBodyCodec.WritePlayerProfile(
-                w,
-                new PlayerProfile(FixedString64.From("Aria"), new ContentId<ClassDefinition>(Guid.Parse("99999999-9999-9999-9999-999999999999")), 3))),
-            out PlayerProfile profile));
-        Assert.Equal("Aria", profile.Name.ToString());
-        Assert.Equal(3, profile.AccessLevel);
-
-        Assert.True(SnapshotComponentBodyCodec.TryReadNpcState(
-            Write(w => SnapshotComponentBodyCodec.WriteNpcState(
-                w,
-                new NpcState(ReplicationTestKit.NpcId, new EntityHandle(42, 1), 2, 99))),
-            out NpcState npc));
-        Assert.Equal(ReplicationTestKit.NpcId, npc.Definition);
-        Assert.Equal(2, npc.SpawnIndex);
-        Assert.Equal(99, npc.RespawnTick);
-        Assert.False(npc.HasTarget);
-
-        Assert.True(SnapshotComponentBodyCodec.TryReadGroundItem(
-            Write(w => SnapshotComponentBodyCodec.WriteGroundItem(
-                w,
-                new GroundItem(ReplicationTestKit.ItemId, 4, 1234))),
-            out GroundItem groundItem));
-        Assert.Equal(new GroundItem(ReplicationTestKit.ItemId, 4, 1234), groundItem);
-
         InventoryState inventory = InventoryState.Empty
             .WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 5))
             .WithSlot(29, new ItemStack(ReplicationTestKit.ItemId, 6));
@@ -192,68 +149,11 @@ public sealed class ComponentBodyCodecTests
             out EquipmentState decodedEquipment));
         Assert.Equal(equipment, decodedEquipment);
 
-        HotbarState hotbar = HotbarState.Empty.With(3, new HotbarSlot(ReplicationTestKit.ItemId, SlotType.Equipment));
-        Assert.True(SnapshotComponentBodyCodec.TryReadHotbar(
-            Write(w => SnapshotComponentBodyCodec.WriteHotbar(w, hotbar)),
-            out HotbarState decodedHotbar));
-        Assert.Equal(hotbar, decodedHotbar);
-
-        var quest = new ContentId<QuestDefinition>(Guid.Parse("55555555-5555-5555-5555-555555555555"));
-        QuestLog questLog = default(QuestLog).With(
-            0,
-            new QuestEntry(quest, 2, 1, 0, 0, Done: true));
-        Assert.True(SnapshotComponentBodyCodec.TryReadQuestLog(
-            Write(w => SnapshotComponentBodyCodec.WriteQuestLog(w, questLog)),
-            out QuestLog decodedQuestLog));
-        Assert.Equal(questLog, decodedQuestLog);
-
         var progression = new ProgressionState(900, 7, 2, 1, 2, 3, 4, 5);
         Assert.True(SnapshotComponentBodyCodec.TryReadProgression(
             Write(w => SnapshotComponentBodyCodec.WriteProgression(w, progression)),
             out ProgressionState decodedProgression));
         Assert.Equal(progression, decodedProgression);
-
-        var combat = new AttackState(new EntityHandle(7, 1), 400, 12, 390);
-        Assert.True(SnapshotComponentBodyCodec.TryReadCombat(
-            Write(w => SnapshotComponentBodyCodec.WriteCombat(w, combat)),
-            out AttackState decodedCombat));
-        Assert.Equal(400, decodedCombat.LastAttackTick);
-        Assert.Equal(12, decodedCombat.CooldownTicks);
-        Assert.Equal(390, decodedCombat.LastHitTick);
-
-        var aggro = new Aggro(new EntityHandle(7, 1), 25, 500);
-        Assert.True(SnapshotComponentBodyCodec.TryReadAggro(
-            Write(w => SnapshotComponentBodyCodec.WriteAggro(w, aggro)),
-            out Aggro decodedAggro));
-        Assert.Equal(25, decodedAggro.Threat);
-        Assert.Equal(500, decodedAggro.LastUpdatedTick);
-
-        var path = new PathFollow(new WorldPosition(1500, -20), Active: true);
-        Assert.True(SnapshotComponentBodyCodec.TryReadPathFollow(
-            Write(w => SnapshotComponentBodyCodec.WritePathFollow(w, path)),
-            out PathFollow decodedPath));
-        Assert.Equal(path, decodedPath);
-
-        var spawn = new Spawn(
-            ReplicationTestKit.NpcId,
-            new TilePosition(3, 4),
-            9,
-            600,
-            ReplicationTestKit.Map);
-        Assert.True(SnapshotComponentBodyCodec.TryReadSpawn(
-            Write(w => SnapshotComponentBodyCodec.WriteSpawn(w, spawn)),
-            out Spawn decodedSpawn));
-        Assert.Equal(spawn, decodedSpawn);
-
-        var transfer = new ZoneTransfer(
-            new ZoneId(Guid.Parse("12121212-1212-1212-1212-121212121212")),
-            ReplicationTestKit.Map,
-            new TilePosition(5, 6),
-            TransferState.Ready);
-        Assert.True(SnapshotComponentBodyCodec.TryReadZoneTransfer(
-            Write(w => SnapshotComponentBodyCodec.WriteZoneTransfer(w, transfer)),
-            out ZoneTransfer decodedTransfer));
-        Assert.Equal(transfer, decodedTransfer);
     }
 
     [Fact]
@@ -261,35 +161,23 @@ public sealed class ComponentBodyCodecTests
     {
         Assert.False(SnapshotComponentBodyCodec.TryReadPosition([0x01, 0x02], out _));
         Assert.False(SnapshotComponentBodyCodec.TryReadMovement([0x01], out _));
-        Assert.False(SnapshotComponentBodyCodec.TryReadVitals([0x01], out _));
         Assert.False(SnapshotComponentBodyCodec.TryReadAppearance([0x01], out _));
         Assert.False(SnapshotComponentBodyCodec.TryReadInventory([0xFF, 0x7F], out _));
         Assert.False(SnapshotComponentBodyCodec.TryReadEquipment([0x00], out _));
-        Assert.False(SnapshotComponentBodyCodec.TryReadHotbar([0x00], out _));
         Assert.False(SnapshotComponentBodyCodec.TryReadProgression([0x01], out _));
-        Assert.False(SnapshotComponentBodyCodec.TryReadCombat([0x01], out _));
-        Assert.False(SnapshotComponentBodyCodec.TryReadAggro([0x01], out _));
-        Assert.False(SnapshotComponentBodyCodec.TryReadPathFollow([0x01], out _));
-        Assert.False(SnapshotComponentBodyCodec.TryReadSpawn([0x01], out _));
-        Assert.False(SnapshotComponentBodyCodec.TryReadZoneTransfer([0x01], out _));
-        Assert.False(SnapshotComponentBodyCodec.TryReadPlayerProfile([0x01], out _));
-        Assert.False(SnapshotComponentBodyCodec.TryReadNpcState([0x01], out _));
-        Assert.False(SnapshotComponentBodyCodec.TryReadGroundItem([0x01], out _));
-        Assert.False(SnapshotComponentBodyCodec.TryReadQuestLog([0x01], out _));
     }
 
     [Fact]
     public void Inventory_RejectsAtruncatedOrPaddedSlotCount()
     {
-        // One slot entry is internally consistent but is not the fixed-width body the server writes.
-        var shortBody = new byte[2 + 21];
-        BinaryPrimitives.WriteUInt16LittleEndian(shortBody, 1);
-        Assert.False(SnapshotComponentBodyCodec.TryReadInventory(shortBody, out _));
-
         // A body that declares fewer slots than it carries bytes is truncated, not valid.
-        Assert.False(SnapshotComponentBodyCodec.TryReadInventory(
-            new byte[2 + (2 * 21)],
-            out _));
+        var padded = new byte[2 + (2 * 21)];
+        BinaryPrimitives.WriteUInt16LittleEndian(padded, 1);
+        Assert.False(SnapshotComponentBodyCodec.TryReadInventory(padded, out _));
+
+        var tooMany = new byte[2 + ((InventoryState.Capacity + 1) * 21)];
+        BinaryPrimitives.WriteUInt16LittleEndian(tooMany, InventoryState.Capacity + 1);
+        Assert.False(SnapshotComponentBodyCodec.TryReadInventory(tooMany, out _));
 
         InventoryState full = InventoryState.Empty.WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 1));
         Assert.True(SnapshotComponentBodyCodec.TryReadInventory(
@@ -299,44 +187,24 @@ public sealed class ComponentBodyCodecTests
     }
 
     [Fact]
-    public void PlayerProfile_RoundTripsAFullLengthName()
-    {
-        // The name span is copied out of an inline property result before it is used; a full-length name
-        // is the case that would expose a span over a temporary.
-        string name = new string('N', FixedString64.Capacity);
-        var profile = new PlayerProfile(
-            FixedString64.From(name),
-            new ContentId<ClassDefinition>(Guid.Parse("99999999-9999-9999-9999-999999999999")),
-            2);
-
-        byte[] body = Write(w => SnapshotComponentBodyCodec.WritePlayerProfile(w, profile));
-
-        Assert.Equal(SnapshotComponentBodyCodec.PlayerProfileHeaderSize + FixedString64.Capacity, body.Length);
-        Assert.Equal(FixedString64.Capacity, body[16 + 1]);
-        Assert.True(SnapshotComponentBodyCodec.TryReadPlayerProfile(body, out PlayerProfile decoded));
-        Assert.Equal(name, decoded.Name.ToString());
-        Assert.Equal(2, decoded.AccessLevel);
-    }
-
-    [Fact]
     public void ComponentSetWriter_DerivesTheMaskFromTheEntries()
     {
         var writer = new SnapshotComponentSetWriter();
         writer.WritePosition(ReplicationTestKit.Place(1, 1));
-        writer.WriteVitals(new VitalPools(1, 2, 3, 4));
+        writer.Write(new VitalPools(1, 2, 3, 4));
 
         ulong expected =
             SnapshotComponentId.Mask(SnapshotComponentId.Position)
-            | SnapshotComponentId.Mask(SnapshotComponentId.Vitals);
+            | SnapshotComponentId.Mask(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>());
 
         Assert.Equal(expected, writer.Mask);
         Assert.Equal(2, writer.Count);
-        Assert.Equal((2 * 4) + 17 + 16, writer.Length);
+        Assert.Equal((2 * 4) + 17 + 13, writer.Length);
 
         byte[] set = writer.ToMemory().ToArray();
         Assert.Equal(SnapshotComponentId.Position, BinaryPrimitives.ReadUInt16LittleEndian(set));
         Assert.Equal(17, BinaryPrimitives.ReadUInt16LittleEndian(set.AsSpan(2)));
-        Assert.Equal(SnapshotComponentId.Vitals, BinaryPrimitives.ReadUInt16LittleEndian(set.AsSpan(4 + 17)));
+        Assert.Equal(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), BinaryPrimitives.ReadUInt16LittleEndian(set.AsSpan(4 + 17)));
 
         writer.Reset();
         Assert.Equal(0UL, writer.Mask);
@@ -349,7 +217,7 @@ public sealed class ComponentBodyCodecTests
         var writer = new SnapshotComponentSetWriter();
         writer.WritePosition(ReplicationTestKit.Place(6, 7));
         writer.WriteMovement(new MovementState(1, MovementMode.Walk, 32, true));
-        writer.WriteVitals(new VitalPools(90, 40, 100, 50));
+        writer.Write(new VitalPools(90, 40, 100, 50));
         writer.WriteAppearance(new Appearance(Sprite, 3, 1, 2, 3));
         writer.WriteInventory(InventoryState.Empty.WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 5)));
 
@@ -365,12 +233,6 @@ public sealed class ComponentBodyCodecTests
         Assert.Equal((byte)1, set.Movement!.Value.Heading);
         Assert.Equal(MovementPace.Walk, set.Movement.Value.Pace);
         Assert.True(set.Movement.Value.Moving);
-
-        Assert.NotNull(set.Vitals);
-        Assert.Equal(90, set.Vitals!.Value.Hp);
-        Assert.Equal(40, set.Vitals.Value.Mp);
-        Assert.Equal(100, set.Vitals.Value.MaxHp);
-        Assert.Equal(50, set.Vitals.Value.MaxMp);
 
         Assert.NotNull(set.Appearance);
         Assert.Equal(Sprite, set.Appearance!.Value.Sprite);
@@ -394,16 +256,13 @@ public sealed class ComponentBodyCodecTests
         var writer = new SnapshotComponentSetWriter();
         writer.WritePosition(ReplicationTestKit.Place(0, 0));
         writer.WriteMovement(new MovementState(0, MovementMode.Walk, 0, false));
-        writer.WriteVitals(default);
         writer.WriteAppearance(default);
         writer.WriteInventory(InventoryState.Empty);
 
         ReplicaComponentSet set = ReplicaComponentBodyReader.Default.Read(writer.ToMemory().Span);
 
         Assert.NotNull(set.Position);
-        Assert.NotNull(set.Movement);
-        Assert.NotNull(set.Vitals);
-        Assert.NotNull(set.Appearance);
+        Assert.NotNull(set.Movement);        Assert.NotNull(set.Appearance);
         Assert.NotNull(set.Inventory);
     }
 
@@ -562,21 +421,15 @@ public sealed class ComponentBodyCodecTests
         ushort[] ownerOnly =
         [
             SnapshotComponentId.Inventory,
-            SnapshotComponentId.Hotbar,
             SnapshotComponentId.Progression,
-            SnapshotComponentId.QuestLog,
-            SnapshotComponentId.CustomVitals,
         ];
 
         foreach (ushort id in ownerOnly)
         {
-            Assert.True(SnapshotComponentBodyCodec.IsOwnerOnlyComponent(id));
             Assert.True(ReplicationComponentFilter.Default.IsReplicated(CryBits.Contracts.Common.EntityKind.Player, id, isOwner: true));
             Assert.False(ReplicationComponentFilter.Default.IsReplicated(CryBits.Contracts.Common.EntityKind.Player, id, isOwner: false));
         }
 
-        Assert.False(SnapshotComponentBodyCodec.IsOwnerOnlyComponent(SnapshotComponentId.Position));
-        Assert.False(SnapshotComponentBodyCodec.IsOwnerOnlyComponent(SnapshotComponentId.Equipment));
 
         // Prove end-to-end through SnapshotBuilder that another player never receives owner-only components
         // on spawn or on subsequent updates after mutating inventory, hotbar, and progression.

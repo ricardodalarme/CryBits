@@ -492,7 +492,7 @@ public sealed class ReplicaWorld
         IReplicaChangeSink? changes)
     {
         PositionView previous = entity.Position;
-        VitalsView previousVitals = entity.Vitals;
+        var previousVitals = entity.Vitals;
 
         entity.ApplyUpdate(components, serverTick, sequence);
         if (changes is null)
