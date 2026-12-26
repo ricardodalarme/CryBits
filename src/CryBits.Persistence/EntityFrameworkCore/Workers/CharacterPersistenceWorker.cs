@@ -243,6 +243,7 @@ public sealed class CharacterPersistenceWorker
                 _queue.Discard(record.Id);
                 _due.Remove(record.Id);
                 _deferred.Remove(record.Id);
+                _retries.Remove(record.Id);
                 group.Members[record.Id] = record;
             }
 

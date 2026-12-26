@@ -54,6 +54,43 @@ public sealed class InterfaceBundleTests
         }
     }
 
+    [Fact]
+    public async Task A_bundle_rebuilt_on_disk_is_read_again_when_the_server_names_it()
+    {
+        string sample = SampleRoot();
+        string output = Directory.CreateTempSubdirectory("crybits-reload-").FullName;
+        try
+        {
+            Compile(ContentRevision.New());
+            GameFolder game = GameFolder.Open(output, new ContentCache());
+            ContentRevision rebuilt = ContentRevision.New();
+            Compile(rebuilt);
+
+            var loaded = await game.LoadAsync(rebuilt, TestContext.Current.CancellationToken);
+
+            Assert.True(loaded.Success, loaded.Error);
+            Assert.Equal(rebuilt, game.Snapshot.Revision);
+            var unknown = await game.LoadAsync(ContentRevision.New(), TestContext.Current.CancellationToken);
+            Assert.False(unknown.Success);
+        }
+        finally
+        {
+            Directory.Delete(output, recursive: true);
+        }
+
+        void Compile(ContentRevision revision)
+        {
+            ContentCompileResult result = ContentCompiler.Compile(new ContentCompileRequest(
+                sample,
+                Path.Combine(sample, "assets"),
+                revision,
+                ContentSchemaVersion.Current,
+                Strict: true,
+                Path.Combine(output, "content.cbz")));
+            Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));
+        }
+    }
+
     private static string SampleRoot()
     {
         for (var folder = new DirectoryInfo(AppContext.BaseDirectory); folder is not null; folder = folder.Parent)

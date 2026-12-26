@@ -18,38 +18,28 @@ namespace CryBits.Client.Content;
 /// </summary>
 public sealed class GameFolder : IContentSnapshotLoader, IAssetImageSource
 {
-    private readonly byte[] _bundle;
+    private readonly string _file;
+    private readonly GameModel? _modules;
     private readonly ContentCache _cache;
-    private readonly ContentSnapshot _snapshot;
-    private readonly Dictionary<AssetId, CompiledAsset> _assets;
-    private readonly Dictionary<int, AtlasPage> _pages;
-    private readonly ImmutableArray<ContentUiFile> _uiFiles;
+    private Compiled _compiled;
 
-    private GameFolder(
-        string root,
-        byte[] bundle,
-        ContentCache cache,
-        ContentSnapshot snapshot,
-        AssetSection assets,
-        ImmutableArray<ContentUiFile> uiFiles)
+    private GameFolder(string file, GameModel? modules, ContentCache cache)
     {
-        Root = root;
-        _bundle = bundle;
+        _file = file;
+        _modules = modules;
         _cache = cache;
-        _snapshot = snapshot;
-        _assets = assets.Assets.ToDictionary(static asset => asset.Id);
-        _pages = assets.Pages.ToDictionary(static page => page.Index);
-        _uiFiles = uiFiles;
+        Root = Path.GetDirectoryName(file)!;
+        _compiled = Read(file, modules);
     }
 
     /// <summary>The folder the bundle was read from.</summary>
     public string Root { get; }
 
     /// <summary>The decoded content.</summary>
-    public ContentSnapshot Snapshot => _snapshot;
+    public ContentSnapshot Snapshot => _compiled.Snapshot;
 
     /// <summary>The Gum interface files compiled into the client part of the bundle, in path order.</summary>
-    public ImmutableArray<ContentUiFile> UiFiles => _uiFiles;
+    public ImmutableArray<ContentUiFile> UiFiles => _compiled.UiFiles;
 
     /// <summary>Reads a compiled game.</summary>
     /// <param name="path">The folder holding one <c>.cbz</c> bundle, or the bundle file itself.</param>
@@ -64,7 +54,11 @@ public sealed class GameFolder : IContentSnapshotLoader, IAssetImageSource
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
         ArgumentNullException.ThrowIfNull(cache);
 
-        string file = FindBundle(Path.GetFullPath(path));
+        return new GameFolder(FindBundle(Path.GetFullPath(path)), modules, cache);
+    }
+
+    private static Compiled Read(string file, GameModel? modules)
+    {
         byte[] bundle = File.ReadAllBytes(file);
         ContentHash schema = ContentSchemaIdentity.Compute(ContentSchemaVersion.Current);
 
@@ -102,40 +96,61 @@ public sealed class GameFolder : IContentSnapshotLoader, IAssetImageSource
                 modules.LoadDefinitions(Path.GetDirectoryName(file)!, snapshot.Definitions));
         }
 
-        return new GameFolder(
-            Path.GetDirectoryName(file)!,
+        var assetSection = AssetSectionCodec.Read(section.Payload.Span);
+        return new Compiled(
             bundle,
-            cache,
             snapshot,
-            AssetSectionCodec.Read(section.Payload.Span),
+            assetSection.Assets.ToDictionary(static asset => asset.Id),
+            assetSection.Pages.ToDictionary(static page => page.Index),
             uiFiles);
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// A server that reloaded its content names a new revision, so the bundle is read again from disk. Images and
+    /// interface files already on screen change the next time the game starts.
+    /// </remarks>
     public Task<ContentSnapshotLoadResult> LoadAsync(ContentRevision revision, CancellationToken ct = default)
     {
-        if (!revision.IsEmpty && revision != _snapshot.Revision)
+        if (!revision.IsEmpty && revision != _compiled.Snapshot.Revision)
+        {
+            try
+            {
+                var fresh = Read(_file, _modules);
+                if (fresh.Snapshot.Revision == revision)
+                {
+                    _compiled = fresh;
+                }
+            }
+            catch (Exception exception) when (exception is IOException or InvalidDataException)
+            {
+                return Task.FromResult(ContentSnapshotLoadResult.Fail(revision, exception.Message));
+            }
+        }
+
+        var current = _compiled;
+        if (!revision.IsEmpty && revision != current.Snapshot.Revision)
         {
             return Task.FromResult(ContentSnapshotLoadResult.Fail(
                 revision,
-                $"The server runs content {revision.Value:D} and this game folder is {_snapshot.Revision.Value:D}. " +
+                $"The server runs content {revision.Value:D} and this game folder is {current.Snapshot.Revision.Value:D}. " +
                 "Build the game once and give both programs the same folder."));
         }
 
-        ContentHash hash = ContentHash.From(_bundle);
-        _cache.Store(_snapshot.Revision, hash, _bundle);
-        return Task.FromResult(ContentSnapshotLoadResult.Ok(_snapshot, hash));
+        ContentHash hash = ContentHash.From(current.Bundle);
+        _cache.Store(current.Snapshot.Revision, hash, current.Bundle);
+        return Task.FromResult(ContentSnapshotLoadResult.Ok(current.Snapshot, hash));
     }
 
     /// <inheritdoc />
     public bool TryGet(AssetId id, [NotNullWhen(true)] out AssetImage? image)
     {
         image = null;
-        if (!_assets.TryGetValue(id, out CompiledAsset? asset)
+        if (!_compiled.Assets.TryGetValue(id, out CompiledAsset? asset)
             || asset.Rect is not { } rect
             || rect.Width <= 0
             || rect.Height <= 0
-            || !_pages.TryGetValue(asset.Descriptor.AtlasPage, out AtlasPage? page))
+            || !_compiled.Pages.TryGetValue(asset.Descriptor.AtlasPage, out AtlasPage? page))
         {
             return false;
         }
@@ -160,11 +175,18 @@ public sealed class GameFolder : IContentSnapshotLoader, IAssetImageSource
     /// <returns>Whether the game has that audio.</returns>
     public bool TryGetAudio(AssetId id, [NotNullWhen(true)] out byte[]? bytes)
     {
-        bytes = _assets.TryGetValue(id, out CompiledAsset? asset) && asset.Audio is not null && !asset.Blob.IsDefaultOrEmpty
+        bytes = _compiled.Assets.TryGetValue(id, out CompiledAsset? asset) && asset.Audio is not null && !asset.Blob.IsDefaultOrEmpty
             ? [.. asset.Blob]
             : null;
         return bytes is not null;
     }
+
+    private sealed record Compiled(
+        byte[] Bundle,
+        ContentSnapshot Snapshot,
+        Dictionary<AssetId, CompiledAsset> Assets,
+        Dictionary<int, AtlasPage> Pages,
+        ImmutableArray<ContentUiFile> UiFiles);
 
     private static string FindBundle(string path)
     {
