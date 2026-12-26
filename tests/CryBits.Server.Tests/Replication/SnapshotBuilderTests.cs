@@ -1,3 +1,6 @@
+using CryBits.Simulation.Modules;
+using CryBits.Gameplay.Shared.Registration;
+using CryBits.Gameplay.Server.Registration;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
@@ -142,12 +145,12 @@ public sealed class SnapshotBuilderTests
         EntitySpawnSnapshot npc = decoded.Spawns.Single(record => record.Kind == EntityKind.Npc);
         EntitySpawnSnapshot item = decoded.Spawns.Single(record => record.Kind == EntityKind.GroundItem);
 
-        Assert.True(SnapshotComponentBodyCodec.TryReadAppearance(
+        Assert.True(WireSets.TryRead(
             FindEntry(npc.Components.Span, SnapshotComponentId.Appearance),
             out Appearance npcAppearance));
         Assert.Equal(ReplicationTestKit.NpcSprite, npcAppearance.Sprite);
 
-        Assert.True(SnapshotComponentBodyCodec.TryReadAppearance(
+        Assert.True(WireSets.TryRead(
             FindEntry(item.Components.Span, SnapshotComponentId.Appearance),
             out Appearance itemAppearance));
         Assert.Equal(ReplicationTestKit.ItemIcon, itemAppearance.Sprite);
@@ -202,7 +205,7 @@ public sealed class SnapshotBuilderTests
         ushort[] ids = ReplicationTestKit.EntryIds(update.Components.Span);
         Assert.Contains(SnapshotComponentId.Appearance, ids);
         Assert.Contains(SnapshotComponentId.Equipment, ids);
-        Assert.True(SnapshotComponentBodyCodec.TryReadAppearance(
+        Assert.True(WireSets.TryRead(
             FindEntry(update.Components.Span, SnapshotComponentId.Appearance),
             out Appearance appearance));
         Assert.Equal(look, appearance.Look);
@@ -257,7 +260,7 @@ public sealed class SnapshotBuilderTests
             new[] { SnapshotComponentId.Position },
             ReplicationTestKit.EntryIds(update.Components.Span));
 
-        Assert.True(SnapshotComponentBodyCodec.TryReadPosition(update.Components.Span[4..], out Position position));
+        Assert.True(WireSets.TryRead(update.Components.Span[4..], out Position position));
         Assert.Equal(new TilePosition(12, 10), position.Tile);
     }
 
@@ -537,7 +540,7 @@ public sealed class SnapshotBuilderTests
         Assert.Equal(
             new[] { SnapshotComponentId.Inventory },
             ReplicationTestKit.EntryIds(update.Components.Span));
-        Assert.True(SnapshotComponentBodyCodec.TryReadInventoryDelta(
+        Assert.True(WireSets.TryReadOver(
             FindEntry(update.Components.Span, SnapshotComponentId.Inventory),
             InventoryState.Empty,
             out InventoryState inventory));
@@ -657,10 +660,16 @@ public sealed class SnapshotBuilderTests
 
     [Theory]
     [InlineData((ushort)65)]
-    [InlineData((ushort)255)]
+    [InlineData((ushort)200)]
     public void A_visible_component_is_sent_whatever_its_number_is(ushort number)
     {
-        var harness = new ReplicationHarness();
+        var model = new GameBuilder()
+            .Add<RpgShared>()
+            .AddServer<RpgServer>()
+            .Add(new FarModule(number))
+            .Build()
+            .Server();
+        var harness = new ReplicationHarness(game: model);
         EntityHandle other = ReplicationTestKit.NewPlayer(harness.Zone, 10, 11, "Other");
         harness.Zone.World.Components.Register<FarMark>(number);
         harness.Zone.World.Add(other, new FarMark(1));
@@ -719,4 +728,9 @@ public sealed class SnapshotBuilderTests
 
     [Component("test.far_mark", SeenBy = Audience.Everyone)]
     private readonly record struct FarMark(int Value);
+
+    private sealed class FarModule(ushort number) : IGameModule
+    {
+        public void Configure(GameBuilder game) => game.AddComponent<FarMark>("test.far_mark", number);
+    }
 }

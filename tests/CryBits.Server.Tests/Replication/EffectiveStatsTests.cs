@@ -30,8 +30,8 @@ public sealed class EffectiveStatsTests
         // New equipment resends progression too: 2 strength spent on a base of 2.
         Assert.True(result.Written.Has(SnapshotComponentId.Progression));
         var writer = new SnapshotComponentSetWriter();
-        writer.WriteProgression(new ProgressionState(120, 3, 1, 4, 6, 8, 10, 12));
-        writer.WriteEquipment(zone.World.Read<EquipmentState>(player));
+        writer.Write(new ProgressionState(120, 3, 1, 4, 6, 8, 10, 12));
+        writer.Write(zone.World.Read<EquipmentState>(player));
         Assert.Equal(writer.ToMemory().ToArray(), result.Components.ToArray());
     }
 }

@@ -82,6 +82,9 @@ flowchart LR
 - A snapshot fits one packet ([ADR-075](../decisions/0075-snapshots-fit-one-packet-and-are-prioritised.md)).
 - If a client falls too far behind it gets a full view again.
 - Private data, such as inventory, goes only to its owner.
+- What a component sends is declared with the component
+  ([modules](modules.md)); neither the server nor the client names it anywhere else. A lost packet of
+  a component sent in parts heals too: the server sends again every part the client has not confirmed.
 
 ## Movement feels instant
 

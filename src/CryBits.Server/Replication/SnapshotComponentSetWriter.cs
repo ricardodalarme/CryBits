@@ -1,14 +1,4 @@
-using CryBits.Contracts.Modules;
-using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
-using CryBits.Core.Ids;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Registration;
-using CryBits.Networking.Snapshots;
-using CryBits.Simulation.Ecs;
 using System.Buffers;
 using System.Buffers.Binary;
 
@@ -18,29 +8,20 @@ namespace CryBits.Server.Replication;
 /// Composes one snapshot component set: <c>u16 id, u16 length, body</c> entries in ascending id order.
 /// </summary>
 /// <remarks>
-/// <para>
-/// The writer owns a reusable buffer, so encoding a spawn or an update allocates only the exact-size copy
-/// <see cref="ToMemory"/> returns. The W5-D codec requires a <see cref="ReadOnlyMemory{T}"/> per record,
-/// which is why the copy exists; there is no per-entry allocation and no LINQ in the write path.
-/// </para>
-/// <para>
-/// <see cref="Written"/> is derived from the entries actually written.
-/// </para>
+/// The writer owns reusable buffers, so encoding a spawn or an update allocates only the exact-size copy
+/// <see cref="ToMemory"/> returns.
 /// </remarks>
 public sealed class SnapshotComponentSetWriter
 {
     private const int EntryHeaderSize = 4;
 
     private readonly ArrayBufferWriter<byte> _buffer = new(256);
-    private readonly ArrayBufferWriter<byte> _component = new(256);
+    private readonly ArrayBufferWriter<byte> _body = new(256);
 
     private BitSet256 _written;
 
     /// <summary>The component numbers of the entries written so far.</summary>
     public BitSet256 Written => _written;
-
-    /// <summary>The number of body bytes written so far, excluding entry headers.</summary>
-    public int BodyBytes { get; private set; }
 
     /// <summary>The number of entries written so far.</summary>
     public int Count { get; private set; }
@@ -53,95 +34,28 @@ public sealed class SnapshotComponentSetWriter
     {
         _buffer.ResetWrittenCount();
         _written.ClearAll();
-        BodyBytes = 0;
         Count = 0;
     }
 
-    /// <summary>Writes a component the client reads as the struct itself.</summary>
-    /// <param name="column">The column that holds it.</param>
-    /// <param name="handle">An entity that owns it.</param>
-    public void Write(IComponentColumn column, EntityHandle handle)
+    /// <summary>Starts one entry and returns where its body goes.</summary>
+    public IBufferWriter<byte> BeginBody()
     {
-        ArgumentNullException.ThrowIfNull(column);
-        _component.ResetWrittenCount();
-        column.WriteBytes(handle, _component);
-        Begin(column.Id, _component.WrittenCount);
-        _buffer.Write(_component.WrittenSpan);
+        _body.ResetWrittenCount();
+        return _body;
     }
 
-    /// <summary>Writes one of the engine's components that travels as its struct.</summary>
-    /// <param name="value">The component.</param>
-    public void Write<T>(in T value)
-        where T : unmanaged
+    /// <summary>Closes the entry started by <see cref="BeginBody"/>.</summary>
+    /// <param name="componentId">The component number of the body.</param>
+    public void EndBody(ushort componentId)
     {
-        var bytes = ComponentBytes.Of(in value);
-        Begin(RpgShared.Model.Components.NumberOf<T>(), bytes.Length);
-        _buffer.Write(bytes);
-    }
+        Span<byte> header = _buffer.GetSpan(EntryHeaderSize);
+        BinaryPrimitives.WriteUInt16LittleEndian(header, componentId);
+        BinaryPrimitives.WriteUInt16LittleEndian(header[sizeof(ushort)..], checked((ushort)_body.WrittenCount));
+        _buffer.Advance(EntryHeaderSize);
+        _buffer.Write(_body.WrittenSpan);
 
-    /// <summary>Writes a <c>Position</c> entry.</summary>
-    /// <param name="value">Placement to encode.</param>
-    public void WritePosition(in Position value)
-    {
-        Begin(SnapshotComponentId.Position, SnapshotComponentBodyCodec.PositionBodySize);
-        SnapshotComponentBodyCodec.WritePosition(_buffer, value);
-    }
-
-    /// <summary>Writes a <c>MovementState</c> entry.</summary>
-    /// <param name="value">MovementState to encode.</param>
-    public void WriteMovement(in MovementState value)
-    {
-        Begin(SnapshotComponentId.Movement, SnapshotComponentBodyCodec.MovementBodySize);
-        SnapshotComponentBodyCodec.WriteMovement(_buffer, value);
-    }
-
-    /// <summary>Writes an <c>Appearance</c> entry.</summary>
-    /// <param name="value">Appearance to encode.</param>
-    public void WriteAppearance(in Appearance value)
-    {
-        Begin(SnapshotComponentId.Appearance, SnapshotComponentBodyCodec.AppearanceBodySize);
-        SnapshotComponentBodyCodec.WriteAppearance(_buffer, value);
-    }
-
-    /// <summary>Writes an <c>InventoryState</c> entry.</summary>
-    /// <param name="value">Inventory to encode.</param>
-    public void WriteInventory(in InventoryState value)
-    {
-        Begin(SnapshotComponentId.Inventory, SnapshotComponentBodyCodec.InventoryBodySizeOf(value));
-        SnapshotComponentBodyCodec.WriteInventory(_buffer, value);
-    }
-
-    /// <summary>Writes only the slots of <c>InventoryState</c> that changed since <paramref name="previous"/>.</summary>
-    /// <param name="previous">The last inventory state acknowledged by this observer.</param>
-    /// <param name="current">The current inventory state.</param>
-    /// <param name="forceSlotMask">Bitmask of slot indices that must be emitted even if equal to <paramref name="previous"/>.</param>
-    public void WriteInventoryDelta(
-        in InventoryState previous,
-        in InventoryState current,
-        ulong forceSlotMask = 0)
-    {
-        Begin(
-            SnapshotComponentId.Inventory,
-            SnapshotComponentBodyCodec.InventoryDeltaBodySize(previous, current, forceSlotMask));
-        SnapshotComponentBodyCodec.WriteInventoryDelta(_buffer, previous, current, forceSlotMask);
-    }
-
-    /// <summary>Writes an <c>EquipmentState</c> entry.</summary>
-    /// <param name="value">Equipment to encode.</param>
-    public void WriteEquipment(in EquipmentState value)
-    {
-        Begin(
-            SnapshotComponentId.Equipment,
-            sizeof(ushort) + (EquipmentState.Capacity * SnapshotComponentBodyCodec.ItemSlotSize));
-        SnapshotComponentBodyCodec.WriteEquipment(_buffer, value);
-    }
-
-    /// <summary>Writes a <c>ProgressionState</c> entry.</summary>
-    /// <param name="value">ProgressionState to encode.</param>
-    public void WriteProgression(in ProgressionState value)
-    {
-        Begin(SnapshotComponentId.Progression, SnapshotComponentBodyCodec.ProgressionBodySize);
-        SnapshotComponentBodyCodec.WriteProgression(_buffer, value);
+        _written.Set(componentId);
+        Count++;
     }
 
     /// <summary>Returns an exact-size copy of the encoded set.</summary>
@@ -150,19 +64,4 @@ public sealed class SnapshotComponentSetWriter
         _buffer.WrittenCount == 0
             ? ReadOnlyMemory<byte>.Empty
             : _buffer.WrittenSpan.ToArray();
-
-    /// <summary>Writes one entry header and records the component number.</summary>
-    /// <param name="componentId">Wire component id.</param>
-    /// <param name="bodyLength">Body length the following write will produce.</param>
-    private void Begin(ushort componentId, int bodyLength)
-    {
-        Span<byte> header = _buffer.GetSpan(EntryHeaderSize);
-        BinaryPrimitives.WriteUInt16LittleEndian(header, componentId);
-        BinaryPrimitives.WriteUInt16LittleEndian(header.Slice(sizeof(ushort)), checked((ushort)bodyLength));
-        _buffer.Advance(EntryHeaderSize);
-
-        _written.Set(componentId);
-        BodyBytes += bodyLength;
-        Count++;
-    }
 }

@@ -15,8 +15,9 @@ public sealed class ModuleComponentReplicationTests
         var bytes = ComponentBytes.Of(in skill);
         byte[] set = [(byte)number, 0, (byte)bytes.Length, 0, .. bytes];
 
-        var read = new ReplicaComponentBodyReader(model).Read(set);
+        var read = new ReplicaComponentReader(model).Read(set);
 
-        Assert.Equal(skill, Assert.Single(read.Components));
+        Assert.Single(read.Components);
+        Assert.Equal(skill, read.Find<MiningSkill>());
     }
 }

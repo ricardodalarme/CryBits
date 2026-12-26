@@ -1,3 +1,4 @@
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using System.Diagnostics.CodeAnalysis;
 
@@ -222,7 +223,7 @@ public sealed class ReplicaWorld
             ReplicaSpawn spawn = snapshot.Spawns[index];
             _knownAliases.Add(spawn.Id.Value);
 
-            if (spawn.Components.Position is null)
+            if (!spawn.Components.Has<Position>())
             {
                 dropped++;
                 continue;
@@ -312,7 +313,7 @@ public sealed class ReplicaWorld
             ReplicaSpawn spawn = snapshot.Spawns[index];
             _knownAliases.Add(spawn.Id.Value);
 
-            if (spawn.Components.Position is null)
+            if (!spawn.Components.Has<Position>())
             {
                 dropped++;
                 continue;

@@ -1,3 +1,4 @@
+using CryBits.Rendering.Tests;
 using CryBits.Contracts.Common;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -135,7 +136,7 @@ public sealed class SnapshotHistoryTests
                     Alias,
                     Key,
                     EntityKind.Player,
-                    new ReplicaComponentSet(Position(tileX, 0), null, null, null)),
+                    ReplicaSets.Of(Position(tileX, 0), null, null, null)),
             ],
             updates: [],
             despawns: []);
@@ -152,7 +153,7 @@ public sealed class SnapshotHistoryTests
             spawns: [],
             updates:
             [
-                new ReplicaUpdate(Alias, new ReplicaComponentSet(Position(tileX, 0), null, null, null)),
+                new ReplicaUpdate(Alias, ReplicaSets.Of(Position(tileX, 0), null, null, null)),
             ],
             despawns: []);
     }

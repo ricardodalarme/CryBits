@@ -1,3 +1,4 @@
+using CryBits.Rendering.Tests;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
@@ -19,7 +20,7 @@ public sealed class HotbarReplicaTests
         var entity = Spawn(world, HotbarState.Empty.With(0, new HotbarSlot(potion, SlotType.Inventory)));
         Assert.Equal(potion, entity.Hotbar!.Value[0].Item);
 
-        Assert.True(world.Apply(Update(ReplicaComponentSet.Empty with { Components = [HotbarState.Empty] })).Applied);
+        Assert.True(world.Apply(Update(ReplicaComponentSet.Of(HotbarState.Empty))).Applied);
         Assert.True(entity.Hotbar!.Value[0].IsEmpty);
     }
 
@@ -29,11 +30,7 @@ public sealed class HotbarReplicaTests
     private static ReplicaEntity Spawn(ReplicaWorld world, object component)
     {
         EntityKey key = SnapshotFactory.NewKey(0x44);
-        var spawn = ReplicaComponentSet.Empty with
-        {
-            Position = new PositionView(default, default, CryBits.Core.Math.Direction.Down),
-            Components = [component],
-        };
+        var spawn = ReplicaSets.Of(new PositionView(default, default, CryBits.Core.Math.Direction.Down)).With(component);
         Assert.True(world.Apply(new ReplicaSnapshot(
             10, 1, 0, 0, keyframe: true,
             spawns: [new ReplicaSpawn(new WireEntityId(7), key, EntityKind.Player, spawn)],

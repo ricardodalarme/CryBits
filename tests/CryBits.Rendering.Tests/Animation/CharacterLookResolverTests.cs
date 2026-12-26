@@ -295,13 +295,11 @@ public sealed class CharacterLookResolverTests
                     new WireEntityId(1),
                     new EntityKey(Guid.Parse("00000000-0000-0000-0000-000000000301")),
                     EntityKind.Player,
-                    new ReplicaComponentSet(
+                    ReplicaSets.Of(
                         new PositionView(default, new WorldPosition(2 * 1024, 2 * 1024), Direction.Down),
                         entity.Appearance,
                         null)
-                    {
-                        Components = [new CryBits.Gameplay.Shared.Characters.PlayerProfile(CryBits.Core.Collections.FixedString64.From("Aria"), Class, 0)],
-                    }),
+                        .With(new CryBits.Gameplay.Shared.Characters.PlayerProfile(CryBits.Core.Collections.FixedString64.From("Aria"), Class, 0))),
             ],
             updates: [],
             despawns: [])).Applied);
@@ -458,16 +456,15 @@ public sealed class CharacterLookResolverTests
                     new WireEntityId(1),
                     new EntityKey(Guid.Parse("00000000-0000-0000-0000-000000000302")),
                     kind,
-                    new ReplicaComponentSet(
+                    ReplicaSets.Of(
                         new PositionView(default, new WorldPosition(0, 0), facing),
                         appearance,
                         null)
-                    {
-                        Components = profile is { } named
-                            ? [new CryBits.Gameplay.Shared.Characters.PlayerProfile(CryBits.Core.Collections.FixedString64.From(named.Name), named.Class, 0)]
-                            : [],
-                        Equipment = equipment,
-                    }),
+                        .With(
+                            profile is { } named
+                                ? new CryBits.Gameplay.Shared.Characters.PlayerProfile(CryBits.Core.Collections.FixedString64.From(named.Name), named.Class, 0)
+                                : null,
+                            ReplicaSets.Worn(equipment))),
             ],
             updates: [],
             despawns: []));

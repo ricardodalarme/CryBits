@@ -1,4 +1,5 @@
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Components;
 using CryBits.Gameplay.Shared.Inventory;
 using System.Runtime.CompilerServices;
@@ -14,6 +15,7 @@ namespace CryBits.Gameplay.Shared.Equipment;
 /// unmanaged. Every mutation copies the buffer and returns a new value, and equality compares every
 /// slot.
 /// </remarks>
+[Component("rpg.equipment", SeenBy = Audience.Everyone)]
 public readonly struct EquipmentState : IEquatable<EquipmentState>
 {
     /// <summary>The number of equipment slots: six built-in slots and room for content-defined ones.</summary>

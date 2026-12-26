@@ -116,7 +116,6 @@ flowchart BT
     testing --> sim
     testing --> shared
     testing --> rpg
-    server --> codegen
     server --> content
     server --> contracts
     server --> core

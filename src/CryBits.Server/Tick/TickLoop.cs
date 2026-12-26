@@ -21,6 +21,7 @@ using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Game;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+using CryBits.Simulation.Modules;
 
 namespace CryBits.Server.Ticking;
 
@@ -169,6 +170,9 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     /// The characters held by sessions, so a lingering one stays while a login loads it, or
     /// <see langword="null"/> when no session claims characters.
     /// </param>
+    /// <param name="game">
+    /// The game whose components clients are sent, or <see langword="null"/> for the built-in gameplay.
+    /// </param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
     /// <exception cref="ArgumentException">The declared zone layout is not usable.</exception>
@@ -201,7 +205,8 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         UtcGameDay? gameDay = null,
         CharacterClaims? claims = null,
         VariableStore? variables = null,
-        SavedStates? states = null)
+        SavedStates? states = null,
+        ServerModel? game = null)
     {
         _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
         _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
@@ -239,7 +244,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         _mapGuide = new MapGuide(world, content, variables, parties, Observers, sends);
         Replicator = new Replicator(
             _tickSessions, Observers, interest, persistence, parties, _partyReplication, _mapGuide,
-            flowPolicy ?? SnapshotClientFlowPolicy.Default, _options, aliases, metrics, sends, logger);
+            flowPolicy ?? SnapshotClientFlowPolicy.Default, game, _options, aliases, metrics, sends, logger);
         Directory = new ZoneDirectory(
             world, content, layout, interest, persistence, snapshots, Replicator, moduleEvents, _options,
             eventBatch, logger);

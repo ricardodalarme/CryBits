@@ -27,7 +27,7 @@ public sealed class ArchitectureRules
             ["CryBits.Gameplay.Server"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Gameplay.Shared", "CryBits.Simulation"],
             ["CryBits.Testing"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Simulation", "CryBits.Gameplay.Shared", "CryBits.Gameplay.Server"],
             ["CryBits.Persistence"] = ["CryBits.Core", "CryBits.Content"],
-            ["CryBits.Server"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.CodeGen", "CryBits.Networking", "CryBits.Simulation", "CryBits.Gameplay.Shared", "CryBits.Gameplay.Server", "CryBits.Persistence"],
+            ["CryBits.Server"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Networking", "CryBits.Simulation", "CryBits.Gameplay.Shared", "CryBits.Gameplay.Server", "CryBits.Persistence"],
             ["CryBits.Server.App"] = ["CryBits.Core", "CryBits.Server"],
             // The one exception: Views/ReplicaEntity.cs reads built-in components until the replica reads
             // declared components. RenderingUsesGameplayOnlyInReplicaEntity holds it to that file.

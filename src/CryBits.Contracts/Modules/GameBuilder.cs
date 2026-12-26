@@ -1,3 +1,4 @@
+using CryBits.Core.Ids;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules.Wire;
@@ -168,6 +169,18 @@ public sealed class GameBuilder
             }
         }
 
+        foreach (var component in components)
+        {
+            if (component.Type.GetCustomAttribute<ComponentAttribute>() is { SeenBy: not Audience.Nobody }
+                && HoldsHandle(component.Type)
+                && !component.Type.GetInterfaces().Any(i =>
+                    i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IClientForm<>)))
+            {
+                throw new ModuleException(
+                    $"Component '{component.Name}' is seen by clients and holds an entity handle, which is the server's own. Implement IClientForm<{component.Type.Name}> and clear it there.");
+            }
+        }
+
         var model = new GameModel(
             components,
             _commands.Freeze(),
@@ -189,6 +202,13 @@ public sealed class GameBuilder
 
         return model;
     }
+
+    // Looks through every field, so a handle inside a nested struct or an inline array counts.
+    private static bool HoldsHandle(Type type) =>
+        type == typeof(EntityHandle)
+        || (type.IsValueType && !type.IsPrimitive && !type.IsEnum
+            && type.GetFields(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic)
+                .Any(field => field.FieldType != type && HoldsHandle(field.FieldType)));
 
     private GameBuilder AddComponentCore<T>(string name, ushort? number)
         where T : unmanaged

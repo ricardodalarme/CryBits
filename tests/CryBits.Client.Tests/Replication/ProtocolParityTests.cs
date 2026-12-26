@@ -50,12 +50,12 @@ public sealed class ProtocolParityTests
         byte[] components = SnapshotFactory.Set(
             (SnapshotComponentId.Movement, SnapshotFactory.Movement(heading: 17, moving: true)));
 
-        ReplicaComponentSet set = ReplicaComponentBodyReader.Default.Read(components);
+        ReplicaComponentSet set = ReplicaComponentReader.Default.Read(components);
 
-        Assert.NotNull(set.Movement);
-        Assert.Equal(17, set.Movement!.Value.Heading);
-        Assert.Equal(MovementPace.Walk, set.Movement.Value.Pace);
-        Assert.True(set.Movement.Value.Moving);
+        Assert.True(set.Has<MovementState>());
+        Assert.Equal(17, set.Find<MovementState>()!.Value.Heading);
+        Assert.Equal(MovementMode.Walk, set.Find<MovementState>()!.Value.Mode);
+        Assert.True(set.Find<MovementState>()!.Value.Moving);
     }
 
     [Fact]
@@ -64,13 +64,13 @@ public sealed class ProtocolParityTests
         // u8 heading, u8 pace, u8 moving, written by hand so a silent layout drift fails here.
         byte[] body = [17, 0x01, 0x01];
 
-        ReplicaComponentSet set = ReplicaComponentBodyReader.Default.Read(
+        ReplicaComponentSet set = ReplicaComponentReader.Default.Read(
             SnapshotFactory.Set((SnapshotComponentId.Movement, body)));
 
-        Assert.NotNull(set.Movement);
-        Assert.Equal(17, set.Movement!.Value.Heading);
-        Assert.Equal(MovementPace.Run, set.Movement.Value.Pace);
-        Assert.True(set.Movement.Value.Moving);
+        Assert.True(set.Has<MovementState>());
+        Assert.Equal(17, set.Find<MovementState>()!.Value.Heading);
+        Assert.Equal(MovementMode.Run, set.Find<MovementState>()!.Value.Mode);
+        Assert.True(set.Find<MovementState>()!.Value.Moving);
     }
 
     [Fact]
@@ -79,9 +79,9 @@ public sealed class ProtocolParityTests
         byte[] components = SnapshotFactory.Set(
             (SnapshotComponentId.Movement, [0x01, 0x02]));
 
-        ReplicaComponentSet set = ReplicaComponentBodyReader.Default.Read(components);
+        ReplicaComponentSet set = ReplicaComponentReader.Default.Read(components);
 
-        Assert.Null(set.Movement);
+        Assert.False(set.Has<MovementState>());
         Assert.True(set.IsEmpty);
     }
 

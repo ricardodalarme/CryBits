@@ -2,6 +2,8 @@ using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Components;
+using System.Buffers;
+using System.Buffers.Binary;
 using System.Text.Json.Nodes;
 
 namespace CryBits.Gameplay.Shared.Characters;
@@ -24,15 +26,51 @@ namespace CryBits.Gameplay.Shared.Characters;
 /// <param name="Body">The body style lookup index.</param>
 /// <param name="Look">The chosen look definition identity, or empty for the fallback sprite.</param>
 // Only the chosen look is saved: the rest comes from the class.
-[Component("rpg.appearance", Saved = true, Version = 1)]
+[Component("rpg.appearance", Saved = true, Version = 1, SeenBy = Audience.Everyone)]
 public readonly record struct Appearance(
     AssetId Sprite,
     int Palette,
     byte Gender,
     byte Hair,
     byte Body,
-    ContentId<LookDefinition> Look = default) : ISavedForm<Appearance>
+    ContentId<LookDefinition> Look = default) : ISavedForm<Appearance>, IClientCodec<Appearance>
 {
+    // Packed: the struct itself has a padding byte before the look.
+    private const int WireSize = 39;
+    private const int LookAt = WireSize - 16;
+
+    /// <inheritdoc />
+    public static void Write(IBufferWriter<byte> writer, in Appearance value, ulong parts)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+        Span<byte> body = writer.GetSpan(WireSize);
+        _ = value.Sprite.Value.TryWriteBytes(body);
+        BinaryPrimitives.WriteInt32LittleEndian(body[16..], value.Palette);
+        body[20] = value.Gender;
+        body[21] = value.Hair;
+        body[22] = value.Body;
+        _ = value.Look.Value.TryWriteBytes(body[LookAt..]);
+        writer.Advance(WireSize);
+    }
+
+    /// <inheritdoc />
+    public static bool TryRead(ReadOnlySpan<byte> body, ref Appearance value)
+    {
+        if (body.Length != WireSize)
+        {
+            return false;
+        }
+
+        value = new Appearance(
+            new AssetId(new Guid(body[..16])),
+            BinaryPrimitives.ReadInt32LittleEndian(body[16..]),
+            body[20],
+            body[21],
+            body[22],
+            new ContentId<LookDefinition>(new Guid(body.Slice(LookAt, 16))));
+        return true;
+    }
+
     /// <inheritdoc />
     public static string Save(in Appearance value, in SaveScope scope)
     {

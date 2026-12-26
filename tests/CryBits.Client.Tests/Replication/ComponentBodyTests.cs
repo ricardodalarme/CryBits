@@ -1,30 +1,38 @@
 using System.Buffers.Binary;
 using CryBits.Client.Replication;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Progression;
 using CryBits.Networking.Snapshots;
 
 namespace CryBits.Client.Tests.Replication;
 
 public sealed class ComponentBodyTests
 {
+    private static readonly CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.ItemDefinition> ItemA =
+        new(Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
+
+    private static readonly CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.ItemDefinition> ItemB =
+        new(Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"));
+
     [Fact]
     public void Appearance_body_carries_the_look_identity()
     {
         var sprite = Guid.Parse("22222222-2222-2222-2222-222222222222");
         var look = Guid.Parse("77777777-7777-7777-7777-777777777777");
 
-        var set = ReplicaComponentBodyReader.Default.Read(
+        var set = ReplicaComponentReader.Default.Read(
             Entry(
                 SnapshotComponentId.Appearance,
                 SnapshotFactory.Appearance(sprite, 7, 1, 2, 3, look)));
 
-        Assert.NotNull(set.Appearance);
-        Assert.Equal(sprite, set.Appearance!.Value.Sprite.Value);
-        Assert.Equal(7, set.Appearance.Value.Palette);
-        Assert.Equal(1, set.Appearance.Value.Gender);
-        Assert.Equal(2, set.Appearance.Value.Hair);
-        Assert.Equal(3, set.Appearance.Value.Body);
-        Assert.Equal(look, set.Appearance.Value.Look.Value);
-        Assert.True(set.Appearance.Value.HasLook);
+        Appearance appearance = Assert.NotNull(set.Find<Appearance>());
+        Assert.Equal(sprite, appearance.Sprite.Value);
+        Assert.Equal(7, appearance.Palette);
+        Assert.Equal(1, appearance.Gender);
+        Assert.Equal(2, appearance.Hair);
+        Assert.Equal(3, appearance.Body);
+        Assert.Equal(look, appearance.Look.Value);
     }
 
     [Fact]
@@ -38,93 +46,55 @@ public sealed class ComponentBodyTests
         BinaryPrimitives.WriteInt32LittleEndian(progression.AsSpan(8), 2);
         BinaryPrimitives.WriteInt32LittleEndian(progression.AsSpan(12), 3);
 
-        var set = ReplicaComponentBodyReader.Default.Read(
+        var set = ReplicaComponentReader.Default.Read(
             [.. Entry(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.PlayerProfile>(), CryBits.Contracts.Modules.ComponentBytes.Of(in profile).ToArray()), .. Entry(SnapshotComponentId.Progression, progression)]);
 
-        Assert.Equal(profile, Assert.Single(set.Components));
-        Assert.Equal(250, set.Progression?.Experience);
-        Assert.Equal(2, set.Progression?.Level);
-        Assert.Equal(3, set.Progression?.StatPoints);
+        Assert.Equal(profile, set.Find<CryBits.Gameplay.Shared.Characters.PlayerProfile>());
+        ProgressionState read = Assert.NotNull(set.Find<ProgressionState>());
+        Assert.Equal(250, read.Experience);
+        Assert.Equal(2, read.Level);
+        Assert.Equal(3, read.StatPoints);
     }
 
     [Fact]
     public void Inventory_delta_merges_changed_and_cleared_slots_onto_baseline()
     {
-        var itemA = new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.ItemDefinition>(
-            Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa"));
-        var itemB = new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.ItemDefinition>(
-            Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"));
-        var baselineSlots = Enumerable.Repeat(CryBits.Rendering.Views.InventorySlotView.Empty, 6).ToArray();
-        baselineSlots[0] = new CryBits.Rendering.Views.InventorySlotView(itemA, 3);
-        baselineSlots[2] = new CryBits.Rendering.Views.InventorySlotView(itemB, 1);
-        var baseline = new CryBits.Rendering.Views.InventoryView([.. baselineSlots]);
+        InventoryState baseline = InventoryState.Empty
+            .WithSlot(0, new ItemStack(ItemA, 3))
+            .WithSlot(2, new ItemStack(ItemB, 1));
 
-        // Delta: marker (0xFFFF), count = 2, slot 0 -> itemA x7, slot 2 -> cleared.
-        var body = new byte[4 + (2 + 1 + 16 + 4) + (2 + 1)];
-        BinaryPrimitives.WriteUInt16LittleEndian(body, ushort.MaxValue);
-        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(2), 2);
-        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(4), 0);
-        body[6] = 1;
-        itemA.Value.TryWriteBytes(body.AsSpan(7, 16));
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(23), 7);
-        BinaryPrimitives.WriteUInt16LittleEndian(body.AsSpan(27), 2);
-        body[29] = 0;
+        // Changes, two of them: slot 0 holds item A x7, slot 2 is emptied.
+        byte[] body = new byte[2 + (1 + 16 + 4) + 1];
+        body[0] = 1;
+        body[1] = 2;
+        body[2] = 0;
+        ItemA.Value.TryWriteBytes(body.AsSpan(3, 16));
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(19), 7);
+        body[23] = 2 | 0x80;
 
-        Assert.True(ReplicaComponentBodyReader.TryReadInventoryDelta(body, baseline, out var merged));
-        Assert.Equal(6, merged.Slots.Length);
-        Assert.Equal(itemA, merged.Slots[0].Item);
-        Assert.Equal(7, merged.Slots[0].Amount);
-        Assert.True(merged.Slots[2].IsEmpty);
+        var set = ReplicaComponentReader.Default.Read(Entry(SnapshotComponentId.Inventory, body));
+        var applied = (InventoryState)Assert.Single(set.Components).Over(baseline);
 
-        // Read() decodes a 0xFFFF inventory entry into InventoryDelta so ReplicaEntity can merge it.
-        var set = ReplicaComponentBodyReader.Default.Read(Entry(SnapshotComponentId.Inventory, body));
-        Assert.Null(set.Inventory);
-        Assert.NotNull(set.InventoryDelta);
-        var applied = set.InventoryDelta!.Apply(baseline);
-        Assert.Equal(7, applied.Slots[0].Amount);
-        Assert.True(applied.Slots[2].IsEmpty);
+        Assert.Equal(ItemA, applied.GetSlot(0).Item);
+        Assert.Equal(7, applied.GetSlot(0).Amount);
+        Assert.True(applied.GetSlot(2).IsEmpty);
     }
 
-    [Fact]
-    public void Inventory_delta_rejects_hostile_counts_duplicates_and_null_baseline()
+    [Theory]
+    [InlineData(new byte[] { 1, 255 })] // more changes than slots
+    [InlineData(new byte[] { 1, 2, 0x81, 0x81 })] // one slot twice
+    [InlineData(new byte[] { 1, 1, 64 | 0x80 })] // no such slot
+    [InlineData(new byte[] { 1, 1 })] // truncated
+    [InlineData(new byte[] { 1, 1, 0x80, 0 })] // padded
+    [InlineData(new byte[] { 2, 0 })] // no such kind
+    [InlineData(new byte[] { 0, 1 })] // a whole bag without its slot
+    public void Inventory_rejects_hostile_bodies_and_keeps_the_bag(byte[] body)
     {
-        var baseline = CryBits.Rendering.Views.InventoryView.CreateEmpty(4);
+        InventoryState held = InventoryState.Empty.WithSlot(0, new ItemStack(ItemA, 3));
+        InventoryState value = held;
 
-        // Null baseline must return false without throwing.
-        var emptyDelta = new byte[4];
-        BinaryPrimitives.WriteUInt16LittleEndian(emptyDelta, ushort.MaxValue);
-        BinaryPrimitives.WriteUInt16LittleEndian(emptyDelta.AsSpan(2), 0);
-        Assert.False(ReplicaComponentBodyReader.TryReadInventoryDelta(emptyDelta, null!, out _));
-
-        // changed > baseline.Slots.Length is rejected.
-        var tooMany = new byte[4 + (5 * 3)];
-        BinaryPrimitives.WriteUInt16LittleEndian(tooMany, ushort.MaxValue);
-        BinaryPrimitives.WriteUInt16LittleEndian(tooMany.AsSpan(2), 5);
-        for (var i = 0; i < 5; i++)
-        {
-            BinaryPrimitives.WriteUInt16LittleEndian(tooMany.AsSpan(4 + (i * 3)), (ushort)(i % 4));
-            tooMany[4 + (i * 3) + 2] = 0;
-        }
-
-        Assert.False(ReplicaComponentBodyReader.TryReadInventoryDelta(tooMany, baseline, out _));
-
-        // Duplicate slot index is rejected.
-        var duplicate = new byte[4 + 6];
-        BinaryPrimitives.WriteUInt16LittleEndian(duplicate, ushort.MaxValue);
-        BinaryPrimitives.WriteUInt16LittleEndian(duplicate.AsSpan(2), 2);
-        BinaryPrimitives.WriteUInt16LittleEndian(duplicate.AsSpan(4), 1);
-        duplicate[6] = 0;
-        BinaryPrimitives.WriteUInt16LittleEndian(duplicate.AsSpan(7), 1);
-        duplicate[9] = 0;
-        Assert.False(ReplicaComponentBodyReader.TryReadInventoryDelta(duplicate, baseline, out _));
-
-        // Out-of-range slot index is rejected.
-        var outOfRange = new byte[4 + 3];
-        BinaryPrimitives.WriteUInt16LittleEndian(outOfRange, ushort.MaxValue);
-        BinaryPrimitives.WriteUInt16LittleEndian(outOfRange.AsSpan(2), 1);
-        BinaryPrimitives.WriteUInt16LittleEndian(outOfRange.AsSpan(4), 4);
-        outOfRange[6] = 0;
-        Assert.False(ReplicaComponentBodyReader.TryReadInventoryDelta(outOfRange, baseline, out _));
+        Assert.False(InventoryState.TryRead(body, ref value));
+        Assert.Equal(held, value);
     }
 
     private static byte[] Entry(ushort id, byte[] body)

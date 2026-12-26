@@ -1,3 +1,4 @@
+using CryBits.Server.Tests;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
@@ -40,11 +41,11 @@ internal static class SnapshotTestKit
             WorldPosition.FromTile(tile),
             Direction.Down);
 
-        components.WritePosition(position);
-        components.WriteMovement(
+        components.Write(position);
+        components.Write(
             new MovementState(0, MovementMode.Walk, 32, false));
         components.Write(new VitalPools(100, 50, 100, 50));
-        components.WriteAppearance(
+        components.Write(
             new Appearance(new AssetId(Guid.Parse("88888888-8888-8888-8888-888888888888")), 2, 1, 2, 3));
         components.Write(new PlayerProfile(FixedString64.From("Hero"), default, 0));
 

@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
@@ -19,7 +20,7 @@ namespace CryBits.Client.Tests.Replication;
 /// <remarks>
 /// The tests drive the real codec instead of hand-writing payloads, so a replica test exercises the
 /// same bytes a server would send. Component bodies use the presentation projection layouts
-/// documented on <c>ReplicaComponentBodyReader</c>.
+/// documented on <c>ReplicaComponentReader</c>.
 /// </remarks>
 internal static class SnapshotFactory
 {
@@ -125,12 +126,11 @@ internal static class SnapshotFactory
 
     public static byte[] Position(int tileX, int tileY, int worldX, int worldY, Direction facing)
     {
-        var body = new byte[17];
-        BinaryPrimitives.WriteInt32LittleEndian(body, tileX);
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(4), tileY);
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(8), worldX);
-        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(12), worldY);
-        body[16] = (byte)facing;
+        // The wire carries no tile: the client works it out from x and y.
+        var body = new byte[9];
+        BinaryPrimitives.WriteInt32LittleEndian(body, worldX);
+        BinaryPrimitives.WriteInt32LittleEndian(body.AsSpan(4), worldY);
+        body[8] = (byte)facing;
         return body;
     }
 
@@ -174,24 +174,38 @@ internal static class SnapshotFactory
 
     public static byte[] Inventory(IReadOnlyList<(Guid? Item, int Amount)> slots)
     {
-        var length = 2 + (slots.Count * 21);
-        var bytes = new byte[length];
-        BinaryPrimitives.WriteUInt16LittleEndian(bytes, (ushort)slots.Count);
-
-        var offset = 2;
-        foreach ((Guid? item, int amount) in slots)
+        var bag = InventoryState.Empty;
+        for (var index = 0; index < slots.Count; index++)
         {
-            if (item is { } value)
+            if (slots[index].Item is { } item)
             {
-                bytes[offset] = 1;
-                value.TryWriteBytes(bytes.AsSpan(offset + 1));
-                BinaryPrimitives.WriteInt32LittleEndian(bytes.AsSpan(offset + 17), amount);
+                bag = bag.WithSlot(index, new ItemStack(new ContentId<ItemDefinition>(item), slots[index].Amount));
             }
-
-            offset += 21;
         }
 
-        return bytes;
+        return Body(bag);
+    }
+
+    public static byte[] Body<T>(T value)
+        where T : unmanaged
+    {
+        var writer = new ArrayBufferWriter<byte>();
+        CryBits.Contracts.Modules.ClientWire<T>.Instance.Write(writer, in value, ulong.MaxValue);
+        return writer.WrittenSpan.ToArray();
+    }
+
+    public static byte[] Equipment(IReadOnlyList<(Guid? Item, int Amount)> slots)
+    {
+        var worn = EquipmentState.Empty;
+        for (var index = 0; index < slots.Count; index++)
+        {
+            if (slots[index].Item is { } item)
+            {
+                worn = worn.With(index, new ItemStack(new ContentId<ItemDefinition>(item), slots[index].Amount));
+            }
+        }
+
+        return Body(worn);
     }
 
     public static byte[] Spellbook(params Guid[] known)
@@ -250,7 +264,7 @@ internal readonly record struct ReplicaComponentMask(byte[] Body)
     public static ReplicaComponentMask Equipment(params (Guid? Item, int Amount)[] slots)
     {
         return new ReplicaComponentMask(
-            SnapshotFactory.Set((SnapshotComponentId.Equipment, SnapshotFactory.Inventory(slots))));
+            SnapshotFactory.Set((SnapshotComponentId.Equipment, SnapshotFactory.Equipment(slots))));
     }
 
     public static ReplicaComponentMask Hotbar(params (int Index, Guid Item, SlotType Type)[] slots)

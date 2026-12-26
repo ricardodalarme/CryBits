@@ -1,4 +1,3 @@
-using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Core.Ids;
 using CryBits.Server.Interest;
 
@@ -17,8 +16,7 @@ namespace CryBits.Server.Replication;
 /// freshness must not advance past it.
 /// </param>
 /// <param name="Despawns">The aliases the snapshot retires.</param>
-/// <param name="SentInventory">The owner's inventory state encoded in this snapshot, if any.</param>
-/// <param name="SentInventorySlotMask">Bitmask of inventory slots touched by this snapshot.</param>
+/// <param name="Sent">The owner's values the snapshot carries that may travel in parts.</param>
 internal sealed record SentSnapshot(
     uint Sequence,
     long Tick,
@@ -27,8 +25,7 @@ internal sealed record SentSnapshot(
     (EntityHandle Handle, WireEntityId Alias)[] Spawns,
     WireEntityId[] Pending,
     WireEntityId[] Despawns,
-    InventoryState? SentInventory = null,
-    ulong SentInventorySlotMask = 0);
+    SentValue[] Sent);
 
 /// <summary>
 /// The last keyframe payload one observer was answered with.
@@ -85,7 +82,7 @@ internal readonly record struct CachedKeyframe(
 /// The ledger is not thread-safe. It is owned by the tick thread that owns the observer.
 /// </para>
 /// </remarks>
-public sealed class ObserverReplicationLedger
+public sealed class ObserverReplicationLedger : ISentBaselines
 {
     /// <summary>The number of unacknowledged snapshots retained for baseline bookkeeping.</summary>
     /// <remarks>
@@ -119,26 +116,42 @@ public sealed class ObserverReplicationLedger
     private long _lastKeyframeResponseTick = -1;
     private long _lastKeyframeHandledTick = -1;
     private CachedKeyframe? _keyframeCache;
-    private InventoryState? _ackedInventory;
-
-    /// <summary>The last inventory state the client provably acknowledged for its own character.</summary>
-    internal InventoryState? AckedInventory => _ackedInventory;
+    private readonly Dictionary<ushort, object> _confirmed = [];
 
     /// <summary>
-    /// Bitmask of inventory slots modified by any unacknowledged snapshot still in flight.
-    /// Re-emitting these slots prevents ghost items when a slot is set and cleared within one RTT.
+    /// The value of the own character's component the client confirmed, and every part sent since. Those parts
+    /// travel again, so a change undone within a round trip does not stay on the client.
     /// </summary>
-    internal ulong UnackedInventorySlotMask()
+    bool ISentBaselines.TryGetBaseline(ushort component, out object value, out ulong unconfirmed)
     {
-        ulong mask = 0;
+        unconfirmed = 0;
+        if (!_confirmed.TryGetValue(component, out value!))
+        {
+            return false;
+        }
+
         for (var offset = 0; offset < _count; offset++)
         {
             SentSnapshot entry = _sent[(_start + offset) % _sent.Length]
                 ?? throw new InvalidOperationException("A sent snapshot slot is empty.");
-            mask |= entry.SentInventorySlotMask;
+            foreach (var sent in entry.Sent)
+            {
+                if (sent.Component == component)
+                {
+                    unconfirmed |= sent.Parts;
+                }
+            }
         }
 
-        return mask;
+        return true;
+    }
+
+    private void Confirm(SentValue[] sent)
+    {
+        foreach (var value in sent)
+        {
+            _confirmed[value.Component] = value.Value;
+        }
     }
 
     /// <summary>The aliases the client provably knows, mapped to the entity handle they name.</summary>
@@ -389,8 +402,7 @@ public sealed class ObserverReplicationLedger
     /// <param name="pending">The aliases whose deferred change must keep an older freshness.</param>
     /// <param name="despawns">The despawned aliases.</param>
     /// <param name="reliableKeyframe">Whether a keyframe was sent on the reliable channel.</param>
-    /// <param name="sentInventory">The owner's inventory state encoded in this snapshot, if any.</param>
-    /// <param name="sentInventorySlotMask">Bitmask of inventory slots touched by this snapshot.</param>
+    /// <param name="sent">The owner's values the snapshot carries that may travel in parts.</param>
     internal void Record(
         uint sequence,
         long tick,
@@ -400,8 +412,7 @@ public sealed class ObserverReplicationLedger
         WireEntityId[] pending,
         WireEntityId[] despawns,
         bool reliableKeyframe = false,
-        InventoryState? sentInventory = null,
-        ulong sentInventorySlotMask = 0)
+        SentValue[]? sent = null)
     {
         if (_count == _sent.Length)
         {
@@ -425,8 +436,7 @@ public sealed class ObserverReplicationLedger
             spawns,
             pending,
             despawns,
-            sentInventory,
-            sentInventorySlotMask);
+            sent ?? []);
         _count++;
 
         // Deltas wait for the first unconfirmed keyframe, not the newest one: a client a round trip behind
@@ -582,7 +592,7 @@ public sealed class ObserverReplicationLedger
         _lastKeyframeResponseTick = -1;
         _lastKeyframeHandledTick = -1;
         _keyframeCache = null;
-        _ackedInventory = null;
+        _confirmed.Clear();
     }
 
     /// <summary>Applies one acknowledged snapshot to the known alias set and its freshness.</summary>
@@ -594,7 +604,8 @@ public sealed class ObserverReplicationLedger
             // A keyframe is authoritative: the client replaced every alias binding with this live set.
             _known.Clear();
             _freshness.Clear();
-            _ackedInventory = entry.SentInventory;
+            _confirmed.Clear();
+            Confirm(entry.Sent);
             for (var index = 0; index < entry.Spawns.Length; index++)
             {
                 WireEntityId alias = entry.Spawns[index].Alias;
@@ -612,10 +623,7 @@ public sealed class ObserverReplicationLedger
             return;
         }
 
-        if (entry.SentInventory is { } inventory)
-        {
-            _ackedInventory = inventory;
-        }
+        Confirm(entry.Sent);
 
         for (var index = 0; index < entry.Spawns.Length; index++)
         {

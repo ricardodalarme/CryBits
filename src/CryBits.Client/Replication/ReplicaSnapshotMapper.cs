@@ -27,11 +27,11 @@ public sealed class ReplicaSnapshotMapper
     /// <summary>Creates a mapper.</summary>
     /// <param name="components">
     /// The component body projection, or <see langword="null"/> for
-    /// <see cref="ReplicaComponentBodyReader.Default"/>.
+    /// <see cref="ReplicaComponentReader.Default"/>.
     /// </param>
     public ReplicaSnapshotMapper(IReplicaComponentReader? components = null)
     {
-        _components = components ?? ReplicaComponentBodyReader.Default;
+        _components = components ?? ReplicaComponentReader.Default;
     }
 
     /// <summary>Projects a successfully decoded snapshot.</summary>

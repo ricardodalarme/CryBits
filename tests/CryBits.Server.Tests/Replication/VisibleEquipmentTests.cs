@@ -52,11 +52,11 @@ public sealed class VisibleEquipmentTests
         if (isOwner)
         {
             // The owner also gets new progression, so look for the equipment entry inside the set.
-            writer.WriteEquipment(worn);
+            writer.Write(worn);
         }
         else
         {
-            writer.WriteEquipment(worn.With(EquipmentSlot.Accessory, default));
+            writer.Write(worn.With(EquipmentSlot.Accessory, default));
         }
 
         Assert.True(result.Components.Span.IndexOf(writer.ToMemory().Span) >= 0);

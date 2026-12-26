@@ -1,3 +1,4 @@
+using CryBits.Server.Tests;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Combat;
@@ -287,26 +288,26 @@ public sealed class EndToEndSessionFlowTests
         var playerTile = new TilePosition(10, 10);
 
         var player = new SnapshotComponentSetWriter();
-        player.WritePosition(new Position(map, WorldPosition.FromTile(playerTile), Direction.Down));
-        player.WriteMovement(new MovementState(
+        player.Write(new Position(map, WorldPosition.FromTile(playerTile), Direction.Down));
+        player.Write(new MovementState(
             0,
             MovementMode.Walk,
             32,
             Moving: false));
         player.Write(new CryBits.Gameplay.Shared.Vitals.VitalPools(100, 50, 100, 50));
-        player.WriteAppearance(new Appearance(
+        player.Write(new Appearance(
             new AssetId(Guid.Parse("88888888-8888-8888-8888-888888888888")),
             2,
             1,
             2,
             3));
         player.Write(new PlayerProfile(CryBits.Core.Collections.FixedString64.From("Hero"), default, 0));
-        player.WriteInventory(InventoryState.Empty);
+        player.Write(InventoryState.Empty);
 
         var groundTile = new TilePosition(11, 10);
         var ground = new SnapshotComponentSetWriter();
-        ground.WritePosition(new Position(map, WorldPosition.FromTile(groundTile), Direction.None));
-        ground.WriteAppearance(new Appearance(
+        ground.Write(new Position(map, WorldPosition.FromTile(groundTile), Direction.None));
+        ground.Write(new Appearance(
             new AssetId(Guid.Parse("77777777-7777-7777-7777-777777777777")),
             0,
             0,
@@ -338,8 +339,8 @@ public sealed class EndToEndSessionFlowTests
     {
         var map = new MapId(MapIdValue);
         var components = new SnapshotComponentSetWriter();
-        components.WritePosition(new Position(map, WorldPosition.FromTile(tile), Direction.Right));
-        components.WriteInventory(inventory);
+        components.Write(new Position(map, WorldPosition.FromTile(tile), Direction.Right));
+        components.Write(inventory);
 
         var writer = new ArrayBufferWriter<byte>();
         SnapshotCodec.Write(

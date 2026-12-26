@@ -2,14 +2,18 @@ using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Contracts.Common;
+using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Events;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Hotbar;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 
@@ -20,7 +24,7 @@ namespace CryBits.Rendering.Views;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The entity is view state only: it holds the decoded components a renderer and the UI read, plus a
+/// The entity is view state only: it holds the components the server sent, plus a
 /// bounded position history for interpolation. It is not an ECS entity, has no component storage, and
 /// is never written by the simulation.
 /// </para>
@@ -41,13 +45,16 @@ public sealed class ReplicaEntity
 {
     private readonly Dictionary<Type, object> _components = [];
 
+    // What the screens read where a struct needs converting, built on first read and dropped when the
+    // component changes.
+    private readonly Dictionary<Type, object> _shown = [];
+
     internal ReplicaEntity(WireEntityId wireId, EntityKey key, EntityKind kind)
     {
         WireId = wireId;
         Key = key;
         Kind = kind;
         Position = PositionView.Zero;
-        Appearance = AppearanceView.Blank;
         PositionHistory = new SnapshotHistory<PositionView>(SnapshotHistory<PositionView>.DefaultCapacity);
     }
 
@@ -70,40 +77,104 @@ public sealed class ReplicaEntity
     private static readonly ImmutableArray<QuestEntry> NoQuests = [.. new QuestEntry[CryBits.Gameplay.Shared.Quests.QuestLog.Capacity]];
 
     /// <summary>The health and mana pools.</summary>
-    public VitalPools Vitals { get; private set; }
+    public VitalPools Vitals => Get<VitalPools>();
 
     /// <summary>The owner's content-defined vital pools.</summary>
-    public CustomVitals CustomVitals { get; private set; }
+    public CustomVitals CustomVitals => Get<CustomVitals>();
 
     /// <summary>The active status effects.</summary>
-    public ImmutableArray<StatusInstance> ActiveStatuses { get; private set; } = [];
+    public ImmutableArray<StatusInstance> ActiveStatuses =>
+        Shown<ActiveStatuses, ImmutableArray<StatusInstance>>(
+            static statuses =>
+            {
+                var active = ImmutableArray.CreateBuilder<StatusInstance>(statuses.ActiveCount);
+                foreach (var status in statuses.Slots)
+                {
+                    if (!status.IsEmpty)
+                    {
+                        active.Add(status);
+                    }
+                }
+
+                return active.ToImmutable();
+            },
+            out var shown) ? shown : [];
 
     /// <summary>A player's name and class.</summary>
-    public ProfileView? Profile { get; private set; }
+    public ProfileView? Profile =>
+        Shown<PlayerProfile, ProfileView>(static profile => new(profile.Name.ToString(), profile.Class), out var shown)
+            ? shown
+            : null;
 
     /// <summary>The definition of a non-player character.</summary>
-    public ContentId<NpcDefinition>? Npc { get; private set; }
+    public ContentId<NpcDefinition>? Npc => TryGet<NpcState>(out var npc) ? npc.Definition : null;
 
     /// <summary>The stack a ground item holds.</summary>
-    public GroundItem? GroundItem { get; private set; }
+    public GroundItem? GroundItem => TryGet<GroundItem>(out var ground) ? ground : null;
 
     /// <summary>The owner's quest slots; all empty until the first quest.</summary>
-    public ImmutableArray<QuestEntry> QuestLog { get; private set; } = NoQuests;
+    public ImmutableArray<QuestEntry> QuestLog =>
+        Shown<QuestLog, ImmutableArray<QuestEntry>>(
+            static quests =>
+            {
+                var entries = ImmutableArray.CreateBuilder<QuestEntry>(CryBits.Gameplay.Shared.Quests.QuestLog.Capacity);
+                for (var slot = 0; slot < CryBits.Gameplay.Shared.Quests.QuestLog.Capacity; slot++)
+                {
+                    entries.Add(quests[slot]);
+                }
+
+                return entries.MoveToImmutable();
+            },
+            out var shown) ? shown : NoQuests;
 
     /// <summary>The owner's hotbar, or <see langword="null"/> when none is replicated.</summary>
-    public ImmutableArray<HotbarSlot>? Hotbar { get; private set; }
+    public ImmutableArray<HotbarSlot>? Hotbar =>
+        Shown<HotbarState, ImmutableArray<HotbarSlot>>(static hotbar => [.. hotbar.Slots], out var shown)
+            ? shown
+            : null;
 
     /// <summary>The animation the player started by name.</summary>
-    public EmoteView Emote { get; private set; }
+    public EmoteView Emote =>
+        Shown<Emote, EmoteView>(static emote => new(emote.Name.ToString(), emote.StartTick), out var shown)
+            ? shown
+            : default;
 
     /// <summary>The title and name colour events gave.</summary>
-    public NameStyleView NameStyle { get; private set; } = new(string.Empty, 0);
+    public NameStyleView NameStyle =>
+        Shown<NameStyle, NameStyleView>(static style => new(style.Title.ToString(), style.Color), out var shown)
+            ? shown
+            : new(string.Empty, 0);
 
     /// <summary>The values of the text codes last shown.</summary>
-    public ImmutableArray<string> TextValues { get; private set; } = [];
+    public ImmutableArray<string> TextValues =>
+        Shown<TextValues, ImmutableArray<string>>(
+            static texts =>
+            {
+                var values = ImmutableArray.CreateBuilder<string>(texts.Count);
+                for (var index = 0; index < texts.Count; index++)
+                {
+                    values.Add(texts[index].ToString());
+                }
+
+                return values.MoveToImmutable();
+            },
+            out var shown) ? shown : [];
 
     /// <summary>What the player sees of map events.</summary>
-    public EventViewsView Events { get; private set; } = EventViewsView.Empty;
+    public EventViewsView Events =>
+        Shown<EventViews, EventViewsView>(
+            static events =>
+            {
+                var seen = ImmutableArray.CreateBuilder<EventSeen>(events.Count);
+                for (var index = 0; index < events.Count; index++)
+                {
+                    seen.Add(new EventSeen(events[index].Placement, events[index].Page));
+                }
+
+                var prompt = events.Prompt;
+                return new(events.Map, seen.MoveToImmutable(), prompt.Event, prompt.Page, prompt.Step, prompt.Choices);
+            },
+            out var shown) ? shown : EventViewsView.Empty;
 
     /// <summary>A component the server declares as seen, or its default when none has arrived.</summary>
     /// <remarks>One the owner alone sees never arrives for another player's character.</remarks>
@@ -126,19 +197,79 @@ public sealed class ReplicaEntity
     }
 
     /// <summary>The latest authoritative avatar description.</summary>
-    public AppearanceView Appearance { get; private set; }
+    public AppearanceView Appearance =>
+        Shown<Appearance, AppearanceView>(
+            static a => new(a.Sprite, a.Palette, a.Gender, a.Hair, a.Body, a.Look),
+            out var shown) ? shown : AppearanceView.Blank;
 
     /// <summary>The latest replicated inventory, or <see langword="null"/> when none is replicated.</summary>
-    public InventoryView? Inventory { get; private set; }
+    public InventoryView? Inventory =>
+        Shown<InventoryState, InventoryView>(static bag => SlotsOf(bag.Slots), out var shown) ? shown : null;
 
     /// <summary>The latest replicated in-flight movement, or <see langword="null"/> when none is replicated.</summary>
-    public MovementView? Movement { get; private set; }
+    public MovementView? Movement =>
+        Shown<MovementState, MovementView>(
+            static m => new(m.Heading, m.Mode == MovementMode.Run ? MovementPace.Run : MovementPace.Walk, m.Moving),
+            out var shown) ? shown : null;
 
     /// <summary>Experience and attributes; only replicated for the owner.</summary>
-    public ProgressionView? Progression { get; private set; }
+    public ProgressionView? Progression =>
+        Shown<ProgressionState, ProgressionView>(
+            static p =>
+            {
+                var custom = ImmutableArray.CreateBuilder<int>(StatValues.Capacity);
+                for (var index = 0; index < StatValues.Capacity; index++)
+                {
+                    custom.Add(p.CustomStats.Get(index));
+                }
 
-    /// <summary>Worn items by equipment slot; only replicated for the owner.</summary>
-    public InventoryView? Equipment { get; private set; }
+                return new(
+                    p.Experience,
+                    p.Level,
+                    p.StatPoints,
+                    p.Strength,
+                    p.Endurance,
+                    p.Intelligence,
+                    p.Agility,
+                    p.Will,
+                    custom.MoveToImmutable());
+            },
+            out var shown) ? shown : null;
+
+    /// <summary>Worn items by equipment slot.</summary>
+    public InventoryView? Equipment =>
+        Shown<EquipmentState, InventoryView>(static worn => SlotsOf(worn.Slots), out var shown) ? shown : null;
+
+    private static InventoryView SlotsOf(ReadOnlySpan<ItemStack> stacks)
+    {
+        var slots = ImmutableArray.CreateBuilder<InventorySlotView>(stacks.Length);
+        foreach (var stack in stacks)
+        {
+            slots.Add(new InventorySlotView(stack.Item, stack.Amount));
+        }
+
+        return new InventoryView(slots.MoveToImmutable());
+    }
+
+    private bool Shown<TComponent, TView>(Func<TComponent, TView> show, out TView view)
+        where TComponent : unmanaged
+    {
+        if (_shown.TryGetValue(typeof(TComponent), out var cached))
+        {
+            view = (TView)cached;
+            return true;
+        }
+
+        if (!TryGet(out TComponent component))
+        {
+            view = default!;
+            return false;
+        }
+
+        view = show(component);
+        _shown[typeof(TComponent)] = view!;
+        return true;
+    }
 
     /// <summary>The authoritative position samples used for interpolation.</summary>
     public SnapshotHistory<PositionView> PositionHistory { get; }
@@ -294,131 +425,45 @@ public sealed class ReplicaEntity
 
     private void Apply(in ReplicaComponentSet components, ulong serverTick, uint sequence)
     {
-        if (components.Position is { } position)
+        if (components.Components.IsDefaultOrEmpty)
         {
-            WorldPosition next = position.World;
-            if (PositionHistory.HasSamples)
+            return;
+        }
+
+        foreach (var component in components.Components)
+        {
+            var value = component.Over(_components.GetValueOrDefault(component.Type));
+            _components[component.Type] = value;
+            _shown.Remove(component.Type);
+            if (value is Position position)
             {
-                WorldPosition newest = PositionHistory.Newest.Value.World;
-                if (serverTick > PositionHistory.NewestTick)
-                {
-                    TravelledUnits += Distance(newest, next);
-                }
-                else if (PositionHistory.Count >= 2)
-                {
-                    // A duplicate or regressing tick replaces the newest sample, so swap that segment's
-                    // contribution instead of keeping the old path length beside a new endpoint.
-                    WorldPosition older = PositionHistory.Samples[^2].Value.World;
-                    long replaced = Distance(older, newest);
-                    long replacement = Distance(older, next);
-                    TravelledUnits = Math.Max(0, TravelledUnits - replaced + replacement);
-                }
-            }
-
-            Position = position;
-            PositionHistory.Add(serverTick, sequence, position);
-        }
-
-        if (components.Appearance is { } appearance)
-        {
-            Appearance = appearance;
-        }
-
-        if (components.Inventory is { } inventory)
-        {
-            Inventory = inventory;
-        }
-        else if (components.InventoryDelta is { } inventoryDelta && Inventory is { } currentInventory)
-        {
-            Inventory = inventoryDelta.Apply(currentInventory);
-        }
-
-        if (components.Movement is { } movement)
-        {
-            Movement = movement;
-        }
-
-        Progression = components.Progression ?? Progression;
-        Equipment = components.Equipment ?? Equipment;
-        if (!components.Components.IsDefaultOrEmpty)
-        {
-            foreach (var component in components.Components)
-            {
-                _components[component.GetType()] = component;
-                Present(component);
+                Sample(new PositionView(position.World.ToTile(), position.World, position.Facing), serverTick, sequence);
             }
         }
     }
 
-    // What the screens read: the component itself, or a view where the struct needs converting.
-    private void Present(object component)
+    private void Sample(PositionView position, ulong serverTick, uint sequence)
     {
-        switch (component)
+        WorldPosition next = position.World;
+        if (PositionHistory.HasSamples)
         {
-            case VitalPools vitals:
-                Vitals = vitals;
-                break;
-            case CustomVitals custom:
-                CustomVitals = custom;
-                break;
-            case ActiveStatuses statuses:
-                var active = ImmutableArray.CreateBuilder<StatusInstance>(statuses.ActiveCount);
-                foreach (var status in statuses.Slots)
-                {
-                    if (!status.IsEmpty)
-                    {
-                        active.Add(status);
-                    }
-                }
-
-                ActiveStatuses = active.ToImmutable();
-                break;
-            case PlayerProfile profile:
-                Profile = new ProfileView(profile.Name.ToString(), profile.Class);
-                break;
-            case NpcState npc:
-                Npc = npc.Definition;
-                break;
-            case GroundItem ground:
-                GroundItem = ground;
-                break;
-            case QuestLog quests:
-                var entries = ImmutableArray.CreateBuilder<QuestEntry>(CryBits.Gameplay.Shared.Quests.QuestLog.Capacity);
-                for (var slot = 0; slot < CryBits.Gameplay.Shared.Quests.QuestLog.Capacity; slot++)
-                {
-                    entries.Add(quests[slot]);
-                }
-
-                QuestLog = entries.MoveToImmutable();
-                break;
-            case HotbarState hotbar:
-                Hotbar = [.. hotbar.Slots];
-                break;
-            case Emote emote:
-                Emote = new EmoteView(emote.Name.ToString(), emote.StartTick);
-                break;
-            case NameStyle style:
-                NameStyle = new NameStyleView(style.Title.ToString(), style.Color);
-                break;
-            case TextValues texts:
-                var values = ImmutableArray.CreateBuilder<string>(texts.Count);
-                for (var index = 0; index < texts.Count; index++)
-                {
-                    values.Add(texts[index].ToString());
-                }
-
-                TextValues = values.MoveToImmutable();
-                break;
-            case EventViews events:
-                var seen = ImmutableArray.CreateBuilder<EventSeen>(events.Count);
-                for (var index = 0; index < events.Count; index++)
-                {
-                    seen.Add(new EventSeen(events[index].Placement, events[index].Page));
-                }
-
-                var prompt = events.Prompt;
-                Events = new EventViewsView(events.Map, seen.MoveToImmutable(), prompt.Event, prompt.Page, prompt.Step, prompt.Choices);
-                break;
+            WorldPosition newest = PositionHistory.Newest.Value.World;
+            if (serverTick > PositionHistory.NewestTick)
+            {
+                TravelledUnits += Distance(newest, next);
+            }
+            else if (PositionHistory.Count >= 2)
+            {
+                // A duplicate or regressing tick replaces the newest sample, so swap that segment's
+                // contribution instead of keeping the old path length beside a new endpoint.
+                WorldPosition older = PositionHistory.Samples[^2].Value.World;
+                long replaced = Distance(older, newest);
+                long replacement = Distance(older, next);
+                TravelledUnits = Math.Max(0, TravelledUnits - replaced + replacement);
+            }
         }
+
+        Position = position;
+        PositionHistory.Add(serverTick, sequence, position);
     }
 }

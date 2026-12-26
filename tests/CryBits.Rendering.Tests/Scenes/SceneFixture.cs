@@ -158,11 +158,11 @@ internal static class SceneFixture
             new WireEntityId(wireId),
             key,
             kind,
-            new ReplicaComponentSet(
+            ReplicaSets.Of(
                 new PositionView(
                     new TilePosition(tileX, tileY),
                     new WorldPosition(tileX * Tile, tileY * Tile),
                     Direction.None),
                 new AppearanceView(sprite, 0, 0, 0, 0),
-                Inventory: null));
+                inventory: null));
 }

@@ -96,7 +96,7 @@ public sealed class ClientGraph : IAsyncDisposable
     {
         var events = new CryBits.Client.Events.ClientEventStream();
         Runtime = new ClientRuntime(
-            new ReplicaSynchronizer(World, ZoneId.Empty, components: new ReplicaComponentBodyReader(Modules.Model)),
+            new ReplicaSynchronizer(World, ZoneId.Empty, components: new ReplicaComponentReader(Modules.Model)),
             prediction: null,
             events,
             content: () => Content.Snapshot ?? Game.Snapshot);

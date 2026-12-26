@@ -39,7 +39,7 @@ public readonly record struct Projectile(
 
 /// <summary>The spell a character is preparing and the projectiles it has in flight.</summary>
 [Component("rpg.casting", SeenBy = Audience.Everyone, EveryPlayer = true)]
-public readonly struct Casting : IEquatable<Casting>
+public readonly struct Casting : IEquatable<Casting>, IClientForm<Casting>
 {
     /// <summary>The most projectiles one character has in flight.</summary>
     public const int ProjectileCapacity = 4;
@@ -90,6 +90,20 @@ public readonly struct Casting : IEquatable<Casting>
 
     /// <summary>All projectile slots, free ones included.</summary>
     public ReadOnlySpan<Projectile> Projectiles => _projectiles.AsReadOnlySpan();
+
+    /// <summary>Returns the value without the handles of who is aimed at and who was passed through.</summary>
+    /// <remarks>Entity handles are the server's own: clients know entities by their alias and key.</remarks>
+    public static Casting ForClients(Casting value)
+    {
+        var projectiles = value._projectiles;
+        for (var index = 0; index < ProjectileCapacity; index++)
+        {
+            projectiles[index] = projectiles[index] with { Target = default, LastHit = default };
+        }
+
+        return new Casting(
+            value.Spell, default, value.StartTick, value.FinishTick, value.StartX, value.StartY, projectiles);
+    }
 
     /// <summary>Returns a copy preparing a spell.</summary>
     public Casting Begin(

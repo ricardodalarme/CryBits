@@ -1,3 +1,4 @@
+using CryBits.Rendering.Tests;
 using CryBits.Contracts.Common;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -40,7 +41,7 @@ public sealed class ReplicaWorldTests
         ReplicaApplyResult result = world.Apply(Delta(
             2,
             tick: 101,
-            updates: [new ReplicaUpdate(new WireEntityId(7), new ReplicaComponentSet(Position(9, 9), null, null, null))]));
+            updates: [new ReplicaUpdate(new WireEntityId(7), ReplicaSets.Of(Position(9, 9), null, null, null))]));
 
         Assert.True(result.Applied);
         Assert.Equal(1, result.Updated);
@@ -136,7 +137,7 @@ public sealed class ReplicaWorldTests
             0,
             keyframe: true,
             spawns: [],
-            updates: [new ReplicaUpdate(new WireEntityId(7), new ReplicaComponentSet(Position(1, 1), null, null, null))],
+            updates: [new ReplicaUpdate(new WireEntityId(7), ReplicaSets.Of(Position(1, 1), null, null, null))],
             despawns: []));
 
         Assert.True(result.RequiresKeyframe);
@@ -170,8 +171,8 @@ public sealed class ReplicaWorldTests
             2,
             updates:
             [
-                new ReplicaUpdate(new WireEntityId(7), new ReplicaComponentSet(Position(5, 5), null, null, null)),
-                new ReplicaUpdate(new WireEntityId(99), new ReplicaComponentSet(Position(6, 6), null, null, null)),
+                new ReplicaUpdate(new WireEntityId(7), ReplicaSets.Of(Position(5, 5), null, null, null)),
+                new ReplicaUpdate(new WireEntityId(99), ReplicaSets.Of(Position(6, 6), null, null, null)),
             ]));
 
         Assert.True(result.RequiresKeyframe);
@@ -237,9 +238,9 @@ public sealed class ReplicaWorldTests
     {
         var world = new ReplicaWorld();
         world.Apply(Delta(1, tick: 10, spawns: [Spawn(7, KeyA)]));
-        world.Apply(Delta(2, tick: 11, updates: [new ReplicaUpdate(new WireEntityId(7), new ReplicaComponentSet(Position(4, 4), null, null, null))]));
-        world.Apply(Delta(3, tick: 12, updates: [new ReplicaUpdate(new WireEntityId(7), new ReplicaComponentSet(Position(5, 5), null, null, null))]));
-        world.Apply(Delta(4, tick: 13, updates: [new ReplicaUpdate(new WireEntityId(7), new ReplicaComponentSet(Position(6, 6), null, null, null))]));
+        world.Apply(Delta(2, tick: 11, updates: [new ReplicaUpdate(new WireEntityId(7), ReplicaSets.Of(Position(4, 4), null, null, null))]));
+        world.Apply(Delta(3, tick: 12, updates: [new ReplicaUpdate(new WireEntityId(7), ReplicaSets.Of(Position(5, 5), null, null, null))]));
+        world.Apply(Delta(4, tick: 13, updates: [new ReplicaUpdate(new WireEntityId(7), ReplicaSets.Of(Position(6, 6), null, null, null))]));
 
         world.TryGet(KeyA, out ReplicaEntity? entity);
         Assert.NotNull(entity);
@@ -253,7 +254,7 @@ public sealed class ReplicaWorldTests
     {
         var world = new ReplicaWorld();
         world.Apply(Delta(1, tick: 10, spawns: [Spawn(7, KeyA)]));
-        world.Apply(Delta(2, tick: 10, updates: [new ReplicaUpdate(new WireEntityId(7), new ReplicaComponentSet(Position(4, 4), null, null, null))]));
+        world.Apply(Delta(2, tick: 10, updates: [new ReplicaUpdate(new WireEntityId(7), ReplicaSets.Of(Position(4, 4), null, null, null))]));
 
         world.TryGet(KeyA, out ReplicaEntity? entity);
         Assert.NotNull(entity);
@@ -327,13 +328,11 @@ public sealed class ReplicaWorldTests
             new WireEntityId(alias),
             key,
             EntityKind.Player,
-            new ReplicaComponentSet(
+            ReplicaSets.Of(
                 Position(3, 4),
                 new AppearanceView(AssetId.Empty, 1, 1, 2, 3),
                 null)
-            {
-                Components = [new CryBits.Gameplay.Shared.Vitals.VitalPools(90, 20, 100, 40)],
-            });
+                .With(new CryBits.Gameplay.Shared.Vitals.VitalPools(90, 20, 100, 40)));
     }
 
     private static PositionView Position(int tileX, int tileY)

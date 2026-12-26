@@ -27,15 +27,8 @@ public interface IComponentColumn
     /// <summary>The component struct type stored by the column.</summary>
     Type ComponentType { get; }
 
-    /// <summary>Which clients receive the component.</summary>
-    Audience SeenBy { get; }
-
     /// <summary>Whether a player's character has it from the moment it enters the world.</summary>
     bool EveryPlayer { get; }
-
-    /// <summary>Writes the bytes a client reads the component from.</summary>
-    /// <exception cref="InvalidOperationException">The entity does not own the component.</exception>
-    void WriteBytes(EntityHandle handle, IBufferWriter<byte> writer);
 
     /// <summary>Gives an entity the component with its default value.</summary>
     void AddDefault(World world, EntityHandle handle);

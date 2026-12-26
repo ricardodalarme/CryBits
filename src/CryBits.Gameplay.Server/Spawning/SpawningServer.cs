@@ -1,3 +1,6 @@
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Simulation.Modules;
 
@@ -11,6 +14,31 @@ public sealed class SpawningServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
+            .View<Appearance>(Drawn)
             .SendEvent<EntityRespawnedEvent>(static (in EntityRespawnedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity));
+    }
+
+    // An NPC and a ground item store no appearance (ADR-050): it comes from their definition.
+    private static Appearance? Drawn(in ViewContext context)
+    {
+        var world = context.Zone.World;
+        if (world.Has<Appearance>(context.Entity))
+        {
+            return world.Read<Appearance>(context.Entity);
+        }
+
+        var definitions = context.Zone.Content.Definitions;
+        if (world.Has<NpcState>(context.Entity))
+        {
+            return definitions.Npcs.TryGet(world.Read<NpcState>(context.Entity).Definition, out var npc) && !npc.Sprite.IsEmpty
+                ? new Appearance(npc.Sprite, 0, 0, 0, 0)
+                : null;
+        }
+
+        return world.Has<GroundItem>(context.Entity)
+            && definitions.Items.TryGet(world.Read<GroundItem>(context.Entity).Item, out var item)
+            && !item.Icon.IsEmpty
+                ? new Appearance(item.Icon, 0, 0, 0, 0)
+                : null;
     }
 }

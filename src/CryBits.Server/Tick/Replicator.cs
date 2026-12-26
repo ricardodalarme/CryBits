@@ -14,6 +14,7 @@ using CryBits.Gameplay.Server.Party;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
+using CryBits.Simulation.Modules;
 
 namespace CryBits.Server.Ticking;
 
@@ -30,6 +31,7 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
     private readonly PartyReplication _partyReplication;
     private readonly MapGuide _mapGuide;
     private readonly SnapshotClientFlowPolicy _flowPolicy;
+    private readonly ServerModel? _game;
     private readonly ServerOptions _options;
     private readonly int _aliasCapacity;
     private readonly ServerMetrics _metrics;
@@ -45,6 +47,7 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
         PartyReplication partyReplication,
         MapGuide mapGuide,
         SnapshotClientFlowPolicy flowPolicy,
+        ServerModel? game,
         ServerOptions options,
         int aliasCapacity,
         ServerMetrics metrics,
@@ -59,6 +62,7 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
         _partyReplication = partyReplication;
         _mapGuide = mapGuide;
         _flowPolicy = flowPolicy;
+        _game = game;
         _options = options;
         _aliasCapacity = aliasCapacity;
         _metrics = metrics;
@@ -75,7 +79,8 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
     private readonly List<EntityHandle> _visibleScratch = [];
 
     /// <summary>Gives a new zone its snapshot builder.</summary>
-    internal void AddZone(ZoneState zone) => _builders[zone.Id] = new SnapshotBuilder(zone, flowPolicy: _flowPolicy);
+    internal void AddZone(ZoneState zone) => _builders[zone.Id] =
+        new SnapshotBuilder(zone, new SnapshotProjection(game: _game), flowPolicy: _flowPolicy);
 
     internal void RemoveZone(ZoneId zone) => _builders.Remove(zone);
 

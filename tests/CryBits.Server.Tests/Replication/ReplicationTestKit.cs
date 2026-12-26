@@ -1,3 +1,4 @@
+using CryBits.Simulation.Modules;
 using System.Buffers.Binary;
 using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Shared.Ai;
@@ -309,6 +310,7 @@ internal sealed class ReplicationHarness
     /// <param name="localPlayerKey">The durable key of the observer's player; random when omitted.</param>
     /// <param name="aliasCapacity">The observer's lifetime alias budget.</param>
     /// <param name="flowPolicy">The client-flow policy; the default when omitted.</param>
+    /// <param name="game">The game whose components are sent; the built-in gameplay when omitted.</param>
     public ReplicationHarness(
         int radiusChunks = 2,
         byte sessionSeed = 1,
@@ -316,7 +318,8 @@ internal sealed class ReplicationHarness
         SnapshotBandwidthPolicy? budget = null,
         EntityKey? localPlayerKey = null,
         int aliasCapacity = InterestManager.DefaultAliasCapacity,
-        SnapshotClientFlowPolicy? flowPolicy = null)
+        SnapshotClientFlowPolicy? flowPolicy = null,
+        ServerModel? game = null)
     {
         Zone = ReplicationTestKit.NewZone(content);
         Content = content ?? ReplicationTestKit.NewContent();
@@ -336,7 +339,7 @@ internal sealed class ReplicationHarness
             Zone.World.Read<Position>(LocalPlayer),
             aliasCapacity);
 
-        Builder = new SnapshotBuilder(Zone, flowPolicy: flowPolicy);
+        Builder = new SnapshotBuilder(Zone, new SnapshotProjection(game: game), flowPolicy: flowPolicy);
     }
 
     /// <summary>The zone under test.</summary>

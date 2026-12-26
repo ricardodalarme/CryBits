@@ -1,7 +1,6 @@
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
@@ -439,13 +438,7 @@ public sealed class SnapshotBuilder
                     continue;
                 }
 
-                AddUpdateRecord(
-                    alias,
-                    handle,
-                    changed,
-                    isOwner,
-                    isOwner ? ledger.AckedInventory : null,
-                    isOwner ? ledger.UnackedInventorySlotMask() : 0UL);
+                AddUpdateRecord(alias, handle, changed, isOwner, isOwner ? ledger : null);
                 ledger.ClearInvariantFailures(alias);
                 continue;
             }
@@ -522,8 +515,7 @@ public sealed class SnapshotBuilder
         int spawnCount = 0;
         int updateCount = 0;
         int despawnCount = 0;
-        InventoryState? sentInventory = null;
-        ulong sentInventorySlotMask = 0;
+        SentValue[] sent = [];
 
         for (var index = 0; index < _records.Count; index++)
         {
@@ -541,16 +533,9 @@ public sealed class SnapshotBuilder
             }
 
             _encodedAliases.Add(record.Alias);
-            if (record.Alias == observer.LocalPlayer
-                && record.Written.Has(SnapshotComponentId.Inventory)
-                && _zone.World.Components.TryGet<InventoryState>(out var inventories)
-                && inventories.Has(record.Handle))
+            if (record.Alias == observer.LocalPlayer)
             {
-                InventoryState current = inventories.Read(record.Handle);
-                sentInventory = current;
-                sentInventorySlotMask = !record.IsSpawn && ledger.AckedInventory is { } baselineInv
-                    ? SnapshotComponentBodyCodec.InventoryDeltaSlotMask(baselineInv, current, ledger.UnackedInventorySlotMask())
-                    : 0u;
+                sent = record.Sent;
             }
 
             if (record.IsSpawn)
@@ -654,8 +639,7 @@ public sealed class SnapshotBuilder
             _spawned.Count == 0 ? [] : _spawned.ToArray(),
             _encodedAliases.Count == 0 ? [] : _encodedAliases.ToArray(),
             _deferredAliases.Count == 0 ? [] : _deferredAliases.ToArray(),
-            sentInventory,
-            sentInventorySlotMask);
+            sent);
     }
 
     /// <summary>Gets the last move input the simulation processed for the observer's character.</summary>
@@ -688,8 +672,7 @@ public sealed class SnapshotBuilder
             draft.Pending,
             draft.Despawns,
             draft.ReliableKeyframe,
-            draft.SentInventory,
-            draft.SentInventorySlotMask);
+            draft.Sent);
         ledger.UpdateWaiting(draft.Encoded, draft.Deferred);
 
         // The interest layer owns the pending-spawn queue; encoding the spawn is the only report that
@@ -744,7 +727,10 @@ public sealed class SnapshotBuilder
             projection.Components,
             projection.Written,
             IsSpawn: true,
-            Cost: 7 + projection.Components.Length + 20));
+            Cost: 7 + projection.Components.Length + 20)
+        {
+            Sent = projection.Sent,
+        });
         return true;
     }
 
@@ -753,17 +739,16 @@ public sealed class SnapshotBuilder
         EntityHandle handle,
         BitSet256 changed,
         bool isOwner,
-        InventoryState? baselineInventory = null,
-        ulong forceInventorySlotMask = 0)
+        ISentBaselines? baselines)
     {
         ProjectionResult projection;
         if (isOwner)
         {
-            projection = ProjectUpdate(handle, changed, isOwner: true, baselineInventory, forceInventorySlotMask);
+            projection = ProjectUpdate(handle, changed, isOwner: true, baselines);
         }
         else if (!_sharedUpdates.TryGetValue((handle, changed), out projection))
         {
-            projection = ProjectUpdate(handle, changed, isOwner: false);
+            projection = ProjectUpdate(handle, changed, isOwner: false, baselines: null);
             _sharedUpdates.Add((handle, changed), projection);
         }
 
@@ -780,20 +765,18 @@ public sealed class SnapshotBuilder
             projection.Components,
             projection.Written,
             IsSpawn: false,
-            Cost: 6 + projection.Components.Length));
+            Cost: 6 + projection.Components.Length)
+        {
+            Sent = projection.Sent,
+        });
     }
 
-    /// <summary>Applies the bandwidth budget and marks the selected records.</summary>
-    private ProjectionResult ProjectUpdate(
-        EntityHandle handle,
-        BitSet256 changed,
-        bool isOwner,
-        InventoryState? baselineInventory = null,
-        ulong forceInventorySlotMask = 0) =>
+    private ProjectionResult ProjectUpdate(EntityHandle handle, BitSet256 changed, bool isOwner, ISentBaselines? baselines) =>
         _projection.TryClassify(_zone, handle, out EntityKind kind)
-            ? _projection.ProjectUpdate(_zone, handle, kind, changed, isOwner, baselineInventory, forceInventorySlotMask)
+            ? _projection.ProjectUpdate(_zone, handle, kind, changed, isOwner, baselines)
             : default;
 
+    /// <summary>Applies the bandwidth budget and marks the selected records.</summary>
     private void SelectByBudget(
         ObserverInterest observer,
         ObserverReplicationLedger ledger,
@@ -1039,7 +1022,11 @@ public sealed class SnapshotBuilder
         ReadOnlyMemory<byte> Body,
         BitSet256 Written,
         bool IsSpawn,
-        int Cost);
+        int Cost)
+    {
+        /// <summary>The owner's values the body carries that may travel in parts.</summary>
+        public SentValue[] Sent { get; init; } = [];
+    }
 
     /// <summary>
     /// One encoded snapshot that has not advanced the per-observer state yet.
@@ -1055,8 +1042,7 @@ public sealed class SnapshotBuilder
     /// <param name="Spawned">The handles whose pending spawn is now reported.</param>
     /// <param name="Encoded">The aliases the snapshot carried or retired.</param>
     /// <param name="Deferred">The aliases the bandwidth budget postponed.</param>
-    /// <param name="SentInventory">The owner's inventory state encoded in this snapshot, if any.</param>
-    /// <param name="SentInventorySlotMask">Bitmask of inventory slots touched by this snapshot.</param>
+    /// <param name="Sent">The owner's values the snapshot carries that may travel in parts.</param>
     private readonly record struct SnapshotDraft(
         SnapshotBuildResult Result,
         uint Sequence,
@@ -1069,8 +1055,7 @@ public sealed class SnapshotBuilder
         EntityHandle[] Spawned,
         WireEntityId[] Encoded,
         WireEntityId[] Deferred,
-        InventoryState? SentInventory = null,
-        ulong SentInventorySlotMask = 0)
+        SentValue[] Sent)
     {
         /// <summary>Gets the build status of the draft.</summary>
         public SnapshotBuildStatus Status => Result.Status;
@@ -1079,6 +1064,6 @@ public sealed class SnapshotBuilder
         /// <param name="result">The invariant failure.</param>
         /// <returns>The failed draft.</returns>
         public static SnapshotDraft Failed(SnapshotBuildResult result) =>
-            new(result, 0, 0, false, false, [], [], [], [], [], [], null, 0);
+            new(result, 0, 0, false, false, [], [], [], [], [], [], []);
     }
 }

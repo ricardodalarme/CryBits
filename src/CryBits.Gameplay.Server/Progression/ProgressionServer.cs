@@ -1,4 +1,7 @@
 using CryBits.Contracts.Modules;
+using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Simulation.Modules;
 
@@ -12,9 +15,43 @@ public sealed class ProgressionServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
+            .View<ProgressionState>(Effective)
+            // The stats a player sees include what is equipped, so new equipment is a new progression.
+            .ResendWhenChanged<EquipmentState, ProgressionState>()
             .ReceiveCommand<AllocateStat, AllocateStatCommand>(Allocate)
             .SendEvent<ExperienceAwardedEvent>(static (in ExperienceAwardedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity))
             .SendEvent<LevelUpEvent>(static (in LevelUpEvent f, IEventViewer viewer) => viewer.Sees(f.Entity));
+    }
+
+    // Each attribute is the class base plus spent points plus equipment, which is what combat and the vital
+    // pools use.
+    private static ProgressionState? Effective(in ViewContext context)
+    {
+        var world = context.Zone.World;
+        if (!world.Has<ProgressionState>(context.Entity))
+        {
+            return null;
+        }
+
+        var progression = world.Read<ProgressionState>(context.Entity);
+        if (!world.Has<PlayerProfile>(context.Entity))
+        {
+            return progression;
+        }
+
+        var equipment = world.Has<EquipmentState>(context.Entity) ? world.Read<EquipmentState>(context.Entity) : default;
+        var profile = world.Read<PlayerProfile>(context.Entity);
+        return DerivedVitals.TryResolveAttributes(context.Zone.Content, profile, progression, equipment, out var attributes)
+            ? progression with
+            {
+                Strength = attributes.Strength,
+                Endurance = attributes.Endurance,
+                Intelligence = attributes.Intelligence,
+                Agility = attributes.Agility,
+                Will = attributes.Will,
+                CustomStats = DerivedVitals.ResolveCustomStats(context.Zone.Content, progression, equipment, profile),
+            }
+            : progression;
     }
 
     private static AllocateStatCommand Allocate(PlayerCommand<AllocateStat> c) =>

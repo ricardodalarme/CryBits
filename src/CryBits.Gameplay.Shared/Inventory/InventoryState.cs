@@ -1,4 +1,9 @@
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
+using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Components;
+using System.Buffers;
+using System.Buffers.Binary;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 
@@ -12,7 +17,8 @@ namespace CryBits.Gameplay.Shared.Inventory;
 /// never observes a change made through another reference. Equality compares every slot, because an
 /// inline-array field has no usable built-in equality.
 /// </remarks>
-public readonly struct InventoryState : IEquatable<InventoryState>
+[Component("rpg.inventory", SeenBy = Audience.Owner)]
+public readonly struct InventoryState : IEquatable<InventoryState>, IClientCodec<InventoryState>
 {
     /// <summary>The most slots a bag can have. A game chooses its own size in its rules.</summary>
     public const int Capacity = CryBits.Content.Rules.SizeRules.MaxBagSlots;
@@ -180,6 +186,188 @@ public readonly struct InventoryState : IEquatable<InventoryState>
     /// <param name="right">The second inventory.</param>
     /// <returns><see langword="true"/> when at least one slot differs.</returns>
     public static bool operator !=(InventoryState left, InventoryState right) => !left.Equals(right);
+
+    // A body is a kind byte and a count, then slots. A whole bag stops at its last used slot and lists them
+    // in order. A change names each slot; an emptied one is its name alone.
+    private const byte WholeBag = 0;
+    private const byte ChangedSlots = 1;
+    private const byte EmptiedSlot = 0x80;
+    private const int HeaderSize = 2;
+    private const int StackSize = 16 + sizeof(int);
+
+    /// <inheritdoc />
+    public static bool SendsChanges => true;
+
+    /// <inheritdoc />
+    public static ulong Changes(in InventoryState sent, in InventoryState current)
+    {
+        ulong parts = 0;
+        for (var index = 0; index < Capacity; index++)
+        {
+            if (!sent._slots[index].Equals(current._slots[index]))
+            {
+                parts |= 1UL << index;
+            }
+        }
+
+        return parts;
+    }
+
+    /// <inheritdoc />
+    /// <remarks>The changed slots, or the whole bag when that is not larger.</remarks>
+    public static void Write(IBufferWriter<byte> writer, in InventoryState value, ulong parts)
+    {
+        ArgumentNullException.ThrowIfNull(writer);
+
+        var used = Capacity;
+        while (used > 0 && value._slots[used - 1].IsEmpty)
+        {
+            used--;
+        }
+
+        var whole = HeaderSize + (used * StackSize);
+        var changes = HeaderSize;
+        var count = 0;
+        for (var index = 0; index < Capacity; index++)
+        {
+            if ((parts & (1UL << index)) != 0)
+            {
+                changes += 1 + (value._slots[index].IsEmpty ? 0 : StackSize);
+                count++;
+            }
+        }
+
+        if (parts == ulong.MaxValue || changes >= whole)
+        {
+            Span<byte> body = writer.GetSpan(whole);
+            body[0] = WholeBag;
+            body[1] = (byte)used;
+            for (var index = 0; index < used; index++)
+            {
+                WriteStack(body[(HeaderSize + (index * StackSize))..], value._slots[index]);
+            }
+
+            writer.Advance(whole);
+            return;
+        }
+
+        Span<byte> delta = writer.GetSpan(changes);
+        delta[0] = ChangedSlots;
+        delta[1] = (byte)count;
+        var offset = HeaderSize;
+        for (var index = 0; index < Capacity; index++)
+        {
+            if ((parts & (1UL << index)) == 0)
+            {
+                continue;
+            }
+
+            var stack = value._slots[index];
+            delta[offset++] = stack.IsEmpty ? (byte)(index | EmptiedSlot) : (byte)index;
+            if (!stack.IsEmpty)
+            {
+                WriteStack(delta[offset..], stack);
+                offset += StackSize;
+            }
+        }
+
+        writer.Advance(changes);
+    }
+
+    /// <inheritdoc />
+    public static bool TryRead(ReadOnlySpan<byte> body, ref InventoryState value)
+    {
+        if (body.Length < HeaderSize || body[1] > Capacity)
+        {
+            return false;
+        }
+
+        int count = body[1];
+        if (body[0] == WholeBag)
+        {
+            if (body.Length != HeaderSize + (count * StackSize))
+            {
+                return false;
+            }
+
+            var bag = default(ItemStackBuffer);
+            for (var index = 0; index < count; index++)
+            {
+                if (!TryReadStack(body[(HeaderSize + (index * StackSize))..], out bag[index]))
+                {
+                    return false;
+                }
+            }
+
+            value = new InventoryState(bag);
+            return true;
+        }
+
+        if (body[0] != ChangedSlots)
+        {
+            return false;
+        }
+
+        var slots = value._slots;
+        ulong seen = 0;
+        var offset = HeaderSize;
+        for (var change = 0; change < count; change++)
+        {
+            if (offset >= body.Length)
+            {
+                return false;
+            }
+
+            var emptied = (body[offset] & EmptiedSlot) != 0;
+            var index = body[offset++] & ~EmptiedSlot;
+            if (index >= Capacity || (seen & (1UL << index)) != 0)
+            {
+                return false;
+            }
+
+            seen |= 1UL << index;
+            if (emptied)
+            {
+                slots[index] = ItemStack.Empty;
+                continue;
+            }
+
+            if (body.Length - offset < StackSize || !TryReadStack(body[offset..], out slots[index]))
+            {
+                return false;
+            }
+
+            offset += StackSize;
+        }
+
+        if (offset != body.Length)
+        {
+            return false;
+        }
+
+        value = new InventoryState(slots);
+        return true;
+    }
+
+    private static void WriteStack(Span<byte> body, ItemStack stack)
+    {
+        _ = stack.Item.Value.TryWriteBytes(body);
+        BinaryPrimitives.WriteInt32LittleEndian(body[16..], stack.Amount);
+    }
+
+    private static bool TryReadStack(ReadOnlySpan<byte> body, out ItemStack stack)
+    {
+        var item = new ContentId<ItemDefinition>(new Guid(body[..16]));
+        var amount = BinaryPrimitives.ReadInt32LittleEndian(body[16..]);
+        if (amount < 0)
+        {
+            stack = default;
+            return false;
+        }
+
+        stack = item.IsEmpty || amount == 0 ? ItemStack.Empty : new ItemStack(item, amount);
+        return true;
+    }
 
     private static void ValidateIndex(int index)
     {

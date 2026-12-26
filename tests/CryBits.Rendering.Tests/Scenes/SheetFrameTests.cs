@@ -29,7 +29,7 @@ public sealed class SheetFrameTests
             baselineSequence: 0,
             ackInputSequence: 0,
             keyframe: true,
-            [new ReplicaSpawn(new WireEntityId(1), EntityKey.New(), EntityKind.Player, new ReplicaComponentSet(
+            [new ReplicaSpawn(new WireEntityId(1), EntityKey.New(), EntityKind.Player, ReplicaSets.Of(
                 new PositionView(default, new WorldPosition(1024, 1024), facing),
                 new AppearanceView(sprite, 0, 0, 0, 0),
                 null))],
@@ -73,7 +73,7 @@ public sealed class SheetFrameTests
             baselineSequence: 0,
             ackInputSequence: 0,
             keyframe: true,
-            [new ReplicaSpawn(new WireEntityId(1), EntityKey.New(), EntityKind.Player, new ReplicaComponentSet(
+            [new ReplicaSpawn(new WireEntityId(1), EntityKey.New(), EntityKind.Player, ReplicaSets.Of(
                 new PositionView(default, new WorldPosition(1024, 1024), Direction.Down),
                 new AppearanceView(sprite, 0, 0, 0, 0),
                 null))],

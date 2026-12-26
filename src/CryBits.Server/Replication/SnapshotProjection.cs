@@ -1,17 +1,13 @@
-using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
-using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
-using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.GroundItems;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Shared.Progression;
 using CryBits.Networking.Snapshots;
+using CryBits.Simulation.Modules;
 using CryBits.Simulation.Zones;
 
 namespace CryBits.Server.Replication;
@@ -44,22 +40,22 @@ public readonly record struct ProjectionResult(
     EntityKind Kind,
     BitSet256 Written,
     ReadOnlyMemory<byte> Components,
-    SnapshotError Error);
+    SnapshotError Error)
+{
+    /// <summary>The values the owner's client holds in parts once it applies the set.</summary>
+    internal SentValue[] Sent { get; init; } = [];
+}
 
 /// <summary>
 /// Projects simulation entities onto the wire component sets of one zone.
 /// </summary>
 /// <remarks>
 /// <para>
-/// The projection is the single place that reads components and applies the replication rule. It never
-/// mutates the world, the observer, the alias table, or the content catalog: encoding a snapshot must
-/// not change what the next snapshot is allowed to contain.
-/// </para>
-/// <para>
-/// An NPC and a ground item have no simulation <c>Appearance</c> (ADR-050). Their renderable avatar is a
-/// projection obligation: this type synthesizes it from <c>NpcDefinition.Sprite</c> or
-/// <c>ItemDefinition.Icon</c>. When the content does not resolve, the component is omitted, which is the
-/// ADR-050 fallback; the spawn policy does not require it for those kinds.
+/// The projection is the single place that reads components for clients. A component says who sees it with
+/// <c>[Component(SeenBy = ...)]</c>, how it travels with <see cref="ClientWire{T}"/> and, when that takes
+/// content or other components, what is seen with a <see cref="ClientView{T}"/> of the server part. It never
+/// mutates the world, the observer, the alias table, or the content catalog: encoding a snapshot must not
+/// change what the next snapshot is allowed to contain.
 /// </para>
 /// <para>
 /// A spawn is all-or-nothing: when the projected set misses a component the spawn policy requires, the
@@ -75,24 +71,26 @@ public readonly record struct ProjectionResult(
 /// </remarks>
 public sealed class SnapshotProjection
 {
+    private static readonly Lazy<ServerModel> BuiltIn = new(static () => RpgServer.CreateDefaultGame().Server());
+
     private readonly SnapshotComponentSetWriter _writer = new();
+    private readonly List<SentValue> _sent = [];
+    private readonly SentComponent[] _components;
+    private readonly ClientViews _views;
 
     /// <summary>Creates a projection.</summary>
     /// <param name="spawnPolicy">Required-component policy; <see cref="SnapshotSpawnPolicy.Default"/> when omitted.</param>
-    /// <param name="filter">Replication rule; <see cref="ReplicationComponentFilter.Default"/> when omitted.</param>
-    public SnapshotProjection(
-        SnapshotSpawnPolicy? spawnPolicy = null,
-        ReplicationComponentFilter? filter = null)
+    /// <param name="game">The game whose components clients see; the built-in gameplay when omitted.</param>
+    public SnapshotProjection(SnapshotSpawnPolicy? spawnPolicy = null, ServerModel? game = null)
     {
         SpawnPolicy = spawnPolicy ?? SnapshotSpawnPolicy.Default;
-        Filter = filter ?? ReplicationComponentFilter.Default;
+        game ??= BuiltIn.Value;
+        _components = SentComponent.Of(game.Game);
+        _views = game.Registry<ClientViews>();
     }
 
     /// <summary>The required-component policy applied to spawns.</summary>
     public SnapshotSpawnPolicy SpawnPolicy { get; }
-
-    /// <summary>The replication rule applied to every component.</summary>
-    public ReplicationComponentFilter Filter { get; }
 
     /// <summary>Classifies an entity by the marker component it owns.</summary>
     /// <param name="zone">The zone that owns the entity.</param>
@@ -153,7 +151,12 @@ public sealed class SnapshotProjection
         }
 
         _writer.Reset();
-        WriteFixedComponents(zone, handle, kind, isOwner);
+        _sent.Clear();
+        ViewContext context = new(zone, handle, isOwner);
+        foreach (SentComponent component in _components)
+        {
+            Write(component, in context, kind, baselines: null);
+        }
 
         BitSet256 missing = SpawnPolicy.Required(kind);
         missing.ExceptWith(_writer.Written);
@@ -180,7 +183,10 @@ public sealed class SnapshotProjection
             kind,
             _writer.Written,
             _writer.ToMemory(),
-            default);
+            default)
+        {
+            Sent = [.. _sent],
+        };
     }
 
     /// <summary>Projects the changed components of an update.</summary>
@@ -189,267 +195,61 @@ public sealed class SnapshotProjection
     /// <param name="kind">The wire kind of the entity.</param>
     /// <param name="changed">The components that changed since the observer's baseline.</param>
     /// <param name="isOwner">Whether the observer owns the entity.</param>
-    /// <param name="baselineInventory">
-    /// The last inventory state the observer acknowledged for this entity, or <see langword="null"/> to send a full inventory.
-    /// </param>
-    /// <param name="forceInventorySlotMask">
-    /// Bitmask of inventory slots touched by unacknowledged snapshots that must be re-emitted even if equal to <paramref name="baselineInventory"/>.
-    /// </param>
     /// <returns>
     /// <see cref="ProjectionStatus.Empty"/> when no replicated component changed,
-    /// <see cref="ProjectionStatus.Encoded"/> when a body was written, or an invariant failure.
+    /// <see cref="ProjectionStatus.Encoded"/> when a body was written.
     /// </returns>
     public ProjectionResult ProjectUpdate(
         ZoneState zone,
         EntityHandle handle,
         EntityKind kind,
         BitSet256 changed,
+        bool isOwner) => ProjectUpdate(zone, handle, kind, changed, isOwner, baselines: null);
+
+    internal ProjectionResult ProjectUpdate(
+        ZoneState zone,
+        EntityHandle handle,
+        EntityKind kind,
+        BitSet256 changed,
         bool isOwner,
-        InventoryState? baselineInventory = null,
-        ulong forceInventorySlotMask = 0)
+        ISentBaselines? baselines)
     {
         ArgumentNullException.ThrowIfNull(zone);
 
         _writer.Reset();
+        _sent.Clear();
 
-        // The stats a player sees include what is equipped, so new equipment is a new progression.
-        if (changed.Has(SnapshotComponentId.Equipment))
+        foreach ((ushort source, ushort resent) in _views.Resends(zone.World.Components))
         {
-            changed.Set(SnapshotComponentId.Progression);
+            if (changed.Has(source))
+            {
+                changed.Set(resent);
+            }
         }
 
-        foreach (int id in changed)
+        ViewContext context = new(zone, handle, isOwner);
+        foreach (SentComponent component in _components)
         {
-            Project(zone, handle, kind, (ushort)id, isOwner, baselineInventory, forceInventorySlotMask);
+            if (changed.Has(component.Id))
+            {
+                Write(component, in context, kind, baselines);
+            }
         }
 
         return _writer.Count == 0
             ? new ProjectionResult(ProjectionStatus.Empty, kind, default, ReadOnlyMemory<byte>.Empty, default)
-            : new ProjectionResult(ProjectionStatus.Encoded, kind, _writer.Written, _writer.ToMemory(), default);
-    }
-
-    /// <summary>Writes every replicated component of a spawn in ascending id order.</summary>
-    /// <param name="zone">The zone that owns the entity.</param>
-    /// <param name="handle">The entity handle.</param>
-    /// <param name="kind">The wire kind of the entity.</param>
-    /// <param name="isOwner">Whether the observer owns the entity.</param>
-    private void WriteFixedComponents(ZoneState zone, EntityHandle handle, EntityKind kind, bool isOwner)
-    {
-        // Columns are listed in component number order, which is the order entries travel in.
-        foreach (var column in zone.World.Components.All)
-        {
-            Project(zone, handle, kind, column.Id, isOwner);
-        }
-    }
-
-    /// <summary>
-    /// Writes one component when this observer may see it. A component that declares who sees it travels as
-    /// itself; the others follow the filter and their own layouts.
-    /// </summary>
-    private void Project(
-        ZoneState zone,
-        EntityHandle handle,
-        EntityKind kind,
-        ushort componentId,
-        bool isOwner,
-        InventoryState? baselineInventory = null,
-        ulong forceInventorySlotMask = 0)
-    {
-        if (zone.World.Components.TryGet(componentId, out var column) && column.SeenBy != Audience.Nobody)
-        {
-            if ((column.SeenBy == Audience.Everyone || (isOwner && kind == EntityKind.Player)) && column.Has(handle))
+            : new ProjectionResult(ProjectionStatus.Encoded, kind, _writer.Written, _writer.ToMemory(), default)
             {
-                _writer.Write(column, handle);
-            }
-
-            return;
-        }
-
-        if (Filter.IsReplicated(kind, componentId, isOwner))
-        {
-            WriteOne(zone, handle, kind, componentId, isOwner, baselineInventory, forceInventorySlotMask);
-        }
+                Sent = [.. _sent],
+            };
     }
 
-    /// <summary>Writes one component entry, or the synthesized appearance it stands in for.</summary>
-    /// <param name="zone">The zone that owns the entity.</param>
-    /// <param name="handle">The entity handle.</param>
-    /// <param name="kind">The wire kind of the entity.</param>
-    /// <param name="componentId">The wire component id.</param>
-    /// <param name="isOwner">Whether the observer owns the entity.</param>
-    /// <param name="baselineInventory">The last inventory state acknowledged by the observer, if any.</param>
-    /// <param name="forceInventorySlotMask">Bitmask of inventory slots touched by unacknowledged snapshots.</param>
-    private void WriteOne(
-        ZoneState zone,
-        EntityHandle handle,
-        EntityKind kind,
-        ushort componentId,
-        bool isOwner,
-        InventoryState? baselineInventory = null,
-        ulong forceInventorySlotMask = 0)
+    private void Write(SentComponent component, in ViewContext context, EntityKind kind, ISentBaselines? baselines)
     {
-        switch (componentId)
+        if (component.Audience == Audience.Everyone || (context.IsOwner && kind == EntityKind.Player))
         {
-            case SnapshotComponentId.Position:
-                if (Has<Position>(zone, handle))
-                {
-                    _writer.WritePosition(zone.World.Read<Position>(handle));
-                }
-
-                break;
-
-            case SnapshotComponentId.Movement:
-                if (Has<MovementState>(zone, handle))
-                {
-                    _writer.WriteMovement(zone.World.Read<MovementState>(handle));
-                }
-
-                break;
-
-            case SnapshotComponentId.Appearance:
-                if (Has<Appearance>(zone, handle))
-                {
-                    _writer.WriteAppearance(zone.World.Read<Appearance>(handle));
-                }
-                else if (TrySynthesizeAppearance(zone, handle, kind, out Appearance appearance))
-                {
-                    _writer.WriteAppearance(appearance);
-                }
-
-                break;
-
-            case SnapshotComponentId.Inventory:
-                if (Has<InventoryState>(zone, handle))
-                {
-                    InventoryState current = zone.World.Read<InventoryState>(handle);
-                    if (baselineInventory is { } previous
-                        && SnapshotComponentBodyCodec.InventoryDeltaBodySize(previous, current, forceInventorySlotMask) < SnapshotComponentBodyCodec.InventoryBodySizeOf(current))
-                    {
-                        _writer.WriteInventoryDelta(previous, current, forceInventorySlotMask);
-                    }
-                    else
-                    {
-                        _writer.WriteInventory(current);
-                    }
-                }
-
-                break;
-
-            case SnapshotComponentId.Equipment:
-                if (Has<EquipmentState>(zone, handle))
-                {
-                    EquipmentState worn = zone.World.Read<EquipmentState>(handle);
-                    _writer.WriteEquipment(isOwner ? worn : VisibleEquipment(zone, worn));
-                }
-
-                break;
-
-            case SnapshotComponentId.Progression:
-                if (Has<ProgressionState>(zone, handle))
-                {
-                    _writer.WriteProgression(EffectiveProgression(zone, handle));
-                }
-
-                break;
+            component.Write(in context, _views, baselines, _writer, _sent);
         }
-    }
-
-    /// <summary>
-    /// What other players may know about someone's equipment: only the items that change the look.
-    /// Every other slot is sent empty.
-    /// </summary>
-    private static EquipmentState VisibleEquipment(ZoneState zone, EquipmentState worn)
-    {
-        EquipmentState visible = worn;
-        for (var index = 0; index < EquipmentState.Capacity; index++)
-        {
-            ItemStack stack = worn.Get(index);
-            if (!zone.Content.Definitions.Items.TryGet(stack.Item, out var item) || item.Appearance is null)
-            {
-                visible = visible.With(index, default);
-            }
-        }
-
-        return visible;
-    }
-
-    /// <summary>
-    /// The progression a player sees: each attribute is the class base plus spent points plus equipment,
-    /// which is what combat and the vital pools use.
-    /// </summary>
-    private static ProgressionState EffectiveProgression(ZoneState zone, EntityHandle handle)
-    {
-        ProgressionState progression = zone.World.Read<ProgressionState>(handle);
-        if (!Has<PlayerProfile>(zone, handle))
-        {
-            return progression;
-        }
-
-        EquipmentState equipment = Has<EquipmentState>(zone, handle)
-            ? zone.World.Read<EquipmentState>(handle)
-            : default;
-
-        return DerivedVitals.TryResolveAttributes(
-            zone.Content,
-            zone.World.Read<PlayerProfile>(handle),
-            progression,
-            equipment,
-            out StatBlock attributes)
-            ? progression with
-            {
-                Strength = attributes.Strength,
-                Endurance = attributes.Endurance,
-                Intelligence = attributes.Intelligence,
-                Agility = attributes.Agility,
-                Will = attributes.Will,
-                CustomStats = DerivedVitals.ResolveCustomStats(
-                    zone.Content,
-                    progression,
-                    equipment,
-                    zone.World.Read<PlayerProfile>(handle)),
-            }
-            : progression;
-    }
-
-    /// <summary>Synthesizes the renderable avatar of an NPC or a ground item from content.</summary>
-    /// <param name="zone">The zone that owns the entity.</param>
-    /// <param name="handle">The entity handle.</param>
-    /// <param name="kind">The wire kind of the entity.</param>
-    /// <param name="appearance">The synthesized appearance.</param>
-    /// <returns><see langword="true"/> when the content resolved a non-empty asset.</returns>
-    private static bool TrySynthesizeAppearance(
-        ZoneState zone,
-        EntityHandle handle,
-        EntityKind kind,
-        out Appearance appearance)
-    {
-        appearance = default;
-
-        if (kind == EntityKind.Npc && Has<NpcState>(zone, handle))
-        {
-            NpcState state = zone.World.Read<NpcState>(handle);
-            if (zone.Content.Definitions.Npcs.TryGet(state.Definition, out var definition)
-                && !definition.Sprite.IsEmpty)
-            {
-                appearance = new Appearance(definition.Sprite, 0, 0, 0, 0);
-                return true;
-            }
-
-            return false;
-        }
-
-        if (kind == EntityKind.GroundItem && Has<GroundItem>(zone, handle))
-        {
-            GroundItem ground = zone.World.Read<GroundItem>(handle);
-            if (zone.Content.Definitions.Items.TryGet(ground.Item, out var definition)
-                && !definition.Icon.IsEmpty)
-            {
-                appearance = new Appearance(definition.Icon, 0, 0, 0, 0);
-                return true;
-            }
-        }
-
-        return false;
     }
 
     /// <summary>Returns whether a live entity owns a registered component.</summary>

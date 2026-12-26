@@ -8,7 +8,7 @@ namespace CryBits.Networking.Messages;
 public readonly record struct ProtocolVersion(ushort Major, ushort Minor)
 {
     /// <summary>The version this build speaks. Raise the major number when the wire layout changes.</summary>
-    public static ProtocolVersion Current { get; } = new(2, 0);
+    public static ProtocolVersion Current { get; } = new(3, 0);
 }
 
 /// <summary>One character on the selection screen.</summary>

@@ -560,7 +560,7 @@ public sealed class RespawnZoneTransferTests
             ReadOnlySpan<byte> body = components.Slice(offset + 4, length);
             if (id == SnapshotComponentId.Position)
             {
-                return SnapshotComponentBodyCodec.TryReadPosition(body, out position);
+                return WireSets.TryRead(body, out position);
             }
 
             offset += 4 + length;

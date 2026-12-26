@@ -1,3 +1,4 @@
+using CryBits.Rendering.Tests;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Quests;
 using CryBits.Content.Definitions;
@@ -29,11 +30,7 @@ public sealed class QuestLogReplicaTests
     private static ReplicaEntity Spawn(ReplicaWorld world, object component)
     {
         EntityKey key = SnapshotFactory.NewKey(0x44);
-        var spawn = ReplicaComponentSet.Empty with
-        {
-            Position = new PositionView(default, default, CryBits.Core.Math.Direction.Down),
-            Components = [component],
-        };
+        var spawn = ReplicaSets.Of(new PositionView(default, default, CryBits.Core.Math.Direction.Down)).With(component);
         Assert.True(world.Apply(new ReplicaSnapshot(
             10, 1, 0, 0, keyframe: true,
             spawns: [new ReplicaSpawn(new WireEntityId(7), key, EntityKind.Player, spawn)],

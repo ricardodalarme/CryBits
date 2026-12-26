@@ -645,7 +645,7 @@ public sealed class CharacterAnimationTests
                     new WireEntityId(1),
                     Key,
                     EntityKind.Player,
-                    new ReplicaComponentSet(
+                    ReplicaSets.Of(
                         new PositionView(default, start, facing),
                         new AppearanceView(SpriteId, 0, 0, 0, 0),
                         null,
@@ -676,7 +676,7 @@ public sealed class CharacterAnimationTests
             spawns: [],
             updates: [new ReplicaUpdate(
                 new WireEntityId(1),
-                new ReplicaComponentSet(
+                ReplicaSets.Of(
                     new PositionView(default, position, Direction.None),
                     null,
                     null))],
@@ -720,14 +720,12 @@ public sealed class CharacterAnimationTests
                     new WireEntityId(1),
                     Key,
                     EntityKind.Player,
-                    new ReplicaComponentSet(
+                    ReplicaSets.Of(
                         new PositionView(default, WorldPosition.Zero, facing),
                         new AppearanceView(SpriteId, 0, 0, 0, 0),
                         null,
                         movement)
-                    {
-                        Components = vitals is { } pools ? [pools] : [],
-                    }),
+                        .With(vitals)),
             ],
             updates: [],
             despawns: []));

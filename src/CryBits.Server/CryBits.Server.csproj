@@ -21,9 +21,6 @@
     <ProjectReference Include="../CryBits.Networking/CryBits.Networking.csproj" />
     <ProjectReference Include="../CryBits.Persistence/CryBits.Persistence.csproj" />
     <ProjectReference Include="../CryBits.Simulation/CryBits.Simulation.csproj" />
-    <ProjectReference Include="../CryBits.CodeGen/CryBits.CodeGen.csproj"
-                      OutputItemType="Analyzer"
-                      ReferenceOutputAssembly="false" />
   </ItemGroup>
 
 </Project>

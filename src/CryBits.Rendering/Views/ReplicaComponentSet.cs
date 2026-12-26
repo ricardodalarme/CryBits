@@ -1,49 +1,105 @@
 using System.Collections.Immutable;
+
 namespace CryBits.Rendering.Views;
 
+/// <summary>One component a snapshot carried: the struct itself, or a change to the one already held.</summary>
+public sealed class ReplicaComponent
+{
+    private readonly object? _value;
+    private readonly Func<object?, object>? _over;
+
+    /// <summary>A whole component.</summary>
+    /// <param name="value">The component struct.</param>
+    public ReplicaComponent(object value)
+    {
+        ArgumentNullException.ThrowIfNull(value);
+        Type = value.GetType();
+        _value = value;
+    }
+
+    /// <summary>A change to a component.</summary>
+    /// <param name="type">The component struct type.</param>
+    /// <param name="over">Returns the component from the one held, which is <see langword="null"/> when none is.</param>
+    public ReplicaComponent(Type type, Func<object?, object> over)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        ArgumentNullException.ThrowIfNull(over);
+        Type = type;
+        _over = over;
+    }
+
+    /// <summary>The component struct type.</summary>
+    public Type Type { get; }
+
+    /// <summary>The component after this record, given the one held.</summary>
+    /// <param name="held">The component held so far, or <see langword="null"/>.</param>
+    public object Over(object? held) => _over is null ? _value! : _over(held);
+}
+
 /// <summary>
-/// The changed presentation components of one entity.
+/// The components one snapshot record carried for an entity.
 /// </summary>
 /// <remarks>
 /// <para>
-/// A spawn carries the component set the entity was created with; an update carries only the
-/// components that changed. A <see langword="null"/> member therefore means "not part of this
-/// record", never "reset to a default".
+/// A spawn carries every component the client may see; an update carries only those that changed. A component
+/// that is absent is not part of the record, never reset to a default.
 /// </para>
 /// <para>
-/// The set is produced by decoding the opaque snapshot component bodies. A component id this build
-/// does not understand, or one whose body does not match the expected layout, is dropped while
-/// decoding, so an unknown component silently reduces the set instead of rejecting the snapshot.
-/// This keeps an older client compatible with a newer server.
+/// A component this build does not know, or one whose body does not fit, is dropped while decoding, so it
+/// reduces the set instead of rejecting the snapshot.
 /// </para>
 /// </remarks>
-/// <param name="Position">The placement, when it is part of the record.</param>
-/// <param name="Appearance">The avatar description, when it is part of the record.</param>
-/// <param name="Inventory">The inventory, when it is part of the record.</param>
-/// <param name="Movement">The in-flight movement, when it is part of the record.</param>
-public readonly record struct ReplicaComponentSet(
-    PositionView? Position,
-    AppearanceView? Appearance,
-    InventoryView? Inventory,
-    MovementView? Movement = null)
+/// <param name="Components">The components, in wire order.</param>
+public readonly record struct ReplicaComponentSet(ImmutableArray<ReplicaComponent> Components)
 {
     /// <summary>A set with no components.</summary>
-    public static readonly ReplicaComponentSet Empty = new(null, null, null, null);
+    public static ReplicaComponentSet Empty => new([]);
 
-    /// <summary>The owner's experience and attributes.</summary>
-    public ProgressionView? Progression { get; init; }
-
-    /// <summary>The owner's worn items, indexed by equipment slot.</summary>
-    public InventoryView? Equipment { get; init; }
-
-    /// <summary>Changed inventory slots to merge onto the entity's existing inventory view.</summary>
-    public InventoryDeltaView? InventoryDelta { get; init; }
-
-    /// <summary>The components that declare who sees them, as the structs themselves, boxed.</summary>
-    public ImmutableArray<object> Components { get; init; }
+    /// <summary>A set of whole components.</summary>
+    /// <param name="components">Component structs; a <see langword="null"/> one is left out.</param>
+    public static ReplicaComponentSet Of(params object?[] components)
+    {
+        ArgumentNullException.ThrowIfNull(components);
+        return new([.. components.Where(static c => c is not null).Select(static c => new ReplicaComponent(c!))]);
+    }
 
     /// <summary>Returns whether the set carries nothing.</summary>
-    public bool IsEmpty =>
-        Position is null && Appearance is null && Inventory is null && InventoryDelta is null
-        && Movement is null && Progression is null && Equipment is null && Components.IsDefaultOrEmpty;
+    public bool IsEmpty => Components.IsDefaultOrEmpty;
+
+    /// <summary>Returns whether the set carries a component.</summary>
+    public bool Has<T>()
+        where T : unmanaged
+    {
+        if (!Components.IsDefaultOrEmpty)
+        {
+            foreach (var component in Components)
+            {
+                if (component.Type == typeof(T))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>A component of the set as it applies to an entity that holds none.</summary>
+    /// <returns>The component, or <see langword="null"/> when the set does not carry it.</returns>
+    public T? Find<T>()
+        where T : unmanaged
+    {
+        if (!Components.IsDefaultOrEmpty)
+        {
+            foreach (var component in Components)
+            {
+                if (component.Type == typeof(T))
+                {
+                    return (T)component.Over(null);
+                }
+            }
+        }
+
+        return null;
+    }
 }

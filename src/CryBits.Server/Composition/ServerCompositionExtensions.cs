@@ -425,7 +425,8 @@ public static class ServerCompositionExtensions
                 adminTeleports: provider.GetRequiredService<AdminTeleportQueue>(),
                 claims: provider.GetRequiredService<CharacterClaims>(),
                 variables: provider.GetRequiredService<VariableStore>(),
-                states: provider.GetRequiredService<SavedStates>());
+                states: provider.GetRequiredService<SavedStates>(),
+                game: provider.GetRequiredService<GameModel>().Server());
         });
         services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<TickLoop>());
         services.TryAddSingleton<ITickControl>(provider => provider.GetRequiredService<TickLoop>());

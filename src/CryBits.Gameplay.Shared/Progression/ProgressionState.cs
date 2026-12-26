@@ -27,7 +27,7 @@ namespace CryBits.Gameplay.Shared.Progression;
 /// </param>
 // Content-defined stats are held by catalog position and saved by stat key, so a content change that moves a
 // stat does not move the points spent on it.
-[Component("rpg.progression", Saved = true, Version = 1)]
+[Component("rpg.progression", Saved = true, Version = 1, SeenBy = Audience.Owner)]
 public readonly record struct ProgressionState(
     long Experience,
     int Level,

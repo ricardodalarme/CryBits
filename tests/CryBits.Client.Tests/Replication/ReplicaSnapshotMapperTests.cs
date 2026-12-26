@@ -1,4 +1,7 @@
 using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Client.Replication;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -25,10 +28,10 @@ public sealed class ReplicaSnapshotMapperTests
         Assert.Equal(new WireEntityId(7), spawn.Id);
         Assert.Equal(key, spawn.Key);
         Assert.Equal(EntityKind.Player, spawn.Kind);
-        Assert.Equal(new TilePosition(2, 3), spawn.Components.Position!.Value.Tile);
-        Assert.Equal(new CryBits.Gameplay.Shared.Vitals.VitalPools(100, 50, 100, 50), Assert.Single(spawn.Components.Components));
-        Assert.Equal(3, spawn.Components.Appearance!.Value.Body);
-        Assert.Null(spawn.Components.Inventory);
+        Assert.Equal(new TilePosition(2, 3), spawn.Components.Find<Position>()!.Value.Tile);
+        Assert.Equal(new CryBits.Gameplay.Shared.Vitals.VitalPools(100, 50, 100, 50), spawn.Components.Find<CryBits.Gameplay.Shared.Vitals.VitalPools>());
+        Assert.Equal(3, spawn.Components.Find<Appearance>()!.Value.Body);
+        Assert.False(spawn.Components.Has<InventoryState>());
         Assert.False(mapped.Keyframe);
     }
 
@@ -56,8 +59,8 @@ public sealed class ReplicaSnapshotMapperTests
         ReplicaSnapshot mapped = new ReplicaSnapshotMapper().Map(read);
 
         ReplicaSpawn spawn = Assert.Single(mapped.Spawns);
-        Assert.NotNull(spawn.Components.Position);
-        Assert.NotNull(spawn.Components.Appearance);
+        Assert.True(spawn.Components.Has<Position>());
+        Assert.True(spawn.Components.Has<Appearance>());
 
         var world = new ReplicaWorld();
         ReplicaApplyResult applied = world.Apply(mapped);
@@ -88,8 +91,8 @@ public sealed class ReplicaSnapshotMapperTests
         ReplicaSnapshot mapped = new ReplicaSnapshotMapper().Map(read);
 
         ReplicaSpawn spawn = Assert.Single(mapped.Spawns);
-        Assert.NotNull(spawn.Components.Position);
-        Assert.Null(spawn.Components.Appearance);
+        Assert.True(spawn.Components.Has<Position>());
+        Assert.False(spawn.Components.Has<Appearance>());
     }
 
     [Fact]
@@ -107,8 +110,8 @@ public sealed class ReplicaSnapshotMapperTests
         ReplicaSnapshot mapped = new ReplicaSnapshotMapper().Map(read);
 
         ReplicaUpdate update = Assert.Single(mapped.Updates);
-        Assert.IsType<CryBits.Gameplay.Shared.Vitals.VitalPools>(Assert.Single(update.Components.Components));
-        Assert.Null(update.Components.Position);
+        Assert.Equal(typeof(CryBits.Gameplay.Shared.Vitals.VitalPools), Assert.Single(update.Components.Components).Type);
+        Assert.False(update.Components.Has<Position>());
     }
 
     [Fact]
@@ -137,7 +140,9 @@ public sealed class ReplicaSnapshotMapperTests
 
         ReplicaSnapshot mapped = new ReplicaSnapshotMapper().Map(read);
 
-        InventoryView inventory = Assert.IsType<InventoryView>(mapped.Spawns[0].Components.Inventory);
+        var world = new ReplicaWorld();
+        Assert.True(world.Apply(mapped).Applied);
+        InventoryView inventory = Assert.IsType<InventoryView>(Assert.Single(world.Entities).Inventory);
         Assert.Equal(CryBits.Gameplay.Shared.Inventory.InventoryState.Capacity, inventory.Slots.Length);
         Assert.Equal(1, inventory.UsedSlotCount);
         Assert.Equal(7, inventory[1].Amount);

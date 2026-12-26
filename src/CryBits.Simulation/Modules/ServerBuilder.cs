@@ -55,6 +55,35 @@ public sealed class ServerBuilder : GamePartBuilder
     }
 
     /// <summary>
+    /// Says what clients are sent for a component, when that takes content or other components. One view per
+    /// component.
+    /// </summary>
+    public ServerBuilder View<T>(ClientView<T> view)
+        where T : unmanaged
+    {
+        ArgumentNullException.ThrowIfNull(view);
+        if (!Registry<ClientViews>().TryAdd(view))
+        {
+            throw new ModuleException(
+                $"{Game.CurrentModule?.Name ?? "(program)"}: {typeof(T).Name} already has a client view.");
+        }
+
+        return this;
+    }
+
+    /// <summary>
+    /// Sends <typeparamref name="TResent"/> again when <typeparamref name="TChanged"/> changes, because its view
+    /// reads it.
+    /// </summary>
+    public ServerBuilder ResendWhenChanged<TChanged, TResent>()
+        where TChanged : unmanaged
+        where TResent : unmanaged
+    {
+        Registry<ClientViews>().ResendWhenChanged<TChanged, TResent>();
+        return this;
+    }
+
+    /// <summary>
     /// Sends a fact a system emits to the players a rule chooses: a party, the two sides of a trade, or
     /// anything else a <see cref="ToPlayer{T}"/> or <see cref="ToZone{T}"/> cannot say.
     /// </summary>

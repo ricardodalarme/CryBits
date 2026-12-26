@@ -198,9 +198,19 @@ entity; the client reads the same struct (its bytes, trailing zeros left out, so
 of the contract). `EveryPlayer = true` gives each player an empty one at spawn. A module event that names an entity
 the observer cannot alias is skipped rather than sent with `EntityHandle.None`.
 
-A component that clients may see only in part implements `IClientForm<T>`: clients receive what
-`ForClients` returns, so server-only fields are cleared there. `NpcState` sends its definition
-only, and `GroundItem` its item and amount.
+Every component reaches clients by this one route. Three optional parts change what travels:
+
+- **Client form.** A component that clients may see only in part implements `IClientForm<T>`: clients
+  receive what `ForClients` returns, so server-only fields are cleared there. `NpcState` sends its
+  definition only, and `GroundItem` its item and amount. A seen component that holds an
+  `EntityHandle` must have one, or the game does not start: handles are the server's own.
+- **Client view.** When what clients see needs content or other components, the server part registers
+  `View<T>((in ViewContext context) => ...)`; returning `null` sends nothing. Worn items that change no
+  look are hidden from others this way, and the owner's attributes include the class base. An update is
+  projected when `T` changes; `ResendWhenChanged<TChanged, TResent>()` adds other causes.
+- **Codec.** A component that would be too large as its bytes implements `IClientCodec<T>`, which the
+  server and client both use. One that returns `SendsChanges` gives its owner only the changed parts,
+  as the inventory does with its slots.
 
 ## Effects
 
