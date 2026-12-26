@@ -130,9 +130,9 @@ own uses `RegisterComponents` and `CreateDescriptors` to build one graph from bo
 
 | Builder | Members |
 |---|---|
-| `GameBuilder` | `Add`, `AddComponent<T>`, `AddCommand<T>`, `AddEvent<T>`, `AddDefinition<T>`, `AddServer`, `AddClient`, `Build` |
-| `ServerBuilder` | `AddSystem<TSystem>`, with no argument, a factory for settings, or a factory that takes the zone's services |
-| `ClientBuilder` | `AddValue`, `BindCommand`, `HandleEvent`, `AddWindow`, `AddScreen`, `AddWidget`, `AddEntityVisual`, `AddSound`, `AddEventSound` |
+| `GameBuilder` | `Add`, `AddComponent<T>`, `AddCommand<T>`, `AddEvent<T>`, `AddDefinition<T>`, `AddEffect<T>`, `AddCondition<T>`, `AddEventCommand<T>`, `AddWindowValue`, `AddWindowAction`, `AddServer`, `AddClient`, `Build` |
+| `ServerBuilder` | `AddSystem<TSystem>`, with no argument, a factory for settings, or a factory that takes the zone's services; `AddEffectHandler`, `AddConditionHandler`, `AddEventCommandHandler` |
+| `ClientBuilder` | `AddValue`, `BindCommand`, `HandleEvent`, `AddWindow`, `AddEntityVisual`, `AddEventSound` |
 | `GameModel` | `Components`, `Commands`, `Events`, `Definitions` (names and numbers), `ContractHash`, `Warnings`, `VisitComponents`, `LoadDefinitions`, `Server()`, `Client()` |
 
 A handler gets `IClientEventSink`: `Log`, `Text(key)` for the game's translated text and `NameOf(id)` for the
@@ -144,6 +144,24 @@ The interface and input layers only have names, so `ClientModel.Values`, `Bindin
 `ICommandSink`, and an event handler logs through an `IClientEventSink`. The optional `when`
 filter on a binding lets a module key (such as mining's `E` on an ore node) claim the key only for
 its own target, so the built-in interaction still runs for other targets.
+
+## Words a game adds
+
+The content build, the editor, the server and the client all read the shared part, so a new name is
+declared there once and never in an engine list.
+
+| A game adds | Shared part | Server or client part |
+|---|---|---|
+| Effect, condition, event command | a record and `AddEffect`, `AddCondition` or `AddEventCommand` | its handler |
+| Refusal | an entry in the game's localization | `ModuleCommands.Reject(context, sent, "mygame.key")` |
+| Screen value or action | `AddWindowValue`, `AddWindowAction` | `AddValue`, `BindCommand` under the same name |
+| Client event | nothing | a record derived from `ClientEvent`, published from `HandleEvent` |
+
+An event command handler names the components it writes. A module system that writes one of them
+too needs an order against `rpg.events`, or a place in the pre-simulation phase.
+
+The server checks a command once, as it arrives: a command record that implements `ICheckedCommand`
+refuses bad input there, and systems read `PlayerCommand<T>`.
 
 ## Contracts on the wire
 
@@ -329,8 +347,7 @@ module can bring items, text and definitions of its own. Without `--modules`, th
 
 - **Built-in features** register their commands and events like any module, in `<Feature>Module` and
   `<Feature>Server`. `[Command]` can declare `PerSecond` and `WorksWhileDead`, and `ServerBuilder.SendEvent`
-  gives an event its own audience. Movement stays an engine message, for prediction, and built-in systems
-  still read internal command types that `ReceiveCommand` maps the wire commands to. A module's client part
+  gives an event its own audience. Movement stays an engine message, for prediction. A module's client part
   has no audience or rate declaration of its own, and `ModuleEvent` only says "one player" or "the zone".
 - **Systems that write what built-in systems write.** A module system cannot write `InventoryState` in
   the simulation phase: it has no order against the built-in inventory system, so startup fails. The
