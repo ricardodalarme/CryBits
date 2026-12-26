@@ -292,25 +292,25 @@ public sealed partial record StatusDefinition : Definition<StatusDefinition>
     public bool DiminishingReturns { get; init; }
 
     /// <summary>Built-in attribute modifiers granted per stack while active.</summary>
-    public ImmutableArray<AttributeModifier> Modifiers { get; init; } = [];
+    public ImmutableArray<AttributeModifier> Modifiers { get; init => field = ContentArrays.Normalize(value); } = [];
 
     /// <summary>Content-defined stat modifiers granted per stack while active.</summary>
-    public ImmutableArray<StatModifier> StatModifiers { get; init; } = [];
+    public ImmutableArray<StatModifier> StatModifiers { get; init => field = ContentArrays.Normalize(value); } = [];
 
     /// <summary>Effects triggered when the status is first applied.</summary>
-    public ImmutableArray<Effect> OnStartEffects { get; init; } = [];
+    public ImmutableArray<Effect> OnStartEffects { get; init => field = ContentArrays.Normalize(value); } = [];
 
     /// <summary>Effects triggered when the status expires or is removed.</summary>
-    public ImmutableArray<Effect> OnEndEffects { get; init; } = [];
+    public ImmutableArray<Effect> OnEndEffects { get; init => field = ContentArrays.Normalize(value); } = [];
 
     /// <summary>Effects triggered when stacks reach <see cref="MaxStacks"/>.</summary>
-    public ImmutableArray<Effect> OnMaxStackEffects { get; init; } = [];
+    public ImmutableArray<Effect> OnMaxStackEffects { get; init => field = ContentArrays.Normalize(value); } = [];
 
     /// <summary>Effects triggered on the victim when the affected character lands a hit.</summary>
-    public ImmutableArray<Effect> OnHitEffects { get; init; } = [];
+    public ImmutableArray<Effect> OnHitEffects { get; init => field = ContentArrays.Normalize(value); } = [];
 
     /// <summary>Effects triggered on the attacker when the affected character is hit.</summary>
-    public ImmutableArray<Effect> WhenHitEffects { get; init; } = [];
+    public ImmutableArray<Effect> WhenHitEffects { get; init => field = ContentArrays.Normalize(value); } = [];
 
     /// <summary>Validates that <paramref name="key"/> is a legal status key.</summary>
     public static bool IsValidKey(string? key) =>

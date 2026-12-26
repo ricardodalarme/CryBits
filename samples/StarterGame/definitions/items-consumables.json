@@ -9,8 +9,6 @@
       "stackable": true,
       "maxStack": 20,
       "price": 15,
-      "potionExperience": 0,
-      "modifiers": [],
       "effects": [
         {
           "type": "heal",
@@ -31,8 +29,6 @@
       "stackable": true,
       "maxStack": 20,
       "price": 45,
-      "potionExperience": 0,
-      "modifiers": [],
       "effects": [
         {
           "type": "heal",
@@ -53,14 +49,11 @@
       "stackable": true,
       "maxStack": 20,
       "price": 30,
-      "potionExperience": 0,
-      "modifiers": [],
       "effects": [
         {
           "type": "drain",
           "amount": 10,
-          "healPercent": 100,
-          "target": "AreaEnemies",
+          "target": "areaEnemies",
           "areaRadiusTiles": 2
         }
       ]
@@ -74,8 +67,6 @@
       "stackable": true,
       "maxStack": 20,
       "price": 25,
-      "potionExperience": 0,
-      "modifiers": [],
       "effects": [
         {
           "type": "apply_status",
@@ -93,8 +84,6 @@
       "stackable": true,
       "maxStack": 20,
       "price": 35,
-      "potionExperience": 0,
-      "modifiers": [],
       "effects": [
         {
           "type": "apply_status",
@@ -112,12 +101,9 @@
       "stackable": true,
       "maxStack": 20,
       "price": 20,
-      "potionExperience": 0,
-      "modifiers": [],
       "effects": [
         {
           "type": "remove_status",
-          "status": "",
           "category": "poison"
         }
       ]
@@ -131,14 +117,12 @@
       "stackable": true,
       "maxStack": 20,
       "price": 30,
-      "potionExperience": 0,
-      "modifiers": [],
       "effects": [
         {
           "type": "apply_status",
           "status": "venom",
           "durationTicks": 200,
-          "target": "AreaEnemies",
+          "target": "areaEnemies",
           "areaRadiusTiles": 3
         }
       ]
@@ -152,8 +136,6 @@
       "stackable": false,
       "maxStack": 1,
       "price": 60,
-      "potionExperience": 0,
-      "modifiers": [],
       "effects": [
         {
           "type": "learn_spell",
@@ -170,13 +152,11 @@
       "stackable": true,
       "maxStack": 5,
       "price": 40,
-      "potionExperience": 0,
-      "modifiers": [],
       "effects": [
         {
           "type": "revive",
           "hpPercent": 50,
-          "target": "AreaAllies",
+          "target": "areaAllies",
           "areaRadiusTiles": 2
         }
       ]

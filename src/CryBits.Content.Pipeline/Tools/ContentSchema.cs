@@ -2,6 +2,7 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
+using CryBits.Content.Serialization;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
 using System.Reflection;
@@ -148,15 +149,21 @@ public static class ContentSchema
                      .OrderBy(static property => Camel(property.Name), StringComparer.Ordinal))
         {
             var name = Camel(property.Name);
-            var required = property.IsDefined(typeof(System.Runtime.CompilerServices.RequiredMemberAttribute), inherit: true);
             var description = DescribeProperty(property.PropertyType, 0);
             text.AppendLine();
             text.Append(FormattableString.Invariant(
-                $"  - {name}{(required ? " (required)" : string.Empty)}: {description}"));
+                $"  - {name}{(IsRequired(type, name) ? " (required)" : string.Empty)}: {description}"));
         }
 
         return text.ToString();
     }
+
+    // The reader decides what a file must say; a module's own definitions are read by their required members.
+    private static bool IsRequired(Type type, string name) =>
+        type.Namespace == typeof(ItemDefinition).Namespace
+            ? ContentJson.Options().GetTypeInfo(type).Properties.Any(property => property.Name == name && property.IsRequired)
+            : type.GetProperties().Any(property => Camel(property.Name) == name
+                && property.IsDefined(typeof(System.Runtime.CompilerServices.RequiredMemberAttribute), inherit: true));
 
     private static string DescribeProperty(Type type, int depth)
     {
@@ -237,7 +244,7 @@ public static class ContentSchema
                 .Where(static property => property.GetIndexParameters().Length == 0)
                 .OrderBy(static property => Camel(property.Name), StringComparer.Ordinal)
                 .Select(property => FormattableString.Invariant(
-                    $"{Camel(property.Name)}: {DescribeProperty(property.PropertyType, depth + 1)}"));
+                    $"{Camel(property.Name)}{(IsRequired(type, Camel(property.Name)) ? " (required)" : string.Empty)}: {DescribeProperty(property.PropertyType, depth + 1)}"));
             return FormattableString.Invariant($"{{ {string.Join(", ", fields)} }}");
         }
 

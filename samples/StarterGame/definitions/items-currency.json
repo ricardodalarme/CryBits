@@ -8,10 +8,7 @@
       "kind": "currency",
       "stackable": true,
       "maxStack": 9999,
-      "price": 1,
-      "potionExperience": 0,
-      "modifiers": [],
-      "effects": []
+      "price": 1
     }
   ]
 }

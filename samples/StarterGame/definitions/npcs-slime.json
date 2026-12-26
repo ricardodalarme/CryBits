@@ -39,13 +39,13 @@
       "lootTables": [
         "10070000-0000-4000-8000-000000000001"
       ],
-      "respawnSeconds": 15,
       "resistances": [
         {
           "type": "f5000000-0000-4000-8000-000000000001",
           "perMille": -1000
         }
-      ]
+      ],
+      "respawnSeconds": 15
     }
   ]
 }

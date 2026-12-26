@@ -3,7 +3,6 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline.Authoring;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Pipeline.Maps;
-using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
@@ -51,11 +50,11 @@ internal static class ContentSnapshotFactory
         ArgumentNullException.ThrowIfNull(authoring);
         ArgumentNullException.ThrowIfNull(diagnostics);
 
-        var classes = BuildCatalog(authoring.Classes, "class", diagnostics);
-        var items = BuildCatalog(authoring.Items, "item", diagnostics);
-        var npcs = BuildCatalog(authoring.Npcs, "npc", diagnostics);
-        var shops = BuildCatalog(authoring.Shops, "shop", diagnostics);
-        var tilesets = BuildCatalog(authoring.Tilesets, "tileset", diagnostics);
+        var definitions = DefinitionSet.Empty;
+        foreach (var list in DefinitionList.All)
+        {
+            definitions = list.With(definitions, Unique(list, authoring.Definitions[list], diagnostics));
+        }
 
         var maps = new List<CompiledMap>(authoring.Maps.Length);
         var mapIds = new HashSet<MapId>();
@@ -86,24 +85,7 @@ internal static class ContentSnapshotFactory
             var snapshot = new ContentSnapshot(
                 revision,
                 schemaVersion,
-                new DefinitionSet(classes, items, npcs, shops, tilesets)
-                {
-                    Dialogues = BuildCatalog(authoring.Dialogues, "dialogue", diagnostics),
-                    Quests = BuildCatalog(authoring.Quests, "quest", diagnostics),
-                    Stats = BuildCatalog(authoring.Stats, "stat", diagnostics),
-                    Vitals = BuildCatalog(authoring.Vitals, "vital", diagnostics),
-                    EquipmentSlots = BuildCatalog(authoring.EquipmentSlots, "equipment slot", diagnostics),
-                    ItemCategories = BuildCatalog(authoring.ItemCategories, "item category", diagnostics),
-                    DamageTypes = BuildCatalog(authoring.DamageTypes, "damage type", diagnostics),
-                    Rarities = BuildCatalog(authoring.Rarities, "rarity", diagnostics),
-                    Weathers = BuildCatalog(authoring.Weathers, "weather", diagnostics),
-                    Variables = BuildCatalog(authoring.Variables, "variable", diagnostics),
-                    Statuses = BuildCatalog(authoring.Statuses, "status", diagnostics),
-                    Spells = BuildCatalog(authoring.Spells, "spell", diagnostics),
-                    LootTables = BuildCatalog(authoring.LootTables, "loot table", diagnostics),
-                    VisualEffects = BuildCatalog(authoring.VisualEffects, "visual effect", diagnostics),
-                    Events = BuildCatalog(authoring.Events, "event", diagnostics),
-                },
+                definitions,
                 new MapCatalog(maps.Select(static map => map.Content)),
                 new AssetCatalog(assets),
                 authoring.Rules,
@@ -122,29 +104,19 @@ internal static class ContentSnapshotFactory
         }
     }
 
-    /// <summary>Deduplicates a definition list and builds its catalog.</summary>
-    private static DefinitionCatalog<T> BuildCatalog<T>(
-        ImmutableArray<T> definitions,
-        string kind,
-        CompileDiagnosticBag diagnostics)
-        where T : Definition<T>
+    private static List<object> Unique(DefinitionList list, IEnumerable<object> definitions, CompileDiagnosticBag diagnostics)
     {
-        if (definitions.IsDefaultOrEmpty)
-        {
-            return DefinitionCatalog<T>.Empty;
-        }
-
-        var unique = new List<T>(definitions.Length);
-        var seen = new HashSet<ContentId<T>>(definitions.Length);
+        var unique = new List<object>();
+        var seen = new HashSet<Guid>();
         foreach (var definition in definitions)
         {
-            if (!seen.Add(definition.Id))
+            var id = list.IdOf(definition);
+            if (!seen.Add(id))
             {
                 diagnostics.Error(
                     CompileDiagnosticCodes.DuplicateId,
-                    FormattableString.Invariant(
-                        $"Two {kind} definitions share the identity '{definition.Id.Value:D}'."),
-                    $"{kind}/{definition.Id.Value:D}",
+                    FormattableString.Invariant($"Two entries of '{list.Name}' share the identity '{id:D}'."),
+                    FormattableString.Invariant($"{list.Name}/{id:D}"),
                     "Keep one definition per identity.");
                 continue;
             }
@@ -152,6 +124,6 @@ internal static class ContentSnapshotFactory
             unique.Add(definition);
         }
 
-        return new DefinitionCatalog<T>(unique);
+        return unique;
     }
 }

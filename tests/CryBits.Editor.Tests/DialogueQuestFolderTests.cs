@@ -96,16 +96,16 @@ public sealed class DialogueQuestFolderTests : IDisposable
         Assert.Contains(dialogueFile, written);
         Assert.Contains(questFile, written);
         var dialogueJson = File.ReadAllText(Path.Combine(_game, dialogueFile));
-        Assert.DoesNotContain("\"name\"", dialogueJson, StringComparison.Ordinal);
-        Assert.DoesNotContain("\"description\"", dialogueJson, StringComparison.Ordinal);
+        Assert.Contains("\"name\"", dialogueJson, StringComparison.Ordinal);
+        Assert.Contains("\"description\"", dialogueJson, StringComparison.Ordinal);
         Assert.Contains("\"startsQuest\"", dialogueJson, StringComparison.Ordinal);
 
         var reopened = ProjectFolder.Open(_game).Snapshot;
         var savedDialogue = Assert.Single(
             reopened.Definitions.Get<DialogueDefinition>().Items,
             candidate => candidate.Id == DialogueId);
-        Assert.True(savedDialogue.Name.IsEmpty);
-        Assert.Null(savedDialogue.Description);
+        Assert.Equal(dialogue.Name, savedDialogue.Name);
+        Assert.Equal(dialogue.Description, savedDialogue.Description);
         Assert.Equal("start", savedDialogue.Nodes[0].Key);
         Assert.Equal(key, savedDialogue.Nodes[0].Text);
         Assert.Equal(QuestId, savedDialogue.Nodes[0].Choices[0].StartsQuest);

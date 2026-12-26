@@ -90,7 +90,7 @@ public sealed class ContentToolSeamTests : IDisposable
                 ["effects"] = new JsonArray(),
                 ["statModifiers"] = new JsonArray(new JsonObject
                 {
-                    ["stat"] = "luck",
+                    ["statKey"] = "luck",
                     ["amount"] = 2,
                 }),
             });

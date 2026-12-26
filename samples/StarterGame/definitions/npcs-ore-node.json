@@ -21,8 +21,6 @@
       },
       "aggroRangeTiles": 0,
       "movementSpeed": 1,
-      "experienceReward": 0,
-      "drops": [],
       "respawnSeconds": 5
     }
   ]

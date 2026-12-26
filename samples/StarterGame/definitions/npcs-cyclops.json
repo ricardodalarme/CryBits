@@ -4,9 +4,64 @@
       "id": "6fb4e6ea-1dfc-599e-ab16-67ec745ea9f6",
       "name": "npc.cyclops.name",
       "description": "npc.cyclops.description",
+      "boss": true,
+      "rules": [
+        {
+          "when": "calm",
+          "do": "recover"
+        },
+        {
+          "when": "calm",
+          "do": "wander"
+        },
+        {
+          "when": "healthBelow",
+          "value": 66,
+          "do": "say",
+          "text": "boss.cyclops.angry",
+          "cooldownSeconds": 600
+        },
+        {
+          "when": "healthBelow",
+          "value": 66,
+          "do": "summon",
+          "amount": 2,
+          "npc": "a118cb1f-d396-5ce1-81c3-fde29ddccffb",
+          "cooldownSeconds": 45
+        },
+        {
+          "when": "healthBelow",
+          "value": 33,
+          "do": "say",
+          "text": "boss.cyclops.desperate",
+          "cooldownSeconds": 600
+        },
+        {
+          "when": "healthBelow",
+          "value": 33,
+          "do": "castSpell",
+          "spell": "e2201000-0000-4000-8000-000000000004"
+        },
+        {
+          "when": "healthBelow",
+          "value": 66,
+          "do": "castSpell",
+          "spell": "e2201000-0000-4000-8000-000000000009",
+          "text": "boss.cyclops.slam",
+          "cooldownSeconds": 12
+        },
+        {
+          "when": "targetBeyond",
+          "value": 3,
+          "do": "castSpell",
+          "spell": "e2201000-0000-4000-8000-000000000001"
+        },
+        {
+          "when": "fighting"
+        }
+      ],
       "sprite": "3deae557-67f3-5ca8-9a8d-3ece0c8ea693",
       "behavior": "aggressive",
-      "boss": true,
       "stats": {
         "strength": 18,
         "endurance": 8,
@@ -46,18 +101,7 @@
       "lootTables": [
         "10070000-0000-4000-8000-000000000001"
       ],
-      "respawnSeconds": 120,
-      "rules": [
-        { "when": "calm", "do": "recover" },
-        { "when": "calm", "do": "wander" },
-        { "when": "healthBelow", "do": "say", "value": 66, "text": "boss.cyclops.angry", "cooldownSeconds": 600 },
-        { "when": "healthBelow", "do": "summon", "value": 66, "amount": 2, "npc": "a118cb1f-d396-5ce1-81c3-fde29ddccffb", "cooldownSeconds": 45 },
-        { "when": "healthBelow", "do": "say", "value": 33, "text": "boss.cyclops.desperate", "cooldownSeconds": 600 },
-        { "when": "healthBelow", "do": "castSpell", "value": 33, "spell": "e2201000-0000-4000-8000-000000000004" },
-        { "when": "healthBelow", "do": "castSpell", "value": 66, "spell": "e2201000-0000-4000-8000-000000000009", "text": "boss.cyclops.slam", "cooldownSeconds": 12 },
-        { "when": "targetBeyond", "do": "castSpell", "value": 3, "spell": "e2201000-0000-4000-8000-000000000001" },
-        { "when": "fighting", "do": "attack" }
-      ]
+      "respawnSeconds": 120
     }
   ]
 }

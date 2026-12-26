@@ -4,9 +4,23 @@
       "id": "a118cb1f-d396-5ce1-81c3-fde29ddccffb",
       "name": "npc.bat.name",
       "description": "npc.bat.description",
+      "rules": [
+        {
+          "when": "healthBelow",
+          "value": 40,
+          "do": "flee"
+        },
+        {
+          "when": "fighting"
+        },
+        {
+          "when": "calm",
+          "do": "wander"
+        }
+      ],
+      "leashTiles": 14,
       "sprite": "579c909b-0ed6-549b-9f09-c2278498f5e5",
       "behavior": "aggressive",
-      "appears": "byNight",
       "stats": {
         "strength": 10,
         "endurance": 2,
@@ -41,22 +55,7 @@
         "10070000-0000-4000-8000-000000000001"
       ],
       "respawnSeconds": 25,
-      "leashTiles": 14,
-      "rules": [
-        {
-          "when": "healthBelow",
-          "do": "flee",
-          "value": 40
-        },
-        {
-          "when": "fighting",
-          "do": "attack"
-        },
-        {
-          "when": "calm",
-          "do": "wander"
-        }
-      ]
+      "appears": "byNight"
     }
   ]
 }

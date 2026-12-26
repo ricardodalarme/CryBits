@@ -1,4 +1,6 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Serialization;
 using CryBits.Content.Pipeline.Authoring;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Pipeline.Folders;
@@ -18,39 +20,8 @@ namespace CryBits.Content.Pipeline.Tools;
 /// </remarks>
 internal static class ContentDocumentCodec
 {
-    private static readonly Dictionary<DefinitionKind, (string List, Type Dto)> Shapes = new()
-    {
-        [DefinitionKind.Class] = ("classes", typeof(ClassDto)),
-        [DefinitionKind.Item] = ("items", typeof(ItemDto)),
-        [DefinitionKind.Npc] = ("npcs", typeof(NpcDto)),
-        [DefinitionKind.Shop] = ("shops", typeof(ShopDto)),
-        [DefinitionKind.Tileset] = ("tilesets", typeof(TilesetDto)),
-        [DefinitionKind.Dialogue] = ("dialogues", typeof(DialogueDto)),
-        [DefinitionKind.Quest] = ("quests", typeof(QuestDto)),
-        [DefinitionKind.Stat] = ("stats", typeof(StatDto)),
-        [DefinitionKind.Vital] = ("vitals", typeof(VitalDto)),
-        [DefinitionKind.EquipmentSlot] = ("equipmentSlots", typeof(EquipmentSlotDto)),
-        [DefinitionKind.ItemCategory] = ("itemCategories", typeof(ItemCategoryDto)),
-        [DefinitionKind.DamageType] = ("damageTypes", typeof(DamageTypeDto)),
-        [DefinitionKind.Rarity] = ("rarities", typeof(RarityDto)),
-        [DefinitionKind.Weather] = ("weathers", typeof(WeatherDto)),
-        [DefinitionKind.Variable] = ("variables", typeof(VariableDto)),
-        [DefinitionKind.Status] = ("statuses", typeof(StatusDto)),
-        [DefinitionKind.Spell] = ("spells", typeof(SpellDto)),
-        [DefinitionKind.LootTable] = ("lootTables", typeof(LootTableDto)),
-        [DefinitionKind.Event] = ("events", typeof(EventDto)),
-        [DefinitionKind.VisualEffect] = ("visualEffects", typeof(VisualEffectDto)),
-    };
-
     private static readonly Dictionary<Type, Dictionary<string, Type>> FieldCache = [];
 
-    /// <summary>Parses one definition JSON object for a kind.</summary>
-    /// <param name="kind">The definition kind.</param>
-    /// <param name="fields">The authoring fields, including a non-empty <c>id</c>.</param>
-    /// <param name="effects">The effect registry that recognizes custom effects.</param>
-    /// <param name="source">The diagnostic source label.</param>
-    /// <returns>The typed definition.</returns>
-    /// <exception cref="ContentToolException">The fields do not match the authoring schema.</exception>
     internal static object ParseDefinition(
         DefinitionKind kind,
         JsonObject fields,
@@ -59,68 +30,21 @@ internal static class ContentDocumentCodec
     {
         ArgumentNullException.ThrowIfNull(fields);
         ArgumentNullException.ThrowIfNull(effects);
-        if (!Shapes.TryGetValue(kind, out var shape))
-        {
-            throw new ContentToolException(
-                "content.kind.unknown",
-                FormattableString.Invariant($"'{kind}' is not a definition kind."));
-        }
-
-        RequireKnownFields(shape.Dto, fields, kind.ToString().ToLowerInvariant());
-        var document = new JsonObject { [shape.List] = new JsonArray(fields.DeepClone()) };
-        var bytes = Encoding.UTF8.GetBytes(document.ToJsonString());
+        var list = ListOf(kind);
+        RequireKnownNames(list, fields, effects);
         var diagnostics = new CompileDiagnosticBag();
-        var dto = AuthoringJson.Read(
-            bytes,
-            source,
-            AuthoringJsonContext.Default.DefinitionDocumentDto,
-            diagnostics);
-        if (dto is null)
+        var element = JsonSerializer.SerializeToElement(fields);
+        if (DefinitionJson.ReadOne(element, list, source, effects, diagnostics) is { } definition)
         {
-            throw Invalid(diagnostics);
+            return definition;
         }
 
-        var mapped = DefinitionMapper.Map(source, dto, diagnostics, effects);
-        if (diagnostics.HasErrors)
-        {
-            throw Invalid(diagnostics);
-        }
-
-        var values = kind switch
-        {
-            DefinitionKind.Class => mapped.Classes.Cast<object>().ToArray(),
-            DefinitionKind.Item => mapped.Items.Cast<object>().ToArray(),
-            DefinitionKind.Npc => mapped.Npcs.Cast<object>().ToArray(),
-            DefinitionKind.Shop => mapped.Shops.Cast<object>().ToArray(),
-            DefinitionKind.Tileset => mapped.Tilesets.Cast<object>().ToArray(),
-            DefinitionKind.Dialogue => mapped.Dialogues.Cast<object>().ToArray(),
-            DefinitionKind.Quest => mapped.Quests.Cast<object>().ToArray(),
-            DefinitionKind.Stat => mapped.Stats.Cast<object>().ToArray(),
-            DefinitionKind.Vital => mapped.Vitals.Cast<object>().ToArray(),
-            DefinitionKind.EquipmentSlot => mapped.EquipmentSlots.Cast<object>().ToArray(),
-            DefinitionKind.ItemCategory => mapped.ItemCategories.Cast<object>().ToArray(),
-            DefinitionKind.DamageType => mapped.DamageTypes.Cast<object>().ToArray(),
-            DefinitionKind.Rarity => mapped.Rarities.Cast<object>().ToArray(),
-            DefinitionKind.Weather => mapped.Weathers.Cast<object>().ToArray(),
-            DefinitionKind.Variable => mapped.Variables.Cast<object>().ToArray(),
-            DefinitionKind.Status => mapped.Statuses.Cast<object>().ToArray(),
-            DefinitionKind.Spell => mapped.Spells.Cast<object>().ToArray(),
-            DefinitionKind.LootTable => mapped.LootTables.Cast<object>().ToArray(),
-            DefinitionKind.Event => mapped.Events.Cast<object>().ToArray(),
-            DefinitionKind.VisualEffect => mapped.VisualEffects.Cast<object>().ToArray(),
-            _ => [],
-        };
-        return values.Length == 1
-            ? values[0]
-            : throw new ContentToolException(
-                "content.definition.invalid",
-                "The definition fields did not produce exactly one definition.");
+        var found = diagnostics.ToImmutableSorted();
+        throw found.Any(static diagnostic => diagnostic.Code == CompileDiagnosticCodes.UnknownField)
+            ? new ContentToolException("content.field.unknown", string.Join(Environment.NewLine, found.Select(static diagnostic => diagnostic.Message)))
+            : Invalid(diagnostics);
     }
 
-    /// <summary>Writes one typed definition in its authoring JSON shape.</summary>
-    /// <param name="definition">The typed definition.</param>
-    /// <param name="effects">The effect registry that recognizes custom effects.</param>
-    /// <returns>The authoring JSON object.</returns>
     internal static JsonObject WriteDefinition(object definition, EffectRegistry effects)
     {
         ArgumentNullException.ThrowIfNull(definition);
@@ -128,11 +52,31 @@ internal static class ContentDocumentCodec
         return DefinitionJson.WriteOne(definition, effects);
     }
 
-    /// <summary>Parses a full rules document object.</summary>
-    /// <param name="fields">The rules fields, including <c>fallbackLocale</c> and every group.</param>
-    /// <param name="source">The diagnostic source label.</param>
-    /// <returns>The immutable rule set.</returns>
-    /// <exception cref="ContentToolException">The rules do not match the authoring schema.</exception>
+    private static DefinitionList ListOf(DefinitionKind kind) =>
+        DefinitionList.All.FirstOrDefault(list => list.RecordType.Name == kind + "Definition")
+        ?? throw new ContentToolException(
+            "content.kind.unknown",
+            FormattableString.Invariant($"'{kind}' is not a definition kind."));
+
+    // The reader refuses unknown names too, but a patch that removes a field never reaches it.
+    private static void RequireKnownNames(DefinitionList list, JsonObject fields, EffectRegistry? effects = null)
+    {
+        var known = FieldNames(list, effects);
+        foreach (var pair in fields)
+        {
+            if (!known.Contains(pair.Key, StringComparer.Ordinal))
+            {
+                throw new ContentToolException(
+                    "content.field.unknown",
+                    FormattableString.Invariant(
+                        $"The field '{pair.Key}' is not part of {list.Name}. Fields: {string.Join(", ", known.Order(StringComparer.Ordinal))}. Call describe_fields for details."));
+            }
+        }
+    }
+
+    private static string[] FieldNames(DefinitionList list, EffectRegistry? effects = null) =>
+        [.. ContentJson.Options(effects).GetTypeInfo(list.RecordType).Properties.Select(static property => property.Name)];
+
     internal static GameRules ParseRules(JsonObject fields, string source)
     {
         ArgumentNullException.ThrowIfNull(fields);
@@ -172,14 +116,8 @@ internal static class ContentDocumentCodec
     /// <summary>Returns the authoring field names accepted for a definition kind.</summary>
     /// <param name="kind">The definition kind.</param>
     /// <returns>The accepted camelCase top-level field names.</returns>
-    internal static IReadOnlyList<string> FieldsOf(DefinitionKind kind) =>
-        Shapes.TryGetValue(kind, out var shape)
-            ? [.. FieldsOf(shape.Dto).Keys]
-            : [];
+    internal static IReadOnlyList<string> FieldsOf(DefinitionKind kind) => FieldNames(ListOf(kind));
 
-    /// <summary>Applies a partial JSON object patch onto a target object.</summary>
-    /// <param name="target">The object to change.</param>
-    /// <param name="changes">The properties to set; a null value removes the property.</param>
     internal static void ApplyPatch(JsonObject target, JsonObject changes)
     {
         ArgumentNullException.ThrowIfNull(target);
@@ -209,18 +147,9 @@ internal static class ContentDocumentCodec
     internal static void RequireKnownPatch(DefinitionKind kind, JsonObject changes)
     {
         ArgumentNullException.ThrowIfNull(changes);
-        if (!Shapes.TryGetValue(kind, out var shape))
-        {
-            throw new ContentToolException(
-                "content.kind.unknown",
-                FormattableString.Invariant($"'{kind}' is not a definition kind."));
-        }
-
-        RequireKnownFields(shape.Dto, changes, kind.ToString().ToLowerInvariant());
+        RequireKnownNames(ListOf(kind), changes);
     }
 
-    /// <summary>Checks a rules patch contains only known top-level fields.</summary>
-    /// <param name="fields">The rules patch object to inspect.</param>
     internal static void RequireKnownRulesPatch(JsonObject fields)
     {
         ArgumentNullException.ThrowIfNull(fields);

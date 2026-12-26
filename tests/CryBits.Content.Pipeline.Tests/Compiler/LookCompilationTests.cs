@@ -61,7 +61,7 @@ public sealed class LookCompilationTests
                         "role": "hair",
                         "sheet": "{{LayerAssetId}}",
                         "order": 10,
-                        "tint": { "r": 255, "g": 140, "b": 90 },
+                        "tint": "#FF8C5A",
                         "directionOrder": [-1, 10, 10, 10]
                       }
                     ]

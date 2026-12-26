@@ -3,14 +3,10 @@
     {
       "id": "e2201000-0000-4000-8000-000000000001",
       "name": "spell.firebolt.name",
-      "castingVisual": "e27f0000-0000-4000-8000-000000000004",
-      "projectileVisual": "e27f0000-0000-4000-8000-000000000005",
-      "impactVisual": "e27f0000-0000-4000-8000-000000000002",
       "description": "spell.firebolt.description",
       "key": "firebolt",
       "icon": "aca1c9a4-08db-5d07-a829-77236222519f",
       "school": "fire",
-      "target": "enemy",
       "rangeTiles": 6,
       "manaCost": 8,
       "castTicks": 24,
@@ -24,12 +20,14 @@
       ],
       "projectileSpeed": 192,
       "projectileSprite": "9bb9b3b1-54e5-5e03-9950-2623d18128fc",
-      "castSound": "46ab9c1b-33cb-5dd1-b819-29688ae012d0"
+      "castSound": "46ab9c1b-33cb-5dd1-b819-29688ae012d0",
+      "castingVisual": "e27f0000-0000-4000-8000-000000000004",
+      "projectileVisual": "e27f0000-0000-4000-8000-000000000005",
+      "impactVisual": "e27f0000-0000-4000-8000-000000000002"
     },
     {
       "id": "e2201000-0000-4000-8000-000000000002",
       "name": "spell.mend.name",
-      "castingVisual": "e27f0000-0000-4000-8000-000000000007",
       "description": "spell.mend.description",
       "key": "mend",
       "icon": "df65a492-5e27-5829-83dc-9f73067044dc",
@@ -55,7 +53,8 @@
           "visual": "e27f0000-0000-4000-8000-000000000003"
         }
       ],
-      "castSound": "50d75906-68e9-51ca-be4c-341a34e85273"
+      "castSound": "50d75906-68e9-51ca-be4c-341a34e85273",
+      "castingVisual": "e27f0000-0000-4000-8000-000000000007"
     },
     {
       "id": "e2201000-0000-4000-8000-000000000003",
@@ -80,12 +79,10 @@
     {
       "id": "e2201000-0000-4000-8000-000000000004",
       "name": "spell.whirlwind.name",
-      "castVisual": "e27f0000-0000-4000-8000-000000000018",
       "description": "spell.whirlwind.description",
       "key": "whirlwind",
       "icon": "5f58d055-b5f5-506f-9cdc-3785a31fca5a",
       "school": "wind",
-      "target": "enemy",
       "rangeTiles": 0,
       "radiusTiles": 2,
       "manaCost": 14,
@@ -97,18 +94,16 @@
           "amount": 18
         }
       ],
-      "castSound": "ee3218d5-f2f4-5a04-b8f2-1b7da3147c05"
+      "castSound": "ee3218d5-f2f4-5a04-b8f2-1b7da3147c05",
+      "castVisual": "e27f0000-0000-4000-8000-000000000018"
     },
     {
       "id": "e2201000-0000-4000-8000-000000000009",
       "name": "spell.cyclops_slam.name",
-      "castingVisual": "e27f0000-0000-4000-8000-000000000004",
-      "impactVisual": "e27f0000-0000-4000-8000-000000000010",
       "description": "spell.cyclops_slam.description",
       "key": "cyclops_slam",
       "icon": "5f58d055-b5f5-506f-9cdc-3785a31fca5a",
       "school": "wind",
-      "target": "enemy",
       "rangeTiles": 0,
       "radiusTiles": 2,
       "manaCost": 10,
@@ -120,7 +115,9 @@
           "amount": 34
         }
       ],
-      "castSound": "ee3218d5-f2f4-5a04-b8f2-1b7da3147c05"
+      "castSound": "ee3218d5-f2f4-5a04-b8f2-1b7da3147c05",
+      "castingVisual": "e27f0000-0000-4000-8000-000000000004",
+      "impactVisual": "e27f0000-0000-4000-8000-000000000010"
     }
   ]
 }

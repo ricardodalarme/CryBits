@@ -55,7 +55,7 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     public string Faction { get; init; } = string.Empty;
 
     /// <summary>The factions whose NPCs it attacks on sight.</summary>
-    public ImmutableArray<string> Enemies { get; init; } = [];
+    public ImmutableArray<string> Enemies { get; init => field = ContentArrays.Normalize(value); } = [];
 
     /// <summary>How the NPC attacks, or <see langword="null"/> to hit the tile in front.</summary>
     public WeaponProfile? Weapon { get; init; }
@@ -177,5 +177,5 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     public NpcPresence Appears { get; init; }
 
     /// <summary>The spells this monster casts, tried in order.</summary>
-    public ImmutableArray<ContentId<SpellDefinition>> Spells { get; init; } = [];
+    public ImmutableArray<ContentId<SpellDefinition>> Spells { get; init => field = ContentArrays.Normalize(value); } = [];
 }

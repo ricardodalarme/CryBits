@@ -26,6 +26,14 @@ MyGame/
 One file per thing keeps Git diffs readable and avoids conflicts. Files carry a stable
 id, so renaming a file does not break references.
 
+## The record is the format
+
+A definition file is `{ "items": [ ... ] }`, and each entry is the C# record itself: the same
+names in camel case, ids as GUIDs, colours as `"#RRGGBB"`, flags as a list of names. A field at
+its default is not written, and an unknown field is an error that names it. Bundles hold the same
+JSON. So a new field is added to the record only; `ContentJson` reads and writes it, and
+`DefinitionList` is the one table of content types.
+
 ## From folder to game
 
 ```mermaid

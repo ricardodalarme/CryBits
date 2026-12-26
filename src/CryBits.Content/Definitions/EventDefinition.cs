@@ -178,13 +178,21 @@ public sealed record EventPage
 public abstract record EventCommand;
 
 /// <summary>Applies effects to the player, all together or not at all.</summary>
-public sealed record EffectsCommand(ImmutableArray<Effect> Effects) : EventCommand;
+public sealed record EffectsCommand(ImmutableArray<Effect> Effects) : EventCommand
+{
+    /// <summary>The effects, never a default array.</summary>
+    public ImmutableArray<Effect> Effects { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Effects);
+}
 
 /// <summary>Shows a line and waits for the player.</summary>
 public sealed record SayCommand(LocalizationKey Text) : EventCommand;
 
 /// <summary>Asks a question and runs the commands of the chosen answer.</summary>
-public sealed record ChoicesCommand(LocalizationKey Text, ImmutableArray<EventChoice> Choices) : EventCommand;
+public sealed record ChoicesCommand(LocalizationKey Text, ImmutableArray<EventChoice> Choices) : EventCommand
+{
+    /// <summary>The choices, never a default array.</summary>
+    public ImmutableArray<EventChoice> Choices { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Choices);
+}
 
 /// <summary>One answer to a <see cref="ChoicesCommand"/>.</summary>
 /// <param name="Text">What the player reads.</param>
@@ -193,13 +201,27 @@ public sealed record ChoicesCommand(LocalizationKey Text, ImmutableArray<EventCh
 public sealed record EventChoice(
     LocalizationKey Text,
     ImmutableArray<Condition> Conditions,
-    ImmutableArray<EventCommand> Commands);
+    ImmutableArray<EventCommand> Commands)
+{
+    /// <summary>The conditions, never a default array.</summary>
+    public ImmutableArray<Condition> Conditions { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Conditions);
+    /// <summary>The commands, never a default array.</summary>
+    public ImmutableArray<EventCommand> Commands { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Commands);
+}
 
 /// <summary>Runs one of two command lists.</summary>
 public sealed record IfCommand(
     ImmutableArray<Condition> Conditions,
     ImmutableArray<EventCommand> Then,
-    ImmutableArray<EventCommand> Else) : EventCommand;
+    ImmutableArray<EventCommand> Else) : EventCommand
+{
+    /// <summary>The conditions, never a default array.</summary>
+    public ImmutableArray<Condition> Conditions { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Conditions);
+    /// <summary>The then, never a default array.</summary>
+    public ImmutableArray<EventCommand> Then { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Then);
+    /// <summary>The else, never a default array.</summary>
+    public ImmutableArray<EventCommand> Else { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Else);
+}
 
 /// <summary>Pauses the event for a number of ticks.</summary>
 public sealed record WaitCommand(int Ticks) : EventCommand;
@@ -209,7 +231,11 @@ public sealed record EndCommand : EventCommand;
 
 /// <summary>Runs its commands over and over until a <see cref="BreakCommand"/> or the end of the event.</summary>
 /// <param name="Commands">The commands repeated.</param>
-public sealed record RepeatCommand(ImmutableArray<EventCommand> Commands) : EventCommand;
+public sealed record RepeatCommand(ImmutableArray<EventCommand> Commands) : EventCommand
+{
+    /// <summary>The commands, never a default array.</summary>
+    public ImmutableArray<EventCommand> Commands { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Commands);
+}
 
 /// <summary>
 /// Runs the commands of another event's first page here, so that what many events share is written once.
@@ -251,11 +277,11 @@ public sealed record WalkCommand(ContentId<NpcDefinition> Npc, Direction Directi
 /// Which way, or <see cref="Direction.None"/> to turn towards the other one: an NPC to the player, the player
 /// to the event.
 /// </param>
-public sealed record FaceCommand(ContentId<NpcDefinition> Npc, Direction Direction) : EventCommand;
+public sealed record FaceCommand(ContentId<NpcDefinition> Npc, Direction Direction = Direction.None) : EventCommand;
 
 /// <summary>Changes the music the player hears, until they leave the map. The event goes on.</summary>
 /// <param name="Music">A music asset, or empty for the map's own music again.</param>
-public sealed record MusicCommand(AssetId Music) : EventCommand;
+public sealed record MusicCommand(AssetId Music = default) : EventCommand;
 
 /// <summary>
 /// Brings NPCs next to the event, for everyone, until this copy of the event has that many of the kind
@@ -264,7 +290,7 @@ public sealed record MusicCommand(AssetId Music) : EventCommand;
 /// </summary>
 /// <param name="Npc">The kind of NPC.</param>
 /// <param name="Count">How many.</param>
-public sealed record SpawnNpcCommand(ContentId<NpcDefinition> Npc, int Count) : EventCommand
+public sealed record SpawnNpcCommand(ContentId<NpcDefinition> Npc, int Count = 1) : EventCommand
 {
     /// <summary>The most one command brings.</summary>
     public const int MaxCount = 8;
@@ -279,7 +305,7 @@ public sealed record RemoveNpcCommand(ContentId<NpcDefinition> Npc) : EventComma
 /// </summary>
 /// <param name="Npc">The kind of NPC.</param>
 /// <param name="Hidden">Whether it is hidden.</param>
-public sealed record HideNpcCommand(ContentId<NpcDefinition> Npc, bool Hidden) : EventCommand;
+public sealed record HideNpcCommand(ContentId<NpcDefinition> Npc, bool Hidden = true) : EventCommand;
 
 /// <summary>
 /// Gives the character another of the looks their class offers. A look of another class changes nothing.
@@ -289,7 +315,7 @@ public sealed record LookCommand(ContentId<LookDefinition> Look) : EventCommand;
 
 /// <summary>Sets the words shown under the character's name, or takes them away.</summary>
 /// <param name="Title">The words, or an empty key for no title.</param>
-public sealed record TitleCommand(LocalizationKey Title) : EventCommand
+public sealed record TitleCommand(LocalizationKey Title = default) : EventCommand
 {
     /// <summary>The most characters of a title that are drawn.</summary>
     public const int MaxLength = 32;
@@ -305,7 +331,7 @@ public sealed record NameColorCommand(LookTint? Color) : EventCommand;
 /// </summary>
 /// <param name="Quest">The quest.</param>
 /// <param name="Finish">Whether it is handed in instead of given.</param>
-public sealed record QuestCommand(ContentId<QuestDefinition> Quest, bool Finish) : EventCommand;
+public sealed record QuestCommand(ContentId<QuestDefinition> Quest, bool Finish = false) : EventCommand;
 
 /// <summary>Shows a visual effect at a place, for everyone who can see it. The event goes on.</summary>
 /// <param name="Visual">The effect.</param>
@@ -313,5 +339,5 @@ public sealed record QuestCommand(ContentId<QuestDefinition> Quest, bool Finish)
 /// <param name="Npc">Otherwise the kind of NPC it plays on, or empty for the player.</param>
 public sealed record VisualCommand(
     ContentId<VisualEffectDefinition> Visual,
-    bool AtEvent,
-    ContentId<NpcDefinition> Npc) : EventCommand;
+    bool AtEvent = false,
+    ContentId<NpcDefinition> Npc = default) : EventCommand;

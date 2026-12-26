@@ -53,7 +53,7 @@ public sealed record NpcPlacement
     public int Weight { get; init; } = 1;
 
     /// <summary>More kinds that appear here besides <see cref="Npc"/>.</summary>
-    public ImmutableArray<SpawnChoice> Others { get; init; } = [];
+    public ImmutableArray<SpawnChoice> Others { get; init => field = ContentArrays.Normalize(value); } = [];
 
     /// <summary>The most NPCs alive at any time of day.</summary>
     public int Slots => Math.Max(Count, NightCount ?? Count);

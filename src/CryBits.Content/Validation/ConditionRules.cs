@@ -16,25 +16,48 @@ internal static class ConditionRules
         ValidationContext context,
         ImmutableArray<Condition> conditions,
         string source,
-        string field)
+        string field) =>
+        Validate(context, conditions, source, field, depth: 0);
+
+    private static void Validate(
+        ValidationContext context,
+        ImmutableArray<Condition> conditions,
+        string source,
+        string field,
+        int depth)
     {
         if (conditions.IsDefaultOrEmpty)
         {
             return;
         }
 
+        if (conditions.Length > ConditionLimits.MaxConditionsPerList)
+        {
+            context.Error(
+                ValidationCodes.InvalidCondition,
+                FormattableString.Invariant(
+                    $"The list at '{field}' holds more than {ConditionLimits.MaxConditionsPerList} conditions."),
+                source);
+        }
+
         for (var index = 0; index < conditions.Length; index++)
         {
-            Validate(context, conditions[index], source, FormattableString.Invariant($"{field}[{index}]"));
+            Validate(context, conditions[index], source, FormattableString.Invariant($"{field}[{index}]"), depth);
         }
     }
 
-    private static void Validate(ValidationContext context, Condition condition, string source, string field)
+    private static void Validate(ValidationContext context, Condition condition, string source, string field, int depth)
     {
         void Error(string problem) => context.Error(
             ValidationCodes.InvalidCondition,
             FormattableString.Invariant($"The condition at '{field}' {problem}"),
             source);
+
+        if (depth > ConditionLimits.MaxDepth)
+        {
+            Error(FormattableString.Invariant($"is nested more than {ConditionLimits.MaxDepth} deep."));
+            return;
+        }
 
         switch (condition)
         {
@@ -52,6 +75,19 @@ internal static class ConditionRules
                 break;
             case MapCondition value when !context.TryGetMap(value.Map, out _):
                 Error("needs a map: pick one that exists.");
+                break;
+            case VariableCondition value when !VariableDefinition.IsValidKey(value.Key)
+                || (value.OtherKey is not null && !VariableDefinition.IsValidKey(value.OtherKey)):
+                Error("needs a variable key: lowercase letters, digits, underscores, or dots.");
+                break;
+            case HasItemCondition { Amount: < 1 }:
+                Error("needs an amount of at least 1.");
+                break;
+            case FreeBagSlotsCondition { Slots: < 1 }:
+                Error("needs at least 1 free slot.");
+                break;
+            case ChanceCondition { Percent: < 0 or > 100 }:
+                Error("needs a chance from 0 to 100.");
                 break;
             case StatCondition value:
                 Formula(value.StatKey);
@@ -72,13 +108,13 @@ internal static class ConditionRules
 
                 break;
             case AllCondition value:
-                Validate(context, value.Conditions, source, field + ".conditions");
+                Validate(context, value.Conditions, source, field + ".conditions", depth + 1);
                 break;
             case AnyCondition value:
-                Validate(context, value.Conditions, source, field + ".conditions");
+                Validate(context, value.Conditions, source, field + ".conditions", depth + 1);
                 break;
             case NoneCondition value:
-                Validate(context, value.Conditions, source, field + ".conditions");
+                Validate(context, value.Conditions, source, field + ".conditions", depth + 1);
                 break;
         }
 

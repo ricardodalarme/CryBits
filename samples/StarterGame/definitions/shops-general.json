@@ -3,8 +3,6 @@
     {
       "id": "6e59382d-8571-5f3e-91b4-c575f9830764",
       "name": "shop.general.name",
-      "openHour": 8,
-      "closeHour": 19,
       "description": "shop.general.description",
       "items": [
         {
@@ -142,7 +140,9 @@
           "buyPrice": 60,
           "sellPrice": 30
         }
-      ]
+      ],
+      "openHour": 8,
+      "closeHour": 19
     }
   ]
 }

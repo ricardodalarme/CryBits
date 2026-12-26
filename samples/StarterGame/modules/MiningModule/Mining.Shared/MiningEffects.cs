@@ -16,14 +16,3 @@ public static class MiningEffects
     /// <summary>The JSON discriminator of <see cref="KnockbackEffect"/>.</summary>
     public const string KnockbackType = "mygame.knockback";
 }
-
-/// <summary>Serializes <see cref="KnockbackEffect"/> for authoring, bundles, and the editor.</summary>
-public sealed class KnockbackCodec : IEffectCodec<KnockbackEffect>
-{
-    /// <inheritdoc />
-    public EffectFields WriteFields(KnockbackEffect effect) =>
-        new EffectFieldsBuilder().AddInt("tiles", effect.Tiles).Build();
-
-    /// <inheritdoc />
-    public KnockbackEffect ReadFields(EffectFields fields) => new(fields.GetInt("tiles"));
-}

@@ -108,15 +108,18 @@ public sealed class GameBuilder
     /// </summary>
     /// <typeparam name="TEffect">The effect record type.</typeparam>
     /// <param name="name">The <c>type</c> content files write, such as <c>mygame.knockback</c>.</param>
-    /// <param name="codec">Converts the effect to and from its fields.</param>
-    public GameBuilder AddEffect<TEffect>(string name, IEffectCodec<TEffect> codec)
+    /// <remarks>
+    /// The record is the format: content files and the built game hold its constructor parameters and public
+    /// <c>init</c> properties, in camel case, and anything else is not kept.
+    /// </remarks>
+    public GameBuilder AddEffect<TEffect>(string name)
         where TEffect : Effect
     {
         ThrowIfBuilt();
         ModuleNames.Check("effect", name, CurrentModule);
         try
         {
-            _effects = _effects.Register(name, codec);
+            _effects = _effects.Register<TEffect>(name);
         }
         catch (ArgumentException exception)
         {

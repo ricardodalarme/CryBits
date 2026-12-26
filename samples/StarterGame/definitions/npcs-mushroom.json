@@ -4,6 +4,19 @@
       "id": "1aee0ac1-78b2-5f87-9374-312a57070fe6",
       "name": "npc.mushroom.name",
       "description": "npc.mushroom.description",
+      "rules": [
+        {
+          "when": "allyHurt",
+          "value": 70,
+          "do": "healAlly",
+          "spell": "e2201000-0000-4000-8000-000000000002",
+          "cooldownSeconds": 4
+        },
+        {
+          "when": "fighting"
+        }
+      ],
+      "leashTiles": 14,
       "sprite": "8a3140b8-5f41-548a-945f-59463de92b59",
       "behavior": "aggressive",
       "stats": {
@@ -45,21 +58,7 @@
       "lootTables": [
         "10070000-0000-4000-8000-000000000001"
       ],
-      "respawnSeconds": 30,
-      "leashTiles": 14,
-      "rules": [
-        {
-          "when": "allyHurt",
-          "do": "healAlly",
-          "value": 70,
-          "spell": "e2201000-0000-4000-8000-000000000002",
-          "cooldownSeconds": 4
-        },
-        {
-          "when": "fighting",
-          "do": "attack"
-        }
-      ]
+      "respawnSeconds": 30
     }
   ]
 }

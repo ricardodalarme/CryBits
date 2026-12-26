@@ -128,7 +128,7 @@ internal static class AuthoringJson
     /// <param name="source">The diagnostic source.</param>
     /// <param name="diagnostics">The compile diagnostic bag.</param>
     /// <returns><see langword="true"/> when the bytes are syntactically valid JSON.</returns>
-    private static bool HasValidSyntax(
+    internal static bool HasValidSyntax(
         byte[] bytes,
         string source,
         CompileDiagnosticBag diagnostics)

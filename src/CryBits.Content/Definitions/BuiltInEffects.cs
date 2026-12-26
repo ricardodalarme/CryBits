@@ -5,7 +5,7 @@ namespace CryBits.Content.Definitions;
 
 /// <summary>Lowers a target's hit points by <see cref="Amount"/> and stops at zero.</summary>
 /// <param name="Amount">The hit points to remove; must be positive.</param>
-public sealed record DamageEffect(int Amount) : Effect
+public sealed record DamageEffect(int Amount = 0) : Effect
 {
     /// <summary>
     /// Gets the damage type that decides which resistance, weakness or immunity of the target applies, or
@@ -19,7 +19,7 @@ public sealed record DamageEffect(int Amount) : Effect
 
 /// <summary>Restores a target's hit points by <see cref="Amount"/> up to its maximum.</summary>
 /// <param name="Amount">The hit points to restore; must be positive.</param>
-public sealed record HealEffect(int Amount) : Effect
+public sealed record HealEffect(int Amount = 0) : Effect
 {
     /// <inheritdoc />
     public override string Type => EffectTypes.Heal;
@@ -28,7 +28,7 @@ public sealed record HealEffect(int Amount) : Effect
 /// <summary>Changes one vital pool of a target by a signed amount and clamps it into its bounds.</summary>
 /// <param name="Vital">The vital pool the effect changes.</param>
 /// <param name="Amount">The signed change; positive restores, negative drains.</param>
-public sealed record ChangeVitalEffect(VitalKind Vital, int Amount) : Effect
+public sealed record ChangeVitalEffect(VitalKind Vital, int Amount = 0) : Effect
 {
     /// <inheritdoc />
     public override string Type => EffectTypes.ChangeVital;
@@ -90,7 +90,7 @@ public sealed record ApplyStatusEffect(string Status, int DurationTicks) : Effec
 /// <summary>Removes a named status (or all statuses of a <see cref="Category"/>) from a target.</summary>
 /// <param name="Status">The status key to remove, or empty when removing by <paramref name="Category"/>.</param>
 /// <param name="Category">Optional status category to remove (e.g. <see cref="StatusCategory.Poison"/>).</param>
-public sealed record RemoveStatusEffect(string Status, StatusCategory Category = StatusCategory.None) : Effect
+public sealed record RemoveStatusEffect(string Status = "", StatusCategory Category = StatusCategory.None) : Effect
 {
     /// <inheritdoc />
     public override string Type => EffectTypes.RemoveStatus;
@@ -139,7 +139,7 @@ public sealed record FullRestoreEffect() : Effect
 /// <summary>Damages a target and heals the applying source for <see cref="HealPercent"/>% of actual damage dealt.</summary>
 /// <param name="Amount">The base hit points to remove (may be overridden by <see cref="Effect.AmountFormula"/>).</param>
 /// <param name="HealPercent">Percentage (0..200) of actual damage dealt returned to the source as healing.</param>
-public sealed record DrainEffect(int Amount, int HealPercent = 100) : Effect
+public sealed record DrainEffect(int Amount = 0, int HealPercent = 100) : Effect
 {
     /// <inheritdoc />
     public override string Type => EffectTypes.Drain;

@@ -13,8 +13,7 @@
           "sourceY": 0,
           "width": 16,
           "height": 16,
-          "blocked": false,
-          "flags": []
+          "blocked": false
         },
         {
           "index": 1,
@@ -22,8 +21,7 @@
           "sourceY": 0,
           "width": 16,
           "height": 16,
-          "blocked": false,
-          "flags": []
+          "blocked": false
         },
         {
           "index": 2,
@@ -31,8 +29,7 @@
           "sourceY": 0,
           "width": 16,
           "height": 16,
-          "blocked": false,
-          "flags": []
+          "blocked": false
         },
         {
           "index": 3,
@@ -40,8 +37,7 @@
           "sourceY": 0,
           "width": 16,
           "height": 16,
-          "blocked": false,
-          "flags": []
+          "blocked": false
         },
         {
           "index": 4,
@@ -49,8 +45,7 @@
           "sourceY": 0,
           "width": 16,
           "height": 16,
-          "blocked": true,
-          "flags": []
+          "blocked": true
         },
         {
           "index": 5,
@@ -58,8 +53,7 @@
           "sourceY": 0,
           "width": 16,
           "height": 16,
-          "blocked": true,
-          "flags": []
+          "blocked": true
         },
         {
           "index": 6,
@@ -67,8 +61,7 @@
           "sourceY": 0,
           "width": 16,
           "height": 16,
-          "blocked": true,
-          "flags": []
+          "blocked": true
         },
         {
           "index": 7,
@@ -76,8 +69,7 @@
           "sourceY": 0,
           "width": 16,
           "height": 16,
-          "blocked": true,
-          "flags": []
+          "blocked": true
         },
         {
           "index": 14,
@@ -85,8 +77,7 @@
           "sourceY": 16,
           "width": 16,
           "height": 16,
-          "blocked": true,
-          "flags": []
+          "blocked": true
         },
         {
           "index": 15,
@@ -94,8 +85,7 @@
           "sourceY": 16,
           "width": 16,
           "height": 16,
-          "blocked": true,
-          "flags": []
+          "blocked": true
         },
         {
           "index": 16,
@@ -103,8 +93,7 @@
           "sourceY": 32,
           "width": 16,
           "height": 16,
-          "blocked": true,
-          "flags": []
+          "blocked": true
         },
         {
           "index": 17,
@@ -112,8 +101,7 @@
           "sourceY": 32,
           "width": 16,
           "height": 16,
-          "blocked": true,
-          "flags": []
+          "blocked": true
         },
         {
           "index": 18,
@@ -121,8 +109,7 @@
           "sourceY": 32,
           "width": 16,
           "height": 16,
-          "blocked": true,
-          "flags": []
+          "blocked": true
         },
         {
           "index": 19,
@@ -130,8 +117,7 @@
           "sourceY": 32,
           "width": 16,
           "height": 16,
-          "blocked": true,
-          "flags": []
+          "blocked": true
         },
         {
           "index": 20,
@@ -139,8 +125,7 @@
           "sourceY": 32,
           "width": 16,
           "height": 16,
-          "blocked": true,
-          "flags": []
+          "blocked": true
         },
         {
           "index": 21,
@@ -148,8 +133,7 @@
           "sourceY": 32,
           "width": 16,
           "height": 16,
-          "blocked": true,
-          "flags": []
+          "blocked": true
         },
         {
           "index": 24,
@@ -157,8 +141,7 @@
           "sourceY": 48,
           "width": 16,
           "height": 16,
-          "blocked": true,
-          "flags": []
+          "blocked": true
         },
         {
           "index": 25,
@@ -166,8 +149,7 @@
           "sourceY": 48,
           "width": 16,
           "height": 16,
-          "blocked": true,
-          "flags": []
+          "blocked": true
         },
         {
           "index": 26,
@@ -175,8 +157,7 @@
           "sourceY": 48,
           "width": 16,
           "height": 16,
-          "blocked": true,
-          "flags": []
+          "blocked": true
         },
         {
           "index": 32,
@@ -184,8 +165,7 @@
           "sourceY": 64,
           "width": 16,
           "height": 16,
-          "blocked": true,
-          "flags": []
+          "blocked": true
         },
         {
           "index": 33,
@@ -193,8 +173,7 @@
           "sourceY": 64,
           "width": 16,
           "height": 16,
-          "blocked": true,
-          "flags": []
+          "blocked": true
         },
         {
           "index": 34,
@@ -202,8 +181,7 @@
           "sourceY": 64,
           "width": 16,
           "height": 16,
-          "blocked": true,
-          "flags": []
+          "blocked": true
         }
       ]
     }

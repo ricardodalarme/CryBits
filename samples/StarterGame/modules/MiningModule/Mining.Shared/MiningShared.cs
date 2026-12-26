@@ -70,5 +70,5 @@ public sealed class MiningShared : IGameModule
         .AddComponent<OreNode>()
         .AddCommand<Mine>()
         .AddEvent<Mined>()
-        .AddEffect(MiningEffects.KnockbackType, new KnockbackCodec());
+        .AddEffect<KnockbackEffect>(MiningEffects.KnockbackType);
 }

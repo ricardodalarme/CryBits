@@ -2,10 +2,6 @@
   "items": [
     {
       "id": "0b1de99b-9414-59df-a0c0-9fbb9833456c",
-      "weapon": {
-        "swingVisual": "e27f0000-0000-4000-8000-000000000011",
-        "impactVisual": "e27f0000-0000-4000-8000-000000000008"
-      },
       "name": "item.short_sword.name",
       "description": "item.short_sword.description",
       "icon": "659edf78-a182-54fe-b05c-b23b56f1301e",
@@ -13,15 +9,18 @@
       "stackable": false,
       "maxStack": 1,
       "equipSlot": "weapon",
+      "category": "f4000000-0000-4000-8000-000000000002",
       "price": 60,
-      "potionExperience": 0,
       "modifiers": [
         {
           "kind": "strength",
           "amount": 4
         }
       ],
-      "effects": [],
+      "weapon": {
+        "swingVisual": "e27f0000-0000-4000-8000-000000000011",
+        "impactVisual": "e27f0000-0000-4000-8000-000000000008"
+      },
       "appearance": {
         "addLayers": [
           {
@@ -36,8 +35,7 @@
             ]
           }
         ]
-      },
-      "category": "f4000000-0000-4000-8000-000000000002"
+      }
     },
     {
       "id": "370b1b46-ed73-540c-a441-50fc42345aa1",
@@ -49,7 +47,6 @@
       "maxStack": 1,
       "equipSlot": "weapon",
       "price": 60,
-      "potionExperience": 0,
       "modifiers": [
         {
           "kind": "strength",
@@ -60,7 +57,6 @@
           "amount": 2
         }
       ],
-      "effects": [],
       "appearance": {
         "addLayers": [
           {
@@ -86,8 +82,9 @@
       "stackable": false,
       "maxStack": 1,
       "equipSlot": "weapon",
+      "category": "f4000000-0000-4000-8000-000000000001",
+      "damageType": "f5000000-0000-4000-8000-000000000001",
       "price": 40,
-      "potionExperience": 0,
       "modifiers": [
         {
           "kind": "strength",
@@ -98,30 +95,22 @@
           "amount": 2
         }
       ],
-      "effects": [],
       "appearance": {
         "addLayers": [
           {
             "role": "weapon",
             "sheet": "a1000000-0000-4000-8000-000000000004",
+            "tint": "#B48C5A",
             "order": 100,
             "directionOrder": [
               -1,
               100,
               100,
               100
-            ],
-            "tint": {
-              "r": 180,
-              "g": 140,
-              "b": 90,
-              "a": 255
-            }
+            ]
           }
         ]
-      },
-      "damageType": "f5000000-0000-4000-8000-000000000001",
-      "category": "f4000000-0000-4000-8000-000000000001"
+      }
     },
     {
       "id": "64492d42-68c4-54ae-8dcf-341458fdc461",
@@ -133,7 +122,6 @@
       "maxStack": 1,
       "equipSlot": "weapon",
       "price": 150,
-      "potionExperience": 0,
       "modifiers": [
         {
           "kind": "strength",
@@ -144,17 +132,13 @@
           "amount": -1
         }
       ],
-      "effects": [],
       "weapon": {
-        "swingVisual": "e27f0000-0000-4000-8000-000000000011",
-        "impactVisual": "e27f0000-0000-4000-8000-000000000008",
         "shape": "circle",
-        "rangeTiles": 1,
         "attackTicks": 39,
         "maxTargets": 3,
-        "damagePercent": 100,
-        "projectileSpeed": 0,
-        "swingSound": "53e7c6b4-ecdd-5174-beaf-4eab2236af16"
+        "swingSound": "53e7c6b4-ecdd-5174-beaf-4eab2236af16",
+        "swingVisual": "e27f0000-0000-4000-8000-000000000011",
+        "impactVisual": "e27f0000-0000-4000-8000-000000000008"
       }
     },
     {
@@ -167,24 +151,19 @@
       "maxStack": 1,
       "equipSlot": "weapon",
       "price": 320,
-      "potionExperience": 0,
       "modifiers": [
         {
           "kind": "strength",
           "amount": 11
         }
       ],
-      "effects": [],
       "weapon": {
-        "swingVisual": "e27f0000-0000-4000-8000-000000000011",
-        "impactVisual": "e27f0000-0000-4000-8000-000000000008",
         "shape": "line",
         "rangeTiles": 2,
         "attackTicks": 27,
-        "maxTargets": 0,
-        "damagePercent": 100,
-        "projectileSpeed": 0,
-        "swingSound": "2f610397-d488-53e0-96b2-e6e454b00020"
+        "swingSound": "2f610397-d488-53e0-96b2-e6e454b00020",
+        "swingVisual": "e27f0000-0000-4000-8000-000000000011",
+        "impactVisual": "e27f0000-0000-4000-8000-000000000008"
       }
     },
     {
@@ -197,7 +176,6 @@
       "maxStack": 1,
       "equipSlot": "weapon",
       "price": 900,
-      "potionExperience": 0,
       "modifiers": [
         {
           "kind": "strength",
@@ -207,8 +185,7 @@
           "kind": "endurance",
           "amount": 3
         }
-      ],
-      "effects": []
+      ]
     },
     {
       "id": "b65ed617-5043-5711-bf2a-c1b82e870e4e",
@@ -220,26 +197,19 @@
       "maxStack": 1,
       "equipSlot": "armor",
       "price": 90,
-      "potionExperience": 0,
       "modifiers": [
         {
           "kind": "endurance",
           "amount": 5
         }
       ],
-      "effects": [],
       "appearance": {
         "addLayers": [
           {
             "role": "armor",
             "sheet": "a1000000-0000-4000-8000-000000000006",
-            "order": 20,
-            "tint": {
-              "r": 210,
-              "g": 170,
-              "b": 130,
-              "a": 255
-            }
+            "tint": "#D2AA82",
+            "order": 20
           }
         ]
       }
@@ -254,26 +224,19 @@
       "maxStack": 1,
       "equipSlot": "armor",
       "price": 260,
-      "potionExperience": 0,
       "modifiers": [
         {
           "kind": "endurance",
           "amount": 11
         }
       ],
-      "effects": [],
       "appearance": {
         "addLayers": [
           {
             "role": "armor",
             "sheet": "a1000000-0000-4000-8000-000000000006",
-            "order": 20,
-            "tint": {
-              "r": 190,
-              "g": 200,
-              "b": 215,
-              "a": 255
-            }
+            "tint": "#BEC8D7",
+            "order": 20
           }
         ]
       }
@@ -288,24 +251,22 @@
       "maxStack": 1,
       "equipSlot": "helmet",
       "price": 120,
-      "potionExperience": 0,
       "modifiers": [
         {
           "kind": "endurance",
           "amount": 4
         }
       ],
-      "effects": [],
       "appearance": {
-        "hideRoles": [
-          "hair"
-        ],
         "addLayers": [
           {
             "role": "helmet",
             "sheet": "a1000000-0000-4000-8000-000000000007",
             "order": 30
           }
+        ],
+        "hideRoles": [
+          "hair"
         ]
       }
     },
@@ -319,14 +280,12 @@
       "maxStack": 1,
       "equipSlot": "shield",
       "price": 80,
-      "potionExperience": 0,
       "modifiers": [
         {
           "kind": "endurance",
           "amount": 4
         }
-      ],
-      "effects": []
+      ]
     },
     {
       "id": "793856f6-632c-5b53-842e-e98c7d1d3803",
@@ -338,7 +297,6 @@
       "maxStack": 1,
       "equipSlot": "boots",
       "price": 110,
-      "potionExperience": 0,
       "modifiers": [
         {
           "kind": "agility",
@@ -348,8 +306,7 @@
           "kind": "endurance",
           "amount": 1
         }
-      ],
-      "effects": []
+      ]
     },
     {
       "id": "49a592a2-2d43-5519-b39a-cf071ff6d71d",
@@ -360,8 +317,8 @@
       "stackable": false,
       "maxStack": 1,
       "equipSlot": "accessory",
+      "rarity": "f6000000-0000-4000-8000-000000000003",
       "price": 600,
-      "potionExperience": 0,
       "modifiers": [
         {
           "kind": "strength",
@@ -371,9 +328,7 @@
           "kind": "endurance",
           "amount": 4
         }
-      ],
-      "effects": [],
-      "rarity": "f6000000-0000-4000-8000-000000000003"
+      ]
     },
     {
       "id": "f7000000-0000-4000-8000-000000000001",
@@ -387,15 +342,12 @@
       "category": "f4000000-0000-4000-8000-000000000003",
       "rarity": "f6000000-0000-4000-8000-000000000002",
       "price": 80,
-      "potionExperience": 0,
-      "modifiers": [],
       "statModifiers": [
         {
-          "stat": "luck",
+          "statKey": "luck",
           "amount": 2
         }
-      ],
-      "effects": []
+      ]
     },
     {
       "id": "f7000000-0000-4000-8000-000000000002",
@@ -409,15 +361,13 @@
       "category": "f4000000-0000-4000-8000-000000000003",
       "rarity": "f6000000-0000-4000-8000-000000000003",
       "price": 140,
-      "potionExperience": 0,
-      "modifiers": [],
       "statModifiers": [
         {
-          "stat": "luck",
+          "statKey": "luck",
           "amount": 3
         },
         {
-          "stat": "stamina",
+          "statKey": "stamina",
           "amount": 10
         }
       ],
@@ -426,8 +376,7 @@
           "type": "f5000000-0000-4000-8000-000000000001",
           "perMille": 500
         }
-      ],
-      "effects": []
+      ]
     },
     {
       "id": "f9100000-0000-4000-8000-000000000001",
@@ -438,8 +387,8 @@
       "stackable": false,
       "maxStack": 1,
       "equipSlot": "weapon",
+      "category": "f4000000-0000-4000-8000-000000000002",
       "price": 45,
-      "potionExperience": 0,
       "modifiers": [
         {
           "kind": "strength",
@@ -450,19 +399,14 @@
           "amount": 3
         }
       ],
-      "effects": [],
       "weapon": {
-        "swingVisual": "e27f0000-0000-4000-8000-000000000011",
-        "impactVisual": "e27f0000-0000-4000-8000-000000000008",
-        "shape": "arc",
-        "rangeTiles": 1,
         "attackTicks": 11,
         "maxTargets": 1,
         "damagePercent": 60,
-        "projectileSpeed": 0,
-        "swingSound": "411dc921-f2a0-57b4-b418-c1e12b33a022"
+        "swingSound": "411dc921-f2a0-57b4-b418-c1e12b33a022",
+        "swingVisual": "e27f0000-0000-4000-8000-000000000011",
+        "impactVisual": "e27f0000-0000-4000-8000-000000000008"
       },
-      "category": "f4000000-0000-4000-8000-000000000002",
       "appearance": {
         "addLayers": [
           {
@@ -489,7 +433,6 @@
       "maxStack": 1,
       "equipSlot": "weapon",
       "price": 90,
-      "potionExperience": 0,
       "modifiers": [
         {
           "kind": "strength",
@@ -500,16 +443,15 @@
           "amount": 1
         }
       ],
-      "effects": [],
       "weapon": {
-        "impactVisual": "e27f0000-0000-4000-8000-000000000009",
         "shape": "projectile",
         "rangeTiles": 7,
         "attackTicks": 33,
         "maxTargets": 1,
         "damagePercent": 80,
         "projectileSpeed": 384,
-        "swingSound": "2d9fd163-9dfa-5ada-b52d-c40bfcffe457"
+        "swingSound": "2d9fd163-9dfa-5ada-b52d-c40bfcffe457",
+        "impactVisual": "e27f0000-0000-4000-8000-000000000009"
       }
     }
   ]

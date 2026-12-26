@@ -7,14 +7,13 @@
           "key": "offer",
           "text": "dialogue.elder.offer",
           "when": {
-            "quest": "c0de0000-0000-4000-8000-000000000001",
-            "is": "available"
+            "quest": "c0de0000-0000-4000-8000-000000000001"
           },
           "choices": [
             {
               "text": "dialogue.elder.accept",
-              "startsQuest": "c0de0000-0000-4000-8000-000000000001",
-              "next": "accepted"
+              "next": "accepted",
+              "startsQuest": "c0de0000-0000-4000-8000-000000000001"
             },
             {
               "text": "dialogue.elder.decline"
@@ -44,8 +43,7 @@
                 },
                 {
                   "type": "set_variable",
-                  "key": "whirlwind_taught",
-                  "value": 1
+                  "key": "whirlwind_taught"
                 }
               ]
             }
@@ -87,8 +85,7 @@
                 },
                 {
                   "type": "set_variable",
-                  "key": "whirlwind_taught",
-                  "value": 1
+                  "key": "whirlwind_taught"
                 }
               ]
             }
@@ -104,8 +101,8 @@
           "choices": [
             {
               "text": "dialogue.elder.finish",
-              "finishesQuest": "c0de0000-0000-4000-8000-000000000001",
-              "next": "finished"
+              "next": "finished",
+              "finishesQuest": "c0de0000-0000-4000-8000-000000000001"
             },
             {
               "text": "dialogue.elder.decline"
@@ -148,8 +145,7 @@
                 },
                 {
                   "type": "set_variable",
-                  "key": "whirlwind_taught",
-                  "value": 1
+                  "key": "whirlwind_taught"
                 }
               ]
             }
@@ -200,14 +196,13 @@
                 },
                 {
                   "type": "level",
-                  "value": 10,
-                  "message": "dialogue.elder.paladin_level"
+                  "value": 10
                 }
               ],
               "effects": [
                 {
                   "type": "change_class",
-                  "class": "7c3f2a10-5d4e-4b8a-9c11-2e6f0a1b2c3d"
+                  "classId": "7c3f2a10-5d4e-4b8a-9c11-2e6f0a1b2c3d"
                 }
               ]
             },
@@ -216,9 +211,7 @@
               "conditions": [
                 {
                   "type": "has_item",
-                  "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
-                  "value": 20,
-                  "message": "dialogue.elder.forget_price"
+                  "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3"
                 }
               ],
               "effects": [

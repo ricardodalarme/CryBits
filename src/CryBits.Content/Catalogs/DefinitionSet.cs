@@ -160,78 +160,18 @@ public sealed record DefinitionSet
         return this with { ModuleCatalogByType = ModuleCatalogByType.SetItem(catalog.DefinitionType, catalog) };
     }
 
-    private static bool IsBuiltInType(Type type) =>
-        type == typeof(ClassDefinition) ||
-        type == typeof(ItemDefinition) ||
-        type == typeof(NpcDefinition) ||
-        type == typeof(ShopDefinition) ||
-        type == typeof(TilesetDefinition) ||
-        type == typeof(DialogueDefinition) ||
-        type == typeof(QuestDefinition) ||
-        type == typeof(StatDefinition) ||
-        type == typeof(VitalDefinition) ||
-        type == typeof(EquipmentSlotDefinition) ||
-        type == typeof(ItemCategoryDefinition) ||
-        type == typeof(DamageTypeDefinition) ||
-        type == typeof(RarityDefinition) ||
-        type == typeof(WeatherDefinition) ||
-        type == typeof(VariableDefinition) ||
-        type == typeof(StatusDefinition) ||
-        type == typeof(SpellDefinition) ||
-        type == typeof(LootTableDefinition) ||
-        type == typeof(EventDefinition) ||
-        type == typeof(VisualEffectDefinition);
+    private static bool IsBuiltInType(Type type) => DefinitionList.Holding(type) is not null;
 
-    /// <summary>Whether an id exists; <see langword="null"/> when the set has no catalog of the type.</summary>
     internal bool? Knows(Type definitionType, Guid id)
     {
         IDefinitionCatalog? catalog =
-            definitionType == typeof(ClassDefinition) ? Classes
-            : definitionType == typeof(ItemDefinition) ? Items
-            : definitionType == typeof(NpcDefinition) ? Npcs
-            : definitionType == typeof(ShopDefinition) ? Shops
-            : definitionType == typeof(TilesetDefinition) ? Tilesets
-            : definitionType == typeof(DialogueDefinition) ? Dialogues
-            : definitionType == typeof(QuestDefinition) ? Quests
-            : definitionType == typeof(StatDefinition) ? Stats
-            : definitionType == typeof(VitalDefinition) ? Vitals
-            : definitionType == typeof(EquipmentSlotDefinition) ? EquipmentSlots
-            : definitionType == typeof(ItemCategoryDefinition) ? ItemCategories
-            : definitionType == typeof(DamageTypeDefinition) ? DamageTypes
-            : definitionType == typeof(RarityDefinition) ? Rarities
-            : definitionType == typeof(WeatherDefinition) ? Weathers
-            : definitionType == typeof(VariableDefinition) ? Variables
-            : definitionType == typeof(StatusDefinition) ? Statuses
-            : definitionType == typeof(SpellDefinition) ? Spells
-            : definitionType == typeof(LootTableDefinition) ? LootTables
-            : definitionType == typeof(EventDefinition) ? Events
-            : definitionType == typeof(VisualEffectDefinition) ? VisualEffects
-            : GetModuleCatalog(definitionType);
+            DefinitionList.Holding(definitionType)?.Catalog(this) ?? GetModuleCatalog(definitionType);
         return catalog?.Contains(id);
     }
 
     private DefinitionCatalog<T>? BuiltIn<T>()
         where T : Definition<T> =>
-        (object)Classes as DefinitionCatalog<T>
-        ?? (object)Items as DefinitionCatalog<T>
-        ?? (object)Npcs as DefinitionCatalog<T>
-        ?? (object)Shops as DefinitionCatalog<T>
-        ?? (object)Tilesets as DefinitionCatalog<T>
-        ?? (object)Dialogues as DefinitionCatalog<T>
-        ?? (object)Quests as DefinitionCatalog<T>
-        ?? (object)Stats as DefinitionCatalog<T>
-        ?? (object)Vitals as DefinitionCatalog<T>
-        ?? (object)EquipmentSlots as DefinitionCatalog<T>
-        ?? (object)ItemCategories as DefinitionCatalog<T>
-        ?? (object)DamageTypes as DefinitionCatalog<T>
-        ?? (object)Rarities as DefinitionCatalog<T>
-        ?? (object)Weathers as DefinitionCatalog<T>
-        ?? (object)Variables as DefinitionCatalog<T>
-        ?? (object)Statuses as DefinitionCatalog<T>
-        ?? (object)Spells as DefinitionCatalog<T>
-        ?? (object)LootTables as DefinitionCatalog<T>
-        ?? (object)Events as DefinitionCatalog<T>
-        ?? (object)VisualEffects as DefinitionCatalog<T>;
+        (DefinitionCatalog<T>?)DefinitionList.Holding(typeof(T))?.Catalog(this);
 
     /// <summary>A set whose catalogs are all empty.</summary>
     public static DefinitionSet Empty { get; } = new(
@@ -242,17 +182,17 @@ public sealed record DefinitionSet
         DefinitionCatalog<TilesetDefinition>.Empty);
 
     /// <summary>The class catalog.</summary>
-    public DefinitionCatalog<ClassDefinition> Classes { get; }
+    public DefinitionCatalog<ClassDefinition> Classes { get; init; }
 
     /// <summary>The item catalog.</summary>
-    public DefinitionCatalog<ItemDefinition> Items { get; }
+    public DefinitionCatalog<ItemDefinition> Items { get; init; }
 
     /// <summary>The NPC catalog.</summary>
-    public DefinitionCatalog<NpcDefinition> Npcs { get; }
+    public DefinitionCatalog<NpcDefinition> Npcs { get; init; }
 
     /// <summary>The shop catalog.</summary>
-    public DefinitionCatalog<ShopDefinition> Shops { get; }
+    public DefinitionCatalog<ShopDefinition> Shops { get; init; }
 
     /// <summary>The tileset catalog.</summary>
-    public DefinitionCatalog<TilesetDefinition> Tilesets { get; }
+    public DefinitionCatalog<TilesetDefinition> Tilesets { get; init; }
 }

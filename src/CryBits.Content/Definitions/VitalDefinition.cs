@@ -20,7 +20,7 @@ public enum VitalZeroBehaviour
 /// <param name="Amount">The flat points restored (or removed, when negative) per pass.</param>
 /// <param name="PercentPerMille">The share of the maximum restored per pass, in parts per thousand.</param>
 /// <param name="IntervalTicks">The number of ticks between passes; zero disables it.</param>
-public readonly record struct VitalRegenRules(int Amount, int PercentPerMille, int IntervalTicks)
+public readonly record struct VitalRegenRules(int Amount = 0, int PercentPerMille = 0, int IntervalTicks = 0)
 {
     /// <summary>Rules that do nothing.</summary>
     public static readonly VitalRegenRules None = new(0, 0, 0);

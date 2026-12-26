@@ -21,8 +21,6 @@
       },
       "aggroRangeTiles": 0,
       "movementSpeed": 32,
-      "experienceReward": 0,
-      "drops": [],
       "dialogue": "npc.villager.greeting",
       "respawnSeconds": 5
     }

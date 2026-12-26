@@ -1,5 +1,5 @@
+using CryBits.Content.Validation;
 using System.Collections.Immutable;
-using System.Buffers.Binary;
 using System.Text;
 using System.Text.Json.Nodes;
 using CryBits.Content.Assets;
@@ -313,11 +313,7 @@ public sealed class ContentBundleSnapshotReaderTests
             bytes,
             result.SchemaHash,
             ContentSectionId.Definitions,
-            payload =>
-            {
-                payload[FindAutotileLayoutOffset(payload, "water-zzz")] = 99;
-                return payload;
-            });
+            payload => ChangeAutotileLayout(payload, "\"water-zzz\""));
 
         var decoded = ContentBundleSnapshotReader.Read(corrupted, result.SchemaHash);
 
@@ -326,9 +322,9 @@ public sealed class ContentBundleSnapshotReaderTests
         Assert.Contains("layout", decoded.Error!.Value.Message, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>An autotile whose declared tile count disagrees with its layout is a malformed definitions section.</summary>
+    /// <summary>An autotile whose declared tile count disagrees with its layout is refused by the validator the server runs on a loaded bundle.</summary>
     [Fact]
-    public void Read_rejects_an_autotile_with_the_wrong_tile_count()
+    public void A_loaded_autotile_with_the_wrong_tile_count_does_not_validate()
     {
         using var workspace = CompilerTestWorkspace.Create(static files => AddAutotile(files, "water-zzz"));
         var (bytes, result) = workspace.CompileToBytes();
@@ -336,18 +332,14 @@ public sealed class ContentBundleSnapshotReaderTests
             bytes,
             result.SchemaHash,
             ContentSectionId.Definitions,
-            payload =>
-            {
-                var layout = FindAutotileLayoutOffset(payload, "water-zzz");
-                payload[layout] = (byte)AutotileLayout.Blob47;
-                return payload;
-            });
+            payload => ChangeAutotileLayout(payload, "\"blob47\""));
 
         var decoded = ContentBundleSnapshotReader.Read(corrupted, result.SchemaHash);
 
-        Assert.True(decoded.IsFailure);
-        Assert.Equal(ContentSnapshotReadErrorCode.MalformedSection, decoded.Error!.Value.Code);
-        Assert.Contains("needs 47 tiles", decoded.Error!.Value.Message, StringComparison.Ordinal);
+        Assert.False(decoded.IsFailure, Describe(decoded.Error));
+        Assert.Contains(
+            ContentValidator.Validate(decoded.Snapshot!).Diagnostics,
+            diagnostic => diagnostic.Message.Contains("needs 47 tiles", StringComparison.Ordinal));
     }
 
     private static string Describe(ContentSnapshotReadError? error) =>
@@ -446,21 +438,15 @@ public sealed class ContentBundleSnapshotReaderTests
             StringComparison.Ordinal);
     }
 
-    private static int FindAutotileLayoutOffset(byte[] payload, string name)
+    // The section is an eight byte header and the records as JSON; this writes another layout into the autotile.
+    private static byte[] ChangeAutotileLayout(byte[] payload, string layout)
     {
-        var nameBytes = Encoding.UTF8.GetBytes(name);
-        var needle = new byte[nameBytes.Length + 2];
-        BinaryPrimitives.WriteUInt16LittleEndian(needle, (ushort)nameBytes.Length);
-        nameBytes.CopyTo(needle, 2);
-        for (var i = 0; i <= payload.Length - needle.Length; i++)
-        {
-            if (payload.AsSpan(i, needle.Length).SequenceEqual(needle))
-            {
-                return i + needle.Length;
-            }
-        }
-
-        throw new InvalidOperationException("The autotile name was not found in the definitions payload.");
+        var json = JsonNode.Parse(payload.AsSpan(8))!;
+        var autotile = json["tilesets"]!.AsArray()
+            .SelectMany(tileset => tileset!["autotiles"]?.AsArray() ?? [])
+            .Single(found => (string?)found!["name"] == "water-zzz")!;
+        autotile["layout"] = JsonNode.Parse(layout);
+        return [.. payload[..8], .. Encoding.UTF8.GetBytes(json.ToJsonString())];
     }
 
     private static byte[] Truncate(byte[] payload, int bytes) => payload[..^bytes];

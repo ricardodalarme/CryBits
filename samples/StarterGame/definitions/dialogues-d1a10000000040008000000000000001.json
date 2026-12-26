@@ -18,28 +18,61 @@
             {
               "text": "dialogue.shopkeeper.gift",
               "conditions": [
-                { "type": "variable", "key": "gift_taken", "value": 0 }
+                {
+                  "type": "variable",
+                  "key": "gift_taken",
+                  "value": 0
+                }
               ],
               "effects": [
-                { "type": "give_item", "item": "3f3fbc82-1cc1-57c1-8981-958a3893510d", "amount": 2 },
-                { "type": "set_variable", "key": "gift_taken", "value": 1 }
+                {
+                  "type": "give_item",
+                  "item": "3f3fbc82-1cc1-57c1-8981-958a3893510d",
+                  "amount": 2
+                },
+                {
+                  "type": "set_variable",
+                  "key": "gift_taken"
+                }
               ]
             },
             {
               "text": "dialogue.shopkeeper.donate_bridge",
               "conditions": [
-                { "type": "variable", "scope": "world", "key": "town_logs", "operator": "less", "value": 100 }
+                {
+                  "type": "variable",
+                  "key": "town_logs",
+                  "scope": "world",
+                  "operator": "less",
+                  "value": 100
+                }
               ],
               "effects": [
-                { "type": "take_item", "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3", "amount": 10 },
-                { "type": "set_variable", "scope": "world", "key": "town_logs", "operation": "add", "value": 50 }
+                {
+                  "type": "take_item",
+                  "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
+                  "amount": 10
+                },
+                {
+                  "type": "set_variable",
+                  "key": "town_logs",
+                  "scope": "world",
+                  "operation": "add",
+                  "value": 50
+                }
               ],
               "next": "bridge_thanks"
             },
             {
               "text": "dialogue.shopkeeper.bridge_celebrate",
               "conditions": [
-                { "type": "variable", "scope": "world", "key": "town_logs", "operator": "greaterOrEqual", "value": 100 }
+                {
+                  "type": "variable",
+                  "key": "town_logs",
+                  "scope": "world",
+                  "operator": "greaterOrEqual",
+                  "value": 100
+                }
               ],
               "next": "bridge_done"
             },

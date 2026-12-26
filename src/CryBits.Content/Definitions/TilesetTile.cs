@@ -19,4 +19,4 @@ public readonly record struct TilesetTile(
     int Width,
     int Height,
     bool Blocked,
-    TileFlags Flags);
+    TileFlags Flags = default);

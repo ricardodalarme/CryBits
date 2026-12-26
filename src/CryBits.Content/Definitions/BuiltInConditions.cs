@@ -5,7 +5,7 @@ using CryBits.Core.Ids;
 namespace CryBits.Content.Definitions;
 
 /// <summary>Checks the character's level against <see cref="Value"/>.</summary>
-public sealed record LevelCondition(int Value, ComparisonOperator Operator = ComparisonOperator.GreaterOrEqual) : Condition
+public sealed record LevelCondition(int Value = 1, ComparisonOperator Operator = ComparisonOperator.GreaterOrEqual) : Condition
 {
     /// <inheritdoc />
     public override string Type => ConditionTypes.Level;
@@ -42,7 +42,7 @@ public sealed record StatCondition(
 /// <summary>Checks a character's vital pool percentage (0..100).</summary>
 public sealed record VitalPercentCondition(
     VitalKind Vital,
-    int Percent,
+    int Percent = 50,
     ComparisonOperator Operator = ComparisonOperator.GreaterOrEqual) : Condition
 {
     /// <inheritdoc />
@@ -75,7 +75,7 @@ public sealed record ItemEquippedCondition(ContentId<ItemDefinition> Item) : Con
 }
 
 /// <summary>Checks whether the character has at least <see cref="Slots"/> empty inventory slots.</summary>
-public sealed record FreeBagSlotsCondition(int Slots) : Condition
+public sealed record FreeBagSlotsCondition(int Slots = 1) : Condition
 {
     /// <inheritdoc />
     public override string Type => ConditionTypes.FreeBagSlots;
@@ -86,7 +86,7 @@ public sealed record FreeBagSlotsCondition(int Slots) : Condition
 }
 
 /// <summary>Checks whether a quest is in <see cref="State"/>.</summary>
-public sealed record QuestStateCondition(ContentId<QuestDefinition> Quest, QuestState State) : Condition
+public sealed record QuestStateCondition(ContentId<QuestDefinition> Quest, QuestState State = QuestState.Done) : Condition
 {
     /// <inheritdoc />
     public override string Type => ConditionTypes.QuestState;
@@ -132,7 +132,7 @@ public sealed record MapCondition(MapId Map) : Condition
 }
 
 /// <summary>Checks the number of members in the character's party (1 when solo).</summary>
-public sealed record PartySizeCondition(int Size, ComparisonOperator Operator = ComparisonOperator.GreaterOrEqual) : Condition
+public sealed record PartySizeCondition(int Size = 2, ComparisonOperator Operator = ComparisonOperator.GreaterOrEqual) : Condition
 {
     /// <inheritdoc />
     public override string Type => ConditionTypes.PartySize;
@@ -143,7 +143,7 @@ public sealed record PartySizeCondition(int Size, ComparisonOperator Operator = 
 }
 
 /// <summary>Passes with a deterministic seeded <see cref="Percent"/> (0..100) probability.</summary>
-public sealed record ChanceCondition(int Percent) : Condition
+public sealed record ChanceCondition(int Percent = 50) : Condition
 {
     /// <inheritdoc />
     public override string Type => ConditionTypes.Chance;
@@ -167,7 +167,7 @@ public sealed record FormulaCondition(string Expression) : Condition
 /// <param name="MinStacks">Minimum stack count required; defaults to 1.</param>
 /// <param name="Category">Optional status category to match when <paramref name="Status"/> is empty.</param>
 public sealed record HasStatusCondition(
-    string Status,
+    string Status = "",
     int MinStacks = 1,
     StatusCategory Category = StatusCategory.None) : Condition
 {
@@ -187,6 +187,9 @@ public sealed record HasStatusCondition(
 /// <summary>Passes only when every child condition passes.</summary>
 public sealed record AllCondition(ImmutableArray<Condition> Conditions) : Condition
 {
+    /// <summary>The conditions, never a default array.</summary>
+    public ImmutableArray<Condition> Conditions { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Conditions);
+
     /// <inheritdoc />
     public override string Type => ConditionTypes.All;
 
@@ -200,6 +203,9 @@ public sealed record AllCondition(ImmutableArray<Condition> Conditions) : Condit
 /// <summary>Passes when at least one child condition passes.</summary>
 public sealed record AnyCondition(ImmutableArray<Condition> Conditions) : Condition
 {
+    /// <summary>The conditions, never a default array.</summary>
+    public ImmutableArray<Condition> Conditions { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Conditions);
+
     /// <inheritdoc />
     public override string Type => ConditionTypes.Any;
 
@@ -213,6 +219,9 @@ public sealed record AnyCondition(ImmutableArray<Condition> Conditions) : Condit
 /// <summary>Passes only when no child condition passes.</summary>
 public sealed record NoneCondition(ImmutableArray<Condition> Conditions) : Condition
 {
+    /// <summary>The conditions, never a default array.</summary>
+    public ImmutableArray<Condition> Conditions { get; init => field = ContentArrays.Normalize(value); } = ContentArrays.Normalize(Conditions);
+
     /// <inheritdoc />
     public override string Type => ConditionTypes.None;
 

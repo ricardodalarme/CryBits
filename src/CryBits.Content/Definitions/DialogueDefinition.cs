@@ -103,7 +103,7 @@ public sealed record DialogueChoice
 /// <param name="Quest">A quest to ask about, or <see langword="null"/>.</param>
 /// <param name="Is">The state that quest must be in.</param>
 /// <param name="MinLevel">The lowest level that passes.</param>
-public readonly record struct DialogueCondition(ContentId<QuestDefinition>? Quest, QuestState Is, int MinLevel);
+public readonly record struct DialogueCondition(ContentId<QuestDefinition>? Quest, QuestState Is = default, int MinLevel = 0);
 
 /// <summary>Where a player stands with a quest.</summary>
 public enum QuestState

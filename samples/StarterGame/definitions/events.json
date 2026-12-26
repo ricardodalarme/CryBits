@@ -5,10 +5,8 @@
       "name": "event.chest.name",
       "pages": [
         {
-          "trigger": "talk",
           "picture": "a7a50000-0000-4000-8000-000000000201",
           "blocks": true,
-          "layer": "same",
           "commands": [
             {
               "do": "effects",
@@ -25,8 +23,7 @@
                 },
                 {
                   "type": "set_variable",
-                  "key": "self.opened",
-                  "value": 1
+                  "key": "self.opened"
                 }
               ]
             },
@@ -40,14 +37,11 @@
           "conditions": [
             {
               "type": "variable",
-              "key": "self.opened",
-              "value": 1
+              "key": "self.opened"
             }
           ],
-          "trigger": "talk",
           "picture": "a7a50000-0000-4000-8000-000000000202",
           "blocks": true,
-          "layer": "same",
           "commands": [
             {
               "do": "say",
@@ -62,10 +56,8 @@
       "name": "event.gate.name",
       "pages": [
         {
-          "trigger": "talk",
           "picture": "a7a50000-0000-4000-8000-000000000203",
           "blocks": true,
-          "layer": "same",
           "commands": [
             {
               "do": "say",
@@ -78,13 +70,10 @@
             {
               "type": "variable",
               "key": "village_gate",
-              "value": 1,
               "scope": "world"
             }
           ],
-          "trigger": "talk",
           "picture": "a7a50000-0000-4000-8000-000000000204",
-          "blocks": false,
           "layer": "below"
         }
       ]
@@ -94,10 +83,8 @@
       "name": "event.lever.name",
       "pages": [
         {
-          "trigger": "talk",
           "picture": "a7a50000-0000-4000-8000-000000000206",
           "blocks": true,
-          "layer": "same",
           "commands": [
             {
               "do": "effects",
@@ -105,7 +92,6 @@
                 {
                   "type": "set_variable",
                   "key": "village_gate",
-                  "value": 1,
                   "scope": "world"
                 }
               ]
@@ -117,14 +103,11 @@
             {
               "type": "variable",
               "key": "village_gate",
-              "value": 1,
               "scope": "world"
             }
           ],
-          "trigger": "talk",
           "picture": "a7a50000-0000-4000-8000-000000000207",
           "blocks": true,
-          "layer": "same",
           "commands": [
             {
               "do": "effects",
@@ -132,8 +115,8 @@
                 {
                   "type": "set_variable",
                   "key": "village_gate",
-                  "value": 0,
-                  "scope": "world"
+                  "scope": "world",
+                  "value": 0
                 }
               ]
             }
@@ -148,7 +131,6 @@
         {
           "trigger": "enter",
           "picture": "a7a50000-0000-4000-8000-000000000208",
-          "blocks": false,
           "layer": "below",
           "commands": [
             {
@@ -169,10 +151,8 @@
       "name": "event.sign.name",
       "pages": [
         {
-          "trigger": "talk",
           "picture": "a7a50000-0000-4000-8000-000000000209",
           "blocks": true,
-          "layer": "same",
           "commands": [
             {
               "do": "say",
@@ -187,10 +167,8 @@
       "name": "event.fence.name",
       "pages": [
         {
-          "trigger": "talk",
           "picture": "a7a50000-0000-4000-8000-000000000205",
-          "blocks": true,
-          "layer": "same"
+          "blocks": true
         }
       ]
     },
@@ -199,10 +177,8 @@
       "name": "event.order_box.name",
       "pages": [
         {
-          "trigger": "talk",
           "picture": "a7a50000-0000-4000-8000-000000000209",
           "blocks": true,
-          "layer": "same",
           "commands": [
             {
               "do": "choices",
@@ -218,8 +194,7 @@
                   ]
                 },
                 {
-                  "text": "event.order_box.leave",
-                  "commands": []
+                  "text": "event.order_box.leave"
                 }
               ]
             }
@@ -230,14 +205,11 @@
     {
       "id": "e7e70000-0000-4000-8000-000000000008",
       "name": "event.tour.name",
-      "oneAtATime": true,
       "pages": [
         {
-          "trigger": "talk",
           "picture": "a7a50000-0000-4000-8000-000000000209",
           "blocks": true,
           "holdsPlayer": true,
-          "layer": "same",
           "commands": [
             {
               "do": "effects",
@@ -262,7 +234,7 @@
             },
             {
               "do": "music",
-              "sound": "a7a50000-0000-4000-8000-000000000102"
+              "music": "a7a50000-0000-4000-8000-000000000102"
             },
             {
               "do": "visual",
@@ -271,9 +243,9 @@
             },
             {
               "do": "walk",
+              "npc": "cf0433df-c5f0-5e63-b88f-c469c67d2f9d",
               "direction": "right",
-              "tiles": 3,
-              "npc": "cf0433df-c5f0-5e63-b88f-c469c67d2f9d"
+              "tiles": 3
             },
             {
               "do": "face",
@@ -285,26 +257,25 @@
             },
             {
               "do": "walk",
+              "npc": "cf0433df-c5f0-5e63-b88f-c469c67d2f9d",
               "direction": "left",
-              "tiles": 3,
-              "npc": "cf0433df-c5f0-5e63-b88f-c469c67d2f9d"
+              "tiles": 3
             },
             {
               "do": "music"
             }
           ]
         }
-      ]
+      ],
+      "oneAtATime": true
     },
     {
       "id": "e7e70000-0000-4000-8000-000000000009",
       "name": "event.bell.name",
       "pages": [
         {
-          "trigger": "talk",
           "picture": "a7a50000-0000-4000-8000-000000000209",
           "blocks": true,
-          "layer": "same",
           "commands": [
             {
               "do": "choices",
@@ -350,8 +321,9 @@
                   "text": "event.bell.show",
                   "commands": [
                     {
-                      "do": "show",
-                      "npc": "c560ecb7-bc28-5210-bf82-93bd84d66344"
+                      "do": "hide",
+                      "npc": "c560ecb7-bc28-5210-bf82-93bd84d66344",
+                      "hidden": false
                     }
                   ]
                 },
@@ -360,7 +332,7 @@
                   "commands": [
                     {
                       "do": "title",
-                      "text": "event.bell.title"
+                      "title": "event.bell.title"
                     },
                     {
                       "do": "nameColor",
@@ -392,7 +364,7 @@
                   "text": "event.bell.spiders",
                   "commands": [
                     {
-                      "do": "giveQuest",
+                      "do": "quest",
                       "quest": "c0de0000-0000-4000-8000-000000000001"
                     }
                   ]
@@ -401,8 +373,9 @@
                   "text": "event.bell.report",
                   "commands": [
                     {
-                      "do": "finishQuest",
-                      "quest": "c0de0000-0000-4000-8000-000000000001"
+                      "do": "quest",
+                      "quest": "c0de0000-0000-4000-8000-000000000001",
+                      "finish": true
                     }
                   ]
                 }
@@ -443,7 +416,10 @@
                 {
                   "type": "warp",
                   "map": "db9435c7-ef10-5a47-90c7-5de774dbf274",
-                  "position": { "x": 19, "y": 16 }
+                  "position": {
+                    "x": 19,
+                    "y": 16
+                  }
                 }
               ]
             },

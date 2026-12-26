@@ -177,12 +177,16 @@ A module adds an effect kind in its **shared** part, so every program can read c
 and its handler in its server part:
 
 ```csharp
-game.AddEffect("mygame.knockback", new KnockbackCodec());   // IGameModule
+game.AddEffect<KnockbackEffect>("mygame.knockback");          // IGameModule
 server.AddEffectHandler(new KnockbackHandler(), reads: [typeof(Position)], writes: [typeof(Position)]);
 ```
 
 The server, the client, the editor (opening a project with `modules/*.dll`) and `crybits build` take
 the effect kinds from the shared parts.
+
+The effect record is its own format. Content files and the built game hold its constructor parameters
+and public `init` properties in camel case, so `KnockbackEffect(int Tiles)` is written
+`{ "type": "mygame.knockback", "tiles": 2 }`. There is no converter to write.
 
 ## Trust
 

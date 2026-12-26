@@ -432,6 +432,14 @@ internal static class EffectRules
                 source);
         }
 
+        if (effect.AreaRadiusTiles < 0)
+        {
+            context.Error(
+                ValidationCodes.InvalidEffect,
+                FormattableString.Invariant($"The field '{field}.areaRadiusTiles' must not be negative."),
+                source);
+        }
+
         var hasFormula = !string.IsNullOrWhiteSpace(effect.AmountFormula);
         switch (effect)
         {
@@ -549,7 +557,22 @@ internal static class EffectRules
 
                 break;
 
+            case ReviveEffect { HpPercent: < 1 or > 100 }:
+                context.Error(
+                    ValidationCodes.InvalidEffect,
+                    FormattableString.Invariant($"The field '{field}.hpPercent' must be 1 to 100."),
+                    source);
+                break;
+
             case DrainEffect drain:
+                if (drain.HealPercent is < 0 or > 200)
+                {
+                    context.Error(
+                        ValidationCodes.InvalidEffect,
+                        FormattableString.Invariant($"The field '{field}.healPercent' must be 0 to 200."),
+                        source);
+                }
+
                 if (!hasFormula)
                 {
                     Positive(context, drain.Amount, source, $"{field}.amount", typeName);

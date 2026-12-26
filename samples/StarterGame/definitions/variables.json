@@ -6,9 +6,7 @@
       "description": "variable.gift_taken.description",
       "key": "gift_taken",
       "folder": "Village",
-      "kind": "switch",
-      "scope": "character",
-      "lifetime": "forever"
+      "kind": "switch"
     },
     {
       "id": "f7000000-0000-4000-8000-000000000002",
@@ -18,7 +16,6 @@
       "folder": "Village",
       "kind": "number",
       "scope": "world",
-      "lifetime": "forever",
       "minValue": 0,
       "maxValue": 100
     },
@@ -28,9 +25,7 @@
       "description": "variable.whirlwind_taught.description",
       "key": "whirlwind_taught",
       "folder": "Village",
-      "kind": "switch",
-      "scope": "character",
-      "lifetime": "forever"
+      "kind": "switch"
     },
     {
       "id": "f7000000-0000-4000-8000-000000000010",
@@ -39,8 +34,7 @@
       "key": "village_gate",
       "folder": "Village",
       "kind": "switch",
-      "scope": "world",
-      "lifetime": "forever"
+      "scope": "world"
     }
   ]
 }

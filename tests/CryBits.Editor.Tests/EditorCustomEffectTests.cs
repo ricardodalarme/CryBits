@@ -30,7 +30,7 @@ public sealed class EditorCustomEffectTests : IDisposable
         document["items"]![0]!.AsObject()["effects"] = JsonNode.Parse(
             """[ { "type": "mygame.custom", "power": 5 } ]""");
         File.WriteAllText(path, document.ToJsonString());
-        var registry = EffectRegistry.BuiltIn.Register<EditorCustomEffect>("mygame.custom", new EditorCustomCodec());
+        var registry = EffectRegistry.BuiltIn.Register<EditorCustomEffect>("mygame.custom");
 
         Assert.Throws<ProjectFolderException>(() => ProjectFolder.Open(_game));
         var folder = ProjectFolder.Open(_game, registry);
@@ -72,13 +72,5 @@ public sealed class EditorCustomEffectTests : IDisposable
     private sealed record EditorCustomEffect(int Power) : Effect
     {
         public override string Type => "mygame.custom";
-    }
-
-    private sealed class EditorCustomCodec : IEffectCodec<EditorCustomEffect>
-    {
-        public EffectFields WriteFields(EditorCustomEffect effect) =>
-            new EffectFieldsBuilder().AddInt("power", effect.Power).Build();
-
-        public EditorCustomEffect ReadFields(EffectFields fields) => new(fields.GetInt("power"));
     }
 }

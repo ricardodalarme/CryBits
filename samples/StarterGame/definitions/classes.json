@@ -5,6 +5,31 @@
       "name": "class.knight.name",
       "description": "class.knight.description",
       "sprite": "e389ad38-38f3-5197-9896-185e9a7e2175",
+      "levelRewards": [
+        {
+          "level": 2,
+          "effects": [
+            {
+              "type": "give_item",
+              "item": "3f3fbc82-1cc1-57c1-8981-958a3893510d",
+              "amount": 2
+            }
+          ]
+        },
+        {
+          "level": 5,
+          "statPoints": 2
+        },
+        {
+          "level": 10,
+          "statPoints": 3,
+          "effects": [
+            {
+              "type": "full_restore"
+            }
+          ]
+        }
+      ],
       "allowedGenders": "unisex",
       "baseStats": {
         "strength": 8,
@@ -19,6 +44,18 @@
         "maxHp": 130,
         "maxMp": 40
       },
+      "modifiers": [
+        {
+          "kind": "endurance",
+          "amount": 2,
+          "perLevel": true
+        },
+        {
+          "kind": "strength",
+          "amount": 1,
+          "perLevel": true
+        }
+      ],
       "startingItems": [
         {
           "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
@@ -58,8 +95,7 @@
           "layers": [
             {
               "role": "body",
-              "sheet": "e389ad38-38f3-5197-9896-185e9a7e2175",
-              "order": 0
+              "sheet": "e389ad38-38f3-5197-9896-185e9a7e2175"
             },
             {
               "role": "hair",
@@ -74,56 +110,13 @@
           "layers": [
             {
               "role": "body",
-              "sheet": "e389ad38-38f3-5197-9896-185e9a7e2175",
-              "order": 0
+              "sheet": "e389ad38-38f3-5197-9896-185e9a7e2175"
             },
             {
               "role": "hair",
               "sheet": "a1000000-0000-4000-8000-000000000001",
-              "order": 10,
-              "tint": {
-                "r": 255,
-                "g": 140,
-                "b": 90,
-                "a": 255
-              }
-            }
-          ]
-        }
-      ],
-      "modifiers": [
-        {
-          "kind": "endurance",
-          "amount": 2,
-          "perLevel": true
-        },
-        {
-          "kind": "strength",
-          "amount": 1,
-          "perLevel": true
-        }
-      ],
-      "levelRewards": [
-        {
-          "level": 2,
-          "effects": [
-            {
-              "type": "give_item",
-              "item": "3f3fbc82-1cc1-57c1-8981-958a3893510d",
-              "amount": 2
-            }
-          ]
-        },
-        {
-          "level": 5,
-          "statPoints": 2
-        },
-        {
-          "level": 10,
-          "statPoints": 3,
-          "effects": [
-            {
-              "type": "full_restore"
+              "tint": "#FF8C5A",
+              "order": 10
             }
           ]
         }
@@ -134,6 +127,30 @@
       "name": "class.ninja.name",
       "description": "class.ninja.description",
       "sprite": "683abd5e-5fe2-5b6e-80bc-ae9ee2daa741",
+      "statPointsPerLevel": 4,
+      "experienceFormula": "(level - 1) * 60 + (level - 1) * (level - 1) * 5",
+      "levelRewards": [
+        {
+          "level": 2,
+          "effects": [
+            {
+              "type": "give_item",
+              "item": "e2203100-0000-4000-8000-000000000004",
+              "amount": 2
+            }
+          ]
+        },
+        {
+          "level": 5,
+          "effects": [
+            {
+              "type": "give_item",
+              "item": "e2203100-0000-4000-8000-000000000001",
+              "amount": 3
+            }
+          ]
+        }
+      ],
       "allowedGenders": "unisex",
       "baseStats": {
         "strength": 10,
@@ -148,6 +165,18 @@
         "maxHp": 105,
         "maxMp": 60
       },
+      "modifiers": [
+        {
+          "kind": "agility",
+          "amount": 2,
+          "perLevel": true
+        },
+        {
+          "kind": "strength",
+          "amount": 1,
+          "perLevel": true
+        }
+      ],
       "startingItems": [
         {
           "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
@@ -187,8 +216,7 @@
           "layers": [
             {
               "role": "body",
-              "sheet": "683abd5e-5fe2-5b6e-80bc-ae9ee2daa741",
-              "order": 0
+              "sheet": "683abd5e-5fe2-5b6e-80bc-ae9ee2daa741"
             },
             {
               "role": "hair",
@@ -203,55 +231,13 @@
           "layers": [
             {
               "role": "body",
-              "sheet": "683abd5e-5fe2-5b6e-80bc-ae9ee2daa741",
-              "order": 0
+              "sheet": "683abd5e-5fe2-5b6e-80bc-ae9ee2daa741"
             },
             {
               "role": "hair",
               "sheet": "a1000000-0000-4000-8000-000000000002",
-              "order": 10,
-              "tint": {
-                "r": 120,
-                "g": 220,
-                "b": 160,
-                "a": 255
-              }
-            }
-          ]
-        }
-      ],
-      "modifiers": [
-        {
-          "kind": "agility",
-          "amount": 2,
-          "perLevel": true
-        },
-        {
-          "kind": "strength",
-          "amount": 1,
-          "perLevel": true
-        }
-      ],
-      "experienceFormula": "(level - 1) * 60 + (level - 1) * (level - 1) * 5",
-      "statPointsPerLevel": 4,
-      "levelRewards": [
-        {
-          "level": 2,
-          "effects": [
-            {
-              "type": "give_item",
-              "item": "e2203100-0000-4000-8000-000000000004",
-              "amount": 2
-            }
-          ]
-        },
-        {
-          "level": 5,
-          "effects": [
-            {
-              "type": "give_item",
-              "item": "e2203100-0000-4000-8000-000000000001",
-              "amount": 3
+              "tint": "#78DCA0",
+              "order": 10
             }
           ]
         }
@@ -315,8 +301,7 @@
           "layers": [
             {
               "role": "body",
-              "sheet": "44ffa9bf-9bd2-5d46-9e56-1b3960011869",
-              "order": 0
+              "sheet": "44ffa9bf-9bd2-5d46-9e56-1b3960011869"
             },
             {
               "role": "hair",
@@ -331,19 +316,13 @@
           "layers": [
             {
               "role": "body",
-              "sheet": "44ffa9bf-9bd2-5d46-9e56-1b3960011869",
-              "order": 0
+              "sheet": "44ffa9bf-9bd2-5d46-9e56-1b3960011869"
             },
             {
               "role": "hair",
               "sheet": "a1000000-0000-4000-8000-000000000003",
-              "order": 10,
-              "tint": {
-                "r": 170,
-                "g": 210,
-                "b": 255,
-                "a": 255
-              }
+              "tint": "#AAD2FF",
+              "order": 10
             }
           ]
         }
@@ -354,6 +333,15 @@
       "name": "class.paladin.name",
       "description": "class.paladin.description",
       "sprite": "e389ad38-38f3-5197-9896-185e9a7e2175",
+      "locked": true,
+      "parentClass": "1a9a5c01-68bf-4a6c-9a05-60e9654a7ef8",
+      "requiredLevel": 10,
+      "levelRewards": [
+        {
+          "level": 12,
+          "statPoints": 5
+        }
+      ],
       "allowedGenders": "unisex",
       "baseStats": {
         "strength": 9,
@@ -368,59 +356,6 @@
         "maxHp": 150,
         "maxMp": 40
       },
-      "startingItems": [],
-      "startMap": "db9435c7-ef10-5a47-90c7-5de774dbf274",
-      "startPosition": {
-        "x": 19,
-        "y": 16
-      },
-      "startDirection": "down",
-      "looks": [
-        {
-          "id": "b1000000-0000-4000-8000-000000000007",
-          "name": "look.paladin.gold.name",
-          "layers": [
-            {
-              "role": "body",
-              "sheet": "e389ad38-38f3-5197-9896-185e9a7e2175",
-              "order": 0
-            },
-            {
-              "role": "hair",
-              "sheet": "a1000000-0000-4000-8000-000000000001",
-              "order": 10,
-              "tint": {
-                "r": 255,
-                "g": 220,
-                "b": 90,
-                "a": 255
-              }
-            }
-          ]
-        },
-        {
-          "id": "b1000000-0000-4000-8000-000000000008",
-          "name": "look.paladin.silver.name",
-          "layers": [
-            {
-              "role": "body",
-              "sheet": "e389ad38-38f3-5197-9896-185e9a7e2175",
-              "order": 0
-            },
-            {
-              "role": "hair",
-              "sheet": "a1000000-0000-4000-8000-000000000001",
-              "order": 10,
-              "tint": {
-                "r": 225,
-                "g": 230,
-                "b": 240,
-                "a": 255
-              }
-            }
-          ]
-        }
-      ],
       "modifiers": [
         {
           "kind": "endurance",
@@ -438,15 +373,46 @@
           "perLevel": true
         }
       ],
-      "levelRewards": [
+      "startMap": "db9435c7-ef10-5a47-90c7-5de774dbf274",
+      "startPosition": {
+        "x": 19,
+        "y": 16
+      },
+      "startDirection": "down",
+      "looks": [
         {
-          "level": 12,
-          "statPoints": 5
+          "id": "b1000000-0000-4000-8000-000000000007",
+          "name": "look.paladin.gold.name",
+          "layers": [
+            {
+              "role": "body",
+              "sheet": "e389ad38-38f3-5197-9896-185e9a7e2175"
+            },
+            {
+              "role": "hair",
+              "sheet": "a1000000-0000-4000-8000-000000000001",
+              "tint": "#FFDC5A",
+              "order": 10
+            }
+          ]
+        },
+        {
+          "id": "b1000000-0000-4000-8000-000000000008",
+          "name": "look.paladin.silver.name",
+          "layers": [
+            {
+              "role": "body",
+              "sheet": "e389ad38-38f3-5197-9896-185e9a7e2175"
+            },
+            {
+              "role": "hair",
+              "sheet": "a1000000-0000-4000-8000-000000000001",
+              "tint": "#E1E6F0",
+              "order": 10
+            }
+          ]
         }
-      ],
-      "locked": true,
-      "parentClass": "1a9a5c01-68bf-4a6c-9a05-60e9654a7ef8",
-      "requiredLevel": 10
+      ]
     }
   ]
 }

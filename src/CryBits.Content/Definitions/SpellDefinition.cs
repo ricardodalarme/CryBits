@@ -97,16 +97,16 @@ public sealed partial record SpellDefinition : Definition<SpellDefinition>
     public int LearnAtLevel { get; init; }
 
     /// <summary>The classes that may learn the spell; empty means every class.</summary>
-    public ImmutableArray<ContentId<ClassDefinition>> Classes { get; init; } = [];
+    public ImmutableArray<ContentId<ClassDefinition>> Classes { get; init => field = ContentArrays.Normalize(value); } = [];
 
     /// <summary>What happens to each target.</summary>
-    public ImmutableArray<Effect> Effects { get; init; } = [];
+    public ImmutableArray<Effect> Effects { get; init => field = ContentArrays.Normalize(value); } = [];
 
     /// <summary>What happens to the caster.</summary>
-    public ImmutableArray<Effect> CasterEffects { get; init; } = [];
+    public ImmutableArray<Effect> CasterEffects { get; init => field = ContentArrays.Normalize(value); } = [];
 
     /// <summary>What the caster needs to cast.</summary>
-    public ImmutableArray<Condition> Conditions { get; init; } = [];
+    public ImmutableArray<Condition> Conditions { get; init => field = ContentArrays.Normalize(value); } = [];
 
     /// <summary>How far a projectile travels each tick, in world units; zero hits at once.</summary>
     public int ProjectileSpeed { get; init; }

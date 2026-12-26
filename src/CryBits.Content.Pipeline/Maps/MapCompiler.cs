@@ -375,7 +375,7 @@ internal static class MapCompiler
                     Spawn = spawn,
                     Light = dto.Light ?? 0,
                     LightColor = dto.LightColor is { } color
-                        ? DefinitionMapper.MapColor(diagnostics, color, source)
+                        ? AuthoringValues.MapColor(diagnostics, color, source)
                         : null,
                     LightFlickers = dto.LightFlickers ?? false,
                     Trigger = AuthoringValues.OptionalText(dto.Trigger),

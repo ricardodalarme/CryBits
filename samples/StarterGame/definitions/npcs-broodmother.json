@@ -4,6 +4,25 @@
       "id": "c9975f13-c050-5439-b633-fe449273a972",
       "name": "npc.broodmother.name",
       "description": "npc.broodmother.description",
+      "title": "npc.broodmother.title",
+      "tint": "#FF8282",
+      "faction": "beasts",
+      "rules": [
+        {
+          "when": "fighting",
+          "do": "callForHelp",
+          "amount": 5,
+          "cooldownSeconds": 10
+        },
+        {
+          "when": "fighting"
+        },
+        {
+          "when": "calm",
+          "do": "wander"
+        }
+      ],
+      "leashTiles": 14,
       "sprite": "e655f8bc-9ca4-5272-a95e-d8bb07d0565e",
       "behavior": "aggressive",
       "stats": {
@@ -45,33 +64,8 @@
       "lootTables": [
         "10070000-0000-4000-8000-000000000002"
       ],
-      "respawnSeconds": 20,
-      "leashTiles": 14,
-      "rules": [
-        {
-          "when": "fighting",
-          "do": "callForHelp",
-          "amount": 5,
-          "cooldownSeconds": 10
-        },
-        {
-          "when": "fighting",
-          "do": "attack"
-        },
-        {
-          "when": "calm",
-          "do": "wander"
-        }
-      ],
-      "title": "npc.broodmother.title",
-      "tint": {
-        "r": 255,
-        "g": 130,
-        "b": 130,
-        "a": 255
-      },
       "level": 4,
-      "faction": "beasts"
+      "respawnSeconds": 20
     }
   ]
 }

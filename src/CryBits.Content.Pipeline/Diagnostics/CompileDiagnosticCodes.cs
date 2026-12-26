@@ -44,14 +44,14 @@ public static class CompileDiagnosticCodes
     /// <summary>A field carries a value the compiler cannot map.</summary>
     public const string InvalidValue = "content.compile.invalid-value";
 
+    /// <summary>A definition names a field its record does not have.</summary>
+    public const string UnknownField = "content.compile.unknown-field";
+
     /// <summary>A named enum value is not defined by the content model.</summary>
     public const string UnknownEnum = "content.compile.unknown-enum";
 
     /// <summary>An effect names a JSON <c>type</c> the content model has not registered.</summary>
     public const string UnknownEffectType = "content.compile.unknown-effect-type";
-
-    /// <summary>An item uses the removed <c>potionEffects</c> field instead of the shared <c>effects</c> list.</summary>
-    public const string LegacyPotionEffects = "content.compile.legacy-potion-effects";
 
     /// <summary>A referenced asset has no entry in the asset manifest.</summary>
     public const string MissingAsset = "content.compile.missing-asset";

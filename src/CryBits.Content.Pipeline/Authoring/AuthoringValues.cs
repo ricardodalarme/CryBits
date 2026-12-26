@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Core.Ids;
 
@@ -266,4 +267,33 @@ internal static class AuthoringValues
     /// <param name="value">The parsed UUID.</param>
     /// <returns>The typed identity.</returns>
     internal static ContentId<T> Content<T>(System.Guid value) => new(value);
+
+    internal static LookTint MapColor(CompileDiagnosticBag diagnostics, ColorDto? dto, string source) =>
+        dto is null
+            ? LookTint.White
+            : new LookTint(
+                MapColorChannel(diagnostics, dto.R, source, "color.r"),
+                MapColorChannel(diagnostics, dto.G, source, "color.g"),
+                MapColorChannel(diagnostics, dto.B, source, "color.b"),
+                dto.A is null ? (byte)255 : MapColorChannel(diagnostics, dto.A, source, "color.a"));
+
+    private static byte MapColorChannel(
+        CompileDiagnosticBag diagnostics,
+        int? value,
+        string source,
+        string field)
+    {
+        var channel = AuthoringValues.Int(diagnostics, value, source, field);
+        if (channel is < 0 or > 255)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidValue,
+                FormattableString.Invariant($"The colour channel '{field}' must be between 0 and 255, but it is {channel}."),
+                source,
+                "Use a value from 0 through 255.");
+            return 0;
+        }
+
+        return (byte)channel;
+    }
 }

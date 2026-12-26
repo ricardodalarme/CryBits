@@ -1,4 +1,6 @@
 using CryBits.Content.Assets;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Assets;
 using CryBits.Content.Pipeline.Diagnostics;
 using CryBits.Content.Definitions;
@@ -12,26 +14,7 @@ namespace CryBits.Content.Pipeline.Authoring;
 /// <summary>
 /// Everything one authoring workspace contributes before assets and bundles are compiled.
 /// </summary>
-/// <param name="Classes">The mapped classes.</param>
-/// <param name="Items">The mapped items.</param>
-/// <param name="Npcs">The mapped NPCs.</param>
-/// <param name="Shops">The mapped shops.</param>
-/// <param name="Tilesets">The mapped tilesets.</param>
-/// <param name="Dialogues">The mapped dialogues.</param>
-/// <param name="Quests">The mapped quests.</param>
-/// <param name="Stats">The mapped stats.</param>
-/// <param name="Vitals">The mapped vitals.</param>
-/// <param name="EquipmentSlots">The mapped equipment slots.</param>
-/// <param name="ItemCategories">The mapped item categories.</param>
-/// <param name="DamageTypes">The mapped damage types.</param>
-/// <param name="Rarities">The mapped rarities.</param>
-/// <param name="Weathers">The mapped weathers.</param>
-/// <param name="Variables">The mapped variables.</param>
-/// <param name="Statuses">The mapped status effects.</param>
-/// <param name="Spells">The mapped spells.</param>
-/// <param name="LootTables">The mapped loot tables.</param>
-/// <param name="Events">The mapped map events.</param>
-/// <param name="VisualEffects">The mapped visual effects.</param>
+/// <param name="Definitions">The definitions read, by content type.</param>
 /// <param name="Maps">The mapped map drafts.</param>
 /// <param name="Rules">The mapped game rules.</param>
 /// <param name="FallbackLocale">The localization fallback locale.</param>
@@ -41,26 +24,7 @@ namespace CryBits.Content.Pipeline.Authoring;
 /// <param name="UiFiles">The client-only Gum interface project files.</param>
 /// <param name="Assets">The asset requests in identity order.</param>
 internal sealed record LoadedAuthoring(
-    ImmutableArray<ClassDefinition> Classes,
-    ImmutableArray<ItemDefinition> Items,
-    ImmutableArray<NpcDefinition> Npcs,
-    ImmutableArray<ShopDefinition> Shops,
-    ImmutableArray<TilesetDefinition> Tilesets,
-    ImmutableArray<DialogueDefinition> Dialogues,
-    ImmutableArray<QuestDefinition> Quests,
-    ImmutableArray<StatDefinition> Stats,
-    ImmutableArray<VitalDefinition> Vitals,
-    ImmutableArray<EquipmentSlotDefinition> EquipmentSlots,
-    ImmutableArray<ItemCategoryDefinition> ItemCategories,
-    ImmutableArray<DamageTypeDefinition> DamageTypes,
-    ImmutableArray<RarityDefinition> Rarities,
-    ImmutableArray<WeatherDefinition> Weathers,
-    ImmutableArray<VariableDefinition> Variables,
-    ImmutableArray<StatusDefinition> Statuses,
-    ImmutableArray<SpellDefinition> Spells,
-    ImmutableArray<LootTableDefinition> LootTables,
-    ImmutableArray<EventDefinition> Events,
-    ImmutableArray<VisualEffectDefinition> VisualEffects,
+    Dictionary<DefinitionList, List<object>> Definitions,
     ImmutableArray<MapMapper.MapDraft> Maps,
     GameRules Rules,
     string FallbackLocale,
@@ -131,60 +95,14 @@ internal static class AuthoringLoader
         }
 
         var rules = LoadRules(authoringRoot, diagnostics);
-        var classes = new List<ClassDefinition>();
-        var items = new List<ItemDefinition>();
-        var npcs = new List<NpcDefinition>();
-        var shops = new List<ShopDefinition>();
-        var tilesets = new List<TilesetDefinition>();
-        var dialogues = new List<DialogueDefinition>();
-        var quests = new List<QuestDefinition>();
-        var stats = new List<StatDefinition>();
-        var vitals = new List<VitalDefinition>();
-        var equipmentSlots = new List<EquipmentSlotDefinition>();
-        var itemCategories = new List<ItemCategoryDefinition>();
-        var damageTypes = new List<DamageTypeDefinition>();
-        var rarities = new List<RarityDefinition>();
-        var weathers = new List<WeatherDefinition>();
-        var variables = new List<VariableDefinition>();
-        var statuses = new List<StatusDefinition>();
-        var spells = new List<SpellDefinition>();
-        var lootTables = new List<LootTableDefinition>();
-        var events = new List<EventDefinition>();
-        var visualEffects = new List<VisualEffectDefinition>();
+        var definitions = DefinitionList.All.ToDictionary(static list => list, static _ => new List<object>());
 
         string[] contentRoots = [authoringRoot, .. overlays ?? []];
         foreach (var root in contentRoots)
         {
             foreach (var file in AuthoringPaths.JsonFiles(root, DefinitionsDirectory, diagnostics))
             {
-                var relative = AuthoringPaths.Relative(root, file);
-                var document = AuthoringJson.Read(file, relative, AuthoringJsonContext.Default.DefinitionDocumentDto, diagnostics);
-                if (document is null)
-                {
-                    continue;
-                }
-
-                var mapped = DefinitionMapper.Map(relative, document, diagnostics, registry);
-                classes.AddRange(mapped.Classes);
-                items.AddRange(mapped.Items);
-                npcs.AddRange(mapped.Npcs);
-                shops.AddRange(mapped.Shops);
-                tilesets.AddRange(mapped.Tilesets);
-                dialogues.AddRange(mapped.Dialogues);
-                quests.AddRange(mapped.Quests);
-                stats.AddRange(mapped.Stats);
-                vitals.AddRange(mapped.Vitals);
-                equipmentSlots.AddRange(mapped.EquipmentSlots);
-                itemCategories.AddRange(mapped.ItemCategories);
-                damageTypes.AddRange(mapped.DamageTypes);
-                rarities.AddRange(mapped.Rarities);
-                weathers.AddRange(mapped.Weathers);
-                variables.AddRange(mapped.Variables);
-                statuses.AddRange(mapped.Statuses);
-                spells.AddRange(mapped.Spells);
-                lootTables.AddRange(mapped.LootTables);
-                events.AddRange(mapped.Events);
-                visualEffects.AddRange(mapped.VisualEffects);
+                DefinitionJson.Read(file, AuthoringPaths.Relative(root, file), registry, diagnostics, definitions);
             }
         }
 
@@ -248,26 +166,7 @@ internal static class AuthoringLoader
         Array.Sort(orderedCodepoints);
 
         return new LoadedAuthoring(
-            [.. classes],
-            [.. items],
-            [.. npcs],
-            [.. shops],
-            [.. tilesets],
-            [.. dialogues],
-            [.. quests],
-            [.. stats],
-            [.. vitals],
-            [.. equipmentSlots],
-            [.. itemCategories],
-            [.. damageTypes],
-            [.. rarities],
-            [.. weathers],
-            [.. variables],
-            [.. statuses],
-            [.. spells],
-            [.. lootTables],
-            [.. events],
-            [.. visualEffects],
+            definitions,
             [.. maps],
             rules.Rules,
             rules.FallbackLocale,

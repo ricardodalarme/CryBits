@@ -28,17 +28,14 @@ public sealed partial class EffectRegistry
 
     private readonly Dictionary<string, Type> _byName;
     private readonly Dictionary<Type, string> _byType;
-    private readonly Dictionary<Type, IEffectCodec> _codecs;
     private readonly ImmutableArray<string> _names;
 
     private EffectRegistry(
         Dictionary<string, Type> byName,
-        Dictionary<Type, string> byType,
-        Dictionary<Type, IEffectCodec> codecs)
+        Dictionary<Type, string> byType)
     {
         _byName = byName;
         _byType = byType;
-        _codecs = codecs;
         var names = new string[byName.Count];
         byName.Keys.CopyTo(names, 0);
         Array.Sort(names, StringComparer.Ordinal);
@@ -57,10 +54,7 @@ public sealed partial class EffectRegistry
     /// <summary>Creates an empty registry.</summary>
     /// <returns>A registry with no effect kinds.</returns>
     public static EffectRegistry CreateEmpty() =>
-        new(
-            new Dictionary<string, Type>(StringComparer.Ordinal),
-            [],
-            []);
+        new(new Dictionary<string, Type>(StringComparer.Ordinal), []);
 
     /// <summary>Gets whether a JSON discriminator name is registered.</summary>
     /// <param name="name">The discriminator name.</param>
@@ -81,33 +75,6 @@ public sealed partial class EffectRegistry
     public bool TryGetName(Type effectType, [MaybeNullWhen(false)] out string name) =>
         _byType.TryGetValue(effectType, out name!);
 
-    /// <summary>Resolves a registered effect type to its serialization codec.</summary>
-    /// <param name="effectType">The effect record type.</param>
-    /// <param name="codec">The matching codec when one is registered.</param>
-    /// <returns><see langword="true"/> when the type has a codec.</returns>
-    public bool TryGetCodec(Type effectType, [MaybeNullWhen(false)] out IEffectCodec codec) =>
-        _codecs.TryGetValue(effectType, out codec!);
-
-    /// <summary>Resolves a JSON discriminator name to its serialization codec.</summary>
-    /// <param name="name">The JSON discriminator name.</param>
-    /// <param name="codec">The matching codec when one is registered.</param>
-    /// <returns><see langword="true"/> when the name has a codec.</returns>
-    public bool TryGetCodec(string name, [MaybeNullWhen(false)] out IEffectCodec codec)
-    {
-        if (_byName.TryGetValue(name, out var type))
-        {
-            return _codecs.TryGetValue(type, out codec!);
-        }
-
-        codec = null;
-        return false;
-    }
-
-    /// <summary>Gets whether a registered effect type carries a serialization codec.</summary>
-    /// <param name="effectType">The effect record type.</param>
-    /// <returns><see langword="true"/> when a codec is registered for the type.</returns>
-    public bool HasCodec(Type effectType) => _codecs.ContainsKey(effectType);
-
     /// <summary>Returns a new registry that also maps a name to an effect record type.</summary>
     /// <typeparam name="TEffect">The effect record type.</typeparam>
     /// <param name="name">The JSON discriminator name.</param>
@@ -119,28 +86,7 @@ public sealed partial class EffectRegistry
     /// </exception>
     public EffectRegistry Register<TEffect>(string name)
         where TEffect : Effect =>
-        RegisterCore(name, typeof(TEffect), codec: null);
-
-    /// <summary>
-    /// Returns a new registry that also maps a name to an effect record type and its serialization codec.
-    /// </summary>
-    /// <typeparam name="TEffect">The effect record type.</typeparam>
-    /// <param name="name">The JSON discriminator name.</param>
-    /// <param name="codec">The codec that converts the effect to and from primitive fields.</param>
-    /// <returns>A registry including the new kind; this registry is unchanged.</returns>
-    /// <exception cref="ArgumentNullException">
-    /// <paramref name="name"/> or <paramref name="codec"/> is <see langword="null"/>.
-    /// </exception>
-    /// <exception cref="ArgumentException">
-    /// The name is not a lowercase discriminator, the type is not a concrete effect, or either is
-    /// already registered.
-    /// </exception>
-    public EffectRegistry Register<TEffect>(string name, IEffectCodec<TEffect> codec)
-        where TEffect : Effect
-    {
-        ArgumentNullException.ThrowIfNull(codec);
-        return RegisterCore(name, typeof(TEffect), new TypedEffectCodec<TEffect>(codec));
-    }
+        RegisterCore(name, typeof(TEffect));
 
     /// <summary>Returns a new registry that also maps a name to an effect record type.</summary>
     /// <param name="name">The JSON discriminator name.</param>
@@ -154,9 +100,9 @@ public sealed partial class EffectRegistry
     /// already registered.
     /// </exception>
     public EffectRegistry Register(string name, Type effectType) =>
-        RegisterCore(name, effectType, codec: null);
+        RegisterCore(name, effectType);
 
-    private EffectRegistry RegisterCore(string name, Type effectType, IEffectCodec? codec)
+    private EffectRegistry RegisterCore(string name, Type effectType)
     {
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(effectType);
@@ -196,23 +142,7 @@ public sealed partial class EffectRegistry
 
         var byName = new Dictionary<string, Type>(_byName, StringComparer.Ordinal) { [name] = effectType };
         var byType = new Dictionary<Type, string>(_byType) { [effectType] = name };
-        var codecs = new Dictionary<Type, IEffectCodec>(_codecs);
-        if (codec is not null)
-        {
-            codecs.Add(effectType, codec);
-        }
-
-        return new EffectRegistry(byName, byType, codecs);
-    }
-
-    private sealed class TypedEffectCodec<TEffect>(IEffectCodec<TEffect> inner) : IEffectCodec
-        where TEffect : Effect
-    {
-        public Type EffectType => typeof(TEffect);
-
-        public EffectFields WriteFields(Effect effect) => inner.WriteFields((TEffect)effect);
-
-        public Effect ReadFields(EffectFields fields) => inner.ReadFields(fields);
+        return new EffectRegistry(byName, byType);
     }
 
     private static EffectRegistry CreateBuiltIn() =>

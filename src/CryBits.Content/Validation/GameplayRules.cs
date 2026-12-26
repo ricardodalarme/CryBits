@@ -344,8 +344,10 @@ internal static class GameplayRules
         Check(context, table.Rolls is >= 0 and <= LootTableDefinition.MaxRolls, source, "the picks must be 0 to 20");
         Check(context, table.Entries.Length <= LootTableDefinition.MaxEntries, source, "a loot table holds at most 100 entries");
 
-        foreach (var entry in table.Entries)
+        for (var index = 0; index < table.Entries.Length; index++)
         {
+            var entry = table.Entries[index];
+            ConditionRules.Validate(context, entry.Conditions, source, FormattableString.Invariant($"entries[{index}].conditions"));
             if (entry.ChancePerMille is < 0 or > 1000)
             {
                 context.Error(
@@ -474,6 +476,9 @@ internal static class GameplayRules
     private static void ValidateShop(ValidationContext context, ShopDefinition definition)
     {
         var source = ValidationSources.Definition("shop", definition.Id.Value);
+
+        Check(context, definition.OpenHour is >= 0 and <= 23 && definition.CloseHour is >= 0 and <= 23, source,
+            "openHour and closeHour must be 0 to 23");
 
         foreach (var entry in definition.Items)
         {

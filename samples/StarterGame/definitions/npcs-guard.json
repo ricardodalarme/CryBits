@@ -4,6 +4,21 @@
       "id": "d4a7d000-0000-4000-8000-000000000001",
       "name": "npc.guard.name",
       "description": "npc.guard.description",
+      "title": "npc.guard.title",
+      "faction": "town",
+      "enemies": [
+        "beasts"
+      ],
+      "rules": [
+        {
+          "when": "fighting"
+        },
+        {
+          "when": "calm",
+          "do": "goHome"
+        }
+      ],
+      "leashTiles": 12,
       "sprite": "d8ef41a0-02af-5dd2-a94e-eaff22a489f7",
       "behavior": "idle",
       "stats": {
@@ -21,25 +36,7 @@
       },
       "aggroRangeTiles": 6,
       "movementSpeed": 56,
-      "experienceReward": 0,
-      "drops": [],
-      "respawnSeconds": 5,
-      "title": "npc.guard.title",
-      "faction": "town",
-      "enemies": [
-        "beasts"
-      ],
-      "leashTiles": 12,
-      "rules": [
-        {
-          "when": "fighting",
-          "do": "attack"
-        },
-        {
-          "when": "calm",
-          "do": "goHome"
-        }
-      ]
+      "respawnSeconds": 5
     }
   ]
 }

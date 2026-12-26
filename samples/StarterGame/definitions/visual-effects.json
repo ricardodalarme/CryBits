@@ -6,9 +6,7 @@
       "particles": [
         {
           "anchor": "feet",
-          "offsetX": 0,
           "offsetY": -4,
-          "startMs": 0,
           "emitMs": 500,
           "count": 28,
           "lifeMs": 700,
@@ -17,49 +15,16 @@
           "spread": 30,
           "speed": 22,
           "gravity": -10,
-          "sizeStart": 2,
-          "sizeEnd": 1,
-          "colorStart": {
-            "r": 190,
-            "g": 255,
-            "b": 170,
-            "a": 255
-          },
-          "colorEnd": {
-            "r": 60,
-            "g": 220,
-            "b": 120,
-            "a": 0
-          },
+          "colorStart": "#BEFFAA",
+          "colorEnd": "#3CDC7800",
           "follows": true
         },
         {
-          "anchor": "center",
-          "offsetX": 0,
-          "offsetY": 0,
-          "startMs": 0,
-          "emitMs": 0,
           "count": 14,
           "lifeMs": 450,
           "areaRadius": 2,
-          "direction": 0,
-          "spread": 360,
-          "speed": 40,
-          "gravity": 0,
-          "sizeStart": 2,
-          "sizeEnd": 1,
-          "colorStart": {
-            "r": 255,
-            "g": 255,
-            "b": 220,
-            "a": 255
-          },
-          "colorEnd": {
-            "r": 150,
-            "g": 255,
-            "b": 150,
-            "a": 0
-          },
+          "colorStart": "#FFFFDC",
+          "colorEnd": "#96FF9600",
           "follows": true
         }
       ],
@@ -68,142 +33,66 @@
     {
       "id": "e27f0000-0000-4000-8000-000000000002",
       "name": "effect.fire_burst.name",
-      "particles": [
-        {
-          "anchor": "center",
-          "offsetX": 0,
-          "offsetY": 0,
-          "startMs": 0,
-          "emitMs": 0,
-          "count": 26,
-          "lifeMs": 550,
-          "areaRadius": 2,
-          "direction": 0,
-          "spread": 360,
-          "speed": 55,
-          "gravity": -20,
-          "sizeStart": 2,
-          "sizeEnd": 1,
-          "additive": true,
-          "glowsInDark": true,
-          "colorStart": {
-            "r": 255,
-            "g": 220,
-            "b": 120,
-            "a": 255
-          },
-          "colorEnd": {
-            "r": 220,
-            "g": 60,
-            "b": 20,
-            "a": 0
-          }
-        },
-        {
-          "anchor": "feet",
-          "offsetX": 0,
-          "offsetY": 0,
-          "startMs": 0,
-          "emitMs": 0,
-          "count": 10,
-          "lifeMs": 900,
-          "areaRadius": 6,
-          "direction": 0,
-          "spread": 360,
-          "speed": 8,
-          "gravity": -18,
-          "sizeStart": 3,
-          "sizeEnd": 5,
-          "depth": "behind",
-          "colorStart": {
-            "r": 70,
-            "g": 60,
-            "b": 60,
-            "a": 170
-          },
-          "colorEnd": {
-            "r": 40,
-            "g": 40,
-            "b": 40,
-            "a": 0
-          }
-        },
-        {
-          "anchor": "feet",
-          "offsetX": 0,
-          "offsetY": 0,
-          "startMs": 0,
-          "emitMs": 0,
-          "count": 14,
-          "lifeMs": 1400,
-          "areaRadius": 8,
-          "direction": 0,
-          "spread": 360,
-          "speed": 0,
-          "gravity": 0,
-          "sizeStart": 3,
-          "sizeEnd": 3,
-          "depth": "ground",
-          "colorStart": {
-            "r": 40,
-            "g": 28,
-            "b": 22,
-            "a": 190
-          },
-          "colorEnd": {
-            "r": 40,
-            "g": 28,
-            "b": 22,
-            "a": 0
-          }
-        }
-      ],
       "pictures": [
         {
           "picture": "e27f0000-0000-4000-8000-0000000000a1",
           "columns": 6,
-          "rows": 1,
           "frameMs": 60,
-          "startMs": 0,
-          "durationMs": 0,
-          "anchor": "center",
-          "offsetX": 0,
-          "offsetY": 0,
-          "scalePercent": 100,
-          "tint": {
-            "r": 255,
-            "g": 255,
-            "b": 255,
-            "a": 255
-          },
           "additive": true,
           "glowsInDark": true,
           "follows": false
         }
       ],
+      "particles": [
+        {
+          "count": 26,
+          "lifeMs": 550,
+          "areaRadius": 2,
+          "speed": 55,
+          "gravity": -20,
+          "colorStart": "#FFDC78",
+          "colorEnd": "#DC3C1400",
+          "additive": true,
+          "glowsInDark": true
+        },
+        {
+          "anchor": "feet",
+          "count": 10,
+          "lifeMs": 900,
+          "areaRadius": 6,
+          "speed": 8,
+          "gravity": -18,
+          "sizeStart": 3,
+          "sizeEnd": 5,
+          "colorStart": "#463C3CAA",
+          "colorEnd": "#28282800",
+          "depth": "behind"
+        },
+        {
+          "anchor": "feet",
+          "count": 14,
+          "lifeMs": 1400,
+          "areaRadius": 8,
+          "speed": 0,
+          "sizeStart": 3,
+          "sizeEnd": 3,
+          "colorStart": "#281C16BE",
+          "colorEnd": "#281C1600",
+          "depth": "ground"
+        }
+      ],
       "sound": "46ab9c1b-33cb-5dd1-b819-29688ae012d0",
+      "pushPixels": 2,
+      "victimFlashMs": 120,
       "lightRadius": 3,
-      "lightColor": {
-        "r": 255,
-        "g": 150,
-        "b": 60,
-        "a": 255
-      },
-      "lightStartMs": 0,
+      "lightColor": "#FF963C",
       "lightMs": 600,
       "lightFlickers": true,
       "shakePixels": 2,
       "shakeMs": 220,
       "flashOpacity": 18,
-      "flashColor": {
-        "r": 255,
-        "g": 170,
-        "b": 80,
-        "a": 255
-      },
-      "flashMs": 180,
-      "pushPixels": 2,
-      "victimFlashMs": 120
+      "flashColor": "#FFAA50",
+      "flashMs": 180
     },
     {
       "id": "e27f0000-0000-4000-8000-000000000003",
@@ -211,27 +100,15 @@
       "particles": [
         {
           "anchor": "beam",
-          "count": 70,
           "emitMs": 350,
+          "count": 70,
           "lifeMs": 300,
           "areaRadius": 2,
           "speed": 8,
-          "sizeStart": 2,
-          "sizeEnd": 1,
-          "additive": true,
-          "colorStart": {
-            "r": 210,
-            "g": 255,
-            "b": 190,
-            "a": 255
-          },
-          "colorEnd": {
-            "r": 80,
-            "g": 230,
-            "b": 130,
-            "a": 0
-          },
-          "follows": true
+          "colorStart": "#D2FFBE",
+          "colorEnd": "#50E68200",
+          "follows": true,
+          "additive": true
         }
       ]
     },
@@ -240,10 +117,6 @@
       "name": "effect.gathering_flame.name",
       "particles": [
         {
-          "anchor": "center",
-          "offsetX": 0,
-          "offsetY": 0,
-          "startMs": 0,
           "emitMs": 500,
           "count": 22,
           "lifeMs": 500,
@@ -253,31 +126,15 @@
           "speed": 14,
           "gravity": -30,
           "sizeStart": 3,
-          "sizeEnd": 1,
-          "colorStart": {
-            "r": 255,
-            "g": 210,
-            "b": 110,
-            "a": 255
-          },
-          "colorEnd": {
-            "r": 230,
-            "g": 70,
-            "b": 20,
-            "a": 0
-          },
+          "colorStart": "#FFD26E",
+          "colorEnd": "#E6461400",
+          "follows": true,
           "additive": true,
-          "glowsInDark": true,
-          "follows": true
+          "glowsInDark": true
         }
       ],
       "lightRadius": 2,
-      "lightColor": {
-        "r": 255,
-        "g": 150,
-        "b": 70,
-        "a": 255
-      },
+      "lightColor": "#FF9646",
       "lightMs": 600,
       "lightFlickers": true
     },
@@ -286,43 +143,20 @@
       "name": "effect.ember_trail.name",
       "particles": [
         {
-          "anchor": "center",
-          "offsetX": 0,
-          "offsetY": 0,
-          "startMs": 0,
           "emitMs": 300,
           "count": 24,
           "lifeMs": 350,
           "areaRadius": 2,
-          "direction": 0,
-          "spread": 360,
           "speed": 8,
-          "gravity": 0,
           "sizeStart": 3,
-          "sizeEnd": 1,
-          "colorStart": {
-            "r": 255,
-            "g": 190,
-            "b": 80,
-            "a": 255
-          },
-          "colorEnd": {
-            "r": 200,
-            "g": 40,
-            "b": 10,
-            "a": 0
-          },
+          "colorStart": "#FFBE50",
+          "colorEnd": "#C8280A00",
           "additive": true,
           "glowsInDark": true
         }
       ],
       "lightRadius": 2,
-      "lightColor": {
-        "r": 255,
-        "g": 150,
-        "b": 70,
-        "a": 255
-      },
+      "lightColor": "#FF9646",
       "lightMs": 600
     },
     {
@@ -331,9 +165,6 @@
       "particles": [
         {
           "anchor": "head",
-          "offsetX": 0,
-          "offsetY": 0,
-          "startMs": 0,
           "emitMs": 900,
           "count": 10,
           "lifeMs": 700,
@@ -344,18 +175,8 @@
           "gravity": 40,
           "sizeStart": 3,
           "sizeEnd": 2,
-          "colorStart": {
-            "r": 130,
-            "g": 235,
-            "b": 120,
-            "a": 255
-          },
-          "colorEnd": {
-            "r": 60,
-            "g": 160,
-            "b": 70,
-            "a": 0
-          },
+          "colorStart": "#82EB78",
+          "colorEnd": "#3CA04600",
           "follows": true
         }
       ],
@@ -366,10 +187,6 @@
       "name": "effect.ward_shimmer.name",
       "particles": [
         {
-          "anchor": "center",
-          "offsetX": 0,
-          "offsetY": 0,
-          "startMs": 0,
           "emitMs": 1000,
           "count": 18,
           "lifeMs": 800,
@@ -377,21 +194,10 @@
           "direction": 270,
           "spread": 20,
           "speed": 6,
-          "gravity": 0,
           "sizeStart": 3,
           "sizeEnd": 2,
-          "colorStart": {
-            "r": 150,
-            "g": 210,
-            "b": 255,
-            "a": 255
-          },
-          "colorEnd": {
-            "r": 90,
-            "g": 120,
-            "b": 255,
-            "a": 0
-          },
+          "colorStart": "#96D2FF",
+          "colorEnd": "#5A78FF00",
           "follows": true,
           "additive": true
         }
@@ -403,32 +209,12 @@
       "name": "effect.sparks.name",
       "particles": [
         {
-          "anchor": "center",
-          "offsetX": 0,
-          "offsetY": 0,
-          "startMs": 0,
-          "emitMs": 0,
           "count": 10,
           "lifeMs": 220,
           "areaRadius": 2,
-          "direction": 0,
-          "spread": 360,
           "speed": 70,
-          "gravity": 0,
-          "sizeStart": 2,
-          "sizeEnd": 1,
-          "colorStart": {
-            "r": 255,
-            "g": 250,
-            "b": 210,
-            "a": 255
-          },
-          "colorEnd": {
-            "r": 255,
-            "g": 170,
-            "b": 60,
-            "a": 0
-          },
+          "colorStart": "#FFFAD2",
+          "colorEnd": "#FFAA3C00",
           "additive": true
         }
       ],
@@ -441,32 +227,13 @@
       "name": "effect.arrow_hit.name",
       "particles": [
         {
-          "anchor": "center",
-          "offsetX": 0,
-          "offsetY": 0,
-          "startMs": 0,
-          "emitMs": 0,
           "count": 8,
           "lifeMs": 350,
           "areaRadius": 2,
-          "direction": 0,
-          "spread": 360,
           "speed": 35,
           "gravity": 140,
-          "sizeStart": 2,
-          "sizeEnd": 1,
-          "colorStart": {
-            "r": 210,
-            "g": 180,
-            "b": 130,
-            "a": 255
-          },
-          "colorEnd": {
-            "r": 150,
-            "g": 110,
-            "b": 70,
-            "a": 0
-          }
+          "colorStart": "#D2B482",
+          "colorEnd": "#966E4600"
         }
       ],
       "pushPixels": 2,
@@ -478,73 +245,38 @@
       "particles": [
         {
           "anchor": "feet",
-          "offsetX": 0,
-          "offsetY": 0,
-          "startMs": 0,
-          "emitMs": 0,
           "count": 40,
-          "lifeMs": 600,
           "areaRadius": 6,
-          "direction": 0,
-          "spread": 360,
           "speed": 60,
-          "gravity": 0,
           "sizeStart": 3,
           "sizeEnd": 2,
-          "colorStart": {
-            "r": 170,
-            "g": 150,
-            "b": 120,
-            "a": 255
-          },
-          "colorEnd": {
-            "r": 120,
-            "g": 105,
-            "b": 85,
-            "a": 0
-          },
+          "colorStart": "#AA9678",
+          "colorEnd": "#78695500",
           "depth": "behind"
         }
       ],
-      "shakePixels": 3,
-      "shakeMs": 300,
-      "priority": "high",
       "hitStopMs": 100,
       "pushPixels": 6,
-      "victimFlashMs": 160
+      "victimFlashMs": 160,
+      "priority": "high",
+      "shakePixels": 3,
+      "shakeMs": 300
     },
     {
       "id": "e27f0000-0000-4000-8000-000000000011",
       "name": "effect.weapon_swing.name",
       "particles": [
         {
-          "anchor": "center",
+          "turns": true,
           "offsetX": 9,
-          "offsetY": 0,
-          "startMs": 0,
-          "emitMs": 0,
           "count": 14,
           "lifeMs": 170,
           "areaRadius": 2,
-          "direction": 0,
           "spread": 110,
           "speed": 45,
-          "gravity": 0,
           "sizeStart": 3,
-          "sizeEnd": 1,
-          "colorStart": {
-            "r": 255,
-            "g": 255,
-            "b": 255,
-            "a": 230
-          },
-          "colorEnd": {
-            "r": 180,
-            "g": 200,
-            "b": 255,
-            "a": 0
-          },
-          "turns": true,
+          "colorStart": "#FFFFFFE6",
+          "colorEnd": "#B4C8FF00",
           "follows": true
         }
       ]
@@ -555,9 +287,6 @@
       "particles": [
         {
           "anchor": "feet",
-          "offsetX": 0,
-          "offsetY": 0,
-          "startMs": 0,
           "emitMs": 600,
           "count": 60,
           "lifeMs": 900,
@@ -567,66 +296,32 @@
           "speed": 30,
           "gravity": -20,
           "sizeStart": 3,
-          "sizeEnd": 1,
-          "colorStart": {
-            "r": 255,
-            "g": 240,
-            "b": 150,
-            "a": 255
-          },
-          "colorEnd": {
-            "r": 255,
-            "g": 180,
-            "b": 40,
-            "a": 0
-          },
+          "colorStart": "#FFF096",
+          "colorEnd": "#FFB42800",
           "follows": true,
           "additive": true,
           "glowsInDark": true
         }
       ],
       "moment": "levelUp",
+      "priority": "high",
       "lightRadius": 3,
-      "lightColor": {
-        "r": 255,
-        "g": 220,
-        "b": 120,
-        "a": 255
-      },
-      "lightMs": 900,
-      "priority": "high"
+      "lightColor": "#FFDC78",
+      "lightMs": 900
     },
     {
       "id": "e27f0000-0000-4000-8000-000000000013",
       "name": "effect.death_puff.name",
       "particles": [
         {
-          "anchor": "center",
-          "offsetX": 0,
-          "offsetY": 0,
-          "startMs": 0,
-          "emitMs": 0,
           "count": 24,
-          "lifeMs": 600,
           "areaRadius": 5,
-          "direction": 0,
-          "spread": 360,
           "speed": 25,
           "gravity": -15,
           "sizeStart": 4,
           "sizeEnd": 2,
-          "colorStart": {
-            "r": 200,
-            "g": 200,
-            "b": 210,
-            "a": 220
-          },
-          "colorEnd": {
-            "r": 90,
-            "g": 90,
-            "b": 100,
-            "a": 0
-          }
+          "colorStart": "#C8C8D2DC",
+          "colorEnd": "#5A5A6400"
         }
       ],
       "moment": "death"
@@ -637,31 +332,13 @@
       "particles": [
         {
           "anchor": "head",
-          "offsetX": 0,
-          "offsetY": 0,
-          "startMs": 0,
-          "emitMs": 0,
           "count": 10,
           "lifeMs": 350,
           "areaRadius": 2,
-          "direction": 0,
-          "spread": 360,
           "speed": 55,
-          "gravity": 0,
           "sizeStart": 4,
-          "sizeEnd": 1,
-          "colorStart": {
-            "r": 255,
-            "g": 250,
-            "b": 120,
-            "a": 255
-          },
-          "colorEnd": {
-            "r": 255,
-            "g": 120,
-            "b": 30,
-            "a": 0
-          },
+          "colorStart": "#FFFA78",
+          "colorEnd": "#FF781E00",
           "additive": true
         }
       ],
@@ -675,32 +352,12 @@
       "name": "effect.block_spark.name",
       "particles": [
         {
-          "anchor": "center",
-          "offsetX": 0,
-          "offsetY": 0,
-          "startMs": 0,
-          "emitMs": 0,
           "count": 8,
           "lifeMs": 200,
           "areaRadius": 2,
-          "direction": 0,
-          "spread": 360,
           "speed": 50,
-          "gravity": 0,
-          "sizeStart": 2,
-          "sizeEnd": 1,
-          "colorStart": {
-            "r": 190,
-            "g": 220,
-            "b": 255,
-            "a": 255
-          },
-          "colorEnd": {
-            "r": 90,
-            "g": 140,
-            "b": 255,
-            "a": 0
-          }
+          "colorStart": "#BEDCFF",
+          "colorEnd": "#5A8CFF00"
         }
       ],
       "moment": "block",
@@ -712,31 +369,14 @@
       "particles": [
         {
           "anchor": "feet",
-          "offsetX": 0,
-          "offsetY": 0,
-          "startMs": 0,
           "emitMs": 300,
           "count": 30,
-          "lifeMs": 600,
           "areaRadius": 9,
           "direction": 270,
           "spread": 15,
           "speed": 28,
-          "gravity": 0,
-          "sizeStart": 2,
-          "sizeEnd": 1,
-          "colorStart": {
-            "r": 190,
-            "g": 220,
-            "b": 255,
-            "a": 255
-          },
-          "colorEnd": {
-            "r": 100,
-            "g": 90,
-            "b": 255,
-            "a": 0
-          },
+          "colorStart": "#BEDCFF",
+          "colorEnd": "#645AFF00",
           "follows": true,
           "additive": true
         }
@@ -748,32 +388,13 @@
       "name": "effect.pickup_glint.name",
       "particles": [
         {
-          "anchor": "center",
-          "offsetX": 0,
-          "offsetY": 0,
-          "startMs": 0,
-          "emitMs": 0,
           "count": 8,
           "lifeMs": 300,
           "areaRadius": 6,
-          "direction": 0,
-          "spread": 360,
           "speed": 10,
           "gravity": -30,
-          "sizeStart": 2,
-          "sizeEnd": 1,
-          "colorStart": {
-            "r": 255,
-            "g": 245,
-            "b": 170,
-            "a": 255
-          },
-          "colorEnd": {
-            "r": 255,
-            "g": 200,
-            "b": 60,
-            "a": 0
-          },
+          "colorStart": "#FFF5AA",
+          "colorEnd": "#FFC83C00",
           "follows": true,
           "additive": true
         }
@@ -786,32 +407,13 @@
       "name": "effect.whirlwind.name",
       "particles": [
         {
-          "anchor": "center",
-          "offsetX": 0,
-          "offsetY": 0,
-          "startMs": 0,
-          "emitMs": 0,
           "count": 60,
           "lifeMs": 300,
           "areaRadius": 14,
-          "direction": 0,
-          "spread": 360,
           "speed": 60,
-          "gravity": 0,
           "sizeStart": 3,
-          "sizeEnd": 1,
-          "colorStart": {
-            "r": 230,
-            "g": 240,
-            "b": 255,
-            "a": 255
-          },
-          "colorEnd": {
-            "r": 150,
-            "g": 180,
-            "b": 210,
-            "a": 0
-          },
+          "colorStart": "#E6F0FF",
+          "colorEnd": "#96B4D200",
           "follows": true
         }
       ]
