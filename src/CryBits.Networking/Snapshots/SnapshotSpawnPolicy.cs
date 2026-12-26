@@ -1,4 +1,5 @@
 using CryBits.Contracts.Common;
+using CryBits.Core.Collections;
 namespace CryBits.Networking.Snapshots;
 
 /// <summary>
@@ -11,8 +12,8 @@ namespace CryBits.Networking.Snapshots;
 /// </para>
 /// <para>
 /// The default table is the protocol's replication baseline. A server may derive
-/// a policy from content rules by overriding <see cref="RequiredMask"/>; the
-/// protocol package only enforces the mask and never reads simulation types.
+/// a policy from content rules by overriding <see cref="Required"/>; the
+/// protocol package only enforces the set and never reads simulation types.
 /// </para>
 /// <para>
 /// The projection obligation is explicit. An NPC spawn carries the simulation-owned
@@ -33,24 +34,25 @@ public record SnapshotSpawnPolicy
 
     /// <summary>Returns the components a spawn of <paramref name="kind"/> must carry.</summary>
     /// <param name="kind">Entity kind being spawned.</param>
-    /// <returns>A mask of <see cref="SnapshotComponentId"/> bits, or zero for no requirement.</returns>
-    public virtual ulong RequiredMask(EntityKind kind)
+    /// <returns>The required <see cref="SnapshotComponentId"/> numbers; empty for no requirement.</returns>
+    public virtual BitSet256 Required(EntityKind kind)
     {
-        return kind switch
+        var required = default(BitSet256);
+        if (kind is EntityKind.Player or EntityKind.Npc or EntityKind.GroundItem or EntityKind.Effect)
         {
-            EntityKind.Player =>
-                SnapshotComponentId.Mask(SnapshotComponentId.Position)
-                | SnapshotComponentId.Mask(SnapshotComponentId.Movement)
-                | SnapshotComponentId.Mask(SnapshotComponentId.Appearance),
-            EntityKind.Npc =>
-                SnapshotComponentId.Mask(SnapshotComponentId.Position)
-                | SnapshotComponentId.Mask(SnapshotComponentId.Movement),
-            EntityKind.GroundItem =>
-                SnapshotComponentId.Mask(SnapshotComponentId.Position),
-            EntityKind.Effect =>
-                SnapshotComponentId.Mask(SnapshotComponentId.Position)
-                | SnapshotComponentId.Mask(SnapshotComponentId.Appearance),
-            _ => 0,
-        };
+            required.Set(SnapshotComponentId.Position);
+        }
+
+        if (kind is EntityKind.Player or EntityKind.Npc)
+        {
+            required.Set(SnapshotComponentId.Movement);
+        }
+
+        if (kind is EntityKind.Player or EntityKind.Effect)
+        {
+            required.Set(SnapshotComponentId.Appearance);
+        }
+
+        return required;
     }
 }

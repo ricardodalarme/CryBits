@@ -51,7 +51,6 @@ public sealed class SnapshotCodecWireTests
         [
             new(
                 new WireEntityId(5),
-                SnapshotComponentId.Mask(SnapshotComponentId.Position),
                 ComponentSet((SnapshotComponentId.Position, [0x0F]))),
         ];
 
@@ -63,9 +62,9 @@ public sealed class SnapshotCodecWireTests
             "000200020000001111111111111111111111111111111109000000222222222222222222" +
             "22222222222222020009000000011a0001000200aabb0200010004030001000504000100" +
             "0606000100cc02000000001b000100030001020302000100040300010005040001000605" +
-            "0001000701000500000001000000000000000500010001000f010007000000";
+            "000100070100050000000500010001000f010007000000";
 
-        Assert.Equal(191, payload.Length);
+        Assert.Equal(183, payload.Length);
         Assert.Equal(Expected, Convert.ToHexStringLower(payload));
 
         SnapshotReadResult decoded = Decode(payload);
@@ -84,7 +83,7 @@ public sealed class SnapshotCodecWireTests
         byte[] payload = Encode(
             Header(sequence: 12, baseline: 11),
             [Spawn(2, KeyTwo, EntityKind.Npc), Spawn(1, KeyOne)],
-            [Update(3, SnapshotComponentId.Mask(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>()), (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), [9, 9]))],
+            [Update(3, (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), [9, 9]))],
             [Despawn(4)]);
 
         for (int split = 1; split < payload.Length; split++)
@@ -109,40 +108,19 @@ public sealed class SnapshotCodecWireTests
         Assert.Empty(result.Spawns);
     }
 
-    [Fact]
-    public void ComponentIdAbove64_IsNotMaskable()
+    [Theory]
+    [InlineData(65)]
+    [InlineData(255)]
+    public void ARepeatedComponentIsRejectedForEveryNumberAGameCanHave(int number)
     {
-        const ushort Unmaskable = 65;
-
-        Assert.Equal(0UL, SnapshotComponentId.Mask(Unmaskable));
-        Assert.Equal(0UL, SnapshotComponentId.Mask(0));
-
-        EntityUpdateSnapshot update = Update(1, 0, (Unmaskable, [0xAB]));
-        SnapshotReadResult result = Decode(Encode(Header(), updates: [update]));
-
-        Assert.True(result.Success);
-        Assert.Equal(0UL, Assert.Single(result.Updates).ComponentMask);
-    }
-
-    [Fact]
-    public void MaskMissingAKnownComponent_IsStillRejected()
-    {
-        // Position is carried but the mask omits its bit, so a known bit is missing.
-        ulong mask = SnapshotComponentId.Mask(SnapshotComponentId.Movement);
-
         byte[] payload = new SnapshotWireBuilder()
-            .Update(
-                1,
-                mask,
-                ComponentSet(
-                    (SnapshotComponentId.Position, [0x01]),
-                    (SnapshotComponentId.Movement, [0x02])))
+            .Update(1, ComponentSet(((ushort)number, [0x01]), ((ushort)number, [0x02])))
             .Build(Header());
 
         SnapshotReadResult result = Decode(payload);
 
         Assert.False(result.Success);
-        Assert.Equal(SnapshotErrorCode.ComponentMaskMismatch, result.Error?.Code);
+        Assert.Equal(SnapshotErrorCode.DuplicateComponent, result.Error?.Code);
     }
 
     [Fact]
@@ -163,7 +141,7 @@ public sealed class SnapshotCodecWireTests
         EntitySpawnSnapshot[] spawns = [Spawn(9, KeyTwo, EntityKind.Npc), Spawn(2, KeyOne)];
         EntityUpdateSnapshot[] updates =
         [
-            Update(5, SnapshotComponentId.Mask(SnapshotComponentId.Position), (SnapshotComponentId.Position, [1])),
+            Update(5, (SnapshotComponentId.Position, [1])),
         ];
         EntityDespawnSnapshot[] despawns = [Despawn(7)];
 

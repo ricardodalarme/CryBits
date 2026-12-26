@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
@@ -40,6 +41,22 @@ namespace CryBits.Server.Tests.Replication;
 /// </remarks>
 internal static class ReplicationTestKit
 {
+    /// <summary>The component numbers of an encoded component set, in wire order.</summary>
+    internal static ushort[] EntryIds(ReadOnlySpan<byte> set)
+    {
+        var ids = new List<ushort>();
+        var offset = 0;
+        while (set.Length - offset >= 4)
+        {
+            ushort id = BinaryPrimitives.ReadUInt16LittleEndian(set[offset..]);
+            ushort length = BinaryPrimitives.ReadUInt16LittleEndian(set[(offset + 2)..]);
+            ids.Add(id);
+            offset += 4 + length;
+        }
+
+        return [.. ids];
+    }
+
     /// <summary>The zone identity every harness uses by default.</summary>
     internal static readonly ZoneId ZoneId = new(Guid.Parse("11111111-1111-1111-1111-111111111111"));
 

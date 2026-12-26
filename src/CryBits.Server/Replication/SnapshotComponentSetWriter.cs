@@ -1,5 +1,6 @@
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
+using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;
@@ -23,8 +24,7 @@ namespace CryBits.Server.Replication;
 /// which is why the copy exists; there is no per-entry allocation and no LINQ in the write path.
 /// </para>
 /// <para>
-/// <see cref="Mask"/> is derived from the entries actually written, never from a caller-supplied mask.
-/// That keeps the update mask and the component set in agreement, which the W5-D encoder enforces.
+/// <see cref="Written"/> is derived from the entries actually written.
 /// </para>
 /// </remarks>
 public sealed class SnapshotComponentSetWriter
@@ -34,8 +34,10 @@ public sealed class SnapshotComponentSetWriter
     private readonly ArrayBufferWriter<byte> _buffer = new(256);
     private readonly ArrayBufferWriter<byte> _component = new(256);
 
-    /// <summary>The changed-component mask of the entries written so far.</summary>
-    public ulong Mask { get; private set; }
+    private BitSet256 _written;
+
+    /// <summary>The component numbers of the entries written so far.</summary>
+    public BitSet256 Written => _written;
 
     /// <summary>The number of body bytes written so far, excluding entry headers.</summary>
     public int BodyBytes { get; private set; }
@@ -50,7 +52,7 @@ public sealed class SnapshotComponentSetWriter
     public void Reset()
     {
         _buffer.ResetWrittenCount();
-        Mask = 0;
+        _written.ClearAll();
         BodyBytes = 0;
         Count = 0;
     }
@@ -149,7 +151,7 @@ public sealed class SnapshotComponentSetWriter
             ? ReadOnlyMemory<byte>.Empty
             : _buffer.WrittenSpan.ToArray();
 
-    /// <summary>Writes one entry header and records the mask bit.</summary>
+    /// <summary>Writes one entry header and records the component number.</summary>
     /// <param name="componentId">Wire component id.</param>
     /// <param name="bodyLength">Body length the following write will produce.</param>
     private void Begin(ushort componentId, int bodyLength)
@@ -159,7 +161,7 @@ public sealed class SnapshotComponentSetWriter
         BinaryPrimitives.WriteUInt16LittleEndian(header.Slice(sizeof(ushort)), checked((ushort)bodyLength));
         _buffer.Advance(EntryHeaderSize);
 
-        Mask |= SnapshotComponentId.Mask(componentId);
+        _written.Set(componentId);
         BodyBytes += bodyLength;
         Count++;
     }

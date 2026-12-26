@@ -20,7 +20,7 @@ public sealed class SnapshotCodecSizingTests
 
     private static EntityUpdateSnapshot[] MixedUpdates() =>
     [
-        Update(5, SnapshotComponentId.Mask(SnapshotComponentId.Position), (SnapshotComponentId.Position, [0x0f])),
+        Update(5, (SnapshotComponentId.Position, [0x0f])),
     ];
 
     [Fact]
@@ -101,32 +101,7 @@ public sealed class SnapshotCodecSizingTests
         Assert.Throws<ArgumentException>(() =>
             Encode(Header(), [Spawn(1, KeyOne, components: oversized)]));
         Assert.Throws<ArgumentException>(() =>
-            Encode(Header(), updates: [Update(1, SnapshotComponentId.Mask(SnapshotComponentId.Position), (SnapshotComponentId.Position, new byte[ushort.MaxValue - 3]))]));
-    }
-
-    [Fact]
-    public void Read_RejectsMaskSupersetForKnownComponents()
-    {
-        ulong superset = SnapshotComponentId.Mask(SnapshotComponentId.Position)
-            | SnapshotComponentId.Mask(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>());
-        byte[] payload = new SnapshotWireBuilder()
-            .Update(1, superset, ComponentSet((SnapshotComponentId.Position, [1])))
-            .Build(Header());
-
-        SnapshotReadResult result = Decode(payload);
-
-        Assert.False(result.Success);
-        Assert.Equal(SnapshotErrorCode.ComponentMaskMismatch, result.Error?.Code);
-    }
-
-    [Fact]
-    public void Write_RejectsMaskSupersetForKnownComponents()
-    {
-        ulong superset = SnapshotComponentId.Mask(SnapshotComponentId.Position)
-            | SnapshotComponentId.Mask(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>());
-
-        Assert.Throws<ArgumentException>(() =>
-            Encode(Header(), updates: [Update(1, superset, (SnapshotComponentId.Position, [1]))]));
+            Encode(Header(), updates: [Update(1, (SnapshotComponentId.Position, new byte[ushort.MaxValue - 3]))]));
     }
 
     private static SnapshotCodecOptions Options(int maxBytes)
@@ -197,7 +172,7 @@ public sealed class SnapshotKeyframeContractTests
 {
     private static EntityUpdateSnapshot[] OneUpdate() =>
     [
-        Update(5, SnapshotComponentId.Mask(SnapshotComponentId.Position), (SnapshotComponentId.Position, [0x0f])),
+        Update(5, (SnapshotComponentId.Position, [0x0f])),
     ];
 
     /// <summary>A keyframe's live set is its spawn set, so it cannot carry updates.</summary>
@@ -219,15 +194,5 @@ public sealed class SnapshotKeyframeContractTests
 
         Assert.False(result.Success);
         Assert.Equal(SnapshotErrorCode.KeyframeUpdate, result.Error?.Code);
-    }
-
-    /// <summary>The encoder cannot emit a mask bit for a component this build does not declare.</summary>
-    [Fact]
-    public void Write_RejectsMaskBitForUndeclaredComponent()
-    {
-        ulong mask = SnapshotComponentId.Mask(SnapshotComponentId.Position) | (1UL << 40);
-
-        Assert.Throws<ArgumentException>(
-            () => Encode(Header(), updates: [Update(5, mask, (SnapshotComponentId.Position, [0x0f]))]));
     }
 }

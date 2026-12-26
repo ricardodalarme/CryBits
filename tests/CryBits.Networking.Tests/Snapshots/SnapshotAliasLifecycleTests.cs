@@ -215,7 +215,7 @@ public sealed class SnapshotAliasLifecycleTests
             Encode(
                 Header(),
                 [Spawn(1, KeyOne)],
-                [Update(1, SnapshotComponentId.Mask(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>()), (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), [1]))]));
+                [Update(1, (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), [1]))]));
     }
 
     [Fact]
@@ -239,7 +239,7 @@ public sealed class SnapshotAliasLifecycleTests
         byte[] payload = new SnapshotWireBuilder()
             .Alias(1, KeyOne)
             .Spawn(1, (byte)EntityKind.Player, ComponentsFor(EntityKind.Player))
-            .Update(1, 0, [])
+            .Update(1, [])
             .Build(Header());
 
         SnapshotReadResult result = Decode(payload);

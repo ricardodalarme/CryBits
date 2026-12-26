@@ -97,7 +97,7 @@ internal static class SnapshotFactory
 
     public static EntityUpdateSnapshot Update(uint alias, ReplicaComponentMask components)
     {
-        return new EntityUpdateSnapshot(new WireEntityId(alias), components.Mask, components.Body);
+        return new EntityUpdateSnapshot(new WireEntityId(alias), components.Body);
     }
 
     public static EntityDespawnSnapshot Despawn(uint alias) => new(new WireEntityId(alias));
@@ -225,51 +225,45 @@ internal static class SnapshotFactory
 }
 
 /// <summary>
-/// A component set body plus the changed-component mask the codec requires on an update.
+/// The component set body of an update.
 /// </summary>
-internal readonly record struct ReplicaComponentMask(ulong Mask, byte[] Body)
+internal readonly record struct ReplicaComponentMask(byte[] Body)
 {
     public static ReplicaComponentMask Position(int tileX, int tileY, int worldX, int worldY, Direction facing)
     {
         return new ReplicaComponentMask(
-            SnapshotComponentId.Mask(SnapshotComponentId.Position),
             SnapshotFactory.Set((SnapshotComponentId.Position, SnapshotFactory.Position(tileX, tileY, worldX, worldY, facing))));
     }
 
     public static ReplicaComponentMask Vitals(int hp, int mp, int maxHp, int maxMp)
     {
         return new ReplicaComponentMask(
-            SnapshotComponentId.Mask(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>()),
             SnapshotFactory.Set((CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), SnapshotFactory.Vitals(hp, mp, maxHp, maxMp))));
     }
 
     public static ReplicaComponentMask Inventory(params (Guid? Item, int Amount)[] slots)
     {
         return new ReplicaComponentMask(
-            SnapshotComponentId.Mask(SnapshotComponentId.Inventory),
             SnapshotFactory.Set((SnapshotComponentId.Inventory, SnapshotFactory.Inventory(slots))));
     }
 
     public static ReplicaComponentMask Equipment(params (Guid? Item, int Amount)[] slots)
     {
         return new ReplicaComponentMask(
-            SnapshotComponentId.Mask(SnapshotComponentId.Equipment),
             SnapshotFactory.Set((SnapshotComponentId.Equipment, SnapshotFactory.Inventory(slots))));
     }
 
     public static ReplicaComponentMask Hotbar(params (int Index, Guid Item, SlotType Type)[] slots)
     {
         return new ReplicaComponentMask(
-            SnapshotComponentId.Mask(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Hotbar.HotbarState>()),
             SnapshotFactory.Set((CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Hotbar.HotbarState>(), SnapshotFactory.Hotbar(slots))));
     }
 
     public static ReplicaComponentMask Spellbook(params Guid[] known) => new(
-        SnapshotComponentId.Mask(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Spells.Spellbook>()),
         SnapshotFactory.Set((CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Spells.Spellbook>(), SnapshotFactory.Spellbook(known))));
 
     public static ReplicaComponentMask Unknown(ushort id, byte[] body)
     {
-        return new ReplicaComponentMask(0, SnapshotFactory.Set((id, body)));
+        return new ReplicaComponentMask(SnapshotFactory.Set((id, body)));
     }
 }

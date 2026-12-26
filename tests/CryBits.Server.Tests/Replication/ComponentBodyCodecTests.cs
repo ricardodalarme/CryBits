@@ -187,17 +187,14 @@ public sealed class ComponentBodyCodecTests
     }
 
     [Fact]
-    public void ComponentSetWriter_DerivesTheMaskFromTheEntries()
+    public void ComponentSetWriter_RecordsTheNumbersOfTheEntries()
     {
         var writer = new SnapshotComponentSetWriter();
         writer.WritePosition(ReplicationTestKit.Place(1, 1));
         writer.Write(new VitalPools(1, 2, 3, 4));
 
-        ulong expected =
-            SnapshotComponentId.Mask(SnapshotComponentId.Position)
-            | SnapshotComponentId.Mask(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>());
-
-        Assert.Equal(expected, writer.Mask);
+        Assert.Equal(2, writer.Written.Count);
+        Assert.True(writer.Written.Has(SnapshotComponentId.Position));
         Assert.Equal(2, writer.Count);
         Assert.Equal((2 * 4) + 17 + 13, writer.Length);
 
@@ -207,7 +204,7 @@ public sealed class ComponentBodyCodecTests
         Assert.Equal(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), BinaryPrimitives.ReadUInt16LittleEndian(set.AsSpan(4 + 17)));
 
         writer.Reset();
-        Assert.Equal(0UL, writer.Mask);
+        Assert.True(writer.Written.IsEmpty);
         Assert.Equal(0, writer.Length);
     }
 

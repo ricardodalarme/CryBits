@@ -110,7 +110,7 @@ public sealed class SnapshotPacketBudgetTests
 
         harness.Interest.SetPolicy(
             harness.Session,
-            new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(129, 129)));
+            new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(113, 113)));
         SnapshotBuildResult partyAndNear = harness.Tick(zone =>
         {
             ReplicationTestKit.SetVitals(zone, party, 32);

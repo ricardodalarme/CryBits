@@ -28,7 +28,7 @@ public sealed class EffectiveStatsTests
         ProjectionResult result = new SnapshotProjection().ProjectUpdate(zone, player, EntityKind.Player, changed, isOwner: true);
 
         // New equipment resends progression too: 2 strength spent on a base of 2.
-        Assert.NotEqual(0ul, result.Mask & SnapshotComponentId.Mask(SnapshotComponentId.Progression));
+        Assert.True(result.Written.Has(SnapshotComponentId.Progression));
         var writer = new SnapshotComponentSetWriter();
         writer.WriteProgression(new ProgressionState(120, 3, 1, 4, 6, 8, 10, 12));
         writer.WriteEquipment(zone.World.Read<EquipmentState>(player));

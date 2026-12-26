@@ -36,13 +36,13 @@ public enum ProjectionStatus : byte
 /// </summary>
 /// <param name="Status">What the projection produced.</param>
 /// <param name="Kind">The wire kind the entity was classified as.</param>
-/// <param name="Mask">The changed-component mask of the encoded entries.</param>
+/// <param name="Written">The component numbers of the encoded entries.</param>
 /// <param name="Components">The encoded component set, exactly as it travels.</param>
 /// <param name="Error">The invariant failure when <see cref="Status"/> is <see cref="ProjectionStatus.Invariant"/>.</param>
 public readonly record struct ProjectionResult(
     ProjectionStatus Status,
     EntityKind Kind,
-    ulong Mask,
+    BitSet256 Written,
     ReadOnlyMemory<byte> Components,
     SnapshotError Error);
 
@@ -75,9 +75,6 @@ public readonly record struct ProjectionResult(
 /// </remarks>
 public sealed class SnapshotProjection
 {
-    /// <summary>The highest component id an update's 64-bit mask can name.</summary>
-    private const ushort MaskedIds = 64;
-
     private readonly SnapshotComponentSetWriter _writer = new();
 
     /// <summary>Creates a projection.</summary>
@@ -148,7 +145,7 @@ public sealed class SnapshotProjection
             return new ProjectionResult(
                 ProjectionStatus.Invariant,
                 default,
-                0,
+                default,
                 ReadOnlyMemory<byte>.Empty,
                 new SnapshotError(
                     SnapshotErrorCode.UnknownKind,
@@ -158,24 +155,30 @@ public sealed class SnapshotProjection
         _writer.Reset();
         WriteFixedComponents(zone, handle, kind, isOwner);
 
-        if ((_writer.Mask & SpawnPolicy.RequiredMask(kind)) != SpawnPolicy.RequiredMask(kind))
+        BitSet256 missing = SpawnPolicy.Required(kind);
+        missing.ExceptWith(_writer.Written);
+        if (!missing.IsEmpty)
         {
-            ulong missing = SpawnPolicy.RequiredMask(kind) & ~_writer.Mask;
+            var numbers = new List<int>(missing.Count);
+            foreach (int id in missing)
+            {
+                numbers.Add(id);
+            }
+
             return new ProjectionResult(
                 ProjectionStatus.Invariant,
                 kind,
-                0,
+                default,
                 ReadOnlyMemory<byte>.Empty,
                 new SnapshotError(
                     SnapshotErrorCode.SpawnMissingRequiredComponent,
-                    "A " + kind + " spawn is missing required component mask 0x"
-                        + missing.ToString("x", System.Globalization.CultureInfo.InvariantCulture) + "."));
+                    "A " + kind + " spawn is missing required component(s) " + string.Join(", ", numbers) + "."));
         }
 
         return new ProjectionResult(
             ProjectionStatus.Encoded,
             kind,
-            _writer.Mask,
+            _writer.Written,
             _writer.ToMemory(),
             default);
     }
@@ -217,19 +220,12 @@ public sealed class SnapshotProjection
 
         foreach (int id in changed)
         {
-            if (id is < SnapshotComponentId.Position or > MaskedIds)
-            {
-                // A component id this build does not declare cannot be projected; a newer component
-                // reached the simulation without a wire layout, which is not a snapshot failure.
-                continue;
-            }
-
             Project(zone, handle, kind, (ushort)id, isOwner, baselineInventory, forceInventorySlotMask);
         }
 
-        return _writer.Mask == 0
-            ? new ProjectionResult(ProjectionStatus.Empty, kind, 0, ReadOnlyMemory<byte>.Empty, default)
-            : new ProjectionResult(ProjectionStatus.Encoded, kind, _writer.Mask, _writer.ToMemory(), default);
+        return _writer.Count == 0
+            ? new ProjectionResult(ProjectionStatus.Empty, kind, default, ReadOnlyMemory<byte>.Empty, default)
+            : new ProjectionResult(ProjectionStatus.Encoded, kind, _writer.Written, _writer.ToMemory(), default);
     }
 
     /// <summary>Writes every replicated component of a spawn in ascending id order.</summary>
@@ -239,9 +235,10 @@ public sealed class SnapshotProjection
     /// <param name="isOwner">Whether the observer owns the entity.</param>
     private void WriteFixedComponents(ZoneState zone, EntityHandle handle, EntityKind kind, bool isOwner)
     {
-        for (ushort componentId = SnapshotComponentId.Position; componentId <= MaskedIds; componentId++)
+        // Columns are listed in component number order, which is the order entries travel in.
+        foreach (var column in zone.World.Components.All)
         {
-            Project(zone, handle, kind, componentId, isOwner);
+            Project(zone, handle, kind, column.Id, isOwner);
         }
     }
 

@@ -1,3 +1,4 @@
+using CryBits.Core.Collections;
 using CryBits.Contracts.Common;
 using System.Buffers;
 using System.Buffers.Binary;
@@ -70,7 +71,7 @@ public static class SnapshotCodec
 
     private const int AliasEntrySize = 20;
     private const int SpawnPrefixSize = 7;
-    private const int UpdatePrefixSize = 14;
+    private const int UpdatePrefixSize = 6;
     private const int DespawnEntrySize = 4;
     private const int ComponentEntryHeaderSize = 4;
     private const int SectionCountSize = sizeof(ushort);
@@ -158,13 +159,13 @@ public static class SnapshotCodec
 
             aliases[spawn.Id.Value] = spawn.Key;
 
-            ulong knownMask = ScanComponentsForWrite(spawn.Components.Span, options, nameof(spawns));
-            ulong required = options.SpawnPolicy.RequiredMask(spawn.Kind);
-            if ((knownMask & required) != required)
+            BitSet256 present = ScanComponentsForWrite(spawn.Components.Span, options, nameof(spawns));
+            BitSet256 missing = options.SpawnPolicy.Required(spawn.Kind);
+            missing.ExceptWith(present);
+            if (!missing.IsEmpty)
             {
                 throw new ArgumentException(
-                    "A " + spawn.Kind + " spawn is missing required component mask 0x"
-                        + (required & ~knownMask).ToString("x", CultureInfo.InvariantCulture) + ".",
+                    "A " + spawn.Kind + " spawn is missing required component(s) " + Names(missing) + ".",
                     nameof(spawns));
             }
 
@@ -197,13 +198,7 @@ public static class SnapshotCodec
                     nameof(updates));
             }
 
-            ulong knownMask = ScanComponentsForWrite(update.Components.Span, options, nameof(updates));
-            if (knownMask != update.ComponentMask)
-            {
-                throw new ArgumentException(
-                    "Alias " + update.Id + " carries a changed-component mask that does not match its component set.",
-                    nameof(updates));
-            }
+            _ = ScanComponentsForWrite(update.Components.Span, options, nameof(updates));
 
             total = checked(total + UpdatePrefixSize + update.Components.Length);
         }
@@ -610,18 +605,18 @@ public static class SnapshotCodec
                 return false;
             }
 
-            if (!cursor.TryReadComponentSet(options, out ReadOnlyMemory<byte> components, out ulong knownMask, out error))
+            if (!cursor.TryReadComponentSet(options, out ReadOnlyMemory<byte> components, out BitSet256 present, out error))
             {
                 return false;
             }
 
-            ulong required = options.SpawnPolicy.RequiredMask(kind);
-            if ((knownMask & required) != required)
+            BitSet256 missing = options.SpawnPolicy.Required(kind);
+            missing.ExceptWith(present);
+            if (!missing.IsEmpty)
             {
                 error = new SnapshotError(
                     SnapshotErrorCode.SpawnMissingRequiredComponent,
-                    "A " + kind + " spawn is missing required component mask 0x"
-                        + (required & ~knownMask).ToString("x", CultureInfo.InvariantCulture) + ".");
+                    "A " + kind + " spawn is missing required component(s) " + Names(missing) + ".");
                 return false;
             }
 
@@ -672,7 +667,6 @@ public static class SnapshotCodec
         for (int i = 0; i < count; i++)
         {
             cursor.ReadUInt32(out uint id);
-            cursor.ReadUInt64(out ulong mask);
 
             if (!seen.Add(id))
             {
@@ -690,20 +684,12 @@ public static class SnapshotCodec
                 return false;
             }
 
-            if (!cursor.TryReadComponentSet(options, out ReadOnlyMemory<byte> components, out ulong knownMask, out error))
+            if (!cursor.TryReadComponentSet(options, out ReadOnlyMemory<byte> components, out _, out error))
             {
                 return false;
             }
 
-            if (mask != knownMask)
-            {
-                error = new SnapshotError(
-                    SnapshotErrorCode.ComponentMaskMismatch,
-                    "Update " + new WireEntityId(id) + " carries a changed-component mask that does not match its component set.");
-                return false;
-            }
-
-            result[i] = new EntityUpdateSnapshot(new WireEntityId(id), mask, components);
+            result[i] = new EntityUpdateSnapshot(new WireEntityId(id), components);
         }
 
         updates = result;
@@ -884,8 +870,6 @@ public static class SnapshotCodec
             EntityUpdateSnapshot update = updates[i];
             BinaryPrimitives.WriteUInt32LittleEndian(destination.Slice(offset), update.Id.Value);
             offset += sizeof(uint);
-            BinaryPrimitives.WriteUInt64LittleEndian(destination.Slice(offset), update.ComponentMask);
-            offset += sizeof(ulong);
             BinaryPrimitives.WriteUInt16LittleEndian(destination.Slice(offset), checked((ushort)update.Components.Length));
             offset += sizeof(ushort);
             update.Components.Span.CopyTo(destination.Slice(offset));
@@ -909,7 +893,7 @@ public static class SnapshotCodec
         return offset;
     }
 
-    private static ulong ScanComponentsForWrite(
+    private static BitSet256 ScanComponentsForWrite(
         ReadOnlySpan<byte> components,
         SnapshotCodecOptions options,
         string parameterName)
@@ -926,24 +910,35 @@ public static class SnapshotCodec
         if (!TryScanComponents(
                 components,
                 options.MaxComponentsPerEntity,
-                out ulong knownMask,
+                out BitSet256 present,
                 out _,
                 out SnapshotError? error))
         {
             throw new ArgumentException(error?.ToString() ?? "Invalid component set.", parameterName);
         }
 
-        return knownMask;
+        return present;
+    }
+
+    private static string Names(BitSet256 ids)
+    {
+        var names = new List<string>(ids.Count);
+        foreach (int id in ids)
+        {
+            names.Add(id.ToString(CultureInfo.InvariantCulture));
+        }
+
+        return string.Join(", ", names);
     }
 
     private static bool TryScanComponents(
         ReadOnlySpan<byte> components,
         int maxComponents,
-        out ulong knownMask,
+        out BitSet256 present,
         out int count,
         out SnapshotError? error)
     {
-        knownMask = 0;
+        present = default;
         count = 0;
         error = null;
 
@@ -983,9 +978,10 @@ public static class SnapshotCodec
                 return false;
             }
 
-            if (SnapshotComponentId.Mask(id) is var bit && bit != 0)
+            // Numbers past the capacity belong to no component this build can have, so they are only skipped.
+            if (id < BitSet256.Capacity)
             {
-                if ((knownMask & bit) != 0)
+                if (present.Has(id))
                 {
                     error = new SnapshotError(
                         SnapshotErrorCode.DuplicateComponent,
@@ -993,7 +989,7 @@ public static class SnapshotCodec
                     return false;
                 }
 
-                knownMask |= bit;
+                present.Set(id);
             }
 
             offset += length;
@@ -1105,13 +1101,13 @@ public static class SnapshotCodec
         public bool TryReadComponentSet(
             SnapshotCodecOptions options,
             out ReadOnlyMemory<byte> components,
-            out ulong knownMask,
+            out BitSet256 present,
             out SnapshotError? error)
         {
             components = default;
             if (Remaining < sizeof(ushort))
             {
-                knownMask = 0;
+                present = default;
                 error = new SnapshotError(
                     SnapshotErrorCode.TruncatedComponent,
                     "A component set is missing its length prefix.");
@@ -1122,7 +1118,7 @@ public static class SnapshotCodec
             _offset += sizeof(ushort);
             if (length > Remaining)
             {
-                knownMask = 0;
+                present = default;
                 error = new SnapshotError(
                     SnapshotErrorCode.TruncatedPayload,
                     "A component set declares " + length.ToString(CultureInfo.InvariantCulture)
@@ -1132,7 +1128,7 @@ public static class SnapshotCodec
 
             ReadOnlySpan<byte> body = _span.Slice(_offset, length);
             _offset += length;
-            if (!TryScanComponents(body, options.MaxComponentsPerEntity, out knownMask, out _, out error))
+            if (!TryScanComponents(body, options.MaxComponentsPerEntity, out present, out _, out error))
             {
                 return false;
             }

@@ -49,8 +49,9 @@ public sealed class SnapshotMirrorGoldensTests
     [Fact]
     public void DefaultSpawnPolicy_GroundItem_RequiresPosition()
     {
-        Assert.Equal(
-            SnapshotComponentId.Mask(SnapshotComponentId.Position),
-            SnapshotSpawnPolicy.Default.RequiredMask(EntityKind.GroundItem));
+        var required = SnapshotSpawnPolicy.Default.Required(EntityKind.GroundItem);
+
+        Assert.Equal(1, required.Count);
+        Assert.True(required.Has(SnapshotComponentId.Position));
     }
 }

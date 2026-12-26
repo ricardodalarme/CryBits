@@ -1,3 +1,4 @@
+using CryBits.Core.Collections;
 using CryBits.Contracts.Common;
 using System.Buffers;
 using System.Buffers.Binary;
@@ -79,9 +80,9 @@ internal static class SnapshotTestData
             components ?? ComponentsFor(kind));
     }
 
-    internal static EntityUpdateSnapshot Update(uint id, ulong mask, params (ushort Id, byte[] Body)[] entries)
+    internal static EntityUpdateSnapshot Update(uint id, params (ushort Id, byte[] Body)[] entries)
     {
-        return new EntityUpdateSnapshot(new WireEntityId(id), mask, ComponentSet(entries));
+        return new EntityUpdateSnapshot(new WireEntityId(id), ComponentSet(entries));
     }
 
     internal static EntityDespawnSnapshot Despawn(uint id)
@@ -149,9 +150,9 @@ internal static class SnapshotTestData
 
     internal sealed record NoRequirementsPolicy : SnapshotSpawnPolicy
     {
-        public override ulong RequiredMask(EntityKind kind)
+        public override BitSet256 Required(EntityKind kind)
         {
-            return 0;
+            return default;
         }
     }
 }
@@ -208,14 +209,13 @@ internal sealed class SnapshotWireBuilder
         return this;
     }
 
-    internal SnapshotWireBuilder Update(uint id, ulong mask, byte[] components)
+    internal SnapshotWireBuilder Update(uint id, byte[] components)
     {
         var writer = new ArrayBufferWriter<byte>();
-        Span<byte> prefix = writer.GetSpan(14);
+        Span<byte> prefix = writer.GetSpan(6);
         BinaryPrimitives.WriteUInt32LittleEndian(prefix, id);
-        BinaryPrimitives.WriteUInt64LittleEndian(prefix.Slice(4), mask);
-        BinaryPrimitives.WriteUInt16LittleEndian(prefix.Slice(12), (ushort)components.Length);
-        writer.Advance(14);
+        BinaryPrimitives.WriteUInt16LittleEndian(prefix.Slice(4), (ushort)components.Length);
+        writer.Advance(6);
         components.CopyTo(writer.GetSpan(components.Length));
         writer.Advance(components.Length);
         _updates.Add(writer.WrittenSpan.ToArray());

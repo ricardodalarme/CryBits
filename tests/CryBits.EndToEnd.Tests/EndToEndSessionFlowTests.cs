@@ -346,7 +346,7 @@ public sealed class EndToEndSessionFlowTests
             writer,
             new SnapshotHeader(sequence, sequence, baseline, ack, new ZoneId(Zone), SnapshotFlags.None),
             [],
-            [new EntityUpdateSnapshot(new WireEntityId(playerAlias), components.Mask, components.ToMemory())],
+            [new EntityUpdateSnapshot(new WireEntityId(playerAlias), components.ToMemory())],
             [new EntityDespawnSnapshot(new WireEntityId(despawnAlias))]);
         return writer.WrittenSpan.ToArray();
     }

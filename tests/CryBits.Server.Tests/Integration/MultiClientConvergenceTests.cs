@@ -1,3 +1,4 @@
+using CryBits.Server.Tests.Replication;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Death;
 using CryBits.Testing;
@@ -110,9 +111,7 @@ public sealed class MultiClientConvergenceTests
         EntityUpdateSnapshot update = Assert.Single(
             delta.Updates,
             candidate => candidate.Id == victimAlias);
-        Assert.NotEqual(
-            0ul,
-            update.ComponentMask & SnapshotComponentId.Mask(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>()));
+        Assert.Contains(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), ReplicationTestKit.EntryIds(update.Components.Span));
 
         // Both observers can resolve the subjects, so both receive the same damage fact.
         Assert.Single(DamageEvents(firstSession));

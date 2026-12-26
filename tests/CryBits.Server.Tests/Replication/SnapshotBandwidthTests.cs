@@ -211,7 +211,7 @@ public sealed class SnapshotBandwidthTests
 
         Assert.Equal(1, third.UpdateCount);
         EntityUpdateSnapshot update = ReplicationHarness.Decode(third).Updates.Single();
-        Assert.Equal(SnapshotComponentId.Mask(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>()), update.ComponentMask);
+        Assert.Equal([CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>()], ReplicationTestKit.EntryIds(update.Components.Span));
         Assert.True(CryBits.Contracts.Modules.ComponentBytes.TryRead(
             update.Components.Span[4..],
             out CryBits.Gameplay.Shared.Vitals.VitalPools vitals));
@@ -242,10 +242,7 @@ public sealed class SnapshotBandwidthTests
         SnapshotBuildResult fourth = harness.Tick();
 
         EntityUpdateSnapshot update = ReplicationHarness.Decode(fourth).Updates.Single();
-        ulong expected =
-            SnapshotComponentId.Mask(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>())
-            | SnapshotComponentId.Mask(SnapshotComponentId.Position);
-        Assert.Equal(expected, update.ComponentMask);
+        Assert.Equal(new[] { CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), SnapshotComponentId.Position }.Order(), ReplicationTestKit.EntryIds(update.Components.Span));
     }
 
     [Fact]

@@ -97,7 +97,14 @@ public sealed class ComponentRegistry
 
         _byId.Add(id, column);
         _byType.Add(typeof(T), column);
-        _ordered.Add(column);
+        // Kept in component number order.
+        var at = _ordered.Count;
+        while (at > 0 && _ordered[at - 1].Id > id)
+        {
+            at--;
+        }
+
+        _ordered.Insert(at, column);
         return column;
     }
 

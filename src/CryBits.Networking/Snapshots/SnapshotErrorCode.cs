@@ -51,9 +51,6 @@ public enum SnapshotErrorCode : byte
     /// <summary>A spawn omits a component the replication policy requires for its kind.</summary>
     SpawnMissingRequiredComponent = 13,
 
-    /// <summary>An update component is not covered by the changed-component mask.</summary>
-    ComponentMaskMismatch = 14,
-
     /// <summary>The input contains bytes after the declared snapshot.</summary>
     TrailingBytes = 15,
 

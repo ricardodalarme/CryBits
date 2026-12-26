@@ -496,7 +496,7 @@ public sealed class SnapshotBuilder
     /// <see langword="false"/> for a transient failure, which still fails this snapshot.
     /// </returns>
     /// <remarks>
-    /// Only a spawn can violate the wire contract: an update mask is derived from the entries that were
+    /// Only a spawn can violate the wire contract: an update carries only the entries that were
     /// actually written, so it can never reference a missing component. That is why the quarantine is
     /// reached from the spawn path and a quarantined alias is always one the client never received.
     /// </remarks>
@@ -524,7 +524,6 @@ public sealed class SnapshotBuilder
         int despawnCount = 0;
         InventoryState? sentInventory = null;
         ulong sentInventorySlotMask = 0;
-        ulong inventoryMask = SnapshotComponentId.Mask(SnapshotComponentId.Inventory);
 
         for (var index = 0; index < _records.Count; index++)
         {
@@ -543,7 +542,7 @@ public sealed class SnapshotBuilder
 
             _encodedAliases.Add(record.Alias);
             if (record.Alias == observer.LocalPlayer
-                && (record.Mask & inventoryMask) != 0
+                && record.Written.Has(SnapshotComponentId.Inventory)
                 && _zone.World.Components.TryGet<InventoryState>(out var inventories)
                 && inventories.Has(record.Handle))
             {
@@ -568,7 +567,7 @@ public sealed class SnapshotBuilder
             else
             {
                 EnsureUpdateCapacity(updateCount + 1);
-                _updates[updateCount++] = new EntityUpdateSnapshot(record.Alias, record.Mask, record.Body);
+                _updates[updateCount++] = new EntityUpdateSnapshot(record.Alias, record.Body);
             }
         }
 
@@ -743,7 +742,7 @@ public sealed class SnapshotBuilder
             key,
             projection.Kind,
             projection.Components,
-            projection.Mask,
+            projection.Written,
             IsSpawn: true,
             Cost: 7 + projection.Components.Length + 20));
         return true;
@@ -779,9 +778,9 @@ public sealed class SnapshotBuilder
             default,
             projection.Kind,
             projection.Components,
-            projection.Mask,
+            projection.Written,
             IsSpawn: false,
-            Cost: 14 + projection.Components.Length));
+            Cost: 6 + projection.Components.Length));
     }
 
     /// <summary>Applies the bandwidth budget and marks the selected records.</summary>
@@ -1029,7 +1028,7 @@ public sealed class SnapshotBuilder
     /// <param name="Key">Durable entity key, used by a spawn record.</param>
     /// <param name="Kind">Wire entity kind.</param>
     /// <param name="Body">Encoded component set.</param>
-    /// <param name="Mask">Changed-component mask of the encoded set.</param>
+    /// <param name="Written">The component numbers of the encoded set.</param>
     /// <param name="IsSpawn">Whether the record spawns or updates.</param>
     /// <param name="Cost">Encoded bytes the record claims from the budget.</param>
     private readonly record struct RecordCandidate(
@@ -1038,7 +1037,7 @@ public sealed class SnapshotBuilder
         EntityKey Key,
         EntityKind Kind,
         ReadOnlyMemory<byte> Body,
-        ulong Mask,
+        BitSet256 Written,
         bool IsSpawn,
         int Cost);
 
